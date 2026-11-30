@@ -19,7 +19,7 @@ bash scripts/build-macos-media.sh
 pnpm contrib:app:build
 ```
 
-The build uses the Contributor identifier, a separate Keychain service and an isolated Cargo output directory. To exercise the synthetic checks configured in the native CI matrix, run `CORNETA_CONTRIBUTOR=1 bash scripts/check-macos.sh` in that checkout. Camera permissions, OBS discovery, hardware encoding and first installation also depend on the host.
+The build uses the Contributor identifier, a separate Keychain service and an isolated Cargo output directory. To exercise the synthetic checks configured in the native CI matrix, run `CORNETA_CONTRIBUTOR=1 bash scripts/check-macos.sh` in that checkout. The check copies the app from a read-only DMG into a temporary Applications folder. A loopback server supplies the new archive signed with a temporary key. The updater rejects damaged bytes and replaces the installed bundle. Hosted runners open the app before and after the update. Gatekeeper approval for public downloads, camera permissions, OBS discovery and hardware encoding depend on the signing identity or host.
 
 ## Direct distribution
 
