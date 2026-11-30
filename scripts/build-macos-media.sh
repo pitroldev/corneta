@@ -68,7 +68,7 @@ meson setup "$work/dav1d-build" "$work/dav1d" --prefix="$prefix" --libdir=lib --
 meson install -C "$work/dav1d-build"
 (cd "$work/ffmpeg" && ./configure --prefix="$prefix" --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-shared --enable-static \
     --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libdav1d --enable-videotoolbox --enable-audiotoolbox \
-    --enable-securetransport --enable-zlib --enable-bzlib --enable-iconv --pkg-config-flags=--static --extra-libs=-lc++ && make -j"$jobs" && make install)
+    --enable-securetransport --enable-zlib --enable-bzlib --enable-iconv --pkg-config-flags=--static --extra-libs='-lc++ -liconv' && make -j"$jobs" && make install)
 
 mtx_url="https://github.com/bluenviron/mediamtx/releases/download/v1.19.3/mediamtx_v1.19.3_darwin_${mtx_arch}.tar.gz"
 fetch "$mtx_url" "$mtx_sum"
