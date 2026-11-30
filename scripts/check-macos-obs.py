@@ -254,14 +254,35 @@ where app.bundleURL?.standardizedFileURL.path == path {
                     ):
                         print(line, flush=True)
             pid = subprocess.run(
-                ["pgrep", "-x", "obs"], text=True, capture_output=True
-            ).stdout.split()
-            if len(pid) == 1:
+                [
+                    "swift",
+                    "-e",
+                    """
+import AppKit
+import CoreGraphics
+let path = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL.path
+for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.obsproject.obs-studio")
+where app.bundleURL?.standardizedFileURL.path == path {
+    print(app.processIdentifier)
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+    for window in windows as? [[String: Any]] ?? [] where window[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier {
+        let title = window[kCGWindowName as String] ?? "untitled"
+        FileHandle.standardError.write(Data(("OBS window: " + String(describing: title) + "\\n").utf8))
+    }
+}
+""",
+                    app,
+                ],
+                text=True,
+                stdout=subprocess.PIPE,
+                timeout=30,
+            ).stdout.strip()
+            if pid.isdigit():
                 stack = work / "obs-sample.txt"
-                subprocess.run(["/usr/bin/sample", pid[0], "1", "-file", stack], timeout=20)
+                subprocess.run(["/usr/bin/sample", pid, "1", "-file", stack], timeout=20)
                 if stack.is_file():
                     data = stack.read_text(errors="replace")
-                    print(data.partition("Call graph:")[2][:14000], flush=True)
+                    print(data[:17000], flush=True)
             raise
         if not (work / "picture.gray").is_file() or not (work / "audio.pcm").is_file():
             raise RuntimeError("The native OBS test did not decode both media tracks.")
