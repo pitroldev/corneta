@@ -11,8 +11,11 @@ for name in "$main" ffmpeg ffmpeg-core mediamtx mediamtx-core; do
   [[ -x "$binary" ]] || { echo "Missing executable: $name" >&2; exit 1; }
   lipo "$binary" -verify_arch "$arch"
   # A third-party binary can require a newer OS than the app's declared minimum.
-  xcrun vtool -arch "$arch" -show-build "$binary" | awk '
-    $1 == "minos" || $1 == "version" {
+  xcrun vtool -arch "$arch" -show-build "$binary" | awk -v binary="$name" '
+    $1 == "cmd" { command = $2 }
+    (command == "LC_BUILD_VERSION" && $1 == "minos") ||
+    (command == "LC_VERSION_MIN_MACOSX" && $1 == "version") {
+      print "Minimum macOS for " binary ": " $2
       split($2, v, ".")
       found = 1
       if (v[1] > 14 || (v[1] == 14 && (v[2] + 0 > 0 || v[3] + 0 > 0))) bad = 1
