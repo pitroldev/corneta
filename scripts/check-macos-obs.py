@@ -22,7 +22,32 @@ def run(*args, timeout=120, **kwargs):
     return subprocess.run(args, check=True, timeout=timeout, **kwargs)
 
 
-def prepare_profile(config, work):
+def needs_menu_bar_start():
+    if platform.machine() != "x86_64" or platform.mac_ver()[0].split(".")[0] != "26":
+        return False
+    # Qt waits synchronously for IconServices when the Intel guest first presents its window.
+    try:
+        run("open", "-g", "-a", "Finder", timeout=10)
+        run(
+            "swift",
+            "-e",
+            """
+import AppKit
+import UniformTypeIdentifiers
+guard NSWorkspace.shared.icon(for: UTType.application).size.width > 0 else { exit(1) }
+""",
+            timeout=15,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        print(
+            "Hosted IconServices unavailable; starting the OBS fixture in the menu bar.", flush=True
+        )
+        return True
+    print("Hosted IconServices responded; using the default OBS window.", flush=True)
+    return False
+
+
+def prepare_profile(config, work, menu_bar):
     user_root = work / "OBS user settings"
     profile_root = work / "OBS profiles"
     user = user_root / "obs-studio"
@@ -38,6 +63,7 @@ def prepare_profile(config, work):
     (user / "user.ini").write_text(
         "[General]\nFirstRun=true\n[Basic]\nProfile=Corneta\nProfileDir=Corneta\n"
         "SceneCollection=Corneta fixture\nSceneCollectionFile=Corneta\n"
+        f"[BasicWindow]\nSysTrayEnabled=true\nSysTrayWhenStarted={'true' if menu_bar else 'false'}\n"
     )
     (profile / "basic.ini").write_text(
         "[General]\nName=Corneta\n[Video]\nBaseCX=320\nBaseCY=180\nOutputCX=320\nOutputCY=180\n"
@@ -169,7 +195,7 @@ else { exit(1) }
         isolated_config.mkdir(mode=0o700)
         config.symlink_to(isolated_config, target_is_directory=True)
         cleanup.callback(config.unlink)
-        prepare_profile(config, work)
+        prepare_profile(config, work, needs_menu_bar_start())
         cleanup.callback(
             run,
             "swift",
