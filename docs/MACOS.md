@@ -25,11 +25,11 @@ The build uses the Contributor identifier, a separate Keychain service and an is
 
 Set the **repository variable** `MACOS_RELEASE_ENABLED=1` to include both Mac architectures in a tagged release. Configure these settings in the protected `production-telemetry` environment used by the signing jobs.
 
-| Setting | Value |
-| --- | --- |
-| Variable `APPLE_SIGNING_IDENTITY` | Full Developer ID Application identity, including the team ID |
-| Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | Base64-encoded PKCS#12 certificate with its private key, and the password |
-| Secrets `APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8` | App Store Connect team key ID, issuer ID and multiline PEM contents of the notary key |
-| Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Existing desktop updater signing key and its password, if used |
+| Setting                                                                   | Value                                                                                 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Variable `APPLE_SIGNING_IDENTITY`                                         | Full Developer ID Application identity, including the team ID                         |
+| Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`                 | Base64-encoded PKCS#12 certificate with its private key, and the password             |
+| Secrets `APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8`           | App Store Connect team key ID, issuer ID and multiline PEM contents of the notary key |
+| Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Existing desktop updater signing key and its password, if used                        |
 
 Both native jobs reuse the scanned frontend for the tagged commit. Each verifies its signed app, stapled ticket, updater signature and mounted disk image before handing off its DMG, archive and signature. The publishing job checks both inventories, regenerates the shared manifest and checksums, and attests the approved files. With the flag off, the Windows release retains its five-file format. With it on, a missing Mac package blocks the entire release. See the [Tauri signing guide](https://v2.tauri.app/distribute/sign/macos/) and the [Apple notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).

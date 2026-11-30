@@ -43,6 +43,7 @@ mod updater;
 extern "C" {}
 
 use crate::i18n::Msg;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -77,6 +78,7 @@ pub(crate) fn apply_native_language(app: &tauri::AppHandle, setting: &str) {
 }
 
 pub struct AppState {
+    quit_dialog_open: AtomicBool,
     pub engine: Mutex<engine::EngineRuntime>,
     pub chat: Mutex<chat::ChatRuntime>,
     pub alerts: Mutex<alerts::AlertRuntime>,
@@ -105,8 +107,21 @@ fn engine_live(app: &tauri::AppHandle) -> bool {
     eng.live
 }
 
-fn confirm_end_live(app: &tauri::AppHandle) -> bool {
+fn request_quit(app: &tauri::AppHandle) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    if !engine_live(app) {
+        shutdown_engine(app);
+        app.exit(0);
+        return;
+    }
+    if app
+        .state::<AppState>()
+        .quit_dialog_open
+        .swap(true, Ordering::Relaxed)
+    {
+        return;
+    }
+    let handle = app.clone();
     app.dialog()
         .message(Msg::ExitLiveWarning.now())
         .title(Msg::ExitTitle.now())
@@ -114,7 +129,17 @@ fn confirm_end_live(app: &tauri::AppHandle) -> bool {
             Msg::ExitConfirm.now(),
             Msg::ExitCancel.now(),
         ))
-        .blocking_show()
+        .show(move |confirmed| {
+            if confirmed {
+                shutdown_engine(&handle);
+                handle.exit(0);
+            } else {
+                handle
+                    .state::<AppState>()
+                    .quit_dialog_open
+                    .store(false, Ordering::Relaxed);
+            }
+        });
 }
 
 fn shutdown_engine(app: &tauri::AppHandle) {
@@ -262,6 +287,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(AppState {
+            quit_dialog_open: AtomicBool::new(false),
             engine: Mutex::new(engine::EngineRuntime::default()),
             chat: Mutex::new(chat::ChatRuntime::default()),
             alerts: Mutex::new(alerts::AlertRuntime::default()),
@@ -461,13 +487,7 @@ pub fn run() {
                     .show_menu_on_left_click(false)
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => show_main(app),
-                        "quit" => {
-                            let ok = !engine_live(app) || confirm_end_live(app);
-                            if ok {
-                                shutdown_engine(app);
-                                app.exit(0);
-                            }
-                        }
+                        "quit" => request_quit(app),
                         _ => {}
                     })
                     .on_tray_icon_event(|tray, event| {
@@ -499,11 +519,7 @@ pub fn run() {
                     tray_hide_hint(app, live);
                 } else if live {
                     api.prevent_close();
-                    if confirm_end_live(app) {
-                        shutdown_engine(app);
-                        // Close was prevented above; exit explicitly after confirmation.
-                        app.exit(0);
-                    }
+                    request_quit(app);
                 } else {
                     shutdown_engine(app);
                 }
@@ -519,8 +535,9 @@ pub fn run() {
                 tauri::RunEvent::ExitRequested {
                     api, code: None, ..
                 } => {
-                    if engine_live(app) && !confirm_end_live(app) {
+                    if engine_live(app) {
                         api.prevent_exit();
+                        request_quit(app);
                         return;
                     }
                     shutdown_engine(app);

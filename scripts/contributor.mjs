@@ -53,6 +53,7 @@ const machineKeys = new Set([
   "INCLUDE",
   "LIB",
   "LIBPATH",
+  "MACOSX_DEPLOYMENT_TARGET",
   "SDKROOT",
   "DEVELOPER_DIR",
   "VCTOOLSINSTALLDIR",

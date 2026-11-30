@@ -58,6 +58,11 @@ static int supervise(int lifetime, const char *core, char **argv) {
 
 int main(int argc, char **argv) {
     (void)argc;
+    // Keep the lifetime pipe out of stdio slots even when the caller starts with a closed stream.
+    for (int fd = 0; fd <= STDERR_FILENO; fd++) {
+        if (fcntl(fd, F_GETFD) == -1 && errno == EBADF && open("/dev/null", O_RDWR) != fd)
+            return EXIT_FAILURE;
+    }
     char executable[PATH_MAX], core[PATH_MAX];
     uint32_t size = sizeof(executable);
     if (_NSGetExecutablePath(executable, &size) != 0 || !realpath(executable, core)) return EXIT_FAILURE;
