@@ -261,4 +261,5 @@ jobs:
       - name: Validate native Contributor and synthetic media
         run: bash scripts/check-macos.sh
       - name: Connect OBS Studio to the packaged local ingest
+        if: ${{ !cancelled() && hashFiles('.artifacts/contributor/target/release/bundle/macos/Corneta Contributor.app/Contents/Info.plist') != '' }}
         run: python3 scripts/check-macos-obs.py

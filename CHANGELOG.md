@@ -15,6 +15,7 @@ in English and Portuguese, with the installers.
 ### Fixed
 
 - OBS profile detection follows custom configuration and profile folders, including on macOS.
+- Replay waits for video data before restoring a seek when opening a recording or switching segments.
 - Sidebar shortcuts recognize Option and a number key on Mac keyboard layouts that produce a symbol.
 - Standby image and video preparation releases stalled encoders and respects cancellation during stream setup.
 

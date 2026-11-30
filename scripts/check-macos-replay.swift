@@ -34,14 +34,22 @@ final class Player: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
             () => reject(new Error("Media error " + video.error?.code)), { once: true }));
         async function playRecording(src) {
             const metadata = next("loadedmetadata");
+            video.preload = "metadata";
             video.src = src;
             await metadata;
             if (video.videoWidth !== 640 || video.videoHeight !== 360 || !(video.duration > 4))
                 throw new Error("Unexpected recording metadata");
+            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+                const firstFrame = next("loadeddata");
+                video.preload = "auto";
+                await firstFrame;
+            }
             const seeked = next("seeked");
             video.currentTime = 2;
             await seeked;
-            if (Math.abs(video.currentTime - 2) > 0.2) throw new Error("Unexpected seek position");
+            if (Math.abs(video.currentTime - 2) > 0.2)
+                throw new Error("Expected 2 s, got " + video.currentTime + " at ready state " + video.readyState
+                    + " with " + video.seekable.length + " seekable ranges in " + video.duration + " s");
             await video.play();
             while (video.currentTime < 2.5) await next("timeupdate");
             video.pause();
