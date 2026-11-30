@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import secrets
 import subprocess
 import tempfile
@@ -22,32 +23,39 @@ def run(*args, timeout=120, **kwargs):
     return subprocess.run(args, check=True, timeout=timeout, **kwargs)
 
 
-def needs_menu_bar_start():
+def prepare_hosted_icons(work):
     if platform.machine() != "x86_64" or platform.mac_ver()[0].split(".")[0] != "26":
-        return False
-    # Qt waits synchronously for IconServices when the Intel guest first presents its window.
+        return
+    source = work / "icon.swift"
+    source.write_text(
+        "import AppKit\nimport UniformTypeIdentifiers\n"
+        "guard let data = NSWorkspace.shared.icon(for: UTType.application).tiffRepresentation, "
+        "!data.isEmpty else { exit(1) }\n"
+    )
+    probe = work / "check-icon"
+    run("swiftc", source, "-o", probe)
     try:
-        run("open", "-g", "-a", "Finder", timeout=10)
-        run(
-            "swift",
-            "-e",
-            """
-import AppKit
-import UniformTypeIdentifiers
-guard NSWorkspace.shared.icon(for: UTType.application).size.width > 0 else { exit(1) }
-""",
-            timeout=15,
-        )
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-        print(
-            "Hosted IconServices unavailable; starting the OBS fixture in the menu bar.", flush=True
-        )
-        return True
-    print("Hosted IconServices responded; using the default OBS window.", flush=True)
-    return False
+        run(probe, timeout=10)
+        return
+    except subprocess.TimeoutExpired:
+        print("Restarting the hosted user's stalled IconServices agent.", flush=True)
+    # The Intel VM's virtual GPU lacks a shader slice. See actions/runner-images#14751.
+    label = "com.apple.iconservices.iconservicesagent"
+    domain = f"gui/{os.getuid()}"
+    original = Path("/System/Library/LaunchAgents") / f"{label}.plist"
+    with original.open("rb") as stream:
+        agent = plistlib.load(stream)
+    agent.setdefault("EnvironmentVariables", {})["MTL_ERROR_MODE"] = "nslog"
+    fixture = work / original.name
+    with fixture.open("wb") as stream:
+        plistlib.dump(agent, stream)
+    subprocess.run(["launchctl", "bootout", f"{domain}/{label}"], timeout=30)
+    run("launchctl", "bootstrap", domain, fixture, timeout=30)
+    run(probe, timeout=30)
+    print("Verified native icon rendering on the hosted Intel desktop.", flush=True)
 
 
-def prepare_profile(config, work, menu_bar):
+def prepare_profile(config, work):
     user_root = work / "OBS user settings"
     profile_root = work / "OBS profiles"
     user = user_root / "obs-studio"
@@ -63,7 +71,6 @@ def prepare_profile(config, work, menu_bar):
     (user / "user.ini").write_text(
         "[General]\nFirstRun=true\n[Basic]\nProfile=Corneta\nProfileDir=Corneta\n"
         "SceneCollection=Corneta fixture\nSceneCollectionFile=Corneta\n"
-        f"[BasicWindow]\nSysTrayEnabled=true\nSysTrayWhenStarted={'true' if menu_bar else 'false'}\n"
     )
     (profile / "basic.ini").write_text(
         "[General]\nName=Corneta\n[Video]\nBaseCX=320\nBaseCY=180\nOutputCX=320\nOutputCY=180\n"
@@ -129,12 +136,7 @@ def main():
     arch, expected = IMAGES[platform.machine()]
     filename = f"OBS-Studio-{OBS_VERSION}-macOS-{arch}.dmg"
     target = Path(".artifacts/contributor/target").resolve()
-    binaries = Path(
-        os.getenv(
-            "CORNETA_OBS_TOOLS",
-            target / "release/bundle/macos/Corneta Contributor.app/Contents/MacOS",
-        )
-    )
+    binaries = target / "release/bundle/macos/Corneta Contributor.app/Contents/MacOS"
     config = Path.home() / "Library/Application Support/obs-studio"
     with (
         tempfile.TemporaryDirectory(prefix="corneta-obs-", dir=os.environ["RUNNER_TEMP"]) as temp,
@@ -195,7 +197,8 @@ else { exit(1) }
         isolated_config.mkdir(mode=0o700)
         config.symlink_to(isolated_config, target_is_directory=True)
         cleanup.callback(config.unlink)
-        prepare_profile(config, work, needs_menu_bar_start())
+        prepare_hosted_icons(work)
+        prepare_profile(config, work)
         cleanup.callback(
             run,
             "swift",
@@ -267,7 +270,6 @@ where app.bundleURL?.standardizedFileURL.path == path {
                 env={
                     **os.environ,
                     "CARGO_TARGET_DIR": str(target),
-                    "CORNETA_OBS_TOOLS": str(binaries),
                     "CORNETA_OBS_FIXTURE": str(work),
                 },
                 timeout=240,
@@ -279,36 +281,6 @@ where app.bundleURL?.standardizedFileURL.path == path {
                         word in line.lower() for word in ("password", "token", "stream key")
                     ):
                         print(line, flush=True)
-            pid = subprocess.run(
-                [
-                    "swift",
-                    "-e",
-                    """
-import AppKit
-import CoreGraphics
-let path = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL.path
-for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.obsproject.obs-studio")
-where app.bundleURL?.standardizedFileURL.path == path {
-    print(app.processIdentifier)
-    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-    for window in windows as? [[String: Any]] ?? [] where window[kCGWindowOwnerPID as String] as? pid_t == app.processIdentifier {
-        let title = window[kCGWindowName as String] ?? "untitled"
-        FileHandle.standardError.write(Data(("OBS window: " + String(describing: title) + "\\n").utf8))
-    }
-}
-""",
-                    app,
-                ],
-                text=True,
-                stdout=subprocess.PIPE,
-                timeout=30,
-            ).stdout.strip()
-            if pid.isdigit():
-                stack = work / "obs-sample.txt"
-                subprocess.run(["/usr/bin/sample", pid, "1", "-file", stack], timeout=20)
-                if stack.is_file():
-                    data = stack.read_text(errors="replace")
-                    print(data[:17000], flush=True)
             raise
         if not (work / "picture.gray").is_file() or not (work / "audio.pcm").is_file():
             raise RuntimeError("The native OBS test did not decode both media tracks.")

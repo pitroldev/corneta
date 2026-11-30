@@ -37,7 +37,8 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
                 .as_path()
         )
     );
-    let bundled_tools = PathBuf::from(std::env::var("CORNETA_OBS_TOOLS")?);
+    let bundled_tools = PathBuf::from(std::env::var("CARGO_TARGET_DIR")?)
+        .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS");
     let env = obs_env::environment();
     assert!(env.installed && !env.running);
     assert_eq!(env.websocket_enabled, Some(true));
@@ -164,8 +165,6 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
             "audio.pcm",
         ])
         .status()?;
-    set_stream(HOST, port, &password, false).map_err(String::from)?;
-    wait_for("OBS to disconnect from Corneta", || !signal().0);
     assert!(decoded.success(), "Failed to decode the local OBS stream");
     let picture = fs::read(work.join("picture.gray"))?;
     let audio = fs::read(work.join("audio.pcm"))?;
@@ -182,6 +181,8 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         picture.iter().max(),
         audio.len() / 2
     );
+    assert_eq!(picture.len(), frame_size * 60, "Expected 60 full frames");
+    assert!(audio.len() >= 16000, "Expected at least one second of PCM");
     assert!(
         picture
             .chunks_exact(frame_size)
@@ -190,5 +191,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         "Expected moving video"
     );
     assert!(peak > 100, "Expected an audible tone");
+    set_stream(HOST, port, &password, false).map_err(String::from)?;
+    wait_for("OBS to disconnect from Corneta", || !signal().0);
     Ok(())
 }
