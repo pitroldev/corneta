@@ -13,7 +13,7 @@ node node_modules/@tauri-apps/cli/tauri.js bundle --bundles app \
   --config src-tauri/tauri.contributor.conf.json \
   --config '{"bundle":{"active":true,"createUpdaterArtifacts":false,"macOS":{"signingIdentity":"-"}}}'
 app="$CARGO_TARGET_DIR/release/bundle/macos/Corneta Contributor.app"
-node scripts/check-bundle.mjs --macos-app "$app"
+bash scripts/check-macos-app.sh "$app"
 "$app/Contents/MacOS/ffmpeg" -hide_banner -version
 "$app/Contents/MacOS/mediamtx" --version
 python3 scripts/check-macos-sidecar.py "$app/Contents/MacOS/ffmpeg"

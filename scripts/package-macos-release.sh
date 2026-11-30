@@ -42,7 +42,8 @@ xcrun stapler validate "$app"
 cargo run --locked --manifest-path scripts/distribution-verify/Cargo.toml -- "$update" "$update.sig" src-tauri/tauri.conf.json
 mkdir "$work/update" "$work/image" "$work/mounted"
 tar -xzf "$update" -C "$work/update"
-node scripts/check-bundle.mjs --macos-app "$work/update/Corneta.app"
+bash scripts/check-macos-app.sh "$work/update/Corneta.app"
+xcrun stapler validate "$work/update/Corneta.app"
 diff -qr "$app" "$work/update/Corneta.app"
 codesign --verify --deep --strict "$work/update/Corneta.app"
 

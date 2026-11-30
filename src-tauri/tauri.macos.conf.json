@@ -3,6 +3,9 @@
   "bundle": {
     "targets": ["app", "dmg"],
     "icon": ["icons/icon.icns"],
+    "resources": {
+      "macos/pt-BR.lproj/InfoPlist.strings": "pt-BR.lproj/InfoPlist.strings"
+    },
     "externalBin": [
       "binaries/ffmpeg",
       "binaries/mediamtx",
