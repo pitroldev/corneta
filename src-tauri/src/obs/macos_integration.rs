@@ -60,38 +60,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         request(&mut socket, "GetCurrentProgramScene", "scene")
             .is_ok_and(|scene| scene["currentProgramSceneName"] == "Corneta fixture")
     });
-    let scene = "Synthetic program";
     let input = "Synthetic video and tone";
-    checked(
-        request_with(
-            &mut socket,
-            "CreateScene",
-            "new-scene",
-            json!({"sceneName": scene}),
-        )?,
-        "CreateScene",
-    )
-    .map_err(String::from)?;
-    let item = checked(request_with(
-        &mut socket,
-        "CreateInput",
-        "media",
-        json!({
-            "sceneName": scene, "inputName": input,
-            "inputKind": "ffmpeg_source", "sceneItemEnabled": true,
-            "inputSettings": {"is_local_file": true, "local_file": work.join("source.mp4"), "looping": true, "hw_decode": false}
-        }),
-    )?, "CreateInput").map_err(String::from)?;
-    checked(
-        request_with(
-            &mut socket,
-            "SetCurrentProgramScene",
-            "program",
-            json!({"sceneName":scene}),
-        )?,
-        "SetCurrentProgramScene",
-    )
-    .map_err(String::from)?;
     wait_for("OBS to activate the media source", || {
         request_with(
             &mut socket,
@@ -115,17 +84,6 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
                 > 150
         })
     });
-    let transform = checked(
-        request_with(
-            &mut socket,
-            "GetSceneItemTransform",
-            "transform",
-            json!({"sceneName":scene,"sceneItemId":item["sceneItemId"]}),
-        )?,
-        "GetSceneItemTransform",
-    )
-    .map_err(String::from)?;
-    println!("OBS scene geometry: {}", transform["sceneItemTransform"]);
     let mut cfg = AppConfig::default();
     cfg.ingest.port = 19380;
     cfg.ingest.key = "corneta-fixture".into();

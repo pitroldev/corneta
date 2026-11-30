@@ -56,6 +56,7 @@ def prepare_profile(config, work):
         )
     )
     scene = "Corneta fixture"
+    media = "Synthetic video and tone"
     (scenes / "Corneta.json").write_text(
         json.dumps(
             {
@@ -63,7 +64,30 @@ def prepare_profile(config, work):
                 "current_scene": scene,
                 "current_program_scene": scene,
                 "scene_order": [{"name": scene}],
-                "sources": [{"name": scene, "id": "scene", "settings": {"items": []}}],
+                "sources": [
+                    {
+                        "name": media,
+                        "id": "ffmpeg_source",
+                        "settings": {
+                            "is_local_file": True,
+                            "local_file": str(work / "source.mp4"),
+                            "looping": True,
+                            "hw_decode": False,
+                        },
+                        "mixers": 1,
+                        "volume": 1.0,
+                    },
+                    {
+                        "name": scene,
+                        "id": "scene",
+                        "settings": {
+                            "id_counter": 1,
+                            "items": [
+                                {"name": media, "id": 1, "visible": True, "scale": {"x": 1, "y": 1}}
+                            ],
+                        },
+                    },
+                ],
             }
         )
     )
@@ -147,22 +171,27 @@ else { exit(1) }
             "-e",
             """
 import AppKit
+import Darwin
 let path = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL.path
 for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.obsproject.obs-studio")
 where app.bundleURL?.standardizedFileURL.path == path {
+    let pid = app.processIdentifier
+    func stillRunning() -> Bool {
+        return !app.isTerminated && (Darwin.kill(pid, 0) == 0 || errno != ESRCH)
+    }
     func waitForExit(_ seconds: TimeInterval) {
         let deadline = ProcessInfo.processInfo.systemUptime + seconds
-        while !app.isTerminated && ProcessInfo.processInfo.systemUptime < deadline {
+        while stillRunning() && ProcessInfo.processInfo.systemUptime < deadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
     }
     app.terminate()
     waitForExit(8)
-    if !app.isTerminated {
-        app.forceTerminate()
+    if stillRunning(), NSRunningApplication(processIdentifier: pid)?.bundleURL?.standardizedFileURL.path == path {
+        Darwin.kill(pid, SIGKILL)
         waitForExit(5)
     }
-    guard app.isTerminated else { exit(1) }
+    guard !stillRunning() else { exit(1) }
 }
 """,
             app,
