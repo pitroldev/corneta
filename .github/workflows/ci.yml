@@ -260,3 +260,5 @@ jobs:
       - uses: ./.github/actions/macos-tools
       - name: Validate native Contributor and synthetic media
         run: bash scripts/check-macos.sh
+      - name: Connect OBS Studio to the packaged local ingest
+        run: python3 scripts/check-macos-obs.py

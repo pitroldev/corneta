@@ -65,7 +65,7 @@ pub(crate) fn parse_global_ini(raw: &str) -> Option<WebSocketSettings> {
             "ServerEnabled" => settings.enabled = parse_bool(value).unwrap_or(false),
             "ServerPort" => settings.port = value.trim().parse().unwrap_or(DEFAULT_PORT),
             "AuthRequired" => settings.auth_required = parse_bool(value).unwrap_or(true),
-            "ServerPassword" => settings.password = value.to_string(),
+            "ServerPassword" => settings.password = unescape_ini_value(value),
             _ => {}
         }
     }
@@ -120,29 +120,50 @@ pub(crate) fn read_settings_from(config_dir: &Path) -> Option<WebSocketSettings>
     read_small(&config_dir.join("global.ini")).and_then(|raw| parse_global_ini(&raw))
 }
 
-fn parse_active_profile_dir(ini: &str) -> Option<String> {
-    let mut in_basic = false;
+fn unescape_ini_value(raw: &str) -> String {
+    let mut chars = raw.chars().peekable();
+    let mut value = String::with_capacity(raw.len());
+    while let Some(ch) = chars.next() {
+        let escaped = match (ch, chars.peek()) {
+            ('\\', Some('\\')) => '\\',
+            ('\\', Some('n')) => '\n',
+            ('\\', Some('r')) => '\r',
+            _ => {
+                value.push(ch);
+                continue;
+            }
+        };
+        chars.next();
+        value.push(escaped);
+    }
+    value
+}
+
+fn ini_value<'a>(ini: &'a str, section: &str, name: &str) -> Option<&'a str> {
+    let mut active = false;
     for line in ini.trim_start_matches('\u{feff}').lines() {
-        let line = line.trim_end_matches('\r');
         let trimmed = line.trim();
         if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            in_basic = trimmed.eq_ignore_ascii_case("[Basic]");
+            active = trimmed.eq_ignore_ascii_case(section);
             continue;
         }
-        if !in_basic {
+        if !active {
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {
             continue;
         };
-        if key.trim().eq_ignore_ascii_case("ProfileDir") {
-            let dir = value.trim();
-            if !dir.is_empty() && !dir.contains(['/', '\\', ':']) && dir != "." && dir != ".." {
-                return Some(dir.to_string());
-            }
+        if key.trim().eq_ignore_ascii_case(name) {
+            return Some(value.trim());
         }
     }
     None
+}
+
+fn parse_active_profile_dir(ini: &str) -> Option<&str> {
+    ini_value(ini, "[Basic]", "ProfileDir").filter(|dir| {
+        !dir.is_empty() && !dir.contains(['/', '\\', ':']) && *dir != "." && *dir != ".."
+    })
 }
 
 /// OBS writes only changed values; a missing encoder key means OBS's H.264 default for that mode.
@@ -187,10 +208,22 @@ pub(crate) fn parse_profile_ini_codec(basic_ini: &str) -> crate::platforms::Vide
 
 /// OBS 31 moved the active profile to `user.ini`; the `global.ini` copy goes stale after migrating.
 pub(crate) fn read_profile_codec_from(config_dir: &Path) -> Option<crate::platforms::VideoCodec> {
-    let profile_dir = ["user.ini", "global.ini"].iter().find_map(|name| {
-        read_small(&config_dir.join(name)).and_then(|raw| parse_active_profile_dir(&raw))
-    })?;
-    let basic_ini = config_dir
+    let global = read_small(&config_dir.join("global.ini")).unwrap_or_default();
+    // OBS stores each override as the parent of obs-studio and falls back if it no longer exists.
+    let location = |name| {
+        ini_value(&global, "[Locations]", name)
+            .map(unescape_ini_value)
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute() && root.is_dir())
+            .map(|root| root.join("obs-studio"))
+            .unwrap_or_else(|| config_dir.to_owned())
+    };
+    let user = read_small(&location("Configuration").join("user.ini"));
+    let profile_dir = user
+        .as_deref()
+        .and_then(parse_active_profile_dir)
+        .or_else(|| parse_active_profile_dir(&global))?;
+    let basic_ini = location("Profiles")
         .join("basic")
         .join("profiles")
         .join(profile_dir)
@@ -495,6 +528,13 @@ mod tests {
         assert!(settings.auth_required);
         assert_eq!(settings.password, SAMPLE);
 
+        let escaped = parse_global_ini(
+            r"[OBSWebSocket]
+ServerPassword=a\\b\nc\rd\q=e",
+        )
+        .unwrap();
+        assert!(escaped.password == "a\\b\nc\rd\\q=e");
+
         let untouched = parse_global_ini("[OBSWebSocket]\nFirstLoad=true\n").unwrap();
         assert!(!untouched.enabled);
         assert_eq!(untouched.port, DEFAULT_PORT);
@@ -621,6 +661,19 @@ mod tests {
             Some(VideoCodec::Hevc),
             "OBS 31 user.ini wins over the stale global.ini copy"
         );
+        let relocated = dir.join("Other location");
+        let moved = relocated.join("obs-studio");
+        std::fs::create_dir_all(&moved).unwrap();
+        std::fs::write(moved.join("user.ini"), "[Basic]\nProfileDir=Sem_nome\n").unwrap();
+        let root = relocated.to_string_lossy().replace('\\', "\\\\");
+        std::fs::write(
+            dir.join("global.ini"),
+            format!("[Locations]\nConfiguration={root}\nProfiles={root}\n"),
+        )
+        .unwrap();
+        assert_eq!(read_profile_codec_from(&dir), None);
+        std::fs::rename(dir.join("basic"), moved.join("basic")).unwrap();
+        assert_eq!(read_profile_codec_from(&dir), Some(VideoCodec::Av1));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

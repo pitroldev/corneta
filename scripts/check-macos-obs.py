@@ -1,0 +1,221 @@
+"""Exercise an official OBS build on a disposable macOS Contributor runner."""
+
+from contextlib import ExitStack
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import secrets
+import shutil
+import subprocess
+import tempfile
+
+
+OBS_VERSION = "33.0.3"
+IMAGES = {
+    "arm64": ("Apple", "92212873b6f84c54285203cac3f846590ac00dfad76b312cf266100ff5edf0c8"),
+    "x86_64": ("Intel", "45269723d1265563524cb3d635fe090a0b0e1104e3a2eb02ee5355bd16742903"),
+}
+
+
+def run(*args, timeout=120, **kwargs):
+    return subprocess.run(args, check=True, timeout=timeout, **kwargs)
+
+
+def prepare_profile(config, work):
+    user_root = work / "OBS user settings"
+    profile_root = work / "OBS profiles"
+    user = user_root / "obs-studio"
+    profile = profile_root / "obs-studio/basic/profiles/Corneta"
+    scenes = config / "basic/scenes"
+    websocket = config / "plugin_config/obs-websocket"
+    for directory in (user, profile, scenes, websocket):
+        directory.mkdir(parents=True)
+    (config / "global.ini").write_text(
+        "[General]\nEnableAutoUpdates=false\nMacOSPermissionsDialogLastShown=1\n"
+        f"[Locations]\nConfiguration={user_root}\nProfiles={profile_root}\n"
+    )
+    (user / "user.ini").write_text(
+        "[General]\nFirstRun=true\n[Basic]\nProfile=Corneta\nProfileDir=Corneta\n"
+        "SceneCollection=Corneta fixture\nSceneCollectionFile=Corneta\n"
+    )
+    (profile / "basic.ini").write_text(
+        "[General]\nName=Corneta\n[Video]\nBaseCX=320\nBaseCY=180\nOutputCX=320\nOutputCY=180\n"
+        "FPSType=0\nFPSCommon=30\n[Output]\nMode=Simple\n[SimpleOutput]\nStreamEncoder=x264\nVBitrate=800\n"
+    )
+    (websocket / "config.json").write_text(
+        json.dumps(
+            {
+                "first_load": False,
+                "server_enabled": True,
+                "alerts_enabled": False,
+                "auth_required": True,
+                "server_port": 17455,
+                "server_password": secrets.token_urlsafe(24),
+            }
+        )
+    )
+    scene = "Corneta fixture"
+    (scenes / "Corneta.json").write_text(
+        json.dumps(
+            {
+                "name": scene,
+                "current_scene": scene,
+                "current_program_scene": scene,
+                "scene_order": [{"name": scene}],
+                "sources": [{"name": scene, "id": "scene", "settings": {"items": []}}],
+            }
+        )
+    )
+
+
+def main():
+    if (
+        platform.system() != "Darwin"
+        or os.getenv("RUNNER_ENVIRONMENT") != "github-hosted"
+        or os.getenv("CORNETA_CONTRIBUTOR") != "1"
+    ):
+        raise RuntimeError("OBS integration requires a disposable hosted macOS Contributor runner.")
+    arch, expected = IMAGES[platform.machine()]
+    filename = f"OBS-Studio-{OBS_VERSION}-macOS-{arch}.dmg"
+    target = Path(".artifacts/contributor/target").resolve()
+    binaries = target / "release/bundle/macos/Corneta Contributor.app/Contents/MacOS"
+    config = Path.home() / "Library/Application Support/obs-studio"
+    with (
+        tempfile.TemporaryDirectory(prefix="corneta-obs-", dir=os.environ["RUNNER_TEMP"]) as temp,
+        ExitStack() as cleanup,
+    ):
+        work = Path(temp).resolve()
+        image = work / filename
+        run(
+            "curl",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--retry",
+            "3",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "-o",
+            image,
+            f"https://github.com/obsproject/obs-studio/releases/download/{OBS_VERSION}/{filename}",
+            timeout=300,
+        )
+        digest = hashlib.sha256()
+        with image.open("rb") as file:
+            for chunk in iter(lambda: file.read(1 << 20), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected:
+            raise RuntimeError("OBS disk image SHA-256 mismatch")
+        mount = work / "mounted"
+        mount.mkdir()
+        run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, image)
+        app = work / "OBS.app"
+        try:
+            (source,) = mount.glob("*.app")
+            run("ditto", source, app)
+        finally:
+            run("hdiutil", "detach", mount)
+        run("codesign", "--verify", "--deep", "--strict", app)
+        register = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+        run(register, "-f", app)
+        cleanup.callback(subprocess.run, [register, "-u", app], timeout=15)
+        run(
+            "swift",
+            "-e",
+            """
+import AppKit
+let url = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
+let id = "com.obsproject.obs-studio"
+guard NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty,
+      NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.standardizedFileURL.path == url.path
+else { exit(1) }
+""",
+            app,
+        )
+        config.mkdir(mode=0o700, exist_ok=False)
+        cleanup.callback(shutil.rmtree, config)
+        prepare_profile(config, work)
+        cleanup.callback(
+            subprocess.run,
+            [
+                "swift",
+                "-e",
+                """
+import AppKit
+let path = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL.path
+for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.obsproject.obs-studio")
+where app.bundleURL?.standardizedFileURL.path == path { app.forceTerminate() }
+""",
+                app,
+            ],
+            timeout=30,
+        )
+        run(
+            binaries / "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=320x180:rate=30",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=660:sample_rate=48000",
+            "-t",
+            "3",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            work / "source.mp4",
+        )
+        try:
+            run(
+                "cargo",
+                "test",
+                "--locked",
+                "--manifest-path",
+                "src-tauri/Cargo.toml",
+                "--lib",
+                "--",
+                "--ignored",
+                "--exact",
+                "obs::macos_integration::authenticated_obs_loopback",
+                "--nocapture",
+                env={
+                    **os.environ,
+                    "CARGO_TARGET_DIR": str(target),
+                    "CORNETA_OBS_FIXTURE": str(work),
+                },
+                timeout=240,
+            )
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            for log in (config / "logs").glob("*.txt"):
+                for line in log.read_text(errors="replace").splitlines():
+                    if (
+                        any(
+                            word in line.lower()
+                            for word in ("error", "failed", "encoder", "websocket server")
+                        )
+                        and "password" not in line.lower()
+                    ):
+                        print(line, flush=True)
+            raise
+        if not (work / "picture.gray").is_file() or not (work / "audio.pcm").is_file():
+            raise RuntimeError("The native OBS test did not decode both media tracks.")
+        print(
+            f"Verified OBS Studio {OBS_VERSION} discovery, authentication, moving video and audio on {platform.machine()}."
+        )
+
+
+if __name__ == "__main__":
+    main()

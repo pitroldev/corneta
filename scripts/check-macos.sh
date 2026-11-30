@@ -17,7 +17,7 @@ python3 scripts/check-macos-sidecar.py "$app/Contents/MacOS/ffmpeg"
 bash scripts/check-macos-install.sh "$app"
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
 cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
-cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --skip contributor_keychain_round_trip --test-threads=1 --nocapture
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --skip contributor_keychain_round_trip --skip authenticated_obs_loopback --test-threads=1 --nocapture
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --exact keys::tests::contributor_keychain_round_trip
 fi
