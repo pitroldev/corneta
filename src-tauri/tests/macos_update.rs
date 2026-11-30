@@ -1,6 +1,6 @@
 #![cfg(all(target_os = "macos", corneta_contributor))]
 
-use axum::{routing::get, Json, Router};
+use axum::{http::header, routing::get, Router};
 use bytes::Bytes;
 use serde_json::json;
 use std::{env, fs, path::Path, time::Duration};
@@ -39,7 +39,15 @@ async fn update_installed_contributor() {
         "platforms": {platform: {"signature": signature.trim(), "url": format!("{origin}/update")}}
     });
     let routes = Router::new()
-        .route("/latest.json", get(async move || Json(manifest)))
+        .route(
+            "/latest.json",
+            get(async move || {
+                (
+                    [(header::CONTENT_TYPE, "application/json")],
+                    manifest.to_string(),
+                )
+            }),
+        )
         .route("/update", get(async move || archive));
     let server = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
     let mut context = mock_context(noop_assets());
