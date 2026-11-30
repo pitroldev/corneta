@@ -799,5 +799,26 @@ mod tests {
                 ],
             );
         }
+        #[cfg(all(target_os = "macos", corneta_contributor))]
+        if std::env::var("RUNNER_ENVIRONMENT").as_deref() == Ok("github-hosted") {
+            use crate::replay_media;
+            let mut player = std::process::Command::new("xcrun");
+            player.current_dir(env!("CARGO_MANIFEST_DIR"));
+            player.args(["swift", "../scripts/check-macos-replay.swift"]);
+            let urls = [source, recording]
+                .map(|file| tauri::async_runtime::block_on(replay_media::open(file)).unwrap());
+            assert!(
+                player.args(&urls).status().unwrap().success(),
+                "Native replay failed"
+            );
+            for url in urls {
+                let reads = replay_media::stats(&url).unwrap();
+                assert!(
+                    reads.bytes_read > 0 && reads.range_requests > 0,
+                    "Expected ranged video reads"
+                );
+                replay_media::release(&url);
+            }
+        }
     }
 }

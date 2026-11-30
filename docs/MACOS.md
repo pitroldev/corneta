@@ -21,6 +21,8 @@ pnpm contrib:app:build
 
 The build uses the Contributor identifier, a separate Keychain service and an isolated Cargo output directory. To exercise the synthetic checks configured in the native CI matrix, run `CORNETA_CONTRIBUTOR=1 bash scripts/check-macos.sh` in that checkout. The check copies the app from a read-only DMG into a temporary Applications folder. A loopback server supplies the new archive signed with a temporary key. The updater rejects damaged bytes and replaces the installed bundle. Hosted runners open the app before and after the update. Gatekeeper approval for public downloads, camera permissions, OBS discovery and hardware encoding depend on the signing identity or host.
 
+On hosted runners the replay check opens both an indexed recording and a remuxed recording in WKWebView. It serves the files through Corneta's replay server, applies the application's content security policy and checks seeking, playback and byte-range reads.
+
 Hosted CI also runs `python3 scripts/check-macos-obs.py` after the native checks. It installs a pinned OBS Studio build using a verified disk image and creates a disposable OBS configuration with relocated profiles. Corneta detects and opens OBS, configures its authenticated WebSocket connection and receives synthetic moving video and audio through the packaged MediaMTX on loopback. The check requires a fresh hosted runner with no OBS configuration.
 
 When running the CI workflow manually, select `include_macos_26` to exercise both chips on macOS 26 alongside the standard macOS 15 jobs.
