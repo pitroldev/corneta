@@ -330,6 +330,14 @@ jobs:
     needs: windows
     if: vars.MACOS_RELEASE_ENABLED == '1'
     uses: ./.github/workflows/macos-distribution.yml
+    secrets: &macos_signing_secrets
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     with:
       runner: macos-15
       sha: ${{ needs.windows.outputs.sha }}
@@ -340,6 +348,7 @@ jobs:
     needs: windows
     if: vars.MACOS_RELEASE_ENABLED == '1'
     uses: ./.github/workflows/macos-distribution.yml
+    secrets: *macos_signing_secrets
     with:
       runner: macos-15-intel
       sha: ${{ needs.windows.outputs.sha }}

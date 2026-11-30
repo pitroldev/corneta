@@ -13,7 +13,7 @@ runs:
         pnpm --version
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       with:
-        workspaces: src-tauri
+        workspaces: src-tauri -> ${{ env.CORNETA_CONTRIBUTOR == '1' && '../.artifacts/contributor/target' || 'target' }}
     - shell: bash
       run: |
         brew install cmake meson ninja nasm pkgconf
