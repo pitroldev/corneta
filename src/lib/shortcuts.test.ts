@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { captureShortcut, shortcutErrorKey, shortcutLabel } from "./shortcuts";
+import {
+  captureShortcut,
+  navigationShortcutIndex,
+  shortcutErrorKey,
+  shortcutLabel,
+} from "./shortcuts";
 
 const event = {
   code: "KeyK",
@@ -10,6 +15,37 @@ const event = {
   isComposing: false,
   repeat: false,
 };
+
+describe("sidebar navigation shortcuts", () => {
+  const optionThree = {
+    ...event,
+    ctrlKey: false,
+    altKey: true,
+    code: "Digit3",
+    key: "£",
+    defaultPrevented: false,
+  };
+
+  it("identifies an Option-modified number row by position and preserves numeric keypad input", () => {
+    expect(navigationShortcutIndex(optionThree)).toBe(2);
+    expect(
+      navigationShortcutIndex({ ...optionThree, code: "Numpad2", key: "2" }),
+    ).toBe(1);
+  });
+
+  it.each([
+    { altKey: false },
+    { ctrlKey: true },
+    { metaKey: true },
+    { shiftKey: true },
+    { isComposing: true },
+    { defaultPrevented: true },
+    { code: "KeyE", key: "Dead" },
+    { code: "", key: "" },
+  ])("leaves other key combinations alone (%j)", (patch) => {
+    expect(navigationShortcutIndex({ ...optionThree, ...patch })).toBe(-1);
+  });
+});
 
 describe("global shortcut capture", () => {
   it.each([

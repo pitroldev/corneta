@@ -26,7 +26,7 @@ const SCREENS: Screen[] = NAV_ORDER;
 import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { LiveBar } from "./components/LiveBar";
-import { shortcutErrorKey } from "./lib/shortcuts";
+import { navigationShortcutIndex, shortcutErrorKey } from "./lib/shortcuts";
 import { Toaster } from "./components/Toaster";
 import { Onboarding } from "./components/Onboarding";
 import { TelemetryConsentNotice } from "./components/TelemetryConsent";
@@ -335,7 +335,8 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey) return;
+      const index = navigationShortcutIndex(e);
+      if (index < 0 || index >= SCREENS.length) return;
       const el = document.activeElement as HTMLElement | null;
       if (
         el &&
@@ -344,11 +345,8 @@ export default function App() {
           el.isContentEditable)
       )
         return;
-      const i = "12345678".indexOf(e.key);
-      if (i >= 0 && i < SCREENS.length) {
-        e.preventDefault();
-        navigate(SCREENS[i]);
-      }
+      e.preventDefault();
+      navigate(SCREENS[index]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

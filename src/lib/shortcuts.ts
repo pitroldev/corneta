@@ -20,6 +20,34 @@ export function shortcutErrorKey(error: unknown): MessageKey {
     : failureKeys.registerFailed;
 }
 
+export function navigationShortcutIndex(
+  event: Pick<
+    KeyboardEvent,
+    | "key"
+    | "code"
+    | "altKey"
+    | "ctrlKey"
+    | "metaKey"
+    | "shiftKey"
+    | "isComposing"
+    | "defaultPrevented"
+  >,
+): number {
+  if (
+    !event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    event.defaultPrevented
+  )
+    return -1;
+  if (/^[1-9]$/.test(event.key)) return Number(event.key) - 1;
+  // Option can produce a symbol even when the physical key is on the number row.
+  if (!event.shiftKey && /^Digit[1-9]$/.test(event.code))
+    return Number(event.code.slice(-1)) - 1;
+  return -1;
+}
+
 export type ShortcutCaptureResult =
   | { kind: "cancel" | "ignore" | "needsModifier" | "unsupported" }
   | { kind: "shortcut"; value: string };

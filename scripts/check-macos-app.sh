@@ -22,3 +22,17 @@ for name in "$main" ffmpeg ffmpeg-core mediamtx mediamtx-core; do
 done
 plutil -lint "$app/Contents/Resources/pt-BR.lproj/InfoPlist.strings"
 node scripts/check-bundle.mjs --macos-app "$app"
+
+ffmpeg="$app/Contents/MacOS/ffmpeg"
+encoders=$("$ffmpeg" -hide_banner -encoders | awk '{print $2}')
+for codec in libx264 libx265 libsvtav1 h264_videotoolbox hevc_videotoolbox aac; do
+  grep -Fxq "$codec" <<< "$encoders" || { echo "Missing packaged encoder: $codec" >&2; exit 1; }
+done
+outputs=$("$ffmpeg" -hide_banner -protocols | awk '/^Output:/ { output = 1; next } output { print $1 }')
+for protocol in rtmp rtmps; do
+  grep -Fxq "$protocol" <<< "$outputs" || { echo "Missing output protocol: $protocol" >&2; exit 1; }
+done
+# Exercise both sides of a pipe through the shipped launchers without opening any network destination.
+"$ffmpeg" -nostdin -v error -f lavfi -i testsrc2=size=160x90:rate=10 -f lavfi -i sine=frequency=440 \
+  -t 0.5 -c:v libx264 -pix_fmt yuv420p -c:a aac -f flv -flvflags no_duration_filesize pipe:1 |
+  "$ffmpeg" -nostdin -v error -xerror -i pipe:0 -map 0:v:0 -map 0:a:0 -f null -

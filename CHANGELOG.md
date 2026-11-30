@@ -12,6 +12,10 @@ in English and Portuguese, with the installers.
 
 - Native macOS 14+ builds for Apple Silicon and Intel, including bundled media tools, VideoToolbox, OBS discovery, Keychain integration, Finder actions and architecture-specific signed distribution.
 
+### Fixed
+
+- Sidebar shortcuts recognize Option and a number key on Mac keyboard layouts that produce a symbol.
+
 ## [0.17.0] - 2026-11-20
 
 ### Added
