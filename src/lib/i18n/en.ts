@@ -239,9 +239,9 @@ export const en: Dict = {
   "chat.alertsrc.status.invalidToken": "invalid token",
   "chat.alertsrc.status.live": "live",
   "chat.alertsrc.tokenSaved": "token saved",
-  "chat.alertsrc.tokenStored.chip": "Token in Windows Credential Manager",
+  "chat.alertsrc.tokenStored.chip": "Token in your system credential vault",
   "chat.alertsrc.tokenStored.toast":
-    "Saved your token in Windows Credential Manager 🔒",
+    "Saved your token in your system credential vault 🔒",
   "chat.autoconnect.hint": "So you don't have to click Connect every stream.",
   "chat.autoconnect.label": "Connect the chat for me when I go live",
   "chat.byok.forget": "forget my credentials",
@@ -371,9 +371,9 @@ export const en: Dict = {
   "chat.highlight.bar.label": "On OBS screen: {author}",
   "chat.kick.creds.openDeveloper": "open Developer",
   "chat.kick.creds.redirect":
-    "Use the redirect **http://localhost:7395/callback**. The secret only ever goes into Windows Credential Manager.",
+    "Use the redirect **http://localhost:7395/callback**. The secret only ever goes into your system credential vault.",
   "chat.kick.creds.saved.toast":
-    "Saved your Kick credentials in Windows Credential Manager 🔒",
+    "Saved your Kick credentials in your system credential vault 🔒",
   "chat.login.prompt": "Sign in to your account to **send** and **moderate**",
   "chat.login.prompt.cta": "Set up →",
   "chat.loginrow.browser.note":
@@ -1445,7 +1445,7 @@ export const en: Dict = {
   "golive.tile.safety.noneSub": "none on",
   "golive.toast.stopArmed": "Press the shortcut again to end the live.",
   "platforms.footer.hint":
-    "Drag the handle to reorder. Keys stay in the Windows vault, never in a file.",
+    "Drag the handle to reorder. Keys stay in your system credential vault, never in a file.",
   "platforms.picker.experimental": "They work, but may still change or fail.",
   "platforms.summary.allReady.one": "{count} platform ready to stream.",
   "platforms.summary.allReady.other":
@@ -1458,7 +1458,7 @@ export const en: Dict = {
   "platforms.target.sub.noUrl":
     "Missing the server address — open it to fill in",
   "platforms.target.sub.off": "Left out of upcoming streams",
-  "platforms.target.sub.ready": "Key saved in the Windows vault",
+  "platforms.target.sub.ready": "Key saved in your system credential vault",
   "platforms.target.sub.youtubeAuto":
     "Automatic YouTube — I create the broadcast when you GO LIVE",
   "reports.channel.audienceLatest": "Last reading: {status}",
@@ -1520,7 +1520,7 @@ export const en: Dict = {
   "chat.youtube.creds.guide.hide": "hide the guide",
   "chat.youtube.creds.guide.show": "how do I get these?",
   "chat.youtube.creds.saved.toast":
-    "Saved your YouTube credentials in Windows Credential Manager 🔒",
+    "Saved your YouTube credentials in your system credential vault 🔒",
   "settings.deck.desc":
     "Use your phone as a stream panel: mark moments, turn on BE RIGHT BACK, switch scenes and follow chat without leaving your game.",
   "settings.deck.device.connected": "Connected now",
@@ -1556,7 +1556,7 @@ export const en: Dict = {
   "settings.deck.title": "Deck mode",
   "settings.deck.toggle": "Turn on deck mode",
   "settings.deck.toggle.desc":
-    "Opens a page on your home network, only for phones you pair. The first time, Windows may ask about the firewall: allow it on private networks.",
+    "Opens a page on your home network, only for phones you pair. The first time, your system may ask for local network access: allow it on private networks.",
   "sidebar.aria": "Main navigation",
   "sidebar.group.live": "Streaming",
   "sidebar.group.prepare": "Set up",
@@ -1696,7 +1696,7 @@ export const en: Dict = {
   "core.chat.autoConnect.failed":
     "Couldn't connect the chat on my own — open the Chat screen and hit Connect.",
   "core.mesa.camera.blocked":
-    "Couldn't open your camera and mic — Windows is blocking them. Unblock them in Windows privacy.",
+    "Couldn't open your camera and mic — access is blocked. Allow Corneta in your privacy settings.",
   "core.mesa.camera.busy":
     "Couldn't open your camera — is another app using it? Close it and turn it on again.",
   "core.mesa.camera.failed":
@@ -2300,7 +2300,7 @@ export const en: Dict = {
   "platforms.key.hide": "Hide the stream key",
   "platforms.key.pasteSave": "Paste and save",
   "platforms.key.pasteSaveTitle":
-    "Pastes from your clipboard and puts it straight into Windows Credential Manager",
+    "Pastes from your clipboard and puts it straight into your system credential vault",
   "platforms.key.pastedUrlOnly":
     "That's the server address, not the key — paste the stream key sitting right next to it in the dashboard 🔑",
   "platforms.key.placeholder": "Paste the stream key the platform gave you",
@@ -2310,9 +2310,9 @@ export const en: Dict = {
   "platforms.key.removed": "Removed your stream key",
   "platforms.key.save": "Save",
   "platforms.key.saveFailed": "Couldn't save the stream key — {err}",
-  "platforms.key.saved": "Stream key in Windows Credential Manager",
+  "platforms.key.saved": "Stream key in your system credential vault",
   "platforms.key.savedToast":
-    "Saved your stream key in Windows Credential Manager 🔒",
+    "Saved your stream key in your system credential vault 🔒",
   "platforms.key.show": "Show the stream key",
   "platforms.key.strippedUrl":
     "That looked like the whole URL — I kept just the stream key 👍",
@@ -2370,8 +2370,8 @@ export const en: Dict = {
   "platforms.mesa.obs.waitTitle":
     "Connecting to the Table… I'll unlock this the second it connects",
   "platforms.mesa.openCam": "Turn on my camera",
-  "platforms.mesa.privacy.camera": "Open Windows privacy (camera)",
-  "platforms.mesa.privacy.mic": "Open Windows privacy (microphone)",
+  "platforms.mesa.privacy.camera": "Open privacy settings (camera)",
+  "platforms.mesa.privacy.mic": "Open privacy settings (microphone)",
   "platforms.mesa.retry": "Try again",
   "platforms.mesa.status.connecting": "connecting…",
   "platforms.mesa.status.error": "went sideways",
@@ -3032,7 +3032,7 @@ export const en: Dict = {
 
   "settings.language.title": "Language",
   "settings.language.desc":
-    "On automatic, Corneta follows your Windows language. Switching takes effect right away, no restart.",
+    "On automatic, Corneta follows your system language. Switching takes effect right away, no restart.",
   "settings.language.auto": "Automatic",
   "settings.appearance.lightTheme.title": "Light theme",
   "settings.appearance.lightTheme.toggle": "Light theme",
@@ -3054,7 +3054,7 @@ export const en: Dict = {
   "settings.brb.slate.using.video": "Using: {file} (video, with sound)",
   "settings.brb.slate.using.video.fallback": "the video you picked",
   "settings.data.backup.desc":
-    "Saves your settings to a file. Your stream keys stay in Windows Credential Manager and don't go with it. Importing replaces the settings you have now.",
+    "Saves your settings to a file. Your stream keys stay in your system credential vault and don't go with it. Importing replaces the settings you have now.",
   "settings.data.backup.export": "Export",
   "settings.data.backup.import": "Import",
   "settings.data.backup.import.confirm": "Replace your current settings?",
@@ -3170,7 +3170,7 @@ export const en: Dict = {
   "settings.obs.autostart.title": "Start OBS too",
   "settings.obs.autostart.toggle": "Start OBS too",
   "settings.obs.ingest.desc":
-    "The local address where OBS hands your video over. The {key} below is only between OBS and Corneta — it's not your platform stream key, which stays in Windows Credential Manager.",
+    "The local address where OBS hands your video over. The {key} below is only between OBS and Corneta — it's not your platform stream key, which stays in your system credential vault.",
   "settings.obs.ingest.desc.key": "key",
   "settings.obs.ingest.liveLock":
     "You're live — I locked this address so I don't drop OBS in the middle of your stream.",
@@ -3197,7 +3197,7 @@ export const en: Dict = {
   "settings.safety.bitrate.title":
     "Hold the stream up when your internet chokes (auto-bitrate)",
   "settings.safety.blackScreen.desc":
-    "If the picture coming out of OBS stays fully black for over 10 s — a game capture that went dark, an empty scene — Corneta warns you here and with a Windows notification. A very dark game can set off a false alarm, so it starts off.",
+    "If the picture coming out of OBS stays fully black for over 10 s — a game capture that went dark, an empty scene — Corneta warns you here and with a desktop notification. A very dark game can set off a false alarm, so it starts off.",
   "settings.safety.blackScreen.title": "Black screen alert",
   "settings.safety.brb.desc":
     "If OBS drops mid-stream, the “BE RIGHT BACK” screen goes on air without dropping the platforms — from the viewer's side the stream doesn't even blink, and it comes back on its own when the signal returns.",
@@ -3205,21 +3205,21 @@ export const en: Dict = {
   "settings.safety.desc":
     "What holds your stream up when OBS drops or your internet chokes.",
   "settings.safety.frozen.desc":
-    "If the picture coming out of OBS stays still for over 20 s — a game capture stuck after Alt+Tab, a camera that froze — Corneta warns you here and with a Windows notification. A “starting soon” screen sits still too, so it starts off.",
+    "If the picture coming out of OBS stays still for over 20 s — a game capture stuck after Alt+Tab, a camera that froze — Corneta warns you here and with a desktop notification. A “starting soon” screen sits still too, so it starts off.",
   "settings.safety.frozen.title": "Frozen picture alert",
   "settings.safety.loudness.desc":
     "Corneta evens out your audio before it goes out — no “can't hear you” from chat, no blown-out ears when you switch scenes. If you already normalize in OBS, leave this off so the two don't fight.",
   "settings.safety.loudness.title": "Audio normalizer",
   "settings.safety.silent.desc":
-    "If no sound at all comes out of OBS for over 30 s — a headset muted on its cable, the wrong mic picked in Windows — Corneta warns you here and with a Windows notification. Going quiet for a while behind a noise gate can set off a false alarm, so it starts off.",
+    "If no sound at all comes out of OBS for over 30 s — a headset muted on its cable, the wrong mic picked in system settings — Corneta warns you here and with a desktop notification. Going quiet for a while behind a noise gate can set off a false alarm, so it starts off.",
   "settings.safety.silent.title": "No-sound alert",
   "settings.safety.state.armed": "Armed",
   "settings.safety.state.off": "off",
   "settings.safety.title": "Safety nets",
   "settings.system.autostart.desc":
     "Opens Corneta on its own when you turn the PC on.",
-  "settings.system.autostart.title": "Start with Windows",
-  "settings.system.autostart.toggle": "Start with Windows",
+  "settings.system.autostart.title": "Open at login",
+  "settings.system.autostart.toggle": "Open at login",
   "settings.system.title": "System",
   "settings.system.tray.desc":
     "Closing the window hides Corneta next to the clock (the stream keeps going). To quit for good, use the tray menu.",
@@ -3238,7 +3238,7 @@ export const en: Dict = {
   "settings.record.dir.error.notDir":
     "That isn't a folder — point me at a folder.",
   "settings.record.dir.error.readonly":
-    "I can't write to that folder — pick another one or allow it in Windows.",
+    "I can't write to that folder — pick another one or allow access in system settings.",
   "settings.record.dir.free": "{size} GB free — about {hours} h of streaming",
   "settings.record.dir.label": "Save to",
   "settings.record.dir.open": "Open folder",
@@ -3267,7 +3267,7 @@ export const en: Dict = {
     "Saves what went out, without the weight (no re-encoding). Uses about {gb} GB per hour at your current bitrate.",
   "settings.record.video.label": "Record video",
   "settings.record.warn.longPath":
-    "That path is quite long — Windows may complain.",
+    "That path is quite long — try a shorter folder name.",
   "settings.record.warn.network":
     "Network or removable drive: if it disappears mid-stream, recording stops (your stream doesn't).",
   "settings.tab.general": "General",

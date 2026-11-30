@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::domain::{
     self, AfterSegment, DirCheck, DirProblem, RestartBudget, SegmentProgress, DISK_FLOOR,
@@ -8,13 +8,6 @@ use super::domain::{
 
 const GB: u64 = 1024 * 1024 * 1024;
 const AFTER_SOURCE_WAIT: u128 = domain::WAIT_FOR_SOURCE_MS + 1;
-
-#[cfg(windows)]
-fn bundled_ffmpeg() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("binaries")
-        .join("ffmpeg-x86_64-pc-windows-msvc.exe")
-}
 
 #[test]
 fn out_time_is_parsed_in_milliseconds() {
@@ -415,12 +408,12 @@ fn requested_stop_overrides_the_failure_reason() {
     assert_eq!(domain::final_reason(false, REASON_DISK), REASON_DISK);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 #[test]
 fn bundled_ffmpeg_accepts_and_decodes_the_recording() {
     use std::process::Command;
 
-    let ffmpeg = bundled_ffmpeg();
+    let ffmpeg = crate::tests::bundled_ffmpeg();
     assert!(
         ffmpeg.is_file(),
         "the FFmpeg sidecar must exist to validate recording"
@@ -470,7 +463,7 @@ fn bundled_ffmpeg_accepts_and_decodes_the_recording() {
                 selector,
                 "-f",
                 "null",
-                "NUL",
+                "-",
             ])
             .output()
             .unwrap();

@@ -420,20 +420,17 @@ fn setup_and_pump(
         .stdin
         .take()
         .expect("output ffmpeg has no stdin pipe");
+    let mut out_child = crate::job::WatchedChild::new(out_child);
     // A blocked stdin write cannot observe cancellation; the watchdog kills the publisher.
     let mut gen_done = Arc::new(AtomicBool::new(false));
-    spawn_output_watchdog(
-        running.clone(),
-        gen_done.clone(),
-        crate::job::Killer::new(&out_child),
-    );
+    spawn_output_watchdog(running.clone(), gen_done.clone(), out_child.clone());
 
     if write_preamble(&mut out_stdin).is_err()
         || write_tag(&mut out_stdin, 9, 0, &seqhdr_video(&avcc)).is_err()
         || write_tag(&mut out_stdin, 8, 0, &asc.bytes).is_err()
     {
         gen_done.store(true, Ordering::Relaxed);
-        kill(&mut out_child);
+        out_child.stop();
         return fail_setup(
             &mut in_child,
             &rx,
@@ -603,7 +600,7 @@ fn setup_and_pump(
         if publisher_down_since.is_none() && !write_ops(&mut out_stdin, &ops) {
             log::warn!("splicer: output ffmpeg exited (broken pipe); restarting the publisher");
             gen_done.store(true, Ordering::Relaxed);
-            kill(&mut out_child);
+            out_child.stop();
             publisher_wait_ms = publisher_budget
                 .next_delay(pump_started.elapsed().as_millis() as u64)
                 .unwrap_or(PUBLISHER_MAX_WAIT_MS);
@@ -664,7 +661,7 @@ fn setup_and_pump(
     // Reap the publisher before joining readers, and drain channels to release blocked sends.
     gen_done.store(true, Ordering::Relaxed);
     kill(&mut in_child);
-    kill(&mut out_child);
+    out_child.stop();
     drain_and_join(&rx, reader.take());
     slate_on.store(false, Ordering::Relaxed);
     log::info!("splicer: stopped");
@@ -895,7 +892,11 @@ fn restart_publisher(
     asc: &Asc,
     headers_ts: u32,
     running: &Arc<AtomicBool>,
-) -> Option<(Child, std::process::ChildStdin, Arc<AtomicBool>)> {
+) -> Option<(
+    crate::job::WatchedChild,
+    std::process::ChildStdin,
+    Arc<AtomicBool>,
+)> {
     let mut child = match spawn_output(ffmpeg, program) {
         Ok(child) => child,
         Err(e) => {
@@ -907,18 +908,15 @@ fn restart_publisher(
         kill(&mut child);
         return None;
     };
+    let child = crate::job::WatchedChild::new(child);
     let done = Arc::new(AtomicBool::new(false));
-    spawn_output_watchdog(
-        running.clone(),
-        done.clone(),
-        crate::job::Killer::new(&child),
-    );
+    spawn_output_watchdog(running.clone(), done.clone(), child.clone());
     if write_preamble(&mut stdin).is_err()
         || write_tag(&mut stdin, 9, headers_ts, &seqhdr_video(avcc)).is_err()
         || write_tag(&mut stdin, 8, headers_ts, &asc.bytes).is_err()
     {
         done.store(true, Ordering::Relaxed);
-        kill(&mut child);
+        child.stop();
         return None;
     }
     Some((child, stdin, done))
@@ -927,7 +925,7 @@ fn restart_publisher(
 fn spawn_output_watchdog(
     running: Arc<AtomicBool>,
     gen_done: Arc<AtomicBool>,
-    killer: Option<crate::job::Killer>,
+    child: crate::job::WatchedChild,
 ) {
     std::thread::spawn(move || {
         while running.load(Ordering::Relaxed) && !gen_done.load(Ordering::Relaxed) {
@@ -935,9 +933,7 @@ fn spawn_output_watchdog(
         }
         std::thread::sleep(Duration::from_millis(1200)); // Allow normal teardown to finish first.
         if !gen_done.load(Ordering::Relaxed) {
-            if let Some(killer) = &killer {
-                killer.kill();
-            }
+            child.stop();
         }
     });
 }

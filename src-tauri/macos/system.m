@@ -1,0 +1,41 @@
+#import <AppKit/AppKit.h>
+#include <string.h>
+#import <IOKit/IOKitLib.h>
+
+int corneta_preferred_language(void) {
+    @autoreleasepool {
+        for (NSString *tag in NSLocale.preferredLanguages) {
+            NSString *language = [NSLocale componentsFromLocaleIdentifier:tag][NSLocaleLanguageCode];
+            if ([language isEqualToString:@"pt"]) return 1;
+            if ([language isEqualToString:@"en"]) return 0;
+        }
+        return 0;
+    }
+}
+
+double corneta_gpu_utilization(void) {
+    @autoreleasepool {
+        io_iterator_t devices = IO_OBJECT_NULL;
+        if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &devices) != KERN_SUCCESS)
+            return -1;
+        double busiest = -1;
+        io_object_t device;
+        while ((device = IOIteratorNext(devices))) {
+            id stats = CFBridgingRelease(IORegistryEntryCreateCFProperty(device, CFSTR("PerformanceStatistics"), kCFAllocatorDefault, 0));
+            IOObjectRelease(device);
+            if (![stats isKindOfClass:NSDictionary.class]) continue;
+            id value = stats[@"Device Utilization %"];
+            if ([value isKindOfClass:NSNumber.class] && [value doubleValue] >= 0 && [value doubleValue] <= 100)
+                busiest = MAX(busiest, [value doubleValue]);
+        }
+        IOObjectRelease(devices);
+        return busiest;
+    }
+}
+
+char *corneta_app_path(const char *bundle_id) {
+    @autoreleasepool {
+        NSURL *url = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:[NSString stringWithUTF8String:bundle_id]];
+        return url.fileSystemRepresentation ? strdup(url.fileSystemRepresentation) : NULL;
+    }
+}

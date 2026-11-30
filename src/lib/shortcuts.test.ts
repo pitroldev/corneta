@@ -85,6 +85,11 @@ describe("global shortcut capture", () => {
 });
 
 describe("shortcut labels", () => {
+  it("shows Mac modifiers without changing the stored accelerator", () => {
+    expect(shortcutLabel("CommandOrControl+Alt+KeyL", true)).toBe("⌘+⌥+L");
+    expect(shortcutLabel("Super+F9", true)).toBe("⌘+F9");
+  });
+
   it.each([
     ["CommandOrControl+Alt+L", "Ctrl+Alt+L"],
     ["Control+Alt+KeyL", "Ctrl+Alt+L"],
@@ -92,6 +97,6 @@ describe("shortcut labels", () => {
     ["Super+F9", "Win+F9"],
     ["Control+NumpadAdd", "Ctrl+NumpadAdd"],
   ])("shows %s as %s", (value, label) => {
-    expect(shortcutLabel(value)).toBe(label);
+    expect(shortcutLabel(value, false)).toBe(label);
   });
 });

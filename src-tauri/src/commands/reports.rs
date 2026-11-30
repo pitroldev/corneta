@@ -279,20 +279,12 @@ pub fn cancel_clips_batch() {
 }
 
 #[tauri::command]
-pub fn open_clips_export_folder() -> Result<(), String> {
+pub fn open_clips_export_folder(app: AppHandle) -> Result<(), String> {
     let dir = crate::clips::last_export_dir().ok_or_else(|| Msg::ClipsNoFolder.now())?;
     if !dir.is_dir() {
         return Err(Msg::ClipsInvalidDir.now());
     }
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    super::desktop::open_folder(&app, &dir)
 }
 
 #[tauri::command]
@@ -300,29 +292,13 @@ pub fn open_recording_folder(app: AppHandle) -> Result<(), String> {
     let dir = recording_dir(&app)
         .or_else(|| session::sessions_dir(&app))
         .ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    super::desktop::open_folder(&app, &dir)
 }
 
 #[tauri::command]
 pub fn open_sessions_dir(app: AppHandle) -> Result<(), String> {
     let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    super::desktop::open_folder(&app, &dir)
 }
 
 #[derive(Serialize)]

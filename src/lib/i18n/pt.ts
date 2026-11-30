@@ -367,7 +367,7 @@ export const pt = {
   "chat.highlight.bar.label": "Na tela do OBS: {author}",
   "chat.kick.creds.openDeveloper": "abrir Developer",
   "chat.kick.creds.redirect":
-    "Use o redirect **http://localhost:7395/callback**. O segredo fica só no cofre do Windows.",
+    "Use o redirect **http://localhost:7395/callback**. O segredo fica só no cofre do sistema.",
   "chat.kick.creds.saved.toast": "Credenciais da Kick no cofre 🔒",
   "chat.login.prompt": "Entre na sua conta pra **enviar** e **moderar**",
   "chat.login.prompt.cta": "Configurar →",
@@ -1435,7 +1435,7 @@ export const pt = {
   "golive.tile.safety.noneSub": "nenhuma ligada",
   "golive.toast.stopArmed": "Aperte o atalho de novo pra encerrar a live.",
   "platforms.footer.hint":
-    "Arraste pela alça pra mudar a ordem. As chaves ficam no cofre do Windows, nunca em arquivo.",
+    "Arraste pela alça pra mudar a ordem. As chaves ficam no cofre do sistema, nunca em arquivo.",
   "platforms.picker.experimental":
     "Funcionam, mas ainda podem mudar ou falhar.",
   "platforms.summary.allReady.one": "{count} plataforma pronta pra live.",
@@ -1449,7 +1449,7 @@ export const pt = {
   "platforms.target.sub.noUrl":
     "Falta o endereço do servidor — abra pra preencher",
   "platforms.target.sub.off": "Fora das próximas lives",
-  "platforms.target.sub.ready": "Chave guardada no cofre do Windows",
+  "platforms.target.sub.ready": "Chave guardada no cofre do sistema",
   "platforms.target.sub.youtubeAuto":
     "YouTube automático — eu crio a transmissão no BORA AO VIVO",
   "reports.channel.audienceLatest": "Última leitura: {status}",
@@ -1545,7 +1545,7 @@ export const pt = {
   "settings.deck.title": "Modo deck",
   "settings.deck.toggle": "Ligar o modo deck",
   "settings.deck.toggle.desc":
-    "Abre uma página na rede de casa só pros celulares que você parear. Na primeira vez, o Windows pode perguntar sobre o firewall: permita em redes privadas.",
+    "Abre uma página na rede de casa só pros celulares que você parear. Na primeira vez, o sistema pode pedir acesso à rede local: permita na sua rede privada.",
   "sidebar.aria": "Navegação principal",
   "sidebar.group.live": "Na live",
   "sidebar.group.prepare": "Preparar",
@@ -1688,7 +1688,7 @@ export const pt = {
   "core.chat.autoConnect.failed":
     "Não consegui ligar o chat sozinho — vá na tela Chat e clique em Conectar.",
   "core.mesa.camera.blocked":
-    "Não consegui abrir a câmera e o microfone — o Windows tá bloqueando. Libera aí na privacidade.",
+    "Não consegui abrir a câmera e o microfone — o sistema tá bloqueando. Libera aí na privacidade.",
   "core.mesa.camera.busy":
     "Não consegui abrir a câmera — outro app tá usando ela? Fecha ele e liga de novo.",
   "core.mesa.camera.failed":
@@ -3025,7 +3025,7 @@ export const pt = {
 
   "settings.language.title": "Idioma",
   "settings.language.desc":
-    "Em automático, a Corneta segue o idioma do Windows. A troca vale na hora, sem reiniciar.",
+    "Em automático, a Corneta segue o idioma do sistema. A troca vale na hora, sem reiniciar.",
   "settings.language.auto": "Automático",
   "settings.appearance.lightTheme.title": "Tema claro",
   "settings.appearance.lightTheme.toggle": "Tema claro",
@@ -3193,7 +3193,7 @@ export const pt = {
   "settings.safety.bitrate.title":
     "Segurar a live quando a internet aperta (auto-bitrate)",
   "settings.safety.blackScreen.desc":
-    "Se a imagem que sai do OBS ficar toda preta por mais de 10 s — uma captura de jogo que apagou, uma cena vazia —, a Corneta te avisa aqui e numa notificação do Windows. Jogo muito escuro pode dar alarme falso, por isso vem desligado.",
+    "Se a imagem que sai do OBS ficar toda preta por mais de 10 s — uma captura de jogo que apagou, uma cena vazia —, a Corneta te avisa aqui e numa notificação do sistema. Jogo muito escuro pode dar alarme falso, por isso vem desligado.",
   "settings.safety.blackScreen.title": "Alerta de tela preta",
   "settings.safety.brb.desc":
     "Se o OBS cair no meio da live, a tela “JÁ VOLTO” entra no ar sem derrubar as plataformas — pro espectador a live nem pisca, e volta sozinha quando o sinal retorna.",
@@ -3201,21 +3201,21 @@ export const pt = {
   "settings.safety.desc":
     "O que segura a sua live quando o OBS cai ou a internet aperta.",
   "settings.safety.frozen.desc":
-    "Se a imagem que sai do OBS ficar parada por mais de 20 s — uma captura de jogo que travou no Alt+Tab, uma câmera que congelou —, a Corneta te avisa aqui e numa notificação do Windows. Tela de “começando em breve” também fica parada, por isso vem desligado.",
+    "Se a imagem que sai do OBS ficar parada por mais de 20 s — uma captura de jogo que travou no Alt+Tab, uma câmera que congelou —, a Corneta te avisa aqui e numa notificação do sistema. Tela de “começando em breve” também fica parada, por isso vem desligado.",
   "settings.safety.frozen.title": "Alerta de imagem congelada",
   "settings.safety.loudness.desc":
     "A Corneta acerta o volume do seu som antes de enviar — sem “tá baixo” nem estourando na troca de cena. Se você já normaliza no OBS, deixe desligado pra não brigar.",
   "settings.safety.loudness.title": "Normalizador de áudio",
   "settings.safety.silent.desc":
-    "Se não sair som nenhum do OBS por mais de 30 s — headset mutado no fio, microfone errado no Windows —, a Corneta te avisa aqui e numa notificação do Windows. Quem fica um tempo calado com filtro de ruído pode ter alarme falso, por isso vem desligado.",
+    "Se não sair som nenhum do OBS por mais de 30 s — headset mutado no fio, microfone errado no sistema —, a Corneta te avisa aqui e numa notificação do sistema. Quem fica um tempo calado com filtro de ruído pode ter alarme falso, por isso vem desligado.",
   "settings.safety.silent.title": "Alerta de live sem som",
   "settings.safety.state.armed": "Armado",
   "settings.safety.state.off": "desligado",
   "settings.safety.title": "Segurança ao vivo",
   "settings.system.autostart.desc":
     "Inicia a Corneta automaticamente quando você liga o computador.",
-  "settings.system.autostart.title": "Abrir com o Windows",
-  "settings.system.autostart.toggle": "Abrir com o Windows",
+  "settings.system.autostart.title": "Abrir ao iniciar a sessão",
+  "settings.system.autostart.toggle": "Abrir ao iniciar a sessão",
   "settings.system.title": "Sistema",
   "settings.system.tray.desc":
     "Fechar a janela esconde a Corneta perto do relógio (a transmissão continua). Pra sair de vez, use o menu da bandeja.",
@@ -3233,7 +3233,7 @@ export const pt = {
   "settings.record.dir.error.notDir":
     "Isso não é uma pasta — aponte pra uma pasta.",
   "settings.record.dir.error.readonly":
-    "Não consigo escrever nessa pasta — escolha outra ou libere a permissão no Windows.",
+    "Não consigo escrever nessa pasta — escolha outra ou libere a permissão nos ajustes do sistema.",
   "settings.record.dir.free":
     "{size} GB livres — dá pra umas {hours} h de live",
   "settings.record.dir.label": "Salvar em",
@@ -3263,7 +3263,7 @@ export const pt = {
     "Guarda o que foi ao ar, sem pesar (não recodifica). Gasta uns {gb} GB por hora no seu bitrate atual.",
   "settings.record.video.label": "Gravar o vídeo",
   "settings.record.warn.longPath":
-    "Esse caminho é bem comprido — o Windows pode reclamar.",
+    "Esse caminho é bem comprido — tente um nome de pasta mais curto.",
   "settings.record.warn.network":
     "Pasta de rede ou unidade removível: se ela sumir no meio da live, a gravação para (a transmissão não).",
   "settings.tab.general": "Geral",

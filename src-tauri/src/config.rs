@@ -911,7 +911,7 @@ fn is_local_absolute_dir(value: &str) -> bool {
     if value.is_empty() {
         return true;
     }
-    if value.chars().any(char::is_control) {
+    if value.starts_with("//") || value.chars().any(char::is_control) {
         return false;
     }
     let path = Path::new(value);

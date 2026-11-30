@@ -118,13 +118,27 @@ const MODIFIER_LABELS: Record<string, string> = {
 };
 
 /** Human label for a stored accelerator: "CommandOrControl+Alt+KeyL" → "Ctrl+Alt+L". */
-export function shortcutLabel(value: string): string {
+export function shortcutLabel(
+  value: string,
+  mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform),
+): string {
+  const labels = mac
+    ? {
+        ...MODIFIER_LABELS,
+        CommandOrControl: "⌘",
+        CmdOrCtrl: "⌘",
+        Super: "⌘",
+        Meta: "⌘",
+        Option: "⌥",
+        Alt: "⌥",
+      }
+    : MODIFIER_LABELS;
   return value
     .split("+")
     .filter(Boolean)
     .map(
       (part) =>
-        MODIFIER_LABELS[part] ??
+        labels[part] ??
         part.replace(/^Key([A-Z])$/, "$1").replace(/^Digit(\d)$/, "$1"),
     )
     .join("+");

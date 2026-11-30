@@ -113,6 +113,9 @@ pub(super) fn slate_encoder_candidates(
         }
         // Use only hardware HEVC encoders; fall back to the H.264 compositor when unavailable.
         VideoCodec::Hevc => {
+            if cfg!(target_os = "macos") || hw_codec == Some("h264_videotoolbox") {
+                return Some(vec![hardware("hevc_videotoolbox")]);
+            }
             let order = match hw_codec {
                 Some("h264_qsv") => ["hevc_qsv", "hevc_nvenc", "hevc_amf"],
                 Some("h264_amf") => ["hevc_amf", "hevc_nvenc", "hevc_qsv"],

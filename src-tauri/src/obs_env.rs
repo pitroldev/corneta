@@ -202,6 +202,12 @@ pub fn profile_video_codec() -> Option<crate::platforms::VideoCodec> {
     config_dir().and_then(|dir| read_profile_codec_from(&dir))
 }
 
+#[cfg(target_os = "macos")]
+fn config_dir() -> Option<PathBuf> {
+    std::env::home_dir().map(|home| home.join("Library/Application Support/obs-studio"))
+}
+
+#[cfg(not(target_os = "macos"))]
 fn config_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("obs-studio"))
 }
@@ -248,15 +254,42 @@ fn registry_install_dir() -> Option<PathBuf> {
         })
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn registry_install_dir() -> Option<PathBuf> {
     None
 }
 
+#[cfg(not(target_os = "macos"))]
 fn executable_in(install_dir: &Path) -> PathBuf {
     install_dir.join("bin").join("64bit").join("obs64.exe")
 }
 
+#[cfg(target_os = "macos")]
+fn installed_bundle(id: &std::ffi::CStr) -> Option<PathBuf> {
+    unsafe extern "C" {
+        fn corneta_app_path(bundle_id: *const libc::c_char) -> *mut libc::c_char;
+    }
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: the bridge returns NULL or an owned strdup of a filesystem path.
+    unsafe {
+        let raw = corneta_app_path(id.as_ptr());
+        if raw.is_null() {
+            return None;
+        }
+        let path = PathBuf::from(std::ffi::OsStr::from_bytes(
+            std::ffi::CStr::from_ptr(raw).to_bytes(),
+        ));
+        libc::free(raw.cast());
+        Some(path)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn executable() -> Option<PathBuf> {
+    installed_bundle(c"com.obsproject.obs-studio")
+}
+
+#[cfg(not(target_os = "macos"))]
 fn executable() -> Option<PathBuf> {
     let default_dirs = ["ProgramFiles", "ProgramW6432"]
         .into_iter()
@@ -270,11 +303,16 @@ fn executable() -> Option<PathBuf> {
 }
 
 fn is_obs_process(name: &str) -> bool {
-    name.eq_ignore_ascii_case("obs64.exe") || name == "obs"
+    name.eq_ignore_ascii_case("obs64.exe") || name.eq_ignore_ascii_case("obs")
 }
 
 /// Streamlabs Desktop kept the folder and executable names from when it was called Streamlabs OBS.
-const STREAMLABS_EXECUTABLES: [&str; 2] = ["Streamlabs OBS.exe", "Streamlabs Desktop.exe"];
+const STREAMLABS_EXECUTABLES: [&str; 4] = [
+    "Streamlabs OBS.exe",
+    "Streamlabs Desktop.exe",
+    "Streamlabs Desktop",
+    "Streamlabs OBS",
+];
 
 /// Streamlabs runs OBS's engine as a helper that is also called `obs64.exe`, inside its own
 /// `obs-studio-node` folder.
@@ -347,6 +385,12 @@ fn running() -> Running {
     found
 }
 
+#[cfg(target_os = "macos")]
+fn streamlabs_installed() -> bool {
+    installed_bundle(c"com.streamlabs.slobs").is_some()
+}
+
+#[cfg(not(target_os = "macos"))]
 fn streamlabs_installed() -> bool {
     ["ProgramFiles", "ProgramW6432"]
         .into_iter()
@@ -376,7 +420,21 @@ pub fn environment() -> ObsEnvironment {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub fn open() -> Result<(), String> {
+    let bundle = executable().ok_or_else(|| "obs_not_installed".to_string())?;
+    std::process::Command::new("/usr/bin/open")
+        .arg("-a")
+        .arg(bundle)
+        .status()
+        .ok()
+        .filter(|status| status.success())
+        .map(|_| ())
+        .ok_or_else(|| "obs_launch_failed".to_string())
+}
+
 /// Starts OBS from its own folder, which it requires to find its data files.
+#[cfg(not(target_os = "macos"))]
 pub fn open() -> Result<(), String> {
     let exe = executable().ok_or_else(|| "obs_not_installed".to_string())?;
     let dir = exe

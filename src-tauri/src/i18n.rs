@@ -9,7 +9,7 @@ pub enum Locale {
     En,
 }
 
-/// Match the frontend DEFAULT_LOCALE: English unless Windows names Portuguese.
+/// Match the frontend DEFAULT_LOCALE: English unless the system prefers Portuguese.
 pub const DEFAULT_LOCALE: Locale = Locale::En;
 
 impl Locale {
@@ -144,8 +144,20 @@ pub fn system_locale() -> Locale {
     DEFAULT_LOCALE
 }
 
-/// Non-Windows test builds use the shared default.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn system_locale() -> Locale {
+    unsafe extern "C" {
+        fn corneta_preferred_language() -> std::ffi::c_int;
+    }
+    // SAFETY: the bridge reads system preferences and returns a scalar.
+    if unsafe { corneta_preferred_language() } == 1 {
+        Locale::PtBr
+    } else {
+        Locale::En
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn system_locale() -> Locale {
     DEFAULT_LOCALE
 }
@@ -284,8 +296,8 @@ messages! {
         pt: "segredo excede o limite de 8 KiB",
         en: "that secret is over the 8 KiB limit";
     VaultDeleteAccessDenied = "rust.vault.deleteAccessDenied" =>
-        pt: "o Windows não permitiu apagar a credencial; desbloqueie o cofre e tente novamente",
-        en: "Windows did not allow deleting the credential; unlock the vault and try again";
+        pt: "o sistema não permitiu apagar a credencial; desbloqueie o cofre e tente novamente",
+        en: "The system did not allow deleting the credential; unlock the vault and try again";
     VaultDeleteFailed = "rust.vault.deleteFailed" =>
         pt: "não consegui confirmar a exclusão da credencial; tente novamente",
         en: "I couldn't confirm that the credential was deleted; try again";
@@ -543,8 +555,8 @@ messages! {
         pt: "Não consegui subir o servidor de ingestão — reinicie a Corneta e tente de novo.",
         en: "Couldn't start the ingest server — restart Corneta and try again.";
     EngineIngestPortInUse { port: u16 } = "rust.engine.ingestPortInUse" =>
-        pt: "O servidor de ingestão caiu: a porta {port} está ocupada por outro programa ou reservada pelo Windows. Feche o que estiver usando essa porta e tenta de novo.",
-        en: "The ingest server crashed: port {port} is taken by another program or reserved by Windows. Close whatever's using it and try again.";
+        pt: "O servidor de ingestão caiu: a porta {port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.",
+        en: "The ingest server crashed: port {port} is taken by another program or reserved by the system. Close whatever's using it and try again.";
     EngineNoFreePort = "rust.engine.noFreePort" =>
         pt: "Não achei uma porta livre neste PC. Feche o programa que está usando a porta e tenta de novo.",
         en: "I couldn't find a free port on this PC. Close the program that's using the port and try again.";

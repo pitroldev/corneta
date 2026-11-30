@@ -512,6 +512,21 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to start Corneta")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            match &event {
+                tauri::RunEvent::Reopen { .. } => show_main(app),
+                // A native Quit request bypasses the window close handler.
+                tauri::RunEvent::ExitRequested {
+                    api, code: None, ..
+                } => {
+                    if engine_live(app) && !confirm_end_live(app) {
+                        api.prevent_exit();
+                        return;
+                    }
+                    shutdown_engine(app);
+                }
+                _ => {}
+            }
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 let telemetry = &app.state::<AppState>().telemetry;
                 telemetry.record_clean_exit(app, engine_live(app));
@@ -522,6 +537,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(crate) fn bundled_ffmpeg() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("binaries")
+            .join(format!(
+                "ffmpeg-{}{}",
+                env!("CORNETA_BUILD_TARGET"),
+                std::env::consts::EXE_SUFFIX
+            ))
+    }
+
     #[test]
     fn websocket_tls_has_a_crypto_provider() {
         super::install_tls_provider();

@@ -5,7 +5,6 @@ use crate::telemetry;
 use crate::AppState;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_shell::ShellExt;
 
 fn build_diagnostic_report(
     version: &str,
@@ -85,16 +84,14 @@ pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 #[tauri::command]
 pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
     let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
-    let _ = std::fs::create_dir_all(&dir);
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    open_folder(&app, &dir)
+}
+
+pub(super) fn open_folder(app: &AppHandle, dir: &std::path::Path) -> Result<(), String> {
+    app.opener()
+        .open_path(dir.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /// Export allowlisted support data without raw logs, free-text identifiers, or credentials.
@@ -211,12 +208,21 @@ pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<S
 #[tauri::command]
 pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
     let uri = match which.as_str() {
+        #[cfg(target_os = "macos")]
+        "camera" => "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+        #[cfg(target_os = "macos")]
+        "microphone" => {
+            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+        }
+        #[cfg(windows)]
         "camera" => "ms-settings:privacy-webcam",
+        #[cfg(windows)]
         "microphone" => "ms-settings:privacy-microphone",
         _ => return Err(Msg::PrivacySettingsUnknown.now()),
     };
-    #[allow(deprecated)]
-    app.shell().open(uri, None).map_err(|e| e.to_string())
+    app.opener()
+        .open_url(uri, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

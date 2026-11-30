@@ -24,7 +24,25 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
     Some(free)
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn free_bytes(dir: &Path) -> Option<u64> {
+    use std::ffi::CString;
+    use std::mem::MaybeUninit;
+    use std::os::unix::ffi::OsStrExt;
+
+    let path = CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut stats = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: the path is NUL-terminated and successful statvfs initializes the output.
+    let stats = unsafe {
+        if libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) != 0 {
+            return None;
+        }
+        stats.assume_init()
+    };
+    u64::from(stats.f_bavail).checked_mul(stats.f_frsize)
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn free_bytes(_dir: &Path) -> Option<u64> {
     None
 }

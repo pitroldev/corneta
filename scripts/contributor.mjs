@@ -53,6 +53,8 @@ const machineKeys = new Set([
   "INCLUDE",
   "LIB",
   "LIBPATH",
+  "SDKROOT",
+  "DEVELOPER_DIR",
   "VCTOOLSINSTALLDIR",
   "VCINSTALLDIR",
   "VSINSTALLDIR",
@@ -234,8 +236,15 @@ async function main() {
   const env = contributorEnvironment(process.env);
   if (["web", "web:check", "check"].includes(task)) assertNoWebEnv();
   if (task.startsWith("app:")) {
-    if (process.platform !== "win32")
-      throw new Error("The contributor desktop is supported on Windows x64.");
+    if (
+      !(process.platform === "win32" && process.arch === "x64") &&
+      !(
+        process.platform === "darwin" && ["x64", "arm64"].includes(process.arch)
+      )
+    )
+      throw new Error(
+        "The contributor desktop requires Windows x64 or macOS (Intel or Apple Silicon).",
+      );
     console.log(
       "Corneta Contributor: isolated profile/vault, without updater, telemetry, or installer.\n" +
         "Close the production Corneta app before testing: OBS, ports, and shortcuts are still shared resources.\n" +
