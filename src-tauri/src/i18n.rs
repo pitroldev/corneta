@@ -92,6 +92,7 @@ pub fn apply_setting(setting: &str) -> Locale {
 }
 
 /// Match OS language preferences by base language, like the frontend's matchLocale.
+#[cfg(any(windows, test))]
 fn match_tag(tag: &str) -> Option<Locale> {
     let base = tag
         .split(['-', '_'])
@@ -153,7 +154,7 @@ pub fn system_locale() -> Locale {
     if unsafe { corneta_preferred_language() } == 1 {
         Locale::PtBr
     } else {
-        Locale::En
+        DEFAULT_LOCALE
     }
 }
 
@@ -165,13 +166,14 @@ pub fn system_locale() -> Locale {
 /// Exhaustive variants and format arguments validate both locales at compile time.
 macro_rules! messages {
     ($(
+        $(#[cfg($platform:meta)])?
         $variant:ident $({ $($field:ident : $ty:ty),* $(,)? })? = $key:literal =>
             pt: $pt:literal,
             en: $en:literal;
     )*) => {
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
         pub enum Msg<'a> {
-            $( $variant $({ $($field: $ty),* })? ),*
+            $( $(#[cfg($platform)])? $variant $({ $($field: $ty),* })? ),*
         }
 
         #[deny(clippy::wildcard_enum_match_arm)]
@@ -179,6 +181,7 @@ macro_rules! messages {
             pub fn text(&self, l: Locale) -> String {
                 match self {
                     $(
+                        $(#[cfg($platform)])?
                         Msg::$variant $({ $($field),* })? => match l {
                             Locale::PtBr => format!($pt $($(, $field = $field)*)?),
                             Locale::En => format!($en $($(, $field = $field)*)?),
@@ -195,7 +198,7 @@ macro_rules! messages {
             #[cfg(test)]
             pub fn key(&self) -> &'static str {
                 match self {
-                    $( Msg::$variant { .. } => $key ),*
+                    $( $(#[cfg($platform)])? Msg::$variant { .. } => $key ),*
                 }
             }
         }
@@ -203,7 +206,7 @@ macro_rules! messages {
         #[cfg(test)]
         fn all_samples() -> Vec<Msg<'static>> {
             vec![
-                $( Msg::$variant $({ $($field: Sample::sample()),* })? ),*
+                $( $(#[cfg($platform)])? Msg::$variant $({ $($field: Sample::sample()),* })? ),*
             ]
         }
     };
@@ -536,12 +539,15 @@ messages! {
     UpdateFailed = "rust.update.failed" =>
         pt: "Não consegui concluir a atualização. Confira sua conexão e tente de novo.",
         en: "Couldn't complete the update. Check your connection and try again.";
+    #[cfg(any(windows, test))]
     StoreUpdateFailed = "rust.update.storeFailed" =>
         pt: "Não consegui consultar ou atualizar pela Microsoft Store. Confira sua conexão e sua conta na Store e tente novamente.",
         en: "Couldn't check or update through Microsoft Store. Check your connection and Store account, then retry.";
+    #[cfg(any(windows, test))]
     StoreUpdateBattery = "rust.update.storeBattery" =>
         pt: "Conecte o computador à energia e tente atualizar novamente.",
         en: "Connect your computer to power, then try updating again.";
+    #[cfg(any(windows, test))]
     StoreUpdateNetwork = "rust.update.storeNetwork" =>
         pt: "A Microsoft Store precisa de uma conexão Wi-Fi adequada para baixar a atualização. Confira a rede e tente novamente.",
         en: "Microsoft Store needs a suitable Wi-Fi connection to download the update. Check your network and retry.";
