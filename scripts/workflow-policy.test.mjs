@@ -113,8 +113,13 @@ describe("workflow safety contracts", () => {
     expect(sbomAttestation).toBeGreaterThan(download);
     expect(promotion).toBeGreaterThan(provenance);
     expect(promotion).toBeGreaterThan(sbomAttestation);
-    expect(steps[provenance].with["subject-path"]).toBe(".artifacts/release-publication/*");
-    const macInstallerSbom = steps.find(step => step.with?.["subject-path"] === ".artifacts/release-publication/*.dmg");
+    expect(steps[provenance].with["subject-path"]).toBe(
+      ".artifacts/release-publication/*",
+    );
+    const macInstallerSbom = steps.find(
+      (step) =>
+        step.with?.["subject-path"] === ".artifacts/release-publication/*.dmg",
+    );
     expect(macInstallerSbom.if).toBe("needs.release.outputs.macos == '1'");
     expect(steps[sbomAttestation].with["subject-path"]).toBe(
       steps[promotion].env.INSTALLER_PATH,
@@ -168,32 +173,49 @@ describe("workflow safety contracts", () => {
     expect(handoff).toBeGreaterThan(scan);
     expect(upload).toBeGreaterThan(handoff);
     expect(release.needs).toEqual(["windows", "macos-arm64", "macos-intel"]);
-    const assembly = release.steps.findIndex(step => step.id === "handoff");
-    const draft = release.steps.findIndex(step => step.run?.includes("gh release upload"));
-    const finalUpload = release.steps.findIndex(step => step.id === "distribution");
+    const assembly = release.steps.findIndex((step) => step.id === "handoff");
+    const draft = release.steps.findIndex((step) =>
+      step.run?.includes("gh release upload"),
+    );
+    const finalUpload = release.steps.findIndex(
+      (step) => step.id === "distribution",
+    );
     expect(assembly).toBeGreaterThan(0);
     expect(draft).toBeGreaterThan(assembly);
     expect(finalUpload).toBeGreaterThan(draft);
-    expect(release.steps[draft].env.APPROVED_ASSETS).toBe("${{ steps.handoff.outputs.assets }}");
-    const downloads = release.steps.slice(0, assembly).filter(step => step.uses?.startsWith("actions/download-artifact@"));
-    expect(downloads.map(step => step.with["artifact-ids"])).toEqual(release.needs.map(job => "${{ needs." + job + ".outputs.artifact_id }}"));
-    for (const download of downloads) expect(download.with["digest-mismatch"]).toBe("error");
+    expect(release.steps[draft].env.APPROVED_ASSETS).toBe(
+      "${{ steps.handoff.outputs.assets }}",
+    );
+    const downloads = release.steps
+      .slice(0, assembly)
+      .filter((step) => step.uses?.startsWith("actions/download-artifact@"));
+    expect(downloads.map((step) => step.with["artifact-ids"])).toEqual(
+      release.needs.map(
+        (job) => "${{ needs." + job + ".outputs.artifact_id }}",
+      ),
+    );
+    for (const download of downloads)
+      expect(download.with["digest-mismatch"]).toBe("error");
     expect(steps.find((step) => step.id === "handoff").run).toContain(
       "Get-FileHash",
     );
   });
 
-  it.each(["ci", "release", "macos-distribution", "codeql", "scorecard", "distribution"])(
-    "pins every external action implementation in %s",
-    (name) => {
-      const actions = workflowSteps(workflow(name)).filter((step) => step.uses);
-      expect(actions.length).toBeGreaterThan(0);
-      for (const { uses: action } of actions) {
-        if (action.startsWith("./")) continue;
-        expect(action).toMatch(/^[\w-]+\/[\w./-]+@[a-f\d]{40}$/);
-      }
-    },
-  );
+  it.each([
+    "ci",
+    "release",
+    "macos-distribution",
+    "codeql",
+    "scorecard",
+    "distribution",
+  ])("pins every external action implementation in %s", (name) => {
+    const actions = workflowSteps(workflow(name)).filter((step) => step.uses);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const { uses: action } of actions) {
+      if (action.startsWith("./")) continue;
+      expect(action).toMatch(/^[\w-]+\/[\w./-]+@[a-f\d]{40}$/);
+    }
+  });
   it("keeps Rust dependency resolution locked and its toolchain explicitly versioned", () => {
     const sources = [workflow("ci"), workflow("release")];
     expect(

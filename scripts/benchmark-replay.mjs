@@ -23,7 +23,9 @@ import { contributorEnvironment } from "./contributor.mjs";
 const root = resolve(import.meta.dirname, "..");
 const browser = resolve(
   process.argv[2] ??
-    (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
+    (process.platform === "darwin"
+      ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+      : "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
 );
 assert(
   process.argv.length <= 3,
@@ -54,9 +56,16 @@ let browserChild;
 let pageServer;
 let cdp;
 try {
-  assert(["win32", "darwin"].includes(process.platform), "Replay fixtures require a supported desktop host");
+  assert(
+    ["win32", "darwin"].includes(process.platform),
+    "Replay fixtures require a supported desktop host",
+  );
   await access(browser);
-  const ffmpeg = join(root, ".artifacts/media-tools", process.platform === "darwin" ? "ffmpeg" : "ffmpeg.exe");
+  const ffmpeg = join(
+    root,
+    ".artifacts/media-tools",
+    process.platform === "darwin" ? "ffmpeg" : "ffmpeg.exe",
+  );
   const evidence = JSON.parse(
     (
       await readFile(
@@ -73,12 +82,14 @@ try {
     true,
     "Prepare verified media tools with scripts/fetch-binaries.ps1 -ToolDirectory .artifacts/media-tools",
   );
-  if (process.platform === "darwin") assert.equal(evidence.ffmpeg.sourceCommit, provenance.ffmpegCommit);
-  else assert.equal(
-    evidence.ffmpeg.archiveSha256.toLowerCase(),
-    provenance.ffmpegArchiveSha256.toLowerCase(),
-    "Media fixture tools must match the pinned archive",
-  );
+  if (process.platform === "darwin")
+    assert.equal(evidence.ffmpeg.sourceCommit, provenance.ffmpegCommit);
+  else
+    assert.equal(
+      evidence.ffmpeg.archiveSha256.toLowerCase(),
+      provenance.ffmpegArchiveSha256.toLowerCase(),
+      "Media fixture tools must match the pinned archive",
+    );
   const digest = createHash("sha256");
   for await (const chunk of createReadStream(ffmpeg)) digest.update(chunk);
   assert.equal(
@@ -102,7 +113,9 @@ try {
   );
   const nativeExecutable = join(
     environment.CARGO_TARGET_DIR,
-    process.platform === "win32" ? "debug/examples/benchmark-replay.exe" : "debug/examples/benchmark-replay",
+    process.platform === "win32"
+      ? "debug/examples/benchmark-replay.exe"
+      : "debug/examples/benchmark-replay",
   );
   native = await startNative(nativeExecutable);
   const fixtures = [];

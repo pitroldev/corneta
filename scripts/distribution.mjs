@@ -83,13 +83,24 @@ export function releaseIdentity(release) {
     return { name, size: asset.size, digest: asset.digest };
   });
   const macos = macosNames(version);
-  const macAssets = release.assets.filter(asset => macos.includes(asset.name));
-  if (macAssets.length) requireCondition(macAssets.length === macos.length &&
-      new Set(macAssets.map(asset => asset.name)).size === macos.length &&
-      macAssets.every(asset => asset.state === "uploaded" && /^sha256:[a-f0-9]{64}$/.test(asset.digest)),
-    "Invalid macOS release inventory.");
+  const macAssets = release.assets.filter((asset) =>
+    macos.includes(asset.name),
+  );
+  if (macAssets.length)
+    requireCondition(
+      macAssets.length === macos.length &&
+        new Set(macAssets.map((asset) => asset.name)).size === macos.length &&
+        macAssets.every(
+          (asset) =>
+            asset.state === "uploaded" &&
+            /^sha256:[a-f0-9]{64}$/.test(asset.digest),
+        ),
+      "Invalid macOS release inventory.",
+    );
   return {
-    macosDigests: Object.fromEntries(macAssets.map(asset => [asset.name, asset.digest.slice(7)])),
+    macosDigests: Object.fromEntries(
+      macAssets.map((asset) => [asset.name, asset.digest.slice(7)]),
+    ),
     id: release.id,
     tag: release.tag_name,
     version,
@@ -123,7 +134,9 @@ export function validateDownloads(release, directory) {
   }
   requireCondition(
     checksums.size === 4 + Object.keys(release.macosDigests).length &&
-      Object.entries(release.macosDigests).every(([name, hash]) => checksums.get(name) === hash),
+      Object.entries(release.macosDigests).every(
+        ([name, hash]) => checksums.get(name) === hash,
+      ),
     "Unexpected checksummed release files.",
   );
   for (const [name, hash] of hashes)
@@ -305,7 +318,8 @@ function assertCurrent(directory) {
     saved.id === current.id &&
       saved.tag === current.tag &&
       JSON.stringify(saved.assets) === JSON.stringify(current.assets) &&
-      JSON.stringify(saved.macosDigests) === JSON.stringify(current.macosDigests),
+      JSON.stringify(saved.macosDigests) ===
+        JSON.stringify(current.macosDigests),
     "The latest release changed; rerun distribution.",
   );
   requireCondition(

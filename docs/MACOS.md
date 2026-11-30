@@ -1,0 +1,35 @@
+# Corneta on macOS
+
+## Installation and updates
+
+The native build targets macOS 14 (Sonoma) or later on Apple Silicon and Intel. In **About This Mac**, look for **Chip** (Apple Silicon) or **Processor** (Intel). Download the matching DMG, open it, drag Corneta to Applications and launch it from there. The file name ends in `_aarch64.dmg` for Apple Silicon or `_x86_64.dmg` for Intel. The [official releases](https://github.com/pitroldev/corneta/releases) list the packages available for each version.
+
+Corneta uses WKWebView and stores credentials in the user's login Keychain. OBS Studio uses its standard Application Support profile. Grant camera and microphone access for Mesa when requested and local network access when using the phone Deck. Manage those choices in System Settings → Privacy & Security. Recording folders must be mounted and writable. Global GPU utilization is available when the driver publishes a device counter. Per-process GPU metrics can be unavailable. The encoder probe runs an actual encode before selecting VideoToolbox.
+
+The desktop updater selects a signed application archive for the installed architecture. Finish streaming and recording before installing. The application contains its own media tools and ships the corresponding FFmpeg sources and build recipe in `Corneta.app/Contents/Resources/third-party/`.
+
+## Contributor build
+
+Use a disposable checkout without dotenv files, accounts, recordings or application configuration. Install Xcode Command Line Tools, the Rust version pinned in the repository, Node 24.18.1 and pnpm 11.18.0. Use a native shell for the intended chip.
+
+```sh
+brew install cmake meson ninja nasm pkgconf
+pnpm install --frozen-lockfile
+bash scripts/build-macos-media.sh
+pnpm contrib:app:build
+```
+
+The build uses the Contributor identifier, a separate Keychain service and an isolated Cargo output directory. To exercise the synthetic checks configured in the native CI matrix, run `CORNETA_CONTRIBUTOR=1 bash scripts/check-macos.sh` in that checkout. Camera permissions, OBS discovery, hardware encoding and first installation also depend on the host.
+
+## Direct distribution
+
+Set the **repository variable** `MACOS_RELEASE_ENABLED=1` to include both Mac architectures in a tagged release. Configure these settings in the protected `production-telemetry` environment used by the signing jobs.
+
+| Setting | Value |
+| --- | --- |
+| Variable `APPLE_SIGNING_IDENTITY` | Full Developer ID Application identity, including the team ID |
+| Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD` | Base64-encoded PKCS#12 certificate with its private key, and the password |
+| Secrets `APPLE_API_KEY`, `APPLE_API_ISSUER`, `APPLE_API_KEY_P8` | App Store Connect team key ID, issuer ID and multiline PEM contents of the notary key |
+| Secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Existing desktop updater signing key and its password, if used |
+
+Both native jobs reuse the scanned frontend for the tagged commit. Each verifies its signed app, stapled ticket, updater signature and mounted disk image before handing off its DMG, archive and signature. The publishing job checks both inventories, regenerates the shared manifest and checksums, and attests the approved files. With the flag off, the Windows release retains its five-file format. With it on, a missing Mac package blocks the entire release. See the [Tauri signing guide](https://v2.tauri.app/distribute/sign/macos/) and the [Apple notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).

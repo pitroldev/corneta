@@ -8,6 +8,10 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Added
+
+- Native macOS 14+ builds for Apple Silicon and Intel, including bundled media tools, VideoToolbox, OBS discovery, Keychain integration, Finder actions and architecture-specific signed distribution.
+
 ## [0.17.0] - 2026-11-20
 
 ### Added

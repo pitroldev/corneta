@@ -25,7 +25,9 @@ import {
 const root = resolve(import.meta.dirname, "..");
 const browser = resolve(
   process.argv[2] ??
-    (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
+    (process.platform === "darwin"
+      ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+      : "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
 );
 const iterations = Number(process.argv[3] ?? 3);
 assert(

@@ -85,7 +85,9 @@ export function sanitizeFinding(finding) {
 export async function prepareScanner(auditDirectory) {
   const archive = archives[`${process.platform}-${process.arch}`];
   if (!archive) {
-    throw new Error("Automatic scanner setup requires macOS arm64/x64 or Windows/Linux x64.");
+    throw new Error(
+      "Automatic scanner setup requires macOS arm64/x64 or Windows/Linux x64.",
+    );
   }
   const archivePath = join(auditDirectory, archive.name);
   if (!existsSync(archivePath)) {

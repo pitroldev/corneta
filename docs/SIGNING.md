@@ -10,6 +10,8 @@ The updater's cryptographic signature is mandatory and independent of the Window
 | SHA-256           | The downloaded file has the published bytes                | Generated in SHA256SUMS.txt; does not replace a signature                                               |
 | Build provenance  | The file came out of this repository's Release workflow    | GitHub attestation for every release file, plus an SPDX SBOM of the source dependencies                 |
 
+Mac release jobs require a Developer ID Application identity and a notarization ticket for the app and DMG. Both updater archives are separately verified with the embedded Tauri public key. See [macOS distribution](MACOS.md#direct-distribution).
+
 ## SmartScreen: no false promises
 
 An unsigned installer may show "unrecognized app". Whether the warning appears and what it

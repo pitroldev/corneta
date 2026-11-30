@@ -24,7 +24,8 @@ const limit = 110 * 1024;
 const args = process.argv.slice(2);
 const msixLayoutMode = args[0] === "--msix-layout";
 const macosLayoutMode = args[0] === "--macos-app";
-const requestedRoots = msixLayoutMode || macosLayoutMode ? [dist, ...args.slice(1)] : args;
+const requestedRoots =
+  msixLayoutMode || macosLayoutMode ? [dist, ...args.slice(1)] : args;
 const artifactMode = requestedRoots.length > 0;
 const resolvedRoots = (artifactMode ? requestedRoots : [dist]).map((path) =>
   resolve(root, path),
@@ -37,8 +38,17 @@ const fail = (message) => {
 
 if (macosLayoutMode) {
   if (args.length !== 2) fail("Usage: check-bundle.mjs --macos-app BUNDLE");
-  for (const name of ["Info.plist", "MacOS/corneta", "MacOS/ffmpeg", "MacOS/mediamtx", "MacOS/ffmpeg-core", "MacOS/mediamtx-core", "Resources/third-party/sources/inventory.txt"])
-    if (!existsSync(join(args[1], "Contents", name))) fail("macOS bundle is missing " + name);
+  for (const name of [
+    "Info.plist",
+    "MacOS/corneta",
+    "MacOS/ffmpeg",
+    "MacOS/mediamtx",
+    "MacOS/ffmpeg-core",
+    "MacOS/mediamtx-core",
+    "Resources/third-party/sources/inventory.txt",
+  ])
+    if (!existsSync(join(args[1], "Contents", name)))
+      fail("macOS bundle is missing " + name);
 }
 
 if (msixLayoutMode) {
@@ -304,8 +314,8 @@ console.log(
   macosLayoutMode
     ? "macOS application contents passed the artifact scan."
     : msixLayoutMode
-    ? "MSIX layout: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."
-    : artifactMode
-      ? "Artifacts and extractable NSIS contents: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."
-      : "Bundle: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget.",
+      ? "MSIX layout: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."
+      : artifactMode
+        ? "Artifacts and extractable NSIS contents: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."
+        : "Bundle: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget.",
 );

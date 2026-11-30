@@ -376,19 +376,22 @@ function validateManifest(root, options, artifacts, version) {
       const target = json.platforms[pkg.target];
       const signed = artifacts.find((item) => item.name === pkg.signature);
       const signature = readText(root, signed.path, 16 * 1024).trim();
-      requireCondition(signature && !signature.includes("\0") && target?.signature === signature &&
-        target.url === assetUrl(options.repository, options.tag, pkg.update),
-        "macOS updater metadata does not match the approved package.");
+      requireCondition(
+        signature &&
+          !signature.includes("\0") &&
+          target?.signature === signature &&
+          target.url === assetUrl(options.repository, options.tag, pkg.update),
+        "macOS updater metadata does not match the approved package.",
+      );
     }
   }
   const lines = readText(root, checksums.path, 16 * 1024)
     .trimEnd()
     .split(/\r?\n/);
   const expected = new Map(
-    artifacts.filter(item => item !== checksums).map((item) => [
-      item.name,
-      item.digest.slice(7),
-    ]),
+    artifacts
+      .filter((item) => item !== checksums)
+      .map((item) => [item.name, item.digest.slice(7)]),
   );
   requireCondition(
     lines.length === expected.size,
@@ -512,8 +515,15 @@ export async function promoteRelease(
     artifact(root, options.manifestPath, 64 * 1024),
     artifact(root, options.checksumsPath, 16 * 1024),
     artifact(root, options.compliancePath, 4 * 1024 ** 3),
-    ...(options.includeMacos ? macosNames(version).map(name => artifact(root,
-      resolve(root, dirname(options.manifestPath), name), name.endsWith(".sig") ? 16 * 1024 : 4 * 1024 ** 3)) : []),
+    ...(options.includeMacos
+      ? macosNames(version).map((name) =>
+          artifact(
+            root,
+            resolve(root, dirname(options.manifestPath), name),
+            name.endsWith(".sig") ? 16 * 1024 : 4 * 1024 ** 3,
+          ),
+        )
+      : []),
   ]);
   validateApprovedAssets(options.expectedAssets, artifacts);
   validateManifest(root, options, artifacts, version);

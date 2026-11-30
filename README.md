@@ -104,7 +104,7 @@ The contributor profile does not load your personal `.env` and turns telemetry o
 
 Install Corneta from the [official Microsoft Store listing](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD) for Store-managed updates, or [download the standalone Windows installer](https://www.corneta.live/download). Both options are free and support Windows 10/11 x64.
 
-See the [project releases](https://github.com/pitroldev/corneta/releases) for installers and release notes, and the [changelog](CHANGELOG.md) for every version in one place. Before running an installer, check it as described in the [code signing policy](docs/SIGNING.md#code-signing-policy) and [how to verify a release](docs/SIGNING.md#verify-where-a-release-was-built). **Windows x64 is the current platform**; macOS, Linux and Windows ARM do not have a validated distribution yet. Contributor builds are meant for development and do not replace the release installers.
+See the [project releases](https://github.com/pitroldev/corneta/releases) for installers and release notes, and the [changelog](CHANGELOG.md) for every version in one place. Before running an installer, check it as described in the [code signing policy](docs/SIGNING.md#code-signing-policy) and [how to verify a release](docs/SIGNING.md#verify-where-a-release-was-built). For **macOS 14+**, check the release for a DMG matching Apple Silicon or Intel. The [Mac guide](docs/MACOS.md) covers installation, native development and signing. Linux and Windows ARM have no desktop package. Contributor builds are meant for development and do not replace the release installers.
 
 To test the native app from source, follow the [desktop development](#native-desktop--windows-x64) path below. Run your tests outside a real stream.
 
