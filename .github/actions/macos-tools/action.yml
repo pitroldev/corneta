@@ -12,10 +12,15 @@ runs:
       run: |
         corepack enable pnpm
         pnpm --version
-        echo "image=${ImageVersion:-$(sw_vers -buildVersion)}" >> "$GITHUB_OUTPUT"
+        os_version=$(sw_vers -productVersion)
+        cache_key=
+        if [[ ${os_version%%.*} != 15 ]]; then cache_key="macos-${os_version%%.*}"; fi
+        echo "image=${cache_key:+$cache_key-}${ImageVersion:-$(sw_vers -buildVersion)}" >> "$GITHUB_OUTPUT"
+        echo "rust_key=$cache_key" >> "$GITHUB_OUTPUT"
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       with:
         workspaces: src-tauri -> ${{ env.CORNETA_CONTRIBUTOR == '1' && '../.artifacts/contributor/target' || 'target' }}
+        key: ${{ steps.toolchain.outputs.rust_key }}
         cache-on-failure: ${{ env.CORNETA_CONTRIBUTOR == '1' }}
     # Rebuild signed release inputs from their verified sources on every release.
     - id: media
