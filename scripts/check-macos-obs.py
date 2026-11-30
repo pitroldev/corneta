@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import platform
 import secrets
-import shutil
 import subprocess
 import tempfile
 
@@ -137,22 +136,36 @@ else { exit(1) }
 """,
             app,
         )
-        config.mkdir(mode=0o700, exist_ok=False)
-        cleanup.callback(shutil.rmtree, config)
+        isolated_config = work / "obs-config"
+        isolated_config.mkdir(mode=0o700)
+        config.symlink_to(isolated_config, target_is_directory=True)
+        cleanup.callback(config.unlink)
         prepare_profile(config, work)
         cleanup.callback(
-            subprocess.run,
-            [
-                "swift",
-                "-e",
-                """
+            run,
+            "swift",
+            "-e",
+            """
 import AppKit
 let path = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL.path
 for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.obsproject.obs-studio")
-where app.bundleURL?.standardizedFileURL.path == path { app.forceTerminate() }
+where app.bundleURL?.standardizedFileURL.path == path {
+    func waitForExit(_ seconds: TimeInterval) {
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        while !app.isTerminated && ProcessInfo.processInfo.systemUptime < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+    }
+    app.terminate()
+    waitForExit(8)
+    if !app.isTerminated {
+        app.forceTerminate()
+        waitForExit(5)
+    }
+    guard app.isTerminated else { exit(1) }
+}
 """,
-                app,
-            ],
+            app,
             timeout=30,
         )
         run(
