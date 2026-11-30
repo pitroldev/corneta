@@ -926,6 +926,9 @@ fn every_slate_encoder_is_capped_at_the_program_bitrate() {
                 obs.codec()
             );
             let software = s.contains("libx264") || s.contains("libsvtav1");
+            if s.contains("libsvtav1") {
+                assert!(s.contains("-svtav1-params mbr-overshoot-pct=0"));
+            }
             assert_eq!(
                 s.contains("-crf"),
                 software,

@@ -70,7 +70,13 @@ pub(super) fn kill(child: &mut Child) {
 fn rate_args(encoder: &str, kbps: u32) -> Vec<String> {
     let mut args: Vec<String> = match encoder {
         "libx264" => vec!["-crf".into(), "23".into()],
-        "libsvtav1" => vec!["-crf".into(), "35".into()],
+        // SVT permits capped CRF to overshoot the destination limit unless explicitly disabled.
+        "libsvtav1" => vec![
+            "-crf".into(),
+            "35".into(),
+            "-svtav1-params".into(),
+            "mbr-overshoot-pct=0".into(),
+        ],
         _ => vec!["-b:v".into(), format!("{}k", (kbps / 2).max(1))],
     };
     let peak = format!("{kbps}k");
