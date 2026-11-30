@@ -410,6 +410,19 @@ describe("release promotion", () => {
     ).toHaveLength(2);
   });
 
+  it("keeps both updater targets available after the first stable Mac release", async () => {
+    const test = fixture();
+    test.state.pages[0].push({
+      id: 42,
+      tag_name: "v0.8.0",
+      draft: false,
+      prerelease: false,
+      assets: [{ name: "Corneta_0.8.0_aarch64.dmg" }],
+    });
+    await expect(test.run()).rejects.toThrow(/macOS updater targets/);
+    expect(test.writes()).toEqual([]);
+  });
+
   it("does not replace Latest when publishing an older stable version", async () => {
     const test = fixture();
     test.state.pages[0].push({

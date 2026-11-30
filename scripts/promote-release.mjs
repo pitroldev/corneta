@@ -563,6 +563,17 @@ export async function promoteRelease(
     );
     return compareVersion(version, item.tag_name.slice(1)) > 0;
   });
+  if (makeLatest && !options.includeMacos) {
+    const hasPublishedMac = latestCandidates.some((item) =>
+      item.assets?.some((asset) =>
+        /^Corneta_\d+\.\d+\.\d+_(aarch64|x86_64)\.dmg$/.test(asset.name),
+      ),
+    );
+    requireCondition(
+      !hasPublishedMac,
+      "Latest must retain the published macOS updater targets.",
+    );
+  }
   // Serialize promotions in the workflow; GitHub has no compare-and-swap for the Latest pointer.
   await verifyRemoteTag(api, base, options.tag, options.sha);
   const finalRelease = await readRelease();
