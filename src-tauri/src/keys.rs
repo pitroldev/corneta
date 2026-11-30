@@ -138,6 +138,28 @@ fn vanished_ids(seen: &HashSet<String>, current: &[(String, bool)]) -> Vec<Strin
 mod tests {
     use super::*;
 
+    #[cfg(all(target_os = "macos", corneta_contributor))]
+    #[test]
+    #[ignore = "uses the login Keychain of a disposable hosted macOS user"]
+    fn contributor_keychain_round_trip() {
+        assert_eq!(
+            std::env::var("RUNNER_ENVIRONMENT").as_deref(),
+            Ok("github-hosted"),
+            "Run this check only on a disposable hosted runner."
+        );
+        let slot = format!("ci-keychain-{}", std::process::id());
+        assert_eq!(read_key(&slot).unwrap(), None);
+        set_key(&slot, "first synthetic value").unwrap();
+        assert!(has_key(&slot));
+        set_key(&slot, "replacement fixture").unwrap();
+        assert_eq!(
+            read_key(&slot).unwrap().as_deref(),
+            Some("replacement fixture")
+        );
+        clear_key(&slot).unwrap();
+        assert_eq!(read_key(&slot).unwrap(), None);
+    }
+
     #[test]
     fn checked_read_distinguishes_absence_from_failure_without_echoing_provider_data() {
         assert_eq!(

@@ -7,7 +7,10 @@ export MACOSX_DEPLOYMENT_TARGET=14.0
 pnpm contrib:app:build
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
 cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
-cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --test-threads=1
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --skip contributor_keychain_round_trip --test-threads=1
+if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --exact keys::tests::contributor_keychain_round_trip
+fi
 # Exercise the installed layout with the isolated identity and no distribution credentials.
 node node_modules/@tauri-apps/cli/tauri.js bundle --bundles app \
   --config src-tauri/tauri.contributor.conf.json \
