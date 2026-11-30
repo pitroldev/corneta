@@ -17,3 +17,6 @@ bash scripts/check-macos-app.sh "$app"
 "$app/Contents/MacOS/ffmpeg" -hide_banner -version
 "$app/Contents/MacOS/mediamtx" --version
 python3 scripts/check-macos-sidecar.py "$app/Contents/MacOS/ffmpeg"
+if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  xcrun swift scripts/check-macos-launch.swift "$app"
+fi
