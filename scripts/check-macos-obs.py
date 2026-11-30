@@ -103,7 +103,12 @@ def main():
     arch, expected = IMAGES[platform.machine()]
     filename = f"OBS-Studio-{OBS_VERSION}-macOS-{arch}.dmg"
     target = Path(".artifacts/contributor/target").resolve()
-    binaries = target / "release/bundle/macos/Corneta Contributor.app/Contents/MacOS"
+    binaries = Path(
+        os.getenv(
+            "CORNETA_OBS_TOOLS",
+            target / "release/bundle/macos/Corneta Contributor.app/Contents/MacOS",
+        )
+    )
     config = Path.home() / "Library/Application Support/obs-studio"
     with (
         tempfile.TemporaryDirectory(prefix="corneta-obs-", dir=os.environ["RUNNER_TEMP"]) as temp,
@@ -236,29 +241,27 @@ where app.bundleURL?.standardizedFileURL.path == path {
                 env={
                     **os.environ,
                     "CARGO_TARGET_DIR": str(target),
+                    "CORNETA_OBS_TOOLS": str(binaries),
                     "CORNETA_OBS_FIXTURE": str(work),
                 },
                 timeout=240,
             )
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             for log in (config / "logs").glob("*.txt"):
-                for line in log.read_text(errors="replace").splitlines():
-                    if (
-                        any(
-                            word in line.lower()
-                            for word in (
-                                "error",
-                                "failed",
-                                "encoder",
-                                "websocket server",
-                                "source",
-                                "scene",
-                                "renderer",
-                            )
-                        )
-                        and "password" not in line.lower()
+                for line in log.read_text(errors="replace").splitlines()[-180:]:
+                    if not any(
+                        word in line.lower() for word in ("password", "token", "stream key")
                     ):
                         print(line, flush=True)
+            pid = subprocess.run(
+                ["pgrep", "-x", "obs"], text=True, capture_output=True
+            ).stdout.split()
+            if len(pid) == 1:
+                stack = work / "obs-sample.txt"
+                subprocess.run(["/usr/bin/sample", pid[0], "1", "-file", stack], timeout=20)
+                if stack.is_file():
+                    data = stack.read_text(errors="replace")
+                    print(data.partition("Call graph:")[2][:14000], flush=True)
             raise
         if not (work / "picture.gray").is_file() or not (work / "audio.pcm").is_file():
             raise RuntimeError("The native OBS test did not decode both media tracks.")

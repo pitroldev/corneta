@@ -1,0 +1,34 @@
+name: Diagnose OBS on macOS Intel
+on:
+  push:
+    branches: [feat/macos-compatibility]
+    paths:
+      - .github/workflows/macos-obs-diagnostic.yml
+      - scripts/check-macos-obs.py
+      - src-tauri/src/obs/macos_integration.rs
+permissions:
+  contents: read
+jobs:
+  obs:
+    runs-on: macos-26-intel
+    timeout-minutes: 35
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      TELEMETRY_DISABLED: "1"
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.artifacts/contributor/target
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/macos-tools
+      - name: Stage native tools for the isolated diagnostic
+        run: |
+          export CORNETA_OBS_TOOLS="$RUNNER_TEMP/obs-media-tools"
+          mkdir "$CORNETA_OBS_TOOLS"
+          for name in ffmpeg ffmpeg-core mediamtx mediamtx-core; do
+            cp "src-tauri/binaries/$name-x86_64-apple-darwin" "$CORNETA_OBS_TOOLS/$name"
+          done
+          echo "CORNETA_OBS_TOOLS=$CORNETA_OBS_TOOLS" >> "$GITHUB_ENV"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --no-run
+      - run: python3 scripts/check-macos-obs.py

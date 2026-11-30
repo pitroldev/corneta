@@ -37,8 +37,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
                 .as_path()
         )
     );
-    let bundled_tools = PathBuf::from(std::env::var("CARGO_TARGET_DIR")?)
-        .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS");
+    let bundled_tools = PathBuf::from(std::env::var("CORNETA_OBS_TOOLS")?);
     let env = obs_env::environment();
     assert!(env.installed && !env.running);
     assert_eq!(env.websocket_enabled, Some(true));
@@ -116,8 +115,16 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     let program = engine::program_path_name(&cfg);
     let signal = || commands::mediamtx_paths_with_codec(&path, &program, false);
     set_stream(HOST, port, &password, true).map_err(String::from)?;
+    let mut next_status = Instant::now();
     wait_for("Corneta to recognize OBS video", || {
         let (ready, bytes, _, codec) = signal();
+        if Instant::now() >= next_status {
+            let status = request(&mut socket, "GetStreamStatus", "status");
+            eprintln!(
+                "OBS output: {status:?}, ingest ready: {ready}, bytes: {bytes}, codec: {codec:?}"
+            );
+            next_status = Instant::now() + Duration::from_secs(8);
+        }
         ready && bytes > 0 && codec == Some(VideoCodec::H264)
     });
     let decoded = Command::new(bundled_tools.join("ffmpeg"))
