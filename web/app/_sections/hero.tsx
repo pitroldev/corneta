@@ -206,6 +206,12 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
           <DownloadButton t={t} ctaId="hero_download" />
           <StoreDownloadButton t={t} storeCtaId="hero_store" />
         </div>
+        <p className="text-sm font-semibold text-ink-muted">
+          {t("hero.download.mac")}{" "}
+          <a className="underline underline-offset-4" href={DOWNLOAD_PATH + "?platform=darwin-aarch64"}>Apple Silicon</a>
+          {" · "}
+          <a className="underline underline-offset-4" href={DOWNLOAD_PATH + "?platform=darwin-x86_64"}>Intel</a>
+        </p>
         <p className="text-[0.84rem] font-semibold text-ink-faint">
           {t("hero.cta.footnote")} ·{" "}
           <a

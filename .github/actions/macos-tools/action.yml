@@ -1,0 +1,21 @@
+name: Native macOS toolchain
+description: Prepare pinned application dependencies and native media tools
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+      with:
+        version: 11.18.0
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      with:
+        node-version: 24.18.1
+        cache: pnpm
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      with:
+        workspaces: src-tauri
+    - shell: bash
+      run: |
+        brew install cmake meson ninja nasm pkgconf
+        bash scripts/build-macos-media.sh
+        echo "$GITHUB_WORKSPACE/.artifacts/media-tools" >> "$GITHUB_PATH"
+        pnpm install --frozen-lockfile

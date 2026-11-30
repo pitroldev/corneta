@@ -32,7 +32,7 @@ const workspace = path.resolve(
 );
 const root = options.contributor
   ? path.join(
-      process.env.APPDATA || path.join(os.homedir(), ".local", "share"),
+      process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : process.env.APPDATA || path.join(os.homedir(), ".local", "share"),
       APP_ID,
     )
   : path.join(workspace, ".artifacts", "report-fixtures");
@@ -44,7 +44,7 @@ for (const target of [sessionsDir, manifestPath, guidePath])
   assertNoFixtureLinks(target);
 const ffmpeg = path.resolve(
   workspace,
-  "src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe",
+  process.platform === "darwin" ? ".artifacts/media-tools/ffmpeg" : "src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe",
 );
 
 const args = new Set(

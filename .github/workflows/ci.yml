@@ -228,10 +228,30 @@ jobs:
           & (Join-Path $env:CORNETA_MEDIA_TOOLS 'ffprobe.exe') -version
           cargo test --locked --lib -- --ignored --test-threads=1
           if ($LASTEXITCODE -ne 0) { throw 'Media integration tests failed.' }
-      # cargo-deny reads the same advisory database as cargo-audit, scoped to the Windows graph.
       - uses: taiki-e/install-action@a4d3f3f761dcd95cce1b72cb61cb6d1963438177 # v2.87.30
         with:
           tool: cargo-deny@0.20.2
           fallback: none
       - run: cargo deny --locked --config ../deny.toml check
       - run: git diff --exit-code -- Cargo.lock ../pnpm-lock.yaml
+
+  macos:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/macos-tools
+      - name: Validate native Contributor and synthetic media
+        run: bash scripts/check-macos.sh

@@ -23,7 +23,8 @@ const assets = join(dist, "assets");
 const limit = 110 * 1024;
 const args = process.argv.slice(2);
 const msixLayoutMode = args[0] === "--msix-layout";
-const requestedRoots = msixLayoutMode ? [dist, ...args.slice(1)] : args;
+const macosLayoutMode = args[0] === "--macos-app";
+const requestedRoots = msixLayoutMode || macosLayoutMode ? [dist, ...args.slice(1)] : args;
 const artifactMode = requestedRoots.length > 0;
 const resolvedRoots = (artifactMode ? requestedRoots : [dist]).map((path) =>
   resolve(root, path),
@@ -33,6 +34,12 @@ const fail = (message) => {
   console.error(message);
   process.exit(1);
 };
+
+if (macosLayoutMode) {
+  if (args.length !== 2) fail("Usage: check-bundle.mjs --macos-app BUNDLE");
+  for (const name of ["Info.plist", "MacOS/corneta", "MacOS/ffmpeg", "MacOS/mediamtx", "MacOS/ffmpeg-core", "MacOS/mediamtx-core", "Resources/third-party/sources/inventory.txt"])
+    if (!existsSync(join(args[1], "Contents", name))) fail("macOS bundle is missing " + name);
+}
 
 if (msixLayoutMode) {
   if (args.length !== 2)
@@ -129,7 +136,7 @@ const cleanupExtractedRoot = () => {
 };
 process.once("exit", cleanupExtractedRoot);
 
-if (artifactMode && !msixLayoutMode) {
+if (artifactMode && !msixLayoutMode && !macosLayoutMode) {
   const installers = files.filter((path) => {
     const normalized = path.replaceAll("\\", "/").toLowerCase();
     return normalized.includes("/bundle/nsis/") && normalized.endsWith(".exe");
@@ -294,7 +301,9 @@ if (leaks.length) {
 }
 
 console.log(
-  msixLayoutMode
+  macosLayoutMode
+    ? "macOS application contents passed the artifact scan."
+    : msixLayoutMode
     ? "MSIX layout: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."
     : artifactMode
       ? "Artifacts and extractable NSIS contents: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."

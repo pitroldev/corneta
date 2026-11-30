@@ -49,7 +49,9 @@ pub(super) fn ffmpeg_path() -> Option<PathBuf> {
 }
 
 pub(super) fn base_cmd(ffmpeg: &Path) -> Command {
-    let mut cmd = Command::new(ffmpeg);
+    let cmd = Command::new(ffmpeg);
+    #[cfg(windows)]
+    let mut cmd = cmd;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

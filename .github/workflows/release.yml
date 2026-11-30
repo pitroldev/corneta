@@ -27,7 +27,7 @@ jobs:
     permissions:
       contents: read
 
-  release:
+  windows:
     needs: quality
     runs-on: windows-2025
     timeout-minutes: 90
@@ -35,10 +35,11 @@ jobs:
       RUSTC_WRAPPER: sccache
       SCCACHE_GHA_ENABLED: "true"
     permissions:
-      contents: write
+      contents: read
     # Required environment reviewers approve the DPA, published policy, and telemetry payload.
     environment: production-telemetry
     outputs:
+      frontend_id: ${{ steps.frontend.outputs.artifact-id }}
       sha: ${{ steps.identity.outputs.sha }}
       tag: ${{ steps.identity.outputs.tag }}
       assets: ${{ steps.handoff.outputs.assets }}
@@ -304,26 +305,109 @@ jobs:
           "installer=$([System.IO.Path]::GetFileName($env:INSTALLER_PATH))" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "signature=$([System.IO.Path]::GetFileName($env:SIGNATURE_PATH))" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
+      - name: Preserve only approved distribution files for publication
+        id: distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-${{ steps.identity.outputs.tag }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/corneta-release-handoff/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Share the scanned frontend with native Mac builders
+        id: frontend
+        if: vars.MACOS_RELEASE_ENABLED == '1'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: frontend-${{ steps.identity.outputs.tag }}-${{ github.run_attempt }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 2
+
+  macos-arm64:
+    needs: windows
+    if: vars.MACOS_RELEASE_ENABLED == '1'
+    uses: ./.github/workflows/macos-distribution.yml
+    with:
+      runner: macos-15
+      sha: ${{ needs.windows.outputs.sha }}
+      tag: ${{ needs.windows.outputs.tag }}
+      frontend_id: ${{ needs.windows.outputs.frontend_id }}
+
+  macos-intel:
+    needs: windows
+    if: vars.MACOS_RELEASE_ENABLED == '1'
+    uses: ./.github/workflows/macos-distribution.yml
+    with:
+      runner: macos-15-intel
+      sha: ${{ needs.windows.outputs.sha }}
+      tag: ${{ needs.windows.outputs.tag }}
+      frontend_id: ${{ needs.windows.outputs.frontend_id }}
+
+  release:
+    needs: [windows, macos-arm64, macos-intel]
+    if: >-
+      ${{ !cancelled() && needs.windows.result == 'success' &&
+      ((vars.MACOS_RELEASE_ENABLED != '1' && needs.macos-arm64.result == 'skipped' && needs.macos-intel.result == 'skipped') ||
+      (vars.MACOS_RELEASE_ENABLED == '1' && needs.macos-arm64.result == 'success' && needs.macos-intel.result == 'success')) }}
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ needs.windows.outputs.tag }}
+      INCLUDE_MACOS: ${{ vars.MACOS_RELEASE_ENABLED == '1' && '1' || '0' }}
+    outputs:
+      sha: ${{ needs.windows.outputs.sha }}
+      tag: ${{ needs.windows.outputs.tag }}
+      installer: ${{ needs.windows.outputs.installer }}
+      signature: ${{ needs.windows.outputs.signature }}
+      telemetry: ${{ needs.windows.outputs.telemetry }}
+      assets: ${{ steps.handoff.outputs.assets }}
+      artifact_id: ${{ steps.distribution.outputs.artifact-id }}
+      macos: ${{ env.INCLUDE_MACOS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.windows.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.18.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.windows.outputs.artifact_id }}
+          path: ${{ runner.temp }}/corneta-release-handoff
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: env.INCLUDE_MACOS == '1'
+        with:
+          artifact-ids: ${{ needs.macos-arm64.outputs.artifact_id }}
+          path: ${{ runner.temp }}/native-packages/darwin-aarch64
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: env.INCLUDE_MACOS == '1'
+        with:
+          artifact-ids: ${{ needs.macos-intel.outputs.artifact_id }}
+          path: ${{ runner.temp }}/native-packages/darwin-x86_64
+          digest-mismatch: error
+      - name: Verify package handoffs and build the release inventory
+        id: handoff
+        env:
+          WINDOWS_INVENTORY: ${{ needs.windows.outputs.assets }}
+        run: node scripts/macos-release.mjs "$env:RUNNER_TEMP/corneta-release-handoff" "$env:RUNNER_TEMP/native-packages"
+
       - name: Create or update draft and upload approved artifacts
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          INSTALLER_PATH: ${{ runner.temp }}/corneta-release-handoff/${{ steps.handoff.outputs.installer }}
-          SIGNATURE_PATH: ${{ runner.temp }}/corneta-release-handoff/${{ steps.handoff.outputs.signature }}
-          MANIFEST_PATH: ${{ runner.temp }}/corneta-release-handoff/latest.json
-          CHECKSUMS_PATH: ${{ runner.temp }}/corneta-release-handoff/SHA256SUMS.txt
-          COMPLIANCE_PATH: ${{ runner.temp }}/corneta-release-handoff/corneta-third-party.zip
+          APPROVED_ASSETS: ${{ steps.handoff.outputs.assets }}
         run: |
-          $expectedAssets = @(
-            [System.IO.Path]::GetFileName($env:INSTALLER_PATH),
-            [System.IO.Path]::GetFileName($env:SIGNATURE_PATH),
-            [System.IO.Path]::GetFileName($env:MANIFEST_PATH),
-            [System.IO.Path]::GetFileName($env:CHECKSUMS_PATH),
-            [System.IO.Path]::GetFileName($env:COMPLIANCE_PATH)
-          )
-          if (($expectedAssets | Select-Object -Unique).Count -ne 5) {
-            throw 'The five approved artifacts must have distinct names.'
-          }
+          $expectedAssets = @((ConvertFrom-Json $env:APPROVED_ASSETS).name)
+          $approvedFiles = @($expectedAssets | ForEach-Object { Join-Path $env:RUNNER_TEMP "corneta-release-handoff/$_" })
+          $macNotes = if ($env:INCLUDE_MACOS -eq '1') { " macOS 14+ (Apple Silicon / Intel): .dmg." } else { "" }
 
           $releaseJson = gh release view $env:RELEASE_TAG --json isDraft,assets 2>$null
           if ($LASTEXITCODE -ne 0) {
@@ -337,7 +421,7 @@ jobs:
               --verify-tag `
               --draft `
               --title "Corneta $env:RELEASE_TAG" `
-              --notes "Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy`n`nBaixe o .exe e confira SHA256SUMS.txt, ou confira onde ele foi gerado com: gh attestation verify ARQUIVO --repo pitroldev/corneta. Este lançamento pode exibir um aviso do SmartScreen: confirme a origem antes de executar. corneta-third-party.zip contém avisos, fontes correspondentes e inventário de licenças. Quem já usa a Corneta recebe o aviso de atualização no app." `
+              --notes "Windows: .exe.$macNotes Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy`n`nBaixe o .exe e confira SHA256SUMS.txt, ou confira onde ele foi gerado com: gh attestation verify ARQUIVO --repo pitroldev/corneta. Este lançamento pode exibir um aviso do SmartScreen: confirme a origem antes de executar. corneta-third-party.zip contém avisos, fontes correspondentes e inventário de licenças. Quem já usa a Corneta recebe o aviso de atualização no app." `
               --generate-notes `
               @notesRange
             if ($LASTEXITCODE -ne 0) {
@@ -358,24 +442,18 @@ jobs:
                 Where-Object { $_ -cnotin $expectedAssets }
             )
             if ($unexpectedAssets.Count -gt 0) {
-              throw 'The existing draft contains assets outside the five approved names; review/remove them manually before retrying.'
+              throw 'The existing draft contains assets outside the approved inventory; review/remove them manually before retrying.'
             }
           }
 
-          gh release upload $env:RELEASE_TAG `
-            $env:INSTALLER_PATH `
-            $env:SIGNATURE_PATH `
-            $env:MANIFEST_PATH `
-            $env:CHECKSUMS_PATH `
-            $env:COMPLIANCE_PATH `
-            --clobber
+          gh release upload $env:RELEASE_TAG @approvedFiles --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Failed to upload approved artifacts.' }
 
       - name: Preserve only approved distribution files for publication
         id: distribution
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: release-${{ steps.identity.outputs.tag }}-${{ github.run_attempt }}
+          name: release-${{ needs.windows.outputs.tag }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/corneta-release-handoff/
           if-no-files-found: error
           compression-level: 0
@@ -383,6 +461,7 @@ jobs:
 
   publish:
     needs: [quality, release]
+    if: ${{ !cancelled() && needs.quality.result == 'success' && needs.release.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -407,8 +486,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.18.1
-      # Scans the lockfiles before the release bytes land in the workspace; the five
-      # approved assets stay the only release files, so the SBOM ships as an attestation.
       - name: Generate the source SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
         with:
@@ -426,16 +503,17 @@ jobs:
       - name: Attest the build provenance of the release files
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            .artifacts/release-publication/${{ needs.release.outputs.installer }}
-            .artifacts/release-publication/${{ needs.release.outputs.signature }}
-            .artifacts/release-publication/latest.json
-            .artifacts/release-publication/SHA256SUMS.txt
-            .artifacts/release-publication/corneta-third-party.zip
+          subject-path: .artifacts/release-publication/*
       - name: Attest the source SBOM to the installer
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: .artifacts/release-publication/${{ needs.release.outputs.installer }}
+          sbom-path: ${{ runner.temp }}/corneta-source.spdx.json
+      - name: Attest the source SBOM to both Mac installers
+        if: needs.release.outputs.macos == '1'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e
+        with:
+          subject-path: .artifacts/release-publication/*.dmg
           sbom-path: ${{ runner.temp }}/corneta-source.spdx.json
       - name: Verify uploaded assets and publish the approved release
         env:
@@ -443,6 +521,7 @@ jobs:
           RELEASE_TAG: ${{ needs.release.outputs.tag }}
           RELEASE_SHA: ${{ needs.release.outputs.sha }}
           QUALITY_SHA: ${{ needs.quality.outputs.validated_sha }}
+          INCLUDE_MACOS: ${{ needs.release.outputs.macos }}
           RELEASE_ASSETS_JSON: ${{ needs.release.outputs.assets }}
           RELEASE_TELEMETRY_JSON: ${{ needs.release.outputs.telemetry }}
           INSTALLER_PATH: .artifacts/release-publication/${{ needs.release.outputs.installer }}

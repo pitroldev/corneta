@@ -1,0 +1,18 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(uname -s) == Darwin && ${CORNETA_CONTRIBUTOR:-} == 1 ]] || { echo 'Use a disposable macOS Contributor checkout.' >&2; exit 1; }
+export PATH="$PWD/.artifacts/media-tools:$PATH"
+pnpm contrib:app:build
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --test-threads=1
+# Exercise the installed layout with the isolated identity and no distribution credentials.
+export CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target"
+node node_modules/@tauri-apps/cli/tauri.js bundle --bundles app \
+  --config src-tauri/tauri.contributor.conf.json \
+  --config '{"bundle":{"active":true,"createUpdaterArtifacts":false,"macOS":{"signingIdentity":"-"}}}'
+app="$CARGO_TARGET_DIR/release/bundle/macos/Corneta Contributor.app"
+node scripts/check-bundle.mjs --macos-app "$app"
+"$app/Contents/MacOS/ffmpeg" -hide_banner -version
+"$app/Contents/MacOS/mediamtx" --version
+python3 scripts/check-macos-sidecar.py "$app/Contents/MacOS/ffmpeg"

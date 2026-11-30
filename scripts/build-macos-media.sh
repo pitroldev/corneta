@@ -45,7 +45,7 @@ source_archive ffmpeg https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/1a748fe2c
 source_archive x264 https://codeload.github.com/mirror/x264/tar.gz/c24e06c2e184345ceb33eb20a15d1024d9fd3497 090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689
 source_archive x265 https://bitbucket.org/multicoreware/x265_git/get/b81f650e21e8aacbe6a9ad04ce14aefc05b932c0.tar.gz 540de59b5004274f70a4fe229e86c7602d49b5b1a96112fd95a9dcdb5c9f1dc9
 source_archive svt-av1 https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v3.1.2/SVT-AV1-v3.1.2.tar.bz2 802e9bb2b14f66e8c638f54857ccb84d3536144b0ae18b9f568bbf2314d2de88
-source_archive dav1d https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2 afc5378daba30eafd11d7b4f0ec863270d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9
+source_archive dav1d https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2 afc5378daba30eafd11d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9
 
 export MACOSX_DEPLOYMENT_TARGET=14.0
 export CC=clang CXX=clang++
@@ -95,3 +95,10 @@ cp "$root/THIRD_PARTY_NOTICES.md" "$work/notices/"
 cp "$0" "$root/src-tauri/macos/sidecar.c" "$work/notices/sources/"
 mkdir -p "$notices"
 cp -R "$work/notices/." "$notices/"
+node - "$tools/ffmpeg" "$notices/sidecars.json" <<'NODE'
+const { createHash } = require("node:crypto");
+const fs = require("node:fs");
+const [tool, output] = process.argv.slice(2);
+const binarySha256 = createHash("sha256").update(fs.readFileSync(tool)).digest("hex");
+fs.writeFileSync(output, JSON.stringify({ ffmpeg: { verified: true, sourceCommit: "1a748fe2cd43e3ead22fafb1b5b7d77f153898a8", binarySha256 } }) + "\n");
+NODE

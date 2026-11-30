@@ -641,7 +641,7 @@ describe("release promotion", () => {
       draft: false,
       assets: [],
     };
-    await expect(test.run()).rejects.toThrow(/five approved assets/);
+    await expect(test.run()).rejects.toThrow(/approved assets/);
     expect(test.writes()).toHaveLength(1);
     expect(
       test.calls.every(

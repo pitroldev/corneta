@@ -331,7 +331,7 @@ struct GpuSample {
 }
 
 impl GpuSample {
-    #[cfg(any(not(target_os = "macos"), test))]
+    #[cfg(not(target_os = "macos"))]
     fn global(&self) -> f64 {
         let (three_d, encode) = self.by_pid.values().fold((0.0, 0.0), |acc, value| {
             (acc.0 + value.gpu_3d, acc.1 + value.gpu_encode)

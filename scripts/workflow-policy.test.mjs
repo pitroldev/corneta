@@ -11,7 +11,7 @@ const workflow = (name) =>
 
 describe("workflow safety contracts", () => {
   it("passes the release override as a file without rebuilding the audited frontend", () => {
-    const steps = parse(workflow("release")).jobs.release.steps;
+    const steps = parse(workflow("release")).jobs.windows.steps;
     const build = steps.find(
       (step) => step.name === "Build Tauri and sign updater",
     );
@@ -34,7 +34,7 @@ describe("workflow safety contracts", () => {
   });
 
   it("scans both frontend build paths before native packaging", () => {
-    const steps = parse(workflow("release")).jobs.release.steps;
+    const steps = parse(workflow("release")).jobs.windows.steps;
     const frontendScan = steps.findIndex(
       (step) => step.run === "pnpm bundle:check",
     );
@@ -94,7 +94,7 @@ describe("workflow safety contracts", () => {
     expect(JSON.stringify(publish)).not.toContain("POSTHOG");
   });
 
-  it("attests the five approved files and the source SBOM before publishing", () => {
+  it("attests all approved files and the source SBOM before publishing", () => {
     const steps = parse(workflow("release")).jobs.publish.steps;
     const index = (prefix) =>
       steps.findIndex((step) => step.uses?.startsWith(prefix));
@@ -113,11 +113,9 @@ describe("workflow safety contracts", () => {
     expect(sbomAttestation).toBeGreaterThan(download);
     expect(promotion).toBeGreaterThan(provenance);
     expect(promotion).toBeGreaterThan(sbomAttestation);
-    const subjects = steps[provenance].with["subject-path"].trim().split("\n");
-    const promoted = Object.entries(steps[promotion].env)
-      .filter(([key]) => key.endsWith("_PATH"))
-      .map(([, value]) => value);
-    expect(subjects.sort()).toEqual(promoted.sort());
+    expect(steps[provenance].with["subject-path"]).toBe(".artifacts/release-publication/*");
+    const macInstallerSbom = steps.find(step => step.with?.["subject-path"] === ".artifacts/release-publication/*.dmg");
+    expect(macInstallerSbom.if).toBe("needs.release.outputs.macos == '1'");
     expect(steps[sbomAttestation].with["subject-path"]).toBe(
       steps[promotion].env.INSTALLER_PATH,
     );
@@ -142,7 +140,7 @@ describe("workflow safety contracts", () => {
   });
 
   it("hands off only scanned assets and waits for the exact production deployment", () => {
-    const job = parse(workflow("release")).jobs.release;
+    const { windows: job, release } = parse(workflow("release")).jobs;
     const steps = job.steps;
     const scan = steps.findIndex((step) => step.run === "pnpm artifacts:check");
     const upload = steps.findIndex((step) =>
@@ -167,22 +165,25 @@ describe("workflow safety contracts", () => {
       "${{ steps.telemetry.outputs.configuration }}",
     );
     const handoff = steps.findIndex((step) => step.id === "handoff");
-    const draft = steps.findIndex((step) =>
-      step.run?.includes("gh release upload"),
-    );
     expect(handoff).toBeGreaterThan(scan);
-    expect(draft).toBeGreaterThan(handoff);
-    expect(upload).toBeGreaterThan(draft);
-    for (const [key, value] of Object.entries(steps[draft].env)) {
-      if (key.endsWith("_PATH"))
-        expect(value).toContain("${{ runner.temp }}/corneta-release-handoff/");
-    }
+    expect(upload).toBeGreaterThan(handoff);
+    expect(release.needs).toEqual(["windows", "macos-arm64", "macos-intel"]);
+    const assembly = release.steps.findIndex(step => step.id === "handoff");
+    const draft = release.steps.findIndex(step => step.run?.includes("gh release upload"));
+    const finalUpload = release.steps.findIndex(step => step.id === "distribution");
+    expect(assembly).toBeGreaterThan(0);
+    expect(draft).toBeGreaterThan(assembly);
+    expect(finalUpload).toBeGreaterThan(draft);
+    expect(release.steps[draft].env.APPROVED_ASSETS).toBe("${{ steps.handoff.outputs.assets }}");
+    const downloads = release.steps.slice(0, assembly).filter(step => step.uses?.startsWith("actions/download-artifact@"));
+    expect(downloads.map(step => step.with["artifact-ids"])).toEqual(release.needs.map(job => "${{ needs." + job + ".outputs.artifact_id }}"));
+    for (const download of downloads) expect(download.with["digest-mismatch"]).toBe("error");
     expect(steps.find((step) => step.id === "handoff").run).toContain(
       "Get-FileHash",
     );
   });
 
-  it.each(["ci", "release", "codeql", "scorecard", "distribution"])(
+  it.each(["ci", "release", "macos-distribution", "codeql", "scorecard", "distribution"])(
     "pins every external action implementation in %s",
     (name) => {
       const actions = workflowSteps(workflow(name)).filter((step) => step.uses);

@@ -53,6 +53,22 @@ describe("stable installer download redirect", () => {
     );
   });
 
+  it.each(["aarch64", "x86_64"])("serves the DMG for the requested Mac chip %s", async (arch) => {
+    const target = "darwin-" + arch;
+    const base = installerUrl.replace("x64-setup.exe", arch);
+    const request = new Request("https://www.corneta.live/download?platform=" + target);
+    for (const url of [base + ".app.tar.gz", installerUrl, base.replace("github.com", "example.com") + ".app.tar.gz"]) {
+      fetcher.mockResolvedValueOnce(Response.json({ ...manifest, platforms: { [target]: { url, signature: "fixture" } } }));
+      expect((await GET(request)).headers.get("location")).toBe(url === base + ".app.tar.gz" ? base + ".dmg" : RELEASES_URL);
+    }
+    expect((await GET(request)).headers.get("location")).toBe(RELEASES_URL);
+  });
+
+  it("rejects unknown platforms before fetching the manifest", async () => {
+    expect((await GET(new Request("https://www.corneta.live/download?platform=unknown"))).status).toBe(404);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it("follows a new release without a rebuild or a configured asset alias", async () => {
     vi.stubEnv(
       "NEXT_PUBLIC_PRIMARY_CTA_URL",
