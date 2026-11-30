@@ -204,7 +204,15 @@ where app.bundleURL?.standardizedFileURL.path == path { app.forceTerminate() }
                     if (
                         any(
                             word in line.lower()
-                            for word in ("error", "failed", "encoder", "websocket server")
+                            for word in (
+                                "error",
+                                "failed",
+                                "encoder",
+                                "websocket server",
+                                "source",
+                                "scene",
+                                "renderer",
+                            )
                         )
                         and "password" not in line.lower()
                     ):

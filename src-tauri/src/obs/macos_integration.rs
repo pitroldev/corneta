@@ -55,22 +55,77 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     });
     assert!(obs_env::environment().running);
     let mut socket = connect_identify(HOST, port, &password).map_err(String::from)?;
-    let scene = request(&mut socket, "GetCurrentProgramScene", "scene")?;
-    assert_eq!(scene["currentProgramSceneName"], "Corneta fixture");
-    let response = request_with(
+    // OBS can accept WebSocket connections before the startup scene has loaded.
+    wait_for("OBS to load the fixture scene", || {
+        request(&mut socket, "GetCurrentProgramScene", "scene")
+            .is_ok_and(|scene| scene["currentProgramSceneName"] == "Corneta fixture")
+    });
+    let scene = "Synthetic program";
+    let input = "Synthetic video and tone";
+    checked(
+        request_with(
+            &mut socket,
+            "CreateScene",
+            "new-scene",
+            json!({"sceneName": scene}),
+        )?,
+        "CreateScene",
+    )
+    .map_err(String::from)?;
+    let item = checked(request_with(
         &mut socket,
         "CreateInput",
         "media",
         json!({
-            "sceneName": "Corneta fixture", "inputName": "Synthetic video and tone",
+            "sceneName": scene, "inputName": input,
             "inputKind": "ffmpeg_source", "sceneItemEnabled": true,
-            "inputSettings": {"is_local_file": true, "local_file": work.join("source.mp4"), "looping": true}
+            "inputSettings": {"is_local_file": true, "local_file": work.join("source.mp4"), "looping": true, "hw_decode": false}
         }),
-    )?;
-    assert!(
-        req_ok(&response),
-        "OBS refused the synthetic media source: {response}"
-    );
+    )?, "CreateInput").map_err(String::from)?;
+    checked(
+        request_with(
+            &mut socket,
+            "SetCurrentProgramScene",
+            "program",
+            json!({"sceneName":scene}),
+        )?,
+        "SetCurrentProgramScene",
+    )
+    .map_err(String::from)?;
+    wait_for("OBS to activate the media source", || {
+        request_with(
+            &mut socket,
+            "GetSourceActive",
+            "active",
+            json!({"sourceName":input}),
+        )
+        .is_ok_and(|v| v.pointer("/d/responseData/videoActive") == Some(&Value::Bool(true)))
+    });
+    wait_for("the OBS media playback clock", || {
+        request_with(
+            &mut socket,
+            "GetMediaInputStatus",
+            "clock",
+            json!({"inputName":input}),
+        )
+        .is_ok_and(|v| {
+            v.pointer("/d/responseData/mediaCursor")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                > 150
+        })
+    });
+    let transform = checked(
+        request_with(
+            &mut socket,
+            "GetSceneItemTransform",
+            "transform",
+            json!({"sceneName":scene,"sceneItemId":item["sceneItemId"]}),
+        )?,
+        "GetSceneItemTransform",
+    )
+    .map_err(String::from)?;
+    println!("OBS scene geometry: {}", transform["sceneItemTransform"]);
     let mut cfg = AppConfig::default();
     cfg.ingest.port = 19380;
     cfg.ingest.key = "corneta-fixture".into();
@@ -123,7 +178,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
             "-map",
             "0:v:0",
             "-vf",
-            "scale=16:16,format=gray",
+            "scale=64:36,format=gray",
             "-f",
             "rawvideo",
             "picture.gray",
@@ -144,19 +199,27 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     wait_for("OBS to disconnect from Corneta", || !signal().0);
     assert!(decoded.success(), "Failed to decode the local OBS stream");
     let picture = fs::read(work.join("picture.gray"))?;
+    let audio = fs::read(work.join("audio.pcm"))?;
+    let peak = audio
+        .chunks_exact(2)
+        .map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs())
+        .max()
+        .unwrap_or(0);
+    let frame_size = 64 * 36;
+    println!(
+        "Decoded {} frames, luma range {:?}..{:?}, {} PCM samples, peak {peak}",
+        picture.len() / frame_size,
+        picture.iter().min(),
+        picture.iter().max(),
+        audio.len() / 2
+    );
     assert!(
         picture
-            .chunks_exact(256)
+            .chunks_exact(frame_size)
             .skip(1)
-            .any(|frame| frame != &picture[..256]),
+            .any(|frame| frame != &picture[..frame_size]),
         "Expected moving video"
     );
-    let audio = fs::read(work.join("audio.pcm"))?;
-    assert!(
-        audio
-            .chunks_exact(2)
-            .any(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs() > 100),
-        "Expected an audible tone"
-    );
+    assert!(peak > 100, "Expected an audible tone");
     Ok(())
 }
