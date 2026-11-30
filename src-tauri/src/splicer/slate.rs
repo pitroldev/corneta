@@ -1,5 +1,8 @@
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 use super::avc::{parse_video_seqhdr, tag_is_idr, AvcC};
@@ -12,19 +15,21 @@ use crate::platforms::VideoCodec;
 pub(super) const SLATE_FPS: u32 = 30;
 /// Cap cached slate duration to bound setup time and encoded-frame memory.
 pub(super) const SLATE_VIDEO_MAX_SEC: u64 = 30;
+pub(super) const ENCODER_STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) struct SlateFrame {
     pub keyframe: bool,
     pub data: Vec<u8>, // AVC tag body: frame type, packet type, CTS, then NALUs.
 }
 
-pub(super) struct SlateMediaSpec {
+pub(super) struct SlateMediaSpec<'a> {
     pub width: u32,
     pub height: u32,
     pub sample_rate: u32,
     pub channels: u8,
     /// Peak video bitrate; copy destinations receive the slate's packets unchanged.
     pub video_kbps: u32,
+    pub running: &'a AtomicBool,
 }
 
 pub(super) fn map_profile(profile_idc: u8) -> Option<&'static str> {
@@ -63,6 +68,46 @@ pub(super) fn base_cmd(ffmpeg: &Path) -> Command {
 pub(super) fn kill(child: &mut Child) {
     let _ = child.kill();
     let _ = child.wait();
+}
+
+pub(super) fn encode_slate(
+    command: &mut Command,
+    output: &Path,
+    running: &AtomicBool,
+    stall_timeout: Duration,
+) -> io::Result<ExitStatus> {
+    if !running.load(Ordering::Relaxed) {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut last_change = Instant::now();
+    let mut last_size = None;
+    let error = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Err(error) => break error,
+            Ok(None) => {}
+        }
+        if !running.load(Ordering::Relaxed) {
+            break io::ErrorKind::Interrupted.into();
+        }
+        // Track output progress so slow encoders can finish while a stalled driver releases setup.
+        let size = std::fs::metadata(output).ok().map(|file| file.len());
+        if size != last_size {
+            last_size = size;
+            last_change = Instant::now();
+        } else if last_change.elapsed() >= stall_timeout {
+            log::warn!("splicer: slate encoder stopped producing output");
+            break io::ErrorKind::TimedOut.into();
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    kill(&mut child);
+    Err(error)
 }
 
 /// Cap every encoder at the program bitrate with a one-second buffer. Hardware encoders aim at
@@ -164,7 +209,7 @@ pub(super) fn build_slate_media(
     slate: &Slate,
     obs: &AvcC,
     hw_codec: Option<&str>,
-    spec: &SlateMediaSpec,
+    spec: &SlateMediaSpec<'_>,
 ) -> Option<(Vec<SlateFrame>, Vec<Vec<u8>>)> {
     match slate {
         Slate::Still(still) => {
@@ -181,7 +226,7 @@ fn build_slate_still(
     app: &AppHandle,
     ffmpeg: &Path,
     still: &[u8],
-    spec: &SlateMediaSpec,
+    spec: &SlateMediaSpec<'_>,
     obs: &AvcC,
     hw_codec: Option<&str>,
 ) -> Option<Vec<SlateFrame>> {
@@ -223,13 +268,13 @@ fn build_slate_still(
             "flv".into(),
             out.to_string_lossy().to_string(),
         ]);
-        let ok = base_cmd(ffmpeg)
-            .args(&args)
-            .stdin(Stdio::null()) // Never prompt on inherited stdin when a temporary output already exists.
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success());
+        let ok = encode_slate(
+            base_cmd(ffmpeg).args(args),
+            &out,
+            spec.running,
+            ENCODER_STALL_TIMEOUT,
+        )
+        .is_ok_and(|s| s.success());
         if !ok {
             continue;
         }
@@ -255,7 +300,7 @@ fn build_slate_video(
     has_audio: bool,
     obs: &AvcC,
     hw_codec: Option<&str>,
-    spec: &SlateMediaSpec,
+    spec: &SlateMediaSpec<'_>,
 ) -> Option<(Vec<SlateFrame>, Vec<Vec<u8>>)> {
     let (sr, ch) = (spec.sample_rate, spec.channels);
     let gop = (SLATE_FPS * 2).to_string();
@@ -300,13 +345,13 @@ fn build_slate_video(
             args.push("-an".into());
         }
         args.extend(["-f".into(), "flv".into(), out.to_string_lossy().to_string()]);
-        let ok = base_cmd(ffmpeg)
-            .args(&args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success());
+        let ok = encode_slate(
+            base_cmd(ffmpeg).args(args),
+            &out,
+            spec.running,
+            ENCODER_STALL_TIMEOUT,
+        )
+        .is_ok_and(|s| s.success());
         if !ok {
             continue;
         }

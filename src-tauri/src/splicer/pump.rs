@@ -206,6 +206,9 @@ pub async fn run(
     };
     // Fallback is safe only before the first program publish.
     if let SetupOutcome::Fallback(opts) = outcome {
+        if !running.load(Ordering::Relaxed) {
+            return;
+        }
         log::warn!("splicer: setup incomplete; falling back to the compositor");
         capture_splicer_error(&app, "splicer_setup_fallback");
         crate::compositor::run(app, running, has_signal, slate_on, *opts).await;
@@ -388,6 +391,7 @@ fn setup_and_pump(
             sample_rate: asc.sample_rate,
             channels: asc.channels,
             video_kbps: opts.spec.video_kbps,
+            running,
         },
     ) {
         Some(m) => m,

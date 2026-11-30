@@ -15,6 +15,7 @@ in English and Portuguese, with the installers.
 ### Fixed
 
 - Sidebar shortcuts recognize Option and a number key on Mac keyboard layouts that produce a symbol.
+- Standby image and video preparation releases stalled encoders and respects cancellation during stream setup.
 
 ## [0.17.0] - 2026-11-20
 
