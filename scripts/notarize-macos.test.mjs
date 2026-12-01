@@ -90,9 +90,52 @@ describe("macOS release notarization", () => {
     expect(check.commands()).toHaveLength(2);
   });
 
+  it.each(["command failure", "malformed JSON"])(
+    "keeps subprocess arguments and output out of diagnostics after a %s",
+    async (failure) => {
+      const key = "synthetic-notary-key-id";
+      const log = vi.fn();
+      const run = vi
+        .fn()
+        .mockImplementationOnce((args) => {
+          throw new Error(`NSURLErrorDomain Code=-1009: ${args.join(" ")}`);
+        })
+        .mockImplementationOnce((args) => {
+          if (failure === "malformed JSON") return key;
+          throw Object.assign(new Error(`Command failed: ${args.join(" ")}`), {
+            stderr: key,
+            stdout: key,
+          });
+        });
+      const error = await notarize(
+        "Corneta.zip",
+        "Corneta.app",
+        ["--key-id", key],
+        {
+          run,
+          wait: async () => {},
+          log,
+        },
+      ).catch((error) => error);
+      expect(error).toBeInstanceOf(Error);
+      expect(error.message).toBe(
+        failure === "malformed JSON"
+          ? "Invalid JSON response from notarytool submit."
+          : "notarytool submit failed.",
+      );
+      expect(error.stack).not.toContain(key);
+      expect(error.cause).toBeUndefined();
+      expect(log.mock.calls).toEqual([
+        ["Network error during notarytool submit; retrying in 15s."],
+      ]);
+    },
+  );
+
   it("bounds submission retries and the wait on Apple", async () => {
     const upload = simulate(Array(5).fill(offline));
-    await expect(upload.result).rejects.toThrow("-1009");
+    await expect(upload.result).rejects.toThrow(
+      "Network retries exhausted during notarytool submit.",
+    );
     expect(upload.commands()).toHaveLength(5);
     const check = simulate([
       submitted,
