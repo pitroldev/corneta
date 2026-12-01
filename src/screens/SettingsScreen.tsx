@@ -1,5 +1,4 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { useConfirm } from "../lib/useConfirm";
 import * as RTabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -17,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Modal } from "../components/Modal";
 import { Select } from "../components/Select";
 import { TelemetrySettingsPanel } from "../components/TelemetryConsent";
 import {
@@ -102,7 +102,7 @@ export function SettingsScreen() {
   const requestedTab = useStore((s) => s.settingsTab);
   const setSettingsTab = useStore((s) => s.setSettingsTab);
 
-  const importStep = useConfirm();
+  const [confirmImport, setConfirmImport] = useState(false);
   const [tab, setTab] = useState<SettingsTab>(
     () => (requestedTab as SettingsTab) || "general",
   );
@@ -178,7 +178,7 @@ export function SettingsScreen() {
     }
   };
   const onImport = async () => {
-    if (!importStep.confirm()) return;
+    setConfirmImport(false);
     try {
       if (await api.importConfig()) {
         await load(t);
@@ -609,14 +609,13 @@ export function SettingsScreen() {
                     {t("settings.data.backup.export")}
                   </Button>
                   <Button
-                    variant={importStep.armed ? "danger" : "subtle"}
+                    variant="subtle"
                     size="sm"
-                    onClick={onImport}
+                    aria-haspopup="dialog"
+                    onClick={() => setConfirmImport(true)}
                   >
                     <Upload className="size-4" />{" "}
-                    {importStep.armed
-                      ? t("settings.data.backup.import.confirm")
-                      : t("settings.data.backup.import")}
+                    {t("settings.data.backup.import")}
                   </Button>
                 </div>
               </SettingRow>
@@ -647,6 +646,27 @@ export function SettingsScreen() {
           </Card>
         </RTabs.Content>
       </RTabs.Root>
+      {confirmImport && (
+        <Modal
+          title={t("settings.data.backup.import.confirm")}
+          onClose={() => setConfirmImport(false)}
+          className="max-w-md"
+        >
+          <Card>
+            <h2 aria-hidden="true" className="text-lg font-bold">
+              {t("settings.data.backup.import.confirm")}
+            </h2>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button onClick={() => setConfirmImport(false)}>
+                {t("settings.data.backup.import.cancel")}
+              </Button>
+              <Button variant="danger" onClick={onImport}>
+                {t("settings.data.backup.import.choose")}
+              </Button>
+            </div>
+          </Card>
+        </Modal>
+      )}
     </div>
   );
 }

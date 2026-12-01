@@ -88,7 +88,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(settings["obsPassword"] as? String, "")
         XCTAssertEqual(settings["youtubeApiKey"] as? String, "")
         try click(web.buttons["Import"].firstMatch, in: web)
-        try click(web.buttons["Replace your current settings?"].firstMatch, in: web)
+        try click(web.buttons["Choose backup file"].firstMatch, in: web)
         try choose(fixture, in: app, saving: false)
 
         let diagnostic = output.appendingPathComponent("corneta-diagnostico.txt")

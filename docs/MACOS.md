@@ -39,7 +39,7 @@ The same webview loads the built Go Live screen for a rehearsal. It checks the l
 
 The file panel check opens diagnostics, settings export and import, and a CSV report from that webview. An AppKit observer linked only into the test executable cancels each visible panel. The check requires each command to return cancellation and preserve the configuration. It also opens the diagnostic panel with the Export diagnostics button in Settings.
 
-The installed app has a separate [XCTest UI check](../scripts/macos-ui/SettingsUITests.swift). It exports a settings backup, imports a synthetic target from a Unicode filename and saves a diagnostic report from Settings. It reads the saved files to check the target count, revision, architecture and exclusion of credentials and identifying fields.
+The installed app has a separate [XCTest UI check](../scripts/macos-ui/SettingsUITests.swift). It exports a settings backup, imports a synthetic target from a Unicode filename and saves a diagnostic report from Settings. The import confirmation stays open until the user chooses a file or dismisses the dialog. The test reads the saved files to check the target count, revision, architecture and exclusion of credentials and identifying fields.
 
 ## Direct distribution
 

@@ -3060,6 +3060,8 @@ export const en: Dict = {
     "Saves your settings to a file. Your stream keys stay in your system credential vault and don't go with it. Importing replaces the settings you have now.",
   "settings.data.backup.export": "Export",
   "settings.data.backup.import": "Import",
+  "settings.data.backup.import.cancel": "Cancel",
+  "settings.data.backup.import.choose": "Choose backup file",
   "settings.data.backup.import.confirm": "Replace your current settings?",
   "settings.data.backup.title": "Settings backup",
   "settings.data.logs.desc":

@@ -3054,6 +3054,8 @@ export const pt = {
     "Salva seus ajustes num arquivo. As chaves ficam no cofre, não vão junto. Importar substitui a config atual.",
   "settings.data.backup.export": "Exportar",
   "settings.data.backup.import": "Importar",
+  "settings.data.backup.import.cancel": "Cancelar",
+  "settings.data.backup.import.choose": "Escolher arquivo de backup",
   "settings.data.backup.import.confirm": "Substituir a config atual?",
   "settings.data.backup.title": "Backup da config",
   "settings.data.logs.desc":
