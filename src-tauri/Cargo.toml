@@ -86,3 +86,10 @@ lto = "thin"
 # Favor video throughput; thin LTO and stripping limit binary size without single-threaded link stalls.
 opt-level = 3
 strip = true
+
+# macOS 27 rejects misaligned proc-macro dylibs when Rust 1.97 strips them.
+[profile.release.build-override]
+strip = "none"
+
+[profile.dev.build-override]
+strip = "none"
