@@ -37,7 +37,7 @@ The OBS fixture drives the Contributor desktop commands from an isolated develop
 
 The same webview loads the built Go Live screen for a rehearsal. It checks the local-only verdict, the decoded OBS frame and thumbnail, and cancellation with Streamlabs selected. Rehearsals can start OBS only when its custom RTMP server and key match the local ingest. A stream already in progress stays under its owner's control.
 
-The file panel check opens diagnostics, settings export and import, and a CSV report from that webview. An AppKit observer linked only into the test executable cancels each visible panel. The check requires each command to return cancellation and preserve the configuration.
+The file panel check opens diagnostics, settings export and import, and a CSV report from that webview. An AppKit observer linked only into the test executable cancels each visible panel. The check requires each command to return cancellation and preserve the configuration. It also opens the diagnostic panel with the Export diagnostics button in Settings.
 
 ## Direct distribution
 

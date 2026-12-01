@@ -177,17 +177,28 @@ pub async fn import_config(app: AppHandle) -> Result<bool, String> {
     };
     let pb = p.into_path().map_err(|e| e.to_string())?;
     let content = config::read_config_file(&pb).map_err(|e| e.to_string())?;
-    let current = config::load(&app);
-    let mut cfg = config::config_from_import(&content, &current, crate::i18n::locale())?;
+    let handle = app.clone();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    // Apply the import in the same event queue as save_config, after file selection finishes.
+    app.run_on_main_thread(move || {
+        let _ = tx.send(apply_import(&handle, &content));
+    })
+    .map_err(|e| e.to_string())?;
+    rx.await.map_err(|e| e.to_string())?
+}
+
+fn apply_import(app: &AppHandle, content: &str) -> Result<bool, String> {
+    let current = config::load(app);
+    let mut cfg = config::config_from_import(content, &current, crate::i18n::locale())?;
     // Preserve the current configuration before replacing profiles and settings.
     if let Ok(dir) = app.path().app_config_dir() {
         if let Ok(json) = serde_json::to_string_pretty(&current) {
             let _ = std::fs::write(dir.join("corneta-backup-antes-do-import.json"), json);
         }
     }
-    config::save(&app, &cfg)?;
-    crate::apply_native_language(&app, &cfg.settings.language);
-    refresh_secret_presence(&app, &mut cfg);
+    config::save(app, &cfg)?;
+    crate::apply_native_language(app, &cfg.settings.language);
+    refresh_secret_presence(app, &mut cfg);
     let _ = app.emit("config://changed", &cfg);
     Ok(true)
 }

@@ -128,9 +128,15 @@ def check_fanout(work, target, binaries):
                 for receiver in (healthy, interrupted):
                     receiver.process.wait(timeout=12)
             elif name == "panels":
-                expected = ["save corneta-diagnostico", "save corneta-config", "open", "save corneta-report"]
-                if (work / "observed-panels.txt").read_text().splitlines() != expected:
-                    raise RuntimeError("Unexpected native file panels or suggested file names")
+                expected = ["save corneta-diagnostico", "save corneta-config", "open",
+                            "save corneta-report", "save corneta-diagnostico"]
+                log = work / "observed-panels.txt"
+                deadline = time.monotonic() + 15
+                while not log.is_file() or log.read_text().splitlines() != expected:
+                    if time.monotonic() >= deadline:
+                        observed = log.read_text().splitlines() if log.is_file() else []
+                        raise RuntimeError(f"Unexpected native file panels: {observed}")
+                    time.sleep(0.1)
                 complete = True
 
         class Fixture(BaseHTTPRequestHandler):

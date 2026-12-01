@@ -140,6 +140,15 @@ async function checkRehearsal() {
   }
   if (JSON.stringify(await invoke("get_config")) !== JSON.stringify(before))
     throw new Error("Cancelling native file panels changed the configuration");
+  dialog.querySelector('button[aria-label="Close"]').click();
+  await click("Settings");
+  const general = await waitFor("General settings tab", () =>
+    [...document.querySelectorAll('[role="tab"]')].find(
+      (tab) => tab.textContent.trim() === "General",
+    ),
+  );
+  general.focus();
+  await click("Export diagnostics");
   const panels = await fetch("/panels", { method: "POST" });
   if (!panels.ok) throw new Error("Native file panel verification failed");
 }
