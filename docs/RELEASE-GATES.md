@@ -4,9 +4,9 @@ Approval criteria for an official distribution, for maintainers. A release may o
 
 ## Automated
 
-- The release artifact job depends on the reusable run of the `CI` workflow; every job receives
-  the same exact tag ref, including on `workflow_dispatch`, and the artifact does not start if
-  any quality job fails.
+- Before running release code, the release workflow resolves the version tag and verifies that
+  its commit belongs to the default branch. CI and packaging use that same commit, including on
+  manual retries of older tags. Ordinary CI builds use the commit selected by the GitHub event.
 - Green CI: frontend lint, tests and build.
 - `cargo fmt`, strict Clippy, tests and `cargo deny` green. `cargo deny` reads the same advisory
   database as `cargo audit`, covering Windows x64 and both Mac targets.

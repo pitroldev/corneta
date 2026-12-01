@@ -239,12 +239,44 @@ describe("workflow safety contracts", () => {
     const ci = workflow("ci");
     expect(ci).toContain("group: ci-");
     expect(ci).toContain(
-      "cancel-in-progress: ${{ !inputs.checkout_ref && !startsWith(github.ref, 'refs/tags/') }}",
+      "cancel-in-progress: ${{ !inputs.release_sha && !startsWith(github.ref, 'refs/tags/') }}",
     );
     expect(workflow("release")).toContain("group: release-");
     expect(workflow("release")).toContain("cancel-in-progress: false");
     expect(ci).not.toContain("pull_request_target:");
     expect(ci).not.toMatch(/\$\{\{\s*secrets\./);
+  });
+  it("pins CI checkouts to the event commit or the verified release commit", () => {
+    const ci = parse(workflow("ci"));
+    expect(Object.keys(ci.on.workflow_dispatch.inputs)).toEqual([
+      "extended_macos",
+    ]);
+    expect(Object.keys(ci.on.workflow_call.inputs)).toEqual(["release_sha"]);
+    for (const job of Object.values(ci.jobs)) {
+      if (!job.steps.some((step) => step.uses?.startsWith("actions/checkout@")))
+        continue;
+      const checkout = job.steps[0];
+      expect(checkout.uses).toMatch(/^actions\/checkout@/);
+      expect(checkout.with.ref).toBe("${{ inputs.release_sha || github.sha }}");
+      expect(checkout.with["persist-credentials"]).toBe(false);
+    }
+    const release = parse(workflow("release"));
+    const preflight = release.jobs["resolve-tag"];
+    expect(preflight.steps[0].with).toEqual({
+      ref: "refs/heads/${{ github.event.repository.default_branch }}",
+      "fetch-depth": 0,
+      "persist-credentials": false,
+    });
+    expect(preflight.steps[1].run).toContain(
+      'git merge-base --is-ancestor "$sha" HEAD',
+    );
+    expect(release.jobs.quality.needs).toBe("resolve-tag");
+    expect(release.jobs.quality.with.release_sha).toBe(
+      "${{ needs.resolve-tag.outputs.sha }}",
+    );
+    expect(release.jobs.windows.steps[0].with.ref).toBe(
+      "${{ needs.quality.outputs.validated_sha }}",
+    );
   });
   it("gives every directly executed CI job an explicit timeout", () => {
     const jobs = workflow("ci")
