@@ -1,5 +1,11 @@
 import { localePath, type T, type Locale } from "@/lib/i18n";
-import { DOWNLOAD_PATH, MICROSOFT_STORE_URL } from "@/lib/download";
+import {
+  DOWNLOAD_PATH,
+  MAC_ARM_DOWNLOAD_PATH,
+  MAC_INTEL_DOWNLOAD_PATH,
+  MICROSOFT_STORE_URL,
+} from "@/lib/download";
+import { MacDownloadVariant } from "../_components/mac-download-variant";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
 import { LocaleSwitch } from "../_components/locale-switch";
 import { SiteNav } from "../_components/site-nav";
@@ -15,53 +21,88 @@ export function DownloadButton({
   ctaId,
   compact = false,
   label,
+  className,
 }: {
   t: T;
   ctaId: SiteCtaId;
   compact?: boolean;
   label?: string;
+  className?: string;
 }) {
+  const buttonClass = cn(
+    downloadButton,
+    compact &&
+      "min-h-11 gap-[9px] rounded-sm px-[15px] text-[0.92rem] shadow-pop-brass active:shadow-none max-[420px]:min-h-[42px] max-[420px]:px-[11px] max-[420px]:text-[0.82rem] [&>svg]:h-[18px] [&>svg]:w-[18px]",
+    className,
+  );
   return (
-    <a
-      className={cn(
-        downloadButton,
-        compact &&
-          "min-h-11 gap-[9px] rounded-sm px-[15px] text-[0.92rem] shadow-pop-brass active:shadow-none max-[420px]:min-h-[42px] max-[420px]:px-[11px] max-[420px]:text-[0.82rem] [&>svg]:h-[18px] [&>svg]:w-[18px]",
-      )}
-      href={DOWNLOAD_PATH}
-      data-telemetry-cta={ctaId}
+    <MacDownloadVariant
+      mac={
+        <a
+          className={buttonClass}
+          href={compact ? "#desktop-downloads" : MAC_ARM_DOWNLOAD_PATH}
+          data-telemetry-cta={ctaId}
+        >
+          <span>
+            {t(compact ? "hero.download.macCompact" : "hero.download.macArm")}
+          </span>
+          <DownloadIcon />
+        </a>
+      }
     >
-      <WindowsIcon />
-      <span>
-        {label ??
-          (compact ? t("hero.download.compact") : t("hero.download.full"))}
-      </span>
-      {!compact && <DownloadIcon />}
-    </a>
+      <a
+        className={buttonClass}
+        href={DOWNLOAD_PATH}
+        data-telemetry-cta={ctaId}
+      >
+        <WindowsIcon />
+        <span>
+          {label ??
+            (compact ? t("hero.download.compact") : t("hero.download.full"))}
+        </span>
+        {!compact && <DownloadIcon />}
+      </a>
+    </MacDownloadVariant>
   );
 }
 
-export function StoreDownloadButton({
+export function SecondaryDownloadButton({
   t,
   storeCtaId,
+  macCtaId,
 }: {
   t: T;
   storeCtaId: SiteCtaId;
+  macCtaId: SiteCtaId;
 }) {
+  const buttonClass = cn(
+    downloadButton,
+    "border-2 border-current bg-transparent text-inherit shadow-none hover:bg-brass hover:text-brass-ink focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-current",
+  );
   return (
-    <a
-      className={cn(
-        downloadButton,
-        "border-2 border-current bg-transparent text-inherit shadow-none hover:bg-brass hover:text-brass-ink focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-current",
-      )}
-      href={MICROSOFT_STORE_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-telemetry-cta={storeCtaId}
+    <MacDownloadVariant
+      mac={
+        <a
+          className={buttonClass}
+          href={MAC_INTEL_DOWNLOAD_PATH}
+          data-telemetry-cta={macCtaId}
+        >
+          <span>{t("hero.download.macIntel")}</span>
+          <DownloadIcon />
+        </a>
+      }
     >
-      <WindowsIcon />
-      <span>{t("hero.download.store")}</span>
-    </a>
+      <a
+        className={buttonClass}
+        href={MICROSOFT_STORE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-telemetry-cta={storeCtaId}
+      >
+        <WindowsIcon />
+        <span>{t("hero.download.store")}</span>
+      </a>
+    </MacDownloadVariant>
   );
 }
 
@@ -202,25 +243,34 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
       </div>
 
       <Shell className="mt-[clamp(40px,4.4vw,60px)] flex flex-col items-center gap-3.5 text-center">
-        <div className="flex w-[min(840px,100%)] flex-wrap justify-center gap-4 [&>a]:min-h-[70px] [&>a]:flex-1 [&>a]:text-[1.24rem] max-[760px]:max-w-[440px] max-[760px]:flex-col max-[760px]:[&>a]:min-h-[62px] max-[760px]:[&>a]:text-[1.06rem]">
+        <div
+          id="desktop-downloads"
+          className="flex w-[min(840px,100%)] scroll-mt-24 flex-wrap justify-center gap-4 [&>a]:min-h-[70px] [&>a]:flex-1 [&>a]:text-[1.24rem] max-[760px]:max-w-[440px] max-[760px]:flex-col max-[760px]:[&>a]:min-h-[62px] max-[760px]:[&>a]:text-[1.06rem]"
+        >
           <DownloadButton t={t} ctaId="hero_download" />
-          <StoreDownloadButton t={t} storeCtaId="hero_store" />
+          <SecondaryDownloadButton
+            t={t}
+            storeCtaId="hero_store"
+            macCtaId="hero_download"
+          />
         </div>
         <p className="text-sm font-semibold text-ink-muted">
-          {t("hero.download.mac")}{" "}
-          <a
-            className="underline underline-offset-4"
-            href={DOWNLOAD_PATH + "?platform=darwin-aarch64"}
-          >
-            Apple Silicon
-          </a>
-          {" · "}
-          <a
-            className="underline underline-offset-4"
-            href={DOWNLOAD_PATH + "?platform=darwin-x86_64"}
-          >
-            Intel
-          </a>
+          <MacDownloadVariant mac={t("hero.download.whichMac")}>
+            {t("hero.download.mac")}{" "}
+            <a
+              className="underline underline-offset-4"
+              href={MAC_ARM_DOWNLOAD_PATH}
+            >
+              Apple Silicon
+            </a>
+            {" · "}
+            <a
+              className="underline underline-offset-4"
+              href={MAC_INTEL_DOWNLOAD_PATH}
+            >
+              Intel
+            </a>
+          </MacDownloadVariant>
         </p>
         <p className="text-[0.84rem] font-semibold text-ink-faint">
           {t("hero.cta.footnote")} ·{" "}

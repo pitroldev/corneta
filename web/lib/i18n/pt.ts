@@ -69,7 +69,8 @@ export const pt = {
     "Uma live em várias plataformas ao mesmo tempo — e um app que segura a transmissão e guarda os números de cada uma.",
   "chrome.twitter.title": "Corneta — uma live, três plataformas, um só chat",
 
-  "closing.cta.note": "Windows 10/11 · sem cadastro · sem assinatura",
+  "closing.cta.note":
+    "Windows 10/11 · macOS 14+ · sem cadastro · sem assinatura",
   "closing.cta.title": "Bora cornetar?",
   "closing.faq.cta": "Baixar grátis",
   "closing.faq.kicker": "Antes de baixar",
@@ -159,10 +160,15 @@ export const pt = {
   "content.steps.3.title": "Aperte BORA AO VIVO",
 
   "hero.cta.footnote":
-    "Corneta para Windows 10/11 · sem cadastro · sem assinatura",
+    "Corneta para Windows 10/11 · macOS 14+ · sem cadastro · sem assinatura",
   "hero.download.compact": "Baixar",
   "hero.download.full": "Baixar grátis para Windows",
   "hero.download.mac": "Versões para Mac (macOS 14+)",
+  "hero.download.macCompact": "Baixar para Mac",
+  "hero.download.macArm": "Baixar para Mac (Apple Silicon)",
+  "hero.download.macIntel": "Baixar para Mac (Intel)",
+  "hero.download.whichMac":
+    "Para ver qual é o seu chip, abra o menu Apple e escolha Sobre Este Mac.",
   "hero.download.store": "Baixar na Microsoft Store",
   "hero.header.brand.aria": "Corneta — início",
   "hero.header.download": "Baixar grátis",

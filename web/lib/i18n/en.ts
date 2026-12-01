@@ -68,7 +68,8 @@ export const en: Dict = {
     "One stream, several platforms at once — and an app that keeps it up when the signal drops, then keeps the numbers for each one.",
   "chrome.twitter.title": "Corneta — one stream, three platforms, one chat",
 
-  "closing.cta.note": "Windows 10/11 · no sign-up · no subscription",
+  "closing.cta.note":
+    "Windows 10/11 · macOS 14+ · no sign-up · no subscription",
   "closing.cta.title": "Go live everywhere.",
   "closing.faq.cta": "Download for free",
   "closing.faq.kicker": "Before you download",
@@ -159,10 +160,15 @@ export const en: Dict = {
   "content.steps.3.title": "Hit GO LIVE",
 
   "hero.cta.footnote":
-    "Corneta for Windows 10/11 · no sign-up · no subscription",
+    "Corneta for Windows 10/11 · macOS 14+ · no sign-up · no subscription",
   "hero.download.compact": "Download",
   "hero.download.full": "Download free for Windows",
   "hero.download.mac": "Mac releases (macOS 14+)",
+  "hero.download.macCompact": "Download for Mac",
+  "hero.download.macArm": "Download for Mac (Apple Silicon)",
+  "hero.download.macIntel": "Download for Mac (Intel)",
+  "hero.download.whichMac":
+    "To find your chip, open the Apple menu and choose About This Mac.",
   "hero.download.store": "Get it from Microsoft Store",
   "hero.header.brand.aria": "Corneta — home",
   "hero.header.download": "Download free",
