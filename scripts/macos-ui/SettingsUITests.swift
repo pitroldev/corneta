@@ -24,18 +24,33 @@ final class SettingsUITests: XCTestCase {
         NSPasteboard.general.clearContents()
         XCTAssertTrue(NSPasteboard.general.setString(destination.path, forType: .string))
         app.typeKey("g", modifierFlags: [.command, .shift])
+        app.typeKey("a", modifierFlags: .command)
         app.typeKey("v", modifierFlags: .command)
         app.typeKey(.return, modifierFlags: [])
+        if !saving {
+            let ready = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in !button.exists || button.isEnabled }, object: nil
+            )
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed, "Open did not enable for the selected file")
+        }
         if saving || button.exists {
             // Return activates the panel's default button even when the Touch Bar has a duplicate.
             app.typeKey(.return, modifierFlags: [])
         }
-        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: button)
-        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 15), .completed, "The file panel stayed open")
         if saving {
             let written = NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }
             let wait = XCTNSPredicateExpectation(predicate: written, object: nil)
             XCTAssertEqual(XCTWaiter.wait(for: [wait], timeout: 15), .completed, "The chosen file was not saved")
+        } else {
+            let message = "Imported your settings — I kept the old ones in a backup."
+            let imported = app.webViews.firstMatch.descendants(matching: .any).matching(
+                NSPredicate(format: "label == %@ OR value == %@", message, message)
+            ).firstMatch
+            let returned = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in imported.exists || !button.exists }, object: nil
+            )
+            XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 15), .completed,
+                           "Import did not return to Settings. \(app.debugDescription)")
         }
     }
 
@@ -46,7 +61,8 @@ final class SettingsUITests: XCTestCase {
         let bundle = try XCTUnwrap(Bundle(path: try XCTUnwrap(env["CORNETA_INSTALLED_APP"])))
         XCTAssertEqual(bundle.bundleIdentifier, "br.com.pitroldev.corneta.contributor")
         let output = URL(fileURLWithPath: try XCTUnwrap(env["CORNETA_UI_EXPORTS"]), isDirectory: true)
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: output.path), [])
+        let fixture = output.appendingPathComponent("Synthetic settings – café.json")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: output.path), [fixture.lastPathComponent])
         let app = XCUIApplication(url: bundle.bundleURL)
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment["TELEMETRY_DISABLED"] = "1"
@@ -66,23 +82,11 @@ final class SettingsUITests: XCTestCase {
         let backup = output.appendingPathComponent("corneta-config.json")
         try click(web.buttons["Export"].firstMatch, in: web)
         try choose(backup, in: app, saving: true)
-        var config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: backup)) as? [String: Any])
+        let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: backup)) as? [String: Any])
         let previousRevision = try XCTUnwrap(config["revision"] as? Int)
-        var settings = try XCTUnwrap(config["settings"] as? [String: Any])
+        let settings = try XCTUnwrap(config["settings"] as? [String: Any])
         XCTAssertEqual(settings["obsPassword"] as? String, "")
         XCTAssertEqual(settings["youtubeApiKey"] as? String, "")
-        settings["streamTitle"] = "PrivateFixtureTitle41"
-        config["settings"] = settings
-        config["targets"] = [[
-            "id": "fixture_channel", "platformId": "custom", "name": "PrivateFixtureChannel42",
-            "enabled": true, "protocol": "rtmp", "ingestUrl": "rtmp://127.0.0.1:19387/PrivateFixtureRoute43",
-            "hasKey": false, "encoding": ["action": "copy", "encoder": "software"]
-        ]] as [[String: Any]]
-        let fixtureDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: fixtureDirectory, withIntermediateDirectories: false)
-        defer { try? FileManager.default.removeItem(at: fixtureDirectory) }
-        let fixture = fixtureDirectory.appendingPathComponent("Synthetic settings – café.json")
-        try JSONSerialization.data(withJSONObject: config).write(to: fixture, options: .withoutOverwriting)
         try click(web.buttons["Import"].firstMatch, in: web)
         try click(web.buttons["Replace your current settings?"].firstMatch, in: web)
         try choose(fixture, in: app, saving: false)

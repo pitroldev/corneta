@@ -1,0 +1,27 @@
+{
+  "ingest": {
+    "protocol": "rtmp",
+    "host": "127.0.0.1",
+    "port": 1935,
+    "app": "live",
+    "key": "obs"
+  },
+  "mode": "hybrid",
+  "settings": {
+    "autostart": false,
+    "minimizeToTray": true,
+    "streamTitle": "PrivateFixtureTitle41"
+  },
+  "targets": [
+    {
+      "id": "fixture_channel",
+      "platformId": "custom",
+      "name": "PrivateFixtureChannel42",
+      "enabled": true,
+      "protocol": "rtmp",
+      "ingestUrl": "rtmp://127.0.0.1:19387/PrivateFixtureRoute43",
+      "hasKey": false,
+      "encoding": { "action": "copy", "encoder": "software" }
+    }
+  ]
+}
