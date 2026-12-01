@@ -70,10 +70,19 @@ final class SettingsUITests: XCTestCase {
         defer { app.terminate() }
         let web = app.webViews.firstMatch
         let skip = web.buttons["Skip setup"].firstMatch
-        if skip.waitForExistence(timeout: 8) { skip.click() }
+        // The fresh Contributor profile opens setup after WebKit loads its configuration.
+        XCTAssertTrue(skip.waitForExistence(timeout: 60), "First-time setup did not appear in the installed app")
+        skip.click()
         let decline = web.buttons["Turn both off"].firstMatch
-        if decline.waitForExistence(timeout: 2) { decline.click() }
-        try click(web.buttons["Settings"].firstMatch, in: web)
+        let settingsButton = web.buttons["Settings"].firstMatch
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                (decline.exists && decline.isHittable) || (settingsButton.exists && settingsButton.isHittable)
+            }, object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed, "The app did not leave first-time setup")
+        if decline.exists && decline.isHittable { decline.click() }
+        try click(settingsButton, in: web)
         let general = web.descendants(matching: .any).matching(
             NSPredicate(format: "label == %@ OR title == %@", "General", "General")
         ).firstMatch
