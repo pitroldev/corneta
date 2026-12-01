@@ -1,3 +1,4 @@
+/* global document, Image, localStorage, window */
 localStorage.setItem("corneta.welcomed", "1");
 localStorage.setItem(
   "corneta.legal.accepted",
