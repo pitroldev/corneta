@@ -5,6 +5,9 @@ export PATH="$PWD/.artifacts/media-tools:$PATH"
 export CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 pnpm contrib:app:build
+if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  bash scripts/check-macos-keychain.sh
+fi
 # Exercise the installed layout with the isolated identity and no distribution credentials.
 node node_modules/@tauri-apps/cli/tauri.js bundle --bundles app \
   --config src-tauri/tauri.contributor.conf.json \
@@ -20,5 +23,4 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --skip contributor_keychain_round_trip --skip authenticated_obs_loopback --skip mounted_recording_volume --test-threads=1 --nocapture
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   bash scripts/check-macos-recording-volume.sh
-  bash scripts/check-macos-keychain.sh
 fi

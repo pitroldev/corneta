@@ -39,7 +39,9 @@ func launchAndExit(_ executable: URL, _ arguments: [String]) throws {
     }
 }
 
-func check(_ path: String, loginLaunch: Bool) throws {
+enum LaunchCheck { case manual, loginReopen, loginSecondInstance }
+
+func check(_ path: String, mode: LaunchCheck) throws {
     guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
           let bundle = Bundle(url: URL(fileURLWithPath: path)),
           bundle.bundleIdentifier == "br.com.pitroldev.corneta.contributor",
@@ -48,7 +50,7 @@ func check(_ path: String, loginLaunch: Bool) throws {
     }
     let child = Process()
     child.executableURL = executable
-    child.arguments = loginLaunch ? ["--autostart"] : []
+    child.arguments = mode == .manual ? [] : ["--autostart"]
     try child.run()
     defer {
         if child.isRunning { kill(child.processIdentifier, SIGKILL) }
@@ -61,25 +63,20 @@ func check(_ path: String, loginLaunch: Bool) throws {
     guard let app = NSRunningApplication(processIdentifier: pid) else {
         throw LaunchFailure("The installed application exited unexpectedly.")
     }
-    if loginLaunch {
+    if mode != .manual {
         guard !visibleMainWindow(of: pid) else { throw LaunchFailure("Login displayed the main window.") }
-        try launchAndExit(executable, ["--autostart"])
-        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        guard child.isRunning, !visibleMainWindow(of: pid) else {
-            throw LaunchFailure("A repeated login launch displayed the main window or replaced the app.")
+        if mode == .loginReopen {
+            try launchAndExit(executable, ["--autostart"])
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            guard child.isRunning, !visibleMainWindow(of: pid) else {
+                throw LaunchFailure("A repeated login launch displayed the main window or replaced the app.")
+            }
+            try launchAndExit(URL(fileURLWithPath: "/usr/bin/open"), ["-a", bundle.bundleURL.path])
+        } else {
+            try launchAndExit(executable, [])
         }
-        try launchAndExit(URL(fileURLWithPath: "/usr/bin/open"), ["-a", bundle.bundleURL.path])
     }
-    try waitFor("The original process did not show its main window.") { visibleMainWindow(of: pid) }
-    if loginLaunch {
-        guard app.hide() else { throw LaunchFailure("macOS could not hide the Contributor app.") }
-        try waitFor("The application did not hide.") { app.isHidden && !visibleMainWindow(of: pid) }
-        try launchAndExit(executable, [])
-        try waitFor("The second manual launch did not restore the original window.") {
-            !app.isHidden && visibleMainWindow(of: pid)
-        }
-        print("Verified hidden login, repeated login, macOS reopen and single-instance window restoration.")
-    }
+    try waitFor("The original process did not show its main window after \(mode).") { visibleMainWindow(of: pid) }
     guard app.terminate() else {
         throw LaunchFailure("macOS could not request a normal quit of the idle Contributor app.")
     }
@@ -98,8 +95,12 @@ do {
     guard args.count == 1 || (args.count == 2 && args[1] == "--check-login") else {
         throw LaunchFailure("Expected an app bundle path and optional --check-login flag.")
     }
-    try check(args[0], loginLaunch: false)
-    if args.count == 2 { try check(args[0], loginLaunch: true) }
+    try check(args[0], mode: .manual)
+    if args.count == 2 {
+        try check(args[0], mode: .loginReopen)
+        try check(args[0], mode: .loginSecondInstance)
+        print("Verified hidden login, repeated login, macOS reopen and single-instance window restoration.")
+    }
 } catch {
     FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
     exit(1)
