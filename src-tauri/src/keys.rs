@@ -158,6 +158,10 @@ mod tests {
             Ok("github-hosted"),
             "Run this check only on a disposable hosted runner."
         );
+        // A hosted runner cannot answer a Keychain prompt, including in the restarted process.
+        let _interaction =
+            security_framework::os::macos::keychain::SecKeychain::disable_user_interaction()
+                .unwrap();
         const FIXTURE: &str = "CORNETA_TEST_KEYCHAIN_UUID";
         if let Ok(value) = std::env::var(FIXTURE) {
             let slot = format!("ci-keychain-{}", uuid::Uuid::parse_str(&value).unwrap());
@@ -212,7 +216,6 @@ mod tests {
             .starts_with("corneta-keychain."));
         assert_eq!(relative.file_name().unwrap(), "fixture.keychain-db");
 
-        let _interaction = SecKeychain::disable_user_interaction().unwrap();
         let mut keychain = SecKeychain::open(&path).unwrap();
         assert!(std::process::Command::new("/usr/bin/security")
             .arg("lock-keychain")

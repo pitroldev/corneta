@@ -260,6 +260,9 @@ jobs:
       - uses: ./.github/actions/macos-tools
       - name: Validate native Contributor and synthetic media
         run: bash scripts/check-macos.sh
+      - name: Verify Keychain persistence and recovery after unlocking
+        timeout-minutes: 8
+        run: bash scripts/check-macos-keychain.sh
       - name: Connect OBS Studio to the packaged local ingest
         if: ${{ !cancelled() && hashFiles('.artifacts/contributor/target/release/bundle/macos/Corneta Contributor.app/Contents/Info.plist') != '' }}
         run: python3 scripts/check-macos-obs.py

@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 [[ $(uname -s) == Darwin && ${CORNETA_CONTRIBUTOR:-} == 1 && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
+export CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target"
 check() {
   cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --exact keys::tests::contributor_keychain_round_trip --nocapture
 }
