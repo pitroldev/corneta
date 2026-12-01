@@ -17,7 +17,7 @@ check() {
 for filesystem in APFS ExFAT; do
   image="$work/$filesystem.dmg"
   mkdir -p "$mount"
-  hdiutil create -size 128m -fs "$filesystem" -volname CORNETACI -type UDRW "$image"
+  hdiutil create -size 128m -fs "$filesystem" -volname CORNETACI "$image"
   hdiutil attach -readwrite -nobrowse -mountpoint "$mount" "$image"
   mounted=true
   mkdir "$CORNETA_RECORDING_VOLUME_DIR"
