@@ -14,7 +14,7 @@ in English and Portuguese, with the installers.
 
 ### Fixed
 
-- Repeated login launches keep Corneta in the background. Opening it manually on macOS restores the existing window.
+- Repeated login launches keep Corneta in the background. Opening it manually on macOS restores the existing window, including when the first instance is still starting.
 - A temporarily inaccessible credential vault preserves the last confirmed status in Settings and no longer triggers a false lost-key report.
 - Recording continues to monitor available space and stalled timestamps while FFmpeg reports progress.
 - Checking a recording folder preserves existing files. Test recordings keep earlier videos, and macOS warns when the selected volume can disconnect.
