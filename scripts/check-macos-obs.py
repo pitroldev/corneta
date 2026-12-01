@@ -1,6 +1,6 @@
-"""Exercise an official OBS build on a disposable macOS Contributor runner."""
+"""Verify encoder discovery and local OBS streaming on a disposable macOS Contributor runner."""
 
-from contextlib import ExitStack
+from contextlib import contextmanager, ExitStack
 import hashlib
 import json
 import os
@@ -8,6 +8,7 @@ from pathlib import Path
 import platform
 import plistlib
 import secrets
+import shutil
 import subprocess
 import tempfile
 
@@ -15,14 +16,71 @@ from macos_fanout import check_fanout
 
 
 OBS_VERSION = "33.0.3"
-IMAGES = {
+OBS_IMAGES = {
     "arm64": ("Apple", "92212873b6f84c54285203cac3f846590ac00dfad76b312cf266100ff5edf0c8"),
     "x86_64": ("Intel", "45269723d1265563524cb3d635fe090a0b0e1104e3a2eb02ee5355bd16742903"),
 }
+STREAMLABS_VERSION = "1.21.6"
+STREAMLABS_IMAGES = {
+    "arm64": ("-arm64", "60be6614cf6e32d065cb04b63e29e54f7af25539604296ca17eb3b7b48d2c569"),
+    "x86_64": ("", "79ccb708da01a409a50effbde17a2066d37e4c96b3f0940137851732fa83c1a2"),
+}
+LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
 
 def run(*args, timeout=120, **kwargs):
     return subprocess.run(args, check=True, timeout=timeout, **kwargs)
+
+
+@contextmanager
+def mounted_app(work, url, expected):
+    with tempfile.TemporaryDirectory(dir=work) as temp:
+        root = Path(temp)
+        image = root / "encoder.dmg"
+        run("curl", "--fail", "--silent", "--show-error", "--location", "--retry", "3",
+            "--proto", "=https", "--proto-redir", "=https", "-o", image, url, timeout=300)
+        digest = hashlib.sha256()
+        with image.open("rb") as file:
+            for chunk in iter(lambda: file.read(1 << 20), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != expected:
+            raise RuntimeError(f"Encoder disk image SHA-256 mismatch for {url}")
+        mount = root / "mounted"
+        mount.mkdir()
+        run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, image)
+        try:
+            (app,) = mount.glob("*.app")
+            yield app
+        finally:
+            run("hdiutil", "detach", mount)
+
+
+def check_streamlabs(work, target):
+    arch = platform.machine()
+    suffix, digest = STREAMLABS_IMAGES[arch]
+    url = f"https://slobs-cdn.streamlabs.com/Streamlabs+Desktop-{STREAMLABS_VERSION}{suffix}.dmg"
+    with mounted_app(work, url, digest) as app, ExitStack() as cleanup:
+        run("codesign", "--verify", "--strict", app)
+        with (app / "Contents/Info.plist").open("rb") as file:
+            info = plistlib.load(file)
+        if info["CFBundleIdentifier"] != "com.streamlabs.slobs":
+            raise RuntimeError("Unexpected Streamlabs Desktop bundle identifier")
+        run("lipo", app / "Contents/MacOS" / info["CFBundleExecutable"], "-verify_arch", arch)
+        run(LSREGISTER, "-f", app)
+        cleanup.callback(run, LSREGISTER, "-u", app)
+        # An unrelated executable named obs must not change which encoder onboarding suggests.
+        unrelated = work / "obs"
+        shutil.copy2("/bin/sleep", unrelated)
+        process = subprocess.Popen([unrelated, "300"])
+        cleanup.callback(process.wait, timeout=5)
+        cleanup.callback(process.terminate)
+        run("cargo", "test", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--lib",
+            "--", "--ignored", "--exact", "obs_env::tests::streamlabs_discovery", "--nocapture",
+            env={**os.environ, "CARGO_TARGET_DIR": str(target), "CORNETA_STREAMLABS_APP": str(app)},
+            timeout=240)
+        if process.poll() is not None:
+            raise RuntimeError("The unrelated process exited before encoder discovery completed")
+    print(f"Verified closed Streamlabs Desktop {STREAMLABS_VERSION} discovery on {arch}.", flush=True)
 
 
 def prepare_hosted_icons(work):
@@ -135,7 +193,7 @@ def main():
         or os.getenv("CORNETA_CONTRIBUTOR") != "1"
     ):
         raise RuntimeError("OBS integration requires a disposable hosted macOS Contributor runner.")
-    arch, expected = IMAGES[platform.machine()]
+    arch, expected = OBS_IMAGES[platform.machine()]
     filename = f"OBS-Studio-{OBS_VERSION}-macOS-{arch}.dmg"
     target = Path(".artifacts/contributor/target").resolve()
     binaries = target / "release/bundle/macos/Corneta Contributor.app/Contents/MacOS"
@@ -145,43 +203,14 @@ def main():
         ExitStack() as cleanup,
     ):
         work = Path(temp).resolve()
-        image = work / filename
-        run(
-            "curl",
-            "--fail",
-            "--silent",
-            "--show-error",
-            "--location",
-            "--retry",
-            "3",
-            "--proto",
-            "=https",
-            "--proto-redir",
-            "=https",
-            "-o",
-            image,
-            f"https://github.com/obsproject/obs-studio/releases/download/{OBS_VERSION}/{filename}",
-            timeout=300,
-        )
-        digest = hashlib.sha256()
-        with image.open("rb") as file:
-            for chunk in iter(lambda: file.read(1 << 20), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != expected:
-            raise RuntimeError("OBS disk image SHA-256 mismatch")
-        mount = work / "mounted"
-        mount.mkdir()
-        run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, image)
+        check_streamlabs(work, target)
         app = work / "OBS.app"
-        try:
-            (source,) = mount.glob("*.app")
+        url = f"https://github.com/obsproject/obs-studio/releases/download/{OBS_VERSION}/{filename}"
+        with mounted_app(work, url, expected) as source:
             run("ditto", source, app)
-        finally:
-            run("hdiutil", "detach", mount)
         run("codesign", "--verify", "--deep", "--strict", app)
-        register = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-        run(register, "-f", app)
-        cleanup.callback(subprocess.run, [register, "-u", app], timeout=15)
+        run(LSREGISTER, "-f", app)
+        cleanup.callback(subprocess.run, [LSREGISTER, "-u", app], timeout=15)
         run(
             "swift",
             "-e",

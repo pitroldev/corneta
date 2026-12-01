@@ -7,7 +7,9 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import signal
+import socket
 import subprocess
 import tempfile
 import time
@@ -25,7 +27,7 @@ def stall_obs_reader(app, target):
         ["ps", "-axww", "-o", "pid=,pgid=,command="], text=True, timeout=5,
     )
     executable = str(target / "debug/ffmpeg-core") + " "
-    source = " -i rtmp://127.0.0.1:19380/live/corneta-fixture "
+    source = re.compile(r" -i rtmp://127\.0\.0\.1:[0-9]+/live/corneta-fixture ")
     matches = []
     for line in processes.splitlines():
         fields = line.split(None, 2)
@@ -33,7 +35,7 @@ def stall_obs_reader(app, target):
             continue
         pid, group, command = fields
         if (int(group) == app.pid and command.startswith(executable)
-                and source in command and command.endswith(" -c copy -f flv pipe:1")):
+                and source.search(command) and command.endswith(" -c copy -f flv pipe:1")):
             matches.append(int(pid))
     if len(matches) != 1 or os.getpgid(matches[0]) != app.pid:
         raise RuntimeError("Expected one OBS input reader owned by the fixture")
@@ -93,6 +95,7 @@ def check_fanout(work, target, binaries):
     complete = False
     failure = None
     with ExitStack() as cleanup:
+        cleanup.enter_context(socket.create_server(("127.0.0.1", 19383)))
         healthy = Receiver(binaries / "ffmpeg", work, 19381, cleanup)
         interrupted = Receiver(binaries / "ffmpeg", work, 19382, cleanup)
 

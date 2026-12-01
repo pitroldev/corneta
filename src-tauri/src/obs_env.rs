@@ -298,6 +298,11 @@ fn executable_in(install_dir: &Path) -> PathBuf {
 }
 
 #[cfg(target_os = "macos")]
+const OBS_BUNDLE: &std::ffi::CStr = c"com.obsproject.obs-studio";
+#[cfg(target_os = "macos")]
+const STREAMLABS_BUNDLE: &std::ffi::CStr = c"com.streamlabs.slobs";
+
+#[cfg(target_os = "macos")]
 fn installed_bundle(id: &std::ffi::CStr) -> Option<PathBuf> {
     unsafe extern "C" {
         fn corneta_app_path(bundle_id: *const libc::c_char) -> *mut libc::c_char;
@@ -319,7 +324,7 @@ fn installed_bundle(id: &std::ffi::CStr) -> Option<PathBuf> {
 
 #[cfg(target_os = "macos")]
 fn executable() -> Option<PathBuf> {
-    installed_bundle(c"com.obsproject.obs-studio")
+    installed_bundle(OBS_BUNDLE)
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -335,50 +340,10 @@ fn executable() -> Option<PathBuf> {
         .find(|exe| exe.is_file())
 }
 
-fn is_obs_process(name: &str) -> bool {
-    name.eq_ignore_ascii_case("obs64.exe") || name.eq_ignore_ascii_case("obs")
-}
-
-/// Streamlabs Desktop kept the folder and executable names from when it was called Streamlabs OBS.
-const STREAMLABS_EXECUTABLES: [&str; 4] = [
-    "Streamlabs OBS.exe",
-    "Streamlabs Desktop.exe",
-    "Streamlabs Desktop",
-    "Streamlabs OBS",
-];
-
-/// Streamlabs runs OBS's engine as a helper that is also called `obs64.exe`, inside its own
-/// `obs-studio-node` folder.
-fn is_streamlabs_engine(exe: &Path) -> bool {
-    exe.to_string_lossy()
-        .replace('\\', "/")
-        .to_ascii_lowercase()
-        .contains("/obs-studio-node/")
-}
-
-#[derive(Debug, PartialEq, Clone, Copy)]
-enum Encoder {
-    Obs,
-    Streamlabs,
-}
-
-fn encoder_of(name: &str, exe: Option<&Path>) -> Option<Encoder> {
-    if STREAMLABS_EXECUTABLES
-        .iter()
-        .any(|known| name.eq_ignore_ascii_case(known))
-    {
-        return Some(Encoder::Streamlabs);
-    }
-    if !is_obs_process(name) {
-        return None;
-    }
-    // An unreadable path stays OBS: only a path inside Streamlabs' folder moves the engine there.
-    Some(if exe.is_some_and(is_streamlabs_engine) {
-        Encoder::Streamlabs
-    } else {
-        Encoder::Obs
-    })
-}
+#[cfg(not(target_os = "macos"))]
+mod process;
+#[cfg(not(target_os = "macos"))]
+use process::{running, streamlabs_installed};
 
 #[derive(Default)]
 struct Running {
@@ -386,57 +351,23 @@ struct Running {
     streamlabs: bool,
 }
 
+#[cfg(target_os = "macos")]
 fn running() -> Running {
-    let mut system = sysinfo::System::new();
-    system.refresh_processes_specifics(
-        sysinfo::ProcessesToUpdate::All,
-        true,
-        sysinfo::ProcessRefreshKind::nothing(),
-    );
-    // The path costs a handle per process, so it is read only for the engines it tells apart.
-    let engines: Vec<sysinfo::Pid> = system
-        .processes()
-        .iter()
-        .filter(|(_, process)| is_obs_process(&process.name().to_string_lossy()))
-        .map(|(pid, _)| *pid)
-        .collect();
-    if !engines.is_empty() {
-        system.refresh_processes_specifics(
-            sysinfo::ProcessesToUpdate::Some(&engines),
-            false,
-            sysinfo::ProcessRefreshKind::nothing().with_exe(sysinfo::UpdateKind::Always),
-        );
+    unsafe extern "C" {
+        fn corneta_app_running(bundle_id: *const libc::c_char) -> libc::c_int;
     }
-    let mut found = Running::default();
-    for process in system.processes().values() {
-        match encoder_of(&process.name().to_string_lossy(), process.exe()) {
-            Some(Encoder::Obs) => found.obs = true,
-            Some(Encoder::Streamlabs) => found.streamlabs = true,
-            None => {}
+    // SAFETY: both identifiers are static, NUL-terminated strings.
+    unsafe {
+        Running {
+            obs: corneta_app_running(OBS_BUNDLE.as_ptr()) != 0,
+            streamlabs: corneta_app_running(STREAMLABS_BUNDLE.as_ptr()) != 0,
         }
     }
-    found
 }
 
 #[cfg(target_os = "macos")]
 fn streamlabs_installed() -> bool {
-    installed_bundle(c"com.streamlabs.slobs").is_some()
-}
-
-#[cfg(not(target_os = "macos"))]
-fn streamlabs_installed() -> bool {
-    ["ProgramFiles", "ProgramW6432"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .map(PathBuf::from)
-        .any(|programs| {
-            STREAMLABS_EXECUTABLES.iter().any(|exe| {
-                programs
-                    .join(exe.trim_end_matches(".exe"))
-                    .join(exe)
-                    .is_file()
-            })
-        })
+    installed_bundle(STREAMLABS_BUNDLE).is_some()
 }
 
 pub fn environment() -> ObsEnvironment {
@@ -489,32 +420,28 @@ mod tests {
 
     const SAMPLE: &str = "synthetic=value";
 
+    #[cfg(all(target_os = "macos", corneta_contributor))]
     #[test]
-    fn the_engine_streamlabs_bundles_is_not_obs() {
-        let obs = Path::new(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe");
-        let bundled = Path::new(
-            r"C:\Program Files\Streamlabs OBS\resources\app.asar.unpacked\node_modules\obs-studio-node\obs64.exe",
-        );
-        assert_eq!(encoder_of("obs64.exe", Some(obs)), Some(Encoder::Obs));
+    #[ignore = "requires the official Streamlabs Desktop disk image on a disposable runner"]
+    fn streamlabs_discovery() {
+        let app = PathBuf::from(std::env::var_os("CORNETA_STREAMLABS_APP").unwrap());
         assert_eq!(
-            encoder_of("OBS64.EXE", Some(bundled)),
-            Some(Encoder::Streamlabs)
+            installed_bundle(STREAMLABS_BUNDLE)
+                .unwrap()
+                .canonicalize()
+                .unwrap(),
+            app.canonicalize().unwrap()
         );
-        assert_eq!(
-            encoder_of("obs64.exe", None),
-            Some(Encoder::Obs),
-            "an unreadable path keeps the old answer"
+        let env = environment();
+        assert!(env.streamlabs, "Expected the installed Streamlabs Desktop");
+        assert!(
+            !env.running && !env.installed,
+            "Expected OBS Studio to be absent"
         );
-        for name in ["Streamlabs OBS.exe", "streamlabs desktop.exe"] {
-            assert_eq!(encoder_of(name, None), Some(Encoder::Streamlabs));
-        }
-        for name in [
-            "chrome.exe",
-            "Streamlabs Chatbot.exe",
-            "obs-browser-page.exe",
-        ] {
-            assert_eq!(encoder_of(name, None), None, "{name} is not an encoder");
-        }
+        assert!(
+            !running().streamlabs,
+            "Expected Streamlabs Desktop to be closed"
+        );
     }
 
     #[test]
@@ -602,15 +529,6 @@ ServerPassword=a\\b\nc\rd\q=e",
         assert_eq!(password_from(Some(&with(false, SAMPLE)), "typed"), "");
         assert_eq!(password_from(Some(&with(true, "")), "typed"), "typed");
         assert_eq!(password_from(None, "typed"), "typed");
-    }
-
-    #[test]
-    fn recognizes_the_obs_process_by_name() {
-        assert!(is_obs_process("obs64.exe"));
-        assert!(is_obs_process("OBS64.EXE"));
-        assert!(is_obs_process("obs"));
-        assert!(!is_obs_process("obs-browser-page.exe"));
-        assert!(!is_obs_process("corneta.exe"));
     }
 
     #[test]

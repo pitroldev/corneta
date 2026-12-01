@@ -26,7 +26,8 @@ async function check() {
   if (config.revision || config.targets.length || config.profiles.length)
     throw new Error("Expected a fresh Contributor configuration");
   config.mode = "passthrough";
-  config.ingest.port = 19380;
+  config.ingest.host = "127.0.0.1";
+  config.ingest.port = 19383;
   config.ingest.key = "corneta-fixture";
   Object.assign(config.settings, {
     language: "en",
@@ -46,6 +47,23 @@ async function check() {
     encoding: { action: "copy", encoder: "software" },
   }));
   await invoke("save_config", { config });
+  const refused = await invoke("start_engine").then(
+    () => false,
+    () => true,
+  );
+  if (!refused)
+    throw new Error("Expected the occupied ingest port to block startup");
+  await waitFor(
+    "an actionable ingest port error",
+    (s) => s.state === "error" && s.errorCode === "ingest_port_in_use",
+  );
+  const repaired = await invoke("pick_ingest_port");
+  const saved = await invoke("get_config");
+  if (
+    repaired.ingest.port === config.ingest.port ||
+    saved.ingest.port !== repaired.ingest.port
+  )
+    throw new Error("Expected Corneta to persist a different ingest port");
   await invoke("obs_autoconfigure");
   const both = (s, state) =>
     s.targets.healthy?.state === state &&

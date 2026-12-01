@@ -52,6 +52,13 @@ char *corneta_app_path(const char *bundle_id) {
     }
 }
 
+int corneta_app_running(const char *bundle_id) {
+    @autoreleasepool {
+        NSString *identifier = [NSString stringWithUTF8String:bundle_id];
+        return [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier].count != 0;
+    }
+}
+
 int corneta_volume_can_disconnect(const char *path) {
     @autoreleasepool {
         NSURL *url = [NSURL fileURLWithFileSystemRepresentation:path isDirectory:YES relativeToURL:nil];
