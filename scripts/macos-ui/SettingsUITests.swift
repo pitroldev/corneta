@@ -4,7 +4,7 @@ import XCTest
 final class SettingsUITests: XCTestCase {
     @MainActor
     private func click(_ element: XCUIElement, in web: XCUIElement) throws {
-        XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing \(element)")
+        XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing \(element) in \(web.debugDescription)")
         for _ in 0..<8 {
             if element.isHittable { break }
             web.scroll(byDeltaX: 0, deltaY: -420)
@@ -87,8 +87,11 @@ final class SettingsUITests: XCTestCase {
         let settings = try XCTUnwrap(config["settings"] as? [String: Any])
         XCTAssertEqual(settings["obsPassword"] as? String, "")
         XCTAssertEqual(settings["youtubeApiKey"] as? String, "")
-        try click(web.buttons["Import"].firstMatch, in: web)
-        try click(web.buttons["Choose backup file"].firstMatch, in: web)
+        let importControl = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR title == %@ OR value == %@", "Import", "Import", "Import")
+        ).firstMatch
+        try click(importControl, in: web)
+        try click(app.buttons["Choose backup file"].firstMatch, in: web)
         try choose(fixture, in: app, saving: false)
 
         let diagnostic = output.appendingPathComponent("corneta-diagnostico.txt")
