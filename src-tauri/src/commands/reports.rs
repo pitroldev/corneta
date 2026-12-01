@@ -377,26 +377,16 @@ pub async fn mark_moment(
 
 /// Write frontend-rendered UTF-8 unchanged, including any BOM; false means cancellation.
 #[tauri::command]
-pub fn save_text_file(
+pub async fn save_text_file(
     app: AppHandle,
     name: String,
     label: String,
     ext: String,
     content: String,
 ) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
-    match app
-        .dialog()
-        .file()
-        .add_filter(&label, &[ext.as_str()])
-        .set_file_name(&name)
-        .blocking_save_file()
-    {
-        Some(p) => {
-            let pb = p.into_path().map_err(|e| e.to_string())?;
-            std::fs::write(pb, content).map_err(|e| e.to_string())?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
+    let Some(path) = super::choose_save_path(&app, &name, &label, &ext).await? else {
+        return Ok(false);
+    };
+    std::fs::write(path, content).map_err(|e| e.to_string())?;
+    Ok(true)
 }

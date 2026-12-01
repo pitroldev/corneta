@@ -14,6 +14,7 @@ in English and Portuguese, with the installers.
 
 ### Fixed
 
+- Opening or saving settings, reports and diagnostics keeps the desktop event loop responsive while the native file panel is open.
 - When OBS starts sending again, Corneta reconnects a stalled input reader while keeping the standby stream and its destinations connected.
 
 - Repeated login launches keep Corneta in the background. Opening it manually on macOS restores the existing window, including when the first instance is still starting.

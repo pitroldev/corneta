@@ -119,6 +119,29 @@ async function checkRehearsal() {
   unlisten();
   const result = await fetch("/rehearsed", { method: "POST" });
   if (!result.ok) throw new Error("Rehearsal fixture rejected completion");
+
+  const before = await invoke("get_config");
+  for (const [command, args] of [
+    ["export_diagnostics", {}],
+    ["export_config", {}],
+    ["import_config", {}],
+    [
+      "save_text_file",
+      {
+        name: "corneta-report.csv",
+        label: "CSV",
+        ext: "csv",
+        content: "fixture",
+      },
+    ],
+  ]) {
+    if ((await invoke(command, args)) !== false)
+      throw new Error(`Expected cancellation from ${command}`);
+  }
+  if (JSON.stringify(await invoke("get_config")) !== JSON.stringify(before))
+    throw new Error("Cancelling native file panels changed the configuration");
+  const panels = await fetch("/panels", { method: "POST" });
+  if (!panels.ok) throw new Error("Native file panel verification failed");
 }
 
 window.addEventListener("DOMContentLoaded", () =>

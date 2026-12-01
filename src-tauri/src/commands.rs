@@ -31,6 +31,27 @@ use tauri::{AppHandle, Manager};
 
 pub(crate) const OBS_WS_HOST: &str = "127.0.0.1";
 
+async fn choose_save_path(
+    app: &AppHandle,
+    name: &str,
+    label: &str,
+    ext: &str,
+) -> Result<Option<std::path::PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
+        .file()
+        .add_filter(label, &[ext])
+        .set_file_name(name)
+        .save_file(move |path| {
+            let _ = tx.send(path);
+        });
+    rx.await
+        .map_err(|e| e.to_string())?
+        .map(|path| path.into_path().map_err(|e| e.to_string()))
+        .transpose()
+}
+
 fn now_ms() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -143,37 +143,36 @@ pub fn has_key(app: AppHandle, target_id: String) -> bool {
 
 /// Export profiles and settings without stored credentials.
 #[tauri::command]
-pub fn export_config(app: AppHandle) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
+pub async fn export_config(app: AppHandle) -> Result<bool, String> {
     let mut cfg = config::load(&app);
     cfg.settings.obs_password = String::new();
     cfg.settings.youtube_api_key = String::new();
     let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    match app
-        .dialog()
-        .file()
-        .add_filter(Msg::ConfigFilePickerFilter.now(), &["json"])
-        .set_file_name("corneta-config.json")
-        .blocking_save_file()
-    {
-        Some(p) => {
-            let pb = p.into_path().map_err(|e| e.to_string())?;
-            std::fs::write(pb, json).map_err(|e| e.to_string())?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
+    let Some(path) = super::choose_save_path(
+        &app,
+        "corneta-config.json",
+        &Msg::ConfigFilePickerFilter.now(),
+        "json",
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
+    std::fs::write(path, json).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 #[tauri::command]
-pub fn import_config(app: AppHandle) -> Result<bool, String> {
+pub async fn import_config(app: AppHandle) -> Result<bool, String> {
     use tauri_plugin_dialog::DialogExt;
-    let Some(p) = app
-        .dialog()
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
         .file()
         .add_filter(Msg::ConfigFilePickerFilter.now(), &["json"])
-        .blocking_pick_file()
-    else {
+        .pick_file(move |path| {
+            let _ = tx.send(path);
+        });
+    let Some(p) = rx.await.map_err(|e| e.to_string())? else {
         return Ok(false);
     };
     let pb = p.into_path().map_err(|e| e.to_string())?;

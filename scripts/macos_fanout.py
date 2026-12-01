@@ -93,7 +93,7 @@ def check_fanout(work, target, binaries):
         raise RuntimeError("Fan-out checks require the isolated hosted OBS fixture")
     script = Path(__file__).with_name("fixtures").joinpath("macos-fanout.js").read_bytes()
     phases = iter(("disconnect", "reconnect", "standby", "restored",
-                   "stall-reader", "standby", "manual", "restored", "stopped", "rehearsed"))
+                   "stall-reader", "standby", "manual", "restored", "stopped", "rehearsed", "panels"))
     assets = Path("dist/assets").resolve(strict=True)
     legal = re.search(r'LEGAL_ACCEPT_VERSION = "([\d-]+)"', Path("src/lib/legal.ts").read_text()).group(1)
     page = (assets.parent / "index.html").read_text().replace(
@@ -127,7 +127,10 @@ def check_fanout(work, target, binaries):
             elif name == "stopped":
                 for receiver in (healthy, interrupted):
                     receiver.process.wait(timeout=12)
-            else:
+            elif name == "panels":
+                expected = ["save corneta-diagnostico", "save corneta-config", "open", "save corneta-report"]
+                if (work / "observed-panels.txt").read_text().splitlines() != expected:
+                    raise RuntimeError("Unexpected native file panels or suggested file names")
                 complete = True
 
         class Fixture(BaseHTTPRequestHandler):
@@ -197,8 +200,13 @@ def check_fanout(work, target, binaries):
         config["build"]["devUrl"] = origin
         config["app"] = {"withGlobalTauri": True}
         env = {**os.environ, "CARGO_TARGET_DIR": str(target), "TAURI_CONFIG": json.dumps(config)}
-        subprocess.run(["cargo", "build", "--locked", "--manifest-path", "src-tauri/Cargo.toml",
-                        "--bin", "corneta"], env=env, check=True, timeout=900)
+        observer = work / "file-panels.o"
+        subprocess.run(["xcrun", "clang", "-fobjc-arc", "-c",
+                        Path(__file__).with_name("fixtures") / "macos-file-panels.m", "-o", observer],
+                       check=True, timeout=60)
+        subprocess.run(["cargo", "rustc", "--locked", "--manifest-path", "src-tauri/Cargo.toml",
+                        "--bin", "corneta", "--", "-C", f"link-arg={observer}"],
+                       env=env, check=True, timeout=900)
         app = subprocess.Popen([target / "debug/corneta"], cwd=work, env=env, start_new_session=True)
         cleanup.callback(terminate, app)
         server.timeout = 0.5

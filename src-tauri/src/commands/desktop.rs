@@ -96,11 +96,10 @@ pub(super) fn open_folder(app: &AppHandle, dir: &std::path::Path) -> Result<(), 
 
 /// Export allowlisted support data without raw logs, free-text identifiers, or credentials.
 #[tauri::command]
-pub fn export_diagnostics(
+pub async fn export_diagnostics(
     app: AppHandle,
     include_telemetry_id: Option<bool>,
 ) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
     let cfg = config::load(&app);
     let telemetry_state = &app.state::<AppState>().telemetry;
     let status = telemetry_state.status();
@@ -128,12 +127,13 @@ pub fn export_diagnostics(
         &cfg,
         &telemetry_summary,
     )?;
-    let Some(path) = app
-        .dialog()
-        .file()
-        .add_filter(Msg::DiagFilePickerFilter.now(), &["txt"])
-        .set_file_name("corneta-diagnostico.txt")
-        .blocking_save_file()
+    let Some(path) = super::choose_save_path(
+        &app,
+        "corneta-diagnostico.txt",
+        &Msg::DiagFilePickerFilter.now(),
+        "txt",
+    )
+    .await?
     else {
         let mut properties = serde_json::Map::new();
         properties.insert(
@@ -143,7 +143,6 @@ pub fn export_diagnostics(
         let _ = telemetry_state.capture("diagnostics_exported", properties);
         return Ok(false);
     };
-    let path = path.into_path().map_err(|e| e.to_string())?;
     if let Err(error) = std::fs::write(path, report) {
         let mut properties = serde_json::Map::new();
         properties.insert("outcome".into(), serde_json::Value::String("failed".into()));
