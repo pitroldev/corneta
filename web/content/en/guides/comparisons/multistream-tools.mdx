@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: commercial
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -84,17 +84,17 @@ Restream requires an account to run an output. We reviewed the public flow, the 
 
 ## Practical matrix
 
-| Factor                   | Aitum                               | Multiple RTMP                   | Restream                     | Corneta                           |
-| ------------------------ | ----------------------------------- | ------------------------------- | ---------------------------- | --------------------------------- |
-| Architecture             | local plugin                        | local plugin                    | cloud relay                  | local app                         |
-| Where you control it     | inside OBS                          | inside OBS                      | browser                      | separate app                      |
-| Local upload             | sum of the outputs                  | sum of the outputs              | one output to the cloud      | sum of the outputs                |
-| Installation             | OBS-compatible plugin               | OBS-compatible plugin           | account and web setup        | Windows app + RTMP source         |
-| Per-destination settings | yes                                 | yes                             | depends on the plan and flow | copy or re-encode per destination |
-| Vertical                 | integrates with the Aitum ecosystem | depends on your OBS composition | features vary by plan        | manual 9:16 crop per destination  |
-| Chat and alerts          | outside the plugin's core           | outside the plugin's core       | its own features             | unified in the app                |
-| Post-stream diagnostics  | OBS logs                            | OBS logs                        | the service's analytics      | local report per destination      |
-| Core cost                | free                                | free                            | free with limits; paid plans | free                              |
+| Factor                   | Aitum                               | Multiple RTMP                   | Restream                     | Corneta                            |
+| ------------------------ | ----------------------------------- | ------------------------------- | ---------------------------- | ---------------------------------- |
+| Architecture             | local plugin                        | local plugin                    | cloud relay                  | local app                          |
+| Where you control it     | inside OBS                          | inside OBS                      | browser                      | separate app                       |
+| Local upload             | sum of the outputs                  | sum of the outputs              | one output to the cloud      | sum of the outputs                 |
+| Installation             | OBS-compatible plugin               | OBS-compatible plugin           | account and web setup        | Windows or macOS app + RTMP source |
+| Per-destination settings | yes                                 | yes                             | depends on the plan and flow | copy or re-encode per destination  |
+| Vertical                 | integrates with the Aitum ecosystem | depends on your OBS composition | features vary by plan        | manual 9:16 crop per destination   |
+| Chat and alerts          | outside the plugin's core           | outside the plugin's core       | its own features             | unified in the app                 |
+| Post-stream diagnostics  | OBS logs                            | OBS logs                        | the service's analytics      | local report per destination       |
+| Core cost                | free                                | free                            | free with limits; paid plans | free                               |
 
 Restream's prices and limits change. Check the current plan before you decide.
 

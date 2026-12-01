@@ -14,9 +14,9 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-16
-reviewedAt: 2026-11-16
-productVersion: 0.16.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -38,7 +38,7 @@ sources:
   - title: Corneta OBS interface labels
     kind: internal
     repoPath: src/lib/i18n/pt.ts
-    reviewedAt: 2026-11-16
+    reviewedAt: 2026-12-01
   - title: Corneta OBS video step
     kind: internal
     repoPath: src/components/ObsVideoFit.tsx
@@ -46,11 +46,11 @@ sources:
   - title: Corneta OBS video fit and undo
     kind: internal
     repoPath: src-tauri/src/obs.rs
-    reviewedAt: 2026-11-16
+    reviewedAt: 2026-12-01
   - title: Corneta OBS settings reader
     kind: internal
     repoPath: src-tauri/src/obs_env.rs
-    reviewedAt: 2026-11-16
+    reviewedAt: 2026-12-01
   - title: Corneta OBS step lights and program picker
     kind: internal
     repoPath: src/components/ObsSetup.tsx
@@ -68,6 +68,8 @@ pra Corneta. Isso ainda não coloca vídeo no ar: só prepara o caminho pra Corn
 mandar o OBS transmitir quando você der **BORA AO VIVO**.
 
 ## Antes de clicar
+
+No macOS, a Corneta lê os ajustes do WebSocket na configuração do OBS em Application Support. Ela também reconhece a pasta de configuração escolhida no OBS.
 
 - abra o OBS Studio antes da Corneta;
 - use o OBS Studio 28 ou mais recente, que já traz o WebSocket;
