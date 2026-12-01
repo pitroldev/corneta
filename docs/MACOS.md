@@ -29,6 +29,8 @@ Hosted CI also runs `python3 scripts/check-macos-obs.py` after the native checks
 
 When running the CI workflow manually, select `extended_macos` to add macOS 26 on both chips and macOS 27 on Apple Silicon to the standard macOS 15 jobs. GitHub calls the macOS 27 runner `xcode-27`. The deployment target is macOS 14. Sonoma requires a separate host to verify installation and runtime behavior.
 
+The same OBS fixture drives the Contributor desktop commands from an isolated development webview. Two loopback RTMP receivers decode the actual destination streams. The check drops one receiver, verifies that the other still receives moving video and tone on its original connection, then reconnects it. It checks automatic and manual standby, audio and video after the source returns, and disconnection of both receivers when the session stops.
+
 ## Direct distribution
 
 Set the **repository variable** `MACOS_RELEASE_ENABLED=1` to include both Mac architectures in a tagged release. Configure the Apple signing settings in the protected `production-telemetry` environment. The updater shares the repository signing key used by the Windows release.

@@ -11,6 +11,8 @@ import secrets
 import subprocess
 import tempfile
 
+from macos_fanout import check_fanout
+
 
 OBS_VERSION = "33.0.3"
 IMAGES = {
@@ -287,6 +289,7 @@ where app.bundleURL?.standardizedFileURL.path == path {
         print(
             f"Verified OBS Studio {OBS_VERSION} discovery, authentication, moving video and audio on {platform.machine()}."
         )
+        check_fanout(work, target, binaries)
 
 
 if __name__ == "__main__":
