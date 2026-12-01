@@ -9,23 +9,29 @@ cleanup() {
   rm -rf -- "$work"
 }
 trap cleanup EXIT
-mkdir "$mount"
-hdiutil create -size 128m -fs HFS+ -volname 'Corneta CI' -type UDRW "$work/disk.dmg"
 export CORNETA_RECORDING_VOLUME_DIR="$mount/Recordings"
 check() {
   CORNETA_RECORDING_VOLUME_MODE="$1" cargo test --locked --manifest-path src-tauri/Cargo.toml \
     --lib -- --ignored --exact recorder::tests::mounted_recording_volume --nocapture
 }
-hdiutil attach -readwrite -nobrowse -mountpoint "$mount" "$work/disk.dmg"
-mounted=true
-mkdir "$CORNETA_RECORDING_VOLUME_DIR"
-echo 'user file' > "$CORNETA_RECORDING_VOLUME_DIR/.corneta-write-test"
-echo 'previous recording' > "$CORNETA_RECORDING_VOLUME_DIR/corneta-teste.mp4"
-check writable
-hdiutil detach "$mount"
-mounted=false
-check offline
-mkdir -p "$mount"
-hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$work/disk.dmg"
-mounted=true
-check readonly
+for filesystem in APFS ExFAT; do
+  image="$work/$filesystem.dmg"
+  mkdir -p "$mount"
+  hdiutil create -size 128m -fs "$filesystem" -volname CORNETACI -type UDRW "$image"
+  hdiutil attach -readwrite -nobrowse -mountpoint "$mount" "$image"
+  mounted=true
+  mkdir "$CORNETA_RECORDING_VOLUME_DIR"
+  echo 'user file' > "$CORNETA_RECORDING_VOLUME_DIR/.corneta-write-test"
+  echo 'previous recording' > "$CORNETA_RECORDING_VOLUME_DIR/corneta-teste.mp4"
+  check writable
+  hdiutil detach "$mount"
+  mounted=false
+  check offline
+  mkdir -p "$mount"
+  hdiutil attach -readonly -nobrowse -mountpoint "$mount" "$image"
+  mounted=true
+  check readonly
+  hdiutil detach "$mount"
+  mounted=false
+  echo "Verified writable, offline and read-only $filesystem recording storage."
+done

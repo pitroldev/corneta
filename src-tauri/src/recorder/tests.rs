@@ -245,20 +245,20 @@ fn folder_checks_and_recording_tests_preserve_existing_files() {
     let dir = directory.path();
     let existing = dir.join(".corneta-write-test");
     std::fs::write(&existing, b"existing file").unwrap();
-    let stage = || {
-        let path = tempfile::NamedTempFile::new_in(dir)
-            .unwrap()
-            .into_temp_path();
-        std::fs::write(&path, b"completed preview").unwrap();
-        path
-    };
-
     assert!(super::disk::check_dir(dir).ok);
     assert_eq!(std::fs::read(&existing).unwrap(), b"existing file");
-    let preferred = super::ffmpeg::save_test_recording(dir, stage()).unwrap();
+    let preferred = super::ffmpeg::reserve_test_recording(dir)
+        .unwrap()
+        .keep()
+        .unwrap();
     assert_eq!(preferred, dir.join(domain::TEST_VIDEO));
     std::fs::write(&preferred, b"existing recording").unwrap();
-    let other = super::ffmpeg::save_test_recording(dir, stage()).unwrap();
+    let other = super::ffmpeg::reserve_test_recording(dir).unwrap();
+    let interrupted = super::ffmpeg::reserve_test_recording(dir).unwrap();
+    std::fs::write(&interrupted, b"partial preview").unwrap();
+    drop(interrupted);
+    std::fs::write(&other, b"completed preview").unwrap();
+    let other = other.keep().unwrap();
     assert!(domain::is_test_video(
         other.file_name().unwrap().to_str().unwrap()
     ));
@@ -294,15 +294,19 @@ fn mounted_recording_volume() {
         }
         "readonly" => assert_eq!(check.error.as_deref(), Some("readonly")),
         "writable" => {
-            assert!(check.ok && check.low_space && check.removable_or_network);
+            assert!(check.ok, "The mounted folder must accept writes");
+            assert!(
+                check.low_space,
+                "The small recording volume must warn about space"
+            );
+            assert!(
+                check.removable_or_network,
+                "The ejectable volume must warn about disconnection"
+            );
             assert!(check
                 .free_bytes
                 .is_some_and(|bytes| bytes > 0 && bytes <= 128 * 1024 * 1024));
-            let staged = tempfile::Builder::new()
-                .suffix(".mp4")
-                .tempfile_in(&dir)
-                .unwrap()
-                .into_temp_path();
+            let staged = super::ffmpeg::reserve_test_recording(&dir).unwrap();
             let ffmpeg = PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap())
                 .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS/ffmpeg");
             assert!(Command::new(&ffmpeg)
@@ -310,7 +314,7 @@ fn mounted_recording_volume() {
                 .status()
                 .unwrap()
                 .success());
-            let preview = super::ffmpeg::save_test_recording(&dir, staged).unwrap();
+            let preview = staged.keep().unwrap();
             assert!(domain::is_test_video(
                 preview.file_name().unwrap().to_str().unwrap()
             ));

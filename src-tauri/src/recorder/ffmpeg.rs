@@ -278,38 +278,34 @@ async fn finalize(app: &AppHandle, session_path: &Path, seg: u32, src: &Path) {
 }
 
 pub async fn test_record(app: &AppHandle, dir: &Path) -> Result<String, String> {
-    let staged = tempfile::Builder::new()
-        .prefix(".corneta-test-")
-        .suffix(".mp4")
-        .tempfile_in(dir)
-        .map_err(|e| e.to_string())?
-        .into_temp_path();
+    let preview = reserve_test_recording(dir).map_err(|e| e.to_string())?;
     let cmd = app
         .shell()
         .sidecar("ffmpeg")
         .map_err(|e| e.to_string())?
-        .args(domain::test_args(&staged));
+        .args(domain::test_args(&preview));
     let res = cmd.output().await.map_err(|e| e.to_string())?;
     if !res.status.success() {
         return Err(String::from_utf8_lossy(&res.stderr).trim().to_string());
     }
-    let saved = save_test_recording(dir, staged).map_err(|e| e.to_string())?;
+    let saved = preview.keep().map_err(|e| e.to_string())?;
     Ok(saved.to_string_lossy().into_owned())
 }
 
-pub(super) fn save_test_recording(
-    dir: &Path,
-    staged: tempfile::TempPath,
-) -> std::io::Result<PathBuf> {
-    let preferred = dir.join(domain::TEST_VIDEO);
-    match staged.persist_noclobber(&preferred) {
-        Ok(()) => Ok(preferred),
-        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
+pub(super) fn reserve_test_recording(dir: &Path) -> std::io::Result<tempfile::TempPath> {
+    // Reserve the final filename exclusively. Some removable volumes cannot rename exclusively or hard-link.
+    let reserve = |name: &str| {
+        tempfile::Builder::new()
+            .prefix(name)
+            .rand_bytes(0)
+            .tempfile_in(dir)
+    };
+    let file = match reserve(domain::TEST_VIDEO) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             let id = uuid::Uuid::new_v4().simple();
-            let alternate = dir.join(format!("corneta-teste-{id}.mp4"));
-            error.path.persist_noclobber(&alternate)?;
-            Ok(alternate)
+            reserve(&format!("corneta-teste-{id}.mp4"))
         }
-        Err(error) => Err(error.error),
-    }
+        result => result,
+    }?;
+    Ok(file.into_temp_path())
 }

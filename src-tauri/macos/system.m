@@ -45,7 +45,7 @@ int corneta_volume_can_disconnect(const char *path) {
         NSURL *url = [NSURL fileURLWithFileSystemRepresentation:path isDirectory:YES relativeToURL:nil];
         NSDictionary *values = [url.URLByResolvingSymlinksInPath resourceValuesForKeys:@[
             NSURLVolumeIsLocalKey, NSURLVolumeIsInternalKey, NSURLVolumeIsRemovableKey, NSURLVolumeIsEjectableKey
-        ] error:nil];
+        ] error:NULL];
         return [values[NSURLVolumeIsLocalKey] isEqual:@NO] || [values[NSURLVolumeIsInternalKey] isEqual:@NO] ||
                [values[NSURLVolumeIsRemovableKey] isEqual:@YES] || [values[NSURLVolumeIsEjectableKey] isEqual:@YES];
     }
