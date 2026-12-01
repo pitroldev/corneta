@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import tempfile
 import time
 
 
@@ -19,8 +20,9 @@ def terminate(process):
 
 class Receiver:
     def __init__(self, ffmpeg, work, port, cleanup):
-        self.video = work / f"{port}.gray"
-        self.audio = work / f"{port}.pcm"
+        directory = Path(cleanup.enter_context(tempfile.TemporaryDirectory(dir=work)))
+        self.video = directory / f"{port}.gray"
+        self.audio = directory / f"{port}.pcm"
         self.process = subprocess.Popen([
             ffmpeg, "-nostdin", "-y", "-v", "error", "-listen", "1",
             "-probesize", "256k", "-analyzeduration", "1000000",

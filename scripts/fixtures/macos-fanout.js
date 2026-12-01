@@ -8,8 +8,12 @@ async function check() {
     const until = Date.now() + 60_000;
     while (!snapshot || !ready(snapshot)) {
       if (Date.now() >= until) {
-        const states = Object.values(snapshot?.targets ?? {}).map((t) => t.state);
-        throw new Error(`Timed out waiting for ${label}: ${snapshot?.state}, ${states}`);
+        const states = Object.values(snapshot?.targets ?? {}).map(
+          (t) => t.state,
+        );
+        throw new Error(
+          `Timed out waiting for ${label}: ${snapshot?.state}, ${states}`,
+        );
       }
       await new Promise((resolve) => setTimeout(resolve, 200));
     }
@@ -44,14 +48,18 @@ async function check() {
   await invoke("save_config", { config });
   await invoke("obs_autoconfigure");
   const both = (s, state) =>
-    s.targets.healthy?.state === state && s.targets.interrupted?.state === state;
+    s.targets.healthy?.state === state &&
+    s.targets.interrupted?.state === state;
   try {
     await invoke("start_engine");
     await invoke("obs_set_stream", { start: true });
     await waitFor("both live outputs", (s) => s.ingestLive && both(s, "live"));
     await phase("disconnect");
-    await waitFor("isolated reconnect", (s) =>
-      s.targets.healthy?.state === "live" && s.targets.interrupted?.state === "reconnecting",
+    await waitFor(
+      "isolated reconnect",
+      (s) =>
+        s.targets.healthy?.state === "live" &&
+        s.targets.interrupted?.state === "reconnecting",
     );
     await phase("reconnect");
     await waitFor("both reconnected outputs", (s) => both(s, "live"));
@@ -60,11 +68,15 @@ async function check() {
     await phase("standby");
     await invoke("set_force_brb", { on: true });
     await invoke("obs_set_stream", { start: true });
-    await waitFor("standby with the source restored", (s) =>
-      s.ingestLive && s.forcedBrb && both(s, "brb"),
+    await waitFor(
+      "standby with the source restored",
+      (s) => s.ingestLive && s.forcedBrb && both(s, "brb"),
     );
     await invoke("set_force_brb", { on: false });
-    await waitFor("return to live video", (s) => s.ingestLive && both(s, "live"));
+    await waitFor(
+      "return to live video",
+      (s) => s.ingestLive && both(s, "live"),
+    );
     await phase("restored");
   } finally {
     try {
@@ -77,4 +89,6 @@ async function check() {
   await phase("stopped");
 }
 
-check().catch((e) => fetch("/failed", { method: "POST", body: String(e?.message ?? e) }));
+check().catch((e) =>
+  fetch("/failed", { method: "POST", body: String(e?.message ?? e) }),
+);
