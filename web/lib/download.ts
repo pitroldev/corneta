@@ -1,4 +1,18 @@
 export const DOWNLOAD_PATH = "/download";
+export const MAC_ARM_DOWNLOAD_PATH = DOWNLOAD_PATH + "?platform=darwin-aarch64";
+export const MAC_INTEL_DOWNLOAD_PATH =
+  DOWNLOAD_PATH + "?platform=darwin-x86_64";
+
+export function isDesktopMac(
+  browser: Pick<Navigator, "platform" | "userAgent" | "maxTouchPoints">,
+) {
+  // iPadOS can report the same Macintosh user agent and MacIntel platform as a Mac.
+  return (
+    browser.maxTouchPoints < 2 &&
+    !/iPhone|iPad|iPod|Android/i.test(browser.userAgent) &&
+    (/^Mac/i.test(browser.platform) || /Macintosh/i.test(browser.userAgent))
+  );
+}
 export const MICROSOFT_STORE_URL =
   "https://apps.microsoft.com/detail/9P1Q28Q6Q6TD";
 export const RELEASES_URL =

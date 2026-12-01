@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import {
+  isDesktopMac,
+  MAC_ARM_DOWNLOAD_PATH,
+  MAC_INTEL_DOWNLOAD_PATH,
+} from "./download";
 
 const sourcePaths = [
   "../app/_sections/hero.tsx",
@@ -42,18 +47,27 @@ function attribute(element: ts.JsxOpeningLikeElement, name: string) {
 }
 
 describe("website download links", () => {
-  it("uses ordinary anchors with the shared endpoint for every download link", () => {
+  it("uses ordinary anchors for platform downloads and the compact chip chooser", () => {
     const downloads = sources.flatMap(elements).filter((element) => {
       const cta = attribute(element, "data-telemetry-cta");
-      return cta === "ctaId" || cta?.endsWith("_download");
+      return (
+        cta === "ctaId" || cta === "macCtaId" || cta?.endsWith("_download")
+      );
     });
-    expect(
-      downloads.map((element) => attribute(element, "data-telemetry-cta")),
-    ).toEqual(["ctaId", "faq_download", "footer_download"]);
+    expect(downloads.map((element) => attribute(element, "href"))).toEqual([
+      'compact ? "#desktop-downloads" : MAC_ARM_DOWNLOAD_PATH',
+      "DOWNLOAD_PATH",
+      "MAC_INTEL_DOWNLOAD_PATH",
+      "DOWNLOAD_PATH",
+      'localePath(locale, "/") + "#desktop-downloads"',
+    ]);
+    expect([MAC_ARM_DOWNLOAD_PATH, MAC_INTEL_DOWNLOAD_PATH]).toEqual([
+      "/download?platform=darwin-aarch64",
+      "/download?platform=darwin-x86_64",
+    ]);
 
     for (const element of downloads) {
       expect(element.tagName.getText()).toBe("a");
-      expect(attribute(element, "href")).toBe("DOWNLOAD_PATH");
       expect(element.attributes.properties.every(ts.isJsxAttribute)).toBe(true);
       for (const name of [
         "onClick",
@@ -67,13 +81,14 @@ describe("website download links", () => {
     }
   });
 
-  it("shares the same button across the header, hero and final call to action", () => {
+  it("shares the same primary button across the header, hero, FAQ and final call to action", () => {
     const buttons = sources
       .flatMap(elements)
       .filter((element) => element.tagName.getText() === "DownloadButton");
     expect(buttons.map((element) => attribute(element, "ctaId"))).toEqual([
       "header_download",
       "hero_download",
+      "faq_download",
       "final_download",
     ]);
   });
@@ -90,6 +105,24 @@ describe("website download links", () => {
       }
     }
   });
+});
+
+describe("Mac download detection", () => {
+  it.each([
+    ["MacIntel", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0, true],
+    ["", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)", 0, true],
+    ["MacIntel", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)", 5, false],
+    ["iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS like Mac OS X)", 5, false],
+    ["Win32", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0, false],
+    ["Linux x86_64", "Mozilla/5.0 (X11; Linux x86_64)", 0, false],
+  ] as const)(
+    "detects %s with %s and %i touch points",
+    (platform, userAgent, maxTouchPoints, expected) => {
+      expect(isDesktopMac({ platform, userAgent, maxTouchPoints })).toBe(
+        expected,
+      );
+    },
+  );
 });
 
 describe("website repository links", () => {

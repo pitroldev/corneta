@@ -8,6 +8,10 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Changed
+
+- On a Mac, the website offers the Apple Silicon and Intel installers as its primary downloads.
+
 ## [0.18.0] - 2026-12-01
 
 ### Added
