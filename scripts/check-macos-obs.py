@@ -9,7 +9,6 @@ from pathlib import Path
 import platform
 import plistlib
 import secrets
-import shutil
 import subprocess
 import tempfile
 
@@ -80,8 +79,9 @@ def check_streamlabs(work, target):
         cleanup.callback(run, LSREGISTER, "-u", app)
         # An unrelated executable named obs must not change which encoder onboarding suggests.
         unrelated = work / "obs"
-        shutil.copy2("/bin/sleep", unrelated)
-        process = subprocess.Popen([unrelated, "300"])
+        run("cc", "-x", "c", "-", "-o", unrelated,
+            input=b"#include <unistd.h>\nint main(void) { alarm(300); pause(); return 0; }\n")
+        process = subprocess.Popen([unrelated])
         cleanup.callback(process.wait, timeout=5)
         cleanup.callback(process.terminate)
         run("cargo", "test", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--lib",
