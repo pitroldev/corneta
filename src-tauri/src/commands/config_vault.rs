@@ -188,15 +188,7 @@ pub async fn import_config(app: AppHandle) -> Result<bool, String> {
 }
 
 fn apply_import(app: &AppHandle, content: &str) -> Result<bool, String> {
-    let current = config::load(app);
-    let mut cfg = config::config_from_import(content, &current, crate::i18n::locale())?;
-    // Preserve the current configuration before replacing profiles and settings.
-    if let Ok(dir) = app.path().app_config_dir() {
-        if let Ok(json) = serde_json::to_string_pretty(&current) {
-            let _ = std::fs::write(dir.join("corneta-backup-antes-do-import.json"), json);
-        }
-    }
-    config::save(app, &cfg)?;
+    let mut cfg = config::import(app, content)?;
     crate::apply_native_language(app, &cfg.settings.language);
     refresh_secret_presence(app, &mut cfg);
     let _ = app.emit("config://changed", &cfg);

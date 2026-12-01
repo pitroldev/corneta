@@ -225,6 +225,9 @@ messages! {
     ConfigImportInvalidJson { e: &'a str } = "rust.config.import.invalidJson" =>
         pt: "config inválida: {e}",
         en: "Couldn't read that settings file: {e}";
+    ConfigImportBackupFailed = "rust.config.import.backupFailed" =>
+        pt: "Não foi possível salvar uma cópia dos ajustes atuais. Verifique o espaço livre e as permissões da pasta de configuração.",
+        en: "Couldn't back up your current settings. Check the available disk space and permissions for the settings folder.";
     ConfigLimitExceeded { label: &'a str, max: usize } = "rust.config.limitExceeded" =>
         pt: "{label} excede o limite de {max} bytes",
         en: "{label} is over the {max}-byte limit";
