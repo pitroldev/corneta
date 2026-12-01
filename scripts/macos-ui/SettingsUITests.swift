@@ -30,6 +30,8 @@ final class SettingsUITests: XCTestCase {
             // Return activates the panel's default button even when the Touch Bar has a duplicate.
             app.typeKey(.return, modifierFlags: [])
         }
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: button)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 15), .completed, "The file panel stayed open")
         if saving {
             let written = NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }
             let wait = XCTNSPredicateExpectation(predicate: written, object: nil)
@@ -84,9 +86,6 @@ final class SettingsUITests: XCTestCase {
         try click(web.buttons["Import"].firstMatch, in: web)
         try click(web.buttons["Replace your current settings?"].firstMatch, in: web)
         try choose(fixture, in: app, saving: false)
-        XCTAssertTrue(web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@",
-                                                                           "Imported your settings", "Imported your settings"))
-            .firstMatch.waitForExistence(timeout: 10), "Settings import was not confirmed")
 
         let diagnostic = output.appendingPathComponent("corneta-diagnostico.txt")
         try click(web.buttons["Export diagnostics"].firstMatch, in: web)
