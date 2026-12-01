@@ -39,7 +39,7 @@ permissions:
 jobs:
   package:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 150
+    timeout-minutes: 240
     environment: production-telemetry
     outputs:
       artifact_id: ${{ steps.distribution.outputs.artifact-id }}
