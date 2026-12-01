@@ -1104,8 +1104,9 @@ fn write_settings(path: &Path, config: &AppConfig) -> io::Result<()> {
 
 fn import_at(path: &Path, content: &str, locale: Locale) -> Result<AppConfig, String> {
     let backup_error = |_| Msg::ConfigImportBackupFailed.text(locale);
-    let mut previous = match std::fs::File::open(path) {
-        Ok(file) => Some(file),
+    let mut previous = match std::fs::metadata(path) {
+        Ok(info) if info.is_file() => Some(std::fs::File::open(path).map_err(backup_error)?),
+        Ok(_) => return Err(Msg::ConfigImportBackupFailed.text(locale)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => return Err(backup_error(error)),
     };
@@ -1208,6 +1209,22 @@ mod tests {
         assert_eq!(
             std::fs::read(&active).unwrap(),
             serde_json::to_vec_pretty(&imported).unwrap()
+        );
+    }
+
+    #[test]
+    fn importing_over_damaged_settings_preserves_their_original_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("config.json");
+        std::fs::write(&active, [0xff, 0xfe]).unwrap();
+        let incoming = serde_json::to_string(&AppConfig::default()).unwrap();
+        assert_eq!(
+            import_at(&active, &incoming, Locale::En).unwrap().revision,
+            1
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("corneta-backup-antes-do-import.json")).unwrap(),
+            [0xff, 0xfe]
         );
     }
 
