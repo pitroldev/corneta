@@ -1,5 +1,7 @@
 # Corneta on macOS
 
+The [macOS compatibility checklist](macos-compatibility.html) covers the validated systems and remaining hardware, workflow and distribution checks.
+
 ## Installation and updates
 
 The native build targets macOS 14 (Sonoma) or later on Apple Silicon and Intel. In **About This Mac**, look for **Chip** (Apple Silicon) or **Processor** (Intel). Download the matching DMG, open it, drag Corneta to Applications and launch it from there. The file name ends in `_aarch64.dmg` for Apple Silicon or `_x86_64.dmg` for Intel. The [official releases](https://github.com/pitroldev/corneta/releases) list the packages available for each version.

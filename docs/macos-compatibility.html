@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Corneta · macOS compatibility</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #faf8f0;
+        --ink: #192a25;
+        --rule: #bac5b7;
+        --green: #245a47;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: var(--paper);
+        color: var(--ink);
+      }
+      body {
+        max-width: 76rem;
+        margin: auto;
+        padding: clamp(1rem, 4vw, 4rem);
+        font:
+          1rem/1.6 "Source Sans 3",
+          "Helvetica Neue",
+          sans-serif;
+      }
+      header {
+        border-top: 0.5rem solid var(--ink);
+        padding: 1rem 0 2rem;
+      }
+      header small {
+        font-size: 0.95rem;
+        font-weight: 700;
+      }
+      h1,
+      h2 {
+        font-family: "Instrument Serif", Georgia, serif;
+        font-weight: 500;
+        line-height: 1.04;
+        text-wrap: balance;
+      }
+      h1 {
+        max-width: 15ch;
+        font-size: clamp(3rem, 7vw, 6rem);
+        letter-spacing: -0.045em;
+        margin: 1.2rem 0;
+      }
+      h2 {
+        font-size: clamp(1.85rem, 3.2vw, 2.7rem);
+        margin: 0;
+      }
+      header p {
+        max-width: 68ch;
+        margin: 0.6rem 0;
+      }
+      a {
+        color: var(--green);
+        text-decoration-thickness: 0.08em;
+        text-underline-offset: 0.18em;
+      }
+      a:focus-visible {
+        outline: 3px solid var(--green);
+        outline-offset: 3px;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem 1.5rem;
+        padding: 0.8rem 0;
+        border-block: 1px solid var(--rule);
+      }
+      section {
+        display: grid;
+        grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+        gap: 2rem;
+        padding-block: 2.3rem;
+        border-bottom: 1px solid var(--rule);
+      }
+      section[id] {
+        scroll-margin-top: 1rem;
+      }
+      dl {
+        margin: 0;
+      }
+      dt {
+        font-weight: 700;
+      }
+      dd {
+        margin: 0.15rem 0 1rem;
+      }
+      dd:last-child {
+        margin-bottom: 0;
+      }
+      footer {
+        font-size: 0.93rem;
+        padding-block: 1.5rem;
+      }
+      @media (max-width: 43rem) {
+        section {
+          grid-template-columns: 1fr;
+          gap: 1rem;
+          padding-block: 1.7rem;
+        }
+      }
+      @media print {
+        html {
+          background: white;
+        }
+        body {
+          padding: 0;
+        }
+        nav {
+          display: none;
+        }
+        section {
+          display: block;
+        }
+        h2 {
+          margin-bottom: 0.8rem;
+        }
+        dt {
+          break-after: avoid;
+        }
+        dd {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small>Corneta / Desktop</small>
+      <h1>macOS compatibility</h1>
+      <p>
+        The native app targets macOS 14 and later on Apple Silicon and Intel.
+        Hosted Contributor builds have installed, opened and updated on macOS 15
+        and 26 on both architectures and on macOS 27 on Apple Silicon.
+      </p>
+      <p>
+        Public distribution still requires Apple signing and notarization. The
+        checklist below records the remaining verification across the supported
+        hardware and user workflows.
+        <a href="MACOS.md">Installation and contributor guide</a>
+      </p>
+    </header>
+    <nav aria-label="Checklist sections">
+      <a href="#systems">Systems</a><a href="#broadcast">Broadcasting</a
+      ><a href="#media">Recordings</a><a href="#desktop">Desktop</a
+      ><a href="#services">Integrations</a
+      ><a href="#distribution">Distribution</a>
+    </nav>
+    <main>
+      <section id="systems">
+        <h2>Systems and hardware</h2>
+        <dl>
+          <dt>macOS 14 Sonoma</dt>
+          <dd>
+            Install the DMG, launch Corneta, exercise OBS and update the
+            installed app on Intel and Apple Silicon. CI checks the minimum OS
+            encoded in each binary. GitHub retired its hosted Sonoma images.
+          </dd>
+          <dt>Physical streaming session</dt>
+          <dd>
+            On both chip families, exercise a clean install through recording,
+            replay, update and uninstall. Include sleep and wake, loss of
+            network, disconnected devices and an interrupted session. Record the
+            chip, OS, codec, resolution and observed result.
+          </dd>
+        </dl>
+      </section>
+      <section id="broadcast">
+        <h2>Broadcasting</h2>
+        <dl>
+          <dt>Encoder discovery and setup</dt>
+          <dd>
+            OBS Studio discovery, authenticated setup, moving H.264 video and
+            audible PCM have native coverage. Check Streamlabs Desktop discovery
+            against an installed copy, the password-free OBS flow, an occupied
+            ingest port, preview and rehearsal from the UI.
+          </dd>
+          <dt>Modes and sustained load</dt>
+          <dd>
+            Measure passthrough, Smart mode and simultaneous per-destination
+            transcoding with OBS. Cover software and automatic encoders,
+            portrait cropping, camera over gameplay, Dual Canvas and shared
+            encoding. Record FPS, drops, A/V sync, CPU and memory. HEVC
+            VideoToolbox was available on the Apple Silicon runners and
+            unavailable on the tested Intel runners.
+          </dd>
+          <dt>Output continuity</dt>
+          <dd>
+            Require moving video and tone on the healthy RTMP connection while
+            its peer is offline, automatic reconnection, standby during OBS loss
+            and restored A/V on both destinations. Verify the user-visible
+            notification with macOS notification permission granted.
+            <a href="../scripts/macos_fanout.py">Loopback receiver check</a>
+          </dd>
+          <dt>GPU diagnostics</dt>
+          <dd>
+            Check the global GPU counter on physical devices with different
+            drivers. Per-process GPU utilization is unavailable. Inspect the
+            dashboard and report when the driver supplies no counter.
+          </dd>
+        </dl>
+      </section>
+      <section id="media">
+        <h2>Recordings and replay</h2>
+        <dl>
+          <dt>Storage and recovery</dt>
+          <dd>
+            APFS and exFAT disk images cover recording, read-only mounts and
+            missing folders. Check physical removal during a write,
+            account-specific permissions, migration, retention and recovery of
+            an interrupted recording.
+          </dd>
+          <dt>Replay and export</dt>
+          <dd>
+            Native WKWebView plays and seeks indexed and remuxed recordings.
+            Exercise a long multi-segment recording from history, align chat and
+            markers, export a clip and report, and cover missing files,
+            cancellation and legacy reports.
+          </dd>
+        </dl>
+      </section>
+      <section id="desktop">
+        <h2>Desktop and permissions</h2>
+        <dl>
+          <dt>Camera and microphone</dt>
+          <dd>
+            Open the Studio with real devices. Grant, deny and revoke access in
+            System Settings. Switch devices during a session and confirm preview
+            and audio recovery.
+          </dd>
+          <dt>Keychain</dt>
+          <dd>
+            Fresh processes and locked temporary Keychains cover persistence and
+            recovery. Verify first-use consent, user refusal and access after
+            updating an app signed with the production identity.
+          </dd>
+          <dt>Window, keyboard and VoiceOver</dt>
+          <dd>
+            Exercise onboarding, focus order, dialogs, drag and resize, floating
+            chat, clipboard, report workers and media with native WKWebView and
+            VoiceOver. Inspect legibility on Retina displays.
+          </dd>
+          <dt>Login, Dock and notifications</dt>
+          <dd>
+            Opening the installed app after a hidden login launch restores its
+            original window in CI. Verify a real account login with autostart
+            enabled, Dock and menu clicks, notification choices and the quit
+            confirmation during a stream.
+          </dd>
+        </dl>
+      </section>
+      <section id="services">
+        <h2>Integrations and privacy</h2>
+        <dl>
+          <dt>Deck and local network</dt>
+          <dd>
+            Pair and revoke a phone on a physical network. Check reconnection,
+            the macOS local-network prompt, Studio participants, overlays and
+            audio as OBS browser sources.
+          </dd>
+          <dt>Accounts and destinations</dt>
+          <dd>
+            Use authorized test accounts to check default-browser OAuth,
+            cancellation, token refresh and logout. Exercise Twitch, YouTube,
+            Kick, auxiliary chat sources, alerts and YouTube broadcast recovery.
+          </dd>
+          <dt>Privacy preferences</dt>
+          <dd>
+            With synthetic data, export diagnostics from the native UI and
+            inspect redaction. Check independent consent settings after an
+            update and verify that disabled telemetry sends no events.
+          </dd>
+        </dl>
+      </section>
+      <section id="distribution">
+        <h2>Public distribution</h2>
+        <dl>
+          <dt>Apple signing and Gatekeeper</dt>
+          <dd>
+            Provision the Developer ID Application identity and Apple
+            notarization credentials. Sign and notarize both architecture
+            packages, staple the tickets and verify Gatekeeper on a fresh
+            download.
+          </dd>
+          <dt>Architecture-specific updates</dt>
+          <dd>
+            The Contributor updater selects the architecture, rejects a damaged
+            archive and replaces an installed bundle using a temporary key. An
+            end-to-end public update requires two signed public versions,
+            matching updater assets and the enabled macOS release channel.
+          </dd>
+        </dl>
+      </section>
+    </main>
+    <footer>
+      <a href="../.github/workflows/ci.yml">Native CI matrix</a> ·
+      <a href="DISTRIBUTION.md">Distribution requirements</a> ·
+      <a href="https://github.com/pitroldev/corneta/releases"
+        >Published downloads</a
+      >
+    </footer>
+  </body>
+</html>
