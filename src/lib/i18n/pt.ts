@@ -664,6 +664,9 @@ export const pt = {
   "components.rehearsal.verdict.passed.lead":
     "O ensaio levou sua imagem até as plataformas, e ninguém viu.",
   "components.rehearsal.verdict.passed.title": "Passou. Pode entrar no ar.",
+  "components.rehearsal.verdict.local.title": "Sinal recebido pelo Corneta",
+  "components.rehearsal.verdict.local.lead":
+    "O ensaio verificou o sinal de entrada. A entrega aos destinos ainda precisa ser confirmada.",
   "components.setup.aria": "Configuração inicial da Corneta",
   "components.setup.cta.back": "Voltar",
   "components.setup.cta.finish": "Ir pro painel",

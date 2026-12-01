@@ -1,0 +1,123 @@
+localStorage.setItem("corneta.welcomed", "1");
+localStorage.setItem(
+  "corneta.legal.accepted",
+  JSON.stringify({
+    version: document.currentScript.dataset.version,
+    at: new Date().toISOString(),
+  }),
+);
+
+async function checkRehearsal() {
+  const { invoke } = window.__TAURI__.core;
+  let report;
+  const unlisten = await window.__TAURI__.event.listen(
+    "rehearsal://progress",
+    ({ payload }) => {
+      report = payload;
+    },
+  );
+  async function waitFor(label, read) {
+    const end = Date.now() + 60_000;
+    do {
+      const value = read();
+      if (value) return value;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    } while (Date.now() < end);
+    throw new Error(
+      `Timed out waiting for ${label}, rehearsal phase ${report?.phase}`,
+    );
+  }
+  async function click(label) {
+    const button = await waitFor(label, () =>
+      [...document.querySelectorAll("button")].find(
+        (b) =>
+          !b.disabled &&
+          !b.closest("[inert]") &&
+          b.getClientRects().length &&
+          b.textContent.trim() === label,
+      ),
+    );
+    button.click();
+  }
+  async function checkImage(img, width, height) {
+    await img.decode();
+    if (img.naturalWidth !== width || img.naturalHeight !== height)
+      throw new Error(
+        `Unexpected preview size ${img.naturalWidth} × ${img.naturalHeight}`,
+      );
+    const canvas = document.createElement("canvas");
+    canvas.width = 32;
+    canvas.height = 18;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const red = pixels.filter((_, index) => index % 4 === 0);
+    if (Math.max(...red) - Math.min(...red) < 80)
+      throw new Error(
+        "Expected the synthetic color pattern in the decoded preview",
+      );
+  }
+
+  await click("Rehearse");
+  await click("Start the rehearsal");
+  await waitFor(
+    "automatic OBS rehearsal",
+    () =>
+      report?.phase === "sending" && report.obsStarted && report.signalArrived,
+  );
+  await Promise.all(
+    [1, 2].map(async () => {
+      const image = new Image();
+      image.src = "data:image/jpeg;base64," + (await invoke("capture_frame"));
+      await checkImage(image, 320, 180);
+    }),
+  );
+  await waitFor("completed rehearsal", () => report?.phase === "done");
+  if (
+    report.cancelled ||
+    !report.hasAudio ||
+    !(report.signalKbps > 0) ||
+    report.targets.length !== 2 ||
+    report.targets.some((t) => t.outcome !== "skipped" || t.route !== null)
+  )
+    throw new Error("Unexpected local rehearsal result");
+  const dialog = await waitFor("local-only verdict", () =>
+    [...document.querySelectorAll('[role="dialog"]')].find((el) =>
+      el.textContent.includes("Local signal received"),
+    ),
+  );
+  const preview = await waitFor("displayed rehearsal thumbnail", () =>
+    dialog.querySelector('img[src^="data:image/jpeg;base64,"]'),
+  );
+  await checkImage(preview, 480, 270);
+
+  const config = await invoke("get_config");
+  config.settings.encoderApp = "streamlabs";
+  await invoke("save_config", { config });
+  report = undefined;
+  await click("Rehearse again");
+  await waitFor("manual rehearsal", () => report?.phase === "waitingObs");
+  if (report.obsStarted)
+    throw new Error("The manual rehearsal took control of OBS");
+  await click("Stop the rehearsal");
+  await waitFor(
+    "cancelled rehearsal",
+    () => report?.phase === "done" && report.cancelled,
+  );
+  await waitFor("visible cancellation", () =>
+    dialog.textContent.includes("Rehearsal stopped"),
+  );
+  if (report.signalArrived || report.thumbnail)
+    throw new Error(
+      "Expected the manual rehearsal to stop before receiving any video",
+    );
+  unlisten();
+  const result = await fetch("/rehearsed", { method: "POST" });
+  if (!result.ok) throw new Error("Rehearsal fixture rejected completion");
+}
+
+window.addEventListener("DOMContentLoaded", () =>
+  checkRehearsal().catch((error) =>
+    fetch("/failed", { method: "POST", body: String(error?.message ?? error) }),
+  ),
+);

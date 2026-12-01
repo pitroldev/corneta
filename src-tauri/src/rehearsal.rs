@@ -240,6 +240,7 @@ impl Claim<'_> {
         let state = app.state::<AppState>();
         let mut eng = state.engine.lock().unwrap();
         crate::updater::claim_start(&mut eng)?;
+        CANCEL.store(false, Ordering::SeqCst);
         eng.rehearsing = true;
         eng.start_gen = eng.start_gen.wrapping_add(1);
         Ok(Claim {
@@ -277,20 +278,26 @@ fn emit(app: &AppHandle, report: &RehearsalReport) {
     let _ = app.emit("rehearsal://progress", report);
 }
 
-async fn set_obs_stream(app: &AppHandle, start: bool) -> bool {
-    let password = crate::obs_env::password(
-        &crate::commands::get_config(app.clone())
-            .settings
-            .obs_password,
-    );
+async fn set_obs_stream(config: &AppConfig, start: bool) -> bool {
+    if config.settings.obs_manual
+        || matches!(
+            config.settings.encoder_app.as_deref(),
+            Some("streamlabs" | "other")
+        )
+    {
+        return false;
+    }
+    let password = crate::obs_env::password(&config.settings.obs_password);
+    let url = engine::ingest_url(config);
     tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::set_stream(
+        crate::obs::set_rehearsal_stream(
             crate::commands::OBS_WS_HOST,
             crate::obs_env::port(),
             &password,
+            &url,
             start,
         )
-        .is_ok()
+        .unwrap_or(false)
     })
     .await
     .unwrap_or(false)
@@ -298,30 +305,9 @@ async fn set_obs_stream(app: &AppHandle, start: bool) -> bool {
 
 async fn grab_frame(app: &AppHandle, config: &AppConfig) -> Option<String> {
     use base64::Engine as _;
-    let file = std::env::temp_dir().join(format!("corneta-rehearsal-{}.jpg", std::process::id()));
-    let _ = std::fs::remove_file(&file);
-    let command = app.shell().sidecar("ffmpeg").ok()?.args([
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-rtmp_enhanced_codecs",
-        "hvc1,av01",
-        "-i",
-        &engine::ingest_url(config),
-        "-frames:v",
-        "1",
-        "-vf",
-        "scale=480:-2",
-        "-q:v",
-        "5",
-        &file.to_string_lossy(),
-    ]);
-    let done = tokio::time::timeout(Duration::from_secs(8), command.output()).await;
-    let bytes = std::fs::read(&file).ok();
-    let _ = std::fs::remove_file(&file);
-    done.ok()?.ok()?;
-    let bytes = bytes.filter(|bytes| !bytes.is_empty() && bytes.len() < 600_000)?;
+    let bytes = crate::commands::ingest_frame(app, config, true)
+        .await
+        .ok()?;
     Some(format!(
         "data:image/jpeg;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -349,7 +335,6 @@ fn private_provider(
 
 /// Runs the rehearsal to the end, or until it is cancelled, and always leaves everything stopped.
 pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
-    CANCEL.store(false, Ordering::SeqCst);
     let claim = Claim::take(&app)?;
     let config = crate::commands::get_config(app.clone());
     let enabled: Vec<&Target> = config
@@ -402,7 +387,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
     let stopped = |claim: &Claim<'_>| CANCEL.load(Ordering::SeqCst) || !claim.held();
 
     report.phase = RehearsalPhase::WaitingObs;
-    report.obs_started = set_obs_stream(&app, true).await;
+    report.obs_started = !stopped(&claim) && set_obs_stream(&config, true).await;
     emit(&app, &report);
 
     let wait_started = Instant::now();
@@ -655,7 +640,9 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         }
     }
     // Stop OBS before the server goes away, so it does not sit retrying a dead address.
-    set_obs_stream(&app, false).await;
+    if report.obs_started {
+        set_obs_stream(&config, false).await;
+    }
     crate::commands::kill_sidecar(ingest);
     if let (Some((provider, _, _)), Some(_)) = (&private, &private_open) {
         let (app2, generation) = (app.clone(), claim.generation);

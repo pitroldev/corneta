@@ -35,6 +35,8 @@ Before registering OBS, the runner extracts the official Streamlabs Desktop upda
 
 The OBS fixture drives the Contributor desktop commands from an isolated development webview. It holds the configured ingest port, checks the error shown to the UI, selects a free port and reconfigures OBS. Two loopback RTMP receivers decode the actual destination streams. The check drops one receiver, verifies that the other still receives moving video and tone on its original connection, then reconnects it. It checks automatic and manual standby, audio and video after the source returns, and disconnection of both receivers when the session stops.
 
+The same webview loads the built Go Live screen for a rehearsal. It checks the local-only verdict, the decoded OBS frame and thumbnail, and cancellation with Streamlabs selected. Rehearsals can start OBS only when its custom RTMP server and key match the local ingest. A stream already in progress stays under its owner's control.
+
 ## Direct distribution
 
 Set the **repository variable** `MACOS_RELEASE_ENABLED=1` to include both Mac architectures in a tagged release. Configure the Apple signing settings in the protected `production-telemetry` environment. The updater shares the repository signing key used by the Windows release.

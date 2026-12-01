@@ -112,6 +112,16 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!((status.width, status.height), (320, 180));
     let service = request(&mut socket, "GetStreamServiceSettings", "service")?;
     assert_eq!(service["streamServiceSettings"]["key"], key);
+    for other in [
+        format!("rtmp://127.0.0.1:19401/live/{key}"),
+        format!("{server}/another-fixture"),
+    ] {
+        assert!(!set_rehearsal_stream(HOST, port, &password, &other, true).map_err(String::from)?);
+        assert_eq!(
+            request(&mut socket, "GetStreamStatus", "idle")?["outputActive"],
+            false
+        );
+    }
     let path = engine::ingest_path_name(&cfg);
     let program = engine::program_path_name(&cfg);
     let signal = || commands::mediamtx_paths_with_codec(&path, &program, false);
@@ -128,6 +138,22 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         }
         ready && bytes > 0 && codec == Some(VideoCodec::H264)
     });
+    assert!(
+        !set_rehearsal_stream(HOST, port, &password, &url, true).map_err(String::from)?,
+        "A rehearsal must not claim an already running stream"
+    );
+    assert!(!set_rehearsal_stream(
+        HOST,
+        port,
+        &password,
+        &format!("{server}/another-fixture"),
+        false
+    )
+    .map_err(String::from)?);
+    assert_eq!(
+        request(&mut socket, "GetStreamStatus", "still-active")?["outputActive"],
+        true
+    );
     let decoded = Command::new(bundled_tools.join("ffmpeg"))
         .current_dir(&work)
         .args([

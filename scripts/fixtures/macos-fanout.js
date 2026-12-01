@@ -112,6 +112,7 @@ async function check() {
   }
   await waitFor("session shutdown", (s) => s.state === "stopped");
   await phase("stopped");
+  window.location.replace("/rehearsal.html");
 }
 
 check().catch((e) =>

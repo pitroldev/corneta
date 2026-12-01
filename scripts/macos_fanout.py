@@ -4,6 +4,7 @@ from array import array
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
+import mimetypes
 import os
 from pathlib import Path
 import platform
@@ -91,7 +92,13 @@ def check_fanout(work, target, binaries):
         raise RuntimeError("Fan-out checks require the isolated hosted OBS fixture")
     script = Path(__file__).with_name("fixtures").joinpath("macos-fanout.js").read_bytes()
     phases = iter(("disconnect", "reconnect", "standby", "restored",
-                   "stall-reader", "standby", "manual", "restored", "stopped"))
+                   "stall-reader", "standby", "manual", "restored", "stopped", "rehearsed"))
+    assets = Path("dist/assets").resolve(strict=True)
+    legal = re.search(r'LEGAL_ACCEPT_VERSION = "([\d-]+)"', Path("src/lib/legal.ts").read_text()).group(1)
+    page = (assets.parent / "index.html").read_text().replace(
+        "</head>", f'<script src="/rehearsal.js" data-version="{legal}"></script></head>'
+    ).encode()
+    rehearsal = Path(__file__).with_name("fixtures").joinpath("macos-rehearsal.js").read_bytes()
     complete = False
     failure = None
     with ExitStack() as cleanup:
@@ -116,9 +123,10 @@ def check_fanout(work, target, binaries):
             elif name in ("standby", "manual", "restored"):
                 healthy.sample(live=name == "restored")
                 interrupted.sample(live=name == "restored")
-            else:
+            elif name == "stopped":
                 for receiver in (healthy, interrupted):
                     receiver.process.wait(timeout=12)
+            else:
                 complete = True
 
         class Fixture(BaseHTTPRequestHandler):
@@ -137,6 +145,16 @@ def check_fanout(work, target, binaries):
                                b'<script defer src="/fixture.js"></script>', "text/html")
                 elif self.path == "/fixture.js":
                     self.reply(200, script, "text/javascript")
+                elif self.path == "/rehearsal.html":
+                    self.reply(200, page, "text/html; charset=utf-8")
+                elif self.path == "/rehearsal.js":
+                    self.reply(200, rehearsal, "text/javascript; charset=utf-8")
+                elif self.path.startswith("/assets/"):
+                    file = (assets / self.path.removeprefix("/assets/")).resolve()
+                    if file.is_relative_to(assets) and file.is_file():
+                        self.reply(200, file.read_bytes(), mimetypes.guess_type(file.name)[0] or "application/octet-stream")
+                    else:
+                        self.reply(404, b"Unknown application asset")
                 else:
                     self.reply(404, b"Unknown fixture resource")
 
@@ -167,7 +185,7 @@ def check_fanout(work, target, binaries):
         app = subprocess.Popen([target / "debug/corneta"], cwd=work, env=env, start_new_session=True)
         cleanup.callback(terminate, app)
         server.timeout = 0.5
-        deadline = time.monotonic() + 300
+        deadline = time.monotonic() + 380
         while not complete and failure is None and app.poll() is None and time.monotonic() < deadline:
             server.handle_request()
         if failure is not None:

@@ -674,6 +674,9 @@ export const en: Dict = {
   "components.rehearsal.verdict.passed.lead":
     "The rehearsal took your picture to the platforms, and nobody saw it.",
   "components.rehearsal.verdict.passed.title": "Passed. You can go live.",
+  "components.rehearsal.verdict.local.title": "Local signal received",
+  "components.rehearsal.verdict.local.lead":
+    "Corneta checked your incoming stream. Delivery to your destinations still needs verification.",
   "components.setup.aria": "Corneta first-time setup",
   "components.setup.cta.back": "Back",
   "components.setup.cta.finish": "Go to the panel",
