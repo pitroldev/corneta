@@ -422,7 +422,7 @@ mod tests {
 
     #[cfg(all(target_os = "macos", corneta_contributor))]
     #[test]
-    #[ignore = "requires the official Streamlabs Desktop disk image on a disposable runner"]
+    #[ignore = "requires the official Streamlabs Desktop app on a disposable runner"]
     fn streamlabs_discovery() {
         let app = PathBuf::from(std::env::var_os("CORNETA_STREAMLABS_APP").unwrap());
         assert_eq!(

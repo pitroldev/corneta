@@ -31,7 +31,7 @@ Hosted CI also runs `python3 scripts/check-macos-obs.py` after the native checks
 
 When running the CI workflow manually, select `extended_macos` to add macOS 26 on both chips and macOS 27 on Apple Silicon to the standard macOS 15 jobs. GitHub calls the macOS 27 runner `xcode-27`. The deployment target is macOS 14. Sonoma requires a separate host to verify installation and runtime behavior.
 
-Before registering OBS, the runner mounts the verified Streamlabs Desktop image for its chip. Corneta must find the closed app and report OBS absent even with an unrelated process named `obs`. Streamlabs users configure their RTMP destination manually.
+Before registering OBS, the runner extracts the official Streamlabs Desktop update for its chip, verifies the bundle signature and registers the closed app. Corneta must find Streamlabs and report OBS absent even with an unrelated process named `obs`. Streamlabs users configure their RTMP destination manually.
 
 The OBS fixture drives the Contributor desktop commands from an isolated development webview. It holds the configured ingest port, checks the error shown to the UI, selects a free port and reconfigures OBS. Two loopback RTMP receivers decode the actual destination streams. The check drops one receiver, verifies that the other still receives moving video and tone on its original connection, then reconnects it. It checks automatic and manual standby, audio and video after the source returns, and disconnection of both receivers when the session stops.
 

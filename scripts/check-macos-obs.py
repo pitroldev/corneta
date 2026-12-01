@@ -1,5 +1,6 @@
 """Verify encoder discovery and local OBS streaming on a disposable macOS Contributor runner."""
 
+import base64
 from contextlib import contextmanager, ExitStack
 import hashlib
 import json
@@ -21,9 +22,9 @@ OBS_IMAGES = {
     "x86_64": ("Intel", "45269723d1265563524cb3d635fe090a0b0e1104e3a2eb02ee5355bd16742903"),
 }
 STREAMLABS_VERSION = "1.21.6"
-STREAMLABS_IMAGES = {
-    "arm64": ("-arm64", "60be6614cf6e32d065cb04b63e29e54f7af25539604296ca17eb3b7b48d2c569"),
-    "x86_64": ("", "79ccb708da01a409a50effbde17a2066d37e4c96b3f0940137851732fa83c1a2"),
+STREAMLABS_UPDATES = {
+    "arm64": ("-arm64", "v5W9yP+MCI+c1e4SDtYwbMmOgZhgCnhtwW/Fv5k5hk2lN9U+G3RXy8ggAIkC1WZhGyQX5QMVEpaHL2CN1oAQZw=="),
+    "x86_64": ("", "pAX/BBvxvQ4acaEXyEt0izZWdhqQlm2JAwAHChoi8m5iIms7che/sPmJ/YH2+ydXXYxNGM+SuKaJ8UCz5OsBkg=="),
 }
 LSREGISTER = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 
@@ -32,19 +33,22 @@ def run(*args, timeout=120, **kwargs):
     return subprocess.run(args, check=True, timeout=timeout, **kwargs)
 
 
+def download_verified(url, path, digest, expected):
+    run("curl", "--fail", "--silent", "--show-error", "--location", "--retry", "3",
+        "--proto", "=https", "--proto-redir", "=https", "-o", path, url, timeout=300)
+    with path.open("rb") as file:
+        for chunk in iter(lambda: file.read(1 << 20), b""):
+            digest.update(chunk)
+    if digest.digest() != expected:
+        raise RuntimeError(f"Encoder package {digest.name} mismatch for {url}")
+
+
 @contextmanager
-def mounted_app(work, url, expected):
+def mounted_obs(work, url, checksum):
     with tempfile.TemporaryDirectory(dir=work) as temp:
         root = Path(temp)
         image = root / "encoder.dmg"
-        run("curl", "--fail", "--silent", "--show-error", "--location", "--retry", "3",
-            "--proto", "=https", "--proto-redir", "=https", "-o", image, url, timeout=300)
-        digest = hashlib.sha256()
-        with image.open("rb") as file:
-            for chunk in iter(lambda: file.read(1 << 20), b""):
-                digest.update(chunk)
-        if digest.hexdigest() != expected:
-            raise RuntimeError(f"Encoder disk image SHA-256 mismatch for {url}")
+        download_verified(url, image, hashlib.sha256(), bytes.fromhex(checksum))
         mount = root / "mounted"
         mount.mkdir()
         run("hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", mount, image)
@@ -57,9 +61,15 @@ def mounted_app(work, url, expected):
 
 def check_streamlabs(work, target):
     arch = platform.machine()
-    suffix, digest = STREAMLABS_IMAGES[arch]
-    url = f"https://slobs-cdn.streamlabs.com/Streamlabs+Desktop-{STREAMLABS_VERSION}{suffix}.dmg"
-    with mounted_app(work, url, digest) as app, ExitStack() as cleanup:
+    suffix, checksum = STREAMLABS_UPDATES[arch]
+    url = f"https://slobs-cdn.streamlabs.com/Streamlabs+Desktop-{STREAMLABS_VERSION}{suffix}-mac.zip"
+    with tempfile.TemporaryDirectory(dir=work) as temp, ExitStack() as cleanup:
+        root = Path(temp)
+        archive = root / "streamlabs.zip"
+        download_verified(url, archive, hashlib.sha512(), base64.b64decode(checksum, validate=True))
+        run("ditto", "-x", "-k", archive, root, timeout=240)
+        archive.unlink()
+        (app,) = root.glob("*.app")
         run("codesign", "--verify", "--strict", app)
         with (app / "Contents/Info.plist").open("rb") as file:
             info = plistlib.load(file)
@@ -206,7 +216,7 @@ def main():
         check_streamlabs(work, target)
         app = work / "OBS.app"
         url = f"https://github.com/obsproject/obs-studio/releases/download/{OBS_VERSION}/{filename}"
-        with mounted_app(work, url, expected) as source:
+        with mounted_obs(work, url, expected) as source:
             run("ditto", source, app)
         run("codesign", "--verify", "--deep", "--strict", app)
         run(LSREGISTER, "-f", app)
