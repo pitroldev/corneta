@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
@@ -55,14 +56,35 @@ pub fn check_dir(dir: &Path) -> DirCheck {
         return DirCheck::problem(DirProblem::NotDir);
     }
     // A real write catches ACL and cloud-sync restrictions that permission metadata misses.
-    let probe = dir.join(".corneta-write-test");
-    match std::fs::write(&probe, b"corneta") {
-        Ok(()) => {
-            let _ = std::fs::remove_file(&probe);
-        }
-        Err(_) => return DirCheck::problem(DirProblem::ReadOnly),
+    if tempfile::tempfile_in(dir)
+        .and_then(|mut file| file.write_all(b"corneta"))
+        .is_err()
+    {
+        return DirCheck::problem(DirProblem::ReadOnly);
     }
-    DirCheck::healthy(&dir.to_string_lossy(), free_bytes(dir))
+    DirCheck::healthy(
+        &dir.to_string_lossy(),
+        free_bytes(dir),
+        volume_can_disconnect(dir),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn volume_can_disconnect(dir: &Path) -> bool {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn corneta_volume_can_disconnect(path: *const libc::c_char) -> libc::c_int;
+    }
+    CString::new(dir.as_os_str().as_bytes()).is_ok_and(|path| {
+        // SAFETY: Foundation reads the NUL-terminated path synchronously.
+        unsafe { corneta_volume_can_disconnect(path.as_ptr()) != 0 }
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn volume_can_disconnect(_dir: &Path) -> bool {
+    false
 }
 
 pub fn file_names(dir: &Path) -> Vec<String> {

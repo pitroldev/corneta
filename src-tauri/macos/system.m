@@ -39,3 +39,14 @@ char *corneta_app_path(const char *bundle_id) {
         return url.fileSystemRepresentation ? strdup(url.fileSystemRepresentation) : NULL;
     }
 }
+
+int corneta_volume_can_disconnect(const char *path) {
+    @autoreleasepool {
+        NSURL *url = [NSURL fileURLWithFileSystemRepresentation:path isDirectory:YES relativeToURL:nil];
+        NSDictionary *values = [url.URLByResolvingSymlinksInPath resourceValuesForKeys:@[
+            NSURLVolumeIsLocalKey, NSURLVolumeIsInternalKey, NSURLVolumeIsRemovableKey, NSURLVolumeIsEjectableKey
+        ] error:nil];
+        return [values[NSURLVolumeIsLocalKey] isEqual:@NO] || [values[NSURLVolumeIsInternalKey] isEqual:@NO] ||
+               [values[NSURLVolumeIsRemovableKey] isEqual:@YES] || [values[NSURLVolumeIsEjectableKey] isEqual:@YES];
+    }
+}

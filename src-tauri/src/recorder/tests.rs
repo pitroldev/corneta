@@ -208,20 +208,20 @@ fn starting_and_continuing_have_different_disk_thresholds() {
 
 #[test]
 fn network_directory_warns_without_blocking_selection() {
-    let network = DirCheck::healthy("\\\\servidor\\lives", Some(50 * GB));
+    let network = DirCheck::healthy("\\\\servidor\\lives", Some(50 * GB), false);
     assert!(network.ok);
     assert!(network.removable_or_network);
     assert!(!network.low_space);
     assert!(network.error.is_none());
 
-    let low_space = DirCheck::healthy("D:/Lives", Some(GB));
+    let low_space = DirCheck::healthy("D:/Lives", Some(GB), false);
     assert!(
         low_space.ok,
         "low space warns without blocking directory selection"
     );
     assert!(low_space.low_space);
 
-    let long_path = DirCheck::healthy(&format!("D:/{}", "a".repeat(250)), None);
+    let long_path = DirCheck::healthy(&format!("D:/{}", "a".repeat(250)), None, false);
     assert!(long_path.long_path);
     assert!(long_path.free_bytes.is_none());
 }
@@ -237,6 +237,101 @@ fn invalid_directory_returns_a_translatable_protocol_code() {
         assert!(!c.ok);
         assert_eq!(c.error.as_deref(), Some(code));
     }
+}
+
+#[test]
+fn folder_checks_and_recording_tests_preserve_existing_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    let existing = dir.join(".corneta-write-test");
+    std::fs::write(&existing, b"existing file").unwrap();
+    let stage = || {
+        let path = tempfile::NamedTempFile::new_in(dir)
+            .unwrap()
+            .into_temp_path();
+        std::fs::write(&path, b"completed preview").unwrap();
+        path
+    };
+
+    assert!(super::disk::check_dir(dir).ok);
+    assert_eq!(std::fs::read(&existing).unwrap(), b"existing file");
+    let preferred = super::ffmpeg::save_test_recording(dir, stage()).unwrap();
+    assert_eq!(preferred, dir.join(domain::TEST_VIDEO));
+    std::fs::write(&preferred, b"existing recording").unwrap();
+    let other = super::ffmpeg::save_test_recording(dir, stage()).unwrap();
+    assert!(domain::is_test_video(
+        other.file_name().unwrap().to_str().unwrap()
+    ));
+    assert_eq!(std::fs::read(&other).unwrap(), b"completed preview");
+    assert_eq!(std::fs::read(&preferred).unwrap(), b"existing recording");
+    assert_eq!(std::fs::read_dir(dir).unwrap().count(), 3);
+    assert!(!domain::is_test_video("corneta-teste-other.mp4"));
+}
+
+#[cfg(all(target_os = "macos", corneta_contributor))]
+#[test]
+#[ignore = "requires the hosted Contributor disk image fixture"]
+fn mounted_recording_volume() {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").unwrap(),
+        "github-hosted"
+    );
+    let dir = PathBuf::from(std::env::var_os("CORNETA_RECORDING_VOLUME_DIR").unwrap());
+    let check = super::disk::check_dir(&dir);
+    match std::env::var("CORNETA_RECORDING_VOLUME_MODE")
+        .unwrap()
+        .as_str()
+    {
+        "offline" => {
+            assert_eq!(check.error.as_deref(), Some("missing"));
+            assert_eq!(super::disk::free_bytes(&dir), None);
+            assert!(!dir.exists());
+            return;
+        }
+        "readonly" => assert_eq!(check.error.as_deref(), Some("readonly")),
+        "writable" => {
+            assert!(check.ok && check.low_space && check.removable_or_network);
+            assert!(check
+                .free_bytes
+                .is_some_and(|bytes| bytes > 0 && bytes <= 128 * 1024 * 1024));
+            let staged = tempfile::Builder::new()
+                .suffix(".mp4")
+                .tempfile_in(&dir)
+                .unwrap()
+                .into_temp_path();
+            let ffmpeg = PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap())
+                .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS/ffmpeg");
+            assert!(Command::new(&ffmpeg)
+                .args(domain::test_args(&staged))
+                .status()
+                .unwrap()
+                .success());
+            let preview = super::ffmpeg::save_test_recording(&dir, staged).unwrap();
+            assert!(domain::is_test_video(
+                preview.file_name().unwrap().to_str().unwrap()
+            ));
+            assert!(Command::new(ffmpeg)
+                .args(["-v", "error", "-xerror", "-i"])
+                .arg(preview)
+                .args(["-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"])
+                .status()
+                .unwrap()
+                .success());
+        }
+        mode => panic!("Unexpected volume mode: {mode}"),
+    }
+    assert_eq!(
+        fs::read(dir.join(".corneta-write-test")).unwrap(),
+        b"user file\n"
+    );
+    assert_eq!(
+        fs::read(dir.join(domain::TEST_VIDEO)).unwrap(),
+        b"previous recording\n"
+    );
 }
 
 #[test]
