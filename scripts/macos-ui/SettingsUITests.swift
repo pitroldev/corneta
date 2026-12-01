@@ -76,13 +76,16 @@ final class SettingsUITests: XCTestCase {
             "enabled": true, "protocol": "rtmp", "ingestUrl": "rtmp://127.0.0.1:19387/PrivateFixtureRoute43",
             "hasKey": false, "encoding": ["action": "copy", "encoder": "software"]
         ]] as [[String: Any]]
-        let fixture = output.appendingPathComponent("Synthetic settings – café.json")
+        let fixtureDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: fixtureDirectory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: fixtureDirectory) }
+        let fixture = fixtureDirectory.appendingPathComponent("Synthetic settings – café.json")
         try JSONSerialization.data(withJSONObject: config).write(to: fixture, options: .withoutOverwriting)
         try click(web.buttons["Import"].firstMatch, in: web)
         try click(web.buttons["Replace your current settings?"].firstMatch, in: web)
         try choose(fixture, in: app, saving: false)
-        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@",
-                                                            "Imported your settings", "Imported your settings"))
+        XCTAssertTrue(web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR value BEGINSWITH %@",
+                                                                           "Imported your settings", "Imported your settings"))
             .firstMatch.waitForExistence(timeout: 10), "Settings import was not confirmed")
 
         let diagnostic = output.appendingPathComponent("corneta-diagnostico.txt")
