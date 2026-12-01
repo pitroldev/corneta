@@ -49,5 +49,10 @@ codesign --verify --deep --strict "$installed"
 diff -qr "$app" "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   xcrun swift scripts/check-macos-launch.swift "$installed" --check-login
+  mkdir "$work/exports"
+  TEST_RUNNER_CORNETA_INSTALLED_APP="$installed" TEST_RUNNER_CORNETA_UI_EXPORTS="$work/exports" \
+    xcodebuild test -project scripts/macos-ui/CornetaUI.xcodeproj -scheme CornetaUITests \
+      -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$work/xcode" \
+      -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 150
 fi
 echo "Installed the Contributor DMG and updated its application from 0.0.1 to $version."
