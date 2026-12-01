@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import signal
 import subprocess
 import tempfile
 import time
@@ -16,6 +17,27 @@ def terminate(process):
     if process.poll() is None:
         process.kill()
     process.wait(timeout=10)
+
+
+def stall_obs_reader(app, target):
+    # Only suspend the fixture's input worker inside its private process group.
+    processes = subprocess.check_output(
+        ["ps", "-axww", "-o", "pid=,pgid=,command="], text=True, timeout=5,
+    )
+    executable = str(target / "debug/ffmpeg-core") + " "
+    source = " -i rtmp://127.0.0.1:19380/live/corneta-fixture "
+    matches = []
+    for line in processes.splitlines():
+        fields = line.split(None, 2)
+        if len(fields) != 3:
+            continue
+        pid, group, command = fields
+        if (int(group) == app.pid and command.startswith(executable)
+                and source in command and command.endswith(" -c copy -f flv pipe:1")):
+            matches.append(int(pid))
+    if len(matches) != 1 or os.getpgid(matches[0]) != app.pid:
+        raise RuntimeError("Expected one OBS input reader owned by the fixture")
+    os.kill(matches[0], signal.SIGSTOP)
 
 
 class Receiver:
@@ -66,7 +88,8 @@ def check_fanout(work, target, binaries):
             or work.parent != Path(os.environ["RUNNER_TEMP"]).resolve()):
         raise RuntimeError("Fan-out checks require the isolated hosted OBS fixture")
     script = Path(__file__).with_name("fixtures").joinpath("macos-fanout.js").read_bytes()
-    phases = iter(("disconnect", "reconnect", "standby", "restored", "stopped"))
+    phases = iter(("disconnect", "reconnect", "standby", "restored",
+                   "stall-reader", "standby", "manual", "restored", "stopped"))
     complete = False
     failure = None
     with ExitStack() as cleanup:
@@ -85,7 +108,9 @@ def check_fanout(work, target, binaries):
             elif name == "reconnect":
                 healthy.sample(live=True)
                 interrupted = Receiver(binaries / "ffmpeg", work, 19382, cleanup)
-            elif name in ("standby", "restored"):
+            elif name == "stall-reader":
+                stall_obs_reader(app, target)
+            elif name in ("standby", "manual", "restored"):
                 healthy.sample(live=name == "restored")
                 interrupted.sample(live=name == "restored")
             else:
@@ -94,6 +119,8 @@ def check_fanout(work, target, binaries):
                 complete = True
 
         class Fixture(BaseHTTPRequestHandler):
+            timeout = 10
+
             def reply(self, status, body, content_type="text/plain"):
                 self.send_response(status)
                 self.send_header("Content-Type", content_type)
@@ -134,7 +161,7 @@ def check_fanout(work, target, binaries):
         env = {**os.environ, "CARGO_TARGET_DIR": str(target), "TAURI_CONFIG": json.dumps(config)}
         subprocess.run(["cargo", "build", "--locked", "--manifest-path", "src-tauri/Cargo.toml",
                         "--bin", "corneta"], env=env, check=True, timeout=900)
-        app = subprocess.Popen([target / "debug/corneta"], cwd=work, env=env)
+        app = subprocess.Popen([target / "debug/corneta"], cwd=work, env=env, start_new_session=True)
         cleanup.callback(terminate, app)
         server.timeout = 0.5
         deadline = time.monotonic() + 300

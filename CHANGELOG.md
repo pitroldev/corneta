@@ -14,6 +14,8 @@ in English and Portuguese, with the installers.
 
 ### Fixed
 
+- When OBS starts sending again, Corneta reconnects a stalled input reader while keeping the standby stream and its destinations connected.
+
 - Repeated login launches keep Corneta in the background. Opening it manually on macOS restores the existing window, including when the first instance is still starting.
 - A temporarily inaccessible credential vault preserves the last confirmed status in Settings and no longer triggers a false lost-key report.
 - Recording continues to monitor available space and stalled timestamps while FFmpeg reports progress.

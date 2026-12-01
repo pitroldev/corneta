@@ -5,11 +5,23 @@ use super::flv::{
     read_cts, read_flv_header, read_tag, tag_is_audio_seqhdr, tag_is_video_coded_frame,
     tag_is_video_seqhdr, write_ops, write_preamble, write_tag, FlvTag, WriteOp,
 };
-use super::pump::{emit_copy_video, emit_resume_idr, Clock};
+use super::pump::{emit_copy_video, emit_resume_idr, should_reopen_input, Clock};
 use super::slate::{
     encode_slate, extract_slate_media, slate_encoder_candidates, ENCODER_STALL_TIMEOUT, SLATE_FPS,
 };
 use std::{path::Path, sync::atomic::AtomicBool, time::Duration};
+
+#[test]
+fn a_live_publisher_recovers_a_silent_reader_even_without_eof() {
+    let short = Duration::from_millis(200);
+    let ready = Duration::from_secs(2);
+    let stalled = Duration::from_secs(16);
+    assert!(should_reopen_input(true, false, stalled, ready));
+    assert!(should_reopen_input(true, true, short, ready));
+    assert!(!should_reopen_input(false, true, stalled, ready));
+    assert!(!should_reopen_input(true, true, stalled, short));
+    assert!(!should_reopen_input(true, false, short, ready));
+}
 
 const HEVC_SEQHDR: [u8; 132] = [
     0x90, 0x68, 0x76, 0x63, 0x31, 0x01, 0x01, 0x60, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00,

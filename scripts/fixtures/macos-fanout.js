@@ -12,7 +12,7 @@ async function check() {
           (t) => t.state,
         );
         throw new Error(
-          `Timed out waiting for ${label}: ${snapshot?.state}, ${states}`,
+          `Timed out waiting for ${label}: ${snapshot?.state}, ${states}, ingest=${snapshot?.ingestLive}, manual standby=${snapshot?.forcedBrb}`,
         );
       }
       await new Promise((resolve) => setTimeout(resolve, 200));
@@ -63,21 +63,28 @@ async function check() {
     );
     await phase("reconnect");
     await waitFor("both reconnected outputs", (s) => both(s, "live"));
-    await invoke("obs_set_stream", { start: false });
-    await waitFor("automatic standby", (s) => !s.ingestLive && both(s, "brb"));
-    await phase("standby");
-    await invoke("set_force_brb", { on: true });
-    await invoke("obs_set_stream", { start: true });
-    await waitFor(
-      "standby with the source restored",
-      (s) => s.ingestLive && s.forcedBrb && both(s, "brb"),
-    );
-    await invoke("set_force_brb", { on: false });
-    await waitFor(
-      "return to live video",
-      (s) => s.ingestLive && both(s, "live"),
-    );
-    await phase("restored");
+    for (const holdStandby of [false, true]) {
+      if (holdStandby) await phase("stall-reader");
+      await invoke("obs_set_stream", { start: false });
+      await waitFor(
+        "automatic standby",
+        (s) => !s.ingestLive && both(s, "brb"),
+      );
+      await phase("standby");
+      await invoke("set_force_brb", { on: true });
+      await invoke("obs_set_stream", { start: true });
+      await waitFor(
+        "standby with the source restored",
+        (s) => s.ingestLive && s.forcedBrb && both(s, "brb"),
+      );
+      if (holdStandby) await phase("manual");
+      await invoke("set_force_brb", { on: false });
+      await waitFor(
+        "return to live video",
+        (s) => s.ingestLive && !s.forcedBrb && both(s, "live"),
+      );
+      await phase("restored");
+    }
   } finally {
     try {
       await invoke("obs_set_stream", { start: false });

@@ -30,6 +30,7 @@ const PUBLISHER_QUIET_MS: u64 = 60_000;
 /// Balance transient-stall tolerance against visible freezes before switching to the slate.
 const HOLD_MS: u64 = 600;
 const RESPAWN_MS: u64 = 1500;
+const INPUT_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 const SETUP_DEADLINE_MS: u64 = 8_000;
 /// Bound catch-up bursts after a delayed pump iteration.
 const SLATE_CATCHUP_CAP: u32 = 3;
@@ -463,7 +464,7 @@ fn setup_and_pump(
     let mut slate_base_dts: u32 = 0;
     let mut slate_n: u32 = 0;
     let mut last_video_at = Instant::now();
-    let mut input_alive = true;
+    let mut reader_lost = false;
     let mut last_respawn = Instant::now();
     let mut need_copy_epoch = true;
     let mut v_epoch: i64 = 0;
@@ -537,14 +538,14 @@ fn setup_and_pump(
             primed = true;
         }
 
-        let gap = got_disconnect
-            || (state == State::Copy && last_video_at.elapsed() > Duration::from_millis(HOLD_MS));
+        let signal = has_signal.load(Ordering::Relaxed);
+        let video_idle = last_video_at.elapsed();
+        let gap = got_disconnect || video_idle > Duration::from_millis(HOLD_MS);
         if state == State::Copy && (gap || forced) {
             state = State::Slate;
         }
-        if got_disconnect {
-            input_alive = false;
-        }
+        // A dead publisher can leave a reader attached to its old RTMP connection without EOF.
+        reader_lost |= got_disconnect || (!signal && gap);
 
         let showing_slate = matches!(state, State::Slate | State::HoldIncompat) && primed;
         if showing_slate {
@@ -638,10 +639,8 @@ fn setup_and_pump(
             }
         }
 
-        if !input_alive
-            && has_signal.load(Ordering::Relaxed)
-            && last_respawn.elapsed() >= Duration::from_millis(RESPAWN_MS)
-        {
+        if should_reopen_input(signal, reader_lost, video_idle, last_respawn.elapsed()) {
+            log::info!("splicer: reopening the OBS reader after input loss");
             last_respawn = Instant::now();
             kill(&mut in_child);
             drain_and_join(&rx, reader.take());
@@ -652,7 +651,8 @@ fn setup_and_pump(
                     in_child = c;
                     rx = nrx;
                     reader = Some(nreader);
-                    input_alive = true;
+                    reader_lost = false;
+                    last_video_at = Instant::now();
                     need_copy_epoch = true;
                 }
                 Err(e) => log::warn!("splicer: input restart failed: {e}"),
@@ -672,6 +672,17 @@ fn setup_and_pump(
     SetupOutcome::Done
 }
 
+pub(super) fn should_reopen_input(
+    signal: bool,
+    reader_lost: bool,
+    video_idle: Duration,
+    since_attempt: Duration,
+) -> bool {
+    signal
+        && since_attempt >= Duration::from_millis(RESPAWN_MS)
+        && (reader_lost || video_idle >= INPUT_IDLE_TIMEOUT)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn handle_input_tag(
     tag: FlvTag,
@@ -688,6 +699,11 @@ fn handle_input_tag(
     skip_rasl: &mut bool,
     ops: &mut Vec<WriteOp>,
 ) {
+    let coded_video = tag.tag_type == 9 && tag_is_video_coded_frame(&tag.data);
+    if coded_video {
+        // Manual standby and incompatible streams can still have a healthy input reader.
+        *last_video_at = Instant::now();
+    }
     // Output extradata is fixed: incompatible reconnects must hold the slate, not replace the publisher.
     if tag.tag_type == 9 && tag_is_video_seqhdr(&tag.data) {
         if let Some(new) = parse_video_seqhdr(&tag.data) {
@@ -777,7 +793,7 @@ fn handle_input_tag(
                 *skip_rasl = avcc.codec() == crate::platforms::VideoCodec::Hevc
                     && super::enhanced_flv::hevc_is_cra(&tag.data, avcc.length_size);
                 *state = State::Copy;
-                *last_video_at = Instant::now();
+                log::info!("splicer: forwarding OBS video from a keyframe");
             }
         }
         State::Copy => {
@@ -787,7 +803,7 @@ fn handle_input_tag(
             }
             match tag.tag_type {
                 9 => {
-                    if tag_is_video_coded_frame(&tag.data)
+                    if coded_video
                         && !super::enhanced_flv::drop_rasl_after_cra(
                             skip_rasl,
                             &tag.data,
@@ -795,7 +811,6 @@ fn handle_input_tag(
                         )
                     {
                         emit_copy_video(&tag, avcc, clock, need_copy_epoch, v_epoch, ops);
-                        *last_video_at = Instant::now();
                     }
                 }
                 8 => {
