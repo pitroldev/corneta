@@ -8,8 +8,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      include_macos_26:
-        description: Also validate the native Contributor on macOS 26 for Apple Silicon and Intel
+      extended_macos:
+        description: Also validate macOS 26 on both chips and macOS 27 on Apple Silicon
         type: boolean
         default: false
   workflow_call:
@@ -245,7 +245,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.include_macos_26 && '["macos-15","macos-15-intel","macos-26","macos-26-intel"]' || '["macos-15","macos-15-intel"]') }}
+        runner: ${{ fromJSON(inputs.extended_macos && '["macos-15","macos-15-intel","macos-26","macos-26-intel","xcode-27"]' || '["macos-15","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     env:

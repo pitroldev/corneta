@@ -25,7 +25,7 @@ On hosted runners the replay check opens both an indexed recording and a remuxed
 
 Hosted CI also runs `python3 scripts/check-macos-obs.py` after the native checks. It installs a pinned OBS Studio build using a verified disk image and creates a disposable OBS configuration with relocated profiles. Corneta detects and opens OBS, configures its authenticated WebSocket connection and receives synthetic moving video and audio through the packaged MediaMTX on loopback. The check requires a fresh hosted runner with no OBS configuration. On Intel macOS 26, it first checks whether AppKit can render an icon. If that call hangs, it restarts the disposable user's IconServices agent with Metal error logging and verifies that it can draw the icon before opening OBS normally. The hosted virtual GPU has a [documented IconServices failure](https://github.com/actions/runner-images/issues/14751).
 
-When running the CI workflow manually, select `include_macos_26` to exercise both chips on macOS 26 alongside the standard macOS 15 jobs.
+When running the CI workflow manually, select `extended_macos` to add macOS 26 on both chips and macOS 27 on Apple Silicon to the standard macOS 15 jobs. GitHub calls the macOS 27 runner `xcode-27`. The deployment target is macOS 14. Sonoma requires a separate host to verify installation and runtime behavior.
 
 ## Direct distribution
 
