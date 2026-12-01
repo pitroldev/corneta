@@ -108,6 +108,16 @@ pub fn test_args(out: &Path) -> Vec<String> {
     ]
 }
 
+pub const TEST_VIDEO: &str = "corneta-teste.mp4";
+
+pub fn is_test_video(name: &str) -> bool {
+    name == TEST_VIDEO
+        || name
+            .strip_prefix("corneta-teste-")
+            .and_then(|stem| stem.strip_suffix(".mp4"))
+            .is_some_and(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
+}
+
 /// Share pruning's filename parser so retries cannot overwrite an existing segment.
 pub fn next_segment(file_names: &[String], id: &str) -> u32 {
     file_names
@@ -169,13 +179,15 @@ impl DirCheck {
         }
     }
 
-    pub fn healthy(path: &str, free: Option<u64>) -> Self {
+    pub fn healthy(path: &str, free: Option<u64>, detachable_volume: bool) -> Self {
         DirCheck {
             ok: true,
             error: None,
             free_bytes: free,
             low_space: blocks_start(free),
-            removable_or_network: path.starts_with("\\\\") || path.starts_with("//"),
+            removable_or_network: detachable_volume
+                || path.starts_with("\\\\")
+                || path.starts_with("//"),
             long_path: path.chars().count() > 200,
         }
     }

@@ -33,7 +33,7 @@ export const en: Dict = {
   "chrome.llms.notis.3":
     "- It doesn't need a Corneta account — there's no sign-up and no login on the site.",
   "chrome.llms.notis.4":
-    "- There's no macOS or Linux version so far, and no public date for one.",
+    "- For macOS 14 or later, check Releases for an Apple Silicon or Intel DMG. Linux has no desktop package.",
   "chrome.llms.platforms.body":
     "Available in the app: Twitch, YouTube, Kick, Facebook and custom RTMP or\nRTMPS destinations. TikTok, Instagram and X are experimental: access depends\non approval from the platform itself.",
   "chrome.manifest.description":
@@ -94,7 +94,7 @@ export const en: Dict = {
   "content.faq.free.question":
     "Is it really free? Will it turn into a subscription later?",
   "content.faq.macos_linux.answer":
-    "Today the download is Windows only. It's built so other systems can come later, but there's no date to announce. If you're on macOS or Linux, the answer is: not yet.",
+    "For macOS 14 or later, choose Apple Silicon or Intel under Mac releases. Open the matching DMG and drag Corneta to Applications. If the release page has no DMG for your chip, that version is available only for Windows. Linux has no desktop package.",
   "content.faq.macos_linux.question": "Does it work on macOS or Linux?",
   "content.faq.multistream_ban.answer":
     "Each platform decides that, not Corneta, and the rules depend on your account type and any contract you signed. Corneta just sends your signal where you tell it to: before your first simulcast, check the terms of whoever you've signed with.",
@@ -162,6 +162,7 @@ export const en: Dict = {
     "Corneta for Windows 10/11 · no sign-up · no subscription",
   "hero.download.compact": "Download",
   "hero.download.full": "Download free for Windows",
+  "hero.download.mac": "Mac releases (macOS 14+)",
   "hero.download.store": "Get it from Microsoft Store",
   "hero.header.brand.aria": "Corneta — home",
   "hero.header.download": "Download free",

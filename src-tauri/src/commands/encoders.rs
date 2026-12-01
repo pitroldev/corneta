@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use super::quiet_command;
 use crate::http_client as ureq;
 use crate::i18n::Msg;

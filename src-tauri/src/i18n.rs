@@ -9,7 +9,7 @@ pub enum Locale {
     En,
 }
 
-/// Match the frontend DEFAULT_LOCALE: English unless Windows names Portuguese.
+/// Match the frontend DEFAULT_LOCALE: English unless the system prefers Portuguese.
 pub const DEFAULT_LOCALE: Locale = Locale::En;
 
 impl Locale {
@@ -92,6 +92,7 @@ pub fn apply_setting(setting: &str) -> Locale {
 }
 
 /// Match OS language preferences by base language, like the frontend's matchLocale.
+#[cfg(any(windows, test))]
 fn match_tag(tag: &str) -> Option<Locale> {
     let base = tag
         .split(['-', '_'])
@@ -144,8 +145,20 @@ pub fn system_locale() -> Locale {
     DEFAULT_LOCALE
 }
 
-/// Non-Windows test builds use the shared default.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn system_locale() -> Locale {
+    unsafe extern "C" {
+        fn corneta_preferred_language() -> std::ffi::c_int;
+    }
+    // SAFETY: the bridge reads system preferences and returns a scalar.
+    if unsafe { corneta_preferred_language() } == 1 {
+        Locale::PtBr
+    } else {
+        DEFAULT_LOCALE
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn system_locale() -> Locale {
     DEFAULT_LOCALE
 }
@@ -153,13 +166,14 @@ pub fn system_locale() -> Locale {
 /// Exhaustive variants and format arguments validate both locales at compile time.
 macro_rules! messages {
     ($(
+        $(#[cfg($platform:meta)])?
         $variant:ident $({ $($field:ident : $ty:ty),* $(,)? })? = $key:literal =>
             pt: $pt:literal,
             en: $en:literal;
     )*) => {
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
         pub enum Msg<'a> {
-            $( $variant $({ $($field: $ty),* })? ),*
+            $( $(#[cfg($platform)])? $variant $({ $($field: $ty),* })? ),*
         }
 
         #[deny(clippy::wildcard_enum_match_arm)]
@@ -167,6 +181,7 @@ macro_rules! messages {
             pub fn text(&self, l: Locale) -> String {
                 match self {
                     $(
+                        $(#[cfg($platform)])?
                         Msg::$variant $({ $($field),* })? => match l {
                             Locale::PtBr => format!($pt $($(, $field = $field)*)?),
                             Locale::En => format!($en $($(, $field = $field)*)?),
@@ -183,7 +198,7 @@ macro_rules! messages {
             #[cfg(test)]
             pub fn key(&self) -> &'static str {
                 match self {
-                    $( Msg::$variant { .. } => $key ),*
+                    $( $(#[cfg($platform)])? Msg::$variant { .. } => $key ),*
                 }
             }
         }
@@ -191,7 +206,7 @@ macro_rules! messages {
         #[cfg(test)]
         fn all_samples() -> Vec<Msg<'static>> {
             vec![
-                $( Msg::$variant $({ $($field: Sample::sample()),* })? ),*
+                $( $(#[cfg($platform)])? Msg::$variant $({ $($field: Sample::sample()),* })? ),*
             ]
         }
     };
@@ -210,6 +225,9 @@ messages! {
     ConfigImportInvalidJson { e: &'a str } = "rust.config.import.invalidJson" =>
         pt: "config inválida: {e}",
         en: "Couldn't read that settings file: {e}";
+    ConfigImportBackupFailed = "rust.config.import.backupFailed" =>
+        pt: "Não foi possível salvar uma cópia dos ajustes atuais. Verifique o espaço livre e as permissões da pasta de configuração.",
+        en: "Couldn't back up your current settings. Check the available disk space and permissions for the settings folder.";
     ConfigLimitExceeded { label: &'a str, max: usize } = "rust.config.limitExceeded" =>
         pt: "{label} excede o limite de {max} bytes",
         en: "{label} is over the {max}-byte limit";
@@ -284,8 +302,8 @@ messages! {
         pt: "segredo excede o limite de 8 KiB",
         en: "that secret is over the 8 KiB limit";
     VaultDeleteAccessDenied = "rust.vault.deleteAccessDenied" =>
-        pt: "o Windows não permitiu apagar a credencial; desbloqueie o cofre e tente novamente",
-        en: "Windows did not allow deleting the credential; unlock the vault and try again";
+        pt: "o sistema não permitiu apagar a credencial; desbloqueie o cofre e tente novamente",
+        en: "The system did not allow deleting the credential; unlock the vault and try again";
     VaultDeleteFailed = "rust.vault.deleteFailed" =>
         pt: "não consegui confirmar a exclusão da credencial; tente novamente",
         en: "I couldn't confirm that the credential was deleted; try again";
@@ -524,12 +542,15 @@ messages! {
     UpdateFailed = "rust.update.failed" =>
         pt: "Não consegui concluir a atualização. Confira sua conexão e tente de novo.",
         en: "Couldn't complete the update. Check your connection and try again.";
+    #[cfg(any(windows, test))]
     StoreUpdateFailed = "rust.update.storeFailed" =>
         pt: "Não consegui consultar ou atualizar pela Microsoft Store. Confira sua conexão e sua conta na Store e tente novamente.",
         en: "Couldn't check or update through Microsoft Store. Check your connection and Store account, then retry.";
+    #[cfg(any(windows, test))]
     StoreUpdateBattery = "rust.update.storeBattery" =>
         pt: "Conecte o computador à energia e tente atualizar novamente.",
         en: "Connect your computer to power, then try updating again.";
+    #[cfg(any(windows, test))]
     StoreUpdateNetwork = "rust.update.storeNetwork" =>
         pt: "A Microsoft Store precisa de uma conexão Wi-Fi adequada para baixar a atualização. Confira a rede e tente novamente.",
         en: "Microsoft Store needs a suitable Wi-Fi connection to download the update. Check your network and retry.";
@@ -543,8 +564,8 @@ messages! {
         pt: "Não consegui subir o servidor de ingestão — reinicie a Corneta e tente de novo.",
         en: "Couldn't start the ingest server — restart Corneta and try again.";
     EngineIngestPortInUse { port: u16 } = "rust.engine.ingestPortInUse" =>
-        pt: "O servidor de ingestão caiu: a porta {port} está ocupada por outro programa ou reservada pelo Windows. Feche o que estiver usando essa porta e tenta de novo.",
-        en: "The ingest server crashed: port {port} is taken by another program or reserved by Windows. Close whatever's using it and try again.";
+        pt: "O servidor de ingestão caiu: a porta {port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.",
+        en: "The ingest server crashed: port {port} is taken by another program or reserved by the system. Close whatever's using it and try again.";
     EngineNoFreePort = "rust.engine.noFreePort" =>
         pt: "Não achei uma porta livre neste PC. Feche o programa que está usando a porta e tenta de novo.",
         en: "I couldn't find a free port on this PC. Close the program that's using the port and try again.";

@@ -498,6 +498,7 @@ fn generation(
     };
     // Separate audio/video writers avoid deadlock while FFmpeg probes inputs sequentially.
     let mut ein = enc.stdin.take().unwrap();
+    let enc = crate::job::WatchedChild::new(enc);
     let (vtx, vrx): (SyncSender<Bytes>, Receiver<Bytes>) = std::sync::mpsc::sync_channel(8);
     std::thread::spawn(move || {
         for f in vrx {
@@ -509,20 +510,14 @@ fn generation(
     // A blocked pipe write cannot observe cancellation; the watchdog kills a stalled encoder.
     let gen_done = Arc::new(AtomicBool::new(false));
     {
-        let (run_w, done_w, enc_killer) = (
-            running.clone(),
-            gen_done.clone(),
-            crate::job::Killer::new(&enc),
-        );
+        let (run_w, done_w, enc_killer) = (running.clone(), gen_done.clone(), enc.clone());
         std::thread::spawn(move || {
             while run_w.load(Ordering::Relaxed) && !done_w.load(Ordering::Relaxed) {
                 std::thread::sleep(Duration::from_millis(200));
             }
             std::thread::sleep(Duration::from_millis(1200)); // Allow normal teardown to finish first.
             if !done_w.load(Ordering::Relaxed) {
-                if let Some(killer) = &enc_killer {
-                    killer.kill();
-                }
+                enc_killer.stop();
             }
         });
     }
@@ -780,7 +775,7 @@ fn generation(
     };
 
     gen_done.store(true, Ordering::Relaxed); // Disarm the watchdog before this PID can be recycled.
-    kill(&mut enc);
+    enc.stop();
     if let Some(mut s) = vsrc.take() {
         kill(&mut s.child);
     }

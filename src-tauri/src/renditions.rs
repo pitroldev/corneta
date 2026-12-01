@@ -377,14 +377,11 @@ mod tests {
     }
 
     #[test]
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     fn bundled_ffmpeg_encodes_once_and_egresses_preserve_audio_and_video() {
         use crate::config::{Target, TargetEncoding, VideoPreset};
-        use std::os::windows::process::CommandExt;
-        use std::path::Path;
         use std::process::Command;
-        let ffmpeg = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("binaries/ffmpeg-x86_64-pc-windows-msvc.exe");
+        let ffmpeg = crate::tests::bundled_ffmpeg();
         let dir = std::env::temp_dir().join(format!(
             "corneta-rendition-{}-{}",
             std::process::id(),
@@ -395,11 +392,10 @@ mod tests {
         ));
         std::fs::create_dir(&dir).unwrap();
         let run = |args: &[String]| {
-            let result = Command::new(&ffmpeg)
-                .args(args)
-                .creation_flags(0x0800_0000)
-                .output()
-                .unwrap();
+            let mut command = Command::new(&ffmpeg);
+            #[cfg(windows)]
+            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+            let result = command.args(args).output().unwrap();
             assert!(
                 result.status.success(),
                 "FFmpeg integration failed: {}",

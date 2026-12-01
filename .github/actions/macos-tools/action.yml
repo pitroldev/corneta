@@ -1,0 +1,51 @@
+name: Native macOS toolchain
+description: Prepare pinned application dependencies and native media tools
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      with:
+        node-version: 24.18.1
+        package-manager-cache: false
+    - id: toolchain
+      shell: bash
+      run: |
+        corepack enable pnpm
+        pnpm --version
+        os_version=$(sw_vers -productVersion)
+        cache_key=
+        if [[ ${os_version%%.*} != 15 ]]; then cache_key="macos-${os_version%%.*}"; fi
+        echo "image=${cache_key:+$cache_key-}${ImageVersion:-$(sw_vers -buildVersion)}" >> "$GITHUB_OUTPUT"
+        echo "rust_key=$cache_key" >> "$GITHUB_OUTPUT"
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      with:
+        workspaces: src-tauri -> ${{ env.CORNETA_CONTRIBUTOR == '1' && '../.artifacts/contributor/target' || 'target' }}
+        key: ${{ steps.toolchain.outputs.rust_key }}
+        cache-on-failure: ${{ env.CORNETA_CONTRIBUTOR == '1' }}
+    # Rebuild signed release inputs from their verified sources on every release.
+    - id: media
+      if: env.CORNETA_CONTRIBUTOR == '1'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .artifacts/media-tools
+          src-tauri/binaries/*-apple-darwin
+          src-tauri/binaries/third-party
+        key: contributor-media-${{ runner.arch }}-${{ steps.toolchain.outputs.image }}-${{ hashFiles('scripts/build-macos-media.sh', 'src-tauri/macos/sidecar.c', 'THIRD_PARTY_NOTICES.md') }}
+    - if: steps.media.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        brew install cmake meson ninja nasm pkgconf
+        bash scripts/build-macos-media.sh
+    - if: env.CORNETA_CONTRIBUTOR == '1' && steps.media.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          .artifacts/media-tools
+          src-tauri/binaries/*-apple-darwin
+          src-tauri/binaries/third-party
+        key: ${{ steps.media.outputs.cache-primary-key }}
+    - shell: bash
+      run: |
+        echo "$GITHUB_WORKSPACE/.artifacts/media-tools" >> "$GITHUB_PATH"
+        pnpm install --frozen-lockfile

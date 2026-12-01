@@ -12,6 +12,9 @@ use crate::i18n::Msg;
 
 type Socket = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>;
 
+#[cfg(all(test, target_os = "macos", corneta_contributor))]
+mod macos_integration;
+
 fn sha256_b64(input: &str) -> String {
     let mut h = Sha256::new();
     h.update(input.as_bytes());
@@ -263,12 +266,43 @@ pub(crate) fn set_stream(
     start: bool,
 ) -> Result<(), ConnErr> {
     let mut socket = connect_identify(host, port, password)?;
+    change_stream(&mut socket, start).map(|_| ())
+}
+
+pub(crate) fn set_rehearsal_stream(
+    host: &str,
+    port: u16,
+    password: &str,
+    ingest_url: &str,
+    start: bool,
+) -> Result<bool, ConnErr> {
+    let Some((expected_server, expected_key)) = ingest_url.rsplit_once('/') else {
+        return Ok(false);
+    };
+    let mut socket = connect_identify(host, port, password)?;
+    let service = request(&mut socket, "GetStreamServiceSettings", "corneta-rehearsal")?;
+    let server = service
+        .pointer("/streamServiceSettings/server")
+        .and_then(Value::as_str);
+    let key = service
+        .pointer("/streamServiceSettings/key")
+        .and_then(Value::as_str);
+    if service["streamServiceType"] != "rtmp_custom"
+        || server.map(|url| url.trim_end_matches('/')) != Some(expected_server)
+        || key != Some(expected_key)
+    {
+        return Ok(false);
+    }
+    change_stream(&mut socket, start)
+}
+
+fn change_stream(socket: &mut Socket, start: bool) -> Result<bool, ConnErr> {
     let req_type = if start { "StartStream" } else { "StopStream" };
     send_json(
-        &mut socket,
+        socket,
         &json!({ "op": 6, "d": { "requestType": req_type, "requestId": "corneta-stream" } }),
     )?;
-    let response = read_json(&mut socket)?;
+    let response = read_json(socket)?;
     let status = response.pointer("/d/requestStatus");
     let ok = status
         .and_then(|s| s.get("result"))
@@ -282,7 +316,7 @@ pub(crate) fn set_stream(
     // OutputRunning (500) and OutputNotRunning (501) acknowledge an already satisfied request.
     let already = if start { 500 } else { 501 };
     if ok || code == already {
-        Ok(())
+        Ok(ok)
     } else {
         Err(ConnErr {
             failure: ConnFailure::RequestRefused,

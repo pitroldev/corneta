@@ -20,6 +20,14 @@ const archives = {
     name: "gitleaks_8.30.1_windows_x64.zip",
     sha256: "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e",
   },
+  "darwin-arm64": {
+    name: "gitleaks_8.30.1_darwin_arm64.tar.gz",
+    sha256: "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5",
+  },
+  "darwin-x64": {
+    name: "gitleaks_8.30.1_darwin_x64.tar.gz",
+    sha256: "dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709",
+  },
   "linux-x64": {
     name: "gitleaks_8.30.1_linux_x64.tar.gz",
     sha256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
@@ -77,7 +85,9 @@ export function sanitizeFinding(finding) {
 export async function prepareScanner(auditDirectory) {
   const archive = archives[`${process.platform}-${process.arch}`];
   if (!archive) {
-    throw new Error("Automatic scanner setup supports Windows/Linux x64 only.");
+    throw new Error(
+      "Automatic scanner setup requires macOS arm64/x64 or Windows/Linux x64.",
+    );
   }
   const archivePath = join(auditDirectory, archive.name);
   if (!existsSync(archivePath)) {

@@ -1,0 +1,223 @@
+use super::*;
+use crate::{commands, config::AppConfig, engine, obs_env, platforms::VideoCodec};
+use std::fs;
+use std::net::TcpStream;
+use std::path::PathBuf;
+use std::process::{Child, Command};
+use std::time::Instant;
+
+struct IngestServer(Child);
+
+impl Drop for IngestServer {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn wait_for(name: &str, mut ready: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(45);
+    while !ready() {
+        assert!(Instant::now() < deadline, "Timed out waiting for {name}");
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+#[test]
+#[ignore = "requires the hosted OBS Studio fixture"]
+fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
+    assert_eq!(std::env::var("RUNNER_ENVIRONMENT")?, "github-hosted");
+    let work = PathBuf::from(std::env::var_os("CORNETA_OBS_FIXTURE").expect("missing OBS fixture"))
+        .canonicalize()?;
+    assert_eq!(
+        work.parent(),
+        Some(
+            PathBuf::from(std::env::var("RUNNER_TEMP")?)
+                .canonicalize()?
+                .as_path()
+        )
+    );
+    let bundled_tools = PathBuf::from(std::env::var("CARGO_TARGET_DIR")?)
+        .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS");
+    let env = obs_env::environment();
+    assert!(env.installed && !env.running);
+    assert_eq!(env.websocket_enabled, Some(true));
+    assert_eq!(env.auth_required, Some(true));
+    assert_eq!(obs_env::profile_video_codec(), Some(VideoCodec::H264));
+    let port = obs_env::port();
+    assert_eq!(port, 17455);
+    let password = obs_env::password("");
+    assert!(!password.is_empty());
+    obs_env::open()?;
+    const HOST: &str = "127.0.0.1";
+    wait_for("OBS WebSocket", || {
+        connect_identify(HOST, port, &password).is_ok()
+    });
+    assert!(obs_env::environment().running);
+    let mut socket = connect_identify(HOST, port, &password).map_err(String::from)?;
+    // OBS can accept WebSocket connections before the startup scene has loaded.
+    wait_for("OBS to load the fixture scene", || {
+        request(&mut socket, "GetCurrentProgramScene", "scene")
+            .is_ok_and(|scene| scene["currentProgramSceneName"] == "Corneta fixture")
+    });
+    let input = "Synthetic video and tone";
+    wait_for("OBS to activate the media source", || {
+        request_with(
+            &mut socket,
+            "GetSourceActive",
+            "active",
+            json!({"sourceName":input}),
+        )
+        .is_ok_and(|v| v.pointer("/d/responseData/videoActive") == Some(&Value::Bool(true)))
+    });
+    wait_for("the OBS media playback clock", || {
+        request_with(
+            &mut socket,
+            "GetMediaInputStatus",
+            "clock",
+            json!({"inputName":input}),
+        )
+        .is_ok_and(|v| {
+            v.pointer("/d/responseData/mediaCursor")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                > 150
+        })
+    });
+    let mut cfg = AppConfig::default();
+    cfg.ingest.port = 19380;
+    cfg.ingest.key = "corneta-fixture".into();
+    let url = engine::ingest_url(&cfg);
+    assert_eq!(url, "rtmp://127.0.0.1:19380/live/corneta-fixture");
+    let (server, key) = url.rsplit_once('/').unwrap();
+    let yml = work.join("mediamtx.yml");
+    fs::write(&yml, engine::mediamtx_config(&cfg))?;
+    let mut ingest = IngestServer(
+        Command::new(bundled_tools.join("mediamtx"))
+            .arg(yml)
+            .current_dir(&work)
+            .spawn()?,
+    );
+    wait_for("packaged MediaMTX", || {
+        assert!(ingest.0.try_wait().unwrap().is_none(), "MediaMTX exited");
+        TcpStream::connect((HOST, engine::MEDIAMTX_API_PORT)).is_ok()
+    });
+    assert_eq!(
+        check(HOST, port, "incorrect-fixture-password", server).error_code,
+        Some(ConnFailure::AuthenticationFailed)
+    );
+    autoconfigure(HOST, port, &password, server, key).map_err(String::from)?;
+    let status = check(HOST, port, &password, server);
+    assert!(status.reachable && status.pointing_at_corneta);
+    assert_eq!((status.width, status.height), (320, 180));
+    let service = request(&mut socket, "GetStreamServiceSettings", "service")?;
+    assert_eq!(service["streamServiceSettings"]["key"], key);
+    for other in [
+        format!("rtmp://127.0.0.1:19401/live/{key}"),
+        format!("{server}/another-fixture"),
+    ] {
+        assert!(!set_rehearsal_stream(HOST, port, &password, &other, true).map_err(String::from)?);
+        assert_eq!(
+            request(&mut socket, "GetStreamStatus", "idle")?["outputActive"],
+            false
+        );
+    }
+    let path = engine::ingest_path_name(&cfg);
+    let program = engine::program_path_name(&cfg);
+    let signal = || commands::mediamtx_paths_with_codec(&path, &program, false);
+    set_stream(HOST, port, &password, true).map_err(String::from)?;
+    let mut next_status = Instant::now();
+    wait_for("Corneta to recognize OBS video", || {
+        let (ready, bytes, _, codec) = signal();
+        if Instant::now() >= next_status {
+            let status = request(&mut socket, "GetStreamStatus", "status");
+            eprintln!(
+                "OBS output: {status:?}, ingest ready: {ready}, bytes: {bytes}, codec: {codec:?}"
+            );
+            next_status = Instant::now() + Duration::from_secs(8);
+        }
+        ready && bytes > 0 && codec == Some(VideoCodec::H264)
+    });
+    assert!(
+        !set_rehearsal_stream(HOST, port, &password, &url, true).map_err(String::from)?,
+        "A rehearsal must not claim an already running stream"
+    );
+    assert!(!set_rehearsal_stream(
+        HOST,
+        port,
+        &password,
+        &format!("{server}/another-fixture"),
+        false
+    )
+    .map_err(String::from)?);
+    assert_eq!(
+        request(&mut socket, "GetStreamStatus", "still-active")?["outputActive"],
+        true
+    );
+    let decoded = Command::new(bundled_tools.join("ffmpeg"))
+        .current_dir(&work)
+        .args([
+            "-nostdin",
+            "-v",
+            "error",
+            "-xerror",
+            "-rw_timeout",
+            "5000000",
+            "-i",
+            &url,
+            "-map",
+            "0:v:0",
+            "-vf",
+            "setpts=PTS-STARTPTS,scale=64:36,format=gray",
+            "-fps_mode",
+            "passthrough",
+            "-frames:v",
+            "60",
+            "-f",
+            "rawvideo",
+            "picture.gray",
+            "-t",
+            "2",
+            "-map",
+            "0:a:0",
+            "-af",
+            "asetpts=PTS-STARTPTS",
+            "-ac",
+            "1",
+            "-ar",
+            "8000",
+            "-f",
+            "s16le",
+            "audio.pcm",
+        ])
+        .status()?;
+    assert!(decoded.success(), "Failed to decode the local OBS stream");
+    let picture = fs::read(work.join("picture.gray"))?;
+    let audio = fs::read(work.join("audio.pcm"))?;
+    let peak = audio
+        .chunks_exact(2)
+        .map(|s| i16::from_le_bytes([s[0], s[1]]).unsigned_abs())
+        .max()
+        .unwrap_or(0);
+    let frame_size = 64 * 36;
+    println!(
+        "Decoded {} frames, luma range {:?}..{:?}, {} PCM samples, peak {peak}",
+        picture.len() / frame_size,
+        picture.iter().min(),
+        picture.iter().max(),
+        audio.len() / 2
+    );
+    assert_eq!(picture.len(), frame_size * 60, "Expected 60 full frames");
+    assert!(audio.len() >= 16000, "Expected at least one second of PCM");
+    assert!(
+        picture
+            .chunks_exact(frame_size)
+            .skip(1)
+            .any(|frame| frame != &picture[..frame_size]),
+        "Expected moving video"
+    );
+    assert!(peak > 100, "Expected an audible tone");
+    set_stream(HOST, port, &password, false).map_err(String::from)?;
+    wait_for("OBS to disconnect from Corneta", || !signal().0);
+    Ok(())
+}

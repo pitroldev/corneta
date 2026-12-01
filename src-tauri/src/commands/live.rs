@@ -1251,7 +1251,7 @@ async fn start_engine_inner(
     tauri::async_runtime::spawn_blocking(move || {
         let mut sampler = crate::resources::ResourceSampler::new();
         // Disable the NVIDIA utility fallback for this session after a failed sample.
-        let mut fallback_gpu_ok = true;
+        let mut fallback_gpu_ok = !cfg!(target_os = "macos");
         let mut fallback_gpu = None;
         let mut fallback_sampled_at: Option<std::time::Instant> = None;
         while run_u.load(Ordering::Relaxed) {

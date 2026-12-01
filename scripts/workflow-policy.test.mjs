@@ -11,7 +11,7 @@ const workflow = (name) =>
 
 describe("workflow safety contracts", () => {
   it("passes the release override as a file without rebuilding the audited frontend", () => {
-    const steps = parse(workflow("release")).jobs.release.steps;
+    const steps = parse(workflow("release")).jobs.windows.steps;
     const build = steps.find(
       (step) => step.name === "Build Tauri and sign updater",
     );
@@ -34,7 +34,7 @@ describe("workflow safety contracts", () => {
   });
 
   it("scans both frontend build paths before native packaging", () => {
-    const steps = parse(workflow("release")).jobs.release.steps;
+    const steps = parse(workflow("release")).jobs.windows.steps;
     const frontendScan = steps.findIndex(
       (step) => step.run === "pnpm bundle:check",
     );
@@ -94,7 +94,7 @@ describe("workflow safety contracts", () => {
     expect(JSON.stringify(publish)).not.toContain("POSTHOG");
   });
 
-  it("attests the five approved files and the source SBOM before publishing", () => {
+  it("attests all approved files and the source SBOM before publishing", () => {
     const steps = parse(workflow("release")).jobs.publish.steps;
     const index = (prefix) =>
       steps.findIndex((step) => step.uses?.startsWith(prefix));
@@ -113,11 +113,14 @@ describe("workflow safety contracts", () => {
     expect(sbomAttestation).toBeGreaterThan(download);
     expect(promotion).toBeGreaterThan(provenance);
     expect(promotion).toBeGreaterThan(sbomAttestation);
-    const subjects = steps[provenance].with["subject-path"].trim().split("\n");
-    const promoted = Object.entries(steps[promotion].env)
-      .filter(([key]) => key.endsWith("_PATH"))
-      .map(([, value]) => value);
-    expect(subjects.sort()).toEqual(promoted.sort());
+    expect(steps[provenance].with["subject-path"]).toBe(
+      ".artifacts/release-publication/*",
+    );
+    const macInstallerSbom = steps.find(
+      (step) =>
+        step.with?.["subject-path"] === ".artifacts/release-publication/*.dmg",
+    );
+    expect(macInstallerSbom.if).toBe("needs.release.outputs.macos == '1'");
     expect(steps[sbomAttestation].with["subject-path"]).toBe(
       steps[promotion].env.INSTALLER_PATH,
     );
@@ -142,7 +145,7 @@ describe("workflow safety contracts", () => {
   });
 
   it("hands off only scanned assets and waits for the exact production deployment", () => {
-    const job = parse(workflow("release")).jobs.release;
+    const { windows: job, release } = parse(workflow("release")).jobs;
     const steps = job.steps;
     const scan = steps.findIndex((step) => step.run === "pnpm artifacts:check");
     const upload = steps.findIndex((step) =>
@@ -167,32 +170,52 @@ describe("workflow safety contracts", () => {
       "${{ steps.telemetry.outputs.configuration }}",
     );
     const handoff = steps.findIndex((step) => step.id === "handoff");
-    const draft = steps.findIndex((step) =>
+    expect(handoff).toBeGreaterThan(scan);
+    expect(upload).toBeGreaterThan(handoff);
+    expect(release.needs).toEqual(["windows", "macos-arm64", "macos-intel"]);
+    const assembly = release.steps.findIndex((step) => step.id === "handoff");
+    const draft = release.steps.findIndex((step) =>
       step.run?.includes("gh release upload"),
     );
-    expect(handoff).toBeGreaterThan(scan);
-    expect(draft).toBeGreaterThan(handoff);
-    expect(upload).toBeGreaterThan(draft);
-    for (const [key, value] of Object.entries(steps[draft].env)) {
-      if (key.endsWith("_PATH"))
-        expect(value).toContain("${{ runner.temp }}/corneta-release-handoff/");
-    }
+    const finalUpload = release.steps.findIndex(
+      (step) => step.id === "distribution",
+    );
+    expect(assembly).toBeGreaterThan(0);
+    expect(draft).toBeGreaterThan(assembly);
+    expect(finalUpload).toBeGreaterThan(draft);
+    expect(release.steps[draft].env.APPROVED_ASSETS).toBe(
+      "${{ steps.handoff.outputs.assets }}",
+    );
+    const downloads = release.steps
+      .slice(0, assembly)
+      .filter((step) => step.uses?.startsWith("actions/download-artifact@"));
+    expect(downloads.map((step) => step.with["artifact-ids"])).toEqual(
+      release.needs.map(
+        (job) => "${{ needs." + job + ".outputs.artifact_id }}",
+      ),
+    );
+    for (const download of downloads)
+      expect(download.with["digest-mismatch"]).toBe("error");
     expect(steps.find((step) => step.id === "handoff").run).toContain(
       "Get-FileHash",
     );
   });
 
-  it.each(["ci", "release", "codeql", "scorecard", "distribution"])(
-    "pins every external action implementation in %s",
-    (name) => {
-      const actions = workflowSteps(workflow(name)).filter((step) => step.uses);
-      expect(actions.length).toBeGreaterThan(0);
-      for (const { uses: action } of actions) {
-        if (action.startsWith("./")) continue;
-        expect(action).toMatch(/^[\w-]+\/[\w./-]+@[a-f\d]{40}$/);
-      }
-    },
-  );
+  it.each([
+    "ci",
+    "release",
+    "macos-distribution",
+    "codeql",
+    "scorecard",
+    "distribution",
+  ])("pins every external action implementation in %s", (name) => {
+    const actions = workflowSteps(workflow(name)).filter((step) => step.uses);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const { uses: action } of actions) {
+      if (action.startsWith("./")) continue;
+      expect(action).toMatch(/^[\w-]+\/[\w./-]+@[a-f\d]{40}$/);
+    }
+  });
   it("keeps Rust dependency resolution locked and its toolchain explicitly versioned", () => {
     const sources = [workflow("ci"), workflow("release")];
     expect(
@@ -216,12 +239,44 @@ describe("workflow safety contracts", () => {
     const ci = workflow("ci");
     expect(ci).toContain("group: ci-");
     expect(ci).toContain(
-      "cancel-in-progress: ${{ !inputs.checkout_ref && !startsWith(github.ref, 'refs/tags/') }}",
+      "cancel-in-progress: ${{ !inputs.release_sha && !startsWith(github.ref, 'refs/tags/') }}",
     );
     expect(workflow("release")).toContain("group: release-");
     expect(workflow("release")).toContain("cancel-in-progress: false");
     expect(ci).not.toContain("pull_request_target:");
     expect(ci).not.toMatch(/\$\{\{\s*secrets\./);
+  });
+  it("pins CI checkouts to the event commit or the verified release commit", () => {
+    const ci = parse(workflow("ci"));
+    expect(Object.keys(ci.on.workflow_dispatch.inputs)).toEqual([
+      "extended_macos",
+    ]);
+    expect(Object.keys(ci.on.workflow_call.inputs)).toEqual(["release_sha"]);
+    for (const job of Object.values(ci.jobs)) {
+      if (!job.steps.some((step) => step.uses?.startsWith("actions/checkout@")))
+        continue;
+      const checkout = job.steps[0];
+      expect(checkout.uses).toMatch(/^actions\/checkout@/);
+      expect(checkout.with.ref).toBe("${{ inputs.release_sha || github.sha }}");
+      expect(checkout.with["persist-credentials"]).toBe(false);
+    }
+    const release = parse(workflow("release"));
+    const preflight = release.jobs["resolve-tag"];
+    expect(preflight.steps[0].with).toEqual({
+      ref: "refs/heads/${{ github.event.repository.default_branch }}",
+      "fetch-depth": 0,
+      "persist-credentials": false,
+    });
+    expect(preflight.steps[1].run).toContain(
+      'git merge-base --is-ancestor "$sha" HEAD',
+    );
+    expect(release.jobs.quality.needs).toBe("resolve-tag");
+    expect(release.jobs.quality.with.release_sha).toBe(
+      "${{ needs.resolve-tag.outputs.sha }}",
+    );
+    expect(release.jobs.windows.steps[0].with.ref).toBe(
+      "${{ needs.quality.outputs.validated_sha }}",
+    );
   });
   it("gives every directly executed CI job an explicit timeout", () => {
     const jobs = workflow("ci")

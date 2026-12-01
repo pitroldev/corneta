@@ -20,6 +20,34 @@ export function shortcutErrorKey(error: unknown): MessageKey {
     : failureKeys.registerFailed;
 }
 
+export function navigationShortcutIndex(
+  event: Pick<
+    KeyboardEvent,
+    | "key"
+    | "code"
+    | "altKey"
+    | "ctrlKey"
+    | "metaKey"
+    | "shiftKey"
+    | "isComposing"
+    | "defaultPrevented"
+  >,
+): number {
+  if (
+    !event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    event.defaultPrevented
+  )
+    return -1;
+  if (/^[1-9]$/.test(event.key)) return Number(event.key) - 1;
+  // Option can produce a symbol even when the physical key is on the number row.
+  if (!event.shiftKey && /^Digit[1-9]$/.test(event.code))
+    return Number(event.code.slice(-1)) - 1;
+  return -1;
+}
+
 export type ShortcutCaptureResult =
   | { kind: "cancel" | "ignore" | "needsModifier" | "unsupported" }
   | { kind: "shortcut"; value: string };
@@ -118,13 +146,27 @@ const MODIFIER_LABELS: Record<string, string> = {
 };
 
 /** Human label for a stored accelerator: "CommandOrControl+Alt+KeyL" → "Ctrl+Alt+L". */
-export function shortcutLabel(value: string): string {
+export function shortcutLabel(
+  value: string,
+  mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform),
+): string {
+  const labels = mac
+    ? {
+        ...MODIFIER_LABELS,
+        CommandOrControl: "⌘",
+        CmdOrCtrl: "⌘",
+        Super: "⌘",
+        Meta: "⌘",
+        Option: "⌥",
+        Alt: "⌥",
+      }
+    : MODIFIER_LABELS;
   return value
     .split("+")
     .filter(Boolean)
     .map(
       (part) =>
-        MODIFIER_LABELS[part] ??
+        labels[part] ??
         part.replace(/^Key([A-Z])$/, "$1").replace(/^Digit(\d)$/, "$1"),
     )
     .join("+");

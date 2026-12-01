@@ -7,10 +7,15 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+    inputs:
+      extended_macos:
+        description: Also validate macOS 26 on both chips and macOS 27 on Apple Silicon
+        type: boolean
+        default: false
   workflow_call:
     inputs:
-      checkout_ref:
-        description: "Exact ref all jobs must validate"
+      release_sha:
+        description: "Commit of a release tag verified against the default branch"
         required: false
         type: string
     outputs:
@@ -24,8 +29,8 @@ permissions:
 # A called workflow sees the caller's github.workflow. Prefix the group so a
 # release never cancels itself; explicit release refs are never superseded here.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ inputs.checkout_ref || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ !inputs.checkout_ref && !startsWith(github.ref, 'refs/tags/') }}
+  group: ci-${{ github.workflow }}-${{ inputs.release_sha || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !inputs.release_sha && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   resolve:
@@ -36,16 +41,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.checkout_ref || github.ref }}
+          ref: ${{ inputs.release_sha || github.sha }}
+          fetch-depth: ${{ inputs.release_sha && '0' || '1' }}
           persist-credentials: false
       - id: revision
         name: Pin the validated commit
         shell: bash
+        env:
+          RELEASE_SHA: ${{ inputs.release_sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           sha="$(git rev-parse HEAD)"
           if [[ ! "$sha" =~ ^[a-f0-9]{40}$ ]]; then
             echo 'Could not pin the full CI commit SHA.' >&2
             exit 1
+          fi
+          if [[ -n "$RELEASE_SHA" ]]; then
+            if [[ "$sha" != "$RELEASE_SHA" ]] || ! git merge-base --is-ancestor "$sha" "refs/remotes/origin/$DEFAULT_BRANCH"; then
+              echo 'Release CI requires a full commit SHA on the default branch.' >&2
+              exit 1
+            fi
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
@@ -56,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
+          ref: ${{ inputs.release_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -79,7 +94,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
+          ref: ${{ inputs.release_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -125,7 +140,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
+          ref: ${{ inputs.release_sha || github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
@@ -187,7 +202,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
+          ref: ${{ inputs.release_sha || github.sha }}
           persist-credentials: false
       # Test the exact release toolchain so rust-version remains an enforced contract.
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; immutable implementation
@@ -228,10 +243,36 @@ jobs:
           & (Join-Path $env:CORNETA_MEDIA_TOOLS 'ffprobe.exe') -version
           cargo test --locked --lib -- --ignored --test-threads=1
           if ($LASTEXITCODE -ne 0) { throw 'Media integration tests failed.' }
-      # cargo-deny reads the same advisory database as cargo-audit, scoped to the Windows graph.
       - uses: taiki-e/install-action@a4d3f3f761dcd95cce1b72cb61cb6d1963438177 # v2.87.30
         with:
           tool: cargo-deny@0.20.2
           fallback: none
       - run: cargo deny --locked --config ../deny.toml check
       - run: git diff --exit-code -- Cargo.lock ../pnpm-lock.yaml
+
+  macos:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.extended_macos && '["macos-15","macos-15-intel","macos-26","macos-26-intel","xcode-27"]' || '["macos-15","macos-15-intel"]') }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/macos-tools
+      - name: Validate native Contributor and synthetic media
+        run: bash scripts/check-macos.sh
+      - name: Verify Keychain persistence and recovery after unlocking
+        timeout-minutes: 8
+        run: bash scripts/check-macos-keychain.sh
+      - name: Detect Streamlabs Desktop and connect OBS Studio to the packaged local ingest
+        if: ${{ !cancelled() && hashFiles('.artifacts/contributor/target/release/bundle/macos/Corneta Contributor.app/Contents/Info.plist') != '' }}
+        run: python3 scripts/check-macos-obs.py

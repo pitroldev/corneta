@@ -15,6 +15,7 @@ import {
   sep,
 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { macosNames, macosPackages } from "./macos-release.mjs";
 import { RELEASE_NOTICE_VERSION } from "./release-readiness.mjs";
 import { readDeploymentErrors } from "./telemetry-release-gate.mjs";
 
@@ -292,8 +293,8 @@ function validateRelease(release, id, tag, artifacts, repository) {
     "The release identity or publication state changed.",
   );
   requireCondition(
-    Array.isArray(release.assets) && release.assets.length === 5,
-    "The release must contain exactly the five approved assets.",
+    Array.isArray(release.assets) && release.assets.length === artifacts.length,
+    "The release must contain exactly the approved assets.",
   );
   const expected = new Map(artifacts.map((item) => [item.name, item]));
   const seenIds = new Set();
@@ -352,7 +353,7 @@ function validateManifest(root, options, artifacts, version) {
       manifest.name === "latest.json" &&
       checksums.name === "SHA256SUMS.txt" &&
       compliance.name === "corneta-third-party.zip" &&
-      new Set(artifacts.map((item) => item.name)).size === 5,
+      new Set(artifacts.map((item) => item.name)).size === artifacts.length,
     "Unexpected local release artifact names.",
   );
   const json = readJson(root, manifest.path);
@@ -361,7 +362,7 @@ function validateManifest(root, options, artifacts, version) {
   requireCondition(
     json?.version === version &&
       json.platforms &&
-      Object.keys(json.platforms).length === 1 &&
+      Object.keys(json.platforms).length === (options.includeMacos ? 3 : 1) &&
       platform &&
       signatureText.length > 0 &&
       !signatureText.includes("\0") &&
@@ -370,18 +371,31 @@ function validateManifest(root, options, artifacts, version) {
         assetUrl(options.repository, options.tag, installer.name),
     "The updater manifest does not match the verified version, platform, signature, or installer URL.",
   );
+  if (options.includeMacos) {
+    for (const pkg of macosPackages(version)) {
+      const target = json.platforms[pkg.target];
+      const signed = artifacts.find((item) => item.name === pkg.signature);
+      const signature = readText(root, signed.path, 16 * 1024).trim();
+      requireCondition(
+        signature &&
+          !signature.includes("\0") &&
+          target?.signature === signature &&
+          target.url === assetUrl(options.repository, options.tag, pkg.update),
+        "macOS updater metadata does not match the approved package.",
+      );
+    }
+  }
   const lines = readText(root, checksums.path, 16 * 1024)
     .trimEnd()
     .split(/\r?\n/);
   const expected = new Map(
-    [installer, signature, manifest, compliance].map((item) => [
-      item.name,
-      item.digest.slice(7),
-    ]),
+    artifacts
+      .filter((item) => item !== checksums)
+      .map((item) => [item.name, item.digest.slice(7)]),
   );
   requireCondition(
-    lines.length === 4,
-    "SHA256SUMS.txt must cover exactly the four other release artifacts.",
+    lines.length === expected.size,
+    "SHA256SUMS.txt must cover exactly the other release artifacts.",
   );
   for (const line of lines) {
     const match = /^([a-f0-9]{64}) {2}(.+)$/.exec(line);
@@ -399,8 +413,8 @@ function validateManifest(root, options, artifacts, version) {
 
 function validateApprovedAssets(expectedAssets, artifacts) {
   requireCondition(
-    Array.isArray(expectedAssets) && expectedAssets.length === 5,
-    "The build must approve exactly five release assets.",
+    Array.isArray(expectedAssets) && expectedAssets.length === artifacts.length,
+    "The build must approve the exact release asset inventory.",
   );
   const expected = new Map();
   for (const item of expectedAssets) {
@@ -501,6 +515,15 @@ export async function promoteRelease(
     artifact(root, options.manifestPath, 64 * 1024),
     artifact(root, options.checksumsPath, 16 * 1024),
     artifact(root, options.compliancePath, 4 * 1024 ** 3),
+    ...(options.includeMacos
+      ? macosNames(version).map((name) =>
+          artifact(
+            root,
+            resolve(root, dirname(options.manifestPath), name),
+            name.endsWith(".sig") ? 16 * 1024 : 4 * 1024 ** 3,
+          ),
+        )
+      : []),
   ]);
   validateApprovedAssets(options.expectedAssets, artifacts);
   validateManifest(root, options, artifacts, version);
@@ -540,6 +563,17 @@ export async function promoteRelease(
     );
     return compareVersion(version, item.tag_name.slice(1)) > 0;
   });
+  if (makeLatest && !options.includeMacos) {
+    const hasPublishedMac = latestCandidates.some((item) =>
+      item.assets?.some((asset) =>
+        /^Corneta_\d+\.\d+\.\d+_(aarch64|x86_64)\.dmg$/.test(asset.name),
+      ),
+    );
+    requireCondition(
+      !hasPublishedMac,
+      "Latest must retain the published macOS updater targets.",
+    );
+  }
   // Serialize promotions in the workflow; GitHub has no compare-and-swap for the Latest pointer.
   await verifyRemoteTag(api, base, options.tag, options.sha);
   const finalRelease = await readRelease();
@@ -577,6 +611,7 @@ export async function runPromotionCommand(
       qualitySha: env.QUALITY_SHA,
       expectedAssets: JSON.parse(env.RELEASE_ASSETS_JSON ?? "null"),
       telemetry: JSON.parse(env.RELEASE_TELEMETRY_JSON ?? "null"),
+      includeMacos: env.INCLUDE_MACOS === "1",
       installerPath: env.INSTALLER_PATH,
       signaturePath: env.SIGNATURE_PATH,
       manifestPath: env.MANIFEST_PATH,

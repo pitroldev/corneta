@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -44,11 +44,11 @@ sources:
   - title: Corneta native key vault
     kind: internal
     repoPath: src-tauri/src/keys.rs
-    reviewedAt: 2026-09-07
+    reviewedAt: 2026-12-01
 images:
   - baseName: corneta-platform-key-setup-en
     alt: "Corneta platform card with the URL and key fields filled in with fictional data."
-    caption: "The URL locates the server; the key authorizes the channel. Corneta keeps the key in the Windows vault."
+    caption: "The URL locates the server; the key authorizes the channel. Corneta stores the key in Windows Credential Manager or the macOS Keychain."
 ---
 
 ## The key authorizes the stream

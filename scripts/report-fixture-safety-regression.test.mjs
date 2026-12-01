@@ -7,6 +7,7 @@ import {
   copyFileSync,
   existsSync,
   readFileSync,
+  realpathSync,
   rmSync,
 } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -23,7 +24,9 @@ import {
 
 const temporaryRoots = [];
 function temporaryRoot() {
-  const root = mkdtempSync(join(tmpdir(), "corneta-fixture-regression-"));
+  const root = mkdtempSync(
+    join(realpathSync(tmpdir()), "corneta-fixture-regression-"),
+  );
   temporaryRoots.push(root);
   return root;
 }
@@ -148,7 +151,11 @@ function isolatedSeeder() {
   ]) {
     copyFileSync(join(originals, name), join(scripts, name));
   }
-  const appData = join(workspace, "test-appdata");
+  const home = join(workspace, "test-home");
+  const appData =
+    process.platform === "darwin"
+      ? join(home, "Library", "Application Support")
+      : join(workspace, "test-appdata");
   const root = join(workspace, ".artifacts", "report-fixtures");
   return {
     workspace,
@@ -161,7 +168,7 @@ function isolatedSeeder() {
         [join(scripts, "seed-report-fixtures.mjs"), ...args],
         {
           cwd: workspace,
-          env: { ...process.env, APPDATA: appData },
+          env: { ...process.env, HOME: home, APPDATA: appData },
           encoding: "utf8",
           timeout: 15_000,
           windowsHide: true,
@@ -244,13 +251,18 @@ describe("seeder integration in an isolated temporary workspace", () => {
     expect(run("--scenario", "flawless-stream").status).toBe(0);
     const manifestPath = join(root, ".report-fixtures.json");
     const before = readFileSync(manifestPath, "utf8");
-    const binaries = join(workspace, "src-tauri", "binaries");
-    mkdirSync(binaries, { recursive: true });
-    // Presence sentinel only: the injected error runs before any spawnSync.
-    writeFileSync(
-      join(binaries, "ffmpeg-x86_64-pc-windows-msvc.exe"),
-      "not executed",
-    );
+    const binary =
+      process.platform === "darwin"
+        ? join(workspace, ".artifacts", "media-tools", "ffmpeg")
+        : join(
+            workspace,
+            "src-tauri",
+            "binaries",
+            "ffmpeg-x86_64-pc-windows-msvc.exe",
+          );
+    mkdirSync(dirname(binary), { recursive: true });
+    // The injected error occurs before any media process can start.
+    writeFileSync(binary, "not executed");
     const seeder = join(scripts, "seed-report-fixtures.mjs");
     writeFileSync(
       seeder,
@@ -297,7 +309,7 @@ describe("seeder integration in an isolated temporary workspace", () => {
     expect(existsSync(join(root, "absent-target"))).toBe(false);
   });
 
-  it("uses only explicitly supplied temporary APPDATA for --contributor", () => {
+  it("uses only the temporary user profile for contributor fixtures", () => {
     const { root, appData, run } = isolatedSeeder();
     const result = run("--contributor", "--scenario", "flawless-stream");
     expect(result.status, result.stderr).toBe(0);

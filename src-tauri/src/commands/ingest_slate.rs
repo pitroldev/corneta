@@ -421,54 +421,85 @@ pub fn clear_brb_slate(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Returns JPEG bytes; name identifies the temporary output file in the config directory.
-async fn grab_frame_named(app: &AppHandle, name: &str) -> Result<Vec<u8>, String> {
-    let cfg = get_config(app.clone());
-    if !mediamtx_ingest_ready(&cfg) {
-        return Err(Msg::FrameNoSignal.now());
-    }
-    let ingest = format!(
-        "{}://{}:{}/{}/{}",
-        cfg.ingest.protocol, cfg.ingest.host, cfg.ingest.port, cfg.ingest.app, cfg.ingest.key
-    );
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let out = dir.join(name);
-    let args: Vec<String> = vec![
-        "-y".into(),
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "error".into(),
-        "-rw_timeout".into(),
-        "5000000".into(),
-        "-rtmp_enhanced_codecs".into(),
-        "hvc1,av01".into(),
-        "-i".into(),
-        ingest,
-        "-frames:v".into(),
-        "1".into(),
-        "-q:v".into(),
-        "3".into(),
-        out.to_string_lossy().to_string(),
-    ];
-    let output = app
+pub(crate) async fn ingest_frame(
+    app: &AppHandle,
+    config: &AppConfig,
+    thumbnail: bool,
+) -> Result<Vec<u8>, String> {
+    let url = engine::ingest_url(config);
+    let mut command = app
         .shell()
         .sidecar("ffmpeg")
         .map_err(|e| e.to_string())?
-        .args(args)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(Msg::FrameGrabFailed.now());
+        .args([
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-rw_timeout",
+            "5000000",
+            "-rtmp_enhanced_codecs",
+            "hvc1,av01",
+            "-i",
+            &url,
+            "-map",
+            "0:v:0",
+            "-frames:v",
+            "1",
+        ]);
+    if thumbnail {
+        command = command.args(["-vf", "scale=480:-2"]);
     }
-    std::fs::read(&out).map_err(|e| e.to_string())
+    let (mut events, child) = command
+        .args([
+            "-q:v",
+            if thumbnail { "5" } else { "3" },
+            "-c:v",
+            "mjpeg",
+            "-f",
+            "image2pipe",
+            "pipe:1",
+        ])
+        .set_raw_out(true)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    crate::job::adopt_pid(child.pid());
+    let timeout = if thumbnail { 8 } else { 15 };
+    let frame = tokio::time::timeout(std::time::Duration::from_secs(timeout), async {
+        let mut bytes = Vec::new();
+        while let Some(event) = events.recv().await {
+            match event {
+                CommandEvent::Stdout(chunk) => {
+                    if thumbnail && bytes.len() + chunk.len() >= 600_000 {
+                        break;
+                    }
+                    bytes.extend_from_slice(&chunk);
+                }
+                CommandEvent::Terminated(exit) => {
+                    return (exit.code == Some(0) && !bytes.is_empty()).then_some(bytes);
+                }
+                CommandEvent::Error(_) => break,
+                _ => {}
+            }
+        }
+        None
+    })
+    .await;
+    if let Ok(Some(bytes)) = frame {
+        return Ok(bytes);
+    }
+    kill_sidecar(child);
+    Err(Msg::FrameGrabFailed.now())
 }
 
 #[tauri::command]
 pub async fn capture_frame(app: AppHandle) -> Result<String, String> {
     use base64::Engine;
-    let bytes = grab_frame_named(&app, "frame.jpg").await?;
+    let cfg = get_config(app.clone());
+    if !mediamtx_ingest_ready(&cfg) {
+        return Err(Msg::FrameNoSignal.now());
+    }
+    let bytes = ingest_frame(&app, &cfg, false).await?;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 

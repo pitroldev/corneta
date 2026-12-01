@@ -774,8 +774,8 @@ export function mockApi(): CornetaApi {
       if (localStorage.getItem(DEMO_START_KEY) === "portInUse") {
         const message =
           resolveLocale(cfg.settings.language) === "pt-BR"
-            ? `O servidor de ingestão caiu: a porta ${cfg.ingest.port} está ocupada por outro programa ou reservada pelo Windows. Feche o que estiver usando essa porta e tenta de novo.`
-            : `The ingest server crashed: port ${cfg.ingest.port} is taken by another program or reserved by Windows. Close whatever's using it and try again.`;
+            ? `O servidor de ingestão caiu: a porta ${cfg.ingest.port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.`
+            : `The ingest server crashed: port ${cfg.ingest.port} is taken by another program or reserved by the system. Close whatever's using it and try again.`;
         snapshot = {
           state: "error",
           startedAt: null,

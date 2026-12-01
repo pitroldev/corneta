@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-15
-reviewedAt: 2026-11-15
-productVersion: 0.15.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -36,7 +36,7 @@ sources:
   - title: Corneta ingest server recovery and platform checks
     kind: internal
     repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-11-15
+    reviewedAt: 2026-12-01
   - title: Corneta target stall and encoder fallback policy
     kind: internal
     repoPath: src-tauri/src/engine_policy.rs
@@ -73,7 +73,7 @@ images:
 | official dashboard shows an incident                                      | platform unavailable                       | keep it paused and wait                                  |
 | all of them start dropping                                                | local upload                               | lower the total and test your network                    |
 | all of them reconnect together and **The ingest server is back** shows up | the ingest server crashed on your PC       | none; Corneta already brought it back                    |
-| Windows says **The GPU encoder failed**                                   | the GPU encoder failed on that destination | none; Corneta switched to x264 until the live ends       |
+| Corneta says **The GPU encoder failed**                                   | the GPU encoder failed on that destination | none; Corneta switched to x264 until the live ends       |
 | the platform confirms the live but warns about something                  | settings outside its recommendation        | **Fix it now** on the destination's row, then adjust OBS |
 | the platform doesn't show the live yet                                    | key from another channel                   | use the key of the connected account's channel           |
 

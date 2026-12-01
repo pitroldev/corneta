@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,6 +16,8 @@ import {
   updateScoop,
   validateDownloads,
 } from "./distribution.mjs";
+
+import { assembleRelease, macosPackages } from "./macos-release.mjs";
 
 const folders = [];
 afterEach(() =>
@@ -67,6 +75,51 @@ describe("distribution input boundaries", () => {
     expect(validateDownloads(releaseIdentity(release), directory)).toBe(
       hash("synthetic installer bytes"),
     );
+  });
+
+  it("assembles both Mac packages and preserves the Windows package manager handoff", async () => {
+    const { directory, release } = fixture();
+    const sources = mkdtempSync(join(tmpdir(), "corneta-distribution-native-"));
+    folders.push(sources);
+    const windows = release.assets.map((asset) => ({
+      name: asset.name,
+      size: asset.size,
+      sha256: asset.digest.slice(7),
+    }));
+    for (const pkg of macosPackages("1.2.3")) {
+      mkdirSync(join(sources, pkg.target));
+      for (const name of [pkg.installer, pkg.update, pkg.signature])
+        writeFileSync(join(sources, pkg.target, name), "fixture " + name);
+    }
+    const approved = await assembleRelease(
+      directory,
+      sources,
+      windows,
+      "1.2.3",
+      "pitroldev/corneta",
+      true,
+    );
+    expect(approved).toHaveLength(11);
+    const manifest = JSON.parse(
+      readFileSync(join(directory, "latest.json"), "utf8"),
+    );
+    for (const pkg of macosPackages("1.2.3"))
+      expect(manifest.platforms[pkg.target]).toEqual({
+        url: url + pkg.update,
+        signature: "fixture " + pkg.signature,
+      });
+    release.assets = approved.map((file) => ({
+      name: file.name,
+      state: "uploaded",
+      size: file.size,
+      digest: "sha256:" + file.sha256,
+      browser_download_url: url + file.name,
+    }));
+    expect(validateDownloads(releaseIdentity(release), directory)).toBe(
+      hash("synthetic installer bytes"),
+    );
+    release.assets.pop();
+    expect(() => releaseIdentity(release)).toThrow(/macOS/);
   });
 
   it.each(["1.2.3-beta", "1.2.3\nmalicious=true", "../main", "01.2.3"])(

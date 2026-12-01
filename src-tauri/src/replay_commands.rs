@@ -27,7 +27,7 @@ fn recording_path(path: &str) -> Result<PathBuf, String> {
         .and_then(|name| name.to_str())
         .is_some_and(|name| {
             session::parse_video_name(name).is_some_and(|(_, segment)| segment > 0)
-                || name == "corneta-teste.mp4"
+                || recorder::domain::is_test_video(name)
         });
     if !path.is_absolute() || !named {
         return Err(ACCESS_DENIED.into());

@@ -30,6 +30,7 @@ const PUBLISHER_QUIET_MS: u64 = 60_000;
 /// Balance transient-stall tolerance against visible freezes before switching to the slate.
 const HOLD_MS: u64 = 600;
 const RESPAWN_MS: u64 = 1500;
+const INPUT_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 const SETUP_DEADLINE_MS: u64 = 8_000;
 /// Bound catch-up bursts after a delayed pump iteration.
 const SLATE_CATCHUP_CAP: u32 = 3;
@@ -206,6 +207,9 @@ pub async fn run(
     };
     // Fallback is safe only before the first program publish.
     if let SetupOutcome::Fallback(opts) = outcome {
+        if !running.load(Ordering::Relaxed) {
+            return;
+        }
         log::warn!("splicer: setup incomplete; falling back to the compositor");
         capture_splicer_error(&app, "splicer_setup_fallback");
         crate::compositor::run(app, running, has_signal, slate_on, *opts).await;
@@ -388,6 +392,7 @@ fn setup_and_pump(
             sample_rate: asc.sample_rate,
             channels: asc.channels,
             video_kbps: opts.spec.video_kbps,
+            running,
         },
     ) {
         Some(m) => m,
@@ -420,20 +425,17 @@ fn setup_and_pump(
         .stdin
         .take()
         .expect("output ffmpeg has no stdin pipe");
+    let mut out_child = crate::job::WatchedChild::new(out_child);
     // A blocked stdin write cannot observe cancellation; the watchdog kills the publisher.
     let mut gen_done = Arc::new(AtomicBool::new(false));
-    spawn_output_watchdog(
-        running.clone(),
-        gen_done.clone(),
-        crate::job::Killer::new(&out_child),
-    );
+    spawn_output_watchdog(running.clone(), gen_done.clone(), out_child.clone());
 
     if write_preamble(&mut out_stdin).is_err()
         || write_tag(&mut out_stdin, 9, 0, &seqhdr_video(&avcc)).is_err()
         || write_tag(&mut out_stdin, 8, 0, &asc.bytes).is_err()
     {
         gen_done.store(true, Ordering::Relaxed);
-        kill(&mut out_child);
+        out_child.stop();
         return fail_setup(
             &mut in_child,
             &rx,
@@ -462,7 +464,7 @@ fn setup_and_pump(
     let mut slate_base_dts: u32 = 0;
     let mut slate_n: u32 = 0;
     let mut last_video_at = Instant::now();
-    let mut input_alive = true;
+    let mut reader_lost = false;
     let mut last_respawn = Instant::now();
     let mut need_copy_epoch = true;
     let mut v_epoch: i64 = 0;
@@ -536,14 +538,14 @@ fn setup_and_pump(
             primed = true;
         }
 
-        let gap = got_disconnect
-            || (state == State::Copy && last_video_at.elapsed() > Duration::from_millis(HOLD_MS));
+        let signal = has_signal.load(Ordering::Relaxed);
+        let video_idle = last_video_at.elapsed();
+        let gap = got_disconnect || video_idle > Duration::from_millis(HOLD_MS);
         if state == State::Copy && (gap || forced) {
             state = State::Slate;
         }
-        if got_disconnect {
-            input_alive = false;
-        }
+        // A dead publisher can leave a reader attached to its old RTMP connection without EOF.
+        reader_lost |= got_disconnect || (!signal && gap);
 
         let showing_slate = matches!(state, State::Slate | State::HoldIncompat) && primed;
         if showing_slate {
@@ -603,7 +605,7 @@ fn setup_and_pump(
         if publisher_down_since.is_none() && !write_ops(&mut out_stdin, &ops) {
             log::warn!("splicer: output ffmpeg exited (broken pipe); restarting the publisher");
             gen_done.store(true, Ordering::Relaxed);
-            kill(&mut out_child);
+            out_child.stop();
             publisher_wait_ms = publisher_budget
                 .next_delay(pump_started.elapsed().as_millis() as u64)
                 .unwrap_or(PUBLISHER_MAX_WAIT_MS);
@@ -637,10 +639,8 @@ fn setup_and_pump(
             }
         }
 
-        if !input_alive
-            && has_signal.load(Ordering::Relaxed)
-            && last_respawn.elapsed() >= Duration::from_millis(RESPAWN_MS)
-        {
+        if should_reopen_input(signal, reader_lost, video_idle, last_respawn.elapsed()) {
+            log::info!("splicer: reopening the OBS reader after input loss");
             last_respawn = Instant::now();
             kill(&mut in_child);
             drain_and_join(&rx, reader.take());
@@ -651,7 +651,8 @@ fn setup_and_pump(
                     in_child = c;
                     rx = nrx;
                     reader = Some(nreader);
-                    input_alive = true;
+                    reader_lost = false;
+                    last_video_at = Instant::now();
                     need_copy_epoch = true;
                 }
                 Err(e) => log::warn!("splicer: input restart failed: {e}"),
@@ -664,11 +665,22 @@ fn setup_and_pump(
     // Reap the publisher before joining readers, and drain channels to release blocked sends.
     gen_done.store(true, Ordering::Relaxed);
     kill(&mut in_child);
-    kill(&mut out_child);
+    out_child.stop();
     drain_and_join(&rx, reader.take());
     slate_on.store(false, Ordering::Relaxed);
     log::info!("splicer: stopped");
     SetupOutcome::Done
+}
+
+pub(super) fn should_reopen_input(
+    signal: bool,
+    reader_lost: bool,
+    video_idle: Duration,
+    since_attempt: Duration,
+) -> bool {
+    signal
+        && since_attempt >= Duration::from_millis(RESPAWN_MS)
+        && (reader_lost || video_idle >= INPUT_IDLE_TIMEOUT)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -687,6 +699,11 @@ fn handle_input_tag(
     skip_rasl: &mut bool,
     ops: &mut Vec<WriteOp>,
 ) {
+    let coded_video = tag.tag_type == 9 && tag_is_video_coded_frame(&tag.data);
+    if coded_video {
+        // Manual standby and incompatible streams can still have a healthy input reader.
+        *last_video_at = Instant::now();
+    }
     // Output extradata is fixed: incompatible reconnects must hold the slate, not replace the publisher.
     if tag.tag_type == 9 && tag_is_video_seqhdr(&tag.data) {
         if let Some(new) = parse_video_seqhdr(&tag.data) {
@@ -776,7 +793,7 @@ fn handle_input_tag(
                 *skip_rasl = avcc.codec() == crate::platforms::VideoCodec::Hevc
                     && super::enhanced_flv::hevc_is_cra(&tag.data, avcc.length_size);
                 *state = State::Copy;
-                *last_video_at = Instant::now();
+                log::info!("splicer: forwarding OBS video from a keyframe");
             }
         }
         State::Copy => {
@@ -786,7 +803,7 @@ fn handle_input_tag(
             }
             match tag.tag_type {
                 9 => {
-                    if tag_is_video_coded_frame(&tag.data)
+                    if coded_video
                         && !super::enhanced_flv::drop_rasl_after_cra(
                             skip_rasl,
                             &tag.data,
@@ -794,7 +811,6 @@ fn handle_input_tag(
                         )
                     {
                         emit_copy_video(&tag, avcc, clock, need_copy_epoch, v_epoch, ops);
-                        *last_video_at = Instant::now();
                     }
                 }
                 8 => {
@@ -895,7 +911,11 @@ fn restart_publisher(
     asc: &Asc,
     headers_ts: u32,
     running: &Arc<AtomicBool>,
-) -> Option<(Child, std::process::ChildStdin, Arc<AtomicBool>)> {
+) -> Option<(
+    crate::job::WatchedChild,
+    std::process::ChildStdin,
+    Arc<AtomicBool>,
+)> {
     let mut child = match spawn_output(ffmpeg, program) {
         Ok(child) => child,
         Err(e) => {
@@ -907,18 +927,15 @@ fn restart_publisher(
         kill(&mut child);
         return None;
     };
+    let child = crate::job::WatchedChild::new(child);
     let done = Arc::new(AtomicBool::new(false));
-    spawn_output_watchdog(
-        running.clone(),
-        done.clone(),
-        crate::job::Killer::new(&child),
-    );
+    spawn_output_watchdog(running.clone(), done.clone(), child.clone());
     if write_preamble(&mut stdin).is_err()
         || write_tag(&mut stdin, 9, headers_ts, &seqhdr_video(avcc)).is_err()
         || write_tag(&mut stdin, 8, headers_ts, &asc.bytes).is_err()
     {
         done.store(true, Ordering::Relaxed);
-        kill(&mut child);
+        child.stop();
         return None;
     }
     Some((child, stdin, done))
@@ -927,7 +944,7 @@ fn restart_publisher(
 fn spawn_output_watchdog(
     running: Arc<AtomicBool>,
     gen_done: Arc<AtomicBool>,
-    killer: Option<crate::job::Killer>,
+    child: crate::job::WatchedChild,
 ) {
     std::thread::spawn(move || {
         while running.load(Ordering::Relaxed) && !gen_done.load(Ordering::Relaxed) {
@@ -935,9 +952,7 @@ fn spawn_output_watchdog(
         }
         std::thread::sleep(Duration::from_millis(1200)); // Allow normal teardown to finish first.
         if !gen_done.load(Ordering::Relaxed) {
-            if let Some(killer) = &killer {
-                killer.kill();
-            }
+            child.stop();
         }
     });
 }

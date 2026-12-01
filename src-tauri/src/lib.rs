@@ -43,6 +43,7 @@ mod updater;
 extern "C" {}
 
 use crate::i18n::Msg;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -77,6 +78,8 @@ pub(crate) fn apply_native_language(app: &tauri::AppHandle, setting: &str) {
 }
 
 pub struct AppState {
+    quit_dialog_open: AtomicBool,
+    show_main_on_startup: AtomicBool,
     pub engine: Mutex<engine::EngineRuntime>,
     pub chat: Mutex<chat::ChatRuntime>,
     pub alerts: Mutex<alerts::AlertRuntime>,
@@ -90,11 +93,28 @@ pub struct AppState {
 /// Passed by the autostart entry, so a login start opens in the tray instead of on screen.
 const AUTOSTART_ARG: &str = "--autostart";
 
+fn is_login_launch(args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>) -> bool {
+    args.into_iter().any(|arg| arg.as_ref() == AUTOSTART_ARG)
+}
+
 fn show_main(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+fn request_main_window(app: &tauri::AppHandle) {
+    // A second launch can reach the single-instance listener before Tauri creates the main window.
+    app.state::<AppState>()
+        .show_main_on_startup
+        .store(true, Ordering::Release);
+    let handle = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || show_main(&handle)) {
+        log::warn!("desktop: could not schedule the window reopening: {error}");
     }
 }
 
@@ -105,8 +125,21 @@ fn engine_live(app: &tauri::AppHandle) -> bool {
     eng.live
 }
 
-fn confirm_end_live(app: &tauri::AppHandle) -> bool {
+fn request_quit(app: &tauri::AppHandle) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    if !engine_live(app) {
+        shutdown_engine(app);
+        app.exit(0);
+        return;
+    }
+    if app
+        .state::<AppState>()
+        .quit_dialog_open
+        .swap(true, Ordering::Relaxed)
+    {
+        return;
+    }
+    let handle = app.clone();
     app.dialog()
         .message(Msg::ExitLiveWarning.now())
         .title(Msg::ExitTitle.now())
@@ -114,7 +147,17 @@ fn confirm_end_live(app: &tauri::AppHandle) -> bool {
             Msg::ExitConfirm.now(),
             Msg::ExitCancel.now(),
         ))
-        .blocking_show()
+        .show(move |confirmed| {
+            if confirmed {
+                shutdown_engine(&handle);
+                handle.exit(0);
+            } else {
+                handle
+                    .state::<AppState>()
+                    .quit_dialog_open
+                    .store(false, Ordering::Relaxed);
+            }
+        });
 }
 
 fn shutdown_engine(app: &tauri::AppHandle) {
@@ -211,8 +254,10 @@ pub fn run() {
     install_tls_provider();
     let builder = tauri::Builder::default()
         // Register first to prevent competing ingest listeners or duplicate engines.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if !is_login_launch(argv) {
+                request_main_window(app);
+            }
         }))
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -262,6 +307,8 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(AppState {
+            show_main_on_startup: AtomicBool::new(!is_login_launch(std::env::args_os())),
+            quit_dialog_open: AtomicBool::new(false),
             engine: Mutex::new(engine::EngineRuntime::default()),
             chat: Mutex::new(chat::ChatRuntime::default()),
             alerts: Mutex::new(alerts::AlertRuntime::default()),
@@ -420,7 +467,11 @@ pub fn run() {
                 permissions::grant_av_permissions(&w);
                 clamp_window_to_screen(&w);
             }
-            if !std::env::args().any(|arg| arg == AUTOSTART_ARG) {
+            if app
+                .state::<AppState>()
+                .show_main_on_startup
+                .load(Ordering::Acquire)
+            {
                 show_main(app.handle());
             }
             // Entries registered by older versions lack the argument; enabling again rewrites them.
@@ -461,13 +512,7 @@ pub fn run() {
                     .show_menu_on_left_click(false)
                     .on_menu_event(|app, event| match event.id.as_ref() {
                         "show" => show_main(app),
-                        "quit" => {
-                            let ok = !engine_live(app) || confirm_end_live(app);
-                            if ok {
-                                shutdown_engine(app);
-                                app.exit(0);
-                            }
-                        }
+                        "quit" => request_quit(app),
                         _ => {}
                     })
                     .on_tray_icon_event(|tray, event| {
@@ -499,11 +544,7 @@ pub fn run() {
                     tray_hide_hint(app, live);
                 } else if live {
                     api.prevent_close();
-                    if confirm_end_live(app) {
-                        shutdown_engine(app);
-                        // Close was prevented above; exit explicitly after confirmation.
-                        app.exit(0);
-                    }
+                    request_quit(app);
                 } else {
                     shutdown_engine(app);
                 }
@@ -512,6 +553,22 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("failed to start Corneta")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            match &event {
+                tauri::RunEvent::Reopen { .. } => request_main_window(app),
+                // A native Quit request bypasses the window close handler.
+                tauri::RunEvent::ExitRequested {
+                    api, code: None, ..
+                } => {
+                    if engine_live(app) {
+                        api.prevent_exit();
+                        request_quit(app);
+                        return;
+                    }
+                    shutdown_engine(app);
+                }
+                _ => {}
+            }
             if let tauri::RunEvent::ExitRequested { .. } = event {
                 let telemetry = &app.state::<AppState>().telemetry;
                 telemetry.record_clean_exit(app, engine_live(app));
@@ -522,6 +579,17 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(any(windows, target_os = "macos"))]
+    pub(crate) fn bundled_ffmpeg() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("binaries")
+            .join(format!(
+                "ffmpeg-{}{}",
+                env!("CORNETA_BUILD_TARGET"),
+                std::env::consts::EXE_SUFFIX
+            ))
+    }
+
     #[test]
     fn websocket_tls_has_a_crypto_provider() {
         super::install_tls_provider();

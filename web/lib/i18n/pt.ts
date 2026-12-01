@@ -34,7 +34,7 @@ export const pt = {
   "chrome.llms.notis.3":
     "- Não exige conta na Corneta — não existe cadastro nem login no site.",
   "chrome.llms.notis.4":
-    "- Não tem versão para macOS ou Linux até agora, e não há data pública.",
+    "- A partir do macOS 14, procure o DMG para Apple Silicon ou Intel na página da versão. Linux ainda não tem pacote desktop.",
   "chrome.llms.platforms.body":
     "Disponíveis no app: Twitch, YouTube, Kick, Facebook e destinos RTMP ou\nRTMPS personalizados. TikTok, Instagram e X são experimentais: o acesso depende\nda liberação da própria plataforma.",
   "chrome.manifest.description":
@@ -94,7 +94,7 @@ export const pt = {
     "É grátis, sem cadastro e sem período de teste. Tudo que roda no seu PC é de código aberto e vai continuar assim. Se um dia existir algo pago, vai ser um serviço opcional na nuvem, e você vai saber antes.",
   "content.faq.free.question": "É grátis mesmo? Vai virar assinatura depois?",
   "content.faq.macos_linux.answer":
-    "Hoje o download é só pra Windows. A arquitetura já considera outros sistemas, mas não tem data pra anunciar. Se o seu caso é macOS ou Linux, a resposta é: por enquanto, não.",
+    "No macOS 14 ou posterior, escolha Apple Silicon ou Intel em Versões para Mac. Abra o DMG do seu chip e arraste a Corneta para Aplicativos. Se a página da versão não tiver esse DMG, ela só está disponível para Windows. Linux ainda não tem pacote desktop.",
   "content.faq.macos_linux.question": "Funciona em macOS ou Linux?",
   "content.faq.multistream_ban.answer":
     "Quem decide é cada plataforma, não a Corneta, e as regras mudam conforme o tipo de conta e o contrato que você assinou. A Corneta só manda o sinal pra onde você mandar: antes da primeira live simultânea, confira os termos de quem você já tem compromisso.",
@@ -162,6 +162,7 @@ export const pt = {
     "Corneta para Windows 10/11 · sem cadastro · sem assinatura",
   "hero.download.compact": "Baixar",
   "hero.download.full": "Baixar grátis para Windows",
+  "hero.download.mac": "Versões para Mac (macOS 14+)",
   "hero.download.store": "Baixar na Microsoft Store",
   "hero.header.brand.aria": "Corneta — início",
   "hero.header.download": "Baixar grátis",

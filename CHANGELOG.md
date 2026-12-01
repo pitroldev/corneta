@@ -8,6 +8,26 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-01
+
+### Added
+
+- Native macOS 14+ builds for Apple Silicon and Intel, including bundled media tools, VideoToolbox, OBS discovery, Keychain integration, Finder actions and architecture-specific signed distribution.
+
+### Fixed
+
+- Opening or saving settings, reports and diagnostics keeps the desktop event loop responsive while the native file panel is open.
+- Importing settings waits for confirmation and replaces the current configuration only after saving its recovery copy.
+- When OBS starts sending again, Corneta reconnects a stalled input reader while keeping the standby stream and its destinations connected.
+- Repeated login launches keep Corneta in the background. Opening it manually on macOS restores the existing window, including when the first instance is still starting.
+- A temporarily inaccessible credential vault preserves the last confirmed status in Settings and no longer triggers a false lost-key report.
+- Recording continues to monitor available space and stalled timestamps while FFmpeg reports progress.
+- Checking a recording folder preserves existing files. Test recordings keep earlier videos, and macOS warns when the selected volume can disconnect.
+- OBS profile detection follows custom configuration and profile folders, including on macOS.
+- Replay waits for video data before restoring a seek when opening a recording or switching segments.
+- Sidebar shortcuts recognize Option and a number key on Mac keyboard layouts that produce a symbol.
+- Standby image and video preparation releases stalled encoders and respects cancellation during stream setup.
+
 ## [0.17.0] - 2026-11-20
 
 ### Added
@@ -276,7 +296,9 @@ Versions 0.8.2, 0.8.3 and 0.8.4 were never published; their changes are included
 
 - First release published on GitHub, with the Windows installer, `SHA256SUMS.txt` and the third-party compliance bundle.
 
-[Unreleased]: https://github.com/pitroldev/corneta/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/pitroldev/corneta/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/pitroldev/corneta/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/pitroldev/corneta/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/pitroldev/corneta/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/pitroldev/corneta/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/pitroldev/corneta/compare/v0.14.0...v0.15.0

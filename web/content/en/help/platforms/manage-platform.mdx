@@ -2,7 +2,7 @@
 contentId: help_manage_platform_en
 title: "How to add, test, pause and remove a platform"
 description: "Manage each Corneta destination without taking the other platforms down: add it, test the server, pause, resume or remove it, one at a time."
-summary: "Add the platform, store the stream key in Windows Credential Manager and use Test the server before the stream. While live, Pause and Resume only affect that destination."
+summary: "Add the platform, store the stream key in the system vault and use Test the server before the stream. While live, Pause and Resume only affect that destination."
 locale: en
 collection: help
 kind: help
@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -52,7 +52,7 @@ images:
 5. If the **Server URL** field shows up, paste the `rtmp://` or `rtmps://`
    address shown in the platform's dashboard.
 
-Corneta stores the stream key in Windows Credential Manager. The configuration
+Corneta stores the stream key in Windows Credential Manager or the macOS Keychain. The configuration
 file doesn't carry that key.
 
 ## Test the server before the stream
@@ -67,7 +67,7 @@ If the result says **Couldn't find** or **No answer**, check the server URL in
 the platform's dashboard and your network.
 
 The **Ready** badge doesn't depend on the test. It appears when the destination
-has a name, a valid URL and a key in Windows Credential Manager.
+has a name, a valid URL and a key in the system vault.
 
 <ContentImage baseName="corneta-platform-destinations-en" />
 
@@ -91,8 +91,7 @@ away right away; if that was a mistake, click **Undo** in the notice that
 appears. Do this outside the stream. If you just won't use the platform today,
 turn the destination off instead of removing it.
 
-To delete only the stream key, use the **Remove** next to **Stream key in
-Windows Credential Manager** and confirm with **Remove it for real?**.
+To delete only the stream key, use the **Remove** button next to the saved stream key and confirm with **Remove it for real?**.
 
 ## If the card isn't ready
 

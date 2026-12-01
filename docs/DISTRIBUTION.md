@@ -1,6 +1,6 @@
 # Release distribution
 
-GitHub Releases is the source of truth for stable Windows releases. Distribution
+GitHub Releases lists the available desktop packages. The [macOS release guide](MACOS.md#direct-distribution) covers the DMGs and updater archives for Apple Silicon and Intel. Windows distribution
 reuses the published NSIS bytes; it does not rebuild the desktop installer.
 The Microsoft Store edition requires its separate MSIX build.
 

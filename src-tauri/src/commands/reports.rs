@@ -279,20 +279,12 @@ pub fn cancel_clips_batch() {
 }
 
 #[tauri::command]
-pub fn open_clips_export_folder() -> Result<(), String> {
+pub fn open_clips_export_folder(app: AppHandle) -> Result<(), String> {
     let dir = crate::clips::last_export_dir().ok_or_else(|| Msg::ClipsNoFolder.now())?;
     if !dir.is_dir() {
         return Err(Msg::ClipsInvalidDir.now());
     }
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    super::desktop::open_folder(&app, &dir)
 }
 
 #[tauri::command]
@@ -300,29 +292,13 @@ pub fn open_recording_folder(app: AppHandle) -> Result<(), String> {
     let dir = recording_dir(&app)
         .or_else(|| session::sessions_dir(&app))
         .ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    super::desktop::open_folder(&app, &dir)
 }
 
 #[tauri::command]
 pub fn open_sessions_dir(app: AppHandle) -> Result<(), String> {
     let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+    super::desktop::open_folder(&app, &dir)
 }
 
 #[derive(Serialize)]
@@ -401,26 +377,16 @@ pub async fn mark_moment(
 
 /// Write frontend-rendered UTF-8 unchanged, including any BOM; false means cancellation.
 #[tauri::command]
-pub fn save_text_file(
+pub async fn save_text_file(
     app: AppHandle,
     name: String,
     label: String,
     ext: String,
     content: String,
 ) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
-    match app
-        .dialog()
-        .file()
-        .add_filter(&label, &[ext.as_str()])
-        .set_file_name(&name)
-        .blocking_save_file()
-    {
-        Some(p) => {
-            let pb = p.into_path().map_err(|e| e.to_string())?;
-            std::fs::write(pb, content).map_err(|e| e.to_string())?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
+    let Some(path) = super::choose_save_path(&app, &name, &label, &ext).await? else {
+        return Ok(false);
+    };
+    std::fs::write(path, content).map_err(|e| e.to_string())?;
+    Ok(true)
 }

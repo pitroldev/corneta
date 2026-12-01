@@ -14,6 +14,7 @@ import {
   promoteRelease,
   runPromotionCommand,
 } from "./promote-release.mjs";
+import { assembleRelease, macosPackages } from "./macos-release.mjs";
 import { RELEASE_NOTICE_VERSION } from "./release-readiness.mjs";
 
 const directories = [];
@@ -221,6 +222,40 @@ function serveFromDraftPath(test, path = "untagged-e53fb99a8a72337cacf4") {
 }
 
 describe("release promotion", () => {
+  it("verifies both Mac updater signatures and exact URLs before promotion", async () => {
+    const test = fixture();
+    const { root, options, state } = test;
+    for (const pkg of macosPackages("0.8.1")) {
+      mkdirSync(join(root, pkg.target));
+      for (const name of [pkg.update, pkg.signature, pkg.installer])
+        writeFileSync(join(root, pkg.target, name), "fixture " + name);
+    }
+    options.expectedAssets = await assembleRelease(
+      join(root, "assets"),
+      root,
+      options.expectedAssets,
+      "0.8.1",
+      repository,
+      true,
+    );
+    state.release.assets = options.expectedAssets.map((a, i) => ({
+      id: i + 1,
+      name: a.name,
+      size: a.size,
+      state: "uploaded",
+      digest: "sha256:" + a.sha256,
+      browser_download_url: url(a.name),
+    }));
+    expect((await test.run({ includeMacos: true })).status).toBe("published");
+    const manifest = JSON.parse(readFileSync(options.manifestPath, "utf8"));
+    manifest.platforms["darwin-aarch64"].url =
+      manifest.platforms["darwin-x86_64"].url;
+    updateApprovedFile(test, options.manifestPath, JSON.stringify(manifest));
+    await expect(test.run({ includeMacos: true })).rejects.toThrow(
+      /macOS updater/,
+    );
+  });
+
   it("rechecks deployment after final asset validation and immediately before publication", async () => {
     const test = fixture();
     test.checkDeployment.mockImplementation(async (config) => {
@@ -373,6 +408,19 @@ describe("release promotion", () => {
     expect(
       test.calls.filter((request) => request.path.includes("git/tags/")),
     ).toHaveLength(2);
+  });
+
+  it("keeps both updater targets available after the first stable Mac release", async () => {
+    const test = fixture();
+    test.state.pages[0].push({
+      id: 42,
+      tag_name: "v0.8.0",
+      draft: false,
+      prerelease: false,
+      assets: [{ name: "Corneta_0.8.0_aarch64.dmg" }],
+    });
+    await expect(test.run()).rejects.toThrow(/macOS updater targets/);
+    expect(test.writes()).toEqual([]);
   });
 
   it("does not replace Latest when publishing an older stable version", async () => {
@@ -641,7 +689,7 @@ describe("release promotion", () => {
       draft: false,
       assets: [],
     };
-    await expect(test.run()).rejects.toThrow(/five approved assets/);
+    await expect(test.run()).rejects.toThrow(/approved assets/);
     expect(test.writes()).toHaveLength(1);
     expect(
       test.calls.every(

@@ -204,11 +204,16 @@ export function ReplayPlayer({
       setGlobalMs(clamped);
       emitPlayhead(clamped);
       const v = videoRef.current;
-      // Defer currentTime assignment until metadata loads; earlier seeks can be discarded.
-      if (p.index !== segIndex || !v || v.readyState < 1) {
+      if (
+        p.index !== segIndex ||
+        !v ||
+        v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
         if (p.index !== segIndex) setSegIndex(p.index);
+        else if (v) v.preload = "auto";
         pendingSeek.current = { sec: p.localSec, play: keepPlaying };
       } else {
+        pendingSeek.current = null;
         v.currentTime = p.localSec;
       }
     },
@@ -324,6 +329,20 @@ export function ReplayPlayer({
     }
   };
 
+  const applyPendingSeek = () => {
+    const v = videoRef.current;
+    const want = pendingSeek.current;
+    if (!want || !v || !src || v.getAttribute("src") !== src) return;
+    // WKWebView can finish a metadata-only seek without reaching the requested frame.
+    if (v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      v.preload = "auto";
+      return;
+    }
+    pendingSeek.current = null;
+    v.currentTime = want.sec;
+    if (want.play) void v.play().catch(() => setPlaying(false));
+  };
+
   const onLoadedMetadata = () => {
     const v = videoRef.current;
     if (!v || !segment || !src || v.getAttribute("src") !== src) return;
@@ -333,11 +352,7 @@ export function ReplayPlayer({
     v.playbackRate = rate;
     v.volume = volume;
     v.muted = muted;
-    const want = pendingSeek.current;
-    if (!want) return;
-    pendingSeek.current = null;
-    v.currentTime = want.sec;
-    if (want.play) void v.play().catch(() => setPlaying(false));
+    applyPendingSeek();
   };
 
   // The range previews every step; the session file is written once when the drag ends.
@@ -563,6 +578,7 @@ export function ReplayPlayer({
                     onTimeUpdate={onTimeUpdate}
                     onEnded={onEnded}
                     onLoadedMetadata={onLoadedMetadata}
+                    onLoadedData={applyPendingSeek}
                     onError={() => {
                       if (src && videoRef.current?.getAttribute("src") === src)
                         setFailedUrl(src);

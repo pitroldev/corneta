@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { shortcutLabel } from "../lib/shortcuts";
 import { announceMark } from "../lib/markMoment";
 import { toast } from "../lib/toast";
 import { cn, errMsg, fmtUptime } from "../lib/utils";
@@ -99,7 +100,8 @@ export const NAV_ORDER: Screen[] = [
   "about",
 ];
 
-const shortcutOf = (id: Screen) => `Alt+${NAV_ORDER.indexOf(id) + 1}`;
+const shortcutOf = (id: Screen) =>
+  shortcutLabel(`Alt+${NAV_ORDER.indexOf(id) + 1}`);
 
 export function Sidebar({
   screen,

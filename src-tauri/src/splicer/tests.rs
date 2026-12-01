@@ -5,8 +5,23 @@ use super::flv::{
     read_cts, read_flv_header, read_tag, tag_is_audio_seqhdr, tag_is_video_coded_frame,
     tag_is_video_seqhdr, write_ops, write_preamble, write_tag, FlvTag, WriteOp,
 };
-use super::pump::{emit_copy_video, emit_resume_idr, Clock};
-use super::slate::{extract_slate_media, slate_encoder_candidates, SLATE_FPS};
+use super::pump::{emit_copy_video, emit_resume_idr, should_reopen_input, Clock};
+use super::slate::{
+    encode_slate, extract_slate_media, slate_encoder_candidates, ENCODER_STALL_TIMEOUT, SLATE_FPS,
+};
+use std::{path::Path, sync::atomic::AtomicBool, time::Duration};
+
+#[test]
+fn a_live_publisher_recovers_a_silent_reader_even_without_eof() {
+    let short = Duration::from_millis(200);
+    let ready = Duration::from_secs(2);
+    let stalled = Duration::from_secs(16);
+    assert!(should_reopen_input(true, false, stalled, ready));
+    assert!(should_reopen_input(true, true, short, ready));
+    assert!(!should_reopen_input(false, true, stalled, ready));
+    assert!(!should_reopen_input(true, true, stalled, short));
+    assert!(!should_reopen_input(true, false, short, ready));
+}
 
 const HEVC_SEQHDR: [u8; 132] = [
     0x90, 0x68, 0x76, 0x63, 0x31, 0x01, 0x01, 0x60, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00,
@@ -926,6 +941,9 @@ fn every_slate_encoder_is_capped_at_the_program_bitrate() {
                 obs.codec()
             );
             let software = s.contains("libx264") || s.contains("libsvtav1");
+            if s.contains("libsvtav1") {
+                assert!(s.contains("-svtav1-params mbr-overshoot-pct=0"));
+            }
             assert_eq!(
                 s.contains("-crf"),
                 software,
@@ -963,28 +981,36 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
     let dir = std::env::temp_dir().join("corneta-slate-cap-e2e");
     let _ = std::fs::create_dir_all(&dir);
     let src = dir.join("noise.mp4").to_string_lossy().to_string();
+    let running = AtomicBool::new(true);
     assert!(
-        ff(&[
-            "-y",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            "testsrc2=size=1920x1080:rate=30,noise=alls=60:allf=t+u",
-            "-t",
-            "10",
-            "-c:v",
-            "libx264",
-            "-crf",
-            "10",
-            "-preset",
-            "ultrafast",
-            "-pix_fmt",
-            "yuv420p",
-            &src
-        ]),
+        encode_slate(
+            PCommand::new("ffmpeg").args([
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=1920x1080:rate=30,noise=alls=60:allf=t+u",
+                "-t",
+                "10",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "10",
+                "-preset",
+                "ultrafast",
+                "-pix_fmt",
+                "yuv420p",
+                &src
+            ]),
+            Path::new(&src),
+            &running,
+            ENCODER_STALL_TIMEOUT
+        )
+        .expect("generate high-motion source")
+        .success(),
         "generate a high-motion source (is ffmpeg on PATH?)"
     );
     const CAP: u64 = 3000;
@@ -1008,18 +1034,32 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
             .to_vec();
             args.extend(enc_args.clone());
             args.extend(["-an", "-f", "flv", &out].map(String::from));
-            let ran = PCommand::new("ffmpeg")
-                .args(&args)
-                .output()
-                .is_ok_and(|o| o.status.success());
-            if !ran {
-                assert!(!software, "software slate encoder must run: {enc_args:?}");
+            let result = encode_slate(
+                PCommand::new("ffmpeg").args(args),
+                Path::new(&out),
+                &running,
+                ENCODER_STALL_TIMEOUT,
+            );
+            if !result.as_ref().is_ok_and(|status| status.success()) {
+                assert!(
+                    !software,
+                    "software slate encoder must run: {enc_args:?}, {result:?}"
+                );
+                eprintln!(
+                    "Hardware slate encoder {} unavailable: {result:?}",
+                    enc_args[1]
+                );
                 continue;
             }
             let flv = std::fs::read(&out).expect("read slate");
             let (frames, _) = extract_slate_media(&flv).expect("slate frames");
             let peak = peak_kbps(&frames);
             let average = average_kbps(&frames);
+            eprintln!(
+                "{} encoded {} frames at {average} kbps average and {peak} kbps peak",
+                enc_args[1],
+                frames.len()
+            );
             assert!(
                 average <= CAP * 105 / 100,
                 "{enc_args:?} averaged {average} kbps over the loop, above the {CAP} kbps cap"
@@ -1036,4 +1076,28 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
         }
     }
     assert_eq!(software_checked, 2, "libx264 and libsvtav1 both ran");
+}
+
+#[test]
+#[ignore = "requires verified FFmpeg in the disposable Contributor checkout"]
+fn stalled_slate_encode_returns_control_to_setup() {
+    let unused_output =
+        std::env::temp_dir().join(format!("corneta-no-slate-{}", std::process::id()));
+    let result = encode_slate(
+        PCommand::new("ffmpeg").args([
+            "-nostdin",
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=16x16:rate=1",
+            "-f",
+            "null",
+            "-",
+        ]),
+        &unused_output,
+        &AtomicBool::new(true),
+        Duration::from_millis(400),
+    );
+    assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
 }

@@ -80,6 +80,16 @@ impl ResourceSampler {
         #[cfg(not(windows))]
         let gpu_sample: Option<GpuSample> = None;
 
+        #[cfg(target_os = "macos")]
+        let gpu = {
+            unsafe extern "C" {
+                fn corneta_gpu_utilization() -> f64;
+            }
+            // SAFETY: the synchronous sampler owns all IOKit references and returns a scalar.
+            let percent = unsafe { corneta_gpu_utilization() };
+            (0.0..=100.0).contains(&percent).then_some(percent)
+        };
+        #[cfg(not(target_os = "macos"))]
         let gpu = gpu_sample.as_ref().map(GpuSample::global);
         let under_pressure = cpu >= PRESSURE_THRESHOLD
             || gpu.is_some_and(|value| value >= PRESSURE_THRESHOLD)
@@ -291,7 +301,10 @@ fn normalized_app_name(raw: &str) -> Option<(String, String)> {
     ) {
         return None;
     }
-    if matches!(lower.as_str(), "corneta" | "ffmpeg" | "mediamtx") {
+    if matches!(
+        lower.as_str(),
+        "corneta" | "ffmpeg" | "ffmpeg-core" | "mediamtx" | "mediamtx-core"
+    ) {
         return Some(("corneta".into(), "Corneta".into()));
     }
     if matches!(lower.as_str(), "obs" | "obs32" | "obs64" | "obs-studio") {
@@ -318,6 +331,7 @@ struct GpuSample {
 }
 
 impl GpuSample {
+    #[cfg(not(target_os = "macos"))]
     fn global(&self) -> f64 {
         let (three_d, encode) = self.by_pid.values().fold((0.0, 0.0), |acc, value| {
             (acc.0 + value.gpu_3d, acc.1 + value.gpu_encode)

@@ -4,12 +4,12 @@ Approval criteria for an official distribution, for maintainers. A release may o
 
 ## Automated
 
-- The release artifact job depends on the reusable run of the `CI` workflow; every job receives
-  the same exact tag ref, including on `workflow_dispatch`, and the artifact does not start if
-  any quality job fails.
+- Before running release code, the release workflow resolves the version tag and verifies that
+  its commit belongs to the default branch. CI and packaging use that same commit, including on
+  manual retries of older tags. Ordinary CI builds use the commit selected by the GitHub event.
 - Green CI: frontend lint, tests and build.
 - `cargo fmt`, strict Clippy, tests and `cargo deny` green. `cargo deny` reads the same advisory
-  database as `cargo audit`, limited to the Windows graph.
+  database as `cargo audit`, covering Windows x64 and both Mac targets.
 - `cargo deny` ignores are restricted to informational advisories with no fix available and
   require a justification in `deny.toml`; vulnerabilities cannot be ignored.
 - Ignored media integration tests run with real FFmpeg/FFprobe, in the same `rust` job,
@@ -48,19 +48,19 @@ Approval criteria for an official distribution, for maintainers. A release may o
   interpret; it is not proof about compressed bytes in an opaque format that 7-Zip cannot open.
 - Only after that scan does the workflow use `gh release create/upload` to create or update a
   draft. An existing draft is rejected if it contains any asset other than the exact approved basenames of the
-  `.exe`, `.exe.sig`, `latest.json`, `SHA256SUMS.txt` and `corneta-third-party.zip`; no release action receives the
+  Windows files and, when enabled, both sets of three [macOS files](MACOS.md#direct-distribution). The draft job has no access to
   signing/telemetry secrets.
 - After the rehearsals and the `production-release` approval, the `publish` job validates that
-  Environment's protection, the remote tag, the five files preserved by the run's artifact ID,
+  Environment's protection, the remote tag, the approved files preserved by the run's artifact ID,
   their hashes and their match with the remote assets. Only then does it promote the draft; it
   does not rebuild or overwrite public assets. Promotions are serialized and older versions do
   not replace Latest. A missing reviewer, an enabled bypass or inaccessible metadata blocks it.
 - The release job requires a `## [X.Y.Z] - YYYY-MM-DD` section for the tagged version in
   [CHANGELOG.md](../CHANGELOG.md). Move the `Unreleased` entries there before tagging; the
   release notes repeat them in English first, then in Portuguese.
-- Before promoting, the `publish` job attests the build provenance of the five files and attaches
+- Before promoting, the `publish` job attests the build provenance of every approved file and attaches
   an SPDX SBOM of the source dependencies to the installer, both through GitHub attestations; the
-  release keeps exactly five assets. See [how to verify a release](SIGNING.md#verify-where-a-release-was-built).
+  release keeps five assets for Windows or eleven when both Mac packages are enabled. See [how to verify a release](SIGNING.md#verify-where-a-release-was-built).
 - The `telemetry:release:check` gate confirms the US region and the same public project token in
   the desktop app, site and Setup API, smoke-tests the published metadata without exposing the
   Personal API Key and requires an identical SHA across React/Rust/Next.js and the published

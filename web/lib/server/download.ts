@@ -11,16 +11,38 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function manifestDownloadUrl(manifest: unknown): string | null {
+type Platform = "windows-x86_64" | "darwin-aarch64" | "darwin-x86_64";
+
+function manifestDownloadUrl(
+  manifest: unknown,
+  target: Platform,
+): string | null {
   if (!isRecord(manifest) || !isRecord(manifest.platforms)) return null;
-  const platform = manifest.platforms["windows-x86_64"];
+  const platform = manifest.platforms[target];
   if (!isRecord(platform) || typeof platform.url !== "string") return null;
+  if (target !== "windows-x86_64") {
+    const version = manifest.version;
+    if (
+      typeof version !== "string" ||
+      !/^\d+\.\d+\.\d+$/.test(version) ||
+      typeof platform.signature !== "string" ||
+      !platform.signature.trim()
+    )
+      return null;
+    const archive = "Corneta_" + version + "_" + target.slice("darwin-".length);
+    const base =
+      RELEASES_URL.replace(/\/latest$/, "/download/v" + version + "/") +
+      archive;
+    return platform.url === base + ".app.tar.gz" ? base + ".dmg" : null;
+  }
   const download = downloadMetadata(platform.url);
   if (!download?.version || download.version !== manifest.version) return null;
   return download.url;
 }
 
-export async function latestInstallerUrl(): Promise<string | null> {
+export async function latestInstallerUrl(
+  target: Platform = "windows-x86_64",
+): Promise<string | null> {
   try {
     const response = await fetch(MANIFEST_URL, {
       headers: { Accept: "application/json" },
@@ -36,7 +58,7 @@ export async function latestInstallerUrl(): Promise<string | null> {
       MAX_MANIFEST_BYTES,
       MANIFEST_TIMEOUT_MS,
     );
-    return manifestDownloadUrl(JSON.parse(body));
+    return manifestDownloadUrl(JSON.parse(body), target);
   } catch {
     return null;
   }

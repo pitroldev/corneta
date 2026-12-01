@@ -65,7 +65,7 @@ pub(crate) fn parse_global_ini(raw: &str) -> Option<WebSocketSettings> {
             "ServerEnabled" => settings.enabled = parse_bool(value).unwrap_or(false),
             "ServerPort" => settings.port = value.trim().parse().unwrap_or(DEFAULT_PORT),
             "AuthRequired" => settings.auth_required = parse_bool(value).unwrap_or(true),
-            "ServerPassword" => settings.password = value.to_string(),
+            "ServerPassword" => settings.password = unescape_ini_value(value),
             _ => {}
         }
     }
@@ -120,29 +120,50 @@ pub(crate) fn read_settings_from(config_dir: &Path) -> Option<WebSocketSettings>
     read_small(&config_dir.join("global.ini")).and_then(|raw| parse_global_ini(&raw))
 }
 
-fn parse_active_profile_dir(ini: &str) -> Option<String> {
-    let mut in_basic = false;
+fn unescape_ini_value(raw: &str) -> String {
+    let mut chars = raw.chars().peekable();
+    let mut value = String::with_capacity(raw.len());
+    while let Some(ch) = chars.next() {
+        let escaped = match (ch, chars.peek()) {
+            ('\\', Some('\\')) => '\\',
+            ('\\', Some('n')) => '\n',
+            ('\\', Some('r')) => '\r',
+            _ => {
+                value.push(ch);
+                continue;
+            }
+        };
+        chars.next();
+        value.push(escaped);
+    }
+    value
+}
+
+fn ini_value<'a>(ini: &'a str, section: &str, name: &str) -> Option<&'a str> {
+    let mut active = false;
     for line in ini.trim_start_matches('\u{feff}').lines() {
-        let line = line.trim_end_matches('\r');
         let trimmed = line.trim();
         if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            in_basic = trimmed.eq_ignore_ascii_case("[Basic]");
+            active = trimmed.eq_ignore_ascii_case(section);
             continue;
         }
-        if !in_basic {
+        if !active {
             continue;
         }
         let Some((key, value)) = line.split_once('=') else {
             continue;
         };
-        if key.trim().eq_ignore_ascii_case("ProfileDir") {
-            let dir = value.trim();
-            if !dir.is_empty() && !dir.contains(['/', '\\', ':']) && dir != "." && dir != ".." {
-                return Some(dir.to_string());
-            }
+        if key.trim().eq_ignore_ascii_case(name) {
+            return Some(value.trim());
         }
     }
     None
+}
+
+fn parse_active_profile_dir(ini: &str) -> Option<&str> {
+    ini_value(ini, "[Basic]", "ProfileDir").filter(|dir| {
+        !dir.is_empty() && !dir.contains(['/', '\\', ':']) && *dir != "." && *dir != ".."
+    })
 }
 
 /// OBS writes only changed values; a missing encoder key means OBS's H.264 default for that mode.
@@ -187,10 +208,22 @@ pub(crate) fn parse_profile_ini_codec(basic_ini: &str) -> crate::platforms::Vide
 
 /// OBS 31 moved the active profile to `user.ini`; the `global.ini` copy goes stale after migrating.
 pub(crate) fn read_profile_codec_from(config_dir: &Path) -> Option<crate::platforms::VideoCodec> {
-    let profile_dir = ["user.ini", "global.ini"].iter().find_map(|name| {
-        read_small(&config_dir.join(name)).and_then(|raw| parse_active_profile_dir(&raw))
-    })?;
-    let basic_ini = config_dir
+    let global = read_small(&config_dir.join("global.ini")).unwrap_or_default();
+    // OBS stores each override as the parent of obs-studio and falls back if it no longer exists.
+    let location = |name| {
+        ini_value(&global, "[Locations]", name)
+            .map(unescape_ini_value)
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute() && root.is_dir())
+            .map(|root| root.join("obs-studio"))
+            .unwrap_or_else(|| config_dir.to_owned())
+    };
+    let user = read_small(&location("Configuration").join("user.ini"));
+    let profile_dir = user
+        .as_deref()
+        .and_then(parse_active_profile_dir)
+        .or_else(|| parse_active_profile_dir(&global))?;
+    let basic_ini = location("Profiles")
         .join("basic")
         .join("profiles")
         .join(profile_dir)
@@ -202,6 +235,12 @@ pub fn profile_video_codec() -> Option<crate::platforms::VideoCodec> {
     config_dir().and_then(|dir| read_profile_codec_from(&dir))
 }
 
+#[cfg(target_os = "macos")]
+fn config_dir() -> Option<PathBuf> {
+    std::env::home_dir().map(|home| home.join("Library/Application Support/obs-studio"))
+}
+
+#[cfg(not(target_os = "macos"))]
 fn config_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("obs-studio"))
 }
@@ -248,15 +287,47 @@ fn registry_install_dir() -> Option<PathBuf> {
         })
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn registry_install_dir() -> Option<PathBuf> {
     None
 }
 
+#[cfg(not(target_os = "macos"))]
 fn executable_in(install_dir: &Path) -> PathBuf {
     install_dir.join("bin").join("64bit").join("obs64.exe")
 }
 
+#[cfg(target_os = "macos")]
+const OBS_BUNDLE: &std::ffi::CStr = c"com.obsproject.obs-studio";
+#[cfg(target_os = "macos")]
+const STREAMLABS_BUNDLE: &std::ffi::CStr = c"com.streamlabs.slobs";
+
+#[cfg(target_os = "macos")]
+fn installed_bundle(id: &std::ffi::CStr) -> Option<PathBuf> {
+    unsafe extern "C" {
+        fn corneta_app_path(bundle_id: *const libc::c_char) -> *mut libc::c_char;
+    }
+    use std::os::unix::ffi::OsStrExt;
+    // SAFETY: the bridge returns NULL or an owned strdup of a filesystem path.
+    unsafe {
+        let raw = corneta_app_path(id.as_ptr());
+        if raw.is_null() {
+            return None;
+        }
+        let path = PathBuf::from(std::ffi::OsStr::from_bytes(
+            std::ffi::CStr::from_ptr(raw).to_bytes(),
+        ));
+        libc::free(raw.cast());
+        Some(path)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn executable() -> Option<PathBuf> {
+    installed_bundle(OBS_BUNDLE)
+}
+
+#[cfg(not(target_os = "macos"))]
 fn executable() -> Option<PathBuf> {
     let default_dirs = ["ProgramFiles", "ProgramW6432"]
         .into_iter()
@@ -269,45 +340,10 @@ fn executable() -> Option<PathBuf> {
         .find(|exe| exe.is_file())
 }
 
-fn is_obs_process(name: &str) -> bool {
-    name.eq_ignore_ascii_case("obs64.exe") || name == "obs"
-}
-
-/// Streamlabs Desktop kept the folder and executable names from when it was called Streamlabs OBS.
-const STREAMLABS_EXECUTABLES: [&str; 2] = ["Streamlabs OBS.exe", "Streamlabs Desktop.exe"];
-
-/// Streamlabs runs OBS's engine as a helper that is also called `obs64.exe`, inside its own
-/// `obs-studio-node` folder.
-fn is_streamlabs_engine(exe: &Path) -> bool {
-    exe.to_string_lossy()
-        .replace('\\', "/")
-        .to_ascii_lowercase()
-        .contains("/obs-studio-node/")
-}
-
-#[derive(Debug, PartialEq, Clone, Copy)]
-enum Encoder {
-    Obs,
-    Streamlabs,
-}
-
-fn encoder_of(name: &str, exe: Option<&Path>) -> Option<Encoder> {
-    if STREAMLABS_EXECUTABLES
-        .iter()
-        .any(|known| name.eq_ignore_ascii_case(known))
-    {
-        return Some(Encoder::Streamlabs);
-    }
-    if !is_obs_process(name) {
-        return None;
-    }
-    // An unreadable path stays OBS: only a path inside Streamlabs' folder moves the engine there.
-    Some(if exe.is_some_and(is_streamlabs_engine) {
-        Encoder::Streamlabs
-    } else {
-        Encoder::Obs
-    })
-}
+#[cfg(not(target_os = "macos"))]
+mod process;
+#[cfg(not(target_os = "macos"))]
+use process::{running, streamlabs_installed};
 
 #[derive(Default)]
 struct Running {
@@ -315,51 +351,23 @@ struct Running {
     streamlabs: bool,
 }
 
+#[cfg(target_os = "macos")]
 fn running() -> Running {
-    let mut system = sysinfo::System::new();
-    system.refresh_processes_specifics(
-        sysinfo::ProcessesToUpdate::All,
-        true,
-        sysinfo::ProcessRefreshKind::nothing(),
-    );
-    // The path costs a handle per process, so it is read only for the engines it tells apart.
-    let engines: Vec<sysinfo::Pid> = system
-        .processes()
-        .iter()
-        .filter(|(_, process)| is_obs_process(&process.name().to_string_lossy()))
-        .map(|(pid, _)| *pid)
-        .collect();
-    if !engines.is_empty() {
-        system.refresh_processes_specifics(
-            sysinfo::ProcessesToUpdate::Some(&engines),
-            false,
-            sysinfo::ProcessRefreshKind::nothing().with_exe(sysinfo::UpdateKind::Always),
-        );
+    unsafe extern "C" {
+        fn corneta_app_running(bundle_id: *const libc::c_char) -> libc::c_int;
     }
-    let mut found = Running::default();
-    for process in system.processes().values() {
-        match encoder_of(&process.name().to_string_lossy(), process.exe()) {
-            Some(Encoder::Obs) => found.obs = true,
-            Some(Encoder::Streamlabs) => found.streamlabs = true,
-            None => {}
+    // SAFETY: both identifiers are static, NUL-terminated strings.
+    unsafe {
+        Running {
+            obs: corneta_app_running(OBS_BUNDLE.as_ptr()) != 0,
+            streamlabs: corneta_app_running(STREAMLABS_BUNDLE.as_ptr()) != 0,
         }
     }
-    found
 }
 
+#[cfg(target_os = "macos")]
 fn streamlabs_installed() -> bool {
-    ["ProgramFiles", "ProgramW6432"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .map(PathBuf::from)
-        .any(|programs| {
-            STREAMLABS_EXECUTABLES.iter().any(|exe| {
-                programs
-                    .join(exe.trim_end_matches(".exe"))
-                    .join(exe)
-                    .is_file()
-            })
-        })
+    installed_bundle(STREAMLABS_BUNDLE).is_some()
 }
 
 pub fn environment() -> ObsEnvironment {
@@ -376,7 +384,21 @@ pub fn environment() -> ObsEnvironment {
     }
 }
 
+#[cfg(target_os = "macos")]
+pub fn open() -> Result<(), String> {
+    let bundle = executable().ok_or_else(|| "obs_not_installed".to_string())?;
+    std::process::Command::new("/usr/bin/open")
+        .arg("-a")
+        .arg(bundle)
+        .status()
+        .ok()
+        .filter(|status| status.success())
+        .map(|_| ())
+        .ok_or_else(|| "obs_launch_failed".to_string())
+}
+
 /// Starts OBS from its own folder, which it requires to find its data files.
+#[cfg(not(target_os = "macos"))]
 pub fn open() -> Result<(), String> {
     let exe = executable().ok_or_else(|| "obs_not_installed".to_string())?;
     let dir = exe
@@ -398,32 +420,28 @@ mod tests {
 
     const SAMPLE: &str = "synthetic=value";
 
+    #[cfg(all(target_os = "macos", corneta_contributor))]
     #[test]
-    fn the_engine_streamlabs_bundles_is_not_obs() {
-        let obs = Path::new(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe");
-        let bundled = Path::new(
-            r"C:\Program Files\Streamlabs OBS\resources\app.asar.unpacked\node_modules\obs-studio-node\obs64.exe",
-        );
-        assert_eq!(encoder_of("obs64.exe", Some(obs)), Some(Encoder::Obs));
+    #[ignore = "requires the official Streamlabs Desktop app on a disposable runner"]
+    fn streamlabs_discovery() {
+        let app = PathBuf::from(std::env::var_os("CORNETA_STREAMLABS_APP").unwrap());
         assert_eq!(
-            encoder_of("OBS64.EXE", Some(bundled)),
-            Some(Encoder::Streamlabs)
+            installed_bundle(STREAMLABS_BUNDLE)
+                .unwrap()
+                .canonicalize()
+                .unwrap(),
+            app.canonicalize().unwrap()
         );
-        assert_eq!(
-            encoder_of("obs64.exe", None),
-            Some(Encoder::Obs),
-            "an unreadable path keeps the old answer"
+        let env = environment();
+        assert!(env.streamlabs, "Expected the installed Streamlabs Desktop");
+        assert!(
+            !env.running && !env.installed,
+            "Expected OBS Studio to be absent"
         );
-        for name in ["Streamlabs OBS.exe", "streamlabs desktop.exe"] {
-            assert_eq!(encoder_of(name, None), Some(Encoder::Streamlabs));
-        }
-        for name in [
-            "chrome.exe",
-            "Streamlabs Chatbot.exe",
-            "obs-browser-page.exe",
-        ] {
-            assert_eq!(encoder_of(name, None), None, "{name} is not an encoder");
-        }
+        assert!(
+            !running().streamlabs,
+            "Expected Streamlabs Desktop to be closed"
+        );
     }
 
     #[test]
@@ -436,6 +454,13 @@ mod tests {
         assert_eq!(settings.port, 4460);
         assert!(settings.auth_required);
         assert_eq!(settings.password, SAMPLE);
+
+        let escaped = parse_global_ini(
+            r"[OBSWebSocket]
+ServerPassword=a\\b\nc\rd\q=e",
+        )
+        .unwrap();
+        assert!(escaped.password == "a\\b\nc\rd\\q=e");
 
         let untouched = parse_global_ini("[OBSWebSocket]\nFirstLoad=true\n").unwrap();
         assert!(!untouched.enabled);
@@ -507,15 +532,6 @@ mod tests {
     }
 
     #[test]
-    fn recognizes_the_obs_process_by_name() {
-        assert!(is_obs_process("obs64.exe"));
-        assert!(is_obs_process("OBS64.EXE"));
-        assert!(is_obs_process("obs"));
-        assert!(!is_obs_process("obs-browser-page.exe"));
-        assert!(!is_obs_process("corneta.exe"));
-    }
-
-    #[test]
     fn reads_obs_profile_video_codec_from_the_active_profile() {
         use crate::platforms::VideoCodec;
 
@@ -563,6 +579,19 @@ mod tests {
             Some(VideoCodec::Hevc),
             "OBS 31 user.ini wins over the stale global.ini copy"
         );
+        let relocated = dir.join("Other location");
+        let moved = relocated.join("obs-studio");
+        std::fs::create_dir_all(&moved).unwrap();
+        std::fs::write(moved.join("user.ini"), "[Basic]\nProfileDir=Sem_nome\n").unwrap();
+        let root = relocated.to_string_lossy().replace('\\', "\\\\");
+        std::fs::write(
+            dir.join("global.ini"),
+            format!("[Locations]\nConfiguration={root}\nProfiles={root}\n"),
+        )
+        .unwrap();
+        assert_eq!(read_profile_codec_from(&dir), None);
+        std::fs::rename(dir.join("basic"), moved.join("basic")).unwrap();
+        assert_eq!(read_profile_codec_from(&dir), Some(VideoCodec::Av1));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
