@@ -5,7 +5,8 @@ final class SettingsUITests: XCTestCase {
     @MainActor
     private func click(_ element: XCUIElement, in web: XCUIElement) throws {
         XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing \(element)")
-        for _ in 0..<8 where !element.isHittable {
+        for _ in 0..<8 {
+            if element.isHittable { break }
             web.scroll(byDeltaX: 0, deltaY: -420)
         }
         XCTAssertTrue(element.isHittable, "Control is outside the visible settings page: \(element)")
@@ -26,7 +27,8 @@ final class SettingsUITests: XCTestCase {
         app.typeKey("v", modifierFlags: .command)
         app.typeKey(.return, modifierFlags: [])
         if saving || button.exists {
-            button.click()
+            // Return activates the panel's default button even when the Touch Bar has a duplicate.
+            app.typeKey(.return, modifierFlags: [])
         }
         if saving {
             let written = NSPredicate { _, _ in FileManager.default.fileExists(atPath: file.path) }
