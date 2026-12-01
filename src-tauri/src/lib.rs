@@ -79,6 +79,7 @@ pub(crate) fn apply_native_language(app: &tauri::AppHandle, setting: &str) {
 
 pub struct AppState {
     quit_dialog_open: AtomicBool,
+    show_main_on_startup: AtomicBool,
     pub engine: Mutex<engine::EngineRuntime>,
     pub chat: Mutex<chat::ChatRuntime>,
     pub alerts: Mutex<alerts::AlertRuntime>,
@@ -103,6 +104,17 @@ fn show_main(app: &tauri::AppHandle) {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
+    }
+}
+
+fn request_main_window(app: &tauri::AppHandle) {
+    // A second launch can reach the single-instance listener before Tauri creates the main window.
+    app.state::<AppState>()
+        .show_main_on_startup
+        .store(true, Ordering::Release);
+    let handle = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || show_main(&handle)) {
+        log::warn!("desktop: could not schedule the window reopening: {error}");
     }
 }
 
@@ -244,7 +256,7 @@ pub fn run() {
         // Register first to prevent competing ingest listeners or duplicate engines.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if !is_login_launch(argv) {
-                show_main(app);
+                request_main_window(app);
             }
         }))
         .plugin(
@@ -295,6 +307,7 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(AppState {
+            show_main_on_startup: AtomicBool::new(!is_login_launch(std::env::args_os())),
             quit_dialog_open: AtomicBool::new(false),
             engine: Mutex::new(engine::EngineRuntime::default()),
             chat: Mutex::new(chat::ChatRuntime::default()),
@@ -454,7 +467,11 @@ pub fn run() {
                 permissions::grant_av_permissions(&w);
                 clamp_window_to_screen(&w);
             }
-            if !is_login_launch(std::env::args_os()) {
+            if app
+                .state::<AppState>()
+                .show_main_on_startup
+                .load(Ordering::Acquire)
+            {
                 show_main(app.handle());
             }
             // Entries registered by older versions lack the argument; enabling again rewrites them.
@@ -538,7 +555,7 @@ pub fn run() {
         .run(|app, event| {
             #[cfg(target_os = "macos")]
             match &event {
-                tauri::RunEvent::Reopen { .. } => show_main(app),
+                tauri::RunEvent::Reopen { .. } => request_main_window(app),
                 // A native Quit request bypasses the window close handler.
                 tauri::RunEvent::ExitRequested {
                     api, code: None, ..

@@ -1,0 +1,33 @@
+name: Contributor window branch check
+on:
+  push:
+    branches: [feat/macos-compatibility]
+    paths:
+      - .github/workflows/check-macos-window-branch.yml
+      - src-tauri/src/lib.rs
+      - scripts/check-macos-launch.swift
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 35
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/macos-tools
+      - name: Build the isolated application
+        run: |
+          export CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target"
+          pnpm contrib:app:build
+          node node_modules/@tauri-apps/cli/tauri.js bundle --bundles app \
+            --config src-tauri/tauri.contributor.conf.json \
+            --config '{"bundle":{"active":true,"createUpdaterArtifacts":false,"macOS":{"signingIdentity":"-"}}}'
+      - name: Exercise the installed window entry points
+        timeout-minutes: 4
+        run: xcrun swift scripts/check-macos-launch.swift "$PWD/.artifacts/contributor/target/release/bundle/macos/Corneta Contributor.app" --check-login
