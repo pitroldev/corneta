@@ -46,6 +46,7 @@ async function checkRehearsal() {
     } catch (error) {
       throw new Error(
         `WebKit could not decode the ${width} × ${height} JPEG: ${error.message}`,
+        { cause: error },
       );
     }
     if (img.naturalWidth !== width || img.naturalHeight !== height)
