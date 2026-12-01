@@ -1,0 +1,29 @@
+name: Contributor Keychain branch check
+on:
+  push:
+    branches: [feat/macos-compatibility]
+    paths:
+      - .github/workflows/check-macos-keychain-branch.yml
+      - src-tauri/src/keys.rs
+      - src-tauri/macos/system.m
+      - scripts/check-macos-keychain.sh
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+      TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/macos-tools
+      - name: Compile Contributor credential checks
+        run: CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target" cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --no-run
+      - name: Exercise ordinary and locked Keychains
+        timeout-minutes: 3
+        run: bash scripts/check-macos-keychain.sh

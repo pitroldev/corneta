@@ -1,6 +1,18 @@
 #import <AppKit/AppKit.h>
 #include <string.h>
 #import <IOKit/IOKitLib.h>
+#import <Security/Security.h>
+
+int corneta_user_keychain_locked(void) {
+    // Match the keyring provider's user-domain file Keychain.
+    SecKeychainRef keychain = NULL;
+    if (SecKeychainCopyDomainDefault(kSecPreferencesDomainUser, &keychain) != errSecSuccess || !keychain)
+        return 0;
+    SecKeychainStatus state = 0;
+    OSStatus result = SecKeychainGetStatus(keychain, &state);
+    CFRelease(keychain);
+    return result == errSecSuccess && !(state & kSecUnlockStateStatus);
+}
 
 int corneta_preferred_language(void) {
     @autoreleasepool {

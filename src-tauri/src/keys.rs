@@ -32,7 +32,20 @@ pub fn get_key(target_id: &str) -> Option<String> {
 
 /// Recovery journals must distinguish a missing entry from an unavailable vault.
 pub(crate) fn read_key(target_id: &str) -> Result<Option<String>, String> {
+    #[cfg(target_os = "macos")]
+    if user_keychain_locked() {
+        return Err(crate::i18n::Msg::VaultReadFailed.now());
+    }
     read_key_with(|| Entry::new(SERVICE, target_id)?.get_password())
+}
+
+#[cfg(target_os = "macos")]
+fn user_keychain_locked() -> bool {
+    unsafe extern "C" {
+        fn corneta_user_keychain_locked() -> libc::c_int;
+    }
+    // SAFETY: the bridge reads the user Keychain status without taking any Rust pointers.
+    unsafe { corneta_user_keychain_locked() != 0 }
 }
 
 fn read_key_with(read: impl FnOnce() -> keyring::Result<String>) -> Result<Option<String>, String> {
@@ -44,6 +57,10 @@ fn read_key_with(read: impl FnOnce() -> keyring::Result<String>) -> Result<Optio
 }
 
 pub fn clear_key(target_id: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if user_keychain_locked() {
+        return Err(crate::i18n::Msg::VaultDeleteAccessDenied.now());
+    }
     clear_key_with(
         || Entry::new(SERVICE, target_id)?.delete_credential(),
         || forget_present(target_id),
@@ -185,6 +202,7 @@ mod tests {
             ])
             .env(FIXTURE, id.to_string())
             .status();
+        println!("Reading the credential after the second process exited.");
         let replaced = read_key(&slot);
         if let Some(path) = std::env::var_os("CORNETA_TEST_KEYCHAIN_PATH") {
             check_locked_keychain(std::path::Path::new(&path), &slot);
@@ -217,12 +235,18 @@ mod tests {
         assert_eq!(relative.file_name().unwrap(), "fixture.keychain-db");
 
         let mut keychain = SecKeychain::open(&path).unwrap();
+        println!("Locking the disposable Keychain.");
         assert!(std::process::Command::new("/usr/bin/security")
             .arg("lock-keychain")
             .arg(&path)
             .status()
             .unwrap()
             .success());
+        assert!(
+            user_keychain_locked(),
+            "The credential provider must use the locked fixture."
+        );
+        println!("Checking credential state while the Keychain is locked.");
         assert!(read_key(slot).is_err());
         assert_eq!(
             observe_presence(slot),
@@ -232,6 +256,7 @@ mod tests {
             }
         );
         assert!(clear_key(slot).is_err());
+        println!("Unlocking the disposable Keychain.");
         keychain.unlock(Some("corneta-ci")).unwrap();
         assert_eq!(
             read_key(slot).unwrap().as_deref(),
