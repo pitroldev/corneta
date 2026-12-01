@@ -30,6 +30,7 @@ hdiutil detach "$work/mount"
 mounted=false
 codesign --verify --deep --strict "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  python3 scripts/macos_hosted_icons.py "$work"
   xcrun swift scripts/check-macos-launch.swift "$installed"
 fi
 
@@ -53,6 +54,6 @@ if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   TEST_RUNNER_CORNETA_INSTALLED_APP="$installed" TEST_RUNNER_CORNETA_UI_EXPORTS="$work/exports" \
     xcodebuild test -project scripts/macos-ui/CornetaUI.xcodeproj -scheme CornetaUITests \
       -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$work/xcode" \
-      -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 150
+      -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
 fi
 echo "Installed the Contributor DMG and updated its application from 0.0.1 to $version."

@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 
 from macos_fanout import check_fanout
+from macos_hosted_icons import prepare_hosted_icons
 
 
 OBS_VERSION = "33.0.3"
@@ -91,38 +92,6 @@ def check_streamlabs(work, target):
         if process.poll() is not None:
             raise RuntimeError("The unrelated process exited before encoder discovery completed")
     print(f"Verified closed Streamlabs Desktop {STREAMLABS_VERSION} discovery on {arch}.", flush=True)
-
-
-def prepare_hosted_icons(work):
-    if platform.machine() != "x86_64" or platform.mac_ver()[0].split(".")[0] != "26":
-        return
-    source = work / "icon.swift"
-    source.write_text(
-        "import AppKit\nimport UniformTypeIdentifiers\n"
-        "guard let data = NSWorkspace.shared.icon(for: UTType.application).tiffRepresentation, "
-        "!data.isEmpty else { exit(1) }\n"
-    )
-    probe = work / "check-icon"
-    run("swiftc", source, "-o", probe)
-    try:
-        run(probe, timeout=10)
-        return
-    except subprocess.TimeoutExpired:
-        print("Restarting the hosted user's stalled IconServices agent.", flush=True)
-    # The Intel VM's virtual GPU lacks a shader slice. See actions/runner-images#14751.
-    label = "com.apple.iconservices.iconservicesagent"
-    domain = f"gui/{os.getuid()}"
-    original = Path("/System/Library/LaunchAgents") / f"{label}.plist"
-    with original.open("rb") as stream:
-        agent = plistlib.load(stream)
-    agent.setdefault("EnvironmentVariables", {})["MTL_ERROR_MODE"] = "nslog"
-    fixture = work / original.name
-    with fixture.open("wb") as stream:
-        plistlib.dump(agent, stream)
-    subprocess.run(["launchctl", "bootout", f"{domain}/{label}"], timeout=30)
-    run("launchctl", "bootstrap", domain, fixture, timeout=30)
-    run(probe, timeout=30)
-    print("Verified native icon rendering on the hosted Intel desktop.", flush=True)
 
 
 def prepare_profile(config, work):
