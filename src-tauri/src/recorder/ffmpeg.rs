@@ -53,6 +53,23 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+pub(super) enum RecordingEvent {
+    CheckHealth,
+    Encoder(Option<CommandEvent>),
+}
+
+pub(super) async fn next_recording_event(
+    events: &mut tauri::async_runtime::Receiver<CommandEvent>,
+    checks: &mut tokio::time::Interval,
+) -> RecordingEvent {
+    tokio::select! {
+        // Frequent encoder progress must not postpone disk, stall or cancellation checks.
+        biased;
+        _ = checks.tick() => RecordingEvent::CheckHealth,
+        event = events.recv() => RecordingEvent::Encoder(event),
+    }
+}
+
 /// Recording failures must not change the live stream's state.
 pub async fn run(
     app: AppHandle,
@@ -118,10 +135,11 @@ pub async fn run(
         let mut last_disk = Instant::now();
         let mut reason = REASON_DIED;
 
+        let mut checks = tokio::time::interval(Duration::from_secs(2));
+        checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            let ev = tokio::time::timeout(Duration::from_secs(2), rx.recv()).await;
-            match ev {
-                Ok(Some(CommandEvent::Stdout(b))) => {
+            match next_recording_event(&mut rx, &mut checks).await {
+                RecordingEvent::Encoder(Some(CommandEvent::Stdout(b))) => {
                     let text = String::from_utf8_lossy(&b);
                     for line in text.lines() {
                         let Some(out_ms) = domain::parse_out_time_ms(line) else {
@@ -149,16 +167,17 @@ pub async fn run(
                         }
                     }
                 }
-                Ok(Some(CommandEvent::Stderr(b))) => {
+                RecordingEvent::Encoder(Some(CommandEvent::Stderr(b))) => {
                     let raw = String::from_utf8_lossy(&b);
                     let t = raw.trim();
                     if !t.is_empty() {
                         log::warn!("recording/ffmpeg: {t}");
                     }
                 }
-                Ok(Some(CommandEvent::Terminated(_))) | Ok(None) => break,
-                Ok(Some(_)) => {}
-                Err(_) => {
+                RecordingEvent::Encoder(Some(CommandEvent::Terminated(_)))
+                | RecordingEvent::Encoder(None) => break,
+                RecordingEvent::Encoder(Some(_)) => {}
+                RecordingEvent::CheckHealth => {
                     if !running.load(Ordering::Relaxed) {
                         reason = domain::REASON_STOP;
                         break;

@@ -338,6 +338,35 @@ fn mounted_recording_volume() {
     );
 }
 
+#[tokio::test]
+async fn recorder_checks_health_while_encoder_events_are_ready() {
+    use super::ffmpeg::{next_recording_event, RecordingEvent};
+    use std::time::Duration;
+    use tauri_plugin_shell::process::CommandEvent;
+    use tokio::time::{interval_at, Instant, MissedTickBehavior};
+
+    let (sender, mut events) = tokio::sync::mpsc::channel(2);
+    for _ in 0..2 {
+        sender.try_send(CommandEvent::Stdout(Vec::new())).unwrap();
+    }
+    let period = Duration::from_secs(3600);
+    let mut checks = interval_at(Instant::now() + period, period);
+    checks.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    assert!(matches!(
+        next_recording_event(&mut events, &mut checks).await,
+        RecordingEvent::Encoder(Some(_))
+    ));
+    checks.reset_at(Instant::now() - Duration::from_secs(1));
+    assert!(matches!(
+        next_recording_event(&mut events, &mut checks).await,
+        RecordingEvent::CheckHealth
+    ));
+    assert!(matches!(
+        next_recording_event(&mut events, &mut checks).await,
+        RecordingEvent::Encoder(Some(_))
+    ));
+}
+
 #[test]
 fn stopping_does_not_consume_a_restart_attempt() {
     let mut b = RestartBudget::default();

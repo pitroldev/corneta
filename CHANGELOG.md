@@ -14,6 +14,7 @@ in English and Portuguese, with the installers.
 
 ### Fixed
 
+- Recording continues to monitor available space and stalled timestamps while FFmpeg reports progress.
 - Checking a recording folder preserves existing files. Test recordings keep earlier videos, and macOS warns when the selected volume can disconnect.
 - OBS profile detection follows custom configuration and profile folders, including on macOS.
 - Replay waits for video data before restoring a seek when opening a recording or switching segments.
