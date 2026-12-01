@@ -246,26 +246,14 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn temporary_chat() -> (std::path::PathBuf, JournalWriter) {
+    fn temporary_chat() -> (tempfile::TempPath, JournalWriter) {
         temporary_chat_with_hook(|| {})
     }
 
     fn temporary_chat_with_hook(
         before_write: impl FnOnce() + Send + 'static,
-    ) -> (std::path::PathBuf, JournalWriter) {
-        let path = std::env::temp_dir().join(format!(
-            "corneta-chat-journal-{}-{}.ndjson",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        let file = std::fs::OpenOptions::new()
-            .create_new(true)
-            .write(true)
-            .open(&path)
-            .unwrap();
+    ) -> (tempfile::TempPath, JournalWriter) {
+        let (file, path) = tempfile::NamedTempFile::new().unwrap().into_parts();
         let writer = JournalWriter::start_with_write_hook(file, 0, true, (), before_write);
         (path, writer)
     }
@@ -291,7 +279,6 @@ mod tests {
             std::fs::read_to_string(&path).unwrap(),
             "{\"unavailable\":true,\"t\":0}\n"
         );
-        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -303,7 +290,6 @@ mod tests {
         assert!(text.len() <= 2048);
         let gap: Value = serde_json::from_str(text.trim()).unwrap();
         assert_eq!(gap, json!({"t":1000,"gap":1000}));
-        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -315,7 +301,6 @@ mod tests {
         writer.close();
         let text = std::fs::read_to_string(&path).unwrap();
         assert_eq!(text, "{\"unavailable\":true,\"t\":0}\n");
-        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
@@ -328,21 +313,12 @@ mod tests {
         assert!(text.len() <= 2048);
         assert!(text.contains("first"));
         assert!(!text.contains(&"x".repeat(100)));
-        std::fs::remove_file(path).unwrap();
     }
 
     #[test]
     fn writes_in_order_drains_and_reserves_space_for_end() {
-        let path = std::env::temp_dir().join(format!(
-            "corneta-journal-{}-{}.ndjson",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
+        let path = tempfile::NamedTempFile::new().unwrap().into_temp_path();
         let file = std::fs::OpenOptions::new()
-            .create_new(true)
             .append(true)
             .open(&path)
             .unwrap();
@@ -364,6 +340,5 @@ mod tests {
         for (i, sample) in samples.iter().enumerate() {
             assert_eq!(sample["t"], i as u64);
         }
-        std::fs::remove_file(path).unwrap();
     }
 }
