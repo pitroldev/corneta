@@ -1,6 +1,7 @@
 """Check Corneta's desktop commands and both RTMP outputs against a disposable OBS fixture."""
 
 from array import array
+import base64
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -167,7 +168,23 @@ def check_fanout(work, target, binaries):
                     if self.path == "/failed":
                         n = min(int(self.headers.get("Content-Length", 0)), 1024)
                         raise RuntimeError(self.rfile.read(n).decode(errors="replace"))
-                    check_phase(self.path.removeprefix("/"))
+                    if self.path == "/preview":
+                        size = int(self.headers.get("Content-Length", 0))
+                        if not 0 < size < 1_000_000:
+                            raise ValueError("Unexpected fixture preview size")
+                        jpeg = base64.b64decode(self.rfile.read(size), validate=True)
+                        # Hosted WebKit can decode the image even when its virtual GPU cannot read canvas pixels.
+                        result = subprocess.run(
+                            [binaries / "ffmpeg", "-v", "error", "-f", "image2pipe", "-c:v", "mjpeg",
+                             "-i", "pipe:0", "-frames:v", "1", "-vf", "scale=32:18",
+                             "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1"],
+                            input=jpeg, stdout=subprocess.PIPE, check=True, timeout=10,
+                        )
+                        red = result.stdout[::3]
+                        if len(result.stdout) != 32 * 18 * 3 or max(red) - min(red) < 80:
+                            raise RuntimeError("Expected the synthetic color pattern in the decoded JPEG")
+                    else:
+                        check_phase(self.path.removeprefix("/"))
                     self.reply(200, b"OK")
                 except Exception as error:
                     failure = error

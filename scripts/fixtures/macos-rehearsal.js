@@ -41,22 +41,25 @@ async function checkRehearsal() {
     button.click();
   }
   async function checkImage(img, width, height) {
-    await img.decode();
+    try {
+      await img.decode();
+    } catch (error) {
+      throw new Error(
+        `WebKit could not decode the ${width} × ${height} JPEG: ${error.message}`,
+      );
+    }
     if (img.naturalWidth !== width || img.naturalHeight !== height)
       throw new Error(
         `Unexpected preview size ${img.naturalWidth} × ${img.naturalHeight}`,
       );
-    const canvas = document.createElement("canvas");
-    canvas.width = 32;
-    canvas.height = 18;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const red = pixels.filter((_, index) => index % 4 === 0);
-    if (Math.max(...red) - Math.min(...red) < 80)
-      throw new Error(
-        "Expected the synthetic color pattern in the decoded preview",
-      );
+    const prefix = "data:image/jpeg;base64,";
+    if (!img.src.startsWith(prefix)) throw new Error("Expected a JPEG preview");
+    const response = await fetch("/preview", {
+      method: "POST",
+      body: img.src.slice(prefix.length),
+    });
+    if (!response.ok)
+      throw new Error("The local receiver rejected the preview");
   }
 
   await click("Rehearse");
