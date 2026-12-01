@@ -66,6 +66,7 @@ notify-rust = { git = "https://github.com/hoodie/notify-rust", rev = "a733009b2c
 libc = "0.2"
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
+security-framework = { version = "3.7.0", default-features = false }
 tauri = { version = "2.11.5", features = ["test"] }
 
 [target.'cfg(windows)'.dependencies]

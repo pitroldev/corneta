@@ -18,7 +18,12 @@ fn entry(target_id: &str) -> Result<Entry, String> {
 pub fn set_key(target_id: &str, key: &str) -> Result<(), String> {
     entry(target_id)?
         .set_password(key)
-        .map_err(|e| format!("set_password: {e}"))
+        .map_err(|e| format!("set_password: {e}"))?;
+    seen_present()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(target_id.to_owned());
+    Ok(())
 }
 
 pub fn get_key(target_id: &str) -> Option<String> {
@@ -100,38 +105,44 @@ fn seen_present() -> &'static Mutex<HashSet<String>> {
     SEEN_PRESENT.get_or_init(|| Mutex::new(HashSet::new()))
 }
 
-pub fn remember_present<'a>(ids: impl Iterator<Item = &'a str>) {
-    if let Ok(mut seen) = seen_present().lock() {
-        for id in ids {
-            seen.insert(id.to_string());
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SecretPresence {
+    pub present: bool,
+    pub vanished: bool,
+}
+
+pub(crate) fn observe_presence(id: &str) -> SecretPresence {
+    let present = read_key(id).ok().map(|value| value.is_some());
+    let mut seen = seen_present().lock().unwrap_or_else(|e| e.into_inner());
+    record_presence(&mut seen, id, present)
+}
+
+fn record_presence(seen: &mut HashSet<String>, id: &str, present: Option<bool>) -> SecretPresence {
+    match present {
+        Some(true) => {
+            seen.insert(id.to_owned());
+            SecretPresence {
+                present: true,
+                vanished: false,
+            }
         }
+        Some(false) => SecretPresence {
+            present: false,
+            vanished: seen.remove(id),
+        },
+        // A locked or unavailable vault cannot confirm that a previously saved key disappeared.
+        None => SecretPresence {
+            present: seen.contains(id),
+            vanished: false,
+        },
     }
 }
 
-pub fn forget_present(target_id: &str) {
-    if let Ok(mut seen) = seen_present().lock() {
-        seen.remove(target_id);
-    }
-}
-
-/// Report each unexpected disappearance once; omit deliberately removed destinations from `current`.
-pub fn drain_vanished(current: &[(String, bool)]) -> Vec<String> {
-    let Ok(mut seen) = seen_present().lock() else {
-        return vec![];
-    };
-    let vanished = vanished_ids(&seen, current);
-    for id in &vanished {
-        seen.remove(id);
-    }
-    vanished
-}
-
-fn vanished_ids(seen: &HashSet<String>, current: &[(String, bool)]) -> Vec<String> {
-    current
-        .iter()
-        .filter(|(id, present)| !present && seen.contains(id))
-        .map(|(id, _)| id.clone())
-        .collect()
+fn forget_present(target_id: &str) {
+    seen_present()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(target_id);
 }
 
 #[cfg(test)]
@@ -147,17 +158,83 @@ mod tests {
             Ok("github-hosted"),
             "Run this check only on a disposable hosted runner."
         );
-        let slot = format!("ci-keychain-{}", std::process::id());
+        const FIXTURE: &str = "CORNETA_TEST_KEYCHAIN_UUID";
+        if let Ok(value) = std::env::var(FIXTURE) {
+            let slot = format!("ci-keychain-{}", uuid::Uuid::parse_str(&value).unwrap());
+            assert_eq!(
+                read_key(&slot).unwrap().as_deref(),
+                Some("first synthetic value")
+            );
+            set_key(&slot, "replacement fixture").unwrap();
+            return;
+        }
+
+        let id = uuid::Uuid::new_v4();
+        let slot = format!("ci-keychain-{id}");
         assert_eq!(read_key(&slot).unwrap(), None);
         set_key(&slot, "first synthetic value").unwrap();
-        assert!(has_key(&slot));
-        set_key(&slot, "replacement fixture").unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "keys::tests::contributor_keychain_round_trip",
+            ])
+            .env(FIXTURE, id.to_string())
+            .status();
+        let replaced = read_key(&slot);
+        if let Some(path) = std::env::var_os("CORNETA_TEST_KEYCHAIN_PATH") {
+            check_locked_keychain(std::path::Path::new(&path), &slot);
+        }
+        clear_key(&slot).unwrap();
+        assert!(
+            child.unwrap().success(),
+            "The second process could not use the saved credential."
+        );
+        assert_eq!(replaced.unwrap().as_deref(), Some("replacement fixture"));
+        assert_eq!(read_key(&slot).unwrap(), None);
+        println!("Verified credential persistence, replacement and deletion across Contributor processes.");
+    }
+
+    #[cfg(all(target_os = "macos", corneta_contributor))]
+    fn check_locked_keychain(path: &std::path::Path, slot: &str) {
+        use security_framework::os::macos::keychain::SecKeychain;
+        let root = std::path::PathBuf::from(std::env::var_os("RUNNER_TEMP").unwrap())
+            .canonicalize()
+            .unwrap();
+        let path = path.canonicalize().unwrap();
+        let relative = path.strip_prefix(root).unwrap();
+        assert_eq!(relative.components().count(), 2);
+        assert!(relative
+            .parent()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("corneta-keychain."));
+        assert_eq!(relative.file_name().unwrap(), "fixture.keychain-db");
+
+        let _interaction = SecKeychain::disable_user_interaction().unwrap();
+        let mut keychain = SecKeychain::open(&path).unwrap();
+        assert!(std::process::Command::new("/usr/bin/security")
+            .arg("lock-keychain")
+            .arg(&path)
+            .status()
+            .unwrap()
+            .success());
+        assert!(read_key(slot).is_err());
         assert_eq!(
-            read_key(&slot).unwrap().as_deref(),
+            observe_presence(slot),
+            SecretPresence {
+                present: true,
+                vanished: false
+            }
+        );
+        assert!(clear_key(slot).is_err());
+        keychain.unlock(Some("corneta-ci")).unwrap();
+        assert_eq!(
+            read_key(slot).unwrap().as_deref(),
             Some("replacement fixture")
         );
-        clear_key(&slot).unwrap();
-        assert_eq!(read_key(&slot).unwrap(), None);
+        println!("Verified recovery from a locked disposable Keychain without a lost-key report.");
     }
 
     #[test]
@@ -210,46 +287,32 @@ mod tests {
         assert!(clear_keys_with(&["access", "refresh"], |_| Ok(())).is_ok());
     }
 
-    fn id_set(ids: &[&str]) -> HashSet<String> {
-        ids.iter().map(|s| (*s).to_string()).collect()
+    #[test]
+    fn an_unavailable_vault_preserves_known_presence_until_absence_is_confirmed() {
+        let mut seen = HashSet::new();
+        let key = "destination";
+        assert_eq!(
+            record_presence(&mut seen, key, None),
+            SecretPresence::default()
+        );
+        let saved = record_presence(&mut seen, key, Some(true));
+        assert!(saved.present && !saved.vanished);
+        assert_eq!(record_presence(&mut seen, key, None), saved);
+        assert_eq!(record_presence(&mut seen, key, Some(true)), saved);
+        assert_eq!(record_presence(&mut seen, key, None), saved);
+        let missing = record_presence(&mut seen, key, Some(false));
+        assert!(!missing.present && missing.vanished);
+        assert_eq!(
+            record_presence(&mut seen, key, Some(false)),
+            SecretPresence::default()
+        );
     }
 
     #[test]
-    fn reports_unexpected_credential_disappearance() {
-        let seen = id_set(&["destino-1", "destino-2"]);
-        let current = vec![
-            ("destino-1".to_string(), true),
-            ("destino-2".to_string(), false),
-        ];
-        assert_eq!(vanished_ids(&seen, &current), vec!["destino-2".to_string()]);
-    }
-
-    #[test]
-    fn never_present_credentials_are_not_reported_missing() {
-        let seen = id_set(&[]);
-        let current = vec![("novo".to_string(), false)];
-        assert!(vanished_ids(&seen, &current).is_empty());
-    }
-
-    #[test]
-    fn removed_destinations_are_not_reported_missing() {
-        let seen = id_set(&["foi-embora"]);
-        let current: Vec<(String, bool)> = vec![];
-        assert!(vanished_ids(&seen, &current).is_empty());
-    }
-
-    #[test]
-    fn intentional_deletion_is_not_reported_missing() {
-        remember_present(["apagada-na-mao"].into_iter());
-        forget_present("apagada-na-mao");
-        assert!(drain_vanished(&[("apagada-na-mao".to_string(), false)]).is_empty());
-    }
-
-    #[test]
-    fn reports_each_disappearance_once() {
-        remember_present(["some-uma-vez"].into_iter());
-        let current = vec![("some-uma-vez".to_string(), false)];
-        assert_eq!(drain_vanished(&current), vec!["some-uma-vez".to_string()]);
-        assert!(drain_vanished(&current).is_empty());
+    fn explicit_deletion_does_not_report_a_credential_loss() {
+        let id = "fixture-forgotten";
+        seen_present().lock().unwrap().insert(id.into());
+        forget_present(id);
+        assert!(!record_presence(&mut seen_present().lock().unwrap(), id, Some(false)).vanished);
     }
 }

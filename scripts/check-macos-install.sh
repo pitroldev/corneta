@@ -48,6 +48,6 @@ actual=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$instal
 codesign --verify --deep --strict "$installed"
 diff -qr "$app" "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
-  xcrun swift scripts/check-macos-launch.swift "$installed"
+  xcrun swift scripts/check-macos-launch.swift "$installed" --check-login
 fi
 echo "Installed the Contributor DMG and updated its application from 0.0.1 to $version."

@@ -20,5 +20,5 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --skip contributor_keychain_round_trip --skip authenticated_obs_loopback --skip mounted_recording_volume --test-threads=1 --nocapture
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   bash scripts/check-macos-recording-volume.sh
-  cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored --exact keys::tests::contributor_keychain_round_trip
+  bash scripts/check-macos-keychain.sh
 fi

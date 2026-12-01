@@ -92,7 +92,13 @@ pub struct AppState {
 /// Passed by the autostart entry, so a login start opens in the tray instead of on screen.
 const AUTOSTART_ARG: &str = "--autostart";
 
+fn is_login_launch(args: impl IntoIterator<Item = impl AsRef<std::ffi::OsStr>>) -> bool {
+    args.into_iter().any(|arg| arg.as_ref() == AUTOSTART_ARG)
+}
+
 fn show_main(app: &tauri::AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.show();
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -236,8 +242,10 @@ pub fn run() {
     install_tls_provider();
     let builder = tauri::Builder::default()
         // Register first to prevent competing ingest listeners or duplicate engines.
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            show_main(app);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if !is_login_launch(argv) {
+                show_main(app);
+            }
         }))
         .plugin(
             tauri_plugin_log::Builder::new()
@@ -446,7 +454,7 @@ pub fn run() {
                 permissions::grant_av_permissions(&w);
                 clamp_window_to_screen(&w);
             }
-            if !std::env::args().any(|arg| arg == AUTOSTART_ARG) {
+            if !is_login_launch(std::env::args_os()) {
                 show_main(app.handle());
             }
             // Entries registered by older versions lack the argument; enabling again rewrites them.
