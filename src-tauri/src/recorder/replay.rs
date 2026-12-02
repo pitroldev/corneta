@@ -710,7 +710,7 @@ mod tests {
                 "-v".into(),
                 "error".into(),
                 "-show_entries".into(),
-                "format=duration:stream=codec_name,codec_type:packet=stream_index,data_hash".into(),
+                "format=duration:stream=codec_name,codec_type:packet=stream_index,data_hash,pos,size".into(),
                 "-show_packets".into(),
                 "-show_data_hash".into(),
                 "sha256".into(),
@@ -731,6 +731,77 @@ mod tests {
                 .push(packet["data_hash"].as_str().unwrap().to_owned());
         }
         tracks
+    }
+
+    #[test]
+    #[ignore = "requires verified ffmpeg and ffprobe on PATH in a disposable contributor checkout"]
+    fn interrupted_recording_recovers_each_complete_audio_and_video_packet() {
+        let fixture = FixtureDirectory::new();
+        let source = fixture.0.join("source.mp4");
+        let complete = fixture.0.join("complete.mp4");
+        let interrupted = fixture.0.join("interrupted.mp4");
+        let prepared = fixture.0.join("prepared.mp4");
+        let mut args = domain::test_args(&source);
+        // Multiple fragments leave both tracks playable when the final fragment is interrupted.
+        let output = args.pop().unwrap();
+        args.extend(["-g".into(), "15".into(), output]);
+        media_command("ffmpeg", &args);
+        media_command(
+            "ffmpeg",
+            &domain::record_args(&source.to_string_lossy(), &complete),
+        );
+        let reference = media_probe(&complete);
+        let bytes = std::fs::read(complete).unwrap();
+        let byte_field = |packet: &serde_json::Value, key: &str| -> usize {
+            packet[key].as_str().unwrap().parse().unwrap()
+        };
+        for track in [0, 1] {
+            let mut expected = reference.clone();
+            let packets = expected["packets"].as_array_mut().unwrap();
+            let packet = packets
+                .iter()
+                .rfind(|p| p["stream_index"] == track)
+                .unwrap();
+            let cut = byte_field(packet, "pos") + byte_field(packet, "size") / 2;
+            packets.retain(|p| byte_field(p, "pos") + byte_field(p, "size") <= cut);
+            std::fs::write(&interrupted, &bytes[..cut]).unwrap();
+            assert_eq!(replay_status(&interrupted).reason, Some("fragmented"));
+            let version = fingerprint(&interrupted).unwrap();
+            media_command("ffmpeg", &domain::remux_args(&interrupted, &prepared));
+            assert_eq!(
+                commit_output(&interrupted, &version, &prepared).state,
+                "ready"
+            );
+            let recovered = packet_hashes(&media_probe(&interrupted));
+            assert_eq!(recovered.len(), 2);
+            assert!(
+                recovered == packet_hashes(&expected),
+                "Recovered packets differ after a partial write in track {track}"
+            );
+            decode_audio_and_video(&interrupted);
+        }
+    }
+
+    fn decode_audio_and_video(path: &Path) {
+        media_command(
+            "ffmpeg",
+            &[
+                "-hide_banner",
+                "-v",
+                "error",
+                "-xerror",
+                "-i",
+                path.to_string_lossy().as_ref(),
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a:0",
+                "-f",
+                "null",
+                "-",
+            ]
+            .map(String::from),
+        );
     }
 
     #[test]
@@ -780,24 +851,7 @@ mod tests {
             "preparation must preserve the recording duration"
         );
         for path in [&source, &recording] {
-            media_command(
-                "ffmpeg",
-                &[
-                    "-hide_banner".into(),
-                    "-v".into(),
-                    "error".into(),
-                    "-xerror".into(),
-                    "-i".into(),
-                    path.to_string_lossy().into_owned(),
-                    "-map".into(),
-                    "0:v:0".into(),
-                    "-map".into(),
-                    "0:a:0".into(),
-                    "-f".into(),
-                    "null".into(),
-                    "-".into(),
-                ],
-            );
+            decode_audio_and_video(path);
         }
         #[cfg(all(target_os = "macos", corneta_contributor))]
         if std::env::var("RUNNER_ENVIRONMENT").as_deref() == Ok("github-hosted") {

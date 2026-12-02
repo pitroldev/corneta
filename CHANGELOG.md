@@ -15,6 +15,7 @@ in English and Portuguese, with the installers.
 ### Fixed
 
 - Recording settings preserve long folder paths. On macOS, recordings and exported clips also keep trailing spaces in folder names selected in Finder.
+- Preparing an interrupted recording for replay recovers intact audio and video packets when the last packet was only partially written.
 
 ## [0.18.0] - 2026-12-01
 
