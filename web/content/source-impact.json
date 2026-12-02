@@ -94,8 +94,8 @@
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "b3580af2dfe0818812124c63b775dd0d74758e35",
-      "reason": "Added highlight overlay fields and optional vertical feed enum; copy vs transcode modes and rules did not change."
+      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
+      "reason": "The change preserves the folder selected for recording. The three encoding modes still select copying or transcoding per destination as described."
     },
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
@@ -208,8 +208,8 @@
     {
       "article": "en/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "b3580af2dfe0818812124c63b775dd0d74758e35",
-      "reason": "Added highlight overlay fields and optional vertical feed enum; auto-bitrate settings and defaults did not change."
+      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
+      "reason": "The change preserves the folder selected for recording. Auto-bitrate still defaults to enabled and adjusts only outputs being transcoded."
     },
     {
       "article": "en/help/quality/auto-bitrate.mdx",
@@ -424,8 +424,8 @@
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "b3580af2dfe0818812124c63b775dd0d74758e35",
-      "reason": "Added highlight overlay fields and optional vertical feed enum; copy vs transcode modes and rules did not change."
+      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
+      "reason": "The change preserves the folder selected for recording. The three encoding modes still select copying or transcoding per destination as described."
     },
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
@@ -556,8 +556,8 @@
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "b3580af2dfe0818812124c63b775dd0d74758e35",
-      "reason": "Added highlight overlay fields and optional vertical feed enum; auto-bitrate settings and defaults did not change."
+      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
+      "reason": "The change preserves the folder selected for recording. Auto-bitrate still defaults to enabled and adjusts only outputs being transcoded."
     },
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
