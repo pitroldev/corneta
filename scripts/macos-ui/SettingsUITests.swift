@@ -96,7 +96,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(selected.waitForExistence(timeout: 15), "Settings did not show the selected folder. \(web.debugDescription)")
         try click(pick, in: web)
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The second folder panel did not appear")
-        cancel.click()
+        app.typeKey(.escape, modifierFlags: [])
         let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !cancel.exists }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 15), .completed, "The folder panel did not close")
         XCTAssertTrue(selected.exists, "Cancelling the picker changed the selected folder")
