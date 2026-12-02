@@ -87,10 +87,13 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The recording folder panel did not appear")
         goTo(folder, in: app)
         if cancel.exists { app.typeKey(.return, modifierFlags: []) }
+        let paths = [folder.path, folder.resolvingSymlinksInPath().path].flatMap {
+            [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping]
+        }
         let selected = web.staticTexts.matching(
-            NSPredicate(format: "label ENDSWITH %@ OR value ENDSWITH %@", folder.lastPathComponent, folder.lastPathComponent)
+            NSPredicate(format: "label IN %@ OR value IN %@", argumentArray: [paths, paths])
         ).firstMatch
-        XCTAssertTrue(selected.waitForExistence(timeout: 15), "Settings did not show the selected folder")
+        XCTAssertTrue(selected.waitForExistence(timeout: 15), "Settings did not show the selected folder. \(web.debugDescription)")
         try click(pick, in: web)
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The second folder panel did not appear")
         cancel.click()
