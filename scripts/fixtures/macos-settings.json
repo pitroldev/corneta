@@ -10,6 +10,7 @@
   "settings": {
     "autostart": false,
     "minimizeToTray": true,
+    "recordVideo": true,
     "streamTitle": "PrivateFixtureTitle41"
   },
   "targets": [
