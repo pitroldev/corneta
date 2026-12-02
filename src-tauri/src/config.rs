@@ -8,6 +8,8 @@ use tauri::{AppHandle, Manager};
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 const MAX_TARGETS: usize = 32;
 const MAX_PROFILES: usize = 20;
+// Bound the setting at the Windows extended-path limit without truncating a folder name.
+const MAX_MEDIA_DIR_UTF16: usize = 32_767;
 pub(crate) const MAX_CONFIG_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Debug)]
@@ -814,7 +816,11 @@ impl AppConfig {
             s.theme = default_theme();
         }
         s.record_video_keep_gb = s.record_video_keep_gb.clamp(1, 2048);
-        s.record_video_dir = s.record_video_dir.trim().chars().take(400).collect();
+        let directory = media_directory(&s.record_video_dir);
+        if directory.encode_utf16().count() > MAX_MEDIA_DIR_UTF16 {
+            return Err(Msg::RecordDirUnusable.text(l));
+        }
+        s.record_video_dir = directory.to_owned();
         Ok(self)
     }
 }
@@ -903,6 +909,15 @@ fn url_has_userinfo(url: &str) -> bool {
             .next()
             .is_some_and(|authority| authority.contains('@'))
     })
+}
+
+pub(crate) fn media_directory(value: &str) -> &str {
+    // A trailing space can distinguish two folders returned by the macOS picker.
+    if cfg!(unix) && Path::new(value).is_absolute() {
+        value
+    } else {
+        value.trim()
+    }
 }
 
 /// Only a plain absolute path on a local drive; an empty value selects the session directory.
@@ -1962,6 +1977,51 @@ mod tests {
             .unwrap();
             assert_eq!(cfg.settings.record_video_dir, accepted);
         }
+    }
+
+    #[test]
+    fn recording_folder_survives_import_and_reload_without_shortening() {
+        let component = "a".repeat(120);
+        let path = Path::new(LOCAL_DIR)
+            .join(&component)
+            .join(&component)
+            .join(&component)
+            .join(&component)
+            .join("Clips");
+        let chosen = path.to_str().unwrap();
+        let config = import(&edited(|file| {
+            file["settings"]["recordVideoDir"] = json!(chosen)
+        }))
+        .unwrap();
+        assert_eq!(config.settings.record_video_dir, chosen);
+        let reloaded =
+            config_from_value(serde_json::to_value(config).unwrap(), Locale::En).unwrap();
+        assert_eq!(reloaded.settings.record_video_dir, chosen);
+    }
+
+    #[test]
+    fn oversized_recording_folder_is_rejected_instead_of_redirected() {
+        let mut config = AppConfig::default();
+        config.settings.record_video_dir = "x".repeat(MAX_MEDIA_DIR_UTF16 + 1);
+        assert!(config
+            .validate_and_normalize_for_locale(Locale::En)
+            .is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn media_folder_with_a_trailing_space_stays_distinct_from_its_neighbor() {
+        let root = tempfile::tempdir().unwrap();
+        let chosen = root.path().join("Recordings ");
+        std::fs::create_dir(&chosen).unwrap();
+        std::fs::write(root.path().join("Recordings"), b"fixture").unwrap();
+        let chosen = chosen.to_str().unwrap();
+        let config = import(&edited(|file| {
+            file["settings"]["recordVideoDir"] = json!(chosen)
+        }))
+        .unwrap();
+        assert_eq!(config.settings.record_video_dir, chosen);
+        assert!(crate::recorder::check_dir(Path::new(media_directory(chosen))).ok);
     }
 
     #[test]

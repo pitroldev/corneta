@@ -589,6 +589,9 @@ messages! {
     SessionDirUnavailable = "rust.session.dirUnavailable" =>
         pt: "não consegui chegar na pasta dos relatórios",
         en: "couldn't reach the reports folder";
+    RecordingFolderUnavailable = "rust.record.folderUnavailable" =>
+        pt: "Não consegui abrir a pasta de gravações. Confira se ela está disponível.",
+        en: "Couldn't open the recording folder. Check that it's available.";
     SessionDefaultMarkerLabel = "rust.session.defaultMarkerLabel" =>
         pt: "Momento",
         en: "Moment";

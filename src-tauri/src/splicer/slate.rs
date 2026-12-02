@@ -80,6 +80,9 @@ pub(super) fn encode_slate(
         return Err(io::ErrorKind::Interrupted.into());
     }
     let mut child = command
+        // The stall detector needs to see each muxed packet even before FFmpeg fills its buffer.
+        .args(["-flush_packets", "1"])
+        .arg(output)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -101,8 +104,12 @@ pub(super) fn encode_slate(
             last_size = size;
             last_change = Instant::now();
         } else if last_change.elapsed() >= stall_timeout {
-            log::warn!("splicer: slate encoder stopped producing output");
-            break io::ErrorKind::TimedOut.into();
+            let reason = format!(
+                "slate encoder output stayed at {} bytes for {stall_timeout:?}",
+                size.unwrap_or(0)
+            );
+            log::warn!("splicer: {reason}");
+            break io::Error::new(io::ErrorKind::TimedOut, reason);
         }
         std::thread::sleep(Duration::from_millis(100));
     };
@@ -262,12 +269,7 @@ fn build_slate_still(
             format!("scale={}:{}", obs.info.width, obs.info.height),
         ];
         args.extend(enc_args);
-        args.extend([
-            "-an".into(),
-            "-f".into(),
-            "flv".into(),
-            out.to_string_lossy().to_string(),
-        ]);
+        args.extend(["-an", "-f", "flv"].map(String::from));
         let ok = encode_slate(
             base_cmd(ffmpeg).args(args),
             &out,
@@ -344,7 +346,7 @@ fn build_slate_video(
         } else {
             args.push("-an".into());
         }
-        args.extend(["-f".into(), "flv".into(), out.to_string_lossy().to_string()]);
+        args.extend(["-f", "flv"].map(String::from));
         let ok = encode_slate(
             base_cmd(ffmpeg).args(args),
             &out,

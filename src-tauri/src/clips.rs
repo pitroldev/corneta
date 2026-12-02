@@ -687,7 +687,7 @@ pub async fn export_batch(
     }
     let _running = RunningGuard::acquire()?;
 
-    let dest_dir = PathBuf::from(dir.trim());
+    let dest_dir = PathBuf::from(crate::config::media_directory(&dir));
     if !recorder::check_dir(&dest_dir).ok {
         return Err(Msg::ClipsInvalidDir.now());
     }

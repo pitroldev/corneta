@@ -14,19 +14,23 @@ final class SettingsUITests: XCTestCase {
     }
 
     @MainActor
-    private func choose(_ file: URL, in app: XCUIApplication, saving: Bool) throws {
-        let button = app.buttons[saving ? "Save" : "Open"].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 15), "The native file panel did not appear")
-        if saving {
-            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "The fixture file already exists")
-        }
-        let destination = saving ? file.deletingLastPathComponent() : file
+    private func goTo(_ destination: URL, in app: XCUIApplication) {
         NSPasteboard.general.clearContents()
         XCTAssertTrue(NSPasteboard.general.setString(destination.path, forType: .string))
         app.typeKey("g", modifierFlags: [.command, .shift])
         app.typeKey("a", modifierFlags: .command)
         app.typeKey("v", modifierFlags: .command)
         app.typeKey(.return, modifierFlags: [])
+    }
+
+    @MainActor
+    private func choose(_ file: URL, in app: XCUIApplication, saving: Bool) throws {
+        let button = app.buttons[saving ? "Save" : "Open"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 15), "The native file panel did not appear")
+        if saving {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "The fixture file already exists")
+        }
+        goTo(saving ? file.deletingLastPathComponent() : file, in: app)
         if !saving {
             let ready = XCTNSPredicateExpectation(
                 predicate: NSPredicate { _, _ in !button.exists || button.isEnabled }, object: nil
@@ -52,6 +56,71 @@ final class SettingsUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 15), .completed,
                            "Import did not return to Settings. \(app.debugDescription)")
         }
+    }
+
+    @MainActor
+    private func openGeneralSettings(in web: XCUIElement) throws {
+        try click(web.buttons["Settings"].firstMatch, in: web)
+        let general = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR title == %@", "General", "General")
+        ).firstMatch
+        try click(general, in: web)
+    }
+
+    @MainActor
+    private func verifyRecordingFolder(in app: XCUIApplication, output: URL) throws {
+        let web = app.webViews.firstMatch
+        let pick = web.buttons["Choose folder"].firstMatch
+        let cancel = app.buttons["Cancel"].firstMatch
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["CORNETA_UI_RECORDING_DIR"])
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "Missing recording folder fixture")
+        XCTAssertGreaterThan(folder.path.count, 400)
+        web.scroll(byDeltaX: 0, deltaY: 6000)
+        try click(web.buttons["Open folder"].firstMatch, in: web)
+        let unavailable = "Couldn't open the recording folder. Check that it's available."
+        let notice = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR value == %@", unavailable, unavailable)
+        ).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 10), "Opening the missing recording folder did not report an error")
+        try click(pick, in: web)
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The recording folder panel did not appear")
+        goTo(folder, in: app)
+        if cancel.exists { app.typeKey(.return, modifierFlags: []) }
+        let paths = [folder.path, folder.resolvingSymlinksInPath().path].flatMap {
+            [$0.precomposedStringWithCanonicalMapping, $0.decomposedStringWithCanonicalMapping]
+        }
+        let selected = web.staticTexts.matching(
+            NSPredicate(format: "label IN %@ OR value IN %@", argumentArray: [paths, paths])
+        ).firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 15), "Settings did not show the selected folder. \(web.debugDescription)")
+        try click(pick, in: web)
+        XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The second folder panel did not appear")
+        app.typeKey(.escape, modifierFlags: [])
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !cancel.exists }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 15), .completed, "The folder panel did not close")
+        XCTAssertTrue(selected.exists, "Cancelling the picker changed the selected folder")
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(web.buttons["Settings"].firstMatch.waitForExistence(timeout: 60), "Settings did not load after relaunch")
+        try openGeneralSettings(in: web)
+        XCTAssertTrue(selected.waitForExistence(timeout: 15), "The recording folder was lost after relaunch")
+        let backup = output.deletingLastPathComponent().appendingPathComponent("after-relaunch/corneta-config.json")
+        try click(web.buttons["Export"].firstMatch, in: web)
+        try choose(backup, in: app, saving: true)
+        let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: backup)) as? [String: Any])
+        let settings = try XCTUnwrap(config["settings"] as? [String: Any])
+        let saved = URL(fileURLWithPath: try XCTUnwrap(settings["recordVideoDir"] as? String), isDirectory: true)
+        XCTAssertEqual(saved.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+
+        web.scroll(byDeltaX: 0, deltaY: 6000)
+        try click(web.buttons["Open folder"].firstMatch, in: web)
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 15), "Finder did not open")
+        let window = finder.windows[folder.lastPathComponent]
+        XCTAssertTrue(window.waitForExistence(timeout: 15), "Finder did not show the selected recording folder")
+        finder.typeKey("w", modifierFlags: .command)
     }
 
     @MainActor
@@ -82,11 +151,7 @@ final class SettingsUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed, "The app did not leave first-time setup")
         if decline.exists && decline.isHittable { decline.click() }
-        try click(settingsButton, in: web)
-        let general = web.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@ OR title == %@", "General", "General")
-        ).firstMatch
-        try click(general, in: web)
+        try openGeneralSettings(in: web)
 
         let backup = output.appendingPathComponent("corneta-config.json")
         try click(web.buttons["Export"].firstMatch, in: web)
@@ -129,5 +194,6 @@ final class SettingsUITests: XCTestCase {
         XCTAssertNotNil(telemetry["structuredEvents"] as? [Any])
         XCTAssertTrue(telemetry["installationId"] is NSNull ||
                       (telemetry["installationId"] as? String)?.contains("<omitted") == true)
+        try verifyRecordingFolder(in: app, output: output)
     }
 }

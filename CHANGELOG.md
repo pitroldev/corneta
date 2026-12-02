@@ -12,6 +12,12 @@ in English and Portuguese, with the installers.
 
 - On a Mac, the website offers the Apple Silicon and Intel installers as its primary downloads.
 
+### Fixed
+
+- Recording settings preserve long folder paths. On macOS, recordings and exported clips also keep trailing spaces in folder names selected in Finder.
+- Preparing an interrupted recording for replay recovers intact audio and video packets when the last packet was only partially written.
+- Standby video preparation counts small encoded packets as progress while FFmpeg is still writing the file.
+
 ## [0.18.0] - 2026-12-01
 
 ### Added

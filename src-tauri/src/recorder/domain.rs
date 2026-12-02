@@ -66,6 +66,9 @@ pub fn remux_args(src: &Path, dst: &Path) -> Vec<String> {
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
+        // An interrupted MP4 may end mid-packet even though its fragment header is complete.
+        "-fflags".into(),
+        "+discardcorrupt".into(),
         "-i".into(),
         src.to_string_lossy().to_string(),
         "-c".into(),
