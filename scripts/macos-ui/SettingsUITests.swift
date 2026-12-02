@@ -72,11 +72,9 @@ final class SettingsUITests: XCTestCase {
         let web = app.webViews.firstMatch
         let pick = web.buttons["Choose folder"].firstMatch
         let cancel = app.buttons["Cancel"].firstMatch
-        let component = String(repeating: "recordings-", count: 8)
-        var folder = output
-        for _ in 0..<5 { folder.appendPathComponent(component, isDirectory: true) }
-        folder.appendPathComponent("Café sessions", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["CORNETA_UI_RECORDING_DIR"])
+        let folder = URL(fileURLWithPath: path, isDirectory: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "Missing recording folder fixture")
         XCTAssertGreaterThan(folder.path.count, 400)
         web.scroll(byDeltaX: 0, deltaY: 6000)
         try click(pick, in: web)
@@ -99,8 +97,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(web.buttons["Settings"].firstMatch.waitForExistence(timeout: 60), "Settings did not load after relaunch")
         try openGeneralSettings(in: web)
         XCTAssertTrue(selected.waitForExistence(timeout: 15), "The recording folder was lost after relaunch")
-        let backup = output.appendingPathComponent("after-relaunch/corneta-config.json")
-        try FileManager.default.createDirectory(at: backup.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let backup = output.deletingLastPathComponent().appendingPathComponent("after-relaunch/corneta-config.json")
         try click(web.buttons["Export"].firstMatch, in: web)
         try choose(backup, in: app, saving: true)
         let config = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: backup)) as? [String: Any])

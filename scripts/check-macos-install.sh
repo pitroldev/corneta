@@ -50,9 +50,16 @@ codesign --verify --deep --strict "$installed"
 diff -qr "$app" "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   xcrun swift scripts/check-macos-launch.swift "$installed" --check-login
-  mkdir "$work/exports"
+  # The XCTest runner can read fixtures here but cannot create directories outside its sandbox.
+  recording_dir="$work"
+  while (( ${#recording_dir} <= 400 )); do
+    recording_dir="$recording_dir/season-recordings-with-previews-and-replays"
+  done
+  recording_dir="$recording_dir/Café sessions"
+  mkdir -p "$recording_dir" "$work/exports" "$work/after-relaunch"
   cp scripts/fixtures/macos-settings.json "$work/exports/Synthetic settings – café.json"
   TEST_RUNNER_CORNETA_INSTALLED_APP="$installed" TEST_RUNNER_CORNETA_UI_EXPORTS="$work/exports" \
+    TEST_RUNNER_CORNETA_UI_RECORDING_DIR="$recording_dir" \
     xcodebuild test -project scripts/macos-ui/CornetaUI.xcodeproj -scheme CornetaUITests \
       -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$work/xcode" \
       -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
