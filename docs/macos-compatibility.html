@@ -141,9 +141,8 @@
         and 26 on both architectures and on macOS 27 on Apple Silicon.
       </p>
       <p>
-        Public distribution still requires Apple signing and notarization. The
-        checklist below records the remaining verification across the supported
-        hardware and user workflows.
+        The v0.18.0 builds reached the notarization step on both architectures.
+        Public distribution is on hold.
         <a href="MACOS.md">Installation and contributor guide</a>
       </p>
     </header>
@@ -289,17 +288,22 @@
         <dl>
           <dt>Apple signing and Gatekeeper</dt>
           <dd>
-            Provision the Developer ID Application identity and Apple
-            notarization credentials. Sign and notarize both architecture
-            packages, staple the tickets and verify Gatekeeper on a fresh
-            download.
+            The Developer ID Application identity and notarization credentials
+            are configured. Both v0.18.0 jobs reported a network failure during
+            notarization. Obtain and staple Apple's tickets for both apps and
+            disk images, then verify Gatekeeper on fresh downloads.
+            <a
+              href="https://github.com/pitroldev/corneta/actions/runs/46705915299/attempts/2"
+              >Release build logs</a
+            >
           </dd>
           <dt>Architecture-specific updates</dt>
           <dd>
             The Contributor updater selects the architecture, rejects a damaged
             archive and replaces an installed bundle using a temporary key. An
             end-to-end public update requires two signed public versions,
-            matching updater assets and the enabled macOS release channel.
+            matching updater assets and successful updates on both
+            architectures.
           </dd>
         </dl>
       </section>

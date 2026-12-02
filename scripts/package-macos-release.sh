@@ -34,11 +34,16 @@ security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_pass" "$k
 security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
 unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 keychain_pass
 umask 022
-node node_modules/@tauri-apps/cli/tauri.js build --bundles app --config src-tauri/tauri.release.conf.json -- --locked
+# Sign with Developer ID here; submit explicitly so a polling failure can reuse Apple's submission ID.
+env -u APPLE_API_KEY -u APPLE_API_ISSUER -u APPLE_API_KEY_PATH \
+  node node_modules/@tauri-apps/cli/tauri.js build --bundles app --config src-tauri/tauri.release.conf.json \
+    --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
 app=src-tauri/target/release/bundle/macos/Corneta.app
 update="$app.tar.gz"
 codesign --verify --deep --strict "$app"
-xcrun stapler validate "$app"
+ditto -c -k --keepParent "$app" "$work/Corneta.zip"
+node scripts/notarize-macos.mjs "$work/Corneta.zip" "$app"
+bash scripts/create-macos-update.sh "$app" "$version"
 cargo run --locked --manifest-path scripts/distribution-verify/Cargo.toml -- "$update" "$update.sig" src-tauri/tauri.conf.json
 mkdir "$work/update" "$work/mounted"
 tar -xzf "$update" -C "$work/update"
@@ -52,9 +57,7 @@ mkdir "$output"
 stem="$output/Corneta_${version}_${arch}"
 bash scripts/create-macos-dmg.sh "$app" "$stem.dmg"
 codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$stem.dmg"
-xcrun notarytool submit "$stem.dmg" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
-xcrun stapler staple "$stem.dmg"
-xcrun stapler validate "$stem.dmg"
+node scripts/notarize-macos.mjs "$stem.dmg" "$stem.dmg"
 codesign --verify --strict "$stem.dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$work/mounted" "$stem.dmg"
 diff -qr "$app" "$work/mounted/Corneta.app"
