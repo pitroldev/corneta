@@ -91,10 +91,11 @@ pub fn delete_session(app: AppHandle, id: String) -> Result<(), String> {
 // A real write probe is required; permission attributes alone are unreliable on Windows.
 #[tauri::command]
 pub fn record_check_dir(app: AppHandle, dir: String) -> recorder::DirCheck {
-    let path = if dir.trim().is_empty() {
+    let dir = config::media_directory(&dir);
+    let path = if dir.is_empty() {
         session::sessions_dir(&app).unwrap_or_default()
     } else {
-        std::path::PathBuf::from(dir.trim())
+        std::path::PathBuf::from(dir)
     };
     recorder::check_dir(&path)
 }
@@ -148,10 +149,11 @@ pub fn record_retry(app: AppHandle, state: State<AppState>) -> Result<(), String
 
 #[tauri::command]
 pub async fn record_test(app: AppHandle, dir: String) -> Result<String, String> {
-    let path = if dir.trim().is_empty() {
+    let dir = config::media_directory(&dir);
+    let path = if dir.is_empty() {
         session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?
     } else {
-        std::path::PathBuf::from(dir.trim())
+        std::path::PathBuf::from(dir)
     };
     let check = recorder::check_dir(&path);
     if !check.ok {

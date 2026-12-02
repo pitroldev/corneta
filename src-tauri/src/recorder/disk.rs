@@ -104,9 +104,9 @@ pub fn file_len(path: &Path) -> u64 {
 
 /// An empty setting selects the local session directory, keeping exported profiles portable.
 pub fn resolve_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
-    let trimmed = configured.trim();
-    if !trimmed.is_empty() {
-        let p = PathBuf::from(trimmed);
+    let configured = crate::config::media_directory(configured);
+    if !configured.is_empty() {
+        let p = PathBuf::from(configured);
         if p.is_dir() {
             return Some(p);
         }
