@@ -77,6 +77,12 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "Missing recording folder fixture")
         XCTAssertGreaterThan(folder.path.count, 400)
         web.scroll(byDeltaX: 0, deltaY: 6000)
+        try click(web.buttons["Open folder"].firstMatch, in: web)
+        let unavailable = "Couldn't open the recording folder. Check that it's available."
+        let notice = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR value == %@", unavailable, unavailable)
+        ).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 10), "Opening the missing recording folder did not report an error")
         try click(pick, in: web)
         XCTAssertTrue(cancel.waitForExistence(timeout: 15), "The recording folder panel did not appear")
         goTo(folder, in: app)
@@ -104,6 +110,14 @@ final class SettingsUITests: XCTestCase {
         let settings = try XCTUnwrap(config["settings"] as? [String: Any])
         let saved = URL(fileURLWithPath: try XCTUnwrap(settings["recordVideoDir"] as? String), isDirectory: true)
         XCTAssertEqual(saved.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
+
+        web.scroll(byDeltaX: 0, deltaY: 6000)
+        try click(web.buttons["Open folder"].firstMatch, in: web)
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 15), "Finder did not open")
+        let window = finder.windows[folder.lastPathComponent]
+        XCTAssertTrue(window.waitForExistence(timeout: 15), "Finder did not show the selected recording folder")
+        finder.typeKey("w", modifierFlags: .command)
     }
 
     @MainActor

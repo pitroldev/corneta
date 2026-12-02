@@ -291,9 +291,7 @@ pub fn open_clips_export_folder(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_recording_folder(app: AppHandle) -> Result<(), String> {
-    let dir = recording_dir(&app)
-        .or_else(|| session::sessions_dir(&app))
-        .ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+    let dir = recording_dir(&app).ok_or_else(|| Msg::RecordingFolderUnavailable.now())?;
     super::desktop::open_folder(&app, &dir)
 }
 

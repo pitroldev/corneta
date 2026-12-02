@@ -373,6 +373,14 @@ export function ReplayPlayer({
     }
   };
 
+  const openRecordingFolder = async () => {
+    try {
+      await api.openRecordingFolder();
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+  };
+
   const addMarker = async () => {
     const epoch = epochAtGlobal(tuned, globalMs);
     if (epoch == null) return;
@@ -560,7 +568,7 @@ export function ReplayPlayer({
                   <Button
                     size="sm"
                     variant="subtle"
-                    onClick={() => void api.openRecordingFolder()}
+                    onClick={openRecordingFolder}
                   >
                     <FolderOpen className="size-4" />
                     {t("replay.folder")}
@@ -893,7 +901,7 @@ export function ReplayPlayer({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void api.openRecordingFolder()}
+                onClick={openRecordingFolder}
                 title={t("replay.folder")}
               >
                 <FolderOpen className="size-4" />

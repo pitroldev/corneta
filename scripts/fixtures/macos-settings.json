@@ -11,6 +11,7 @@
     "autostart": false,
     "minimizeToTray": true,
     "recordVideo": true,
+    "recordVideoDir": "/Volumes/Corneta-Offline-Fixture/Recordings",
     "streamTitle": "PrivateFixtureTitle41"
   },
   "targets": [

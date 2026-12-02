@@ -41,7 +41,7 @@ The file panel check opens diagnostics, settings export and import, and a CSV re
 
 The installed app has a separate [XCTest UI check](../scripts/macos-ui/SettingsUITests.swift). It exports a settings backup, imports a synthetic target from a Unicode filename and saves a diagnostic report from Settings. The import confirmation stays open until the user chooses a file or dismisses the dialog. The test reads the saved files to check the target count, revision, architecture and exclusion of credentials and identifying fields.
 
-In Recording settings, the same test chooses a folder with a path longer than 400 characters, cancels a second choice and relaunches the installed app. It checks the folder shown in Settings and the full path in a fresh backup.
+In Recording settings, the same test opens an unavailable folder and checks the error. It then chooses a folder with a path longer than 400 characters, cancels a second choice and relaunches the installed app. It checks the folder shown in Settings, the full path in a fresh backup and the folder window opened in Finder.
 
 ## Direct distribution
 
