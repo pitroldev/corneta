@@ -7,9 +7,13 @@ id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.
 [[ $(basename "$app") == "$name" && "$id" == br.com.pitroldev.corneta.contributor ]] || exit 1
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 work=$(mktemp -d "$PWD/.artifacts/contributor/install.XXXXXXXX")
-mounted=false
+work_device=$(stat -f %d "$work")
 cleanup() {
-  if [[ $mounted == true ]]; then hdiutil detach "$work/mount" || return 1; fi
+  if [[ -d "$work/mount" ]]; then
+    local device
+    device=$(stat -f %d "$work/mount") || return 1
+    if [[ "$device" != "$work_device" ]]; then hdiutil detach "$work/mount" || return 1; fi
+  fi
   rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -22,12 +26,10 @@ for field in CFBundleVersion CFBundleShortVersionString; do
 done
 codesign --force --sign - "$previous"
 bash scripts/create-macos-dmg.sh "$previous" "$work/Contributor.dmg"
-hdiutil attach -readonly -nobrowse -mountpoint "$work/mount" "$work/Contributor.dmg"
-mounted=true
+bash scripts/attach-contributor-dmg.sh "$work/Contributor.dmg" "$work/mount"
 [[ $(readlink "$work/mount/Applications") == /Applications ]]
 ditto "$work/mount/$name" "$installed"
 hdiutil detach "$work/mount"
-mounted=false
 codesign --verify --deep --strict "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   python3 scripts/macos_hosted_icons.py "$work"
