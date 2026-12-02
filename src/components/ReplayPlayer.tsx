@@ -54,6 +54,7 @@ import {
 import { Select } from "./Select";
 import { Button } from "./ui";
 import { detachReplayVideo, useReplaySource } from "./replay/useReplaySource";
+import { createReplaySeeker } from "./replay/videoSeek";
 import { ReplayPreparationNotice } from "./replay/ReplayPreparationNotice";
 import { ReplayLoadingDetails } from "./replay/ReplayLoadingDetails";
 
@@ -147,6 +148,7 @@ export function ReplayPlayer({
   const lastHover = useRef(0);
   const lastPreviewSeek = useRef(0);
   const pendingSeek = useRef<{ sec: number; play: boolean } | null>(null);
+  const [seeker] = useState(createReplaySeeker);
   const bindPreview = useCallback((node: HTMLVideoElement | null) => {
     if (previewRef.current !== node) detachReplayVideo(previewRef.current);
     previewRef.current = node;
@@ -214,10 +216,10 @@ export function ReplayPlayer({
         pendingSeek.current = { sec: p.localSec, play: keepPlaying };
       } else {
         pendingSeek.current = null;
-        v.currentTime = p.localSec;
+        seeker.seek(v, p.localSec);
       }
     },
-    [emitPlayhead, playing, segIndex, tuned],
+    [emitPlayhead, playing, seeker, segIndex, tuned],
   );
 
   const renewRecording = (prepare: boolean) => {
@@ -260,6 +262,9 @@ export function ReplayPlayer({
         )
       )
         return;
+      const video = videoRef.current;
+      if (!video || video.currentSrc !== src) return;
+      const position = tuned.starts[segIndex] + seeker.position(video) * 1000;
       const step = e.shiftKey ? 60_000 : 10_000;
       switch (e.key) {
         case " ":
@@ -268,26 +273,26 @@ export function ReplayPlayer({
           break;
         case "ArrowLeft":
           e.preventDefault();
-          seekGlobal(globalMs - step);
+          seekGlobal(position - step);
           break;
         case "ArrowRight":
           e.preventDefault();
-          seekGlobal(globalMs + step);
+          seekGlobal(position + step);
           break;
         case ",":
           e.preventDefault();
-          seekGlobal(globalMs - 1000 / 30);
+          seekGlobal(position - 1000 / 30);
           break;
         case ".":
           e.preventDefault();
-          seekGlobal(globalMs + 1000 / 30);
+          seekGlobal(position + 1000 / 30);
           break;
         default:
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canControl, globalMs, seekGlobal, togglePlay]);
+  }, [canControl, seekGlobal, seeker, segIndex, src, togglePlay, tuned.starts]);
 
   const applyVolume = (v: number) => {
     setVolume(v);
@@ -339,7 +344,7 @@ export function ReplayPlayer({
       return;
     }
     pendingSeek.current = null;
-    v.currentTime = want.sec;
+    seeker.seek(v, want.sec);
     if (want.play) void v.play().catch(() => setPlaying(false));
   };
 
@@ -587,6 +592,7 @@ export function ReplayPlayer({
                     onEnded={onEnded}
                     onLoadedMetadata={onLoadedMetadata}
                     onLoadedData={applyPendingSeek}
+                    onSeeked={(e) => seeker.settled(e.currentTarget)}
                     onError={() => {
                       if (src && videoRef.current?.getAttribute("src") === src)
                         setFailedUrl(src);
