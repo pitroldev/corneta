@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import rehypeSlug from "rehype-slug";
@@ -16,6 +17,7 @@ import {
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";
+import { cn, downloadButton } from "@/app/_components/ui";
 import {
   getPublishedEditorial,
   getPublishedEditorialAlternates,
@@ -120,7 +122,7 @@ async function registeredPeople(document: PublishedEditorialDocument): Promise<{
   ]);
   if (!author || !reviewer) {
     throw new Error(
-      `Registro editorial inconsistente para ${document.frontmatter.contentId}`,
+      `Missing editorial author or reviewer for ${document.frontmatter.contentId}`,
     );
   }
   return { author, reviewer };
@@ -216,6 +218,9 @@ export default async function EditorialArticlePage({
   const related = relatedDocuments.filter(
     (candidate) => candidate.frontmatter.locale === locale,
   );
+  const showDownload =
+    collection === "guides" &&
+    (category === "multistream" || category === "comparisons");
   const breadcrumbData = [
     { name: "Corneta", path: localePath(locale) },
     { name: collectionCopy.label, path: collectionPath },
@@ -337,16 +342,27 @@ export default async function EditorialArticlePage({
             ) : undefined
           }
           after={
-            related.length > 0 ? (
-              <EditorialRelated
-                title={copy.common.relatedTitle}
-                items={related.map((candidate) => ({
-                  href: candidate.href,
-                  label: copy.common.articleKinds[candidate.frontmatter.kind],
-                  title: candidate.frontmatter.title,
-                  summary: candidate.frontmatter.summary,
-                }))}
-              />
+            showDownload || related.length > 0 ? (
+              <>
+                {showDownload && (
+                  <Link
+                    className={cn(downloadButton, related.length > 0 && "mb-6")}
+                    href={`${localePath(locale)}#desktop-downloads`}
+                    data-telemetry-cta="content_download"
+                  >
+                    {copy.common.downloadCorneta}
+                  </Link>
+                )}
+                <EditorialRelated
+                  title={copy.common.relatedTitle}
+                  items={related.map((candidate) => ({
+                    href: candidate.href,
+                    label: copy.common.articleKinds[candidate.frontmatter.kind],
+                    title: candidate.frontmatter.title,
+                    summary: candidate.frontmatter.summary,
+                  }))}
+                />
+              </>
             ) : undefined
           }
         >
