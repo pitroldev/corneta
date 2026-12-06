@@ -460,11 +460,17 @@ jobs:
             if ($LASTEXITCODE -eq 0 -and $previousTag -match '^v\d+\.\d+\.\d+$') {
               $notesRange = @('--notes-start-tag', $previousTag)
             }
+            $notes = @(
+              'On Windows, [install Corneta from the Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=en-US) and use the [first-stream guide](https://www.corneta.live/en/help/getting-started/first-stream) to connect OBS.'
+              "Windows: .exe.$macNotes Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy"
+              'No Windows, [instale o Corneta pela Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=pt-BR) e siga o [guia da primeira live](https://www.corneta.live/help/getting-started/first-stream) para conectar o OBS.'
+              'Baixe o .exe e confira SHA256SUMS.txt, ou confira onde ele foi gerado com: gh attestation verify ARQUIVO --repo pitroldev/corneta. Este lançamento pode exibir um aviso do SmartScreen: confirme a origem antes de executar. corneta-third-party.zip contém avisos, fontes correspondentes e inventário de licenças. Quem já usa a Corneta recebe o aviso de atualização no app.'
+            ) -join "`n`n"
             gh release create $env:RELEASE_TAG `
               --verify-tag `
               --draft `
               --title "Corneta $env:RELEASE_TAG" `
-              --notes "Windows: .exe.$macNotes Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy`n`nBaixe o .exe e confira SHA256SUMS.txt, ou confira onde ele foi gerado com: gh attestation verify ARQUIVO --repo pitroldev/corneta. Este lançamento pode exibir um aviso do SmartScreen: confirme a origem antes de executar. corneta-third-party.zip contém avisos, fontes correspondentes e inventário de licenças. Quem já usa a Corneta recebe o aviso de atualização no app." `
+              --notes $notes `
               --generate-notes `
               @notesRange
             if ($LASTEXITCODE -ne 0) {
