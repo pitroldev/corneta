@@ -8,6 +8,10 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Added
+
+- Share a link to the Windows download options from a phone.
+
 ### Changed
 
 - On a Mac, the website offers the Apple Silicon and Intel installers as its primary downloads.

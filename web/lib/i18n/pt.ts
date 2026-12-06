@@ -170,6 +170,10 @@ export const pt = {
   "hero.download.whichMac":
     "Para ver qual é o seu chip, abra o menu Apple e escolha Sobre Este Mac.",
   "hero.download.store": "Baixar na Microsoft Store",
+  "hero.shareInstall.share": "Compartilhar link de instalação no Windows",
+  "hero.shareInstall.copied": "Link de instalação copiado.",
+  "hero.shareInstall.manual": "Copie este link para abrir no seu PC.",
+  "hero.shareInstall.link": "Link de instalação no Windows",
   "hero.header.brand.aria": "Corneta — início",
   "hero.header.download": "Baixar grátis",
   "hero.nav.aria": "Navegação principal",

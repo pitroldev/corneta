@@ -170,6 +170,10 @@ export const en: Dict = {
   "hero.download.whichMac":
     "To find your chip, open the Apple menu and choose About This Mac.",
   "hero.download.store": "Get it from Microsoft Store",
+  "hero.shareInstall.share": "Share Windows install link",
+  "hero.shareInstall.copied": "Install link copied.",
+  "hero.shareInstall.manual": "Copy this link to open on your PC.",
+  "hero.shareInstall.link": "Windows install link",
   "hero.header.brand.aria": "Corneta — home",
   "hero.header.download": "Download free",
   "hero.nav.aria": "Main navigation",
