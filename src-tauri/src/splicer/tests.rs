@@ -9,7 +9,7 @@ use super::pump::{emit_copy_video, emit_resume_idr, should_reopen_input, Clock};
 use super::slate::{
     encode_slate, extract_slate_media, slate_encoder_candidates, ENCODER_STALL_TIMEOUT, SLATE_FPS,
 };
-use std::{path::Path, sync::atomic::AtomicBool, time::Duration};
+use std::{sync::atomic::AtomicBool, time::Duration};
 
 #[test]
 fn a_live_publisher_recovers_a_silent_reader_even_without_eof() {
@@ -978,9 +978,8 @@ fn average_kbps(frames: &[super::slate::SlateFrame]) -> u64 {
 #[test]
 #[ignore]
 fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
-    let dir = std::env::temp_dir().join("corneta-slate-cap-e2e");
-    let _ = std::fs::create_dir_all(&dir);
-    let src = dir.join("noise.mp4").to_string_lossy().to_string();
+    let dir = tempfile::tempdir().expect("temporary slate directory");
+    let src = dir.path().join("noise.mp4");
     let running = AtomicBool::new(true);
     assert!(
         encode_slate(
@@ -1003,9 +1002,8 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
                 "ultrafast",
                 "-pix_fmt",
                 "yuv420p",
-                &src
             ]),
-            Path::new(&src),
+            &src,
             &running,
             ENCODER_STALL_TIMEOUT
         )
@@ -1019,24 +1017,15 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
         let gop = (SLATE_FPS * 2).to_string();
         for enc_args in slate_encoder_candidates(&obs, None, &gop, CAP as u32).unwrap() {
             let software = enc_args.iter().any(|a| a == "libx264" || a == "libsvtav1");
-            let out = dir.join("slate.flv").to_string_lossy().to_string();
-            let mut args: Vec<String> = [
-                "-y",
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-i",
-                &src,
-                "-vf",
-                &format!("scale=1920:1080,fps={SLATE_FPS}"),
-            ]
-            .map(String::from)
-            .to_vec();
-            args.extend(enc_args.clone());
-            args.extend(["-an", "-f", "flv", &out].map(String::from));
+            let out = dir.path().join("slate.flv");
             let result = encode_slate(
-                PCommand::new("ffmpeg").args(args),
-                Path::new(&out),
+                PCommand::new("ffmpeg")
+                    .args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
+                    .arg(&src)
+                    .args(["-vf", &format!("scale=1920:1080,fps={SLATE_FPS}")])
+                    .args(&enc_args)
+                    .args(["-an", "-f", "flv"]),
+                &out,
                 &running,
                 ENCODER_STALL_TIMEOUT,
             );
@@ -1053,6 +1042,7 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
             }
             let flv = std::fs::read(&out).expect("read slate");
             let (frames, _) = extract_slate_media(&flv).expect("slate frames");
+            assert_eq!(frames.len(), 10 * SLATE_FPS as usize);
             let peak = peak_kbps(&frames);
             let average = average_kbps(&frames);
             eprintln!(
@@ -1080,6 +1070,33 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
 
 #[test]
 #[ignore = "requires verified FFmpeg in the disposable Contributor checkout"]
+fn small_slate_packets_keep_the_encoder_watchdog_alive() {
+    let dir = tempfile::tempdir().expect("temporary slate directory");
+    let output = dir.path().join("paced.flv");
+    let result = encode_slate(
+        PCommand::new("ffmpeg").args([
+            "-re",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=size=16x16:rate=10",
+            "-t",
+            "6",
+            "-c:v",
+            "flv",
+            "-f",
+            "flv",
+        ]),
+        &output,
+        &AtomicBool::new(true),
+        Duration::from_secs(3),
+    )
+    .expect("small packets must count as progress before the muxer buffer fills");
+    assert!(result.success());
+}
+
+#[test]
+#[ignore = "requires verified FFmpeg in the disposable Contributor checkout"]
 fn stalled_slate_encode_returns_control_to_setup() {
     let unused_output =
         std::env::temp_dir().join(format!("corneta-no-slate-{}", std::process::id()));
@@ -1093,7 +1110,6 @@ fn stalled_slate_encode_returns_control_to_setup() {
             "color=size=16x16:rate=1",
             "-f",
             "null",
-            "-",
         ]),
         &unused_output,
         &AtomicBool::new(true),

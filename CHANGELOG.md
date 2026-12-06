@@ -19,6 +19,12 @@ in English and Portuguese, with the installers.
 - First-stream, multistream and comparison guides link directly to Corneta's download options.
 - The homepage puts the download options above the product demo.
 
+### Fixed
+
+- Recording settings preserve long folder paths. On macOS, recordings and exported clips also keep trailing spaces in folder names selected in Finder.
+- Preparing an interrupted recording for replay recovers intact audio and video packets when the last packet was only partially written.
+- Standby video preparation counts small encoded packets as progress while FFmpeg is still writing the file.
+
 ## [0.18.0] - 2026-12-01
 
 ### Added

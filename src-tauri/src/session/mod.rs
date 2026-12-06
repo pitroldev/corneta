@@ -118,7 +118,7 @@ pub fn start_session(app: &AppHandle, config: &AppConfig) -> Option<PathBuf> {
     let pruned = prune_sessions(&DiskStore, &dir, domain::KEEP);
     // Contributor builds never prune the configured folder (see prune_videos_in). The folder may
     // be slow or remote, so its recordings go off the go-live path.
-    let configured = PathBuf::from(config.settings.record_video_dir.trim());
+    let configured = PathBuf::from(&config.settings.record_video_dir);
     if !pruned.is_empty() && !cfg!(corneta_contributor) && !configured.as_os_str().is_empty() {
         std::thread::spawn(move || remove_recordings_of(&DiskStore, &configured, &pruned));
     }

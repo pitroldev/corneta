@@ -7,9 +7,13 @@ id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.
 [[ $(basename "$app") == "$name" && "$id" == br.com.pitroldev.corneta.contributor ]] || exit 1
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
 work=$(mktemp -d "$PWD/.artifacts/contributor/install.XXXXXXXX")
-mounted=false
+work_device=$(stat -f %d "$work")
 cleanup() {
-  if [[ $mounted == true ]]; then hdiutil detach "$work/mount" || return 1; fi
+  if [[ -d "$work/mount" ]]; then
+    local device
+    device=$(stat -f %d "$work/mount") || return 1
+    if [[ "$device" != "$work_device" ]]; then hdiutil detach "$work/mount" || return 1; fi
+  fi
   rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -22,12 +26,10 @@ for field in CFBundleVersion CFBundleShortVersionString; do
 done
 codesign --force --sign - "$previous"
 bash scripts/create-macos-dmg.sh "$previous" "$work/Contributor.dmg"
-hdiutil attach -readonly -nobrowse -mountpoint "$work/mount" "$work/Contributor.dmg"
-mounted=true
+bash scripts/attach-contributor-dmg.sh "$work/Contributor.dmg" "$work/mount"
 [[ $(readlink "$work/mount/Applications") == /Applications ]]
 ditto "$work/mount/$name" "$installed"
 hdiutil detach "$work/mount"
-mounted=false
 codesign --verify --deep --strict "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   python3 scripts/macos_hosted_icons.py "$work"
@@ -49,9 +51,16 @@ codesign --verify --deep --strict "$installed"
 diff -qr "$app" "$installed"
 if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
   xcrun swift scripts/check-macos-launch.swift "$installed" --check-login
-  mkdir "$work/exports"
+  # The XCTest runner can read fixtures here but cannot create directories outside its sandbox.
+  recording_dir="$work"
+  while (( ${#recording_dir} <= 400 )); do
+    recording_dir="$recording_dir/season-recordings-with-previews-and-replays"
+  done
+  recording_dir="$recording_dir/Café sessions"
+  mkdir -p "$recording_dir" "$work/exports" "$work/after-relaunch"
   cp scripts/fixtures/macos-settings.json "$work/exports/Synthetic settings – café.json"
   TEST_RUNNER_CORNETA_INSTALLED_APP="$installed" TEST_RUNNER_CORNETA_UI_EXPORTS="$work/exports" \
+    TEST_RUNNER_CORNETA_UI_RECORDING_DIR="$recording_dir" \
     xcodebuild test -project scripts/macos-ui/CornetaUI.xcodeproj -scheme CornetaUITests \
       -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$work/xcode" \
       -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
