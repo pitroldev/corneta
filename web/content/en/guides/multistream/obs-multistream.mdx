@@ -14,8 +14,8 @@ publishedAt: 2026-10-24
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-01
+updatedAt: 2026-12-05
+reviewedAt: 2026-12-05
 productVersion: 0.18.0
 testedWith:
   - name: Corneta
@@ -38,6 +38,14 @@ sources:
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
     reviewedAt: 2026-08-01
+  - title: YouTube live streaming with an encoder
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883?hl=en
+    reviewedAt: 2026-12-05
+  - title: Corneta Facebook Live destination preset
+    kind: internal
+    repoPath: src/platforms/facebook/destination.json
+    reviewedAt: 2026-12-05
 images:
   - baseName: corneta-platform-destinations-en
     alt: "Corneta's Platforms screen with Twitch and YouTube set up as independent, ready destinations."
@@ -112,6 +120,29 @@ Want to put this on air? Follow the
 [first stream](/en/help/getting-started/first-stream) walkthrough.
 
 <ContentImage baseName="corneta-first-live-checklist-en" />
+
+## Stream from OBS to YouTube and Facebook Live
+
+If your event already has a YouTube channel and a Facebook Page, you can send
+one OBS scene to both from the same Windows PC. Keep your cameras, audio and
+slides in OBS. [Download Corneta for Windows](/en#desktop-downloads) to send the feed to
+both platforms.
+
+1. Open [YouTube Studio](https://studio.youtube.com/) and choose **Go live**.
+   Create or open the broadcast you want and copy its encoder stream key.
+2. Open [Facebook Live Producer](https://www.facebook.com/live/producer),
+   choose the Page you want to stream to and select **Streaming software**.
+   Copy the stream key for that broadcast.
+3. In Corneta, open **Platforms**, click **Add** and add YouTube and Facebook.
+   Use **Paste and save** on each destination with its own key.
+4. Follow the [first stream](/en/help/getting-started/first-stream) guide to
+   connect OBS to Corneta. Enable both destinations and check the picture
+   and sound in each platform's dashboard before sharing the viewing links.
+
+At 4 Mbps of video per destination, your PC uploads about 8 Mbps of video in
+total. Add audio and leave some room for the connection to fluctuate. Once
+both destinations are live, you can pause one in Corneta while the other
+continues.
 
 ## The ground rules before GO LIVE
 

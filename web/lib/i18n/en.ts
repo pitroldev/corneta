@@ -68,8 +68,6 @@ export const en: Dict = {
     "One stream, several platforms at once — and an app that keeps it up when the signal drops, then keeps the numbers for each one.",
   "chrome.twitter.title": "Corneta — one stream, three platforms, one chat",
 
-  "closing.cta.note":
-    "Windows 10/11 · macOS 14+ · no sign-up · no subscription",
   "closing.cta.title": "Go live everywhere.",
   "closing.faq.cta": "Download for free",
   "closing.faq.kicker": "Before you download",
@@ -159,17 +157,24 @@ export const en: Dict = {
     "Each platform goes live on its own, and you watch them all on one panel.",
   "content.steps.3.title": "Hit GO LIVE",
 
-  "hero.cta.footnote":
-    "Corneta for Windows 10/11 · macOS 14+ · no sign-up · no subscription",
+  "hero.cta.footnote": "No sign-up · no subscription",
   "hero.download.compact": "Download",
   "hero.download.full": "Download free for Windows",
-  "hero.download.mac": "Mac releases (macOS 14+)",
-  "hero.download.macCompact": "Download for Mac",
-  "hero.download.macArm": "Download for Mac (Apple Silicon)",
-  "hero.download.macIntel": "Download for Mac (Intel)",
-  "hero.download.whichMac":
+  "hero.download.mac": "Mac downloads",
+  "download.mac.whichMac":
     "To find your chip, open the Apple menu and choose About This Mac.",
+  "download.mac.requirement": "Requires macOS 14 or later.",
+  "download.mac.unavailable": "No installer in the latest release",
+  "download.mac.retry":
+    "Couldn’t check the latest release. Try again in a moment.",
+  "download.mac.releases": "View releases on GitHub",
+  "download.mac.arm": "Download for Apple Silicon",
+  "download.mac.intel": "Download for Intel",
   "hero.download.store": "Get it from Microsoft Store",
+  "hero.shareInstall.share": "Share Windows install link",
+  "hero.shareInstall.copied": "Install link copied.",
+  "hero.shareInstall.manual": "Copy this link to open on your PC.",
+  "hero.shareInstall.link": "Windows install link",
   "hero.header.brand.aria": "Corneta — home",
   "hero.header.download": "Download free",
   "hero.nav.aria": "Main navigation",

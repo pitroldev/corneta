@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import { GET } from "../../app/download/route";
 import { RELEASES_URL } from "../download";
+import { latestMacInstallers } from "./download";
 
 const installerUrl =
   "https://github.com/pitroldev/corneta/releases/download/v0.8.1/Corneta_0.8.1_x64-setup.exe";
@@ -32,6 +33,37 @@ async function expectFallback() {
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).toBe("");
 }
+
+describe("latest Mac installers", () => {
+  it("returns both Mac architectures as unavailable for a Windows-only release", async () => {
+    expect(await latestMacInstallers()).toEqual({ arm: null, intel: null });
+  });
+
+  it("resolves supported architectures from the same validated manifest", async () => {
+    const arm = installerUrl.replace("x64-setup.exe", "aarch64");
+    const intel = installerUrl.replace("x64-setup.exe", "x86_64");
+    fetcher.mockResolvedValueOnce(
+      Response.json({
+        ...manifest,
+        platforms: {
+          ...manifest.platforms,
+          "darwin-aarch64": { url: arm + ".app.tar.gz", signature: "fixture" },
+          "darwin-x86_64": { url: intel + ".app.tar.gz", signature: "" },
+        },
+      }),
+    );
+    expect(await latestMacInstallers()).toEqual({
+      arm: arm + ".dmg",
+      intel: null,
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("distinguishes an unavailable manifest from a Windows-only release", async () => {
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect(await latestMacInstallers()).toBeNull();
+  });
+});
 
 describe("stable installer download redirect", () => {
   it("uses the exact published installer without downloading or proxying it", async () => {

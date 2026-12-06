@@ -1,4 +1,9 @@
+import type { Locale } from "./i18n/locale";
+
 export const DOWNLOAD_PATH = "/download";
+
+export const macDownloadPagePath = (locale: Locale) =>
+  "/" + locale + DOWNLOAD_PATH + "/mac";
 export const MAC_ARM_DOWNLOAD_PATH = DOWNLOAD_PATH + "?platform=darwin-aarch64";
 export const MAC_INTEL_DOWNLOAD_PATH =
   DOWNLOAD_PATH + "?platform=darwin-x86_64";

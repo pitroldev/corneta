@@ -39,9 +39,8 @@ fi
 # Package the current build with an ephemeral updater key in the disposable checkout.
 cli=node_modules/@tauri-apps/cli/tauri.js
 node "$cli" signer generate --ci -p '' -w "$work/key" >/dev/null
-signing_config=$(node -e 'console.log(JSON.stringify({bundle:{active:true,createUpdaterArtifacts:true,macOS:{signingIdentity:"-"}},plugins:{updater:{pubkey:require("node:fs").readFileSync(process.argv[1],"utf8").trim()}}}))' "$work/key.pub")
 TAURI_SIGNING_PRIVATE_KEY="$(cat "$work/key")" TAURI_SIGNING_PRIVATE_KEY_PASSWORD='' \
-  node "$cli" bundle --bundles app --config src-tauri/tauri.contributor.conf.json --config "$signing_config"
+  bash scripts/create-macos-update.sh "$app" "$version"
 cp "$app.tar.gz" "$work/update.tar.gz"
 cp "$app.tar.gz.sig" "$work/update.tar.gz.sig"
 CORNETA_INSTALL_FIXTURE="$work" cargo test --locked --manifest-path src-tauri/Cargo.toml \

@@ -4,6 +4,7 @@ set -euo pipefail
 export PATH="$PWD/.artifacts/media-tools:$PATH"
 export CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+bash scripts/check-macos-dmg-retry.sh
 pnpm contrib:app:build
 # Exercise the installed layout with the isolated identity and no distribution credentials.
 node node_modules/@tauri-apps/cli/tauri.js bundle --bundles app \
