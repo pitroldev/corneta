@@ -40,9 +40,7 @@ function manifestDownloadUrl(
   return download.url;
 }
 
-export async function latestInstallerUrl(
-  target: Platform = "windows-x86_64",
-): Promise<string | null> {
+async function latestManifest(): Promise<unknown> {
   try {
     const response = await fetch(MANIFEST_URL, {
       headers: { Accept: "application/json" },
@@ -58,8 +56,23 @@ export async function latestInstallerUrl(
       MAX_MANIFEST_BYTES,
       MANIFEST_TIMEOUT_MS,
     );
-    return manifestDownloadUrl(JSON.parse(body), target);
+    return JSON.parse(body);
   } catch {
     return null;
   }
+}
+
+export async function latestInstallerUrl(
+  target: Platform = "windows-x86_64",
+): Promise<string | null> {
+  return manifestDownloadUrl(await latestManifest(), target);
+}
+
+export async function latestMacInstallers() {
+  const manifest = await latestManifest();
+  if (!isRecord(manifest) || !isRecord(manifest.platforms)) return null;
+  return {
+    arm: manifestDownloadUrl(manifest, "darwin-aarch64"),
+    intel: manifestDownloadUrl(manifest, "darwin-x86_64"),
+  };
 }

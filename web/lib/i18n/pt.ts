@@ -69,8 +69,6 @@ export const pt = {
     "Uma live em várias plataformas ao mesmo tempo — e um app que segura a transmissão e guarda os números de cada uma.",
   "chrome.twitter.title": "Corneta — uma live, três plataformas, um só chat",
 
-  "closing.cta.note":
-    "Windows 10/11 · macOS 14+ · sem cadastro · sem assinatura",
   "closing.cta.title": "Bora cornetar?",
   "closing.faq.cta": "Baixar grátis",
   "closing.faq.kicker": "Antes de baixar",
@@ -159,16 +157,19 @@ export const pt = {
     "Cada plataforma entra no ar por conta própria, e você acompanha todas no mesmo painel.",
   "content.steps.3.title": "Aperte BORA AO VIVO",
 
-  "hero.cta.footnote":
-    "Corneta para Windows 10/11 · macOS 14+ · sem cadastro · sem assinatura",
+  "hero.cta.footnote": "Sem cadastro · sem assinatura",
   "hero.download.compact": "Baixar",
   "hero.download.full": "Baixar grátis para Windows",
-  "hero.download.mac": "Versões para Mac (macOS 14+)",
-  "hero.download.macCompact": "Baixar para Mac",
-  "hero.download.macArm": "Baixar para Mac (Apple Silicon)",
-  "hero.download.macIntel": "Baixar para Mac (Intel)",
-  "hero.download.whichMac":
+  "hero.download.mac": "Versões para Mac",
+  "download.mac.whichMac":
     "Para ver qual é o seu chip, abra o menu Apple e escolha Sobre Este Mac.",
+  "download.mac.requirement": "Requer macOS 14 ou mais recente.",
+  "download.mac.unavailable": "Sem instalador na versão mais recente",
+  "download.mac.retry":
+    "Não deu pra consultar a versão mais recente. Tente de novo em instantes.",
+  "download.mac.releases": "Ver versões no GitHub",
+  "download.mac.arm": "Baixar para Apple Silicon",
+  "download.mac.intel": "Baixar para Intel",
   "hero.download.store": "Baixar na Microsoft Store",
   "hero.shareInstall.share": "Compartilhar link de instalação no Windows",
   "hero.shareInstall.copied": "Link de instalação copiado.",
