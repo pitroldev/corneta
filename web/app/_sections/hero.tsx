@@ -12,9 +12,8 @@ import { ArrowIcon, DownloadIcon, WindowsIcon } from "../_components/icons";
 import { Mascot } from "../_components/decor";
 import { BrandMark } from "../_components/brand-mark";
 import { HeroVideo } from "../_components/hero-video";
-import { ShareInstallLink } from "../_components/share-install-link";
+import { WindowsInstallShare } from "../_components/windows-install-share";
 import { clock, lpMedia } from "@/lib/lp-media";
-import { siteUrl } from "@/lib/site";
 import { cn, downloadButton, Shell, Sticker } from "../_components/ui";
 
 export function DownloadButton({
@@ -232,17 +231,7 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
             {t("hero.trust.opensource")}
           </a>
         </p>
-        <ShareInstallLink
-          href={
-            new URL(`${localePath(locale)}#desktop-downloads`, siteUrl).href
-          }
-          copy={{
-            share: t("hero.shareInstall.share"),
-            copied: t("hero.shareInstall.copied"),
-            manual: t("hero.shareInstall.manual"),
-            link: t("hero.shareInstall.link"),
-          }}
-        />
+        <WindowsInstallShare locale={locale} />
       </Shell>
 
       <div className="relative mx-auto mt-[clamp(34px,4.4vw,58px)] w-[min(calc(100%-2rem),1140px)] animate-[copy-in_720ms_210ms_cubic-bezier(0.16,1,0.3,1)_both]">
