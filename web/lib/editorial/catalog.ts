@@ -49,6 +49,7 @@ const SAFE_BODY_LINK_PROTOCOLS = new Set(["https:", "mailto:", "tel:"]);
 const STATIC_INTERNAL_PAGE_PATHS = new Set([
   "/",
   "/en",
+  "/pt-BR",
   "/legal/privacy",
   "/legal/terms-of-use",
   "/en/legal/privacy",
