@@ -14,8 +14,8 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-01
+updatedAt: 2026-12-05
+reviewedAt: 2026-12-05
 productVersion: 0.18.0
 testedWith:
   - name: Corneta
@@ -38,6 +38,14 @@ sources:
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
     reviewedAt: 2026-08-01
+  - title: YouTube live streaming with an encoder
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883?hl=en
+    reviewedAt: 2026-12-05
+  - title: Corneta Facebook Live destination preset
+    kind: internal
+    repoPath: src/platforms/facebook/destination.json
+    reviewedAt: 2026-12-05
 images:
   - baseName: corneta-platform-destinations
     alt: "Tela Plataformas da Corneta com Twitch e YouTube configurados como destinos independentes e prontos."
@@ -111,6 +119,30 @@ Quer colocar isso no ar? Siga o passo a passo da
 [primeira live](/help/getting-started/first-stream).
 
 <ContentImage baseName="corneta-first-live-checklist" />
+
+## Como transmitir do OBS para YouTube e Facebook Live
+
+Se o seu evento já tem um canal no YouTube e uma página no Facebook, dá pra
+mandar a mesma cena do OBS pros dois de um só PC com Windows. Câmeras, áudio e
+slides ficam no OBS. [Baixe a Corneta para Windows](/pt-BR#desktop-downloads) pra enviar o
+sinal pras duas plataformas.
+
+1. Abra o [YouTube Studio](https://studio.youtube.com/) e escolha
+   **Transmitir ao vivo**. Crie ou abra a live que você quer e copie a chave
+   de transmissão do codificador.
+2. Abra o [Facebook Live Producer](https://www.facebook.com/live/producer),
+   escolha a página em que você vai transmitir e selecione **Software de
+   streaming**. Copie a chave dessa live.
+3. Na Corneta, abra **Plataformas**, clique em **Adicionar** e adicione
+   YouTube e Facebook. Use **Colar e salvar** em cada destino com a chave dele.
+4. Siga o guia da [primeira live](/help/getting-started/first-stream) pra
+   conectar o OBS à Corneta. Ative os dois destinos e confira a imagem e o
+   áudio no painel de cada plataforma antes de compartilhar os links da live.
+
+Com 4 Mbps de vídeo por destino, seu PC envia cerca de 8 Mbps de vídeo no
+total. Some o áudio e deixe margem pra conexão oscilar. Quando os dois
+destinos estiverem no ar, dá pra pausar um na Corneta enquanto o outro
+continua.
 
 ## O combinado antes do BORA AO VIVO
 
