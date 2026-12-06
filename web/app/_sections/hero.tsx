@@ -219,30 +219,7 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
         </p>
       </Shell>
 
-      <div className="relative mx-auto mt-[clamp(34px,4.4vw,58px)] w-[min(calc(100%-2rem),1140px)] animate-[copy-in_720ms_210ms_cubic-bezier(0.16,1,0.3,1)_both]">
-        <Tape className="-top-3.5 left-[6%] -rotate-[5deg]" />
-        <Tape className="-top-3.5 right-[24%] rotate-[4deg]" />
-        <Sticker className="absolute -top-4 -right-3 z-10 max-[760px]:hidden">
-          {t("hero.video.real")}
-        </Sticker>
-        <HeroVideo
-          webm={media.video.webm}
-          mp4={media.video.mp4}
-          poster={media.poster}
-          captions={{
-            src: media.video.captions,
-            lang: locale,
-            label: t("hero.video.captions"),
-          }}
-          copy={{
-            play: t("hero.video.play"),
-            duration: clock(media.video.seconds),
-            videoLabel: t("hero.video.label"),
-          }}
-        />
-      </div>
-
-      <Shell className="mt-[clamp(40px,4.4vw,60px)] flex flex-col items-center gap-3.5 text-center">
+      <Shell className="mt-[clamp(28px,3.2vw,44px)] flex flex-col items-center gap-3.5 text-center">
         <div
           id="desktop-downloads"
           className="flex w-[min(840px,100%)] scroll-mt-24 flex-wrap justify-center gap-4 [&>a]:min-h-[70px] [&>a]:flex-1 [&>a]:text-[1.24rem] max-[760px]:max-w-[440px] max-[760px]:flex-col max-[760px]:[&>a]:min-h-[62px] max-[760px]:[&>a]:text-[1.06rem]"
@@ -284,6 +261,29 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
           </a>
         </p>
       </Shell>
+
+      <div className="relative mx-auto mt-[clamp(34px,4.4vw,58px)] w-[min(calc(100%-2rem),1140px)] animate-[copy-in_720ms_210ms_cubic-bezier(0.16,1,0.3,1)_both]">
+        <Tape className="-top-3.5 left-[6%] -rotate-[5deg]" />
+        <Tape className="-top-3.5 right-[24%] rotate-[4deg]" />
+        <Sticker className="absolute -top-4 -right-3 z-10 max-[760px]:hidden">
+          {t("hero.video.real")}
+        </Sticker>
+        <HeroVideo
+          webm={media.video.webm}
+          mp4={media.video.mp4}
+          poster={media.poster}
+          captions={{
+            src: media.video.captions,
+            lang: locale,
+            label: t("hero.video.captions"),
+          }}
+          copy={{
+            play: t("hero.video.play"),
+            duration: clock(media.video.seconds),
+            videoLabel: t("hero.video.label"),
+          }}
+        />
+      </div>
     </section>
   );
 }
