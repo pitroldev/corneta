@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { MICROSOFT_STORE_URL } from "@/lib/download";
 import type { Locale } from "@/lib/i18n";
 
@@ -48,9 +48,11 @@ function formatMbps(locale: Locale, value: number) {
 export function UploadCalculator({
   locale,
   storeLabel,
+  installShare,
 }: {
   locale: Locale;
   storeLabel: string;
+  installShare: ReactNode;
 }) {
   const copy = COPY[locale];
   const [bitrates, setBitrates] = useState<Record<string, number>>(() =>
@@ -126,6 +128,7 @@ export function UploadCalculator({
       >
         {storeLabel}
       </a>
+      {installShare}
     </section>
   );
 }

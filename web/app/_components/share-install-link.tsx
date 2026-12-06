@@ -7,9 +7,11 @@ type Feedback = "idle" | "pending" | "copied" | "manual";
 export function ShareInstallLink({
   href,
   copy,
+  className = "items-center",
 }: {
   href: string;
   copy: { share: string; copied: string; manual: string; link: string };
+  className?: string;
 }) {
   const [feedback, setFeedback] = useState<Feedback>("idle");
 
@@ -38,7 +40,9 @@ export function ShareInstallLink({
   }
 
   return (
-    <div className="hidden w-full max-w-[440px] flex-col items-center [@media(pointer:coarse)]:flex">
+    <div
+      className={`hidden w-full max-w-[440px] flex-col [@media(pointer:coarse)]:flex ${className}`}
+    >
       <button
         type="button"
         onClick={share}
