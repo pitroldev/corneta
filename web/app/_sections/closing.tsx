@@ -2,10 +2,15 @@ import { localePath, type Locale, type T } from "@/lib/i18n";
 import Image from "next/image";
 import Link from "next/link";
 import { faqsFor } from "@/lib/content";
-import { DOWNLOAD_PATH, MICROSOFT_STORE_URL } from "@/lib/download";
+import {
+  DOWNLOAD_PATH,
+  macDownloadPagePath,
+  MICROSOFT_STORE_URL,
+} from "@/lib/download";
 import { LEGAL_CNPJ, LEGAL_OPERATOR, legalHref } from "@/lib/legal";
 import { BrandMark } from "../_components/brand-mark";
 import { Mascot, SoundWaves } from "../_components/decor";
+import { MacDownloadVariant } from "../_components/mac-download-variant";
 import { ArrowIcon, PlayIcon } from "../_components/icons";
 import { lpMedia } from "@/lib/lp-media";
 import { cn, Section, SectionHeading, Shell, TwoCol } from "../_components/ui";
@@ -54,6 +59,7 @@ export function Faq({ t, locale }: { t: T; locale: Locale }) {
               <DownloadButton
                 t={t}
                 compact
+                locale={locale}
                 ctaId="faq_download"
                 label={t("closing.faq.cta")}
                 className="mt-7 shadow-[4px_4px_0_0_var(--ink)]"
@@ -136,13 +142,14 @@ export function FinalCta({ t, locale }: { t: T; locale: Locale }) {
               {t("closing.cta.title")}
             </h2>
             <div className="mt-8 flex w-[min(420px,100%)] flex-col gap-3.5 [&>a]:w-full [&>p]:text-[0.8rem] [&>p]:font-[650] [&>p]:text-faint">
-              <DownloadButton t={t} ctaId="final_download" />
-              <SecondaryDownloadButton
-                t={t}
-                storeCtaId="final_store"
-                macCtaId="final_download"
-              />
-              <p>{t("closing.cta.note")}</p>
+              <DownloadButton t={t} locale={locale} ctaId="final_download" />
+              <SecondaryDownloadButton t={t} storeCtaId="final_store" />
+              <p>
+                <MacDownloadVariant mac={null}>
+                  Windows 10/11 ·{" "}
+                </MacDownloadVariant>
+                {t("hero.cta.footnote")}
+              </p>
             </div>
           </div>
           <a
@@ -226,12 +233,8 @@ export function SiteFooter({ t, locale }: { t: T; locale: Locale }) {
                   </a>
                 </li>
                 <li>
-                  <a
-                    className={FOOTER_LINK}
-                    href={localePath(locale, "/") + "#desktop-downloads"}
-                    data-telemetry-cta="footer_download"
-                  >
-                    {t("hero.download.macCompact")}
+                  <a className={FOOTER_LINK} href={macDownloadPagePath(locale)}>
+                    {t("hero.download.mac")}
                   </a>
                 </li>
                 <li>
