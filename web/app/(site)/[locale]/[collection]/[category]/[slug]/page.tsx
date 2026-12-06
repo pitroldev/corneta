@@ -19,6 +19,7 @@ import {
 } from "@/app/_components/editorial";
 import { cn, downloadButton } from "@/app/_components/ui";
 import { WindowsInstallShare } from "@/app/_components/windows-install-share";
+import { MICROSOFT_STORE_URL } from "@/lib/download";
 import {
   getPublishedEditorial,
   getPublishedEditorialAlternates,
@@ -41,7 +42,7 @@ import {
   editorialCopy,
   formatEditorialDate,
 } from "@/lib/editorial-copy";
-import { isLocale, localePath } from "@/lib/i18n";
+import { isLocale, localePath, translator } from "@/lib/i18n";
 import { articleStaticParams } from "@/lib/editorial/static-params";
 import { revisionDateTime } from "@/lib/editorial/revision-date";
 import { editorialArticleJsonLd, jsonLdScript } from "@/lib/seo";
@@ -355,12 +356,21 @@ export default async function EditorialArticlePage({
                       related.length > 0 && "mb-6",
                     )}
                   >
-                    <Link
+                    <a
                       className={downloadButton}
+                      href={MICROSOFT_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-telemetry-cta="content_download"
+                    >
+                      {translator(locale)("hero.download.store")}
+                    </a>
+                    <Link
+                      className="mt-3 font-semibold underline underline-offset-4"
                       href={`${localePath(locale)}#desktop-downloads`}
                       data-telemetry-cta="content_download"
                     >
-                      {copy.common.downloadCorneta}
+                      {copy.common.downloadOptions}
                     </Link>
                     <WindowsInstallShare
                       locale={locale}
