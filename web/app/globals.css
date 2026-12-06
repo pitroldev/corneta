@@ -1924,6 +1924,22 @@
   outline-offset: 3px;
 }
 
+.editorial-upload-calculator__share button {
+  color: var(--brass);
+}
+
+.editorial-upload-calculator__share button:hover {
+  color: var(--ink-on-dark);
+}
+
+.editorial-upload-calculator__share button:focus-visible {
+  outline-color: var(--brass);
+}
+
+.editorial-upload-calculator__share [role="status"] {
+  color: var(--muted-on-dark);
+}
+
 @media (max-width: 620px) {
   .editorial-upload-calculator__fields,
   .editorial-upload-calculator__result {

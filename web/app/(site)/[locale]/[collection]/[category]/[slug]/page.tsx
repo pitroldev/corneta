@@ -18,6 +18,7 @@ import {
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";
 import { cn, downloadButton } from "@/app/_components/ui";
+import { WindowsInstallShare } from "@/app/_components/windows-install-share";
 import {
   getPublishedEditorial,
   getPublishedEditorialAlternates,
@@ -219,8 +220,11 @@ export default async function EditorialArticlePage({
     (candidate) => candidate.frontmatter.locale === locale,
   );
   const showDownload =
-    collection === "guides" &&
-    (category === "multistream" || category === "comparisons");
+    (collection === "guides" &&
+      (category === "multistream" || category === "comparisons")) ||
+    (collection === "help" &&
+      category === "getting-started" &&
+      frontmatter.translationKey === "first-stream");
   const breadcrumbData = [
     { name: "Corneta", path: localePath(locale) },
     { name: collectionCopy.label, path: collectionPath },
@@ -345,13 +349,24 @@ export default async function EditorialArticlePage({
             showDownload || related.length > 0 ? (
               <>
                 {showDownload && (
-                  <Link
-                    className={cn(downloadButton, related.length > 0 && "mb-6")}
-                    href={`${localePath(locale)}#desktop-downloads`}
-                    data-telemetry-cta="content_download"
+                  <div
+                    className={cn(
+                      "flex flex-col items-start",
+                      related.length > 0 && "mb-6",
+                    )}
                   >
-                    {copy.common.downloadCorneta}
-                  </Link>
+                    <Link
+                      className={downloadButton}
+                      href={`${localePath(locale)}#desktop-downloads`}
+                      data-telemetry-cta="content_download"
+                    >
+                      {copy.common.downloadCorneta}
+                    </Link>
+                    <WindowsInstallShare
+                      locale={locale}
+                      className="items-start"
+                    />
+                  </div>
                 )}
                 <EditorialRelated
                   title={copy.common.relatedTitle}
