@@ -11,6 +11,7 @@ in English and Portuguese, with the installers.
 ### Changed
 
 - On a Mac, the website offers the Apple Silicon and Intel installers as its primary downloads.
+- The multistream upload calculator links directly to Corneta in the Microsoft Store.
 - First-stream, multistream and comparison guides link directly to Corneta's download options.
 - The homepage puts the download options above the product demo.
 
