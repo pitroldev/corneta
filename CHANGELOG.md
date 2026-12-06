@@ -11,6 +11,7 @@ in English and Portuguese, with the installers.
 ### Changed
 
 - On a Mac, the website offers the Apple Silicon and Intel installers as its primary downloads.
+- Multistream and comparison guides link directly to Corneta's download options.
 
 ## [0.18.0] - 2026-12-01
 
