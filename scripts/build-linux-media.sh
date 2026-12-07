@@ -64,13 +64,13 @@ for codec in h264_nvenc hevc_nvenc av1_nvenc h264_vaapi hevc_vaapi av1_vaapi; do
   grep -qw "$codec" <<< "$encoders" || { echo "Missing FFmpeg encoder: $codec" >&2; exit 1; }
 done
 for tool in ffmpeg ffprobe; do install -m 755 "$prefix/bin/$tool" "$tools/$tool"; done
-install -m 755 "$prefix/bin/ffmpeg" "$bin/ffmpeg-core-$triple"
-install -m 755 "$work/mtx/mediamtx" "$bin/mediamtx-core-$triple"
-for tool in ffmpeg mediamtx; do install -m 755 "$work/launcher" "$bin/$tool-$triple"; done
+install -m 755 "$prefix/bin/ffmpeg" "$bin/corneta-ffmpeg-core-$triple"
+install -m 755 "$work/mtx/mediamtx" "$bin/corneta-mediamtx-core-$triple"
+for tool in ffmpeg mediamtx; do install -m 755 "$work/launcher" "$bin/corneta-$tool-$triple"; done
 
-"$bin/ffmpeg-$triple" -version > "$work/notices/FFmpeg-version.txt"
-"$bin/ffmpeg-$triple" -buildconf > "$work/notices/FFmpeg-buildconf.txt" 2>&1
-"$bin/mediamtx-$triple" --version
+"$bin/corneta-ffmpeg-$triple" -version > "$work/notices/FFmpeg-version.txt"
+"$bin/corneta-ffmpeg-$triple" -buildconf > "$work/notices/FFmpeg-buildconf.txt" 2>&1
+"$bin/corneta-mediamtx-$triple" --version
 cp "$work/mtx/LICENSE" "$work/notices/MediaMTX-LICENSE.txt"
 printf '%s  %s\n' "$mtx_sum" "$mtx_url" > "$work/notices/MediaMTX-origin.txt"
 cp "$work/ffmpeg/COPYING.GPLv3" "$work/notices/FFmpeg-LICENSE.txt"

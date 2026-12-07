@@ -108,7 +108,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     let yml = work.join("mediamtx.yml");
     fs::write(&yml, engine::mediamtx_config(&cfg))?;
     let mut ingest = IngestServer(
-        Command::new(bundled_tools.join("mediamtx"))
+        Command::new(bundled_tools.join(crate::media_tools::MEDIAMTX))
             .arg(yml)
             .current_dir(&work)
             .spawn()?,
@@ -169,7 +169,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         request(&mut socket, "GetStreamStatus", "still-active")?["outputActive"],
         true
     );
-    let decoded = Command::new(bundled_tools.join("ffmpeg"))
+    let decoded = Command::new(bundled_tools.join(crate::media_tools::FFMPEG))
         .current_dir(&work)
         .args([
             "-nostdin",

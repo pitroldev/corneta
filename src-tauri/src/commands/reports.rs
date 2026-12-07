@@ -244,7 +244,7 @@ pub async fn export_clip(
     ];
     let out = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
         .args(args)
         .output()

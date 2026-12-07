@@ -1,5 +1,5 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -41,17 +41,7 @@ pub(super) fn map_profile(profile_idc: u8) -> Option<&'static str> {
     }
 }
 
-/// Tauri places sidecars beside the executable without the target-triple suffix.
-pub(super) fn ffmpeg_path() -> Option<PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let name = if cfg!(windows) {
-        "ffmpeg.exe"
-    } else {
-        "ffmpeg"
-    };
-    let p = dir.join(name);
-    p.exists().then_some(p)
-}
+pub(super) use crate::media_tools::ffmpeg_path;
 
 pub(super) fn base_cmd(ffmpeg: &Path) -> Command {
     let cmd = Command::new(ffmpeg);

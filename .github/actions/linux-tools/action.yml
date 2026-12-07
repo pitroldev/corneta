@@ -27,7 +27,7 @@ runs:
           libdrm-dev libfuse2t64 librsvg2-bin libssl-dev libva-dev libwebkit2gtk-4.1-dev libxdo-dev zlib1g-dev
         if [[ "${CORNETA_CONTRIBUTOR:-}" == 1 ]]; then
           sudo apt-get install -y --no-install-recommends \
-            dbus-x11 gnome-keyring gstreamer1.0-libav gstreamer1.0-plugins-good \
+            dbus-x11 ffmpeg gnome-keyring gstreamer1.0-libav gstreamer1.0-plugins-good \
             obs-studio weston xauth xdotool xvfb
         fi
     - id: media

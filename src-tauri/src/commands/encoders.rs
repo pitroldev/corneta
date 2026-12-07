@@ -134,7 +134,7 @@ fn gpu_driver_signature() -> String {
 
 async fn encoder_environment_signature(app: &AppHandle) -> String {
     let ffmpeg_version = async {
-        match app.shell().sidecar("ffmpeg") {
+        match app.shell().sidecar(crate::media_tools::FFMPEG) {
             Ok(command) => command
                 .args(["-version"])
                 .output()
@@ -162,7 +162,7 @@ async fn encoder_environment_signature(app: &AppHandle) -> String {
 }
 
 async fn probe_encoder(app: AppHandle, codec: &'static str) -> bool {
-    let Ok(command) = app.shell().sidecar("ffmpeg") else {
+    let Ok(command) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
         return false;
     };
     let result = command
