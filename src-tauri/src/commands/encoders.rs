@@ -233,17 +233,18 @@ async fn probe_hw_encoders(app: &AppHandle) -> [bool; 4] {
 }
 
 pub(crate) async fn detect_hw_encoder(app: &AppHandle) -> Option<String> {
-    let ok = probe_hw_encoders(app).await;
+    let (ok, vaapi) = tokio::join!(probe_hw_encoders(app), crate::vaapi::probe(app));
     HW_ENCODERS
         .iter()
         .zip(ok)
         .find(|(_, works)| *works)
         .map(|((_, _, codec, _), _)| (*codec).to_string())
+        .or_else(|| vaapi.then(|| crate::vaapi::H264_CODEC.to_string()))
 }
 
 #[tauri::command]
 pub async fn detect_encoders(app: AppHandle) -> Vec<EncoderInfo> {
-    let ok = probe_hw_encoders(&app).await;
+    let (ok, vaapi) = tokio::join!(probe_hw_encoders(&app), crate::vaapi::probe(&app));
     let mut out: Vec<EncoderInfo> = HW_ENCODERS
         .iter()
         .zip(ok)
@@ -254,6 +255,15 @@ pub async fn detect_encoders(app: AppHandle) -> Vec<EncoderInfo> {
             max_sessions: *max_sessions,
         })
         .collect();
+    #[cfg(target_os = "linux")]
+    out.push(EncoderInfo {
+        kind: "vaapi".into(),
+        label: "VA-API".into(),
+        available: vaapi,
+        max_sessions: None,
+    });
+    #[cfg(not(target_os = "linux"))]
+    let _ = vaapi;
     out.push(EncoderInfo {
         kind: "software".into(),
         label: "Software (x264)".into(),

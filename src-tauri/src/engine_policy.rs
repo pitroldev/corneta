@@ -658,7 +658,7 @@ pub(crate) fn video_codec(args: &[String]) -> Option<&str> {
 
 /// GPU encoders can vanish mid-live (driver reset, session limit); libx264 only needs the CPU.
 pub(crate) fn is_hardware_video_codec(codec: &str) -> bool {
-    ["_nvenc", "_qsv", "_amf", "_videotoolbox"]
+    ["_nvenc", "_qsv", "_amf", "_videotoolbox", "_vaapi"]
         .iter()
         .any(|suffix| codec.ends_with(suffix))
 }
@@ -667,6 +667,19 @@ pub(crate) fn is_hardware_video_codec(codec: &str) -> bool {
 /// logs as `[h264_nvenc @` (`[enc:h264_nvenc @` since FFmpeg 7.1); the output stream's
 /// `[vost#0:0/h264_nvenc @` prefix also carries muxer and network errors, so it does not count.
 pub(crate) fn hardware_encoder_failed(low: &str, codec: &str) -> bool {
+    if crate::vaapi::is_encoder(codec)
+        && (low.starts_with("device creation failed:")
+            || ((low.contains("[vaapi @") || low.contains("[avhwdevicecontext @"))
+                && [
+                    "no va display",
+                    "failed to initialise vaapi",
+                    "failed to initialize vaapi",
+                ]
+                .iter()
+                .any(|message| low.contains(message))))
+    {
+        return true;
+    }
     const FAILURE: [&str; 8] = [
         "error",
         "failed",
@@ -1460,6 +1473,28 @@ mod tests {
         ] {
             assert!(!hardware_encoder_failed(line, codec), "{line}");
         }
+    }
+
+    #[test]
+    fn vaapi_device_setup_failure_can_fall_back_to_software_encoding() {
+        let codec = crate::vaapi::H264_CODEC;
+        assert!(is_hardware_video_codec(codec));
+        assert!(hardware_encoder_failed(
+            "[vaapi @ 0x123] no va display found for device /dev/dri/renderd128.",
+            codec,
+        ));
+        assert!(hardware_encoder_failed(
+            "device creation failed: -22.",
+            codec
+        ));
+        assert!(!hardware_encoder_failed(
+            "[vaapi @ 0x123] vaapi driver: mesa gallium driver",
+            codec,
+        ));
+        assert!(!hardware_encoder_failed(
+            "[vost#0:0/h264_vaapi @ 0x123] error submitting a packet to the muxer",
+            codec,
+        ));
     }
 
     #[test]

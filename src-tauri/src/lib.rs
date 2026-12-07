@@ -36,6 +36,7 @@ mod store_updater;
 mod studio;
 mod telemetry;
 mod updater;
+mod vaapi;
 
 // The library test harness also needs Tauri's Common Controls v6 manifest.
 #[cfg(all(test, target_os = "windows", target_env = "msvc"))]

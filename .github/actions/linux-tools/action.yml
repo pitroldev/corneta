@@ -24,7 +24,7 @@ runs:
         sudo apt-get install -y --no-install-recommends \
           clang cmake curl fakeroot file meson nasm ninja-build patchelf pkg-config \
           libayatana-appindicator3-dev libbz2-dev libdbus-1-dev librsvg2-dev \
-          libfuse2t64 librsvg2-bin libssl-dev libwebkit2gtk-4.1-dev libxdo-dev zlib1g-dev
+          libdrm-dev libfuse2t64 librsvg2-bin libssl-dev libva-dev libwebkit2gtk-4.1-dev libxdo-dev zlib1g-dev
         if [[ "${CORNETA_CONTRIBUTOR:-}" == 1 ]]; then
           sudo apt-get install -y --no-install-recommends \
             dbus-x11 gnome-keyring gstreamer1.0-libav gstreamer1.0-plugins-good \

@@ -1,15 +1,22 @@
 use super::hybrid::{effective_action, effective_preset, strictest_copy_limits};
 use crate::config::{AppConfig, CropBox, InputFeed, Reframe, Target};
+use crate::vaapi;
 
 /// `auto_codec` must pass a real encode probe; `-encoders` does not prove hardware availability.
 fn ffmpeg_video_codec<'a>(encoder: &str, auto_codec: Option<&'a str>) -> &'a str {
-    match encoder {
+    let codec = match encoder {
         "nvenc" => "h264_nvenc",
         "qsv" => "h264_qsv",
         "amf" => "h264_amf",
         "videotoolbox" => "h264_videotoolbox",
+        "vaapi" => vaapi::H264_CODEC,
         "software" => "libx264",
         _ => auto_codec.unwrap_or("libx264"),
+    };
+    if vaapi::is_encoder(codec) && vaapi::device().is_none() {
+        "libx264"
+    } else {
+        codec
     }
 }
 
@@ -184,7 +191,8 @@ pub fn ffmpeg_args_for_target(
 ) -> Vec<String> {
     let ingest = source_url.to_string();
     let url = output_url(t, key);
-    let action = effective_action(&config.mode, t);
+    let transcode = effective_action(&config.mode, t) != "copy";
+    let codec = transcode.then(|| ffmpeg_video_codec(&t.encoding.encoder, auto_codec));
 
     let mut args: Vec<String> = vec![
         "-hide_banner".into(),
@@ -192,16 +200,14 @@ pub fn ffmpeg_args_for_target(
         "warning".into(),
         "-stats".into(),
     ];
+    let upload = codec.is_some_and(|codec| vaapi::add_device(&mut args, codec));
     if ingest.starts_with("rtmp://") || ingest.starts_with("rtmps://") {
         args.extend(["-rtmp_enhanced_codecs", "hvc1,av01"].map(String::from));
     }
     args.extend(["-i".into(), ingest]);
 
-    if action == "copy" {
-        args.extend(["-map", "0:v", "-c:v", "copy"].map(String::from));
-    } else {
+    if let Some(codec) = codec {
         let p = effective_preset(t);
-        let codec = ffmpeg_video_codec(&t.encoding.encoder, auto_codec);
         let fps = p.fps.max(1);
         let gop = (fps * p.keyframe_sec.max(1)).to_string();
         let vf = if p.height > p.width && t.encoding.source_feed != InputFeed::Vertical {
@@ -209,6 +215,7 @@ pub fn ffmpeg_args_for_target(
         } else {
             format!("scale={}:{}", p.width.max(2), p.height.max(2))
         };
+        let vf = vaapi::filter(vf, upload);
         // Overrides originate in raw config; bound them before computing `vbr * 2`.
         let vbr = br_override
             .unwrap_or(p.video_bitrate_kbps)
@@ -239,6 +246,8 @@ pub fn ffmpeg_args_for_target(
         if codec == "libx264" {
             args.extend(["-preset", "veryfast"].map(String::from));
         }
+    } else {
+        args.extend(["-map", "0:v", "-c:v", "copy"].map(String::from));
     }
 
     // Optional mapping permits video-only sources.
@@ -477,10 +486,9 @@ pub fn ffmpeg_args_for_encoder(
     let vbr = spec.video_kbps;
     // Disable probing on both fully specified raw inputs: waiting for audio analysis can block
     // video writes in the same pump that supplies the audio, deadlocking startup.
-    let mut args: Vec<String> = vec![
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "warning".into(),
+    let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "warning".into()];
+    let upload = hw_codec.is_some_and(|codec| vaapi::add_device(&mut args, codec));
+    args.extend([
         "-analyzeduration".into(),
         "0".into(),
         "-probesize".into(),
@@ -512,7 +520,10 @@ pub fn ffmpeg_args_for_encoder(
         "0:v".into(),
         "-map".into(),
         "1:a".into(),
-    ];
+    ]);
+    if upload {
+        args.extend(["-vf", vaapi::UPLOAD].map(String::from));
+    }
     match hw_codec {
         Some(codec) => args.extend(
             [
@@ -802,6 +813,7 @@ mod tests {
         assert_eq!(ffmpeg_video_codec("software", None), "libx264");
         assert_eq!(ffmpeg_video_codec("auto", Some("h264_qsv")), "h264_qsv");
         assert_eq!(ffmpeg_video_codec("auto", None), "libx264");
+        assert_eq!(ffmpeg_video_codec("vaapi", None), "libx264");
     }
 
     #[test]
