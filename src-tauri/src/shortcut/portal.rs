@@ -1,15 +1,24 @@
-use ashpd::desktop::{
-    global_shortcuts::{GlobalShortcuts, NewShortcut},
-    Session,
+use ashpd::{
+    desktop::{
+        global_shortcuts::{GlobalShortcuts, NewShortcut},
+        Session,
+    },
+    register_host_app_with_connection, AppID,
 };
 use futures_util::{pin_mut, StreamExt};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::async_runtime::JoinHandle;
+use tauri::{AppHandle, Manager};
 use tokio::sync::Mutex;
 use tokio::time::timeout;
+use zbus::Connection;
 
-use super::{uses_desktop_shortcuts, Action, DesktopResponse, ErrorCode, Operation, ShortcutError};
+use super::{
+    dispatch, uses_desktop_shortcuts, Action, DesktopResponse, ErrorCode, Operation, ShortcutError,
+};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 const SETUP_TIMEOUT: Duration = Duration::from_secs(120);
@@ -30,7 +39,7 @@ impl ActiveSession {
 static ACTIVE: Mutex<Option<ActiveSession>> = Mutex::const_new(None);
 
 pub async fn manage_desktop_shortcuts(
-    dispatch: impl Fn(Action) + Send + 'static,
+    app: AppHandle,
     operation: Operation,
     labels: [String; 3],
 ) -> Result<DesktopResponse, ShortcutError> {
@@ -45,8 +54,21 @@ pub async fn manage_desktop_shortcuts(
         Operation::Status => {}
         Operation::Enable | Operation::Restore => {
             if active.is_none() {
-                *active =
-                    Some(start(dispatch, labels, matches!(operation, Operation::Restore)).await?);
+                let app_id = app
+                    .config()
+                    .identifier
+                    .parse()
+                    .map_err(|_| ErrorCode::Unavailable)?;
+                let portal = connect(app_id, |id| install_desktop_entry(&app, id)).await?;
+                *active = Some(
+                    start(
+                        portal,
+                        move |action| dispatch(&app, action),
+                        labels,
+                        matches!(operation, Operation::Restore),
+                    )
+                    .await?,
+                );
             }
         }
         Operation::Configure => {
@@ -75,15 +97,88 @@ pub async fn manage_desktop_shortcuts(
     })
 }
 
+async fn connect(
+    app_id: AppID,
+    create_entry: impl FnOnce(&AppID) -> std::io::Result<()>,
+) -> Result<GlobalShortcuts, ErrorCode> {
+    timeout(CONNECT_TIMEOUT, async {
+        let mut connection = Connection::session().await.map_err(ashpd::Error::from)?;
+        let registration =
+            register_host_app_with_connection(connection.clone(), app_id.clone()).await;
+        if let Err(error) = registration {
+            let rejected = matches!(&error, ashpd::Error::Portal(ashpd::PortalError::Failed(_)))
+                || matches!(
+                    &error,
+                    ashpd::Error::Zbus(zbus::Error::MethodError(name, _, _))
+                        if name.as_str() == "org.freedesktop.portal.Error.Failed"
+                );
+            if rejected {
+                create_entry(&app_id)?;
+                connection = Connection::session().await.map_err(ashpd::Error::from)?;
+                register_host_app_with_connection(connection.clone(), app_id).await?;
+            }
+            // Older portals can bind shortcuts without a host Registry interface.
+        }
+        GlobalShortcuts::with_connection(connection).await
+    })
+    .await
+    .map_err(|_| ErrorCode::Unavailable)?
+    .map_err(|error| {
+        log::debug!("Could not connect to the desktop shortcut portal: {error}");
+        ErrorCode::Unavailable
+    })
+}
+
+fn install_desktop_entry(app: &AppHandle, id: &AppID) -> std::io::Result<()> {
+    let data_dir = app.path().data_dir().map_err(std::io::Error::other)?;
+    let executable = match app.env().appimage {
+        Some(path) => PathBuf::from(path),
+        None => std::env::current_exe()?,
+    };
+    write_desktop_entry(&data_dir, id, &app.package_info().name, &executable)
+}
+
+fn write_desktop_entry(
+    data_dir: &Path,
+    app_id: &str,
+    name: &str,
+    executable: &Path,
+) -> std::io::Result<()> {
+    let directory = data_dir.join("applications");
+    let entry = directory.join(format!("{app_id}.desktop"));
+    if entry.try_exists()? {
+        return Ok(());
+    }
+    let executable = executable
+        .to_str()
+        .filter(|value| !value.contains(['\r', '\n', '\t', '=']))
+        .ok_or_else(|| std::io::Error::other("Invalid desktop launcher path"))?;
+    // Desktop entries unescape the value before unquoting Exec.
+    let quoted = executable
+        .replace('\\', r"\\\\")
+        .replace('"', r#"\\""#)
+        .replace('$', r"\\$")
+        .replace('\u{60}', "\\\\\u{60}")
+        .replace('%', "%%");
+    std::fs::create_dir_all(&directory)?;
+    let mut pending = tempfile::NamedTempFile::new_in(&directory)?;
+    write!(
+        pending,
+        "[Desktop Entry]\nType=Application\nName={name}\nIcon=corneta\nNoDisplay=true\nExec=\"{quoted}\"\n"
+    )?;
+    match pending.persist_noclobber(entry) {
+        Ok(_) => Ok(()),
+        Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error.error),
+    }
+}
+
 async fn start(
+    portal: GlobalShortcuts,
     dispatch: impl Fn(Action) + Send + 'static,
     labels: [String; 3],
     restore: bool,
 ) -> Result<ActiveSession, ErrorCode> {
-    let portal = timeout(CONNECT_TIMEOUT, GlobalShortcuts::new())
-        .await
-        .map_err(|_| ErrorCode::Unavailable)?
-        .map_err(|_| ErrorCode::Unavailable)?;
     let session = timeout(CONNECT_TIMEOUT, portal.create_session(Default::default()))
         .await
         .map_err(|_| ErrorCode::Unavailable)?
