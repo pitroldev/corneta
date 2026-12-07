@@ -20,7 +20,7 @@ import {
 import { MacDownloadVariant } from "@/app/_components/mac-download-variant";
 import { cn, downloadButton } from "@/app/_components/ui";
 import { WindowsInstallShare } from "@/app/_components/windows-install-share";
-import { MICROSOFT_STORE_URL } from "@/lib/download";
+import { macDownloadPagePath, MICROSOFT_STORE_URL } from "@/lib/download";
 import {
   getPublishedEditorial,
   getPublishedEditorialAlternates,
@@ -362,7 +362,7 @@ export default async function EditorialArticlePage({
                       mac={
                         <Link
                           className={downloadButton}
-                          href={localePath(locale, "/download/mac")}
+                          href={macDownloadPagePath(locale)}
                           data-telemetry-cta="content_download"
                         >
                           {t("hero.download.mac")}
