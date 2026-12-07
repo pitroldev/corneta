@@ -490,9 +490,16 @@ jobs:
         run: |
           $expectedAssets = @((ConvertFrom-Json $env:APPROVED_ASSETS).name)
           $approvedFiles = @($expectedAssets | ForEach-Object { Join-Path $env:RUNNER_TEMP "corneta-release-handoff/$_" })
-          $macNotes = if ($env:INCLUDE_MACOS -eq '1') { " macOS 14+ (Apple Silicon / Intel): .dmg." } else { "" }
-          $linuxNotes = if ($env:INCLUDE_LINUX -eq '1') { " Linux (x86-64 / ARM64): .deb and AppImage. The matching linux-notices.zip lists the AppImage libraries, licenses and exact Ubuntu source versions." } else { "" }
-          $linuxNotesPt = if ($env:INCLUDE_LINUX -eq '1') { 'Linux (x86-64 e ARM64): .deb e AppImage. O arquivo linux-notices.zip da arquitetura lista as bibliotecas do AppImage, suas licenças e as versões exatas dos pacotes-fonte do Ubuntu.' } else { '' }
+          $installers = @('- **Windows** `.exe`')
+          $installersPt = @('- **Windows** `.exe`')
+          if ($env:INCLUDE_MACOS -eq '1') {
+            $installers += '- **macOS 14+** `.dmg` for Apple Silicon and Intel'
+            $installersPt += '- **macOS 14+** `.dmg` para Apple Silicon e Intel'
+          }
+          if ($env:INCLUDE_LINUX -eq '1') {
+            $installers += '- **Linux** `.deb` and `.AppImage` for x86-64 and ARM64'
+            $installersPt += '- **Linux** `.deb` e `.AppImage` para x86-64 e ARM64'
+          }
 
           $releaseJson = gh release view $env:RELEASE_TAG --json isDraft,assets 2>$null
           if ($LASTEXITCODE -ne 0) {
@@ -504,10 +511,19 @@ jobs:
             }
             $notes = @(
               'On Windows, [install Corneta from the Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=en-US) and use the [first-stream guide](https://www.corneta.live/en/help/getting-started/first-stream) to connect OBS.'
-              "Windows: .exe.$macNotes$linuxNotes Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy"
+              ($installers -join "`n")
+              'Choose the installer for your platform and check `SHA256SUMS.txt`. Verify where it was built with `gh attestation verify FILE --repo pitroldev/corneta`. Windows may show a SmartScreen warning. Check its origin before running it and see the [code signing policy](https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy). If you already use Corneta, the app tells you about the update.'
+              '`corneta-third-party.zip` contains the notices, corresponding sources and license inventory.'
+              if ($env:INCLUDE_LINUX -eq '1') {
+                'Each Linux `linux-notices.zip` lists the bundled AppImage libraries, licenses and Ubuntu source versions for its architecture.'
+              }
               'No Windows, [instale o Corneta pela Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=pt-BR) e siga o [guia da primeira live](https://www.corneta.live/help/getting-started/first-stream) para conectar o OBS.'
-              'Baixe o .exe e confira SHA256SUMS.txt, ou confira onde ele foi gerado com: gh attestation verify ARQUIVO --repo pitroldev/corneta. Este lançamento pode exibir um aviso do SmartScreen: confirme a origem antes de executar. corneta-third-party.zip contém avisos, fontes correspondentes e inventário de licenças. Quem já usa a Corneta recebe o aviso de atualização no app.'
-              $linuxNotesPt
+              ($installersPt -join "`n")
+              'Escolha o instalador da sua plataforma e confira `SHA256SUMS.txt`. Para verificar onde ele foi gerado, use `gh attestation verify ARQUIVO --repo pitroldev/corneta`. No Windows, o SmartScreen pode exibir um aviso. Confira a origem do arquivo antes de abrir e consulte a [política de assinatura](https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy). Quem já usa a Corneta recebe o aviso de atualização no app.'
+              '`corneta-third-party.zip` contém os avisos, as fontes correspondentes e o inventário de licenças.'
+              if ($env:INCLUDE_LINUX -eq '1') {
+                'Cada `linux-notices.zip` lista as bibliotecas incluídas no AppImage, as licenças e as versões dos pacotes-fonte do Ubuntu para a arquitetura correspondente.'
+              }
             ) | Where-Object { $_ }
             $notes = $notes -join "`n`n"
             gh release create $env:RELEASE_TAG `
