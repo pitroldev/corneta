@@ -32,11 +32,21 @@ export PKG_CONFIG_PATH="$prefix/lib/pkgconfig"
 unset PKG_CONFIG_LIBDIR
 jobs=$(nproc)
 if (( jobs > 6 )); then jobs=6; fi
-cmake_flags=(-G Ninja "-DCMAKE_INSTALL_PREFIX=$prefix" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
+# Static codec libraries must contain native objects even on runners with an LTO linker.
+cmake_flags=(-G Ninja "-DCMAKE_INSTALL_PREFIX=$prefix" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF)
 build_media_codecs "$jobs" "${cmake_flags[@]}"
-(cd "$work/ffmpeg" && ./configure --prefix="$prefix" --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-shared --enable-static \
+(
+  cd "$work/ffmpeg"
+  if ! ./configure --prefix="$prefix" --cc="$CC" --cxx="$CXX" \
+    --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-shared --enable-static \
     --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libdav1d \
-    --enable-openssl --enable-zlib --enable-bzlib --pkg-config-flags=--static --extra-libs=-lstdc++ && make -j"$jobs" && make install)
+    --enable-openssl --enable-zlib --enable-bzlib --pkg-config-flags=--static --extra-libs=-lstdc++; then
+    tail -60 ffbuild/config.log >&2
+    exit 1
+  fi
+  make -j"$jobs"
+  make install
+)
 
 mtx_url="https://github.com/bluenviron/mediamtx/releases/download/v1.19.3/mediamtx_v1.19.3_linux_${mtx_arch}.tar.gz"
 fetch "$mtx_url" "$mtx_sum"
