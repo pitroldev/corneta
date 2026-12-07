@@ -173,6 +173,33 @@ pub fn register_shortcut(
 }
 
 #[tauri::command]
+pub fn uses_desktop_shortcuts() -> bool {
+    crate::shortcut::uses_desktop_shortcuts()
+}
+
+#[tauri::command]
+pub async fn manage_desktop_shortcuts(
+    app: AppHandle,
+    operation: crate::shortcut::Operation,
+    labels: [String; 3],
+) -> Result<crate::shortcut::DesktopResponse, crate::shortcut::ShortcutError> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::shortcut::manage_desktop_shortcuts(
+            move |action| crate::shortcut::dispatch(&app, action),
+            operation,
+            labels,
+        )
+        .await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, operation, labels);
+        Err(crate::shortcut::ErrorCode::Unavailable.into())
+    }
+}
+
+#[tauri::command]
 pub fn deck_status(app: AppHandle) -> crate::deck::DeckStatus {
     crate::deck::status(&app)
 }

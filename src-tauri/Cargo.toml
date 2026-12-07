@@ -70,7 +70,12 @@ security-framework = { version = "3.7.0", default-features = false }
 tauri = { version = "2.11.5", features = ["test"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.13.13", default-features = false, features = ["global_shortcuts", "tokio"] }
+futures-util = { version = "0.3.33", default-features = false }
 libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = { version = "5.18.0", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

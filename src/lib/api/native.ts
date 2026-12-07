@@ -618,6 +618,14 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("register_shortcut", { shortcut, action });
     },
+    async usesDesktopShortcuts() {
+      const { invoke } = await core();
+      return invoke("uses_desktop_shortcuts");
+    },
+    async manageDesktopShortcuts(operation, labels) {
+      const { invoke } = await core();
+      return invoke("manage_desktop_shortcuts", { operation, labels });
+    },
     subscribeRecorder(cb) {
       let cancelled = false;
       let unlisten: (() => void) | null = null;

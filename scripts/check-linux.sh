@@ -43,8 +43,11 @@ cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path src-tauri/Cargo.toml --all-targets
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --ignored \
-  --skip authenticated_obs_loopback --skip contributor_secret_service_round_trip --test-threads=1
+  --skip authenticated_obs_loopback --skip contributor_secret_service_round_trip \
+  --skip portal_dispatches_only_actions_from_its_session_and_stops_after_close --test-threads=1
 test_executable=$(cargo test --locked --manifest-path src-tauri/Cargo.toml --lib --no-run --message-format=json |
   python3 -c 'import json, sys; [path] = [item["executable"] for item in map(json.loads, sys.stdin) if item.get("target", {}).get("name") == "corneta_lib" and item.get("executable")]; print(path)')
 bash scripts/check-linux-keyring.sh "$test_executable"
+dbus-run-session -- "$test_executable" --ignored --exact \
+  shortcut::portal::tests::portal_dispatches_only_actions_from_its_session_and_stops_after_close
 QT_QPA_PLATFORM=xcb dbus-run-session -- xvfb-run -a python3 scripts/check-linux-obs.py "$test_executable" "$binaries"

@@ -1,5 +1,34 @@
 import type { MessageKey } from "./i18n";
 
+const DESKTOP_SHORTCUTS_KEY = "corneta.desktop-shortcuts";
+
+export function desktopShortcutsEnabled(): boolean {
+  try {
+    return localStorage.getItem(DESKTOP_SHORTCUTS_KEY) === "enabled";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberDesktopShortcuts(enabled: boolean): void {
+  try {
+    if (enabled) localStorage.setItem(DESKTOP_SHORTCUTS_KEY, "enabled");
+    else localStorage.removeItem(DESKTOP_SHORTCUTS_KEY);
+  } catch {
+    // The active portal session remains usable when persistent storage is unavailable.
+  }
+}
+
+export function desktopShortcutLabels(
+  translate: (key: MessageKey) => string,
+): [string, string, string] {
+  return [
+    translate("settings.hotkey.live"),
+    translate("settings.hotkey.markMoment"),
+    translate("settings.hotkey.brb"),
+  ];
+}
+
 export type ShortcutFailureCode =
   | "invalid"
   | "inUse"
