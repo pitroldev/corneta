@@ -25,6 +25,7 @@ mkdir -p "$cache" "$bin" "$tools" "$work/prefix" "$work/notices/sources"
 # shellcheck source=scripts/unix-media-sources.sh
 source "$root/scripts/unix-media-sources.sh"
 prepare_media_sources
+source_archive nv-codec-headers https://codeload.github.com/FFmpeg/nv-codec-headers/tar.gz/1889e62e2d35ff7aa9baca2bceb14f053785e6f1 e30d4791fd386de8b5c9f88dec781e546ec148b8808440dd421da5f26c2700ae
 
 prefix="$work/prefix"
 export CC=clang CXX=clang++
@@ -35,11 +36,13 @@ if (( jobs > 6 )); then jobs=6; fi
 # Static codec libraries must contain native objects even on runners with an LTO linker.
 cmake_flags=(-G Ninja "-DCMAKE_INSTALL_PREFIX=$prefix" -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF)
 build_media_codecs "$jobs" "${cmake_flags[@]}"
+make -C "$work/nv-codec-headers" PREFIX="$prefix" install
 (
   cd "$work/ffmpeg"
   if ! ./configure --prefix="$prefix" --cc="$CC" --cxx="$CXX" \
     --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-shared --enable-static \
     --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libdav1d \
+    --enable-ffnvcodec --enable-nvenc --enable-nvdec --enable-cuvid \
     --enable-openssl --enable-zlib --enable-bzlib --pkg-config-flags=--static --extra-libs=-lstdc++; then
     tail -60 ffbuild/config.log >&2
     exit 1
@@ -55,6 +58,10 @@ tar -xf "$cache/$mtx_sum" -C "$work/mtx" mediamtx LICENSE
 clang -std=c11 -Wall -Wextra -Werror -O2 "$root/src-tauri/linux/sidecar.c" -o "$work/launcher"
 protocols=$("$prefix/bin/ffmpeg" -hide_banner -protocols)
 grep -qw rtmps <<< "$protocols" || { echo 'The FFmpeg build cannot connect to RTMPS.' >&2; exit 1; }
+encoders=$("$prefix/bin/ffmpeg" -hide_banner -encoders)
+for codec in h264_nvenc hevc_nvenc av1_nvenc; do
+  grep -qw "$codec" <<< "$encoders" || { echo "Missing FFmpeg encoder: $codec" >&2; exit 1; }
+done
 for tool in ffmpeg ffprobe; do install -m 755 "$prefix/bin/$tool" "$tools/$tool"; done
 install -m 755 "$prefix/bin/ffmpeg" "$bin/ffmpeg-core-$triple"
 install -m 755 "$work/mtx/mediamtx" "$bin/mediamtx-core-$triple"

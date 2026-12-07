@@ -2,7 +2,9 @@
 use super::quiet_command;
 use crate::http_client as ureq;
 use crate::i18n::Msg;
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_shell::ShellExt;
 
@@ -109,7 +111,22 @@ fn gpu_driver_signature() -> String {
         .unwrap_or_else(|| "gpu-desconhecida".into())
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+fn gpu_driver_signature() -> String {
+    let os = sysinfo::System::long_os_version().unwrap_or_default();
+    let driver = std::fs::read("/proc/driver/nvidia/version").unwrap_or_default();
+    let mut adapters: Vec<_> = std::fs::read_dir("/proc/driver/nvidia/gpus")
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    adapters.sort_unstable();
+    let driver_hash = URL_SAFE_NO_PAD.encode(Sha256::digest(driver));
+    format!("{os}|{driver_hash}|{}", adapters.join(","))
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn gpu_driver_signature() -> String {
     // Include the OS version to invalidate VideoToolbox results after system updates.
     sysinfo::System::long_os_version().unwrap_or_else(|| "sistema-desconhecido".into())
@@ -123,12 +140,8 @@ async fn encoder_environment_signature(app: &AppHandle) -> String {
                 .output()
                 .await
                 .ok()
-                .and_then(|output| {
-                    String::from_utf8_lossy(&output.stdout)
-                        .lines()
-                        .next()
-                        .map(str::to_owned)
-                })
+                .filter(|output| output.status.success() && !output.stdout.is_empty())
+                .map(|output| URL_SAFE_NO_PAD.encode(Sha256::digest(output.stdout)))
                 .unwrap_or_else(|| "ffmpeg-unknown".into()),
             Err(_) => "ffmpeg-unavailable".into(),
         }

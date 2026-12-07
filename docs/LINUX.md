@@ -30,7 +30,7 @@ CORNETA_CONTRIBUTOR=1 bash scripts/check-linux.sh
 
 The check opens the Contributor Debian package and AppImage on X11 and native Wayland without installing them over a real app. It tests MediaMTX and FFmpeg shutdown after a forced exit, exercises vault persistence in a private session and sends synthetic video and audio from OBS exclusively to loopback. The media tests also cover recording and replay. Native validation runs on both architectures in CI.
 
-The build has software encoding with x264, x265 and SVT-AV1. Hardware encoding requires a suitable GPU and driver. See the [compatibility contract](COMPATIBILITY.md) and [release gates](RELEASE-GATES.md).
+The build has software encoding with x264, x265 and SVT-AV1. NVIDIA encoding and decoding use NVENC and NVDEC through the system driver. Corneta offers NVIDIA encoding after a successful test on the installed GPU. See the [compatibility contract](COMPATIBILITY.md) and [release gates](RELEASE-GATES.md).
 
 ## Global shortcuts
 
