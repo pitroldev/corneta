@@ -276,3 +276,60 @@ jobs:
       - name: Detect Streamlabs Desktop and connect OBS Studio to the packaged local ingest
         if: ${{ !cancelled() && hashFiles('.artifacts/contributor/target/release/bundle/macos/Corneta Contributor.app/Contents/Info.plist') != '' }}
         run: python3 scripts/check-macos-obs.py
+
+  linux:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/linux-tools
+      - name: Verify the Linux package, desktop sessions, vault and OBS ingest
+        id: linux-contributor
+        run: |
+          bash scripts/check-linux.sh
+          shopt -s nullglob
+          packages=(.artifacts/contributor/target/release/bundle/deb/*.deb)
+          [[ ${#packages[@]} == 1 ]]
+          printf 'package=%s\n' "$PWD/${packages[0]}" >> "$GITHUB_OUTPUT"
+      - name: Detect changes to the Linux release and updater
+        id: linux-update-inputs
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --depth 1 origin "$BASE_SHA"
+          changes=$(git diff --name-only "$BASE_SHA" HEAD -- \
+            .github/workflows/linux-distribution.yml scripts/package-linux-release.sh \
+            scripts/prepare-appimage-tools.sh scripts/linux-appimage-notices.py \
+            scripts/check-linux-update.sh scripts/check-linux-update.py \
+            src-tauri/src/updater.rs src-tauri/tauri.linux.conf.json)
+          if [[ -n "$changes" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Rehearse signed Linux updates and snapshot recovery
+        if: steps.linux-update-inputs.outputs.changed == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends webkit2gtk-driver
+          bash scripts/check-linux-update.sh
+      - name: Install Corneta alongside the distribution FFmpeg
+        env:
+          CONTRIBUTOR_PACKAGE: ${{ steps.linux-contributor.outputs.package }}
+        run: |
+          [[ $(dpkg-deb -f "$CONTRIBUTOR_PACKAGE" Package) == corneta-contributor ]]
+          sudo apt-get install -y --no-install-recommends "$CONTRIBUTOR_PACKAGE"
+          dpkg-query -W ffmpeg corneta-contributor
+          /usr/bin/corneta-ffmpeg -version
+          /usr/bin/corneta-mediamtx --version
+      - run: git diff --exit-code -- pnpm-lock.yaml src-tauri/Cargo.lock

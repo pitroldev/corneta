@@ -6,7 +6,8 @@ Desktop targets and upgrade contracts for this checkout. Each published version 
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Desktop         | Windows x64, Tauri/WebView2 and the toolchain pinned in the repository; hardware/drivers still need validation with real media.      |
 | macOS           | macOS 14+ on Apple Silicon and Intel, WKWebView, Keychain, native media tools and architecture-specific DMGs. See [macOS](MACOS.md). |
-| Other platforms | Linux and Windows ARM have no validated distribution.                                                                                |
+| Linux           | Native Contributor on Ubuntu 24.04, WebKitGTK 4.1 and Secret Service. See [Linux](LINUX.md) for coverage and distribution status.    |
+| Other platforms | Windows ARM has no validated distribution.                                                                                           |
 | Demo            | Chromium browser, simulated state; does not test the vault, OBS, OAuth or native GPU.                                                |
 | OBS             | obs-websocket v5 integration; the video signal goes into the local ingest server. Permissions and network still matter.              |
 | API/website     | Web workspace with its own version; payload/manifest checks and origin policies must stay compatible with the desktop app.           |

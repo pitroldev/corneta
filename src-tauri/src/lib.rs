@@ -15,6 +15,9 @@ mod http_client;
 mod i18n;
 mod job;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux_desktop;
+mod media_tools;
 mod obs;
 mod obs_env;
 mod overlay;
@@ -36,6 +39,7 @@ mod store_updater;
 mod studio;
 mod telemetry;
 mod updater;
+mod vaapi;
 
 // The library test harness also needs Tauri's Common Controls v6 manifest.
 #[cfg(all(test, target_os = "windows", target_env = "msvc"))]
@@ -47,7 +51,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 struct NativeMenu {
     show: MenuItem<tauri::Wry>,
@@ -255,6 +259,11 @@ pub fn run() {
     let builder = tauri::Builder::default()
         // Register first to prevent competing ingest listeners or duplicate engines.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            #[cfg(target_os = "linux")]
+            if let Some(action) = shortcut::from_secondary_launch(&argv) {
+                shortcut::dispatch(app, action);
+                return;
+            }
             if !is_login_launch(argv) {
                 request_main_window(app);
             }
@@ -276,10 +285,6 @@ pub fn run() {
         )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![AUTOSTART_ARG]),
-        ))
         .plugin(tauri_plugin_notification::init())
         // Visibility is decided at startup: a login start stays in the tray.
         .plugin(
@@ -290,18 +295,27 @@ pub fn run() {
                 )
                 .build(),
         )
-        .plugin(
+        .plugin(tauri_plugin_dialog::init());
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_autostart::init(
+        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+        Some(vec![AUTOSTART_ARG]),
+    ));
+    let builder = if shortcut::uses_desktop_shortcuts() {
+        builder
+    } else {
+        builder.plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
                         if let Some(action) = shortcut::action_for(shortcut) {
-                            let _ = app.emit("shortcut://action", action);
+                            shortcut::dispatch(app, action);
                         }
                     }
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_dialog::init());
+    };
     // Store and contributor builds must not replace themselves with an NSIS release.
     #[cfg(not(any(corneta_contributor, corneta_store)))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -403,6 +417,8 @@ pub fn run() {
             commands::open_logs_dir,
             commands::export_diagnostics,
             commands::register_shortcut,
+            commands::uses_desktop_shortcuts,
+            commands::manage_desktop_shortcuts,
             commands::obs_check,
             commands::mark_moment,
             commands::deck_status,
@@ -477,8 +493,7 @@ pub fn run() {
             // Entries registered by older versions lack the argument; enabling again rewrites them.
             #[cfg(not(corneta_store))]
             if config::load(app.handle()).settings.autostart {
-                use tauri_plugin_autostart::ManagerExt;
-                if let Err(error) = app.autolaunch().enable() {
+                if let Err(error) = commands::set_autostart(app.handle().clone(), true) {
                     log::warn!("autostart: could not refresh the login entry: {error}");
                 }
             }

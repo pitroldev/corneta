@@ -469,7 +469,7 @@ async fn probe_source_video(
     source_url: &str,
     running: &AtomicBool,
 ) -> Option<SourceVideo> {
-    let command = app.shell().sidecar("ffmpeg").ok()?;
+    let command = app.shell().sidecar(crate::media_tools::FFMPEG).ok()?;
     let mut args = vec!["-hide_banner".to_string()];
     if source_url.contains("://") {
         args.extend(["-rw_timeout".into(), "1500000".into()]);

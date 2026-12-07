@@ -3134,6 +3134,16 @@ export const en: Dict = {
   "settings.hotkey.brb": "BE RIGHT BACK / I'm back",
   "settings.hotkey.desc":
     "They work from anywhere, even over a full-screen game or with Corneta in the tray. Mark moment and BE RIGHT BACK only act while you're live.",
+  "settings.hotkey.desktop.desc":
+    "On Wayland, your desktop assigns the shortcuts. Enable them to choose keys for Corneta.",
+  "settings.hotkey.desktop.enable": "Enable desktop shortcuts",
+  "settings.hotkey.desktop.configure": "Change desktop shortcuts",
+  "settings.hotkey.desktop.disable": "Disable desktop shortcuts",
+  "settings.hotkey.desktop.systemSettings":
+    "To change the keys, open your desktop’s keyboard shortcut settings.",
+  "settings.hotkey.desktop.manual": "Set up shortcuts manually",
+  "settings.hotkey.desktop.manualHelp":
+    "Add these commands in your desktop’s custom keyboard shortcuts and keep Corneta open. If you use an AppImage, replace corneta with its file path.",
   "settings.hotkey.live": "Start or stop the stream",
   "settings.hotkey.markMoment": "Mark moment",
   "settings.hotkey.title": "Global hotkeys",
@@ -3143,6 +3153,8 @@ export const en: Dict = {
     "That combination is not valid — choose another key with Ctrl, Alt or Shift.",
   "settings.hotkey.toast.registerFailed":
     "Couldn't activate that hotkey — try another combination.",
+  "settings.hotkey.toast.unavailable":
+    "Global hotkeys are unavailable in this desktop session.",
   "settings.hotkey.toast.unregisterFailed":
     "Couldn't remove the previous hotkey — try again before changing it.",
   "settings.hotkey.toast.cleanupFailed":

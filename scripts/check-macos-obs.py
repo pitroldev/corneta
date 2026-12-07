@@ -3,17 +3,16 @@
 import base64
 from contextlib import contextmanager, ExitStack
 import hashlib
-import json
 import os
 from pathlib import Path
 import platform
 import plistlib
-import secrets
 import subprocess
 import tempfile
 
 from macos_fanout import check_fanout
 from macos_hosted_icons import prepare_hosted_icons
+from obs_fixture import prepare_profile
 
 
 OBS_VERSION = "33.0.3"
@@ -92,77 +91,6 @@ def check_streamlabs(work, target):
         if process.poll() is not None:
             raise RuntimeError("The unrelated process exited before encoder discovery completed")
     print(f"Verified closed Streamlabs Desktop {STREAMLABS_VERSION} discovery on {arch}.", flush=True)
-
-
-def prepare_profile(config, work):
-    user_root = work / "OBS user settings"
-    profile_root = work / "OBS profiles"
-    user = user_root / "obs-studio"
-    profile = profile_root / "obs-studio/basic/profiles/Corneta"
-    scenes = config / "basic/scenes"
-    websocket = config / "plugin_config/obs-websocket"
-    for directory in (user, profile, scenes, websocket):
-        directory.mkdir(parents=True)
-    (config / "global.ini").write_text(
-        "[General]\nEnableAutoUpdates=false\nMacOSPermissionsDialogLastShown=1\n"
-        f"[Locations]\nConfiguration={user_root}\nProfiles={profile_root}\n"
-    )
-    (user / "user.ini").write_text(
-        "[General]\nFirstRun=true\n[Basic]\nProfile=Corneta\nProfileDir=Corneta\n"
-        "SceneCollection=Corneta fixture\nSceneCollectionFile=Corneta\n"
-    )
-    (profile / "basic.ini").write_text(
-        "[General]\nName=Corneta\n[Video]\nBaseCX=320\nBaseCY=180\nOutputCX=320\nOutputCY=180\n"
-        "FPSType=0\nFPSCommon=30\n[Output]\nMode=Simple\n[SimpleOutput]\nStreamEncoder=x264\nVBitrate=800\n"
-    )
-    (websocket / "config.json").write_text(
-        json.dumps(
-            {
-                "first_load": False,
-                "server_enabled": True,
-                "alerts_enabled": False,
-                "auth_required": True,
-                "server_port": 17455,
-                "server_password": secrets.token_urlsafe(24),
-            }
-        )
-    )
-    scene = "Corneta fixture"
-    media = "Synthetic video and tone"
-    (scenes / "Corneta.json").write_text(
-        json.dumps(
-            {
-                "name": scene,
-                "current_scene": scene,
-                "current_program_scene": scene,
-                "scene_order": [{"name": scene}],
-                "sources": [
-                    {
-                        "name": media,
-                        "id": "ffmpeg_source",
-                        "settings": {
-                            "is_local_file": True,
-                            "local_file": str(work / "source.mp4"),
-                            "looping": True,
-                            "hw_decode": False,
-                        },
-                        "mixers": 1,
-                        "volume": 1.0,
-                    },
-                    {
-                        "name": scene,
-                        "id": "scene",
-                        "settings": {
-                            "id_counter": 1,
-                            "items": [
-                                {"name": media, "id": 1, "visible": True, "scale": {"x": 1, "y": 1}}
-                            ],
-                        },
-                    },
-                ],
-            }
-        )
-    )
 
 
 def main():
@@ -275,7 +203,7 @@ where app.bundleURL?.standardizedFileURL.path == path {
                 "--",
                 "--ignored",
                 "--exact",
-                "obs::macos_integration::authenticated_obs_loopback",
+                "obs::native_integration::authenticated_obs_loopback",
                 "--nocapture",
                 env={
                     **os.environ,

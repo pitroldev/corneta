@@ -59,17 +59,7 @@ enum GenExit {
     SetupFailed,
 }
 
-/// Tauri places externalBin beside the executable without its target-triple suffix.
-pub(crate) fn ffmpeg_path() -> Option<std::path::PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let name = if cfg!(windows) {
-        "ffmpeg.exe"
-    } else {
-        "ffmpeg"
-    };
-    let p = dir.join(name);
-    p.exists().then_some(p)
-}
+pub(crate) use crate::media_tools::ffmpeg_path;
 
 fn spawn_ff(
     ffmpeg: &std::path::Path,

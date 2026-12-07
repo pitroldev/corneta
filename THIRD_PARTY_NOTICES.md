@@ -7,6 +7,8 @@ their own licenses; the application's MIT license does not replace those obligat
 
 The macOS application builds FFmpeg from pinned sources with x264, x265, SVT-AV1 and dav1d. The original source archives include their respective license texts. The app ships the archives, SHA-256 inventory, build recipe, launcher source and FFmpeg configuration under `Contents/Resources/third-party/`. The same directory contains the MediaMTX license and the digest of its upstream Darwin archive.
 
+The Linux packages use the same pinned codec sources, NVIDIA's codec API headers and a Linux media launcher. Their `third-party/` resources contain the corresponding source archives, SHA-256 inventory, build scripts, launcher source, FFmpeg configuration and MediaMTX license and archive digest. NVENC and VA-API use the user's installed GPU drivers.
+
 The `scripts/fetch-binaries.ps1` script pins a GPL build of FFmpeg provided by
 BtbN/FFmpeg-Builds. When distributing the installer that contains this binary, publish with it the
 GPL notices, the corresponding source code and the configuration/build information required

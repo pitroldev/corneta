@@ -3,6 +3,9 @@ import type { AccountPlatform } from "../../platforms";
 
 /** Matches the native `shortcut::Action`. */
 export type ShortcutAction = "toggleLive" | "markMoment" | "brb";
+export type DesktopShortcutOperation =
+  "status" | "restore" | "enable" | "configure" | "disable";
+export type DesktopShortcutStatus = { active: boolean; canConfigure: boolean };
 import {
   type TelemetryChoice,
   type TelemetryStatus,
@@ -268,6 +271,11 @@ export interface CornetaApi {
   subscribeTelemetryChanged(cb: () => void): () => void;
   notifyTelemetryChanged(): Promise<void>;
   registerShortcut(shortcut: string, action?: ShortcutAction): Promise<void>;
+  usesDesktopShortcuts(): Promise<boolean>;
+  manageDesktopShortcuts(
+    operation: DesktopShortcutOperation,
+    labels: [string, string, string],
+  ): Promise<DesktopShortcutStatus>;
   subscribeShortcut(cb: (action: ShortcutAction) => void): () => void;
   /** Recorder notice kinds are stable protocol values; translate only their display text. */
   subscribeRecorder(

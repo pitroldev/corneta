@@ -26,7 +26,12 @@ const SCREENS: Screen[] = NAV_ORDER;
 import { TitleBar } from "./components/TitleBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { LiveBar } from "./components/LiveBar";
-import { navigationShortcutIndex, shortcutErrorKey } from "./lib/shortcuts";
+import {
+  desktopShortcutLabels,
+  desktopShortcutsEnabled,
+  navigationShortcutIndex,
+  shortcutErrorKey,
+} from "./lib/shortcuts";
 import { Toaster } from "./components/Toaster";
 import { Onboarding } from "./components/Onboarding";
 import { TelemetryConsentNotice } from "./components/TelemetryConsent";
@@ -418,12 +423,31 @@ export default function App() {
       [markMomentShortcut, "markMoment"],
       [brbShortcut, "brb"],
     ];
-    for (const [shortcut, action] of boot) {
-      if (!shortcut) continue;
-      api.registerShortcut(shortcut, action).catch((error: unknown) => {
-        toast.error(t(shortcutErrorKey(error)));
-      });
-    }
+    void api
+      .usesDesktopShortcuts()
+      .then(async (desktop) => {
+        if (desktop) {
+          if (desktopShortcutsEnabled()) {
+            await api.manageDesktopShortcuts(
+              "restore",
+              desktopShortcutLabels(t),
+            );
+          }
+          return;
+        }
+        await Promise.all(
+          boot.map(async ([shortcut, action]) => {
+            if (shortcut) {
+              await api
+                .registerShortcut(shortcut, action)
+                .catch((error: unknown) => {
+                  toast.error(t(shortcutErrorKey(error)));
+                });
+            }
+          }),
+        );
+      })
+      .catch((error: unknown) => toast.error(t(shortcutErrorKey(error))));
   }, [loaded, liveShortcut, markMomentShortcut, brbShortcut, t]);
 
   return (

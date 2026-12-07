@@ -25,6 +25,15 @@ const machineKeys = new Set([
   "HOMEPATH",
   "APPDATA",
   "LOCALAPPDATA",
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XAUTHORITY",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_DATA_DIRS",
+  "XDG_RUNTIME_DIR",
+  "XDG_SESSION_TYPE",
+  "DBUS_SESSION_BUS_ADDRESS",
   "PROGRAMFILES",
   "PROGRAMFILES(X86)",
   "PROGRAMW6432",
@@ -240,11 +249,12 @@ async function main() {
     if (
       !(process.platform === "win32" && process.arch === "x64") &&
       !(
-        process.platform === "darwin" && ["x64", "arm64"].includes(process.arch)
+        ["darwin", "linux"].includes(process.platform) &&
+        ["x64", "arm64"].includes(process.arch)
       )
     )
       throw new Error(
-        "The contributor desktop requires Windows x64 or macOS (Intel or Apple Silicon).",
+        "The contributor desktop requires Windows x64, macOS, or Linux on x64 or ARM64.",
       );
     console.log(
       "Corneta Contributor: isolated profile/vault, without updater, telemetry, or installer.\n" +

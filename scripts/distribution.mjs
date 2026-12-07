@@ -1,4 +1,8 @@
-import { macosNames } from "./macos-release.mjs";
+import {
+  linuxPackages,
+  macosPackages,
+  packageNames,
+} from "./release-assets.mjs";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -34,6 +38,31 @@ export function compareVersions(left, right) {
   for (let index = 0; index < 3; index++)
     if (a[index] !== b[index]) return Math.sign(a[index] - b[index]);
   return 0;
+}
+
+function optionalNativeDigests(assets, packages, base) {
+  const names = packageNames(packages);
+  const matches = assets.filter((asset) => names.includes(asset.name));
+  if (!matches.length) return {};
+  requireCondition(
+    matches.length === names.length &&
+      new Set(matches.map((asset) => asset.name)).size === names.length &&
+      matches.every(
+        (asset) =>
+          asset.state === "uploaded" &&
+          asset.browser_download_url === base + asset.name &&
+          Number.isSafeInteger(asset.size) &&
+          asset.size > 0 &&
+          /^sha256:[a-f0-9]{64}$/.test(asset.digest),
+      ),
+    "Invalid native release inventory for " + packages[0].directory,
+  );
+  return Object.fromEntries(
+    names.map((name) => [
+      name,
+      matches.find((asset) => asset.name === name).digest.slice(7),
+    ]),
+  );
 }
 
 export function releaseIdentity(release) {
@@ -82,24 +111,16 @@ export function releaseIdentity(release) {
     );
     return { name, size: asset.size, digest: asset.digest };
   });
-  const macos = macosNames(version);
-  const macAssets = release.assets.filter((asset) =>
-    macos.includes(asset.name),
-  );
-  if (macAssets.length)
-    requireCondition(
-      macAssets.length === macos.length &&
-        new Set(macAssets.map((asset) => asset.name)).size === macos.length &&
-        macAssets.every(
-          (asset) =>
-            asset.state === "uploaded" &&
-            /^sha256:[a-f0-9]{64}$/.test(asset.digest),
-        ),
-      "Invalid macOS release inventory.",
-    );
   return {
-    macosDigests: Object.fromEntries(
-      macAssets.map((asset) => [asset.name, asset.digest.slice(7)]),
+    macosDigests: optionalNativeDigests(
+      release.assets,
+      macosPackages(version),
+      base,
+    ),
+    linuxDigests: optionalNativeDigests(
+      release.assets,
+      linuxPackages(version),
+      base,
     ),
     id: release.id,
     tag: release.tag_name,
@@ -132,11 +153,13 @@ export function validateDownloads(release, directory) {
     );
     checksums.set(match[2], match[1]);
   }
+  const nativeDigests = Object.entries({
+    ...release.macosDigests,
+    ...release.linuxDigests,
+  });
   requireCondition(
-    checksums.size === 4 + Object.keys(release.macosDigests).length &&
-      Object.entries(release.macosDigests).every(
-        ([name, hash]) => checksums.get(name) === hash,
-      ),
+    checksums.size === 4 + nativeDigests.length &&
+      nativeDigests.every(([name, hash]) => checksums.get(name) === hash),
     "Unexpected checksummed release files.",
   );
   for (const [name, hash] of hashes)
@@ -319,7 +342,9 @@ function assertCurrent(directory) {
       saved.tag === current.tag &&
       JSON.stringify(saved.assets) === JSON.stringify(current.assets) &&
       JSON.stringify(saved.macosDigests) ===
-        JSON.stringify(current.macosDigests),
+        JSON.stringify(current.macosDigests) &&
+      JSON.stringify(saved.linuxDigests ?? {}) ===
+        JSON.stringify(current.linuxDigests),
     "The latest release changed; rerun distribution.",
   );
   requireCondition(

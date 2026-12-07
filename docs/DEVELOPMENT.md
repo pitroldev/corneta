@@ -4,7 +4,7 @@ This guide is for contributing code. It does not set up an official distribution
 
 ## Prerequisites
 
-For the demo and the site, use Node.js **24.18.1** and pnpm **11.18.0**. For native development, [macOS 14+ on Apple Silicon and Intel](MACOS.md) uses the Apple toolchain. **Windows x64** uses Rust **1.97.1**, Visual Studio Build Tools/C++/MSVC, Windows SDK, PowerShell 7 and WebView2 Runtime. Tool versions are pinned in the repository files.
+For the demo and the site, use Node.js **24.18.1** and pnpm **11.18.0**. For native development, use the [macOS toolchain](MACOS.md) or the [Linux toolchain](LINUX.md). **Windows x64** uses Rust **1.97.1**, Visual Studio Build Tools/C++/MSVC, Windows SDK, PowerShell 7 and WebView2 Runtime. Tool versions are pinned in the repository files.
 
 Use any version manager you like. Check `node --version` and `pnpm --version` in the same terminal you will run the project from; a pnpm shim may use a different Node from the one you just selected. `sccache` is optional, never a requirement to get started.
 
@@ -43,7 +43,7 @@ You do not need to create a `.env` to use the `contrib:*` commands.
 
 ## Contributor desktop app
 
-For macOS, use the [native media build](MACOS.md#contributor-build). On Windows, prepare the verified sidecars once in the clone.
+For macOS and Linux, build the verified media tools using the platform's contributor instructions. See [macOS](MACOS.md#contributor-build) and [Linux](LINUX.md#contributor-build). On Windows, prepare the verified sidecars once in the clone.
 
 ```powershell
 pwsh -NoProfile -File scripts/fetch-binaries.ps1

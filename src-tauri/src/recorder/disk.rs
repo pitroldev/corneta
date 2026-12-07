@@ -25,7 +25,7 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
     Some(free)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub fn free_bytes(dir: &Path) -> Option<u64> {
     use std::ffi::CString;
     use std::mem::MaybeUninit;
@@ -40,10 +40,10 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
         }
         stats.assume_init()
     };
-    u64::from(stats.f_bavail).checked_mul(stats.f_frsize)
+    u64::try_from(u128::from(stats.f_bavail) * u128::from(stats.f_frsize)).ok()
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn free_bytes(_dir: &Path) -> Option<u64> {
     None
 }

@@ -90,7 +90,7 @@ fn restart_mediamtx(
 ) -> Result<Option<tauri::async_runtime::Receiver<CommandEvent>>, String> {
     let (events, child) = app
         .shell()
-        .sidecar("mediamtx")
+        .sidecar(crate::media_tools::MEDIAMTX)
         .map_err(|e| e.to_string())?
         .args([yml.to_string_lossy().to_string()])
         .spawn()
@@ -403,7 +403,7 @@ async fn start_engine_inner(
 
     let (mut mtx_rx, mtx_child) = app
         .shell()
-        .sidecar("mediamtx")
+        .sidecar(crate::media_tools::MEDIAMTX)
         .map_err(|e| {
             // Keep raw sidecar details in logs and actionable localized errors in the UI.
             log::error!("MediaMTX sidecar unavailable: {e}");
@@ -816,10 +816,11 @@ async fn start_engine_inner(
             (_, None) => {}
         }
     }
-    // Avoid probing hardware unless a compositor or automatic transcode needs it.
+    // The VA-API encoder needs a tested render node before FFmpeg starts.
     let needs_hw = compositor_on
         || enabled.iter().any(|t| {
-            engine::effective_action(&config.mode, t) == "transcode" && t.encoding.encoder == "auto"
+            engine::effective_action(&config.mode, t) == "transcode"
+                && matches!(t.encoding.encoder.as_str(), "auto" | "vaapi")
         });
     let hw_codec: Option<String> = if needs_hw {
         detect_hw_encoder(&app).await
@@ -1038,7 +1039,7 @@ async fn start_engine_inner(
                     .map(str::to_owned);
                 let spawned = app_t
                     .shell()
-                    .sidecar("ffmpeg")
+                    .sidecar(crate::media_tools::FFMPEG)
                     .and_then(|c| c.args(args).spawn());
                 let (mut rx, child) = match spawned {
                     Ok(v) => v,

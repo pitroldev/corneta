@@ -8,6 +8,7 @@ Start with the [project README](../README.md) to learn about the app, its requir
 - [Development](DEVELOPMENT.md): run the demo, the website and the desktop app in an isolated contributor profile.
 - [Compatibility](COMPATIBILITY.md): supported platforms, versions and data formats.
 - [Corneta on macOS](MACOS.md) covers installation, native development and direct distribution on Apple Silicon and Intel.
+- [Corneta on Linux](LINUX.md) covers Contributor builds and native validation on x86-64 and ARM64.
 - [Synthetic reports](SYNTHETIC-REPORTS.md): generate, test and restore scenarios without using personal reports.
 
 ## Contribute

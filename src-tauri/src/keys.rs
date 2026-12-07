@@ -166,6 +166,53 @@ fn forget_present(target_id: &str) {
 mod tests {
     use super::*;
 
+    #[cfg(all(target_os = "linux", corneta_contributor))]
+    #[test]
+    #[ignore = "uses a disposable D-Bus session and Secret Service collection"]
+    fn contributor_secret_service_round_trip() {
+        const FIXTURE: &str = "CORNETA_TEST_LINUX_VAULT_SLOT";
+        let home = std::env::home_dir().unwrap().canonicalize().unwrap();
+        let bus = home.join("bus");
+        assert!(home
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("corneta-linux-vault."));
+        assert!(std::env::var("DBUS_SESSION_BUS_ADDRESS")
+            .unwrap()
+            .starts_with(&format!("unix:path={},", bus.display())));
+
+        if let Ok(slot) = std::env::var(FIXTURE) {
+            let slot = format!("ci-linux-{}", uuid::Uuid::parse_str(&slot).unwrap());
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    assert_eq!(read_key(&slot).unwrap().as_deref(), Some("synthetic value"));
+                    set_key(&slot, "replacement fixture").unwrap();
+                });
+            return;
+        }
+
+        let id = uuid::Uuid::new_v4();
+        let slot = format!("ci-linux-{id}");
+        assert_eq!(read_key(&slot).unwrap(), None);
+        set_key(&slot, "synthetic value").unwrap();
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "keys::tests::contributor_secret_service_round_trip",
+            ])
+            .env(FIXTURE, id.to_string())
+            .status();
+        let replaced = read_key(&slot);
+        clear_key(&slot).unwrap();
+        assert!(child.unwrap().success());
+        assert_eq!(replaced.unwrap().as_deref(), Some("replacement fixture"));
+        assert_eq!(read_key(&slot).unwrap(), None);
+    }
+
     #[cfg(all(target_os = "macos", corneta_contributor))]
     #[test]
     #[ignore = "uses the login Keychain of a disposable hosted macOS user"]

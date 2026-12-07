@@ -3129,6 +3129,16 @@ export const pt = {
   "settings.hotkey.brb": "JÁ VOLTO / Voltei",
   "settings.hotkey.desc":
     "Funcionam de qualquer lugar, até com jogo em tela cheia ou a Corneta na bandeja. Marcar momento e JÁ VOLTO só agem com a live no ar.",
+  "settings.hotkey.desktop.desc":
+    "No Wayland, o ambiente gráfico gerencia os atalhos. Ative para escolher as teclas da Corneta.",
+  "settings.hotkey.desktop.enable": "Ativar atalhos do sistema",
+  "settings.hotkey.desktop.configure": "Alterar atalhos do sistema",
+  "settings.hotkey.desktop.disable": "Desativar atalhos do sistema",
+  "settings.hotkey.desktop.systemSettings":
+    "Para trocar as teclas, abra as configurações de atalhos do seu ambiente gráfico.",
+  "settings.hotkey.desktop.manual": "Configurar atalhos manualmente",
+  "settings.hotkey.desktop.manualHelp":
+    "Adicione estes comandos aos atalhos de teclado personalizados do seu ambiente gráfico e mantenha a Corneta aberta. Se usar um AppImage, substitua corneta pelo caminho do arquivo.",
   "settings.hotkey.live": "Começar ou parar a live",
   "settings.hotkey.markMoment": "Marcar momento",
   "settings.hotkey.title": "Atalhos globais",
@@ -3138,6 +3148,8 @@ export const pt = {
     "Essa combinação não é válida — escolha outra tecla com Ctrl, Alt ou Shift.",
   "settings.hotkey.toast.registerFailed":
     "Não consegui ativar esse atalho — tente outra combinação.",
+  "settings.hotkey.toast.unavailable":
+    "Os atalhos globais estão indisponíveis nesta sessão da área de trabalho.",
   "settings.hotkey.toast.unregisterFailed":
     "Não consegui remover o atalho anterior — tente novamente antes de trocar.",
   "settings.hotkey.toast.cleanupFailed":

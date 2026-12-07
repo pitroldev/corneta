@@ -31,7 +31,13 @@ fn build_diagnostic_report(
     Ok(report)
 }
 
-#[cfg(not(corneta_store))]
+#[cfg(all(not(corneta_store), target_os = "linux"))]
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    crate::linux_desktop::set_autostart(&app, enabled).map_err(|error| error.to_string())
+}
+
+#[cfg(all(not(corneta_store), not(target_os = "linux")))]
 #[tauri::command]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     use tauri_plugin_autostart::ManagerExt;
@@ -173,6 +179,28 @@ pub fn register_shortcut(
 }
 
 #[tauri::command]
+pub fn uses_desktop_shortcuts() -> bool {
+    crate::shortcut::uses_desktop_shortcuts()
+}
+
+#[tauri::command]
+pub async fn manage_desktop_shortcuts(
+    app: AppHandle,
+    operation: crate::shortcut::Operation,
+    labels: [String; 3],
+) -> Result<crate::shortcut::DesktopResponse, crate::shortcut::ShortcutError> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::shortcut::manage_desktop_shortcuts(app, operation, labels).await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, operation, labels);
+        Err(crate::shortcut::ErrorCode::Unavailable.into())
+    }
+}
+
+#[tauri::command]
 pub fn deck_status(app: AppHandle) -> crate::deck::DeckStatus {
     crate::deck::status(&app)
 }
@@ -206,21 +234,24 @@ pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<S
 // Keep OS settings destinations allowlisted outside the webview.
 #[tauri::command]
 pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
-    let uri = match which.as_str() {
+    let uri: Option<&str> = match which.as_str() {
         #[cfg(target_os = "macos")]
-        "camera" => "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+        "camera" => Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"),
         #[cfg(target_os = "macos")]
         "microphone" => {
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+            Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
         }
         #[cfg(windows)]
-        "camera" => "ms-settings:privacy-webcam",
+        "camera" => Some("ms-settings:privacy-webcam"),
         #[cfg(windows)]
-        "microphone" => "ms-settings:privacy-microphone",
-        _ => return Err(Msg::PrivacySettingsUnknown.now()),
+        "microphone" => Some("ms-settings:privacy-microphone"),
+        _ => None,
     };
     app.opener()
-        .open_url(uri, None::<&str>)
+        .open_url(
+            uri.ok_or_else(|| Msg::PrivacySettingsUnknown.now())?,
+            None::<&str>,
+        )
         .map_err(|e| e.to_string())
 }
 
