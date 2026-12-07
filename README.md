@@ -35,7 +35,7 @@
 
 > **Windows · macOS · Linux · Open source.** [Try the demo](#try-it-without-rust-obs-or-accounts) or see [how to use it on your stream](#use-it-on-your-stream).
 
-[![Corneta's Live panel before the stream: platforms, OBS, upload and safety nets checked, with GO LIVE enabled.](docs/images/readme/live.webp)](docs/images/readme/live.webp)
+[![Corneta's Live panel with ready destinations, OBS setup, an upload estimate and the GO LIVE button.](web/public/images/editorial/getting-started/corneta-first-live-checklist-en.webp)](web/public/images/editorial/getting-started/corneta-first-live-checklist-en.webp)
 
 _The real interface in demo mode, with made-up data. Click the screenshots to enlarge them._
 
@@ -63,7 +63,7 @@ When available, GPU acceleration helps with processing. Each destination uses up
 
 Follow **Twitch, YouTube and Kick** chat in a single interface, with platform identification, emotes and moderation options depending on the integration. Chat and alerts can also open in separate windows.
 
-[![Corneta's built-in chat with made-up messages, platform identification and conversation controls.](docs/images/readme/chat.webp)](docs/images/readme/chat.webp)
+[![Corneta's built-in chat with made-up messages, platform identification and conversation controls.](web/public/images/editorial/chat-and-alerts/corneta-unified-chat-en.webp)](web/public/images/editorial/chat-and-alerts/corneta-unified-chat-en.webp)
 
 _A simulated conversation, with sources identified by platform._
 
@@ -75,7 +75,7 @@ The live panel tracks the state of each destination and the available OBS metric
 
 The report starts with your stream: duration, available audience data, chat participation and marked moments. Charts show how it evolved; technical details get a chapter of their own, for when you want to dig in.
 
-[![Corneta report with the stream at a glance, participation stats and the story of the stream.](docs/images/readme/report.webp)](docs/images/readme/report.webp)
+[![Corneta's post-stream report with the demo stream duration, audience metrics and chat totals.](web/public/images/editorial/reports-and-data/corneta-post-live-report-en.webp)](web/public/images/editorial/reports-and-data/corneta-post-live-report-en.webp)
 
 _A 48-minute demo report, with made-up data and no video recording._
 
