@@ -36,10 +36,10 @@ def inventory(layout, candidates):
     applications = {
         "AppRun.wrapped",
         "usr/bin/corneta",
-        "usr/bin/ffmpeg",
-        "usr/bin/ffmpeg-core",
-        "usr/bin/mediamtx",
-        "usr/bin/mediamtx-core",
+        "usr/bin/corneta-ffmpeg",
+        "usr/bin/corneta-ffmpeg-core",
+        "usr/bin/corneta-mediamtx",
+        "usr/bin/corneta-mediamtx-core",
     }
     for path in sorted(layout.rglob("*")):
         if path.is_symlink() or not path.is_file():

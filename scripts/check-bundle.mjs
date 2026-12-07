@@ -74,15 +74,19 @@ if (linuxLayoutMode) {
     fail("Usage: check-bundle.mjs --linux-layout DIRECTORY");
   for (const file of [
     "usr/bin/corneta",
-    "usr/bin/ffmpeg",
-    "usr/bin/ffmpeg-core",
-    "usr/bin/mediamtx",
-    "usr/bin/mediamtx-core",
+    "usr/bin/corneta-ffmpeg",
+    "usr/bin/corneta-ffmpeg-core",
+    "usr/bin/corneta-mediamtx",
+    "usr/bin/corneta-mediamtx-core",
     "usr/lib/Corneta/third-party/sources/inventory.txt",
   ]) {
     const path = resolve(root, args[1], file);
     if (!existsSync(path) || !lstatSync(path).isFile())
       fail("Linux package is missing " + file);
+  }
+  for (const file of ["usr/bin/ffmpeg", "usr/bin/mediamtx"]) {
+    if (existsSync(resolve(root, args[1], file)))
+      fail("Linux package contains an unnamespaced media tool: " + file);
   }
 }
 

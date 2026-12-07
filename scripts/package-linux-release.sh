@@ -32,7 +32,7 @@ dpkg-deb -x "$deb" "$work/deb"
 ( cd "$work"; "$appimage" --appimage-extract > appimage-extract.log )
 
 for layout in "$work/deb" "$work/squashfs-root"; do
-  for binary in corneta ffmpeg ffmpeg-core mediamtx mediamtx-core; do
+  for binary in corneta corneta-ffmpeg corneta-ffmpeg-core corneta-mediamtx corneta-mediamtx-core; do
     machine=$(readelf -h "$layout/usr/bin/$binary" | sed -n 's/^ *Machine: *//p')
     if [[ ! -x "$layout/usr/bin/$binary" || "$machine" != "$elf_machine" ]]; then
       echo "Invalid Linux executable: $binary ($machine)." >&2
