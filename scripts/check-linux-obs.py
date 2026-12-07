@@ -28,7 +28,7 @@ def main():
         prepare_profile(config / "obs-studio", work, legacy=int(major.group(1)) < 31)
         subprocess.run(
             [
-                binaries / "ffmpeg", "-nostdin", "-v", "error",
+                binaries / "corneta-ffmpeg", "-nostdin", "-v", "error",
                 "-f", "lavfi", "-i", "testsrc2=size=320x180:rate=30",
                 "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000",
                 "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p",

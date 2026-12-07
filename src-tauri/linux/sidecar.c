@@ -64,9 +64,9 @@ static int core_path(char *path, size_t size) {
     if (length < 0 || (size_t)length >= size - sizeof("-core")) return -1;
     path[length] = '\0';
     char *name = strrchr(path, '/');
-    if (name == NULL) return -1;
+    if (name == NULL || strncmp(name, "/corneta-", 9) != 0) return -1;
     /* Tauri strips the target suffix when it installs the two executables. */
-    char *suffix = strchr(name + 1, '-');
+    char *suffix = strchr(name + 9, '-');
     if (suffix == NULL) suffix = path + length;
     memmove(suffix + 5, suffix, strlen(suffix) + 1);
     memcpy(suffix, "-core", 5);

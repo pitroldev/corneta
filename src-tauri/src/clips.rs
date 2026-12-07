@@ -459,7 +459,7 @@ async fn run_ffmpeg_cancelable(
     }
     let (mut rx, child) = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| RunError::Failed(e.to_string()))?
         .args(args)
         .spawn()

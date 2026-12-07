@@ -301,10 +301,7 @@ fn normalized_app_name(raw: &str) -> Option<(String, String)> {
     ) {
         return None;
     }
-    if matches!(
-        lower.as_str(),
-        "corneta" | "ffmpeg" | "ffmpeg-core" | "mediamtx" | "mediamtx-core"
-    ) {
+    if lower == "corneta" || crate::media_tools::is_bundled_process(&lower) {
         return Some(("corneta".into(), "Corneta".into()));
     }
     if matches!(lower.as_str(), "obs" | "obs32" | "obs64" | "obs-studio") {
@@ -517,7 +514,7 @@ mod tests {
     #[test]
     fn app_names_hide_implementation_details_and_preserve_useful_labels() {
         assert_eq!(
-            normalized_app_name("ffmpeg.exe"),
+            normalized_app_name(&format!("{}.exe", crate::media_tools::FFMPEG)),
             Some(("corneta".into(), "Corneta".into()))
         );
         assert_eq!(

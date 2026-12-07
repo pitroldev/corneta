@@ -102,7 +102,7 @@ pub async fn run(
         let out = domain::video_path(&dir, &id, seg);
         let spawned = app
             .shell()
-            .sidecar("ffmpeg")
+            .sidecar(crate::media_tools::FFMPEG)
             .and_then(|c| c.args(domain::record_args(&source, &out)).spawn());
         let (mut rx, child) = match spawned {
             Ok(v) => v,
@@ -300,7 +300,7 @@ pub async fn test_record(app: &AppHandle, dir: &Path) -> Result<String, String> 
     let preview = reserve_test_recording(dir).map_err(|e| e.to_string())?;
     let cmd = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
         .args(domain::test_args(&preview));
     let res = cmd.output().await.map_err(|e| e.to_string())?;

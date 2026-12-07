@@ -350,11 +350,14 @@ async fn remux(
         Ok(temporary) => temporary,
         Err(status) => return status,
     };
-    let spawned = app.shell().sidecar("ffmpeg").and_then(|command| {
-        command
-            .args(domain::remux_args(source, &temporary.0))
-            .spawn()
-    });
+    let spawned = app
+        .shell()
+        .sidecar(crate::media_tools::FFMPEG)
+        .and_then(|command| {
+            command
+                .args(domain::remux_args(source, &temporary.0))
+                .spawn()
+        });
     let Ok((mut events, child)) = spawned else {
         return ReplayPreparation::failed("failed");
     };

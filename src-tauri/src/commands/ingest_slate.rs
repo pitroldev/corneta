@@ -67,7 +67,7 @@ pub(crate) async fn start_rehearsal_ingest(
         .map_err(|error| format!("MediaMTX config: {error}"))?;
     let (mut events, child) = app
         .shell()
-        .sidecar("mediamtx")
+        .sidecar(crate::media_tools::MEDIAMTX)
         .map_err(|_| Msg::EngineMissingSidecar.now())?
         .args([yml.to_string_lossy().to_string()])
         .spawn()
@@ -276,7 +276,7 @@ fn remove_brb_slate_files(dir: &std::path::Path) {
 
 // Inspect headers only to choose real audio or silence without decoding the slate.
 pub(super) async fn brb_slate_has_audio(app: &AppHandle, path: &str) -> bool {
-    let Ok(cmd) = app.shell().sidecar("ffmpeg") else {
+    let Ok(cmd) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
         return false;
     };
     match cmd.args(["-hide_banner", "-i", path]).output().await {
@@ -399,7 +399,7 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     ];
     let output = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
         .args(args)
         .output()
@@ -429,7 +429,7 @@ pub(crate) async fn ingest_frame(
     let url = engine::ingest_url(config);
     let mut command = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
         .args([
             "-nostdin",
