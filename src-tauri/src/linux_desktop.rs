@@ -46,9 +46,10 @@ pub fn set_autostart(app: &AppHandle, enabled: bool) -> io::Result<()> {
 fn write_autostart(directory: &Path, executable: &str) -> io::Result<()> {
     fs::create_dir_all(directory)?;
     let mut pending = tempfile::NamedTempFile::new_in(directory)?;
+    // GIO looks up the first Exec token before expanding literal percent escapes.
     writeln!(
         pending,
-        "[Desktop Entry]\nType=Application\nName=Corneta\nExec={executable} {}\nStartupNotify=false\nTerminal=false",
+        "[Desktop Entry]\nType=Application\nName=Corneta\nExec=env -- {executable} {}\nStartupNotify=false\nTerminal=false",
         crate::AUTOSTART_ARG
     )?;
     pending
@@ -102,9 +103,8 @@ mod tests {
         write_autostart(&directory, &launcher).unwrap();
         let entry = directory.join(AUTOSTART_ENTRY);
         let contents = fs::read_to_string(&entry).unwrap();
-        assert!(
-            contents.contains("\nExec=\"/home/user/100%% local/Corneta.AppImage\" --autostart\n")
-        );
+        assert!(contents
+            .contains("\nExec=env -- \"/home/user/100%% local/Corneta.AppImage\" --autostart\n"));
         remove_entry(&entry).unwrap();
         remove_entry(&entry).unwrap();
         assert!(!entry.exists());
