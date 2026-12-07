@@ -31,7 +31,13 @@ fn build_diagnostic_report(
     Ok(report)
 }
 
-#[cfg(not(corneta_store))]
+#[cfg(all(not(corneta_store), target_os = "linux"))]
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    crate::linux_desktop::set_autostart(&app, enabled).map_err(|error| error.to_string())
+}
+
+#[cfg(all(not(corneta_store), not(target_os = "linux")))]
 #[tauri::command]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     use tauri_plugin_autostart::ManagerExt;
