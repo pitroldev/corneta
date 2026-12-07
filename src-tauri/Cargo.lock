@@ -829,6 +829,7 @@ dependencies = [
  "libc",
  "log",
  "minisign-verify",
+ "nix",
  "posthog-rs",
  "regex",
  "ring",
@@ -2751,6 +2752,7 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
+ "memoffset",
 ]
 
 [[package]]

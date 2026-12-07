@@ -74,6 +74,7 @@ tauri = { version = "2.11.5", features = ["test"] }
 ashpd = { version = "0.13.13", default-features = false, features = ["global_shortcuts", "async-io"] }
 futures-util = { version = "0.3.33", default-features = false }
 libc = "0.2"
+nix = { version = "0.31.3", default-features = false, features = ["net"] }
 zbus = { version = "5.18.0", default-features = false }
 
 [target.'cfg(windows)'.dependencies]

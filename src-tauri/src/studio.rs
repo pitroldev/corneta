@@ -329,39 +329,29 @@ fn routed_ipv4() -> Option<Ipv4Addr> {
 
 #[cfg(target_os = "linux")]
 fn linux_interface_ipv4() -> Option<Ipv4Addr> {
-    let mut interfaces = std::ptr::null_mut();
-    let mut address = None;
-    // SAFETY: getifaddrs owns the linked list until freeifaddrs. AF_INET entries carry sockaddr_in.
-    unsafe {
-        if libc::getifaddrs(&mut interfaces) != 0 {
-            return None;
+    use nix::ifaddrs::getifaddrs;
+    use nix::net::if_::InterfaceFlags;
+
+    let active = InterfaceFlags::IFF_UP | InterfaceFlags::IFF_RUNNING;
+    let mut link_local = None;
+    for interface in getifaddrs().ok()? {
+        if !interface.flags.contains(active)
+            || interface.flags.contains(InterfaceFlags::IFF_LOOPBACK)
+        {
+            continue;
         }
-        let mut next = interfaces;
-        let up = (libc::IFF_UP | libc::IFF_RUNNING) as libc::c_uint;
-        while let Some(interface) = next.as_ref() {
-            next = interface.ifa_next;
-            if interface.ifa_flags & up != up
-                || interface.ifa_flags & libc::IFF_LOOPBACK as libc::c_uint != 0
-            {
-                continue;
-            }
-            let Some(socket) = interface.ifa_addr.as_ref() else {
-                continue;
-            };
-            if socket.sa_family as libc::c_int != libc::AF_INET {
-                continue;
-            }
-            let ipv4 = &*interface.ifa_addr.cast::<libc::sockaddr_in>();
-            let ip = Ipv4Addr::from(ipv4.sin_addr.s_addr.to_ne_bytes());
-            if ip.is_private() {
-                address = Some(ip);
-                break;
-            }
-            if ip.is_link_local() {
-                address.get_or_insert(ip);
-            }
+        let Some(ip) = interface
+            .address
+            .and_then(|address| address.as_sockaddr_in().map(|ipv4| ipv4.ip()))
+        else {
+            continue;
+        };
+        if ip.is_private() {
+            return Some(ip);
         }
-        libc::freeifaddrs(interfaces);
+        if ip.is_link_local() {
+            link_local.get_or_insert(ip);
+        }
     }
-    address
+    link_local
 }
