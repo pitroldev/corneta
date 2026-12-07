@@ -8,6 +8,8 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-06
+
 ### Added
 
 - Share a link to the Windows download options from a phone.
@@ -21,6 +23,7 @@ in English and Portuguese, with the installers.
 
 ### Fixed
 
+- macOS packaging resumes notarization after a connection interruption and retries disk image creation when the image service is busy.
 - Recording settings preserve long folder paths. On macOS, recordings and exported clips also keep trailing spaces in folder names selected in Finder.
 - Preparing an interrupted recording for replay recovers intact audio and video packets when the last packet was only partially written.
 - Standby video preparation counts small encoded packets as progress while FFmpeg is still writing the file.
