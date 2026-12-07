@@ -96,7 +96,7 @@ def main(layout, image, launcher, runtime_input, output):
             "Ubuntu packages and exact source versions are recorded in ubuntu-sources.tsv.\n"
             "The FFmpeg sources, launcher sources and MediaMTX notices are inside the installer.\n"
             f"{runtime}\n"
-            f"Runtime SHA-256: {hashlib.sha256(runtime_input.read_bytes()).hexdigest()}\n"
+            f"Pinned runtime SHA-256: {hashlib.sha256(runtime_input.read_bytes()).hexdigest()}\n"
             "AppRun binary origin: https://github.com/tauri-apps/binary-releases/releases/tag/apprun-old\n"
             f"AppRun SHA-256: {hashlib.sha256(launcher.read_bytes()).hexdigest()}\n",
         )
