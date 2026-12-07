@@ -117,12 +117,9 @@ pub(super) fn encode_slate(
     Err(error)
 }
 
-/// Cap every encoder at the program bitrate with a one-second buffer. Hardware encoders aim at
-/// half of it so they stay in VBR instead of padding a still slate up to the cap.
 fn rate_args(encoder: &str, kbps: u32) -> Vec<String> {
     let mut args: Vec<String> = match encoder {
         "libx264" => vec!["-crf".into(), "23".into()],
-        // SVT permits capped CRF to overshoot the destination limit unless explicitly disabled.
         "libsvtav1" => vec![
             "-crf".into(),
             "35".into(),
@@ -131,9 +128,23 @@ fn rate_args(encoder: &str, kbps: u32) -> Vec<String> {
         ],
         _ => vec!["-b:v".into(), format!("{}k", (kbps / 2).max(1))],
     };
-    let peak = format!("{kbps}k");
+    // SVT's capped CRF can overshoot its target over a short, high-motion loop.
+    let peak = if encoder == "libsvtav1" {
+        (u64::from(kbps) * 85 / 100).max(1)
+    } else {
+        u64::from(kbps)
+    };
+    let peak = format!("{peak}k");
     args.extend(["-maxrate".into(), peak.clone(), "-bufsize".into(), peak]);
     args
+}
+
+fn within_software_av1_budget(frames: &[SlateFrame], kbps: u32) -> bool {
+    let bits = frames
+        .iter()
+        .map(|frame| frame.data.len() as u64 * 8)
+        .sum::<u64>();
+    bits * u64::from(SLATE_FPS) <= u64::from(kbps) * 1000 * frames.len() as u64
 }
 
 pub(super) fn slate_encoder_candidates(
@@ -246,6 +257,7 @@ fn build_slate_still(
     std::fs::write(&src, still).ok()?;
     let mut frames_out = None;
     for enc_args in candidates {
+        let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
         let mut args: Vec<String> = vec![
             "-hide_banner".into(),
             "-loglevel".into(),
@@ -282,6 +294,9 @@ fn build_slate_still(
         }
         if let Ok(flv) = std::fs::read(&out) {
             if let Some((frames, _audio)) = extract_slate_media(&flv) {
+                if software_av1 && !within_software_av1_budget(&frames, spec.video_kbps) {
+                    continue;
+                }
                 if frames.first().is_some_and(|f| f.keyframe) {
                     frames_out = Some(frames);
                     break;
@@ -312,6 +327,7 @@ fn build_slate_video(
     let out = dir.join("slate_vid.flv");
     let mut media_out = None;
     for enc_args in candidates {
+        let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
         let mut args: Vec<String> = vec![
             "-hide_banner".into(),
             "-loglevel".into(),
@@ -359,6 +375,9 @@ fn build_slate_video(
         }
         if let Ok(flv) = std::fs::read(&out) {
             if let Some(media) = extract_slate_media(&flv) {
+                if software_av1 && !within_software_av1_budget(&media.0, spec.video_kbps) {
+                    continue;
+                }
                 if media.0.first().is_some_and(|f| f.keyframe) {
                     media_out = Some(media);
                     break;

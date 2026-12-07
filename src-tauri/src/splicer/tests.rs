@@ -935,13 +935,15 @@ fn every_slate_encoder_is_capped_at_the_program_bitrate() {
         assert!(!candidates.is_empty());
         for args in candidates {
             let s = args.join(" ");
+            let software_av1 = s.contains("libsvtav1");
+            let peak = if software_av1 { 5100 } else { 6000 };
             assert!(
-                s.contains("-maxrate 6000k -bufsize 6000k"),
+                s.contains(&format!("-maxrate {peak}k -bufsize {peak}k")),
                 "{:?} slate must not exceed the copy limit: {s}",
                 obs.codec()
             );
-            let software = s.contains("libx264") || s.contains("libsvtav1");
-            if s.contains("libsvtav1") {
+            let software = s.contains("libx264") || software_av1;
+            if software_av1 {
                 assert!(s.contains("-svtav1-params mbr-overshoot-pct=0"));
             }
             assert_eq!(
@@ -1050,8 +1052,13 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
                 enc_args[1],
                 frames.len()
             );
+            let average_limit = if enc_args[1] == "libsvtav1" {
+                CAP
+            } else {
+                CAP * 105 / 100
+            };
             assert!(
-                average <= CAP * 105 / 100,
+                average <= average_limit,
                 "{enc_args:?} averaged {average} kbps over the loop, above the {CAP} kbps cap"
             );
             // A one-second VBV lets any second carry at most maxrate plus a full buffer.
