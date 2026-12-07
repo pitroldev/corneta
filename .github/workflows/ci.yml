@@ -312,6 +312,7 @@ jobs:
           git fetch --no-tags --depth 1 origin "$BASE_SHA"
           changes=$(git diff --name-only "$BASE_SHA" HEAD -- \
             .github/workflows/linux-distribution.yml scripts/package-linux-release.sh \
+            scripts/prepare-appimage-tools.sh scripts/linux-appimage-notices.py \
             scripts/check-linux-update.sh scripts/check-linux-update.py \
             src-tauri/src/updater.rs src-tauri/tauri.linux.conf.json)
           if [[ -n "$changes" ]]; then
