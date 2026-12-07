@@ -15,6 +15,8 @@ mod http_client;
 mod i18n;
 mod job;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux_desktop;
 mod media_tools;
 mod obs;
 mod obs_env;
@@ -282,10 +284,6 @@ pub fn run() {
         )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_autostart::init(
-            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec![AUTOSTART_ARG]),
-        ))
         .plugin(tauri_plugin_notification::init())
         // Visibility is decided at startup: a login start stays in the tray.
         .plugin(
@@ -297,6 +295,11 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init());
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_autostart::init(
+        tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+        Some(vec![AUTOSTART_ARG]),
+    ));
     let builder = if shortcut::uses_desktop_shortcuts() {
         builder
     } else {
@@ -489,8 +492,7 @@ pub fn run() {
             // Entries registered by older versions lack the argument; enabling again rewrites them.
             #[cfg(not(corneta_store))]
             if config::load(app.handle()).settings.autostart {
-                use tauri_plugin_autostart::ManagerExt;
-                if let Err(error) = app.autolaunch().enable() {
+                if let Err(error) = commands::set_autostart(app.handle().clone(), true) {
                     log::warn!("autostart: could not refresh the login entry: {error}");
                 }
             }

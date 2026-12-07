@@ -7,7 +7,7 @@ use ashpd::{
 };
 use futures_util::{pin_mut, StreamExt};
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::async_runtime::JoinHandle;
@@ -131,10 +131,7 @@ async fn connect(
 
 fn install_desktop_entry(app: &AppHandle, id: &AppID) -> std::io::Result<()> {
     let data_dir = app.path().data_dir().map_err(std::io::Error::other)?;
-    let executable = match app.env().appimage {
-        Some(path) => PathBuf::from(path),
-        None => std::env::current_exe()?,
-    };
+    let executable = crate::linux_desktop::executable(app)?;
     write_desktop_entry(&data_dir, id, &app.package_info().name, &executable)
 }
 
@@ -149,22 +146,12 @@ fn write_desktop_entry(
     if entry.try_exists()? {
         return Ok(());
     }
-    let executable = executable
-        .to_str()
-        .filter(|value| !value.contains(['\r', '\n', '\t', '=']))
-        .ok_or_else(|| std::io::Error::other("Invalid desktop launcher path"))?;
-    // Desktop entries unescape the value before unquoting Exec.
-    let quoted = executable
-        .replace('\\', r"\\\\")
-        .replace('"', r#"\\""#)
-        .replace('$', r"\\$")
-        .replace('\u{60}', "\\\\\u{60}")
-        .replace('%', "%%");
+    let quoted = crate::linux_desktop::quoted_exec(executable)?;
     std::fs::create_dir_all(&directory)?;
     let mut pending = tempfile::NamedTempFile::new_in(&directory)?;
     write!(
         pending,
-        "[Desktop Entry]\nType=Application\nName={name}\nIcon=corneta\nNoDisplay=true\nExec=\"{quoted}\"\n"
+        "[Desktop Entry]\nType=Application\nName={name}\nIcon=corneta\nNoDisplay=true\nExec={quoted}\n"
     )?;
     match pending.persist_noclobber(entry) {
         Ok(_) => Ok(()),
