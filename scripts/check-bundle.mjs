@@ -1,8 +1,10 @@
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -24,8 +26,11 @@ const limit = 110 * 1024;
 const args = process.argv.slice(2);
 const msixLayoutMode = args[0] === "--msix-layout";
 const macosLayoutMode = args[0] === "--macos-app";
+const linuxLayoutMode = args[0] === "--linux-layout";
 const requestedRoots =
-  msixLayoutMode || macosLayoutMode ? [dist, ...args.slice(1)] : args;
+  msixLayoutMode || macosLayoutMode || linuxLayoutMode
+    ? [dist, ...args.slice(1)]
+    : args;
 const artifactMode = requestedRoots.length > 0;
 const resolvedRoots = (artifactMode ? requestedRoots : [dist]).map((path) =>
   resolve(root, path),
@@ -62,6 +67,27 @@ if (msixLayoutMode) {
   ])
     if (!existsSync(resolve(root, args[1], file)))
       fail(`MSIX layout is missing ${file}.`);
+}
+
+if (linuxLayoutMode) {
+  if (args.length !== 2)
+    fail("Usage: check-bundle.mjs --linux-layout DIRECTORY");
+  for (const file of [
+    "usr/bin/corneta",
+    "usr/bin/corneta-ffmpeg",
+    "usr/bin/corneta-ffmpeg-core",
+    "usr/bin/corneta-mediamtx",
+    "usr/bin/corneta-mediamtx-core",
+    "usr/lib/Corneta/third-party/sources/inventory.txt",
+  ]) {
+    const path = resolve(root, args[1], file);
+    if (!existsSync(path) || !lstatSync(path).isFile())
+      fail("Linux package is missing " + file);
+  }
+  for (const file of ["usr/bin/ffmpeg", "usr/bin/mediamtx"]) {
+    if (existsSync(resolve(root, args[1], file)))
+      fail("Linux package contains an unnamespaced media tool: " + file);
+  }
 }
 
 const missingRoots = resolvedRoots.filter((path) => !existsSync(path));
@@ -118,15 +144,20 @@ for (const [entry, chunk] of Object.entries(manifest)) {
 }
 
 const files = [];
-const walk = (path) => {
+const walk = (path, layout = path) => {
   if (statSync(path).isFile()) {
     files.push(path);
     return;
   }
   for (const entry of readdirSync(path, { withFileTypes: true })) {
     const child = join(path, entry.name);
-    if (entry.isDirectory()) walk(child);
-    else files.push(child);
+    if (entry.isDirectory()) walk(child, layout);
+    else if (!linuxLayoutMode || entry.isFile()) files.push(child);
+    else if (
+      !entry.isSymbolicLink() ||
+      !realpathSync(child).startsWith(realpathSync(layout) + sep)
+    )
+      fail("Unexpected entry in the Linux package: " + relative(layout, child));
   }
 };
 for (const path of resolvedRoots) walk(path);
@@ -146,7 +177,7 @@ const cleanupExtractedRoot = () => {
 };
 process.once("exit", cleanupExtractedRoot);
 
-if (artifactMode && !msixLayoutMode && !macosLayoutMode) {
+if (artifactMode && !msixLayoutMode && !macosLayoutMode && !linuxLayoutMode) {
   const installers = files.filter((path) => {
     const normalized = path.replaceAll("\\", "/").toLowerCase();
     return normalized.includes("/bundle/nsis/") && normalized.endsWith(".exe");
@@ -286,6 +317,22 @@ const containsPosthogPersonalApiKey = (bytes) => {
 };
 
 const leaks = [];
+// GnuTLS embeds these public vectors from gnutls/gnutls 3.8.3's lib/crypto-selftests-pk.c.
+const gnutlsVectors = new Set([
+  "8f30c30b2b88799afc4c926afa705b226b61743c0d7d7374749bab5d9e392988",
+  "0524d5da69d3af8d053a1abde38a9a92f9a506391834fd688aa0500def4c4606",
+  "48be36ad03e31225abbef6c24a2be9403b31f2f2ac1807486fec54f0037c7be1",
+  "8ac22bb4e7c6b4ebc8c09f07c28039eeb8520358fcf446d80b2c9c887ce1ecaf",
+  "e6df0110ba716cdc596460265a63ad757cc013a7b24ef5826032a9a1fc0b4a3e",
+  "ea6a71b3f0ec456c54786ff3e51faa7ba826c86668c80a72cc04fe53b55a0098",
+  "50816507c9b8bae3965a6b4bbe831233758cd5115c70d053321a8eac69a1d76c",
+  "7de1367ff935f2bd19527e7282646c5aa3b80fe3dedbae96ac9b64ca2d154924",
+  "c1281e7517f6b3197d2a2f7ef3015f5dbcd77f41fdebd88fd5cfbb8e6ab57b96",
+  "4aaf33457df94c866120e4a238d11193df1abb268f3bc42e0f91428b2ea406a9",
+]);
+const bundledGnutls = linuxLayoutMode
+  ? resolve(root, args[1], "usr/lib/libgnutls.so.30")
+  : null;
 for (const path of files) {
   const bytes = readFileSync(path);
   for (const name of detectedSecretNames(bytes, envValues))
@@ -297,7 +344,12 @@ for (const path of files) {
   if (containsPosthogPersonalApiKey(bytes)) {
     leaks.push(`PostHog Personal API Key (phx_…) in ${artifactLocation(path)}`);
   }
-  if (containsPemPrivateKey(bytes)) {
+  if (
+    containsPemPrivateKey(
+      bytes,
+      path === bundledGnutls ? gnutlsVectors : undefined,
+    )
+  ) {
     leaks.push(`PEM private key in ${artifactLocation(path)}`);
   }
 }
@@ -311,8 +363,8 @@ if (leaks.length) {
 }
 
 console.log(
-  macosLayoutMode
-    ? "macOS application contents passed the artifact scan."
+  macosLayoutMode || linuxLayoutMode
+    ? "Native package contents passed the artifact scan."
     : msixLayoutMode
       ? "MSIX layout: no source maps or secrets detected; JS chunks are within the 110 KiB gzip budget."
       : artifactMode

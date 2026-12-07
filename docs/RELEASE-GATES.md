@@ -48,8 +48,13 @@ Approval criteria for an official distribution, for maintainers. A release may o
   interpret; it is not proof about compressed bytes in an opaque format that 7-Zip cannot open.
 - Only after that scan does the workflow use `gh release create/upload` to create or update a
   draft. An existing draft is rejected if it contains any asset other than the exact approved basenames of the
-  Windows files and, when enabled, both sets of three [macOS files](MACOS.md#direct-distribution). The draft job has no access to
-  signing/telemetry secrets.
+  Windows files and the enabled native targets. Both architectures must succeed for each enabled
+  platform. The draft job has no access to signing or telemetry secrets.
+- The Linux jobs build on Ubuntu 24.04 on x86-64 and ARM64. They verify the AppImage build tools
+  against pinned SHA-256 hashes, extract both payloads, scan the contents, and verify versioned
+  updater signatures against the published key. The AppImage notices archive records the bundled
+  Ubuntu libraries by build ID, includes their copyright files and identifies their exact source
+  versions.
 - After the rehearsals and the `production-release` approval, the `publish` job validates that
   Environment's protection, the remote tag, the approved files preserved by the run's artifact ID,
   their hashes and their match with the remote assets. Only then does it promote the draft; it
@@ -60,7 +65,8 @@ Approval criteria for an official distribution, for maintainers. A release may o
   release notes repeat them in English first, then in Portuguese.
 - Before promoting, the `publish` job attests the build provenance of every approved file and attaches
   an SPDX SBOM of the source dependencies to the installer, both through GitHub attestations; the
-  release keeps five assets for Windows or eleven when both Mac packages are enabled. See [how to verify a release](SIGNING.md#verify-where-a-release-was-built).
+  release keeps five Windows assets and adds six for [macOS](MACOS.md#direct-distribution) and ten
+  for Linux when those platforms are enabled. See [how to verify a release](SIGNING.md#verify-where-a-release-was-built).
 - The `telemetry:release:check` gate confirms the US region and the same public project token in
   the desktop app, site and Setup API, smoke-tests the published metadata without exposing the
   Personal API Key and requires an identical SHA across React/Rust/Next.js and the published
@@ -85,6 +91,12 @@ Approval criteria for an official distribution, for maintainers. A release may o
   A private draft is not a public endpoint; do not assume automatic downgrade.
 - FFmpeg GPL compliance package attached to the distribution as described in
   `THIRD_PARTY_NOTICES.md`.
+- For a Linux release, check the corresponding sources for the bundled AppImage components and
+  rehearse both formats on x86-64 and ARM64 before granting publication. Check clean installation,
+  OBS connection and streaming, recording and playback, and a signed upgrade within each format.
+  Pull requests that change Linux packaging or the updater rehearse the signed upgrade and
+  recovery of a compatible configuration snapshot on native x86-64 and ARM64 runners.
+  This rehearsal uses test keys, loopback HTTPS and synthetic profiles.
 - Approved real-world matrix: Windows 10 and 11; NVIDIA, Intel, AMD and software; OBS with
   authentication and without a password; Twitch/YouTube/Kick and one custom RTMP; network drop,
   OBS crash, suspend and resume; clean install and an upgrade that preserves the configuration.

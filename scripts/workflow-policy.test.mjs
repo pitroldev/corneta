@@ -121,6 +121,13 @@ describe("workflow safety contracts", () => {
         step.with?.["subject-path"] === ".artifacts/release-publication/*.dmg",
     );
     expect(macInstallerSbom.if).toBe("needs.release.outputs.macos == '1'");
+    const linuxInstallerSbom = steps.find((step) =>
+      step.with?.["subject-path"]?.includes("*.AppImage"),
+    );
+    expect(linuxInstallerSbom.if).toBe("needs.release.outputs.linux == '1'");
+    expect(linuxInstallerSbom.with["subject-path"]).toContain(
+      ".artifacts/release-publication/*.deb",
+    );
     expect(steps[sbomAttestation].with["subject-path"]).toBe(
       steps[promotion].env.INSTALLER_PATH,
     );
@@ -172,7 +179,13 @@ describe("workflow safety contracts", () => {
     const handoff = steps.findIndex((step) => step.id === "handoff");
     expect(handoff).toBeGreaterThan(scan);
     expect(upload).toBeGreaterThan(handoff);
-    expect(release.needs).toEqual(["windows", "macos-arm64", "macos-intel"]);
+    expect(release.needs).toEqual([
+      "windows",
+      "macos-arm64",
+      "macos-intel",
+      "linux-x64",
+      "linux-arm64",
+    ]);
     const assembly = release.steps.findIndex((step) => step.id === "handoff");
     const draft = release.steps.findIndex((step) =>
       step.run?.includes("gh release upload"),
@@ -205,6 +218,7 @@ describe("workflow safety contracts", () => {
     "ci",
     "release",
     "macos-distribution",
+    "linux-distribution",
     "codeql",
     "scorecard",
     "distribution",

@@ -296,6 +296,26 @@ jobs:
       - uses: ./.github/actions/linux-tools
       - name: Verify the Linux package, desktop sessions, vault and OBS ingest
         run: bash scripts/check-linux.sh
+      - name: Detect changes to the Linux release and updater
+        id: linux-update-inputs
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          [[ "$BASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git fetch --no-tags --depth 1 origin "$BASE_SHA"
+          changes=$(git diff --name-only "$BASE_SHA" HEAD -- \
+            .github/workflows/linux-distribution.yml scripts/package-linux-release.sh \
+            scripts/check-linux-update.sh scripts/check-linux-update.py \
+            src-tauri/src/updater.rs src-tauri/tauri.linux.conf.json)
+          if [[ -n "$changes" ]]; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Rehearse signed Linux updates and snapshot recovery
+        if: steps.linux-update-inputs.outputs.changed == 'true'
+        run: |
+          sudo apt-get install -y --no-install-recommends webkit2gtk-driver
+          bash scripts/check-linux-update.sh
       - name: Install Corneta alongside the distribution FFmpeg
         run: |
           shopt -s nullglob

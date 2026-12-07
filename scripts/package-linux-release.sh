@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+: "${RELEASE_TAG:?Missing release tag}" "${RUNNER_TEMP:?Expected an ephemeral release runner}"
+: "${TAURI_SIGNING_PRIVATE_KEY:?Missing updater signing key}"
+version=$(node -p 'require("./src-tauri/tauri.conf.json").version')
+[[ "$RELEASE_TAG" == "v$version" ]] || { echo 'Release tag and bundle version differ.' >&2; exit 1; }
+case "$(uname -m)" in
+  aarch64) arch=aarch64; deb_arch=arm64; image_arch=aarch64; elf_machine=AArch64 ;;
+  x86_64) arch=x86_64; deb_arch=amd64; image_arch=amd64; elf_machine='Advanced Micro Devices X86-64' ;;
+  *) echo 'Unsupported release architecture.' >&2; exit 1 ;;
+esac
+
+work=$(mktemp -d "$RUNNER_TEMP/corneta-linux-release.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+export APPIMAGE_EXTRACT_AND_RUN=1 LC_ALL=C
+export XDG_CACHE_HOME="$work/cache"
+env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
+  bash scripts/prepare-appimage-tools.sh
+cli=node_modules/@tauri-apps/cli/tauri.js
+env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
+  node "$cli" build --bundles deb appimage --config src-tauri/tauri.release.conf.json \
+    --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
+
+bundle=$(realpath "${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle")
+deb="$bundle/deb/Corneta_${version}_${deb_arch}.deb"
+appimage="$bundle/appimage/Corneta_${version}_${image_arch}.AppImage"
+if [[ $(dpkg-deb -f "$deb" Architecture) != "$deb_arch" || $(dpkg-deb -f "$deb" Version) != "$version" ]]; then
+  echo 'Unexpected Debian package architecture or version.' >&2
+  exit 1
+fi
+dpkg-deb -x "$deb" "$work/deb"
+( cd "$work"; "$appimage" --appimage-extract > appimage-extract.log )
+
+for layout in "$work/deb" "$work/squashfs-root"; do
+  for binary in corneta corneta-ffmpeg corneta-ffmpeg-core corneta-mediamtx corneta-mediamtx-core; do
+    machine=$(readelf -h "$layout/usr/bin/$binary" | sed -n 's/^ *Machine: *//p')
+    if [[ ! -x "$layout/usr/bin/$binary" || "$machine" != "$elf_machine" ]]; then
+      echo "Invalid Linux executable: $binary ($machine)." >&2
+      exit 1
+    fi
+  done
+  node scripts/check-bundle.mjs --linux-layout "$layout"
+done
+
+mkdir "$work/approved"
+stem="$work/approved/Corneta_${version}_${arch}"
+cp -- "$deb" "$stem.deb"
+cp -- "$appimage" "$stem.AppImage"
+python3 scripts/linux-appimage-notices.py "$work/squashfs-root" "$stem.AppImage" \
+  "$XDG_CACHE_HOME/tauri/AppRun-$arch" "${stem}_linux-notices.zip"
+for installer in "$stem.deb" "$stem.AppImage"; do
+  node "$cli" signer sign --app-version "$version" "$installer"
+  cargo run --locked --manifest-path scripts/distribution-verify/Cargo.toml -- \
+    "$installer" "$installer.sig" src-tauri/tauri.conf.json
+done
+mv -T -- "$work/approved" "$RUNNER_TEMP/linux-distribution"
