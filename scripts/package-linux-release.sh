@@ -21,7 +21,7 @@ env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
   node "$cli" build --bundles deb appimage --config src-tauri/tauri.release.conf.json \
     --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
 
-bundle=$(realpath src-tauri/target/release/bundle)
+bundle=$(realpath "${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle")
 deb="$bundle/deb/Corneta_${version}_${deb_arch}.deb"
 appimage="$bundle/appimage/Corneta_${version}_${image_arch}.AppImage"
 if [[ $(dpkg-deb -f "$deb" Architecture) != "$deb_arch" || $(dpkg-deb -f "$deb" Version) != "$version" ]]; then
