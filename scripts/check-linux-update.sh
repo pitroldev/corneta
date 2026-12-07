@@ -49,6 +49,8 @@ printf 'subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' > "$work/ser
 openssl x509 -req -in "$work/server.csr" -CA "$work/ca.crt" -CAkey "$work/ca.key" \
   -CAcreateserial -days 1 -extfile "$work/server.ext" -out "$work/server.crt"
 
+# AppImage tools cache extracted runtimes under TMPDIR.
+export TMPDIR="$work"
 export TELEMETRY_DISABLED=1 VITE_TELEMETRY_DISABLED=1
 export CARGO_TARGET_DIR="$PWD/.artifacts/contributor/target"
 signing_key=$(cat "$test_key")
