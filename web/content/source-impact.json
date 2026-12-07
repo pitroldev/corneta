@@ -76,8 +76,8 @@
     {
       "article": "en/guides/operations/obs-closed-during-stream.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "c03d3daaeed9f2c8132864b33976d828e054db18",
-      "reason": "compositor.rs only started sharing the FFmpeg path with the black screen alert; the BE RIGHT BACK screen and signal recovery work the same."
+      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
+      "reason": "The compositor now locates the bundled FFmpeg through the shared media tool resolver. The conditions for the BE RIGHT BACK screen and signal recovery are unchanged."
     },
     {
       "article": "en/guides/operations/obs-closed-during-stream.mdx",
@@ -154,8 +154,8 @@
     {
       "article": "en/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "502e43cf00637997e2e59293a335e73176e9161a",
-      "reason": "Store builds use a separate credential-service name in the same Windows vault; key protection and the reset guidance in this article are unchanged."
+      "sourceBlob": "31f7b5f1f8d2ada6a11636fc8bf9c7fe16e45b65",
+      "reason": "The Linux regression test checks the same Secret Service round trip from an async command context. The Windows Credential Manager and macOS Keychain advice for the existing public installers is unchanged."
     },
     {
       "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
@@ -256,44 +256,44 @@
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "This change routes the initial Linux build to its own OBS configuration discovery. The documented WebSocket setup, port and password handling on the published Windows and macOS builds stay the same."
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "66ffad2bad4319980d484bc0ca5254f80b1bd3ab",
-      "reason": "Enhanced RTMP (HEVC and AV1) support preserves existing H.264 default workflows and article guidance."
+      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
+      "reason": "The OBS WebSocket client now includes a Linux integration test module at compile time. The client requests and setup behavior are unchanged by this file."
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src/lib/i18n/pt.ts",
-      "sourceBlob": "de617cd258b738e6af51f0c5654894d163329ddd",
-      "reason": "Added translations for new 0.17.0 features; automatic OBS setup labels and steps did not change."
+      "sourceBlob": "d4ef915b8e72e135bd18a1e46c95b19582f5bd92",
+      "reason": "The new Portuguese strings are for Wayland keyboard shortcuts. No automatic OBS setup label or step described in the article changed."
     },
     {
       "article": "en/help/streaming-software/brb-screen.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "c03d3daaeed9f2c8132864b33976d828e054db18",
-      "reason": "compositor.rs only started sharing the FFmpeg path with the black screen alert; the BE RIGHT BACK screen and signal recovery work the same."
+      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
+      "reason": "The shared media tool resolver replaces the compositor local FFmpeg path lookup. Slate choices, playback and recovery are unchanged."
     },
     {
       "article": "en/help/streaming-software/brb-screen.mdx",
       "source": "src/screens/SettingsScreen.tsx",
-      "sourceBlob": "a42c7691966290267ce62e2cde95002858355374",
-      "reason": "Visual polish and unrelated settings controls; BE RIGHT BACK slate setup and behavior did not change."
+      "sourceBlob": "a78f295b94badda5380e9d1e7b28b3330a37fc58",
+      "reason": "Settings can now show a Wayland shortcut controller. The Safety nets controls and BE RIGHT BACK setup described in the article are unchanged."
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "Linux gains native and Flatpak discovery. The existing Windows and macOS settings locations, fallback port and password recovery steps in the article are unchanged."
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "66ffad2bad4319980d484bc0ca5254f80b1bd3ab",
-      "reason": "Enhanced RTMP (HEVC and AV1) support preserves existing H.264 default workflows and article guidance."
+      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
+      "reason": "The macOS integration test module is now shared with Linux. The WebSocket client authentication, error categories and connection handling are unchanged by this file."
     },
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
@@ -406,8 +406,8 @@
     {
       "article": "pt-BR/guides/operations/obs-closed-during-stream.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "c03d3daaeed9f2c8132864b33976d828e054db18",
-      "reason": "compositor.rs only started sharing the FFmpeg path with the black screen alert; the BE RIGHT BACK screen and signal recovery work the same."
+      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
+      "reason": "The compositor now locates the bundled FFmpeg through the shared media tool resolver. The conditions for the BE RIGHT BACK screen and signal recovery are unchanged."
     },
     {
       "article": "pt-BR/guides/operations/obs-closed-during-stream.mdx",
@@ -496,8 +496,8 @@
     {
       "article": "pt-BR/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "502e43cf00637997e2e59293a335e73176e9161a",
-      "reason": "Store builds use a separate credential-service name in the same Windows vault; key protection and the reset guidance in this article are unchanged."
+      "sourceBlob": "31f7b5f1f8d2ada6a11636fc8bf9c7fe16e45b65",
+      "reason": "The Linux regression test checks the same Secret Service round trip from an async command context. The Windows Credential Manager and macOS Keychain advice for the existing public installers is unchanged."
     },
     {
       "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
@@ -610,14 +610,14 @@
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "This change routes the initial Linux build to its own OBS configuration discovery. The documented WebSocket setup, port and password handling on the published Windows and macOS builds stay the same."
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "66ffad2bad4319980d484bc0ca5254f80b1bd3ab",
-      "reason": "Enhanced RTMP (HEVC and AV1) support preserves existing H.264 default workflows and article guidance."
+      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
+      "reason": "The OBS WebSocket client now includes a Linux integration test module at compile time. The client requests and setup behavior are unchanged by this file."
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
@@ -628,32 +628,32 @@
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src/lib/i18n/pt.ts",
-      "sourceBlob": "de617cd258b738e6af51f0c5654894d163329ddd",
-      "reason": "Added translations for new 0.17.0 features; automatic OBS setup labels and steps did not change."
+      "sourceBlob": "d4ef915b8e72e135bd18a1e46c95b19582f5bd92",
+      "reason": "The new Portuguese strings are for Wayland keyboard shortcuts. No automatic OBS setup label or step described in the article changed."
     },
     {
       "article": "pt-BR/help/streaming-software/brb-screen.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "c03d3daaeed9f2c8132864b33976d828e054db18",
-      "reason": "compositor.rs only started sharing the FFmpeg path with the black screen alert; the BE RIGHT BACK screen and signal recovery work the same."
+      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
+      "reason": "The shared media tool resolver replaces the compositor local FFmpeg path lookup. Slate choices, playback and recovery are unchanged."
     },
     {
       "article": "pt-BR/help/streaming-software/brb-screen.mdx",
       "source": "src/screens/SettingsScreen.tsx",
-      "sourceBlob": "a42c7691966290267ce62e2cde95002858355374",
-      "reason": "Visual polish and unrelated settings controls; BE RIGHT BACK slate setup and behavior did not change."
+      "sourceBlob": "a78f295b94badda5380e9d1e7b28b3330a37fc58",
+      "reason": "Settings can now show a Wayland shortcut controller. The Safety nets controls and BE RIGHT BACK setup described in the article are unchanged."
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "Linux gains native and Flatpak discovery. The existing Windows and macOS settings locations, fallback port and password recovery steps in the article are unchanged."
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "66ffad2bad4319980d484bc0ca5254f80b1bd3ab",
-      "reason": "Enhanced RTMP (HEVC and AV1) support preserves existing H.264 default workflows and article guidance."
+      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
+      "reason": "The macOS integration test module is now shared with Linux. The WebSocket client authentication, error categories and connection handling are unchanged by this file."
     },
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
