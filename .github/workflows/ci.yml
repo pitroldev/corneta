@@ -301,7 +301,7 @@ jobs:
           shopt -s nullglob
           packages=(.artifacts/contributor/target/release/bundle/deb/*.deb)
           [[ ${#packages[@]} == 1 ]]
-          sudo dpkg -i "${packages[0]}"
+          sudo apt-get install -y --no-install-recommends "./${packages[0]}"
           dpkg-query -W ffmpeg corneta-contributor
           /usr/bin/corneta-ffmpeg -version
           /usr/bin/corneta-mediamtx --version
