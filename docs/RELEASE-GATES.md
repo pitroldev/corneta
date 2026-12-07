@@ -51,7 +51,7 @@ Approval criteria for an official distribution, for maintainers. A release may o
   Windows files and the enabled native targets. Both architectures must succeed for each enabled
   platform. The draft job has no access to signing or telemetry secrets.
 - The Linux jobs build on Ubuntu 24.04 on x86-64 and ARM64. They verify the AppImage build tools
-  and runtime against pinned SHA-256 hashes, verify that the AppImage embeds that runtime,
+  and runtime against pinned SHA-256 hashes, verify the embedded runtime outside its generated checksum field,
   extract both payloads, scan the contents, and verify versioned
   updater signatures against the published key. The AppImage notices archive records the bundled
   Ubuntu libraries by build ID, includes their copyright files and identifies their exact source

@@ -29,7 +29,19 @@ if [[ $(dpkg-deb -f "$deb" Architecture) != "$deb_arch" || $(dpkg-deb -f "$deb" 
   echo 'Unexpected Debian package architecture or version.' >&2
   exit 1
 fi
-if ! cmp --silent --bytes="$(wc -c < "$runtime")" "$runtime" "$appimage"; then
+# Appimagetool writes a checksum into the runtime's reserved 16-byte ELF section.
+if ! read -r digest_offset digest_size < <(
+  readelf -SW "$runtime" | awk '{ for (i = 1; i <= NF; i++) if ($i == ".digest_md5") print $(i+3), $(i+4) }'
+) || [[ ! $digest_offset =~ ^[[:xdigit:]]+$ || $digest_size != 000010 ]]; then
+  echo 'Cannot locate the AppImage runtime checksum field.' >&2
+  exit 1
+fi
+digest_offset=$((16#$digest_offset))
+digest_end=$((digest_offset + 16))
+runtime_size=$(wc -c < "$runtime")
+if (( digest_offset == 0 || digest_end >= runtime_size )) ||
+    ! cmp --silent --bytes="$digest_offset" "$runtime" "$appimage" ||
+    ! cmp --silent --ignore-initial="$digest_end" --bytes="$((runtime_size - digest_end))" "$runtime" "$appimage"; then
   echo 'The AppImage does not contain the pinned runtime.' >&2
   exit 1
 fi
