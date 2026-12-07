@@ -42,12 +42,13 @@ def check(launcher, directory, stop_host):
                 process.kill()
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix="corneta media ") as work:
-        directory = Path(work)
-        launcher = directory / "probe"
-        shutil.copy2(sys.argv[1], launcher)
-        core = directory / "probe-core"
-        core.write_text('#!/bin/sh\nprintf "%s\\n" "$$" > "$1"\nexec /bin/sleep 10\n')
-        core.chmod(0o755)
-        for stop_host in (False, True):
-            check(launcher, directory, stop_host)
+    for suffix in ("", f"-{os.uname().machine}-unknown-linux-gnu"):
+        with tempfile.TemporaryDirectory(prefix="corneta media ") as work:
+            directory = Path(work)
+            launcher = directory / f"corneta-ffmpeg{suffix}"
+            shutil.copy2(sys.argv[1], launcher)
+            core = directory / f"corneta-ffmpeg-core{suffix}"
+            core.write_text('#!/bin/sh\nprintf "%s\\n" "$$" > "$1"\nexec /bin/sleep 10\n')
+            core.chmod(0o755)
+            for stop_host in (False, True):
+                check(launcher, directory, stop_host)
