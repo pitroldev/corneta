@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-07
+reviewedAt: 2026-12-07
+productVersion: 0.19.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -70,6 +70,8 @@ Corneta to tell OBS to stream when you hit **GO LIVE**.
 ## Before you click
 
 On macOS, Corneta reads the WebSocket settings from the OBS configuration under Application Support. It also follows the configuration folder selected in OBS.
+
+On Linux, Corneta reads the WebSocket settings of the OBS Studio installation you have open, whether it’s installed natively or through Flatpak. If you have both installed, open just one so Corneta can find its port and password.
 
 - open OBS Studio before Corneta;
 - use OBS Studio 28 or newer, which already ships with the WebSocket;

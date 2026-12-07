@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import { GET } from "../../app/download/route";
 import { RELEASES_URL } from "../download";
-import { latestMacInstallers } from "./download";
+import { latestLinuxInstallers, latestMacInstallers } from "./download";
 
 const installerUrl =
   "https://github.com/pitroldev/corneta/releases/download/v0.8.1/Corneta_0.8.1_x64-setup.exe";
@@ -65,6 +65,56 @@ describe("latest Mac installers", () => {
   });
 });
 
+describe("latest Linux installers", () => {
+  it("exposes only the packages available for each architecture", async () => {
+    fetcher.mockResolvedValueOnce(
+      Response.json({
+        ...manifest,
+        platforms: {
+          ...manifest.platforms,
+          "linux-x86_64-deb": {
+            url: installerUrl.replace("x64-setup.exe", "x86_64.deb"),
+            signature: "fixture",
+          },
+          "linux-x86_64-appimage": {
+            url: installerUrl.replace("x64-setup.exe", "aarch64.AppImage"),
+            signature: "fixture",
+          },
+          "linux-aarch64-appimage": {
+            url: installerUrl.replace("x64-setup.exe", "aarch64.AppImage"),
+            signature: "fixture",
+          },
+        },
+      }),
+    );
+    expect(await latestLinuxInstallers()).toEqual([
+      {
+        architecture: "x86_64",
+        deb: "/download?platform=linux-x86_64-deb",
+        appimage: null,
+      },
+      {
+        architecture: "aarch64",
+        deb: null,
+        appimage: {
+          url: installerUrl.replace("x64-setup.exe", "aarch64.AppImage"),
+          filename: `Corneta_${manifest.version}_aarch64.AppImage`,
+        },
+      },
+    ]);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("distinguishes an unavailable manifest from a Windows-only release", async () => {
+    expect(await latestLinuxInstallers()).toEqual([
+      { architecture: "x86_64", deb: null, appimage: null },
+      { architecture: "aarch64", deb: null, appimage: null },
+    ]);
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect(await latestLinuxInstallers()).toBeNull();
+  });
+});
+
 describe("stable installer download redirect", () => {
   it("uses the exact published installer without downloading or proxying it", async () => {
     const response = await GET();
@@ -107,6 +157,46 @@ describe("stable installer download redirect", () => {
         expect((await GET(request)).headers.get("location")).toBe(
           url === base + ".app.tar.gz" ? base + ".dmg" : RELEASES_URL,
         );
+      }
+      expect((await GET(request)).headers.get("location")).toBe(RELEASES_URL);
+    },
+  );
+
+  it.each([
+    ["linux-aarch64-appimage", "aarch64.AppImage"],
+    ["linux-aarch64-deb", "aarch64.deb"],
+    ["linux-x86_64-appimage", "x86_64.AppImage"],
+    ["linux-x86_64-deb", "x86_64.deb"],
+  ])(
+    "serves only the published Linux package for %s",
+    async (target, suffix) => {
+      const url = installerUrl.replace("x64-setup.exe", suffix);
+      const request = new Request(
+        "https://www.corneta.live/download?platform=" + target,
+      );
+      const entry = { url, signature: "fixture" };
+      fetcher.mockResolvedValueOnce(
+        Response.json({ ...manifest, platforms: { [target]: entry } }),
+      );
+      const download = await GET(request);
+      expect(download.headers.get("location")).toBe(url);
+      expect(download.headers.get("cache-control")).toBe(
+        "public, max-age=0, s-maxage=300",
+      );
+
+      for (const platform of [
+        { ...entry, signature: "" },
+        { ...entry, url: url.replace("/v0.8.1/", "/v0.8.0/") },
+        { ...entry, url: url.replace("github.com", "example.com") },
+        { ...entry, url: url + ".sig" },
+        { ...entry, url: installerUrl },
+      ]) {
+        fetcher.mockResolvedValueOnce(
+          Response.json({ ...manifest, platforms: { [target]: platform } }),
+        );
+        const fallback = await GET(request);
+        expect(fallback.headers.get("location")).toBe(RELEASES_URL);
+        expect(fallback.headers.get("cache-control")).toBe("no-store");
       }
       expect((await GET(request)).headers.get("location")).toBe(RELEASES_URL);
     },

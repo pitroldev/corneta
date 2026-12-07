@@ -14,9 +14,9 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-07
+reviewedAt: 2026-12-07
+productVersion: 0.19.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -48,7 +48,7 @@ sources:
 images:
   - baseName: corneta-platform-key-setup
     alt: "Card de plataforma da Corneta com URL e campo de chave preenchidos com dados fictícios."
-    caption: "URL localiza o servidor; a chave autoriza o canal. A Corneta guarda a chave no Gerenciador de Credenciais do Windows ou nas Chaves do macOS."
+    caption: "A URL localiza o servidor. A chave autoriza o canal e fica no cofre do sistema."
 ---
 
 ## A chave autoriza a transmissão
@@ -56,6 +56,8 @@ images:
 Stream key não é sua senha de login, mas merece o mesmo cuidado. A Twitch define a chave como a autorização que identifica seu canal no ingest. No YouTube, ela liga o encoder à transmissão escolhida.
 
 <ContentImage baseName="corneta-platform-key-setup" />
+
+A Corneta guarda as chaves de transmissão no Gerenciador de Credenciais do Windows, nas Chaves do macOS e no chaveiro Secret Service do Linux.
 
 Quem pega essa chave pode tentar mandar vídeo para seu canal sem conhecer sua senha. Por isso ela não entra em print, log colado, backup de configuração ou chamado de suporte.
 

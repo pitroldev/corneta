@@ -1,10 +1,11 @@
 import { localePath, type T, type Locale } from "@/lib/i18n";
 import {
   DOWNLOAD_PATH,
+  linuxDownloadPagePath,
   macDownloadPagePath,
   MICROSOFT_STORE_URL,
 } from "@/lib/download";
-import { MacDownloadVariant } from "../_components/mac-download-variant";
+import { DesktopDownloadVariant } from "../_components/desktop-download-variant";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
 import { LocaleSwitch } from "../_components/locale-switch";
 import { SiteNav } from "../_components/site-nav";
@@ -12,7 +13,7 @@ import { ArrowIcon, DownloadIcon, WindowsIcon } from "../_components/icons";
 import { Mascot } from "../_components/decor";
 import { BrandMark } from "../_components/brand-mark";
 import { HeroVideo } from "../_components/hero-video";
-import { WindowsInstallShare } from "../_components/windows-install-share";
+import { DesktopInstallShare } from "../_components/desktop-install-share";
 import { clock, lpMedia } from "@/lib/lp-media";
 import { cn, downloadButton, Shell, Sticker } from "../_components/ui";
 
@@ -43,10 +44,16 @@ export function DownloadButton({
     className,
   );
   return (
-    <MacDownloadVariant
+    <DesktopDownloadVariant
       mac={
         <a className={buttonClass} href={macDownloadPagePath(locale)}>
           <span>{t("hero.download.mac")}</span>
+          {!compact && <ArrowIcon />}
+        </a>
+      }
+      linux={
+        <a className={buttonClass} href={linuxDownloadPagePath(locale)}>
+          <span>{t("hero.download.linux")}</span>
           {!compact && <ArrowIcon />}
         </a>
       }
@@ -63,7 +70,7 @@ export function DownloadButton({
         </span>
         {!compact && <DownloadIcon />}
       </a>
-    </MacDownloadVariant>
+    </DesktopDownloadVariant>
   );
 }
 
@@ -75,7 +82,7 @@ export function StoreDownloadButton({
   storeCtaId: SiteCtaId;
 }) {
   return (
-    <MacDownloadVariant mac={null}>
+    <DesktopDownloadVariant mac={null} linux={null}>
       <a
         className={downloadButton}
         href={MICROSOFT_STORE_URL}
@@ -86,7 +93,7 @@ export function StoreDownloadButton({
         <WindowsIcon />
         <span>{t("hero.download.store")}</span>
       </a>
-    </MacDownloadVariant>
+    </DesktopDownloadVariant>
   );
 }
 
@@ -165,6 +172,17 @@ function Tape({ className }: { className: string }) {
 
 export function Hero({ t, locale }: { t: T; locale: Locale }) {
   const media = lpMedia(locale);
+  const macDownload = (
+    <a href={macDownloadPagePath(locale)}>{t("hero.download.mac")}</a>
+  );
+  const linuxDownload = (
+    <a href={linuxDownloadPagePath(locale)}>{t("hero.download.linux")}</a>
+  );
+  const windowsDownload = (
+    <a href={DOWNLOAD_PATH} data-telemetry-cta="hero_download">
+      {t("closing.footer.download")}
+    </a>
+  );
 
   return (
     <section
@@ -217,17 +235,27 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
             secondaryOnWindows
           />
         </div>
-        <MacDownloadVariant mac={null}>
-          <a
-            className="text-sm font-semibold text-ink-muted underline underline-offset-4"
-            href={macDownloadPagePath(locale)}
+        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm font-semibold text-ink-muted [&>a]:underline [&>a]:underline-offset-4">
+          <DesktopDownloadVariant
+            mac={
+              <>
+                {windowsDownload}
+                {linuxDownload}
+              </>
+            }
+            linux={
+              <>
+                {windowsDownload}
+                {macDownload}
+              </>
+            }
           >
-            {t("hero.download.mac")}
-          </a>
-        </MacDownloadVariant>
+            {macDownload}
+            {linuxDownload}
+          </DesktopDownloadVariant>
+        </div>
         <p className="text-[0.84rem] font-semibold text-ink-faint">
-          <MacDownloadVariant mac={null}>Windows 10/11 · </MacDownloadVariant>
-          {t("hero.cta.footnote")} ·{" "}
+          {t("hero.cta.platforms")} · {t("hero.cta.footnote")} ·{" "}
           <a
             className="underline decoration-2 underline-offset-4 transition-colors hover:text-tomato-ink focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-tomato"
             href="https://github.com/pitroldev/corneta"
@@ -237,7 +265,9 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
             {t("hero.trust.opensource")}
           </a>
         </p>
-        <WindowsInstallShare locale={locale} />
+        <DesktopDownloadVariant mac={null} linux={null}>
+          <DesktopInstallShare locale={locale} />
+        </DesktopDownloadVariant>
       </Shell>
 
       <div className="relative mx-auto mt-[clamp(34px,4.4vw,58px)] w-[min(calc(100%-2rem),1140px)] animate-[copy-in_720ms_210ms_cubic-bezier(0.16,1,0.3,1)_both]">

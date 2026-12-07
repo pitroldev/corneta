@@ -1,16 +1,18 @@
 # Corneta on Linux
 
-The Contributor build targets Ubuntu 24.04 on x86-64 and ARM64. GitHub Releases lists the public installers available for each version. The Contributor build uses a separate profile, with telemetry and automatic updates disabled.
+Get Corneta for Linux from the [download page](https://www.corneta.live/en/download/linux). Choose a `.deb` or AppImage for x86-64 or ARM64.
 
 ## Direct distribution
 
-Use the [GitHub Releases page](https://github.com/pitroldev/corneta/releases) to see which versions offer Linux installers. Choose the `.deb` for a Debian package manager or the `.AppImage` to run the application directly. Use `uname -m` to match the `_x86_64` or `_aarch64` suffix in the filename. Both distributions share the same update signing key and have separate targets in the updater manifest.
+Choose the `.deb` for Ubuntu, Debian or another distribution whose package manager can install it. Choose the AppImage to run Corneta directly. Use `uname -m` to match the `_x86_64` or `_aarch64` suffix in the filename. [GitHub Releases](https://github.com/pitroldev/corneta/releases) lists the files and checksums for each version. Both formats use the same signing key and have separate targets for automatic updates.
+
+Packages are built on Ubuntu 24.04. Both formats were verified on Ubuntu 24.04 and Debian 13 on x86-64. The AppImage was also verified on Fedora 44 on x86-64. The download page shows how to run the AppImage when FUSE is unavailable.
 
 The release workflow includes both Linux architectures when the **repository variable** `LINUX_RELEASE_ENABLED` is `1`. The packaging jobs use the existing `production-telemetry` environment and updater signing key. Check the draft and record the Linux results in the [release gates](RELEASE-GATES.md#manual-and-external) before approving `production-release`.
 
 ## Contributor build
 
-Use a disposable checkout without dotenv files, accounts, recordings or application configuration. Install Rust 1.97.1, Node.js 24.18.1 and pnpm 11.18.0.
+The Contributor build targets Ubuntu 24.04 on x86-64 and ARM64 and uses a separate profile, with telemetry and automatic updates disabled. Use a disposable checkout without dotenv files, accounts, recordings or application configuration. Install Rust 1.97.1, Node.js 24.18.1 and pnpm 11.18.0.
 
 ```sh
 sudo apt-get update

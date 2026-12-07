@@ -3,7 +3,6 @@ import { lpMedia } from "./lp-media";
 import { DEFAULT_LOCALE, localePath, translator, type Locale } from "./i18n";
 import { LEGAL_CNPJ, LEGAL_CONTACT, LEGAL_OPERATOR, legalHref } from "./legal";
 import { siteUrl } from "./site";
-import { DOWNLOAD_PATH } from "./download";
 import type {
   EditorialPerson,
   PublishedEditorialDocument,
@@ -43,7 +42,7 @@ const website = {
 
 // Translations share the application identity; only prose varies by locale.
 function softwareApplication(locale: Locale) {
-  const download = abs(DOWNLOAD_PATH);
+  const download = abs(localePath(locale) + "#desktop-downloads");
   const t = translator(locale);
   return {
     "@type": "SoftwareApplication",
@@ -52,7 +51,7 @@ function softwareApplication(locale: Locale) {
     alternateName: "Corneta multistream",
     applicationCategory: "MultimediaApplication",
     applicationSubCategory: t("seo.app.subcategory"),
-    operatingSystem: "Windows 10, Windows 11",
+    operatingSystem: "Windows 10, Windows 11, macOS 14 or later, Linux",
     description: oneLinerFor(t),
     url: abs(localePath(locale)),
     image: abs("/opengraph-image"),

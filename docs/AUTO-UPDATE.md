@@ -11,7 +11,9 @@ The official desktop app uses Tauri's updater plugin and an HTTPS manifest publi
 - Download and installation show progress, or an indeterminate state when the size is unknown. The signature is validated before installation; a failure does not authorize accepting another file.
 - The browser demo and the Contributor profile do not use the official updater. A `null` result from the check can also mean unavailability; it does not prove that the server was queried successfully.
 
-A multi-platform release includes `darwin-aarch64` and `darwin-x86_64` entries in the same manifest as `windows-x86_64`. Each Mac entry points to the signed `.app.tar.gz` for its chip. The website serves a DMG for first installation. See [macOS packages](MACOS.md).
+Releases with Mac packages include `darwin-aarch64` and `darwin-x86_64` entries in the same manifest as `windows-x86_64`. Each Mac entry points to the signed `.app.tar.gz` for its chip. The website serves a DMG for first installation. See [macOS packages](MACOS.md).
+
+When Linux packages are included, the manifest has Linux targets for x86-64 and ARM64, one per package format. The updater selects the signed .deb or AppImage that matches the installed format and architecture. A .deb update needs permission to install a system package. An AppImage update needs write permission to its file and directory. The website uses the same package links for first installation.
 
 ## Files that define the contract
 

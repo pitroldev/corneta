@@ -101,7 +101,7 @@ export function PrivacyBodyPt() {
           </li>
           <li>
             <strong>O aplicativo Corneta</strong> — o programa que você instala
-            no Windows e que roda na sua máquina.
+            no Windows, macOS ou Linux e executa no próprio computador.
           </li>
         </ul>
         <p>
@@ -305,9 +305,10 @@ export function PrivacyBodyPt() {
         <ul>
           <li>
             <strong>Chaves de transmissão e tokens de acesso</strong> ficam no
-            cofre de credenciais do sistema operacional (no Windows, o
-            Gerenciador de Credenciais). O arquivo de configuração guarda apenas
-            a informação de que existe uma chave, nunca a chave.
+            cofre de credenciais do sistema operacional (Gerenciador de
+            Credenciais do Windows, Chaves do macOS ou um chaveiro com Secret
+            Service no Linux). O arquivo de configuração guarda apenas a
+            informação de que existe uma chave, nunca a chave.
           </li>
           <li>
             <strong>Configurações</strong> — destinos, qualidade por plataforma,
@@ -395,11 +396,12 @@ export function PrivacyBodyPt() {
           Desinstalar o aplicativo não garante a remoção das credenciais nem de
           todos os dados locais. Antes de desinstalar, desconecte suas contas na
           Corneta e revogue o acesso nas plataformas. Para conferir credenciais
-          restantes, abra o Gerenciador de Credenciais do Windows e remova
-          apenas as entradas identificadas como Corneta (serviço{" "}
-          <code>br.com.pitroldev.corneta</code>); não apague credenciais de
-          outros aplicativos. Se o app informar falha ao desconectar, a limpeza
-          pode estar incompleta.
+          restantes, abra o cofre de credenciais do seu sistema e remova apenas
+          as entradas identificadas como Corneta (serviço{" "}
+          <code>br.com.pitroldev.corneta</code>). Use o Gerenciador de
+          Credenciais do Windows, o Acesso às Chaves no macOS ou o gerenciador
+          de chaves no Linux. Não apague credenciais de outros aplicativos. Se o
+          app informar falha ao desconectar, a limpeza pode estar incompleta.
         </p>
         <p>
           Configurações, relatórios, gravações e cópias exportadas são dados
@@ -489,7 +491,7 @@ export function PrivacyBodyPt() {
           PKCE oficial para aplicativos instalados e{" "}
           <strong>não passa pelos nossos servidores</strong>: nem o código de
           autorização, nem o token, nem a renovação. Os tokens são guardados no
-          cofre de credenciais do Windows.
+          cofre de credenciais do sistema operacional.
         </p>
 
         <h3>Uso limitado (Limited Use)</h3>

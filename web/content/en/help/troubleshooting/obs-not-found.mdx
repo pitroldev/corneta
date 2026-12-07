@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-16
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-07
+reviewedAt: 2026-12-07
+productVersion: 0.19.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -59,6 +59,8 @@ In OBS 28 or later, open **Tools → WebSocket Server Settings**. WebSocket come
 3. Keep **Enable Authentication** on.
 4. Corneta reads the password from OBS's settings too. If it says OBS asked for a password it couldn't read, click **Show Connect Info**, copy the password and paste it into the field Corneta shows or into **Settings → OBS**.
 5. Click **Test connection** or go back to **Hook up OBS**.
+
+On Linux, if both the native and Flatpak versions of OBS are running, close one before testing the connection. Corneta can then read the settings from the one you’re using.
 
 <ContentImage baseName="corneta-obs-connection-details-en" />
 

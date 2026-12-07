@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishedEditorialDocument } from "./editorial/types";
-import { DOWNLOAD_PATH } from "./download";
+import { localePath } from "./i18n";
 import { editorialArticleJsonLd, homeJsonLd } from "./seo";
 import { siteUrl } from "./site";
 
@@ -18,13 +18,16 @@ describe("download structured data", () => {
       vi.stubEnv("NEXT_PUBLIC_PRIMARY_CTA_URL", legacyUrl);
       vi.resetModules();
       const { homeJsonLd } = await import("./seo");
-      const downloadUrl = new URL(DOWNLOAD_PATH, siteUrl).toString();
-
       for (const locale of ["pt-BR", "en"] as const) {
+        const downloadUrl = new URL(
+          localePath(locale) + "#desktop-downloads",
+          siteUrl,
+        ).toString();
         const application = homeJsonLd(locale)["@graph"].find(
           (node) => node["@type"] === "SoftwareApplication",
         );
         expect(application).toMatchObject({
+          operatingSystem: "Windows 10, Windows 11, macOS 14 or later, Linux",
           downloadUrl,
           offers: { url: downloadUrl },
         });

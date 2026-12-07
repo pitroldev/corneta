@@ -2,7 +2,7 @@ import { localePath, translator, type Locale } from "@/lib/i18n";
 import { siteUrl } from "@/lib/site";
 import { ShareInstallLink } from "./share-install-link";
 
-export function WindowsInstallShare({
+export function DesktopInstallShare({
   locale,
   className,
 }: {
