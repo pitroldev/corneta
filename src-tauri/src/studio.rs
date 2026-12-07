@@ -310,12 +310,58 @@ pub fn stop(server: &Mutex<StudioServer>) {
     s.port = 0;
 }
 
-/// UDP connect selects a route without sending a packet.
 pub(crate) fn lan_ipv4() -> Option<Ipv4Addr> {
+    let address = routed_ipv4();
+    #[cfg(target_os = "linux")]
+    let address = address.or_else(linux_interface_ipv4);
+    address
+}
+
+/// UDP connect selects a route without sending a packet.
+fn routed_ipv4() -> Option<Ipv4Addr> {
     let sock = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     sock.connect((Ipv4Addr::new(8, 8, 8, 8), 80)).ok()?;
     match sock.local_addr().ok()?.ip() {
         IpAddr::V4(v4) if !v4.is_loopback() => Some(v4),
         _ => None,
     }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_interface_ipv4() -> Option<Ipv4Addr> {
+    let mut interfaces = std::ptr::null_mut();
+    let mut address = None;
+    // SAFETY: getifaddrs owns the linked list until freeifaddrs. AF_INET entries carry sockaddr_in.
+    unsafe {
+        if libc::getifaddrs(&mut interfaces) != 0 {
+            return None;
+        }
+        let mut next = interfaces;
+        let up = (libc::IFF_UP | libc::IFF_RUNNING) as libc::c_uint;
+        while let Some(interface) = next.as_ref() {
+            next = interface.ifa_next;
+            if interface.ifa_flags & up != up
+                || interface.ifa_flags & libc::IFF_LOOPBACK as libc::c_uint != 0
+            {
+                continue;
+            }
+            let Some(socket) = interface.ifa_addr.as_ref() else {
+                continue;
+            };
+            if socket.sa_family as libc::c_int != libc::AF_INET {
+                continue;
+            }
+            let ipv4 = &*interface.ifa_addr.cast::<libc::sockaddr_in>();
+            let ip = Ipv4Addr::from(ipv4.sin_addr.s_addr.to_ne_bytes());
+            if ip.is_private() {
+                address = Some(ip);
+                break;
+            }
+            if ip.is_link_local() {
+                address.get_or_insert(ip);
+            }
+        }
+        libc::freeifaddrs(interfaces);
+    }
+    address
 }
