@@ -185,12 +185,7 @@ pub async fn manage_desktop_shortcuts(
 ) -> Result<crate::shortcut::DesktopResponse, crate::shortcut::ShortcutError> {
     #[cfg(target_os = "linux")]
     {
-        crate::shortcut::manage_desktop_shortcuts(
-            move |action| crate::shortcut::dispatch(&app, action),
-            operation,
-            labels,
-        )
-        .await
+        crate::shortcut::manage_desktop_shortcuts(app, operation, labels).await
     }
     #[cfg(not(target_os = "linux"))]
     {

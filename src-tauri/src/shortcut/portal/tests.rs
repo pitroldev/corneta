@@ -1,5 +1,5 @@
 use super::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use zbus::{
     message::Header,
     zvariant::{ObjectPath, OwnedObjectPath, OwnedValue, Str, Value},
@@ -10,10 +10,43 @@ type Fields = HashMap<String, OwnedValue>;
 const DESTINATION: &str = "org.freedesktop.portal.Desktop";
 const DESKTOP: &str = "/org/freedesktop/portal/desktop";
 const INTERFACE: &str = "org.freedesktop.portal.GlobalShortcuts";
+const APP_ID: &str = "br.com.pitroldev.corneta.contributor";
 
 #[derive(Clone)]
 struct Fixture {
     session: Arc<Mutex<Option<OwnedObjectPath>>>,
+    registered: Arc<Mutex<HashSet<String>>>,
+}
+
+struct FixtureRegistry {
+    directory: PathBuf,
+    registered: Arc<Mutex<HashSet<String>>>,
+}
+
+#[zbus::interface(name = "org.freedesktop.host.portal.Registry")]
+impl FixtureRegistry {
+    #[zbus(property)]
+    fn version(&self) -> u32 {
+        1
+    }
+
+    async fn register(
+        &self,
+        app_id: &str,
+        _options: Fields,
+        #[zbus(header)] header: Header<'_>,
+    ) -> Result<(), ashpd::PortalError> {
+        assert_eq!(app_id, APP_ID);
+        let entry = self
+            .directory
+            .join(format!("applications/{app_id}.desktop"));
+        if !entry.is_file() {
+            return Err(ashpd::PortalError::Failed("Desktop entry missing".into()));
+        }
+        let sender = header.sender().unwrap().to_string();
+        assert!(self.registered.lock().await.insert(sender));
+        Ok(())
+    }
 }
 
 #[zbus::interface(name = "org.freedesktop.portal.Session")]
@@ -61,6 +94,11 @@ impl Fixture {
         #[zbus(header)] header: Header<'_>,
         #[zbus(connection)] connection: &Connection,
     ) -> OwnedObjectPath {
+        assert!(self
+            .registered
+            .lock()
+            .await
+            .contains(header.sender().unwrap().as_str()));
         let request = path_for("request", &header, &options["handle_token"]);
         let session = path_for("session", &header, &options["session_handle_token"]);
         connection
@@ -123,6 +161,8 @@ impl Fixture {
 async fn portal_dispatches_only_actions_from_its_session_and_stops_after_close() {
     assert_eq!(std::env::var("CORNETA_CONTRIBUTOR").as_deref(), Ok("1"));
     let session = Arc::new(Mutex::new(None));
+    let registered = Arc::new(Mutex::new(HashSet::new()));
+    let data = tempfile::tempdir().unwrap();
     let bus = zbus::connection::Builder::session()
         .unwrap()
         .name(DESTINATION)
@@ -131,6 +171,15 @@ async fn portal_dispatches_only_actions_from_its_session_and_stops_after_close()
             DESKTOP,
             Fixture {
                 session: session.clone(),
+                registered: registered.clone(),
+            },
+        )
+        .unwrap()
+        .serve_at(
+            DESKTOP,
+            FixtureRegistry {
+                directory: data.path().to_owned(),
+                registered,
             },
         )
         .unwrap()
@@ -138,7 +187,24 @@ async fn portal_dispatches_only_actions_from_its_session_and_stops_after_close()
         .await
         .unwrap();
     let (send, mut receive) = tokio::sync::mpsc::unbounded_channel();
+    let portal = connect(APP_ID.parse().unwrap(), |app_id| {
+        write_desktop_entry(
+            data.path(),
+            app_id,
+            "Corneta Contributor",
+            Path::new("/tmp/Corneta with spaces.AppImage"),
+        )
+    })
+    .await
+    .unwrap();
+    let entry = data.path().join(format!("applications/{APP_ID}.desktop"));
+    let contents = std::fs::read_to_string(&entry).unwrap();
+    assert!(contents.contains("NoDisplay=true\n"));
+    assert!(contents.contains("Exec=\"/tmp/Corneta with spaces.AppImage\"\n"));
+    write_desktop_entry(data.path(), APP_ID, "Other", Path::new("/usr/bin/other")).unwrap();
+    assert_eq!(std::fs::read_to_string(entry).unwrap(), contents);
     let active = start(
+        portal,
         move |action| {
             let _ = send.send(action);
         },
