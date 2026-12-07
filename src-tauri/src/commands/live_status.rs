@@ -86,23 +86,32 @@ fn capture_target_transition(
     }
 }
 
+fn status_is_current(current: &EngineSnapshot, pending: &EngineSnapshot) -> bool {
+    current.operation_id == pending.operation_id
+        && (current.state == pending.state
+            || !matches!(current.state.as_str(), "stopped" | "error"))
+}
+
 pub(super) fn emit(app: &AppHandle, snap: &EngineSnapshot) {
-    // Reject stale samples once the authoritative snapshot has stopped.
-    {
-        let state = app.state::<AppState>();
-        let eng = state.engine.lock().unwrap();
-        let authoritative_stopped = eng
+    let snap = snap.clone();
+    let handle = app.clone();
+    // Check on the same queue that publishes events so a live sample cannot overtake shutdown.
+    let _ = app.run_on_main_thread(move || {
+        let stale = handle
+            .state::<AppState>()
+            .engine
+            .lock()
+            .unwrap()
             .snapshot
             .as_ref()
-            .map(|s| s.state == "stopped")
-            .unwrap_or(false);
-        if authoritative_stopped && snap.state != "stopped" {
+            .is_some_and(|current| !status_is_current(current, &snap));
+        if stale {
             return;
         }
-    }
-    let _ = app.emit("engine://status", snap);
-    update_tray(app, snap);
-    crate::deck::engine_changed(app);
+        let _ = handle.emit("engine://status", &snap);
+        update_tray(&handle, &snap);
+        crate::deck::engine_changed(&handle);
+    });
 }
 
 // Input readiness must not mark the session live when an output is still failing.
@@ -802,4 +811,37 @@ pub async fn test_target(app: AppHandle, target_id: String) -> Result<String, St
     tauri::async_runtime::spawn_blocking(move || tcp_reach(&url))
         .await
         .map_err(|e| format!("join: {e}"))?
+}
+
+#[cfg(test)]
+mod status_tests {
+    use super::status_is_current;
+    use crate::engine::EngineSnapshot;
+
+    #[test]
+    fn terminal_status_rejects_queued_live_samples() {
+        let mut live = EngineSnapshot::stopped();
+        live.state = "live".into();
+        live.operation_id = Some("session".into());
+        assert!(status_is_current(&live, &live));
+
+        for state in ["stopped", "error"] {
+            let mut terminal = EngineSnapshot::stopped();
+            terminal.state = state.into();
+            terminal.operation_id.clone_from(&live.operation_id);
+            assert!(!status_is_current(&terminal, &live));
+            assert!(status_is_current(&terminal, &terminal));
+        }
+    }
+
+    #[test]
+    fn delayed_status_cannot_replace_a_new_session() {
+        let mut previous = EngineSnapshot::stopped();
+        previous.operation_id = Some("previous".into());
+        let mut next = EngineSnapshot::stopped();
+        next.state = "starting".into();
+        next.operation_id = Some("next".into());
+        assert!(!status_is_current(&next, &previous));
+        assert!(status_is_current(&next, &next));
+    }
 }
