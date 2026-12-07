@@ -16,9 +16,10 @@ export APPIMAGE_EXTRACT_AND_RUN=1 LC_ALL=C
 export XDG_CACHE_HOME="$work/cache"
 env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
   bash scripts/prepare-appimage-tools.sh
+runtime="$XDG_CACHE_HOME/tauri/runtime-$arch"
 cli=node_modules/@tauri-apps/cli/tauri.js
 env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
-  node "$cli" build --bundles deb appimage --config src-tauri/tauri.release.conf.json \
+  LDAI_RUNTIME_FILE="$runtime" node "$cli" build --bundles deb appimage --config src-tauri/tauri.release.conf.json \
     --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
 
 bundle=$(realpath "${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle")
@@ -26,6 +27,10 @@ deb="$bundle/deb/Corneta_${version}_${deb_arch}.deb"
 appimage="$bundle/appimage/Corneta_${version}_${image_arch}.AppImage"
 if [[ $(dpkg-deb -f "$deb" Architecture) != "$deb_arch" || $(dpkg-deb -f "$deb" Version) != "$version" ]]; then
   echo 'Unexpected Debian package architecture or version.' >&2
+  exit 1
+fi
+if ! cmp --silent --bytes="$(wc -c < "$runtime")" "$runtime" "$appimage"; then
+  echo 'The AppImage does not contain the pinned runtime.' >&2
   exit 1
 fi
 dpkg-deb -x "$deb" "$work/deb"
@@ -47,7 +52,7 @@ stem="$work/approved/Corneta_${version}_${arch}"
 cp -- "$deb" "$stem.deb"
 cp -- "$appimage" "$stem.AppImage"
 python3 scripts/linux-appimage-notices.py "$work/squashfs-root" "$stem.AppImage" \
-  "$XDG_CACHE_HOME/tauri/AppRun-$arch" "${stem}_linux-notices.zip"
+  "$XDG_CACHE_HOME/tauri/AppRun-$arch" "$runtime" "${stem}_linux-notices.zip"
 for installer in "$stem.deb" "$stem.AppImage"; do
   node "$cli" signer sign --app-version "$version" "$installer"
   cargo run --locked --manifest-path scripts/distribution-verify/Cargo.toml -- \
