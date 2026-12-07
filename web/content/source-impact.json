@@ -154,8 +154,8 @@
     {
       "article": "en/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "38f52cb406bfaa2087c5918a40b47c264d6a448c",
-      "reason": "This file adds a Linux Secret Service test. The Windows Credential Manager and macOS Keychain behavior described for the current published installers is unchanged."
+      "sourceBlob": "31f7b5f1f8d2ada6a11636fc8bf9c7fe16e45b65",
+      "reason": "The Linux regression test checks the same Secret Service round trip from an async command context. The Windows Credential Manager and macOS Keychain advice for the existing public installers is unchanged."
     },
     {
       "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
@@ -496,8 +496,8 @@
     {
       "article": "pt-BR/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "38f52cb406bfaa2087c5918a40b47c264d6a448c",
-      "reason": "This file adds a Linux Secret Service test. The Windows Credential Manager and macOS Keychain behavior described for the current published installers is unchanged."
+      "sourceBlob": "31f7b5f1f8d2ada6a11636fc8bf9c7fe16e45b65",
+      "reason": "The Linux regression test checks the same Secret Service round trip from an async command context. The Windows Credential Manager and macOS Keychain advice for the existing public installers is unchanged."
     },
     {
       "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
