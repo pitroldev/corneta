@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
@@ -158,6 +159,28 @@ it("continues scanning after harmless and oversized candidates", () => {
   expect(
     containsPemPrivateKey(
       Buffer.from(harmless + oversized + pem("PRIVATE KEY")),
+    ),
+  ).toBe(true);
+});
+
+it("skips only complete public vectors and detects additional key material", () => {
+  const label = "EC PRIVATE KEY";
+  const vector = pem(label);
+  const digest = createHash("sha256")
+    .update(label + "\n" + syntheticBody)
+    .digest("hex");
+  const publicVectors = new Set([digest]);
+  expect(containsPemPrivateKey(Buffer.from(vector), publicVectors)).toBe(false);
+  expect(
+    containsPemPrivateKey(
+      Buffer.from(vector + "\0" + pem("PRIVATE KEY")),
+      publicVectors,
+    ),
+  ).toBe(true);
+  expect(
+    containsPemPrivateKey(
+      Buffer.from(`${begin(label)}\n${syntheticBody}`),
+      publicVectors,
     ),
   ).toBe(true);
 });

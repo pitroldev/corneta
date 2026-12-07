@@ -349,9 +349,9 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-      - name: Share the scanned frontend with native Mac builders
+      - name: Share the scanned frontend with native builders
         id: frontend
-        if: vars.MACOS_RELEASE_ENABLED == '1'
+        if: vars.MACOS_RELEASE_ENABLED == '1' || vars.LINUX_RELEASE_ENABLED == '1'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: frontend-${{ steps.identity.outputs.tag }}-${{ github.run_attempt }}
@@ -389,12 +389,38 @@ jobs:
       tag: ${{ needs.windows.outputs.tag }}
       frontend_id: ${{ needs.windows.outputs.frontend_id }}
 
+  linux-x64:
+    needs: windows
+    if: vars.LINUX_RELEASE_ENABLED == '1'
+    uses: ./.github/workflows/linux-distribution.yml
+    secrets: &linux_signing_secrets
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    with:
+      runner: ubuntu-24.04
+      sha: ${{ needs.windows.outputs.sha }}
+      tag: ${{ needs.windows.outputs.tag }}
+      frontend_id: ${{ needs.windows.outputs.frontend_id }}
+
+  linux-arm64:
+    needs: windows
+    if: vars.LINUX_RELEASE_ENABLED == '1'
+    uses: ./.github/workflows/linux-distribution.yml
+    secrets: *linux_signing_secrets
+    with:
+      runner: ubuntu-24.04-arm
+      sha: ${{ needs.windows.outputs.sha }}
+      tag: ${{ needs.windows.outputs.tag }}
+      frontend_id: ${{ needs.windows.outputs.frontend_id }}
+
   release:
-    needs: [windows, macos-arm64, macos-intel]
+    needs: [windows, macos-arm64, macos-intel, linux-x64, linux-arm64]
     if: >-
       ${{ !cancelled() && needs.windows.result == 'success' &&
       ((vars.MACOS_RELEASE_ENABLED != '1' && needs.macos-arm64.result == 'skipped' && needs.macos-intel.result == 'skipped') ||
-      (vars.MACOS_RELEASE_ENABLED == '1' && needs.macos-arm64.result == 'success' && needs.macos-intel.result == 'success')) }}
+      (vars.MACOS_RELEASE_ENABLED == '1' && needs.macos-arm64.result == 'success' && needs.macos-intel.result == 'success')) &&
+      ((vars.LINUX_RELEASE_ENABLED != '1' && needs.linux-x64.result == 'skipped' && needs.linux-arm64.result == 'skipped') ||
+      (vars.LINUX_RELEASE_ENABLED == '1' && needs.linux-x64.result == 'success' && needs.linux-arm64.result == 'success')) }}
     runs-on: windows-2025
     timeout-minutes: 30
     permissions:
@@ -402,6 +428,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ needs.windows.outputs.tag }}
       INCLUDE_MACOS: ${{ vars.MACOS_RELEASE_ENABLED == '1' && '1' || '0' }}
+      INCLUDE_LINUX: ${{ vars.LINUX_RELEASE_ENABLED == '1' && '1' || '0' }}
     outputs:
       sha: ${{ needs.windows.outputs.sha }}
       tag: ${{ needs.windows.outputs.tag }}
@@ -411,6 +438,7 @@ jobs:
       assets: ${{ steps.handoff.outputs.assets }}
       artifact_id: ${{ steps.distribution.outputs.artifact-id }}
       macos: ${{ env.INCLUDE_MACOS }}
+      linux: ${{ env.INCLUDE_LINUX }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -436,11 +464,23 @@ jobs:
           artifact-ids: ${{ needs.macos-intel.outputs.artifact_id }}
           path: ${{ runner.temp }}/native-packages/darwin-x86_64
           digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: env.INCLUDE_LINUX == '1'
+        with:
+          artifact-ids: ${{ needs.linux-x64.outputs.artifact_id }}
+          path: ${{ runner.temp }}/native-packages/linux-x86_64
+          digest-mismatch: error
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: env.INCLUDE_LINUX == '1'
+        with:
+          artifact-ids: ${{ needs.linux-arm64.outputs.artifact_id }}
+          path: ${{ runner.temp }}/native-packages/linux-aarch64
+          digest-mismatch: error
       - name: Verify package handoffs and build the release inventory
         id: handoff
         env:
           WINDOWS_INVENTORY: ${{ needs.windows.outputs.assets }}
-        run: node scripts/macos-release.mjs "$env:RUNNER_TEMP/corneta-release-handoff" "$env:RUNNER_TEMP/native-packages"
+        run: node scripts/release-assets.mjs "$env:RUNNER_TEMP/corneta-release-handoff" "$env:RUNNER_TEMP/native-packages"
 
       - name: Create or update draft and upload approved artifacts
         shell: pwsh
@@ -451,6 +491,8 @@ jobs:
           $expectedAssets = @((ConvertFrom-Json $env:APPROVED_ASSETS).name)
           $approvedFiles = @($expectedAssets | ForEach-Object { Join-Path $env:RUNNER_TEMP "corneta-release-handoff/$_" })
           $macNotes = if ($env:INCLUDE_MACOS -eq '1') { " macOS 14+ (Apple Silicon / Intel): .dmg." } else { "" }
+          $linuxNotes = if ($env:INCLUDE_LINUX -eq '1') { " Linux (x86-64 / ARM64): .deb and AppImage. The matching linux-notices.zip lists the AppImage libraries, licenses and exact Ubuntu source versions." } else { "" }
+          $linuxNotesPt = if ($env:INCLUDE_LINUX -eq '1') { 'Linux (x86-64 e ARM64): .deb e AppImage. O arquivo linux-notices.zip da arquitetura lista as bibliotecas do AppImage, suas licenças e as versões exatas dos pacotes-fonte do Ubuntu.' } else { '' }
 
           $releaseJson = gh release view $env:RELEASE_TAG --json isDraft,assets 2>$null
           if ($LASTEXITCODE -ne 0) {
@@ -462,10 +504,12 @@ jobs:
             }
             $notes = @(
               'On Windows, [install Corneta from the Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=en-US) and use the [first-stream guide](https://www.corneta.live/en/help/getting-started/first-stream) to connect OBS.'
-              "Windows: .exe.$macNotes Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy"
+              "Windows: .exe.$macNotes$linuxNotes Download the .exe and check SHA256SUMS.txt, or verify where it was built with: gh attestation verify FILE --repo pitroldev/corneta. This release may show a SmartScreen warning: confirm where it came from before running it. corneta-third-party.zip holds the notices, corresponding sources and license inventory. If you already use Corneta, the app tells you about the update. Code signing policy: https://github.com/pitroldev/corneta/blob/main/docs/SIGNING.md#code-signing-policy"
               'No Windows, [instale o Corneta pela Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=pt-BR) e siga o [guia da primeira live](https://www.corneta.live/help/getting-started/first-stream) para conectar o OBS.'
               'Baixe o .exe e confira SHA256SUMS.txt, ou confira onde ele foi gerado com: gh attestation verify ARQUIVO --repo pitroldev/corneta. Este lançamento pode exibir um aviso do SmartScreen: confirme a origem antes de executar. corneta-third-party.zip contém avisos, fontes correspondentes e inventário de licenças. Quem já usa a Corneta recebe o aviso de atualização no app.'
-            ) -join "`n`n"
+              $linuxNotesPt
+            ) | Where-Object { $_ }
+            $notes = $notes -join "`n`n"
             gh release create $env:RELEASE_TAG `
               --verify-tag `
               --draft `
@@ -564,6 +608,14 @@ jobs:
         with:
           subject-path: .artifacts/release-publication/*.dmg
           sbom-path: ${{ runner.temp }}/corneta-source.spdx.json
+      - name: Attest the source SBOM to the Linux installers
+        if: needs.release.outputs.linux == '1'
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e
+        with:
+          subject-path: |
+            .artifacts/release-publication/*.AppImage
+            .artifacts/release-publication/*.deb
+          sbom-path: ${{ runner.temp }}/corneta-source.spdx.json
       - name: Verify uploaded assets and publish the approved release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -571,6 +623,7 @@ jobs:
           RELEASE_SHA: ${{ needs.release.outputs.sha }}
           QUALITY_SHA: ${{ needs.quality.outputs.validated_sha }}
           INCLUDE_MACOS: ${{ needs.release.outputs.macos }}
+          INCLUDE_LINUX: ${{ needs.release.outputs.linux }}
           RELEASE_ASSETS_JSON: ${{ needs.release.outputs.assets }}
           RELEASE_TELEMETRY_JSON: ${{ needs.release.outputs.telemetry }}
           INSTALLER_PATH: .artifacts/release-publication/${{ needs.release.outputs.installer }}

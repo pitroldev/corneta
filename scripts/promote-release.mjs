@@ -15,7 +15,7 @@ import {
   sep,
 } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { macosNames, macosPackages } from "./macos-release.mjs";
+import { nativePackages, packageNames } from "./release-assets.mjs";
 import { RELEASE_NOTICE_VERSION } from "./release-readiness.mjs";
 import { readDeploymentErrors } from "./telemetry-release-gate.mjs";
 
@@ -345,7 +345,7 @@ function draftDownloadPath(release, repository) {
   return /^untagged-[0-9a-f]+$/.test(path) ? path : null;
 }
 
-function validateManifest(root, options, artifacts, version) {
+function validateManifest(root, options, artifacts, version, packages) {
   const [installer, signature, manifest, checksums, compliance] = artifacts;
   requireCondition(
     /^[A-Za-z0-9][A-Za-z0-9._ -]{0,175}\.exe$/.test(installer.name) &&
@@ -362,7 +362,7 @@ function validateManifest(root, options, artifacts, version) {
   requireCondition(
     json?.version === version &&
       json.platforms &&
-      Object.keys(json.platforms).length === (options.includeMacos ? 3 : 1) &&
+      Object.keys(json.platforms).length === packages.length + 1 &&
       platform &&
       signatureText.length > 0 &&
       !signatureText.includes("\0") &&
@@ -371,19 +371,17 @@ function validateManifest(root, options, artifacts, version) {
         assetUrl(options.repository, options.tag, installer.name),
     "The updater manifest does not match the verified version, platform, signature, or installer URL.",
   );
-  if (options.includeMacos) {
-    for (const pkg of macosPackages(version)) {
-      const target = json.platforms[pkg.target];
-      const signed = artifacts.find((item) => item.name === pkg.signature);
-      const signature = readText(root, signed.path, 16 * 1024).trim();
-      requireCondition(
-        signature &&
-          !signature.includes("\0") &&
-          target?.signature === signature &&
-          target.url === assetUrl(options.repository, options.tag, pkg.update),
-        "macOS updater metadata does not match the approved package.",
-      );
-    }
+  for (const pkg of packages) {
+    const target = json.platforms[pkg.target];
+    const signed = artifacts.find((item) => item.name === pkg.signature);
+    const signature = readText(root, signed.path, 16 * 1024).trim();
+    requireCondition(
+      signature &&
+        !signature.includes("\0") &&
+        target?.signature === signature &&
+        target.url === assetUrl(options.repository, options.tag, pkg.update),
+      "Updater metadata does not match the approved package for " + pkg.target,
+    );
   }
   const lines = readText(root, checksums.path, 16 * 1024)
     .trimEnd()
@@ -509,24 +507,23 @@ export async function promoteRelease(
       ]) === options.sha,
     "The local checkout and tag must match the approved SHA.",
   );
+  const packages = nativePackages(version, options);
   const artifacts = await Promise.all([
     artifact(root, options.installerPath, 4 * 1024 ** 3),
     artifact(root, options.signaturePath, 16 * 1024),
     artifact(root, options.manifestPath, 64 * 1024),
     artifact(root, options.checksumsPath, 16 * 1024),
     artifact(root, options.compliancePath, 4 * 1024 ** 3),
-    ...(options.includeMacos
-      ? macosNames(version).map((name) =>
-          artifact(
-            root,
-            resolve(root, dirname(options.manifestPath), name),
-            name.endsWith(".sig") ? 16 * 1024 : 4 * 1024 ** 3,
-          ),
-        )
-      : []),
+    ...packageNames(packages).map((name) =>
+      artifact(
+        root,
+        resolve(root, dirname(options.manifestPath), name),
+        name.endsWith(".sig") ? 16 * 1024 : 4 * 1024 ** 3,
+      ),
+    ),
   ]);
   validateApprovedAssets(options.expectedAssets, artifacts);
-  validateManifest(root, options, artifacts, version);
+  validateManifest(root, options, artifacts, version, packages);
   api ??= githubTransport({ cwd: root });
   const base = `repos/${options.repository}`;
   await verifyPublicationEnvironment(api, base);
@@ -574,6 +571,19 @@ export async function promoteRelease(
       "Latest must retain the published macOS updater targets.",
     );
   }
+  if (makeLatest && !options.includeLinux) {
+    const hasPublishedLinux = latestCandidates.some((item) =>
+      item.assets?.some((asset) =>
+        /^Corneta_\d+\.\d+\.\d+_(aarch64|x86_64)\.(AppImage|deb)$/.test(
+          asset.name,
+        ),
+      ),
+    );
+    requireCondition(
+      !hasPublishedLinux,
+      "Latest must retain the published Linux updater targets.",
+    );
+  }
   // Serialize promotions in the workflow; GitHub has no compare-and-swap for the Latest pointer.
   await verifyRemoteTag(api, base, options.tag, options.sha);
   const finalRelease = await readRelease();
@@ -612,6 +622,7 @@ export async function runPromotionCommand(
       expectedAssets: JSON.parse(env.RELEASE_ASSETS_JSON ?? "null"),
       telemetry: JSON.parse(env.RELEASE_TELEMETRY_JSON ?? "null"),
       includeMacos: env.INCLUDE_MACOS === "1",
+      includeLinux: env.INCLUDE_LINUX === "1",
       installerPath: env.INSTALLER_PATH,
       signaturePath: env.SIGNATURE_PATH,
       manifestPath: env.MANIFEST_PATH,
