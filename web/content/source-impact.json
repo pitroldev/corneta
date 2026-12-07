@@ -94,8 +94,8 @@
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
-      "reason": "The change preserves the folder selected for recording. The three encoding modes still select copying or transcoding per destination as described."
+      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
+      "reason": "Accepting VA-API as an encoder for transcoding does not change the three quality modes or what video copy preserves."
     },
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
@@ -208,8 +208,8 @@
     {
       "article": "en/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
-      "reason": "The change preserves the folder selected for recording. Auto-bitrate still defaults to enabled and adjusts only outputs being transcoded."
+      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
+      "reason": "Accepting VA-API as an encoder does not change the auto-bitrate switch or the distinction between copied and re-encoded outputs."
     },
     {
       "article": "en/help/quality/auto-bitrate.mdx",
@@ -304,8 +304,8 @@
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "9f80e74ec6c3939ddbc63afdbdbf0d27e024b8b8",
-      "reason": "Added single-path MediaMTX parser for vertical ingest status; reconnection policy and backoff did not change."
+      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
+      "reason": "VA-API setup failures now use the existing per-destination x264 fallback. The displayed GPU failure warning, recovery advice and network reconnect rules remain the same."
     },
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
@@ -322,8 +322,8 @@
     {
       "article": "en/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "9f80e74ec6c3939ddbc63afdbdbf0d27e024b8b8",
-      "reason": "Added single-path MediaMTX parser for vertical ingest status; stream status definitions and transitions did not change."
+      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
+      "reason": "VA-API setup failures now use the existing GPU encoder recovery path. Output states, platform confirmation and ingest restart rules described here are unchanged."
     },
     {
       "article": "pt-BR/guides/comparisons/multistream-tools.mdx",
@@ -424,8 +424,8 @@
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
-      "reason": "The change preserves the folder selected for recording. The three encoding modes still select copying or transcoding per destination as described."
+      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
+      "reason": "Accepting VA-API as an encoder for transcoding does not change the three quality modes or what video copy preserves."
     },
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
@@ -556,8 +556,8 @@
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "044ce5905b071d7d9295fed7d303d36b839560b1",
-      "reason": "The change preserves the folder selected for recording. Auto-bitrate still defaults to enabled and adjusts only outputs being transcoded."
+      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
+      "reason": "Accepting VA-API as an encoder does not change the auto-bitrate switch or the distinction between copied and re-encoded outputs."
     },
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
@@ -664,8 +664,8 @@
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "9f80e74ec6c3939ddbc63afdbdbf0d27e024b8b8",
-      "reason": "Added single-path MediaMTX parser for vertical ingest status; reconnection policy and backoff did not change."
+      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
+      "reason": "VA-API setup failures now use the existing per-destination x264 fallback. The displayed GPU failure warning, recovery advice and network reconnect rules remain the same."
     },
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
@@ -682,8 +682,8 @@
     {
       "article": "pt-BR/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "9f80e74ec6c3939ddbc63afdbdbf0d27e024b8b8",
-      "reason": "Added single-path MediaMTX parser for vertical ingest status; stream status definitions and transitions did not change."
+      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
+      "reason": "VA-API setup failures now use the existing GPU encoder recovery path. Output states, platform confirmation and ingest restart rules described here are unchanged."
     }
   ]
 }
