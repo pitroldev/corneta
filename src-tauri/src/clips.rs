@@ -313,6 +313,52 @@ fn push_video_encode_args(args: &mut Vec<String>, codec: &str) {
     }
 }
 
+fn push_reencode_inputs(args: &mut Vec<String>, slices: &[ClipSegmentSlice]) {
+    for slice in slices {
+        // Keep the preceding frame so a cut inside a gap can hold it until the next frame.
+        args.extend([
+            "-noaccurate_seek".into(),
+            "-ss".into(),
+            format_secs(slice.start_ms),
+            "-i".into(),
+            slice.path.clone(),
+        ]);
+    }
+}
+
+fn clip_timeline(slice: &ClipSegmentSlice) -> (String, String) {
+    let duration = format_secs(slice.end_ms.saturating_sub(slice.start_ms));
+    (
+        format!("fps=source_fps:start_time=0,trim=end={duration}"),
+        format!("atrim=start=0:end={duration}"),
+    )
+}
+
+fn clip_concat_graph(
+    slices: &[ClipSegmentSlice],
+    with_audio: bool,
+    video_out: &str,
+    audio_out: &str,
+) -> String {
+    let mut filters = String::new();
+    let mut inputs = String::new();
+    for (index, slice) in slices.iter().enumerate() {
+        let (video, audio) = clip_timeline(slice);
+        filters.push_str(&format!("[{index}:v]{video}[v{index}];"));
+        inputs.push_str(&format!("[v{index}]"));
+        if with_audio {
+            filters.push_str(&format!("[{index}:a]{audio}[a{index}];"));
+            inputs.push_str(&format!("[a{index}]"));
+        }
+    }
+    let audio_out = if with_audio { audio_out } else { "" };
+    format!(
+        "{filters}{inputs}concat=n={}:v=1:a={}{video_out}{audio_out}",
+        slices.len(),
+        u8::from(with_audio)
+    )
+}
+
 pub(crate) fn vertical_clip_args(
     slices: &[ClipSegmentSlice],
     reframe: Option<&Reframe>,
@@ -326,43 +372,22 @@ pub(crate) fn vertical_clip_args(
         crate::engine::reframe_filter(reframe, VERTICAL_W, VERTICAL_H),
         upload,
     );
-    for slice in slices {
-        args.extend([
-            "-ss".into(),
-            format_secs(slice.start_ms),
-            "-to".into(),
-            format_secs(slice.end_ms),
-            "-i".into(),
-            slice.path.clone(),
-        ]);
-    }
-    if slices.len() == 1 {
+    push_reencode_inputs(&mut args, slices);
+    if let [slice] = slices {
+        let (video, audio) = clip_timeline(slice);
         args.extend(["-map".into(), "0:v:0".into()]);
         if with_audio {
-            args.extend(["-map".into(), "0:a:0?".into()]);
+            args.extend(["-map".into(), "0:a:0?".into(), "-af".into(), audio]);
         }
-        args.extend(["-vf".into(), vf]);
+        args.extend(["-vf".into(), format!("{video},{vf}")]);
     } else {
-        let mut concat_in = String::new();
-        for i in 0..slices.len() {
-            if with_audio {
-                concat_in.push_str(&format!("[{i}:v][{i}:a]"));
-            } else {
-                concat_in.push_str(&format!("[{i}:v]"));
-            }
-        }
-        let graph = if with_audio {
-            format!(
-                "{concat_in}concat=n={}:v=1:a=1[cv][ca];[cv]{vf}[v]",
-                slices.len()
-            )
-        } else {
-            format!(
-                "{concat_in}concat=n={}:v=1:a=0[cv];[cv]{vf}[v]",
-                slices.len()
-            )
-        };
-        args.extend(["-filter_complex".into(), graph, "-map".into(), "[v]".into()]);
+        let concat = clip_concat_graph(slices, with_audio, "[cv]", "[ca]");
+        args.extend([
+            "-filter_complex".into(),
+            format!("{concat};[cv]{vf}[v]"),
+            "-map".into(),
+            "[v]".into(),
+        ]);
         if with_audio {
             args.extend(["-map".into(), "[ca]".into()]);
         }
@@ -397,31 +422,9 @@ pub(crate) fn concat_reencode_args(
 ) -> Vec<String> {
     let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
     let upload = crate::vaapi::add_device(&mut args, codec);
-    for slice in slices {
-        args.extend([
-            "-ss".into(),
-            format_secs(slice.start_ms),
-            "-to".into(),
-            format_secs(slice.end_ms),
-            "-i".into(),
-            slice.path.clone(),
-        ]);
-    }
-    let mut concat_in = String::new();
-    for i in 0..slices.len() {
-        if with_audio {
-            concat_in.push_str(&format!("[{i}:v][{i}:a]"));
-        } else {
-            concat_in.push_str(&format!("[{i}:v]"));
-        }
-    }
+    push_reencode_inputs(&mut args, slices);
     let video_pad = if upload { "[cv]" } else { "[v]" };
-    let audio_pad = if with_audio { "[a]" } else { "" };
-    let mut graph = format!(
-        "{concat_in}concat=n={}:v=1:a={}{video_pad}{audio_pad}",
-        slices.len(),
-        u8::from(with_audio)
-    );
+    let mut graph = clip_concat_graph(slices, with_audio, video_pad, "[a]");
     if upload {
         graph.push_str(&format!(";[cv]{}[v]", crate::vaapi::UPLOAD));
     }
@@ -942,6 +945,106 @@ mod tests {
         assert!(joined.contains("vstack=inputs=2[v]"));
         assert!(joined.contains("-map [v] -map [ca]"));
         assert!(joined.contains("-preset veryfast"));
+    }
+
+    #[test]
+    #[ignore = "requires verified ffmpeg and ffprobe on PATH in a disposable contributor checkout"]
+    fn e2e_reencoded_clips_keep_audio_and_video_aligned_across_a_frame_gap() {
+        use std::process::Command;
+
+        let dir = tempfile::tempdir().expect("create disposable clip fixture");
+        let input = dir.path().join("1721400000000.mp4");
+        let generated = Command::new("ffmpeg")
+            .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+            .arg("testsrc2=size=320x180:rate=30:duration=4")
+            .args(["-f", "lavfi", "-i", "sine=sample_rate=48000:duration=4"])
+            .args([
+                "-vf",
+                "select=eq(n\\,0)+gte(t\\,2)",
+                "-fps_mode",
+                "vfr",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-g",
+                "120",
+                "-c:a",
+                "aac",
+            ])
+            .arg(&input)
+            .status()
+            .expect("generate media with a video gap");
+        assert!(generated.success(), "generate media with a video gap");
+
+        let first = ClipSegmentSlice {
+            path: input.to_string_lossy().into_owned(),
+            start_ms: 1_000,
+            end_ms: 2_500,
+        };
+        let second = ClipSegmentSlice {
+            start_ms: 2_500,
+            end_ms: 3_500,
+            ..first.clone()
+        };
+        let single = dir.path().join("vertical.mp4");
+        let batch = dir.path().join("vertical-concat.mp4");
+        let concat = dir.path().join("horizontal-concat.mp4");
+        let slices = [first.clone(), second];
+
+        for (path, args, expected) in [
+            (
+                &single,
+                vertical_clip_args(&[first], None, "libx264", true, &single),
+                1.5,
+            ),
+            (
+                &batch,
+                vertical_clip_args(&slices, None, "libx264", true, &batch),
+                2.5,
+            ),
+            (
+                &concat,
+                concat_reencode_args(&slices, "libx264", true, &concat),
+                2.5,
+            ),
+        ] {
+            let exported = Command::new("ffmpeg")
+                .args(args)
+                .status()
+                .expect("run clip export");
+            assert!(exported.success(), "export {}", path.display());
+            let probe = Command::new("ffprobe")
+                .args([
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "stream=codec_type,start_time,duration",
+                    "-of",
+                    "json",
+                ])
+                .arg(path)
+                .output()
+                .expect("probe exported clip");
+            assert!(probe.status.success(), "probe {}", path.display());
+            let report: serde_json::Value =
+                serde_json::from_slice(&probe.stdout).expect("read FFprobe output");
+            let tracks = report["streams"].as_array().expect("read clip tracks");
+            assert_eq!(tracks.len(), 2, "expected video and audio: {tracks:?}");
+            for kind in ["video", "audio"] {
+                let track = tracks
+                    .iter()
+                    .find(|track| track["codec_type"] == kind)
+                    .expect("find clip track");
+                let start: f64 = track["start_time"].as_str().unwrap().parse().unwrap();
+                let duration: f64 = track["duration"].as_str().unwrap().parse().unwrap();
+                assert!(
+                    start.abs() < 0.06 && (duration - expected).abs() < 0.06,
+                    "{kind} in {} starts at {start}, runs for {duration}, expected {expected}s from zero",
+                    path.display()
+                );
+            }
+        }
     }
 
     #[test]
