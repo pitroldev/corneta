@@ -487,7 +487,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
             };
             let spawned = app
                 .shell()
-                .sidecar("ffmpeg")
+                .sidecar(crate::media_tools::FFMPEG)
                 .and_then(|command| command.args(copy_args(&config, &target, &key)).spawn());
             match spawned {
                 Ok((events, child)) => {

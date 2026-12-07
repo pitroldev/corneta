@@ -200,7 +200,7 @@ pub(crate) fn start(
                 let args = accelerated.unwrap_or_else(|| plan.args.clone());
                 let spawned = app
                     .shell()
-                    .sidecar("ffmpeg")
+                    .sidecar(crate::media_tools::FFMPEG)
                     .and_then(|command| command.args(args).spawn());
                 let Ok((mut events, child)) = spawned else {
                     rendition.failed.store(true, Ordering::Relaxed);
