@@ -16,11 +16,15 @@ import { WindowsInstallShare } from "../_components/windows-install-share";
 import { clock, lpMedia } from "@/lib/lp-media";
 import { cn, downloadButton, Shell, Sticker } from "../_components/ui";
 
+const outlinedDownload =
+  "border-2 border-current bg-transparent text-inherit shadow-none hover:bg-brass hover:text-brass-ink focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-current";
+
 export function DownloadButton({
   t,
   locale,
   ctaId,
   compact = false,
+  secondaryOnWindows = false,
   label,
   className,
 }: {
@@ -28,6 +32,7 @@ export function DownloadButton({
   locale: Locale;
   ctaId: SiteCtaId;
   compact?: boolean;
+  secondaryOnWindows?: boolean;
   label?: string;
   className?: string;
 }) {
@@ -47,7 +52,7 @@ export function DownloadButton({
       }
     >
       <a
-        className={buttonClass}
+        className={cn(buttonClass, secondaryOnWindows && outlinedDownload)}
         href={DOWNLOAD_PATH}
         data-telemetry-cta={ctaId}
       >
@@ -62,21 +67,17 @@ export function DownloadButton({
   );
 }
 
-export function SecondaryDownloadButton({
+export function StoreDownloadButton({
   t,
   storeCtaId,
 }: {
   t: T;
   storeCtaId: SiteCtaId;
 }) {
-  const buttonClass = cn(
-    downloadButton,
-    "border-2 border-current bg-transparent text-inherit shadow-none hover:bg-brass hover:text-brass-ink focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-current",
-  );
   return (
     <MacDownloadVariant mac={null}>
       <a
-        className={buttonClass}
+        className={downloadButton}
         href={MICROSOFT_STORE_URL}
         target="_blank"
         rel="noopener noreferrer"
@@ -208,8 +209,13 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
           id="desktop-downloads"
           className="flex w-[min(840px,100%)] scroll-mt-24 flex-wrap justify-center gap-4 [&>a]:min-h-[70px] [&>a]:flex-1 [&>a]:text-[1.24rem] max-[760px]:max-w-[440px] max-[760px]:flex-col max-[760px]:[&>a]:min-h-[62px] max-[760px]:[&>a]:text-[1.06rem]"
         >
-          <DownloadButton t={t} locale={locale} ctaId="hero_download" />
-          <SecondaryDownloadButton t={t} storeCtaId="hero_store" />
+          <StoreDownloadButton t={t} storeCtaId="hero_store" />
+          <DownloadButton
+            t={t}
+            locale={locale}
+            ctaId="hero_download"
+            secondaryOnWindows
+          />
         </div>
         <MacDownloadVariant mac={null}>
           <a

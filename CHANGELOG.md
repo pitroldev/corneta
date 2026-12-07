@@ -8,6 +8,10 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Changed
+
+- The homepage leads with the Microsoft Store for Windows installs.
+
 ## [0.18.1] - 2026-12-06
 
 ### Added

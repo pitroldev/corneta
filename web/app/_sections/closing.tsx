@@ -14,7 +14,7 @@ import { MacDownloadVariant } from "../_components/mac-download-variant";
 import { ArrowIcon, PlayIcon } from "../_components/icons";
 import { lpMedia } from "@/lib/lp-media";
 import { cn, Section, SectionHeading, Shell, TwoCol } from "../_components/ui";
-import { DownloadButton, SecondaryDownloadButton } from "./hero";
+import { DownloadButton, StoreDownloadButton } from "./hero";
 
 const FAQ_LIST =
   "border-t-[3px] border-ink max-[980px]:max-w-[720px] " +
@@ -142,8 +142,13 @@ export function FinalCta({ t, locale }: { t: T; locale: Locale }) {
               {t("closing.cta.title")}
             </h2>
             <div className="mt-8 flex w-[min(420px,100%)] flex-col gap-3.5 [&>a]:w-full [&>p]:text-[0.8rem] [&>p]:font-[650] [&>p]:text-faint">
-              <DownloadButton t={t} locale={locale} ctaId="final_download" />
-              <SecondaryDownloadButton t={t} storeCtaId="final_store" />
+              <StoreDownloadButton t={t} storeCtaId="final_store" />
+              <DownloadButton
+                t={t}
+                locale={locale}
+                ctaId="final_download"
+                secondaryOnWindows
+              />
               <p>
                 <MacDownloadVariant mac={null}>
                   Windows 10/11 ·{" "}
