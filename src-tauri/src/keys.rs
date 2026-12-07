@@ -184,8 +184,13 @@ mod tests {
 
         if let Ok(slot) = std::env::var(FIXTURE) {
             let slot = format!("ci-linux-{}", uuid::Uuid::parse_str(&slot).unwrap());
-            assert_eq!(read_key(&slot).unwrap().as_deref(), Some("synthetic value"));
-            set_key(&slot, "replacement fixture").unwrap();
+            tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    assert_eq!(read_key(&slot).unwrap().as_deref(), Some("synthetic value"));
+                    set_key(&slot, "replacement fixture").unwrap();
+                });
             return;
         }
 
