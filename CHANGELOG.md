@@ -15,6 +15,8 @@ in English and Portuguese, with the installers.
 - Native Linux .deb and AppImage installers for x86-64 and ARM64, with signed in-app updates for each format.
 - OBS discovery on Linux for native and Flatpak installations, with stream keys stored through Secret Service.
 - Global shortcuts on X11 and support for the desktop shortcut portal on Wayland.
+- Open at login on Linux, including when running Corneta from an AppImage.
+- Use Deck and Mesa on a Linux local network without internet access.
 - NVIDIA encoding and decoding through NVENC and NVDEC. Compatible Intel and AMD drivers can use VA-API for H.264 after a device check.
 
 ### Changed
