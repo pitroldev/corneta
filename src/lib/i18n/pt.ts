@@ -3138,6 +3138,8 @@ export const pt = {
     "Essa combinação não é válida — escolha outra tecla com Ctrl, Alt ou Shift.",
   "settings.hotkey.toast.registerFailed":
     "Não consegui ativar esse atalho — tente outra combinação.",
+  "settings.hotkey.toast.unavailable":
+    "Os atalhos globais estão indisponíveis nesta sessão da área de trabalho.",
   "settings.hotkey.toast.unregisterFailed":
     "Não consegui remover o atalho anterior — tente novamente antes de trocar.",
   "settings.hotkey.toast.cleanupFailed":

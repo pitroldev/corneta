@@ -1,11 +1,17 @@
 import type { MessageKey } from "./i18n";
 
 export type ShortcutFailureCode =
-  "invalid" | "inUse" | "registerFailed" | "unregisterFailed" | "cleanupFailed";
+  | "invalid"
+  | "inUse"
+  | "unavailable"
+  | "registerFailed"
+  | "unregisterFailed"
+  | "cleanupFailed";
 
 const failureKeys: Record<ShortcutFailureCode, MessageKey> = {
   invalid: "settings.hotkey.toast.invalid",
   inUse: "settings.hotkey.toast.inUse",
+  unavailable: "settings.hotkey.toast.unavailable",
   registerFailed: "settings.hotkey.toast.registerFailed",
   unregisterFailed: "settings.hotkey.toast.unregisterFailed",
   cleanupFailed: "settings.hotkey.toast.cleanupFailed",

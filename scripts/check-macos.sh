@@ -14,7 +14,7 @@ app="$CARGO_TARGET_DIR/release/bundle/macos/Corneta Contributor.app"
 bash scripts/check-macos-app.sh "$app"
 "$app/Contents/MacOS/ffmpeg" -hide_banner -version
 "$app/Contents/MacOS/mediamtx" --version
-python3 scripts/check-macos-sidecar.py "$app/Contents/MacOS/ffmpeg"
+python3 scripts/check-media-sidecar.py "$app/Contents/MacOS/ffmpeg"
 bash scripts/test-contributor-dmg-attach.sh
 bash scripts/check-macos-install.sh "$app"
 cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings

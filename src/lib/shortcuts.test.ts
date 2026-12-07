@@ -106,6 +106,7 @@ describe("global shortcut capture", () => {
     for (const code of [
       "invalid",
       "inUse",
+      "unavailable",
       "registerFailed",
       "unregisterFailed",
       "cleanupFailed",

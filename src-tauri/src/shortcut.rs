@@ -8,6 +8,8 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 pub enum ErrorCode {
     Invalid,
     InUse,
+    #[cfg(target_os = "linux")]
+    Unavailable,
     RegisterFailed,
     UnregisterFailed,
     CleanupFailed,
@@ -53,6 +55,18 @@ pub fn action_for(pressed: &Shortcut) -> Option<Action> {
 }
 
 pub fn register(app: &tauri::AppHandle, action: Action, value: &str) -> Result<(), ShortcutError> {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("DISPLAY").is_none()
+        || std::env::var_os("WAYLAND_DISPLAY").is_some()
+        || std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland")
+    {
+        // The X11 backend can report success after its connection thread exits.
+        return if value.trim().is_empty() {
+            Ok(())
+        } else {
+            Err(ErrorCode::Unavailable.into())
+        };
+    }
     let manager = app.global_shortcut();
     let mut active = ACTIVE.lock().map_err(|_| ErrorCode::CleanupFailed)?;
     replace(

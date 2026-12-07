@@ -1,0 +1,54 @@
+name: Native Linux toolchain
+description: Prepare the pinned Rust and Node toolchains and verified Linux media tools
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      with:
+        version: 11.18.0
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      with:
+        node-version: 24.18.1
+        cache: pnpm
+    - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+      with:
+        toolchain: 1.97.1
+        components: rustfmt, clippy
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      with:
+        workspaces: src-tauri -> ${{ env.CORNETA_CONTRIBUTOR == '1' && '../.artifacts/contributor/target' || 'target' }}
+        cache-on-failure: ${{ env.CORNETA_CONTRIBUTOR == '1' }}
+    - shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          clang cmake curl fakeroot file meson nasm ninja-build patchelf pkg-config \
+          libayatana-appindicator3-dev libbz2-dev libdbus-1-dev librsvg2-dev \
+          libfuse2t64 librsvg2-bin libssl-dev libwebkit2gtk-4.1-dev libxdo-dev zlib1g-dev
+        if [[ "${CORNETA_CONTRIBUTOR:-}" == 1 ]]; then
+          sudo apt-get install -y --no-install-recommends \
+            dbus-x11 gnome-keyring gstreamer1.0-libav gstreamer1.0-plugins-good \
+            obs-studio weston xauth xdotool xvfb
+        fi
+    - id: media
+      if: env.CORNETA_CONTRIBUTOR == '1'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: |
+          .artifacts/media-tools
+          src-tauri/binaries/*-unknown-linux-gnu
+          src-tauri/binaries/third-party
+        key: contributor-media-ubuntu24-${{ runner.arch }}-${{ hashFiles('scripts/build-linux-media.sh', 'scripts/unix-media-sources.sh', 'src-tauri/linux/sidecar.c', 'THIRD_PARTY_NOTICES.md') }}
+    - if: steps.media.outputs.cache-hit != 'true'
+      shell: bash
+      run: bash scripts/build-linux-media.sh
+    - if: env.CORNETA_CONTRIBUTOR == '1' && steps.media.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: |
+          .artifacts/media-tools
+          src-tauri/binaries/*-unknown-linux-gnu
+          src-tauri/binaries/third-party
+        key: ${{ steps.media.outputs.cache-primary-key }}
+    - shell: bash
+      run: pnpm install --frozen-lockfile

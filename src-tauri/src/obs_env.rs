@@ -2,6 +2,15 @@
 //! running, and how its WebSocket server is set up. Read-only: nothing here changes OBS's files.
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux::config_dir;
+#[cfg(all(test, target_os = "linux", corneta_contributor))]
+pub(crate) use linux::spawn as spawn_fixture_obs;
+#[cfg(target_os = "linux")]
+pub use linux::{environment, open};
+
 /// OBS's own default; Corneta falls back to it when the settings cannot be read.
 pub const DEFAULT_PORT: u16 = 4455;
 
@@ -240,7 +249,7 @@ fn config_dir() -> Option<PathBuf> {
     std::env::home_dir().map(|home| home.join("Library/Application Support/obs-studio"))
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn config_dir() -> Option<PathBuf> {
     std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("obs-studio"))
 }
@@ -287,12 +296,12 @@ fn registry_install_dir() -> Option<PathBuf> {
         })
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn registry_install_dir() -> Option<PathBuf> {
     None
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn executable_in(install_dir: &Path) -> PathBuf {
     install_dir.join("bin").join("64bit").join("obs64.exe")
 }
@@ -327,7 +336,7 @@ fn executable() -> Option<PathBuf> {
     installed_bundle(OBS_BUNDLE)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn executable() -> Option<PathBuf> {
     let default_dirs = ["ProgramFiles", "ProgramW6432"]
         .into_iter()
@@ -340,11 +349,12 @@ fn executable() -> Option<PathBuf> {
         .find(|exe| exe.is_file())
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 mod process;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 use process::{running, streamlabs_installed};
 
+#[cfg(not(target_os = "linux"))]
 #[derive(Default)]
 struct Running {
     obs: bool,
@@ -370,6 +380,7 @@ fn streamlabs_installed() -> bool {
     installed_bundle(STREAMLABS_BUNDLE).is_some()
 }
 
+#[cfg(not(target_os = "linux"))]
 pub fn environment() -> ObsEnvironment {
     let settings = websocket_settings();
     let running = running();
@@ -398,7 +409,7 @@ pub fn open() -> Result<(), String> {
 }
 
 /// Starts OBS from its own folder, which it requires to find its data files.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn open() -> Result<(), String> {
     let exe = executable().ok_or_else(|| "obs_not_installed".to_string())?;
     let dir = exe

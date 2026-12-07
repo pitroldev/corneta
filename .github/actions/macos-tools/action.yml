@@ -31,7 +31,7 @@ runs:
           .artifacts/media-tools
           src-tauri/binaries/*-apple-darwin
           src-tauri/binaries/third-party
-        key: contributor-media-${{ runner.arch }}-${{ steps.toolchain.outputs.image }}-${{ hashFiles('scripts/build-macos-media.sh', 'src-tauri/macos/sidecar.c', 'THIRD_PARTY_NOTICES.md') }}
+        key: contributor-media-${{ runner.arch }}-${{ steps.toolchain.outputs.image }}-${{ hashFiles('scripts/build-macos-media.sh', 'scripts/unix-media-sources.sh', 'src-tauri/macos/sidecar.c', 'THIRD_PARTY_NOTICES.md') }}
     - if: steps.media.outputs.cache-hit != 'true'
       shell: bash
       run: |

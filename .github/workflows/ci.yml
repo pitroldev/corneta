@@ -276,3 +276,24 @@ jobs:
       - name: Detect Streamlabs Desktop and connect OBS Studio to the packaged local ingest
         if: ${{ !cancelled() && hashFiles('.artifacts/contributor/target/release/bundle/macos/Corneta Contributor.app/Contents/Info.plist') != '' }}
         run: python3 scripts/check-macos-obs.py
+
+  linux:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      CORNETA_CONTRIBUTOR: "1"
+      TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.release_sha || github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/linux-tools
+      - name: Verify the Linux package, desktop sessions, vault and OBS ingest
+        run: bash scripts/check-linux.sh
+      - run: git diff --exit-code -- pnpm-lock.yaml src-tauri/Cargo.lock

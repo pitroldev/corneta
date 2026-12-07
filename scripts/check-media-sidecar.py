@@ -1,4 +1,4 @@
-"""Exercise the media launcher's cancellation and parent-exit contracts with synthetic processes."""
+"""Exercise media launcher cancellation and parent exit with synthetic processes."""
 
 import os
 from pathlib import Path

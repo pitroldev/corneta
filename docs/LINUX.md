@@ -1,0 +1,33 @@
+# Corneta on Linux
+
+The Contributor build targets Ubuntu 24.04 on x86-64 and ARM64. GitHub Releases lists the public installers available for each version. The Contributor build uses a separate profile, with telemetry and automatic updates disabled.
+
+## Contributor build
+
+Use a disposable checkout without dotenv files, accounts, recordings or application configuration. Install Rust 1.97.1, Node.js 24.18.1 and pnpm 11.18.0.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y build-essential clang cmake curl file meson nasm ninja-build pkg-config \
+  libayatana-appindicator3-dev libbz2-dev libdbus-1-dev librsvg2-dev \
+  libssl-dev libwebkit2gtk-4.1-dev libxdo-dev zlib1g-dev
+pnpm install --frozen-lockfile
+bash scripts/build-linux-media.sh
+pnpm contrib:app:build
+```
+
+Run `pnpm contrib:app:dev` in your desktop session to develop against the native WebKitGTK window. The app reads OBS Studio's WebSocket settings from the active native or Flatpak profile. It leaves the profile files untouched. Activate a Secret Service provider such as GNOME Keyring or KWallet's Secret Service integration to store stream keys. Credentials stay in the system vault.
+
+## Native validation
+
+Install the additional desktop and media test dependencies:
+
+```sh
+sudo apt-get install -y dbus-x11 fakeroot gnome-keyring gstreamer1.0-libav \
+  gstreamer1.0-plugins-good libfuse2t64 librsvg2-bin obs-studio patchelf weston xauth xdotool xvfb
+CORNETA_CONTRIBUTOR=1 bash scripts/check-linux.sh
+```
+
+The check opens the Contributor Debian package and AppImage on X11 and native Wayland without installing them over a real app. It tests MediaMTX and FFmpeg shutdown after a forced exit, exercises vault persistence in a private session and sends synthetic video and audio from OBS exclusively to loopback. The media tests also cover recording and replay. Native validation runs on both architectures in CI.
+
+The build has software encoding with x264, x265 and SVT-AV1. Global shortcuts depend on the desktop session, and hardware encoding requires a suitable GPU and driver. Keep those checks separate from the headless package test when verifying a release. See the [compatibility contract](COMPATIBILITY.md) and [release gates](RELEASE-GATES.md).

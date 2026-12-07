@@ -3143,6 +3143,8 @@ export const en: Dict = {
     "That combination is not valid — choose another key with Ctrl, Alt or Shift.",
   "settings.hotkey.toast.registerFailed":
     "Couldn't activate that hotkey — try another combination.",
+  "settings.hotkey.toast.unavailable":
+    "Global hotkeys are unavailable in this desktop session.",
   "settings.hotkey.toast.unregisterFailed":
     "Couldn't remove the previous hotkey — try again before changing it.",
   "settings.hotkey.toast.cleanupFailed":

@@ -24,8 +24,9 @@ fn wait_for(name: &str, mut ready: impl FnMut() -> bool) {
 }
 
 #[test]
-#[ignore = "requires the hosted OBS Studio fixture"]
+#[ignore = "requires a disposable native OBS Studio fixture"]
 fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "macos")]
     assert_eq!(std::env::var("RUNNER_ENVIRONMENT")?, "github-hosted");
     let work = PathBuf::from(std::env::var_os("CORNETA_OBS_FIXTURE").expect("missing OBS fixture"))
         .canonicalize()?;
@@ -37,8 +38,19 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
                 .as_path()
         )
     );
+    #[cfg(target_os = "macos")]
     let bundled_tools = PathBuf::from(std::env::var("CARGO_TARGET_DIR")?)
         .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS");
+    #[cfg(target_os = "linux")]
+    let bundled_tools = {
+        let home = PathBuf::from(std::env::var_os("HOME").unwrap()).canonicalize()?;
+        assert_eq!(home, work.join("home"));
+        assert_eq!(
+            PathBuf::from(std::env::var_os("XDG_CONFIG_HOME").unwrap()),
+            home.join(".config")
+        );
+        PathBuf::from(std::env::var_os("CORNETA_OBS_TOOLS").unwrap()).canonicalize()?
+    };
     let env = obs_env::environment();
     assert!(env.installed && !env.running);
     assert_eq!(env.websocket_enabled, Some(true));
@@ -48,7 +60,10 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(port, 17455);
     let password = obs_env::password("");
     assert!(!password.is_empty());
+    #[cfg(target_os = "macos")]
     obs_env::open()?;
+    #[cfg(target_os = "linux")]
+    let _obs = IngestServer(obs_env::spawn_fixture_obs()?);
     const HOST: &str = "127.0.0.1";
     wait_for("OBS WebSocket", || {
         connect_identify(HOST, port, &password).is_ok()

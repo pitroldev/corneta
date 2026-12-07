@@ -206,21 +206,24 @@ pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<S
 // Keep OS settings destinations allowlisted outside the webview.
 #[tauri::command]
 pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
-    let uri = match which.as_str() {
+    let uri: Option<&str> = match which.as_str() {
         #[cfg(target_os = "macos")]
-        "camera" => "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+        "camera" => Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"),
         #[cfg(target_os = "macos")]
         "microphone" => {
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
+            Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
         }
         #[cfg(windows)]
-        "camera" => "ms-settings:privacy-webcam",
+        "camera" => Some("ms-settings:privacy-webcam"),
         #[cfg(windows)]
-        "microphone" => "ms-settings:privacy-microphone",
-        _ => return Err(Msg::PrivacySettingsUnknown.now()),
+        "microphone" => Some("ms-settings:privacy-microphone"),
+        _ => None,
     };
     app.opener()
-        .open_url(uri, None::<&str>)
+        .open_url(
+            uri.ok_or_else(|| Msg::PrivacySettingsUnknown.now())?,
+            None::<&str>,
+        )
         .map_err(|e| e.to_string())
 }
 

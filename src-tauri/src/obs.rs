@@ -12,8 +12,12 @@ use crate::i18n::Msg;
 
 type Socket = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>;
 
-#[cfg(all(test, target_os = "macos", corneta_contributor))]
-mod macos_integration;
+#[cfg(all(
+    test,
+    any(target_os = "macos", target_os = "linux"),
+    corneta_contributor
+))]
+mod native_integration;
 
 fn sha256_b64(input: &str) -> String {
     let mut h = Sha256::new();
