@@ -25,15 +25,19 @@ images=("$CARGO_TARGET_DIR"/release/bundle/appimage/*.AppImage)
 dpkg-deb -x "${packages[0]}" "$work/installed"
 binaries="$work/installed/usr/bin"
 notices="$work/installed/usr/lib/Corneta Contributor/third-party"
+[[ ! -e "$binaries/ffmpeg" && ! -e "$binaries/mediamtx" ]] || {
+  echo 'The Corneta package includes an unnamespaced media tool.' >&2
+  exit 1
+}
 for file in FFmpeg-LICENSE.txt FFmpeg-buildconf.txt MediaMTX-LICENSE.txt sources/inventory.txt; do
   [[ -s "$notices/$file" ]] || { echo "Missing packaged media notice: $file" >&2; exit 1; }
 done
-for file in corneta ffmpeg ffmpeg-core mediamtx mediamtx-core; do
+for file in corneta corneta-ffmpeg corneta-ffmpeg-core corneta-mediamtx corneta-mediamtx-core; do
   [[ -x "$binaries/$file" ]] || { echo "Missing packaged executable: $file" >&2; exit 1; }
 done
-"$binaries/ffmpeg" -version
-"$binaries/mediamtx" --version
-python3 scripts/check-media-sidecar.py "$binaries/ffmpeg"
+"$binaries/corneta-ffmpeg" -version
+"$binaries/corneta-mediamtx" --version
+python3 scripts/check-media-sidecar.py "$binaries/corneta-ffmpeg"
 dbus-run-session -- xvfb-run -a bash scripts/check-linux-window.sh "$binaries/corneta" x11
 dbus-run-session -- bash scripts/check-linux-window.sh "$binaries/corneta" wayland
 dbus-run-session -- xvfb-run -a bash scripts/check-linux-window.sh "${images[0]}" x11

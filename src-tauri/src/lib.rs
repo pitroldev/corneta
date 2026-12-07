@@ -15,6 +15,7 @@ mod http_client;
 mod i18n;
 mod job;
 mod keys;
+mod media_tools;
 mod obs;
 mod obs_env;
 mod overlay;
