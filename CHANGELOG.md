@@ -10,6 +10,7 @@ in English and Portuguese, with the installers.
 
 ### Changed
 
+- The homepage leads with the Microsoft Store for Windows installs.
 - First-stream, multistream and comparison guides link to the Microsoft Store on Windows and the Mac downloads on macOS.
 
 ## [0.18.1] - 2026-12-06
