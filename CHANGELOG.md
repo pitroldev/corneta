@@ -15,12 +15,16 @@ in English and Portuguese, with the installers.
 - Native Linux .deb and AppImage installers for x86-64 and ARM64, with signed in-app updates for each format.
 - OBS discovery on Linux for native and Flatpak installations, with stream keys stored through Secret Service.
 - Global shortcuts on X11 and support for the desktop shortcut portal on Wayland.
-- NVIDIA encoding and decoding through NVENC and NVDEC. Compatible Intel and AMD drivers can use VA-API encoding after a device check.
+- NVIDIA encoding and decoding through NVENC and NVDEC. Compatible Intel and AMD drivers can use VA-API for H.264 after a device check.
 
 ### Changed
 
 - The homepage leads with the Microsoft Store for Windows installs.
 - First-stream, multistream and comparison guides link to the Microsoft Store on Windows and the Mac downloads on macOS.
+
+### Fixed
+
+- Vertical clips keep audio and video in sync and respect the selected duration when the recording contains a gap between video frames.
 
 ## [0.18.1] - 2026-12-06
 
