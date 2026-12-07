@@ -17,6 +17,7 @@ import {
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";
+import { MacDownloadVariant } from "@/app/_components/mac-download-variant";
 import { cn, downloadButton } from "@/app/_components/ui";
 import { WindowsInstallShare } from "@/app/_components/windows-install-share";
 import { MICROSOFT_STORE_URL } from "@/lib/download";
@@ -212,6 +213,7 @@ export default async function EditorialArticlePage({
   const { frontmatter, readingTime, toc } = document;
   const { locale, collection, category } = frontmatter;
   const copy = editorialCopy(locale);
+  const t = translator(locale);
   const collectionCopy = copy.collections[collection];
   const categoryCopy = editorialCategoryCopy(locale, category);
   const collectionPath = editorialCollectionHref(locale, collection);
@@ -356,15 +358,27 @@ export default async function EditorialArticlePage({
                       related.length > 0 && "mb-6",
                     )}
                   >
-                    <a
-                      className={downloadButton}
-                      href={MICROSOFT_STORE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-telemetry-cta="content_download"
+                    <MacDownloadVariant
+                      mac={
+                        <Link
+                          className={downloadButton}
+                          href={localePath(locale, "/download/mac")}
+                          data-telemetry-cta="content_download"
+                        >
+                          {t("hero.download.mac")}
+                        </Link>
+                      }
                     >
-                      {translator(locale)("hero.download.store")}
-                    </a>
+                      <a
+                        className={downloadButton}
+                        href={MICROSOFT_STORE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-telemetry-cta="content_download"
+                      >
+                        {t("hero.download.store")}
+                      </a>
+                    </MacDownloadVariant>
                     <Link
                       className="mt-3 font-semibold underline underline-offset-4"
                       href={`${localePath(locale)}#desktop-downloads`}
