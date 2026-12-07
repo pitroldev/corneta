@@ -295,7 +295,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/linux-tools
       - name: Verify the Linux package, desktop sessions, vault and OBS ingest
-        run: bash scripts/check-linux.sh
+        id: linux-contributor
+        run: |
+          bash scripts/check-linux.sh
+          shopt -s nullglob
+          packages=(.artifacts/contributor/target/release/bundle/deb/*.deb)
+          [[ ${#packages[@]} == 1 ]]
+          printf 'package=%s\n' "$PWD/${packages[0]}" >> "$GITHUB_OUTPUT"
       - name: Detect changes to the Linux release and updater
         id: linux-update-inputs
         if: github.event_name == 'pull_request'
@@ -317,11 +323,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends webkit2gtk-driver
           bash scripts/check-linux-update.sh
       - name: Install Corneta alongside the distribution FFmpeg
+        env:
+          CONTRIBUTOR_PACKAGE: ${{ steps.linux-contributor.outputs.package }}
         run: |
-          shopt -s nullglob
-          packages=(.artifacts/contributor/target/release/bundle/deb/*.deb)
-          [[ ${#packages[@]} == 1 ]]
-          sudo apt-get install -y --no-install-recommends "./${packages[0]}"
+          [[ $(dpkg-deb -f "$CONTRIBUTOR_PACKAGE" Package) == corneta-contributor ]]
+          sudo apt-get install -y --no-install-recommends "$CONTRIBUTOR_PACKAGE"
           dpkg-query -W ffmpeg corneta-contributor
           /usr/bin/corneta-ffmpeg -version
           /usr/bin/corneta-mediamtx --version
