@@ -36,6 +36,8 @@ The build has software encoding with x264, x265 and SVT-AV1. NVIDIA encoding and
 
 On X11, set key combinations in Corneta's settings. On Wayland, choose **Enable desktop shortcuts** in Corneta so the desktop can assign shortcuts through the Global Shortcuts portal. Use the desktop's keyboard settings to change the assigned keys. Corneta offers **Change desktop shortcuts** when the portal exposes its configuration dialog.
 
+If the portal requires a registered app ID and cannot find Corneta's desktop entry, Corneta adds a hidden entry to your user applications directory. This also gives a standalone AppImage an identity in the portal.
+
 You can also assign these commands in your desktop's custom keyboard shortcuts. Keep Corneta running, including in the tray, for the commands to reach it.
 
 ```sh
