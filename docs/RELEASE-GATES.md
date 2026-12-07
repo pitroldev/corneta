@@ -94,9 +94,9 @@ Approval criteria for an official distribution, for maintainers. A release may o
 - For a Linux release, check the corresponding sources for the bundled AppImage components and
   rehearse both formats on x86-64 and ARM64 before granting publication. Check clean installation,
   OBS connection and streaming, recording and playback, and a signed upgrade within each format.
-  Pull requests that change Linux packaging or the updater run a separate signed-upgrade
-  rehearsal with test keys and loopback HTTPS on native x86-64 and ARM64 runners.
-  This rehearsal uses a synthetic configuration and never publishes test packages.
+  Pull requests that change Linux packaging or the updater rehearse the signed upgrade and
+  recovery of a compatible configuration snapshot on native x86-64 and ARM64 runners.
+  This rehearsal uses test keys, loopback HTTPS and synthetic profiles.
 - Approved real-world matrix: Windows 10 and 11; NVIDIA, Intel, AMD and software; OBS with
   authentication and without a password; Twitch/YouTube/Kick and one custom RTMP; network drop,
   OBS crash, suspend and resume; clean install and an upgrade that preserves the configuration.

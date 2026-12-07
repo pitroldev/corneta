@@ -311,7 +311,7 @@ jobs:
           if [[ -n "$changes" ]]; then
             echo 'changed=true' >> "$GITHUB_OUTPUT"
           fi
-      - name: Rehearse signed Linux updates with a disposable key
+      - name: Rehearse signed Linux updates and snapshot recovery
         if: steps.linux-update-inputs.outputs.changed == 'true'
         run: |
           sudo apt-get install -y --no-install-recommends webkit2gtk-driver

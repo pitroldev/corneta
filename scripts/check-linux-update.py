@@ -1,5 +1,6 @@
-"""Rehearse two signed Linux releases using only a loopback HTTPS feed."""
+"""Rehearse signed Linux updates and snapshot recovery with disposable profiles."""
 
+from contextlib import contextmanager
 import functools
 from hashlib import file_digest
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -76,6 +77,64 @@ def driver_request(path, data=None, method=None):
         raise RuntimeError(error.read().decode()) from error
 
 
+@contextmanager
+def running_app(binary):
+    profile = Path(os.environ["XDG_CONFIG_HOME"])
+    driver = subprocess.Popen(["WebKitWebDriver", "--host=127.0.0.1", "--port=19741"])
+    session = None
+    try:
+        wait_for(lambda: driver_request("/status"), "The WebKit driver did not start.")
+        browser = driver_request("/session", {"capabilities": {"alwaysMatch": {
+            "webkitgtk:browserOptions": {"binary": str(binary), "args": []},
+        }}})
+        session = f"/session/{browser['sessionId']}"
+
+        wait_for(
+            lambda: driver_request(session + "/execute/sync", {
+                "args": [], "script": "return typeof window.__TAURI_INTERNALS__?.invoke === 'function'",
+            }),
+            "Corneta did not open.",
+        )
+        yield session
+    finally:
+        if session:
+            try:
+                driver_request(session, method="DELETE")
+            except (URLError, RuntimeError, TimeoutError):
+                pass
+        driver.terminate()
+        driver.wait(timeout=10)
+        for process in fixture_processes(profile):
+            try:
+                os.kill(process, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+        wait_for(lambda: not set(fixture_processes(profile)), "Corneta did not exit.")
+
+
+def check_theme(session, version, theme, *, save=False):
+    result = driver_request(session + "/execute/async", {
+        "args": [theme, save],
+        "script": """
+            const [theme, save] = arguments;
+            const done = arguments[arguments.length - 1];
+            const invoke = window.__TAURI_INTERNALS__.invoke;
+            async function checkTheme() {
+                const version = await invoke("plugin:app|version");
+                let config = await invoke("get_config");
+                if (save) {
+                    config.settings.theme = theme;
+                    config = await invoke("save_config", {config});
+                }
+                done({version, theme: config.settings.theme});
+            }
+            checkTheme().catch(error => done({error: String(error)}));
+        """,
+    })
+    assert result == {"version": version, "theme": theme}, result
+
+
 def check_session(work, arch, kind, expected_version, binary):
     profile = Path(os.environ["XDG_CONFIG_HOME"])
     config = profile / "br.com.pitroldev.corneta/config.json"
@@ -96,15 +155,7 @@ def check_session(work, arch, kind, expected_version, binary):
 
     before = installed()
     assert before == expected(OLD), "The existing fixture installation had the wrong version."
-    driver = subprocess.Popen(["WebKitWebDriver", "--host=127.0.0.1", "--port=19741"])
-    session = None
-    try:
-        wait_for(lambda: driver_request("/status"), "The WebKit driver did not start.")
-        browser = driver_request("/session", {"capabilities": {"alwaysMatch": {
-            "webkitgtk:browserOptions": {"binary": str(binary), "args": []},
-        }}})
-        session = f"/session/{browser['sessionId']}"
-
+    with running_app(binary) as session:
         def evaluate(script):
             return driver_request(session + "/execute/sync", {"script": script, "args": []})
 
@@ -121,16 +172,9 @@ def check_session(work, arch, kind, expected_version, binary):
             driver_request(session + f"/element/{element}/click", {})
             wait_for(lambda: not displayed("Skip setup"), "First-run setup did not close.")
 
-        saved = driver_request(session + "/execute/async", {"args": [], "script": """
-            const done = arguments[arguments.length - 1];
-            const invoke = window.__TAURI_INTERNALS__.invoke;
-            invoke("get_config").then(config => {
-                config.settings.theme = "light";
-                return invoke("save_config", {config});
-            }).then(config => done(config.settings.theme), error => done(String(error)));
-        """})
-        assert saved == "light", saved
-        assert json.loads(config.read_text())["settings"]["theme"] == "light"
+        check_theme(session, OLD, "light", save=True)
+        snapshot = config.read_bytes()
+        assert json.loads(snapshot)["settings"]["theme"] == "light"
         wait_for(lambda: displayed(banner), f"The update notice did not show {expected_version}.")
 
         current = set(fixture_processes(profile))
@@ -153,19 +197,29 @@ def check_session(work, arch, kind, expected_version, binary):
             wait_for(lambda: set(fixture_processes(profile)) - current, "Corneta did not restart.")
             assert json.loads(config.read_text())["settings"]["theme"] == "light"
             print(f"{kind}: upgraded from {OLD} to {NEW}, restarted and kept the fixture setting.", flush=True)
-    finally:
-        if session:
-            try:
-                driver_request(session, method="DELETE")
-            except (URLError, RuntimeError, TimeoutError):
-                pass
-        driver.terminate()
-        driver.wait(timeout=10)
-        for process in fixture_processes(profile):
-            try:
-                os.kill(process, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+    if reject:
+        return
+
+    with running_app(binary) as session:
+        check_theme(session, NEW, "light")
+        check_theme(session, NEW, "dark", save=True)
+    assert json.loads(config.read_bytes())["settings"]["theme"] == "dark"
+
+    old_package = package(work, arch, OLD, kind)
+    if kind == "appimage":
+        replacement = binary.with_suffix(".restore")
+        shutil.copy2(old_package, replacement)
+        replacement.replace(binary)
+    else:
+        subprocess.run(["sudo", "-n", "dpkg", "-i", str(old_package)], check=True, timeout=60)
+    assert installed() == expected(OLD), "Recovery did not reinstall the older package."
+
+    restored = config.with_suffix(".restore")
+    restored.write_bytes(snapshot)
+    restored.replace(config)
+    with running_app(binary) as session:
+        check_theme(session, OLD, "light")
+    print(f"{kind}: recovered {OLD} with the compatible configuration snapshot.", flush=True)
 
 
 def rehearse(work, arch):
@@ -199,6 +253,7 @@ def rehearse(work, arch):
                     "XDG_DATA_HOME": str(profile / "data"),
                     "XDG_CONFIG_HOME": str(profile / "config"),
                     "XDG_CACHE_HOME": str(profile / "cache"),
+                    "XDG_STATE_HOME": str(profile / "state"),
                     "XDG_RUNTIME_DIR": str(runtime),
                     "APPIMAGE_EXTRACT_AND_RUN": "1", "TAURI_WEBVIEW_AUTOMATION": "true",
                     "GDK_BACKEND": "x11", "LIBGL_ALWAYS_SOFTWARE": "1",
@@ -208,7 +263,7 @@ def rehearse(work, arch):
                 subprocess.run(
                     ["dbus-run-session", "--", "xvfb-run", "-a", sys.executable, __file__,
                      str(work), arch, kind, version, str(binary)],
-                    env=environment, check=True, timeout=230,
+                    env=environment, check=True, timeout=360,
                 )
         finally:
             server.shutdown()
