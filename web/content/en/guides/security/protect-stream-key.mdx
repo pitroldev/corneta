@@ -48,7 +48,7 @@ sources:
 images:
   - baseName: corneta-platform-key-setup-en
     alt: "Corneta platform card with the URL and key fields filled in with fictional data."
-    caption: "The URL locates the server; the key authorizes the channel. Corneta stores the key in Windows Credential Manager or the macOS Keychain."
+    caption: "The URL locates the server. The key authorizes the channel and stays in your system vault."
 ---
 
 ## The key authorizes the stream
@@ -56,6 +56,8 @@ images:
 A stream key isn't your login password, but it deserves the same care. Twitch defines the key as the authorization that identifies your channel at the ingest. On YouTube, it links the encoder to the stream you chose.
 
 <ContentImage baseName="corneta-platform-key-setup-en" />
+
+Corneta stores stream keys in Credential Manager on Windows, Keychain on macOS and the Secret Service keyring on Linux.
 
 Anyone who gets that key can try to send video to your channel without knowing your password. That's why it never goes into a screenshot, a pasted log, a settings backup or a support ticket.
 

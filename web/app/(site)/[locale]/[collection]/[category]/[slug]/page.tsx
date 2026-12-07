@@ -17,10 +17,14 @@ import {
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";
-import { MacDownloadVariant } from "@/app/_components/mac-download-variant";
+import { DesktopDownloadVariant } from "@/app/_components/desktop-download-variant";
 import { cn, downloadButton } from "@/app/_components/ui";
-import { WindowsInstallShare } from "@/app/_components/windows-install-share";
-import { macDownloadPagePath, MICROSOFT_STORE_URL } from "@/lib/download";
+import { DesktopInstallShare } from "@/app/_components/desktop-install-share";
+import {
+  linuxDownloadPagePath,
+  macDownloadPagePath,
+  MICROSOFT_STORE_URL,
+} from "@/lib/download";
 import {
   getPublishedEditorial,
   getPublishedEditorialAlternates,
@@ -358,7 +362,7 @@ export default async function EditorialArticlePage({
                       related.length > 0 && "mb-6",
                     )}
                   >
-                    <MacDownloadVariant
+                    <DesktopDownloadVariant
                       mac={
                         <Link
                           className={downloadButton}
@@ -366,6 +370,14 @@ export default async function EditorialArticlePage({
                           data-telemetry-cta="content_download"
                         >
                           {t("hero.download.mac")}
+                        </Link>
+                      }
+                      linux={
+                        <Link
+                          className={downloadButton}
+                          href={linuxDownloadPagePath(locale)}
+                        >
+                          {t("hero.download.linux")}
                         </Link>
                       }
                     >
@@ -378,7 +390,7 @@ export default async function EditorialArticlePage({
                       >
                         {t("hero.download.store")}
                       </a>
-                    </MacDownloadVariant>
+                    </DesktopDownloadVariant>
                     <Link
                       className="mt-3 font-semibold underline underline-offset-4"
                       href={`${localePath(locale)}#desktop-downloads`}
@@ -386,10 +398,12 @@ export default async function EditorialArticlePage({
                     >
                       {copy.common.downloadOptions}
                     </Link>
-                    <WindowsInstallShare
-                      locale={locale}
-                      className="items-start"
-                    />
+                    <DesktopDownloadVariant mac={null} linux={null}>
+                      <DesktopInstallShare
+                        locale={locale}
+                        className="items-start"
+                      />
+                    </DesktopDownloadVariant>
                   </div>
                 )}
                 <EditorialRelated

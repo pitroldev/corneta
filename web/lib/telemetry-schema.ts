@@ -24,6 +24,7 @@ export const SITE_CTA_IDS = [
   "final_download",
   "footer_download",
   "mac_download",
+  "linux_download",
   "hero_store",
   "final_store",
   "footer_store",

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { faqsFor } from "@/lib/content";
 import {
   DOWNLOAD_PATH,
+  linuxDownloadPagePath,
   macDownloadPagePath,
   MICROSOFT_STORE_URL,
 } from "@/lib/download";
 import { LEGAL_CNPJ, LEGAL_OPERATOR, legalHref } from "@/lib/legal";
 import { BrandMark } from "../_components/brand-mark";
 import { Mascot, SoundWaves } from "../_components/decor";
-import { MacDownloadVariant } from "../_components/mac-download-variant";
 import { ArrowIcon, PlayIcon } from "../_components/icons";
 import { lpMedia } from "@/lib/lp-media";
 import { cn, Section, SectionHeading, Shell, TwoCol } from "../_components/ui";
@@ -150,10 +150,7 @@ export function FinalCta({ t, locale }: { t: T; locale: Locale }) {
                 secondaryOnWindows
               />
               <p>
-                <MacDownloadVariant mac={null}>
-                  Windows 10/11 ·{" "}
-                </MacDownloadVariant>
-                {t("hero.cta.footnote")}
+                {t("hero.cta.platforms")} · {t("hero.cta.footnote")}
               </p>
             </div>
           </div>
@@ -240,6 +237,14 @@ export function SiteFooter({ t, locale }: { t: T; locale: Locale }) {
                 <li>
                   <a className={FOOTER_LINK} href={macDownloadPagePath(locale)}>
                     {t("hero.download.mac")}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    className={FOOTER_LINK}
+                    href={linuxDownloadPagePath(locale)}
+                  >
+                    {t("hero.download.linux")}
                   </a>
                 </li>
                 <li>

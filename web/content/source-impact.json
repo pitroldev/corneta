@@ -52,14 +52,14 @@
     {
       "article": "en/guides/multistream/twitch-youtube-kick.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
+      "reason": "Desktop coverage and encoder discovery changed in the product reference. This guide still correctly describes per-destination mode selection, encoder session load and the three-platform setup."
     },
     {
       "article": "en/guides/multistream/twitch-youtube-simultaneously.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
+      "reason": "Linux download and encoder availability updates do not change the local OBS signal path, independent destinations or simulcasting setup described here."
     },
     {
       "article": "en/guides/operations/analyze-stream-drop.mdx",
@@ -148,8 +148,8 @@
     {
       "article": "en/guides/quality/why-stream-lags.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
+      "reason": "The desktop and encoder matrix expanded. The guide already recommends choosing an available hardware encoder, and its network, rendering and encoding checks are unchanged."
     },
     {
       "article": "en/guides/security/protect-stream-key.mdx",
@@ -382,14 +382,14 @@
     {
       "article": "pt-BR/guides/multistream/twitch-youtube-kick.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
+      "reason": "Desktop coverage and encoder discovery changed in the product reference. This guide still correctly describes per-destination mode selection, encoder session load and the three-platform setup."
     },
     {
       "article": "pt-BR/guides/multistream/twitch-youtube-simultaneously.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
+      "reason": "Linux download and encoder availability updates do not change the local OBS signal path, independent destinations or simulcasting setup described here."
     },
     {
       "article": "pt-BR/guides/operations/analyze-stream-drop.mdx",
@@ -490,8 +490,8 @@
     {
       "article": "pt-BR/guides/quality/why-stream-lags.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
+      "reason": "The desktop and encoder matrix expanded. The guide already recommends choosing an available hardware encoder, and its network, rendering and encoding checks are unchanged."
     },
     {
       "article": "pt-BR/guides/security/protect-stream-key.mdx",

@@ -266,6 +266,8 @@ Setext example
         `## Start
 
 [External](https://example.com/docs?page=2)
+[Linux](/pt-BR/download/linux)
+[Mac](/en/download/mac)
 [Email](mailto:support@example.com)
 [Phone](tel:+5511999999999)`,
       ),

@@ -248,13 +248,14 @@ export function TermsBodyPt() {
 
       <LegalSection id="requisitos" n={9} title="Requisitos e desempenho">
         <p>
-          Hoje o instalador é para <strong>Windows</strong> e o aplicativo
-          recebe o sinal do OBS ou de outro programa compatível com RTMP. A
-          configuração automática e as estatísticas integradas são específicas
-          do OBS. Cada destino consome parte do seu upload, e recodificar vídeo
-          consome CPU ou GPU. O aplicativo estima essas contas antes de você
-          entrar ao vivo, mas estimativas são estimativas: o resultado depende
-          da sua máquina, da sua rede e das próprias plataformas.
+          A Corneta roda em <strong>Windows, macOS e Linux</strong>. O
+          aplicativo recebe o sinal do OBS ou de outro programa compatível com
+          RTMP. A configuração automática e as estatísticas integradas são
+          específicas do OBS. Cada destino consome parte do seu upload, e
+          recodificar vídeo consome CPU ou GPU. O aplicativo estima essas contas
+          antes de você entrar ao vivo, mas estimativas são estimativas: o
+          resultado depende da sua máquina, da sua rede e das próprias
+          plataformas.
         </p>
       </LegalSection>
 
