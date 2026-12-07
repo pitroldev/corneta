@@ -47,7 +47,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 struct NativeMenu {
     show: MenuItem<tauri::Wry>,
@@ -255,6 +255,11 @@ pub fn run() {
     let builder = tauri::Builder::default()
         // Register first to prevent competing ingest listeners or duplicate engines.
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            #[cfg(target_os = "linux")]
+            if let Some(action) = shortcut::from_secondary_launch(&argv) {
+                shortcut::dispatch(app, action);
+                return;
+            }
             if !is_login_launch(argv) {
                 request_main_window(app);
             }
@@ -290,18 +295,22 @@ pub fn run() {
                 )
                 .build(),
         )
-        .plugin(
+        .plugin(tauri_plugin_dialog::init());
+    let builder = if shortcut::uses_desktop_shortcuts() {
+        builder
+    } else {
+        builder.plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     if event.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
                         if let Some(action) = shortcut::action_for(shortcut) {
-                            let _ = app.emit("shortcut://action", action);
+                            shortcut::dispatch(app, action);
                         }
                     }
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_dialog::init());
+    };
     // Store and contributor builds must not replace themselves with an NSIS release.
     #[cfg(not(any(corneta_contributor, corneta_store)))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -403,6 +412,8 @@ pub fn run() {
             commands::open_logs_dir,
             commands::export_diagnostics,
             commands::register_shortcut,
+            commands::uses_desktop_shortcuts,
+            commands::manage_desktop_shortcuts,
             commands::obs_check,
             commands::mark_moment,
             commands::deck_status,

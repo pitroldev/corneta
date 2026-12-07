@@ -30,4 +30,18 @@ CORNETA_CONTRIBUTOR=1 bash scripts/check-linux.sh
 
 The check opens the Contributor Debian package and AppImage on X11 and native Wayland without installing them over a real app. It tests MediaMTX and FFmpeg shutdown after a forced exit, exercises vault persistence in a private session and sends synthetic video and audio from OBS exclusively to loopback. The media tests also cover recording and replay. Native validation runs on both architectures in CI.
 
-The build has software encoding with x264, x265 and SVT-AV1. Global shortcuts depend on the desktop session, and hardware encoding requires a suitable GPU and driver. Keep those checks separate from the headless package test when verifying a release. See the [compatibility contract](COMPATIBILITY.md) and [release gates](RELEASE-GATES.md).
+The build has software encoding with x264, x265 and SVT-AV1. Hardware encoding requires a suitable GPU and driver. See the [compatibility contract](COMPATIBILITY.md) and [release gates](RELEASE-GATES.md).
+
+## Global shortcuts
+
+On X11, set key combinations in Corneta's settings. On Wayland, choose **Enable desktop shortcuts** in Corneta so the desktop can assign shortcuts through the Global Shortcuts portal. Use the desktop's keyboard settings to change the assigned keys. Corneta offers **Change desktop shortcuts** when the portal exposes its configuration dialog.
+
+You can also assign these commands in your desktop's custom keyboard shortcuts. Keep Corneta running, including in the tray, for the commands to reach it.
+
+```sh
+corneta --shortcut-action toggle-live
+corneta --shortcut-action mark-moment
+corneta --shortcut-action brb
+```
+
+For an AppImage, use the absolute path to the executable AppImage in place of `corneta`. The actions follow the same live-state controls as other Corneta shortcuts.

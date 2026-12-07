@@ -1442,6 +1442,12 @@ export function mockApi(): CornetaApi {
     },
     async notifyTelemetryChanged() {},
     async registerShortcut() {},
+    async usesDesktopShortcuts() {
+      return false;
+    },
+    async manageDesktopShortcuts() {
+      return { active: false, canConfigure: false };
+    },
     subscribeRecorder() {
       return () => {};
     },
