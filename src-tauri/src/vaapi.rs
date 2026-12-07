@@ -86,7 +86,7 @@ fn render_index(name: &str) -> Option<u32> {
 async fn can_encode(app: &AppHandle, path: &str) -> bool {
     use tauri_plugin_shell::{process::CommandEvent, ShellExt};
 
-    let Ok(command) = app.shell().sidecar("ffmpeg") else {
+    let Ok(command) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
         return false;
     };
     let mut args = Vec::from(device_args(path));
