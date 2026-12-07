@@ -154,8 +154,8 @@
     {
       "article": "en/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "502e43cf00637997e2e59293a335e73176e9161a",
-      "reason": "Store builds use a separate credential-service name in the same Windows vault; key protection and the reset guidance in this article are unchanged."
+      "sourceBlob": "38f52cb406bfaa2087c5918a40b47c264d6a448c",
+      "reason": "This file adds a Linux Secret Service test. The Windows Credential Manager and macOS Keychain behavior described for the current published installers is unchanged."
     },
     {
       "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
@@ -256,8 +256,8 @@
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "This change routes the initial Linux build to its own OBS configuration discovery. The documented WebSocket setup, port and password handling on the published Windows and macOS builds stay the same."
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
@@ -286,8 +286,8 @@
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "Linux gains native and Flatpak discovery. The existing Windows and macOS settings locations, fallback port and password recovery steps in the article are unchanged."
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
@@ -496,8 +496,8 @@
     {
       "article": "pt-BR/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "502e43cf00637997e2e59293a335e73176e9161a",
-      "reason": "Store builds use a separate credential-service name in the same Windows vault; key protection and the reset guidance in this article are unchanged."
+      "sourceBlob": "38f52cb406bfaa2087c5918a40b47c264d6a448c",
+      "reason": "This file adds a Linux Secret Service test. The Windows Credential Manager and macOS Keychain behavior described for the current published installers is unchanged."
     },
     {
       "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
@@ -610,8 +610,8 @@
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "This change routes the initial Linux build to its own OBS configuration discovery. The documented WebSocket setup, port and password handling on the published Windows and macOS builds stay the same."
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
@@ -646,8 +646,8 @@
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "2fd66ebfc6200d53f581c96b63dfa9d585126d58",
-      "reason": "Enhanced RTMP review fixes (OBS 31 profile lookup, encoder defaults, replay copy) leave the article guidance unchanged."
+      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
+      "reason": "Linux gains native and Flatpak discovery. The existing Windows and macOS settings locations, fallback port and password recovery steps in the article are unchanged."
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
