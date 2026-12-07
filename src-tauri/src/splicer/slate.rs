@@ -144,11 +144,25 @@ pub(super) fn slate_encoder_candidates(
     kbps: u32,
 ) -> Option<Vec<Vec<String>>> {
     let hardware = |enc: &str| -> Vec<String> {
-        let mut args: Vec<String> = ["-c:v", enc, "-g", gop, "-bf", "0", "-pix_fmt", "yuv420p"]
+        let mut args: Vec<String> = ["-c:v", enc, "-g", gop, "-bf", "0"]
             .map(String::from)
             .to_vec();
+        if !crate::vaapi::is_encoder(enc) {
+            args.extend(["-pix_fmt", "yuv420p"].map(String::from));
+        }
         args.extend(rate_args(enc, kbps));
         args
+    };
+    let hardware_candidates = |order: [&str; 3], vaapi: &str| {
+        let mut list: Vec<_> = order.into_iter().map(hardware).collect();
+        if crate::vaapi::device().is_some() {
+            if hw_codec == Some(crate::vaapi::H264_CODEC) {
+                list.insert(0, hardware(vaapi));
+            } else {
+                list.push(hardware(vaapi));
+            }
+        }
+        list
     };
     match obs.codec() {
         VideoCodec::H264 => {
@@ -182,7 +196,7 @@ pub(super) fn slate_encoder_candidates(
                 Some("h264_amf") => ["hevc_amf", "hevc_nvenc", "hevc_qsv"],
                 _ => ["hevc_nvenc", "hevc_qsv", "hevc_amf"],
             };
-            Some(order.into_iter().map(hardware).collect())
+            Some(hardware_candidates(order, "hevc_vaapi"))
         }
         VideoCodec::Av1 => {
             let hw_order = match hw_codec {
@@ -190,7 +204,7 @@ pub(super) fn slate_encoder_candidates(
                 Some("h264_amf") => ["av1_amf", "av1_nvenc", "av1_qsv"],
                 _ => ["av1_nvenc", "av1_qsv", "av1_amf"],
             };
-            let mut list: Vec<Vec<String>> = hw_order.into_iter().map(hardware).collect();
+            let mut list = hardware_candidates(hw_order, "av1_vaapi");
             let mut software: Vec<String> = [
                 "-c:v",
                 "libsvtav1",
@@ -248,7 +262,9 @@ fn build_slate_still(
     let mut frames_out = None;
     for enc_args in candidates {
         let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
-        let mut args: Vec<String> = vec![
+        let mut args = Vec::new();
+        let upload = crate::vaapi::add_device(&mut args, &enc_args[1]);
+        args.extend([
             "-hide_banner".into(),
             "-loglevel".into(),
             "error".into(),
@@ -268,8 +284,11 @@ fn build_slate_still(
             "-t".into(),
             "2".into(),
             "-vf".into(),
-            format!("scale={}:{}", obs.info.width, obs.info.height),
-        ];
+            crate::vaapi::filter(
+                format!("scale={}:{}", obs.info.width, obs.info.height),
+                upload,
+            ),
+        ]);
         args.extend(enc_args);
         args.extend(["-an", "-f", "flv"].map(String::from));
         let ok = encode_slate(
@@ -318,7 +337,9 @@ fn build_slate_video(
     let mut media_out = None;
     for enc_args in candidates {
         let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
-        let mut args: Vec<String> = vec![
+        let mut args = Vec::new();
+        let upload = crate::vaapi::add_device(&mut args, &enc_args[1]);
+        args.extend([
             "-hide_banner".into(),
             "-loglevel".into(),
             "error".into(),
@@ -328,11 +349,14 @@ fn build_slate_video(
             "-t".into(),
             SLATE_VIDEO_MAX_SEC.to_string(),
             "-vf".into(),
-            format!(
-                "scale={}:{},fps={}",
-                obs.info.width, obs.info.height, SLATE_FPS
+            crate::vaapi::filter(
+                format!(
+                    "scale={}:{},fps={}",
+                    obs.info.width, obs.info.height, SLATE_FPS
+                ),
+                upload,
             ),
-        ];
+        ]);
         args.extend(enc_args);
         if has_audio {
             // Match OBS's out-of-band AAC-LC configuration, sample rate, and channel count.

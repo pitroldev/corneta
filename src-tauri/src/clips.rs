@@ -308,7 +308,9 @@ fn push_video_encode_args(args: &mut Vec<String>, codec: &str) {
             "16000k".into(),
         ]);
     }
-    args.extend(["-pix_fmt".into(), "yuv420p".into()]);
+    if !crate::vaapi::is_encoder(codec) {
+        args.extend(["-pix_fmt".into(), "yuv420p".into()]);
+    }
 }
 
 pub(crate) fn vertical_clip_args(
@@ -318,8 +320,12 @@ pub(crate) fn vertical_clip_args(
     with_audio: bool,
     dest: &Path,
 ) -> Vec<String> {
-    let vf = crate::engine::reframe_filter(reframe, VERTICAL_W, VERTICAL_H);
     let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
+    let upload = crate::vaapi::add_device(&mut args, codec);
+    let vf = crate::vaapi::filter(
+        crate::engine::reframe_filter(reframe, VERTICAL_W, VERTICAL_H),
+        upload,
+    );
     for slice in slices {
         args.extend([
             "-ss".into(),
@@ -390,6 +396,7 @@ pub(crate) fn concat_reencode_args(
     dest: &Path,
 ) -> Vec<String> {
     let mut args: Vec<String> = vec!["-hide_banner".into(), "-loglevel".into(), "error".into()];
+    let upload = crate::vaapi::add_device(&mut args, codec);
     for slice in slices {
         args.extend([
             "-ss".into(),
@@ -408,11 +415,16 @@ pub(crate) fn concat_reencode_args(
             concat_in.push_str(&format!("[{i}:v]"));
         }
     }
-    let graph = if with_audio {
-        format!("{concat_in}concat=n={}:v=1:a=1[v][a]", slices.len())
-    } else {
-        format!("{concat_in}concat=n={}:v=1:a=0[v]", slices.len())
-    };
+    let video_pad = if upload { "[cv]" } else { "[v]" };
+    let audio_pad = if with_audio { "[a]" } else { "" };
+    let mut graph = format!(
+        "{concat_in}concat=n={}:v=1:a={}{video_pad}{audio_pad}",
+        slices.len(),
+        u8::from(with_audio)
+    );
+    if upload {
+        graph.push_str(&format!(";[cv]{}[v]", crate::vaapi::UPLOAD));
+    }
     args.extend(["-filter_complex".into(), graph, "-map".into(), "[v]".into()]);
     if with_audio {
         args.extend(["-map".into(), "[a]".into()]);

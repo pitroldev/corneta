@@ -16,8 +16,11 @@
           "gstreamer1.0-libav",
           "gstreamer1.0-plugins-good",
           "libbz2-1.0",
+          "libdrm2",
           "libssl3t64",
           "libstdc++6",
+          "libva-drm2",
+          "libva2",
           "xdg-utils",
           "zlib1g"
         ]

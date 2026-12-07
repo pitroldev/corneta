@@ -223,7 +223,7 @@ pub struct TargetEncoding {
     pub action: String,
     #[serde(default)]
     pub preset: Option<VideoPreset>,
-    /// auto | nvenc | qsv | amf | videotoolbox | software
+    /// auto | nvenc | qsv | amf | videotoolbox | vaapi | software
     pub encoder: String,
     /// None lets hybrid mode select copy or transcode automatically.
     #[serde(default)]
@@ -867,7 +867,7 @@ fn normalize_target(target: &mut Target, l: Locale) -> Result<(), String> {
     if !matches!(target.encoding.action.as_str(), "copy" | "transcode")
         || !matches!(
             target.encoding.encoder.as_str(),
-            "auto" | "nvenc" | "qsv" | "amf" | "videotoolbox" | "software"
+            "auto" | "nvenc" | "qsv" | "amf" | "videotoolbox" | "vaapi" | "software"
         )
         || target
             .encoding

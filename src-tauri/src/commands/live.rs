@@ -816,10 +816,11 @@ async fn start_engine_inner(
             (_, None) => {}
         }
     }
-    // Avoid probing hardware unless a compositor or automatic transcode needs it.
+    // The VA-API encoder needs a tested render node before FFmpeg starts.
     let needs_hw = compositor_on
         || enabled.iter().any(|t| {
-            engine::effective_action(&config.mode, t) == "transcode" && t.encoding.encoder == "auto"
+            engine::effective_action(&config.mode, t) == "transcode"
+                && matches!(t.encoding.encoder.as_str(), "auto" | "vaapi")
         });
     let hw_codec: Option<String> = if needs_hw {
         detect_hw_encoder(&app).await
