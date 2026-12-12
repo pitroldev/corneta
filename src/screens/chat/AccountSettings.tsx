@@ -66,7 +66,7 @@ export function ByokModeActions({
       {modes.ownCreds && modes.officialReady && onForget && (
         <button
           onClick={onForget}
-          className="text-[11px] font-semibold text-ink-faint hover:text-danger hover:underline"
+          className="text-[11px] font-semibold text-ink-faint hover:text-bad hover:underline"
         >
           {t("chat.byok.forget")}
         </button>

@@ -3,7 +3,8 @@ import { BrandMark } from "@/app/_components/brand-mark";
 import { Mascot } from "@/app/_components/decor";
 import { ArrowIcon, CheckIcon, InfoIcon } from "@/app/_components/icons";
 import { Shell } from "@/app/_components/ui";
-import type { Locale } from "@/lib/i18n";
+import { LocaleLink } from "@/app/_components/locale-switch";
+import { localePath, type Locale } from "@/lib/i18n";
 import {
   LEGAL_CNPJ,
   LEGAL_CONTACT,
@@ -43,7 +44,7 @@ export function LegalHeader({ locale }: { locale: Locale }) {
       <Shell className="flex min-h-17 items-center justify-between gap-7">
         <Link
           className="shrink-0"
-          href={locale === "en" ? "/en" : "/"}
+          href={localePath(locale)}
           aria-label={ui.brandHome}
         >
           <BrandMark />
@@ -102,13 +103,13 @@ export function LegalHero({
           {ui.version} {version}
         </span>
         <span>{ui.languageChip}</span>
-        <Link
+        <LocaleLink
           className="inline-flex min-h-[30px] items-center rounded-sm bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
           href={ui.otherLanguageHref(path)}
           hrefLang={locale === "en" ? "pt-BR" : "en"}
         >
           {ui.otherLanguage}
-        </Link>
+        </LocaleLink>
       </div>
     </Shell>
   );
@@ -175,7 +176,7 @@ const TOC_LIST =
   "m-0 list-none border-t-2 border-paper-line p-0 [counter-reset:toc] " +
   "[&>li]:border-b-2 [&>li]:border-paper-line [&>li]:[counter-increment:toc] " +
   "[&_a]:flex [&_a]:gap-[9px] [&_a]:px-0.5 [&_a]:py-[9px] [&_a]:text-[0.82rem] [&_a]:leading-[1.35] [&_a]:font-[650] [&_a]:text-ink-muted [&_a]:transition-colors " +
-  "[&_a]:before:font-display [&_a]:before:text-[0.76rem] [&_a]:before:font-extrabold [&_a]:before:text-brass-ink [&_a]:before:opacity-55 [&_a]:before:[content:counter(toc,decimal-leading-zero)] " +
+  "[&_a]:before:font-display [&_a]:before:text-[0.76rem] [&_a]:before:font-extrabold [&_a]:before:text-ink-faint [&_a]:before:[content:counter(toc,decimal-leading-zero)] " +
   "[&_a:hover]:text-tomato-ink";
 
 export function LegalToc({
@@ -218,7 +219,7 @@ const BODY =
   "[&_section]:pt-[clamp(30px,3.5vw,46px)] " +
   "[&_section+section]:mt-[clamp(26px,3vw,38px)] [&_section+section]:border-t-2 [&_section+section]:border-paper-line " +
   "[&_h2]:flex [&_h2]:items-baseline [&_h2]:gap-3 [&_h2]:scroll-mt-24 [&_h2]:text-[clamp(1.5rem,2.4vw,2rem)] [&_h2]:leading-[1.1] " +
-  "[&_h2>b]:font-display [&_h2>b]:text-[0.78em] [&_h2>b]:font-extrabold [&_h2>b]:text-brass-ink [&_h2>b]:opacity-50 " +
+  "[&_h2>b]:font-display [&_h2>b]:text-[0.78em] [&_h2>b]:font-extrabold [&_h2>b]:text-ink-faint " +
   "[&_h3]:mt-6.5 [&_h3]:text-[1.12rem] [&_h3]:leading-[1.25] " +
   "[&_p]:mt-3.5 [&_p]:text-base [&_p]:leading-[1.72] [&_p]:font-medium [&_p]:text-ink-muted " +
   "[&_strong]:font-[750] [&_strong]:text-ink " +
@@ -288,7 +289,7 @@ export function LegalFoot({
       <div className="mt-[clamp(34px,4vw,52px)] flex flex-wrap items-center justify-between gap-[18px] border-t-[3px] border-ink pt-[clamp(24px,3vw,34px)]">
         <Link
           className="inline-flex min-h-[30px] items-center gap-[9px] font-display text-[0.95rem] font-extrabold text-ink [&>svg]:h-[19px] [&>svg]:w-[19px] [&>svg]:-scale-x-100 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:transition-transform [&>svg]:[stroke-linecap:round] [&>svg]:[stroke-linejoin:round] [&>svg]:[stroke-width:2.4] hover:[&>svg]:-translate-x-1"
-          href={locale === "en" ? "/en" : "/"}
+          href={localePath(locale)}
         >
           <ArrowIcon /> {ui.back}
         </Link>
@@ -298,7 +299,7 @@ export function LegalFoot({
           </Link>
           <a
             className={PAIR_LINK}
-            href="https://github.com/pitroldev"
+            href="https://github.com/pitroldev/corneta"
             rel="noreferrer noopener"
             target="_blank"
           >

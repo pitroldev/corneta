@@ -614,6 +614,11 @@ static YT_CHAT: Mutex<Option<(String, u64)>> = Mutex::new(None);
 static YT_REFRESH_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn youtube_token(app: &AppHandle) -> Option<String> {
+    if let Some((token, expires)) = &*YT_TOKEN.lock().ok()? {
+        if *expires > now_ms() + 30_000 {
+            return Some(token.clone());
+        }
+    }
     // Serialize refresh and logout so an in-flight refresh cannot recreate deleted tokens.
     let _guard = YT_REFRESH_LOCK.lock().ok()?;
     let now = now_ms();

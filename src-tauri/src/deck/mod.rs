@@ -71,8 +71,19 @@ enum ClientPhase {
 struct Client {
     device: Option<String>,
     phase: ClientPhase,
-    tx: mpsc::UnboundedSender<Outbound>,
+    tx: mpsc::Sender<Outbound>,
+    overflow: Arc<tokio::sync::Notify>,
+    last_state: Option<u64>,
     commands: VecDeque<Instant>,
+}
+
+impl Client {
+    fn enqueue(&self, out: Outbound) {
+        // Once sealed, a frame cannot be dropped without breaking the receiver's sequence.
+        if self.tx.try_send(out).is_err() {
+            self.overflow.notify_one();
+        }
+    }
 }
 
 pub struct Hub {
@@ -86,7 +97,6 @@ pub struct Hub {
     authed: Arc<AtomicUsize>,
     cfg: Mutex<AppConfig>,
     ready: Mutex<(usize, usize)>,
-    chat: Mutex<VecDeque<Value>>,
     viewers: Mutex<Option<Value>>,
     session: Mutex<state::Session>,
     dirty: Notify,
@@ -123,6 +133,7 @@ enum HandshakeMsg {
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 enum ClientMsg {
+    Ping,
     Pair {
         token: String,
         name: String,
@@ -184,7 +195,7 @@ impl Hub {
 
     fn send_plain(&self, conn: u64, value: &Value) {
         if let Some(client) = self.clients.lock().unwrap().get(&conn) {
-            let _ = client.tx.send(Outbound::Text(value.to_string()));
+            client.enqueue(Outbound::Text(value.to_string()));
         }
     }
 
@@ -192,10 +203,10 @@ impl Hub {
         if let ClientPhase::Encrypted(ref mut cipher) = client.phase {
             match cipher.seal(text) {
                 Ok(wire) => {
-                    let _ = client.tx.send(Outbound::Text(wire));
+                    client.enqueue(Outbound::Text(wire));
                 }
                 Err(_) => {
-                    let _ = client.tx.send(Outbound::Close);
+                    client.enqueue(Outbound::Close);
                 }
             }
         }
@@ -209,7 +220,7 @@ impl Hub {
 
     fn close(&self, conn: u64) {
         if let Some(client) = self.clients.lock().unwrap().get(&conn) {
-            let _ = client.tx.send(Outbound::Close);
+            client.enqueue(Outbound::Close);
         }
     }
 
@@ -223,8 +234,7 @@ impl Hub {
         }
     }
 
-    fn state_json(&self) -> Value {
-        let cfg = self.config();
+    fn state_json(&self, cfg: &AppConfig) -> Value {
         let snapshot = self
             .app
             .state::<AppState>()
@@ -238,14 +248,14 @@ impl Hub {
         let session = self.session.lock().unwrap().clone();
         let ready = *self.ready.lock().unwrap();
         let mut state = state::build(&state::Input {
-            cfg: &cfg,
+            cfg,
             snapshot: snapshot.as_ref(),
             viewers: viewers.as_ref(),
             obs: &obs,
             session: &session,
             ready,
             pc: &pc_name(),
-            now: now_ms(),
+            now: 0,
         });
         let active_hl = crate::overlay::active_highlight(&self.app.state::<AppState>().overlay);
         state["highlight"] = match active_hl {
@@ -261,20 +271,36 @@ impl Hub {
     }
 
     fn broadcast_state(&self) {
-        let base = self.state_json();
-        let devices = self.config().settings.deck_devices;
+        use std::hash::{Hash, Hasher};
+        let cfg = self.config();
+        let mut base = self.state_json(&cfg);
+        let devices = cfg.settings.deck_devices;
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        base.hash(&mut hasher);
+        let now = now_ms();
+        base["now"] = json!(now);
         for client in self.clients.lock().unwrap().values_mut() {
             let Some(device) = client.device.clone() else {
                 continue;
             };
-            let mut state = base.clone();
+            if client.tx.capacity() <= 8 {
+                continue;
+            }
             let name = devices
                 .iter()
                 .find(|d| d.id == device)
                 .map(|d| d.name.clone())
                 .unwrap_or_default();
-            state["device"] = json!({ "id": device, "name": name });
-            Self::send_encrypted(client, &state.to_string());
+            let mut device_hash = hasher.clone();
+            device.hash(&mut device_hash);
+            name.hash(&mut device_hash);
+            let key = device_hash.finish();
+            if client.last_state == Some(key) {
+                continue;
+            }
+            client.last_state = Some(key);
+            base["device"] = json!({"id":device,"name":name});
+            Self::send_encrypted(client, &base.to_string());
         }
     }
 
@@ -308,6 +334,7 @@ impl Hub {
         if let Some(client) = clients.get_mut(&conn) {
             if client.device.is_none() {
                 self.authed.fetch_add(1, Ordering::Relaxed);
+                crate::wake::notify();
             }
             client.device = Some(device.to_string());
         }
@@ -316,7 +343,8 @@ impl Hub {
     fn send_initial(&self, conn: u64) {
         self.observe_session();
         self.touch();
-        let history: Vec<Value> = self.chat.lock().unwrap().iter().cloned().collect();
+        let messages = crate::chat::recent_messages(CHAT_HISTORY);
+        let history: Vec<_> = messages.iter().map(chat_json).collect();
         self.send(
             conn,
             &json!({ "type": "chat-history", "messages": history }),
@@ -339,8 +367,9 @@ impl Hub {
         entry.0 += 1;
     }
 
-    fn handle(self: &Arc<Self>, conn: u64, ip: IpAddr, text: &str) {
+    async fn handle(self: &Arc<Self>, conn: u64, ip: IpAddr, text: &str) {
         enum Action {
+            Ping,
             Handshake(String),
             PairSubmit {
                 token: String,
@@ -397,6 +426,7 @@ impl Hub {
                 },
                 ClientPhase::Encrypted(cipher) => match cipher.open(text) {
                     Ok(plain) => match serde_json::from_str::<ClientMsg>(&plain) {
+                        Ok(ClientMsg::Ping) => Action::Ping,
                         Ok(ClientMsg::Cmd { id, action, args }) => Action::Cmd { id, action, args },
                         _ => Action::Ignore,
                     },
@@ -406,7 +436,14 @@ impl Hub {
         };
 
         match action {
-            Action::Handshake(raw) => self.handle_handshake(conn, ip, &raw),
+            Action::Ping => self.send(conn, &json!({"type":"pong"})),
+            Action::Handshake(raw) => {
+                let hub = self.clone();
+                let _ = tauri::async_runtime::spawn_blocking(move || {
+                    hub.handle_handshake(conn, ip, &raw)
+                })
+                .await;
+            }
             Action::PairSubmit { token, name } => self.pair_submit(conn, &token, &name),
             Action::PairFailed => {
                 self.send_plain(conn, &json!({ "type": "pair-invalid" }));
@@ -658,6 +695,7 @@ impl Hub {
         let removed = self.clients.lock().unwrap().remove(&conn);
         if removed.is_some_and(|client| client.device.is_some()) {
             self.authed.fetch_sub(1, Ordering::Relaxed);
+            crate::wake::notify();
         }
         for id in self.pairing.lock().unwrap().drop_conn(conn) {
             let _ = self
@@ -672,7 +710,7 @@ impl Hub {
         for client in self.clients.lock().unwrap().values_mut() {
             if client.device.as_deref() == Some(device) {
                 Self::send_encrypted(client, &text);
-                let _ = client.tx.send(Outbound::Close);
+                client.enqueue(Outbound::Close);
             }
         }
     }
@@ -737,11 +775,11 @@ async fn page(
     let host = header_str(&headers, header::HOST).unwrap_or_default();
     let csp = format!(
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; \
-         img-src 'self' data: https:; connect-src 'self' ws://{host}; base-uri 'none'; \
+         img-src 'self' data: https:; media-src 'self' data:; connect-src 'self' ws://{host}; base-uri 'none'; \
          object-src 'none'; frame-ancestors 'none'; form-action 'none'"
     );
     let html = strip_csp_meta(&String::from_utf8_lossy(&asset.bytes));
-    let mut response = html.into_response();
+    let mut response = compressed(&headers, html.into_bytes(), "text/html").await;
     let h = response.headers_mut();
     h.insert(
         header::CONTENT_TYPE,
@@ -752,6 +790,65 @@ async fn page(
         h.insert(header::CONTENT_SECURITY_POLICY, value);
     }
     hardened(response)
+}
+
+async fn compressed(headers: &HeaderMap, bytes: Vec<u8>, mime: &str) -> Response {
+    let accepted = header_str(headers, header::ACCEPT_ENCODING)
+        .unwrap_or_default()
+        .split(',')
+        .any(|entry| entry.trim().eq_ignore_ascii_case("gzip"));
+    let mut response = if accepted
+        && bytes.len() > 1024
+        && (mime.contains("javascript") || mime.starts_with("text/") || mime.contains("json"))
+    {
+        let encoded = tauri::async_runtime::spawn_blocking(move || {
+            use std::io::Write;
+            let mut sink = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+            sink.write_all(&bytes)?;
+            sink.finish()
+        })
+        .await;
+        match encoded {
+            Ok(Ok(body)) => ([(header::CONTENT_ENCODING, "gzip")], body).into_response(),
+            _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        }
+    } else {
+        bytes.into_response()
+    };
+    response
+        .headers_mut()
+        .insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
+    response
+}
+
+async fn install_asset(
+    Path(file): Path<String>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    State(hub): State<Arc<Hub>>,
+) -> Response {
+    if !allowed(&hub, peer, &headers) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let (bytes, mime): (&[u8], &str) = match file.as_str() {
+        "manifest.webmanifest" => (
+            include_bytes!("manifest.webmanifest"),
+            "application/manifest+json",
+        ),
+        "icon.png" => (include_bytes!("../../icons/icon.png"), "image/png"),
+        "icon-256.png" => (include_bytes!("../../icons/128x128@2x.png"), "image/png"),
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    hardened(
+        (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=86400"),
+            ],
+            bytes,
+        )
+            .into_response(),
+    )
 }
 
 async fn asset(
@@ -770,7 +867,7 @@ async fn asset(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mime = asset.mime_type.clone();
-    let mut response = asset.bytes.into_response();
+    let mut response = compressed(&headers, asset.bytes.to_vec(), &mime).await;
     let h = response.headers_mut();
     if let Ok(value) = HeaderValue::from_str(&mime) {
         h.insert(header::CONTENT_TYPE, value);
@@ -800,13 +897,16 @@ async fn ws_route(
 
 async fn session(hub: Arc<Hub>, mut socket: WebSocket, ip: IpAddr) {
     let conn = hub.next_conn.fetch_add(1, Ordering::Relaxed);
-    let (tx, mut rx) = mpsc::unbounded_channel();
+    let (tx, mut rx) = mpsc::channel(64);
+    let overflow = Arc::new(tokio::sync::Notify::new());
     hub.clients.lock().unwrap().insert(
         conn,
         Client {
             device: None,
             phase: ClientPhase::Init,
             tx,
+            overflow: overflow.clone(),
+            last_state: None,
             commands: VecDeque::new(),
         },
     );
@@ -817,9 +917,10 @@ async fn session(hub: Arc<Hub>, mut socket: WebSocket, ip: IpAddr) {
                 let _ = socket.send(Message::Close(None)).await;
                 break;
             }
+            _=overflow.notified()=>break,
             out = rx.recv() => match out {
                 Some(Outbound::Text(text)) => {
-                    if socket.send(Message::Text(text.into())).await.is_err() {
+                    if !matches!(tokio::time::timeout(Duration::from_secs(5),socket.send(Message::Text(text.into()))).await,Ok(Ok(()))) {
                         break;
                     }
                 }
@@ -829,7 +930,7 @@ async fn session(hub: Arc<Hub>, mut socket: WebSocket, ip: IpAddr) {
                 }
             },
             inbound = socket.recv() => match inbound {
-                Some(Ok(Message::Text(text))) => hub.handle(conn, ip, text.as_str()),
+                Some(Ok(Message::Text(text))) => hub.handle(conn, ip, text.as_str()).await,
                 Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                 _ => {}
             },
@@ -838,9 +939,9 @@ async fn session(hub: Arc<Hub>, mut socket: WebSocket, ip: IpAddr) {
     hub.disconnect(conn);
 }
 
-/// Coalesces changes into at most a few states per second, plus a heartbeat for uptime.
 async fn pump(hub: Arc<Hub>) {
     let mut kick = hub.kick.subscribe();
+    let mut heartbeat = Instant::now();
     loop {
         tokio::select! {
             _ = hub.dirty.notified() => tokio::time::sleep(Duration::from_millis(80)).await,
@@ -854,6 +955,10 @@ async fn pump(hub: Arc<Hub>) {
         hub.observe_session();
         if hub.authed.load(Ordering::Relaxed) > 0 {
             hub.broadcast_state();
+            if heartbeat.elapsed() >= Duration::from_secs(18) {
+                hub.broadcast(&json!({"type":"pong"}));
+                heartbeat = Instant::now();
+            }
         }
     }
 }
@@ -895,7 +1000,6 @@ async fn start_hub(app: &AppHandle, cfg: AppConfig) {
         authed: Arc::new(AtomicUsize::new(0)),
         cfg: Mutex::new(AppConfig::default()),
         ready: Mutex::new((0, 0)),
-        chat: Mutex::new(VecDeque::new()),
         viewers: Mutex::new(None),
         session: Mutex::new(state::Session::default()),
         dirty: Notify::new(),
@@ -906,7 +1010,13 @@ async fn start_hub(app: &AppHandle, cfg: AppConfig) {
         failures: Mutex::new(HashMap::new()),
         assets,
     });
-    hub.refresh_config(cfg);
+    let initial = hub.clone();
+    if tauri::async_runtime::spawn_blocking(move || initial.refresh_config(cfg))
+        .await
+        .is_err()
+    {
+        return;
+    }
     {
         let password = hub.clone();
         let wanted = hub.authed.clone();
@@ -928,6 +1038,7 @@ async fn start_hub(app: &AppHandle, cfg: AppConfig) {
         .route("/", get(root))
         .route("/deck", get(page))
         .route("/deck/ws", get(ws_route))
+        .route("/deck/{file}", get(install_asset))
         .route("/assets/{file}", get(asset))
         .with_state(hub.clone());
     tauri::async_runtime::spawn(async move {
@@ -950,7 +1061,7 @@ fn stop_hub(app: &AppHandle, hub: Arc<Hub>) {
     if let Some(tx) = hub.shutdown.lock().unwrap().take() {
         let _ = tx.send(());
     }
-    hub.obs_alive.store(false, Ordering::Relaxed);
+    crate::wake::stop(&hub.obs_alive);
     for (_, tx) in hub.desktop_requests.lock().unwrap().drain() {
         let _ = tx.send(Err(Msg::DeckOff.now()));
     }
@@ -1169,7 +1280,7 @@ pub fn moment_marked(app: &AppHandle, label: &str) {
     hub.touch();
 }
 
-fn chat_json(msg: &crate::chat::ChatMessage) -> Value {
+pub(crate) fn chat_json(msg: &crate::chat::ChatMessage) -> Value {
     json!({
         "id": msg.id,
         "platform": msg.platform,
@@ -1185,54 +1296,30 @@ fn chat_json(msg: &crate::chat::ChatMessage) -> Value {
     })
 }
 
-pub fn chat_message(app: &AppHandle, msg: &crate::chat::ChatMessage) {
-    let Some(hub) = hub(app) else {
-        return;
-    };
-    let value = chat_json(msg);
-    {
-        let mut ring = hub.chat.lock().unwrap();
-        ring.push_back(value.clone());
-        while ring.len() > CHAT_HISTORY {
-            ring.pop_front();
-        }
-    }
+pub fn chat_messages(app: &AppHandle, batch: &[crate::chat::ChatMessage]) {
+    let Some(hub) = hub(app) else { return };
     if hub.authed.load(Ordering::Relaxed) > 0 {
-        hub.broadcast(&json!({ "type": "chat", "message": value }));
+        hub.broadcast(&json!({"type":"chat-batch","messages":batch.iter().map(chat_json).collect::<Vec<_>>()}));
     }
 }
 
-/// Moderation removes the same lines the overlay and the desktop chat remove.
-fn matches_delete(message: &Value, event: &Value) -> bool {
-    let field = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_string);
-    let same_platform = field(message, "platform") == field(event, "platform");
-    match event.get("scope").and_then(Value::as_str) {
-        Some("message") => {
-            same_platform
-                && field(message, "nativeId").is_some()
-                && field(message, "nativeId") == field(event, "nativeId")
-        }
-        Some("user") => {
-            same_platform
-                && field(message, "source") == field(event, "source")
-                && match field(event, "authorId") {
-                    Some(id) => field(message, "authorId").as_deref() == Some(id.as_str()),
-                    None => field(message, "author") == field(event, "author"),
-                }
-        }
-        Some("all") => same_platform && field(message, "source") == field(event, "source"),
-        _ => false,
+pub fn reset_chat(app: &AppHandle) {
+    if let Some(hub) = hub(app) {
+        hub.broadcast(&json!({"type":"chat-history","messages":[]}));
     }
+}
+
+#[cfg(test)]
+fn matches_delete(message: &Value, event: &Value) -> bool {
+    let msg: crate::chat::ChatMessage = serde_json::from_value(message.clone()).unwrap();
+    crate::overlay::delete_matches_message(&msg, event)
 }
 
 pub fn chat_deleted(app: &AppHandle, event: &Value) {
     let Some(hub) = hub(app) else {
         return;
     };
-    hub.chat
-        .lock()
-        .unwrap()
-        .retain(|message| !matches_delete(message, event));
+
     if hub.authed.load(Ordering::Relaxed) > 0 {
         hub.broadcast(&json!({ "type": "chat-delete", "event": event }));
     }

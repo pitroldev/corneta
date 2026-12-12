@@ -1,10 +1,11 @@
+import { OptionCheck } from "../golive/parts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Braces, Copy, Download, FileText, Table2, X } from "lucide-react";
 import { Modal } from "../../components/Modal";
 import { Button } from "../../components/ui";
 import { api } from "../../lib/api";
 import type { DownloadFormat } from "../../lib/export/selected";
-import { ReportClient } from "../../lib/reportClient";
+import type { useReportDetailData } from "./useReportDetailData";
 import { fileStamp, useI18n, type Fmt, type I18n } from "../../lib/i18n";
 import { PLATFORMS } from "../../lib/platforms";
 import {
@@ -270,55 +271,40 @@ export function RecapModal({
 }
 
 export function DownloadModal({
-  data,
-  analysis,
+  exportReport,
   onClose,
 }: {
-  data: SessionData;
-  analysis: ReportAnalysis;
+  exportReport: ReturnType<typeof useReportDetailData>["exportReport"];
   onClose: () => void;
 }) {
   const i18n = useI18n();
   const { t } = i18n;
+  const firstFormat = useRef<HTMLButtonElement>(null);
   const [anonymous, setAnonymous] = useState(false);
   const [busy, setBusy] = useState(false);
-  const client = useRef<ReportClient | null>(null);
+  const active = useRef(false);
   useEffect(
     () => () => {
-      client.current?.dispose();
-      client.current = null;
+      active.current = false;
     },
     [],
   );
-
   const download = async (format: DownloadFormat) => {
-    if (client.current) return;
-    const worker = new ReportClient();
-    client.current = worker;
+    if (active.current) return;
+    active.current = true;
     setBusy(true);
     try {
-      const file = await worker.run({
-        kind: "export",
-        data,
-        analysis,
-        locale: i18n.locale,
-        format,
-        anonymous,
-      });
-      if (client.current !== worker) return;
-      if (await api.saveTextFile(file)) {
+      const file = await exportReport(format, anonymous);
+      if (active.current && (await api.saveTextFile(file)) && active.current) {
         toast.success(t("reports.download.saved"));
         onClose();
       }
     } catch (error) {
-      if (client.current === worker)
+      if (active.current)
         toast.error(t("reports.download.error", { err: errMsg(error) }));
     } finally {
-      worker.dispose();
-      if (client.current === worker) {
-        client.current = null;
-        setBusy(false);
-      }
+      if (active.current) setBusy(false);
+      active.current = false;
     }
   };
 
@@ -346,6 +332,7 @@ export function DownloadModal({
   return (
     <Modal
       title={t("reports.download.modal.name")}
+      initialFocusRef={firstFormat}
       onClose={onClose}
       className="max-w-md rounded-xl bg-surface p-5 pop"
     >
@@ -362,9 +349,10 @@ export function DownloadModal({
         </Button>
       </div>
       <div className="flex flex-col gap-2">
-        {options.map(([format, icon, title, description]) => (
+        {options.map(([format, icon, title, description], index) => (
           <button
             key={format}
+            ref={index === 0 ? firstFormat : undefined}
             disabled={busy}
             onClick={() => void download(format)}
             className="flex items-start gap-3 rounded-lg border-2 border-border bg-surface-2 px-3 py-2.5 text-left transition-colors hover:border-brass disabled:opacity-50"
@@ -379,22 +367,12 @@ export function DownloadModal({
           </button>
         ))}
       </div>
-      <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-lg bg-surface-2 px-3 py-2.5">
-        <input
-          type="checkbox"
-          className="mt-0.5 size-4 accent-brass"
-          checked={anonymous}
-          onChange={(event) => setAnonymous(event.target.checked)}
-        />
-        <span>
-          <span className="block text-sm font-bold">
-            {t("reports.download.anon.title")}
-          </span>
-          <span className="mt-0.5 block text-xs text-ink-muted">
-            {t("reports.download.anon.desc")}
-          </span>
-        </span>
-      </label>
+      <OptionCheck
+        checked={anonymous}
+        onToggle={() => setAnonymous((value) => !value)}
+        title={t("reports.download.anon.title")}
+        desc={t("reports.download.anon.desc")}
+      />
     </Modal>
   );
 }

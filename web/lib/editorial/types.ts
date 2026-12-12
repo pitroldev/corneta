@@ -76,6 +76,7 @@ export interface EditorialDocument<
 > {
   frontmatter: TFrontmatter;
   source: string;
+  searchText?: string;
   toc: TocItem[];
   readingTime: ReadingTime;
   relativePath: string;

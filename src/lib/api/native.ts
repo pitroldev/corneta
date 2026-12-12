@@ -44,8 +44,10 @@ function integerArg(value: number, name: string, unsigned = false): number {
 }
 
 export function tauriApi(): CornetaApi {
-  const core = () => import("@tauri-apps/api/core");
-  const event = () => import("@tauri-apps/api/event");
+  let corePromise: Promise<typeof import("@tauri-apps/api/core")> | undefined;
+  const core = () => (corePromise ??= import("@tauri-apps/api/core"));
+  let eventPromise: Promise<typeof import("@tauri-apps/api/event")> | undefined;
+  const event = () => (eventPromise ??= import("@tauri-apps/api/event"));
 
   return {
     async getConfig() {
@@ -118,19 +120,25 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("set_force_brb", { on });
     },
-    subscribe(cb) {
+    subscribe(cb, onVideoStall) {
       let cancelled = false;
-      let unlisten: (() => void) | null = null;
-      void event().then(({ listen }) =>
-        listen<EngineSnapshot>("engine://status", (e) => cb(e.payload)).then(
-          (u) => (cancelled ? u() : (unlisten = u)),
-        ),
-      );
+      const stops: Array<() => void> = [];
+      const add = (stop: () => void) => (cancelled ? stop() : stops.push(stop));
+      void event().then(({ listen }) => {
+        void listen<EngineSnapshot>("engine://status", (e) =>
+          cb(e.payload),
+        ).then(add);
+        if (onVideoStall)
+          void listen("engine://video-stalled", onVideoStall).then(add);
+      });
       return () => {
         cancelled = true;
-        unlisten?.();
-        unlisten = null;
+        stops.forEach((stop) => stop());
+        stops.length = 0;
       };
+    },
+    async latestSessionEndedAt() {
+      return (await core()).invoke<number | null>("latest_session_ended_at");
     },
     async listSessions() {
       const { invoke } = await core();
@@ -146,7 +154,22 @@ export function tauriApi(): CornetaApi {
     },
     async saveTextFile(file) {
       const { invoke } = await core();
-      return invoke<boolean>("save_text_file", file);
+      const { content, ...meta } = file;
+      return invoke<boolean>(
+        "save_text_file",
+        typeof content === "string"
+          ? new TextEncoder().encode(content)
+          : content,
+        {
+          headers: {
+            "x-corneta-file": btoa(
+              String.fromCharCode(
+                ...new TextEncoder().encode(JSON.stringify(meta)),
+              ),
+            ),
+          },
+        },
+      );
     },
     async readSessionChat(id) {
       const { invoke } = await core();
@@ -303,6 +326,10 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("chat_stop");
     },
+    async chatHistory() {
+      const { invoke } = await core();
+      return invoke<[ChatMessage[], Alert[]]>("chat_history");
+    },
     async chatRunning() {
       const { invoke } = await core();
       return invoke<boolean>("chat_running");
@@ -323,7 +350,7 @@ export function tauriApi(): CornetaApi {
     },
     async chatSend(text, sources, reply) {
       const { invoke } = await core();
-      await invoke("chat_send", {
+      return invoke<import("./types").ChatSendResult>("chat_send", {
         text,
         sources: sources ?? null,
         reply: reply ?? null,
@@ -457,14 +484,15 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<AccountChatChannel[]>("account_chat_channels");
     },
-    subscribeChat(onMsg, onStatus, onDelete) {
+    subscribeChat(onMsg, onStatus, onDelete, onReset) {
       // Async listeners may resolve after effect cleanup; unregister late subscriptions to avoid duplicates.
       let cancelled = false;
       const uns: Array<() => void> = [];
       const add = (u: () => void) => (cancelled ? u() : uns.push(u));
       void event().then(({ listen }) => {
-        void listen<ChatMessage>("chat://message", (e) =>
-          onMsg(e.payload),
+        if (onReset) void listen("chat://reset", onReset).then(add);
+        void listen<ChatMessage[]>("chat://messages", (e) =>
+          e.payload.forEach((message) => onMsg(message)),
         ).then(add);
         void listen<ChatStatus>("chat://status", (e) =>
           onStatus(e.payload),
@@ -728,20 +756,26 @@ export function tauriApi(): CornetaApi {
       let cancelled = false;
       const unlisteners: (() => void)[] = [];
       void event().then(async ({ listen }) => {
-        const subscriptions = await Promise.all([
-          listen<DeckStatus>("deck://status", (e) =>
-            handlers.status?.(e.payload),
-          ),
-          listen<DeckPairRequest>("deck://pair-request", (e) =>
-            handlers.pairRequest?.(e.payload),
-          ),
-          listen<{ requestId: string }>("deck://pair-closed", (e) =>
-            handlers.pairClosed?.(e.payload.requestId),
-          ),
-          listen<DeckDesktopRequest>("deck://request", (e) =>
-            handlers.request?.(e.payload),
-          ),
-        ]);
+        const subscriptions = (
+          await Promise.all([
+            handlers.status &&
+              listen<DeckStatus>("deck://status", (e) =>
+                handlers.status?.(e.payload),
+              ),
+            handlers.pairRequest &&
+              listen<DeckPairRequest>("deck://pair-request", (e) =>
+                handlers.pairRequest?.(e.payload),
+              ),
+            handlers.pairClosed &&
+              listen<{ requestId: string }>("deck://pair-closed", (e) =>
+                handlers.pairClosed?.(e.payload.requestId),
+              ),
+            handlers.request &&
+              listen<DeckDesktopRequest>("deck://request", (e) =>
+                handlers.request?.(e.payload),
+              ),
+          ])
+        ).filter((u) => u !== undefined);
         if (cancelled) subscriptions.forEach((u) => u());
         else unlisteners.push(...subscriptions);
       });

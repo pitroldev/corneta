@@ -1,4 +1,5 @@
-import { useCallback, useLayoutEffect, useState } from "react";
+import { I18nProvider, useI18n } from "../lib/i18n";
+import { useRef, useCallback, useLayoutEffect, useState } from "react";
 import { ReportLibraryCache } from "../lib/reportLibraryCache";
 import { ReportDetail } from "./reports/ReportDetail";
 import { ReportsList } from "./reports/ReportsList";
@@ -17,10 +18,22 @@ function ReportLibrary({
 }
 
 export function ReportsScreen() {
+  const { locale } = useI18n();
+  return (
+    <I18nProvider language={locale} scope="reports">
+      <ReportsContent />
+    </I18nProvider>
+  );
+}
+function ReportsContent() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [summaryCache] = useState(() => new ReportLibraryCache());
   const { sessions, error, refresh } = useReportSessions();
-  const selectReport = useCallback((id: string) => setSelectedId(id), []);
+  const restore = useRef<string | null>(null);
+  const selectReport = useCallback((id: string) => {
+    restore.current = id;
+    setSelectedId(id);
+  }, []);
   const closeReport = useCallback(() => setSelectedId(null), []);
   const handleDeleted = useCallback(() => {
     setSelectedId(null);
@@ -33,6 +46,13 @@ export function ReportsScreen() {
     if (!scroller) return;
     scroller.scrollTop = 0;
     scroller.scrollLeft = 0;
+    if (!selectedId && restore.current) {
+      const item = scroller.querySelector<HTMLElement>(
+        '[data-session="' + CSS.escape(restore.current) + '"]',
+      );
+      (item ?? scroller.querySelector<HTMLElement>("button"))?.focus();
+      restore.current = null;
+    }
   }, [selectedId]);
 
   if (selectedId) {

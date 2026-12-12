@@ -8,6 +8,9 @@ import { cn } from "../../lib/utils";
 import { DeleteButton } from "./ReportPrimitives";
 import { buildLivePortrait, MODE_KEY, type HeroStat } from "./reportUtils";
 
+function focusHeading(node: HTMLHeadingElement | null) {
+  node?.focus({ preventScroll: true });
+}
 export const ReportOverview = memo(function ReportOverview({
   data,
   analysis,
@@ -48,7 +51,11 @@ export const ReportOverview = memo(function ReportOverview({
       </div>
 
       <header className="mb-7">
-        <h1 className="max-w-3xl text-4xl leading-none sm:text-5xl">
+        <h1
+          tabIndex={-1}
+          ref={focusHeading}
+          className="max-w-3xl text-4xl leading-none sm:text-5xl"
+        >
           {t("reports.detail.heading", { date: fmt.date(data.meta.startedAt) })}
         </h1>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted">

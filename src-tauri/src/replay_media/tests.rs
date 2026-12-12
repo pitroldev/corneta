@@ -315,7 +315,7 @@ async fn grant_count_is_bounded_and_idle_access_expires() {
     }
     assert!(server.grant(fixture.0.clone()).await.is_err());
     let first = grant_for(&server, &urls[0]);
-    *first.last_used.lock().unwrap() = Instant::now() - GRANT_IDLE_TTL - Duration::from_secs(1);
+    first.last_used.store(0, Ordering::Relaxed);
     assert!(server.find(server.token(&urls[0]).unwrap()).is_none());
     assert!(first.revoked.load(Ordering::Acquire));
     let replacement = server.grant(fixture.0.clone()).await.unwrap();

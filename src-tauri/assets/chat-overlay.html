@@ -257,25 +257,58 @@
           celebration: "#53fc18",
         };
         // Moderation removes lines already on screen; data-* carry what a deletion matches.
+        const pending = [];
+        let frame = 0;
+        function drop(el) {
+          clearTimeout(el.expiry);
+          el.remove();
+        }
+        function reset() {
+          if (frame) cancelAnimationFrame(frame);
+          frame = 0;
+          pending.length = 0;
+          for (const el of Array.from(feed.children)) drop(el);
+        }
         function removeMatching(d) {
           if (!d) return;
-          for (const el of Array.from(feed.children)) {
-            const x = el.dataset;
-            if (x.platform !== d.platform) continue;
-            if (d.source != null && x.source !== d.source) continue;
-            const hit =
-              d.scope === "message"
-                ? !!d.nativeId && x.nativeId === d.nativeId
-                : d.scope === "user"
-                  ? d.authorId && x.authorId
-                    ? x.authorId === d.authorId
-                    : !!d.author &&
-                      (x.author || "").toLowerCase() === d.author.toLowerCase()
-                  : d.scope === "all";
-            if (hit) el.remove();
-          }
+          const matches = (x) =>
+            x.platform === d.platform &&
+            (d.source == null || x.source === d.source) &&
+            (d.scope === "message"
+              ? !!d.nativeId && x.nativeId === d.nativeId
+              : d.scope === "user"
+                ? d.authorId && x.authorId
+                  ? x.authorId === d.authorId
+                  : !!d.author &&
+                    (x.author || "").toLowerCase() === d.author.toLowerCase()
+                : d.scope === "all");
+          for (let i = pending.length - 1; i >= 0; i--)
+            if (matches(pending[i])) pending.splice(i, 1);
+          for (const el of Array.from(feed.children))
+            if (matches(el.dataset)) drop(el);
         }
-
+        function queueLine(m) {
+          if (
+            !m ||
+            m.deleted ||
+            (NOCMD && (m.text || "").trim().startsWith("!"))
+          )
+            return;
+          if (
+            m.id &&
+            (pending.some((x) => x.id === m.id) ||
+              Array.from(feed.children).some((el) => el.dataset.id === m.id))
+          )
+            return;
+          pending.push(m);
+          if (pending.length > MAX) pending.shift();
+          if (!frame)
+            frame = requestAnimationFrame(() => {
+              frame = 0;
+              for (const line of pending) render(line);
+              pending.length = 0;
+            });
+        }
         function render(m) {
           if (!m || m.deleted) return;
           if (NOCMD && (m.text || "").trim().startsWith("!")) return;
@@ -287,6 +320,7 @@
             (m.system ? " system" : "");
           const hl = m.accent || HL_COLOR[m.highlight];
           if (hl) el.style.setProperty("--hl", hl);
+          if (m.id) el.dataset.id = m.id;
           el.dataset.platform = m.platform || "";
           el.dataset.source = m.source || "";
           el.dataset.author = m.author || "";
@@ -323,14 +357,13 @@
               `<span class="author" style="${authorColor}">${esc(m.author || "")}</span>` +
               `<span class="body"${bodyColor}>${fragsHtml(m)}</span>`;
           feed.appendChild(el);
-          while (feed.childElementCount > MAX)
-            feed.removeChild(feed.firstElementChild);
+          while (feed.childElementCount > MAX) drop(feed.firstElementChild);
           if (FADE > 0) {
-            setTimeout(() => {
+            el.expiry = setTimeout(() => {
               el.style.transition = "opacity 0.5s ease";
               el.style.opacity = "0";
-              setTimeout(() => el.remove(), 500);
-            }, FADE);
+              el.expiry = setTimeout(() => drop(el), 500);
+            }, m.remaining ?? FADE);
           }
         }
 
@@ -353,11 +386,24 @@
             } catch (_) {
               return;
             }
+            if (m?.event === "reset") return reset();
+            if (m?.event === "snapshot") {
+              reset();
+              for (const line of m.data) {
+                if (FADE && line.ts) {
+                  line.remaining = FADE - Math.max(0, Date.now() - line.ts);
+                  if (line.remaining <= 0) continue;
+                }
+                queueLine(line);
+              }
+              return;
+            }
             if (m && m.event === "delete") return removeMatching(m.data);
             if (m && m.event) return;
-            render(m);
+            queueLine(m);
           };
           ws.onclose = () => {
+            reset();
             if (!alive) return;
             retry = Math.min(retry + 1, 6);
             setTimeout(connect, 400 * retry);

@@ -27,7 +27,8 @@ describe("store config persistence queue", () => {
         new Promise((resolve) => {
           finish.push((revision) => {
             saved.push(config);
-            resolve({ ...config, revision });
+            const { schemaVersion, ...rest } = config;
+            resolve(structuredClone({ ...rest, revision, schemaVersion }));
           });
         }),
     );
@@ -49,6 +50,16 @@ describe("store config persistence queue", () => {
       "synthetic-d",
     ]);
     expect(api.saveConfig.mock.calls[1][0].revision).toBe(1);
+  });
+
+  it("keeps nested selector references when a save only advances the revision", async () => {
+    store.getState().setSettings({ obsPassword: "synthetic" });
+    const edited = store.getState().config!;
+    await vi.waitFor(() => expect(finish).toHaveLength(1));
+    finish[0](3);
+    await vi.waitFor(() => expect(store.getState().config?.revision).toBe(3));
+    expect(store.getState().config?.settings).toBe(edited.settings);
+    expect(store.getState().config?.targets).toBe(edited.targets);
   });
 
   it("keeps the newest local edit while an older save completes", async () => {

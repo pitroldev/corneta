@@ -533,70 +533,72 @@ fn read_socket_codec(socket: &mut Socket, mode: Option<&Value>) -> crate::platfo
 
 pub fn read_video(host: &str, port: u16, password: &str) -> Result<ObsVideo, ConnErr> {
     let mut socket = connect_identify(host, port, password)?;
-    let result = (|| {
-        let video = checked(
-            request_with(&mut socket, "GetVideoSettings", "corneta-video", json!({}))?,
-            "GetVideoSettings",
-        )?;
-        let mode = profile_parameter(&mut socket, "Output", "Mode")?;
-        let bitrate = profile_parameter(&mut socket, "SimpleOutput", "VBitrate")?;
-        let simple = profile_value(&mode) == Some("Simple");
-        let (enc_cat, enc_name) = if simple {
-            ("SimpleOutput", "StreamEncoder")
-        } else {
-            ("AdvOut", "Encoder")
-        };
-        let encoder = profile_parameter(&mut socket, enc_cat, enc_name).ok();
-        let mut parsed = parse_obs_video_with_encoder(&video, &mode, &bitrate, encoder.as_ref())
-            .ok_or_else(|| ConnErr::from(Msg::ObsVideoUnreadable.now()))?;
-        if encoder.is_none() {
-            if let Some(fallback) = crate::obs_env::profile_video_codec() {
-                parsed.video_codec = fallback;
-            }
-        }
-        Ok(parsed)
-    })();
+    let result = read_video_with(&mut socket);
     let _ = socket.close(None);
     result
+}
+fn read_video_with(socket: &mut Socket) -> Result<ObsVideo, ConnErr> {
+    let video = checked(
+        request_with(socket, "GetVideoSettings", "corneta-video", json!({}))?,
+        "GetVideoSettings",
+    )?;
+    let mode = profile_parameter(socket, "Output", "Mode")?;
+    let bitrate = profile_parameter(socket, "SimpleOutput", "VBitrate")?;
+    let simple = profile_value(&mode) == Some("Simple");
+    let (enc_cat, enc_name) = if simple {
+        ("SimpleOutput", "StreamEncoder")
+    } else {
+        ("AdvOut", "Encoder")
+    };
+    let encoder = profile_parameter(socket, enc_cat, enc_name).ok();
+    let mut parsed = parse_obs_video_with_encoder(&video, &mode, &bitrate, encoder.as_ref())
+        .ok_or_else(|| ConnErr::from(Msg::ObsVideoUnreadable.now()))?;
+    if encoder.is_none() {
+        if let Some(fallback) = crate::obs_env::profile_video_codec() {
+            parsed.video_codec = fallback;
+        }
+    }
+    Ok(parsed)
 }
 
 /// Writes only the output (scaled) resolution, the frame rate and, in simple mode, the bitrate.
 fn write_video(host: &str, port: u16, password: &str, video: &ObsVideo) -> Result<(), ConnErr> {
     let mut socket = connect_identify(host, port, password)?;
-    let result = (|| {
-        checked(
-            request_with(
-                &mut socket,
-                "SetVideoSettings",
-                "corneta-set-video",
-                json!({
-                    "outputWidth": video.output_width,
-                    "outputHeight": video.output_height,
-                    "fpsNumerator": video.fps_numerator,
-                    "fpsDenominator": video.fps_denominator,
-                }),
-            )?,
-            "SetVideoSettings",
-        )?;
-        if let Some(kbps) = video.simple_kbps {
-            checked(
-                request_with(
-                    &mut socket,
-                    "SetProfileParameter",
-                    "corneta-set-bitrate",
-                    json!({
-                        "parameterCategory": "SimpleOutput",
-                        "parameterName": "VBitrate",
-                        "parameterValue": kbps.to_string(),
-                    }),
-                )?,
-                "SetProfileParameter",
-            )?;
-        }
-        Ok(())
-    })();
+    let result = write_video_with(&mut socket, video);
     let _ = socket.close(None);
     result
+}
+fn write_video_with(socket: &mut Socket, video: &ObsVideo) -> Result<(), ConnErr> {
+    checked(
+        request_with(
+            socket,
+            "SetVideoSettings",
+            "corneta-set-video",
+            json!({
+                "outputWidth": video.output_width,
+                "outputHeight": video.output_height,
+                "fpsNumerator": video.fps_numerator,
+                "fpsDenominator": video.fps_denominator,
+            }),
+        )?,
+        "SetVideoSettings",
+    )?;
+    if let Some(kbps) = video.simple_kbps {
+        checked(
+            request_with(
+                socket,
+                "SetProfileParameter",
+                "corneta-set-bitrate",
+                json!({
+                    "parameterCategory": "SimpleOutput",
+                    "parameterName": "VBitrate",
+                    "parameterValue": kbps.to_string(),
+                }),
+            )?,
+            "SetProfileParameter",
+        )?;
+    }
+    Ok(())
 }
 
 fn even(n: u32) -> u32 {
@@ -634,20 +636,25 @@ pub fn apply_fit(
     limits: &crate::engine::CopyLimits,
     backup: &std::path::Path,
 ) -> Result<ObsVideo, ConnErr> {
-    let current = read_video(host, port, password)?;
-    let Some(next) = fit_video(&current, limits) else {
-        return Ok(current);
-    };
-    if !backup.is_file() {
-        let saved = serde_json::to_vec(&current)
-            .ok()
-            .and_then(|bytes| std::fs::write(backup, bytes).ok());
-        if saved.is_none() {
-            return Err(ConnErr::from(Msg::ObsVideoBackupFailed.now()));
+    let mut socket = connect_identify(host, port, password)?;
+    let result = (|| {
+        let current = read_video_with(&mut socket)?;
+        let Some(next) = fit_video(&current, limits) else {
+            return Ok(current);
+        };
+        if !backup.is_file() {
+            let saved = serde_json::to_vec(&current)
+                .ok()
+                .and_then(|bytes| std::fs::write(backup, bytes).ok());
+            if saved.is_none() {
+                return Err(ConnErr::from(Msg::ObsVideoBackupFailed.now()));
+            }
         }
-    }
-    write_video(host, port, password, &next)?;
-    Ok(next)
+        write_video_with(&mut socket, &next)?;
+        Ok(next)
+    })();
+    let _ = socket.close(None);
+    result
 }
 
 pub fn undo_fit(
@@ -833,12 +840,7 @@ pub fn poll_stats(
             }),
             _ => break,
         }
-        for _ in 0..20 {
-            if !running.load(Ordering::Relaxed) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        crate::wake::wait(running, Duration::from_secs(2));
     }
     let _ = socket.close(None);
 }
@@ -1096,34 +1098,30 @@ pub(crate) fn run_link(
         }
     };
     let pause = |ms: u64| {
-        for _ in 0..(ms / 100) {
-            if !alive.load(Ordering::Relaxed) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(100));
-        }
+        crate::wake::wait_while(Duration::from_millis(ms), || {
+            alive.load(Ordering::Relaxed) && wanted()
+        })
     };
     while alive.load(Ordering::Relaxed) {
         if !wanted() {
             publish(LinkState::default());
             refuse_pending();
-            pause(400);
+            crate::wake::wait_while(Duration::from_secs(60), || {
+                alive.load(Ordering::Relaxed) && !wanted()
+            });
             continue;
         }
-        let mut socket = match connect_with_events(
-            crate::commands::OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password(),
-            LINK_EVENTS,
-        ) {
-            Ok(socket) => socket,
-            Err(_) => {
-                publish(LinkState::default());
-                refuse_pending();
-                pause(3000);
-                continue;
-            }
-        };
+        let (port, secret) = crate::obs_env::connection(&password());
+        let mut socket =
+            match connect_with_events(crate::commands::OBS_WS_HOST, port, &secret, LINK_EVENTS) {
+                Ok(socket) => socket,
+                Err(_) => {
+                    publish(LinkState::default());
+                    refuse_pending();
+                    pause(3000);
+                    continue;
+                }
+            };
         if let tungstenite::stream::MaybeTlsStream::Plain(tcp) = socket.get_mut() {
             let _ = tcp.set_read_timeout(Some(Duration::from_millis(200)));
         }

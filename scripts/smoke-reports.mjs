@@ -249,7 +249,7 @@ try {
     code: "Enter",
     windowsVirtualKeyCode: 13,
   });
-  await until(`!!document.querySelector('[role="dialog"]')`);
+  await until(`!!document.activeElement?.closest('[role="dialog"]')`);
   await call("Input.dispatchKeyEvent", {
     type: "keyDown",
     key: "Escape",
@@ -305,8 +305,12 @@ try {
       const chat = Array.from({length:10000},(_,i)=>JSON.stringify({t:i,m:'message '+i,i:String(i),p:'twitch'}));
       chat.push(JSON.stringify({t:20000,del:'5000'}));
       const page = await run({kind:'chat',raw:chat.join('\\n'),epoch:5100});
-      const latePage = await run({kind:'chat',raw:chat.join('\\n'),epoch:9000});
-      const exported = await run({kind:'export',data:detail.data,analysis:detail.analysis,format:'json',anonymous:true,locale:'pt-BR'});
+      const latePage = await run({kind:'chatPage',epoch:9000});
+      const exported = await run({kind:'export',changes:{markers:detail.data.markers,offsetMs:detail.data.offsetMs,recordingsDeleted:false},format:'json',anonymous:true,locale:'pt-BR'});
+      if(!(exported.content instanceof Uint8Array))throw Error("Expected a transferred report");
+      JSON.parse(new TextDecoder().decode(exported.content));
+      await run({kind:"clearChat"});
+      if((await run({kind:"chatPage",epoch:5100})).total!==0)throw Error("Retained chat after clear");
       return {samples:detail.data.samples.length,detached:bytes.byteLength===0,pageSize:page.messages.length,latePageSize:latePage.messages.length,seekChangedPage:latePage.messages.some(message=>message.i==='9000')&&!page.messages.some(message=>message.i==='9000'),total:page.total,deleted:page.messages.find(message=>message.i==='5000').deleted,exportBytes:exported.content.length,analysisMs};
     } finally { worker.terminate(); }
   })()`);
@@ -318,6 +322,44 @@ try {
   assert(result.latePageSize <= 700);
   assert(result.seekChangedPage);
   assert(result.exportBytes > 0);
+  stage = "small-chat-window";
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 320,
+    height: 600,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", { url: base + "/chat.html" });
+  await until("document.querySelectorAll('[role=tab]').length===3");
+  await until("!!document.querySelector('button[aria-expanded=false]')");
+  assert.equal(await evaluate("document.documentElement.lang"), locale);
+  await evaluate(
+    "document.querySelector('button[aria-expanded=false]').click()",
+  );
+  await until("!!document.getElementById('popout-settings')");
+  assert(
+    await evaluate(
+      "document.getElementById('popout-settings').getBoundingClientRect().height<=361 && document.documentElement.scrollWidth<=321",
+    ),
+    "Floating chat settings must fit the viewport",
+  );
+  await call("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await until("!document.getElementById('popout-settings')");
+  stage = "deck-welcome";
+  await call("Page.navigate", { url: base + "/deck.html" });
+  await until("!!document.querySelector('.deck-root h1')");
+  assert.equal(await evaluate("document.documentElement.lang"), locale);
+  assert(
+    await evaluate(
+      "!!document.querySelector('link[rel=manifest]') && document.documentElement.scrollWidth<=321",
+    ),
+    "Deck must show an installable layout without overflow",
+  );
   assert.deepEqual(errors, []);
   const summary = {
     outcome: "passed",

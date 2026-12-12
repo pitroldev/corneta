@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { MessageSquare } from "lucide-react";
 import { useI18n } from "../lib/i18n";
 import { useStore } from "../lib/store";
@@ -37,7 +37,7 @@ function asLiveChatMessage(message: ReplayChatMessage): ChatMessage {
   return converted;
 }
 
-export function ReplayChatPanel({
+export const ReplayChatPanel = memo(function ReplayChatPanel({
   messages,
   gap,
   showDeleted,
@@ -130,4 +130,4 @@ export function ReplayChatPanel({
       />
     </aside>
   );
-}
+});

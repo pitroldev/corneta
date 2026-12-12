@@ -151,7 +151,7 @@ function DeckPreview({ paired }: { paired: boolean }) {
             <span
               className={cn(
                 "flex -rotate-2 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 font-display text-[10px] font-extrabold leading-none shadow-[2px_2px_0_0_var(--color-night)] transition-colors duration-200",
-                brb ? "bg-brass text-brass-ink" : "bg-live text-white",
+                brb ? "bg-brass text-brass-ink" : "bg-live text-night",
               )}
             >
               <span className="size-1.5 rounded-full bg-current" />

@@ -16,11 +16,18 @@ use crate::session;
 use crate::AppState;
 
 const MAX_STEM_LEN: usize = 64;
-const MAX_BATCH_CLIPS: usize = 100;
-const MAX_SLICES_PER_CLIP: usize = 24;
-const MIN_FREE_FLOOR_BYTES: u64 = 256 * 1024 * 1024;
-/// Rough 12 Mbps headroom estimate per second of exported clip when sizing disk checks.
-const BYTES_PER_CLIP_SEC: u64 = 1_500_000;
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExportLimits {
+    max_clips: usize,
+    max_parts: usize,
+    reserve_bytes: u64,
+    bytes_per_second: u64,
+}
+static LIMITS: std::sync::LazyLock<ExportLimits> = std::sync::LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../src/lib/export/limits.json"))
+        .expect("valid clip limits")
+});
 const VERTICAL_W: u32 = 1080;
 const VERTICAL_H: u32 = 1920;
 
@@ -57,6 +64,8 @@ pub struct ClipProgressEvent {
     pub done: usize,
     pub total: usize,
     pub current_name: String,
+    pub active: usize,
+    pub failed: usize,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -66,6 +75,13 @@ pub struct BatchClipResult {
     pub saved: Vec<String>,
     pub cancelled: bool,
     pub failed: usize,
+    pub failures: Vec<ClipFailure>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+pub struct ClipFailure {
+    slug: String,
+    reason: String,
 }
 
 struct RunningGuard;
@@ -289,6 +305,14 @@ pub(crate) fn concat_copy_args(list_file: &Path, dest: &Path) -> Vec<String> {
     ]
 }
 
+fn intermediate_copy_args(slice: &ClipSegmentSlice, dest: &Path) -> Vec<String> {
+    let mut args = single_copy_args(slice, dest);
+    if let Some(i) = args.iter().position(|arg| arg == "-movflags") {
+        args.drain(i..i + 2);
+    }
+    args
+}
+
 fn push_video_encode_args(args: &mut Vec<String>, codec: &str) {
     args.extend(["-c:v".into(), codec.into()]);
     if codec == "libx264" {
@@ -362,7 +386,9 @@ pub(crate) fn vertical_clip_args(
         }
     }
     push_video_encode_args(&mut args, codec);
-    if with_audio {
+    if with_audio && slices.len() == 1 {
+        args.extend(["-c:a", "copy"].map(String::from));
+    } else if with_audio {
         args.extend([
             "-c:a".into(),
             "aac".into(),
@@ -445,15 +471,36 @@ fn required_disk_bytes(clips: &[BatchClipSpec]) -> u64 {
         .flat_map(|c| c.slices.iter())
         .map(|s| s.end_ms.saturating_sub(s.start_ms))
         .sum();
-    let est = (total_ms / 1000).saturating_mul(BYTES_PER_CLIP_SEC);
-    MIN_FREE_FLOOR_BYTES.saturating_add(est)
+    let est = (total_ms / 1000).saturating_mul(LIMITS.bytes_per_second);
+    LIMITS.reserve_bytes.saturating_add(est)
 }
 
+static SOFTWARE_ENCODER: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+static HARDWARE_ENCODERS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 async fn run_ffmpeg_cancelable(
     app: &AppHandle,
     args: Vec<String>,
     allow_cancel: bool,
 ) -> Result<(), RunError> {
+    let encoder = args
+        .windows(2)
+        .find(|p| p[0] == "-c:v")
+        .map(|p| p[1].as_str());
+    let _permit = match encoder {
+        None | Some("copy") => None,
+        Some("libx264") => Some(
+            SOFTWARE_ENCODER
+                .acquire()
+                .await
+                .expect("permanent encoder semaphore"),
+        ),
+        _ => Some(
+            HARDWARE_ENCODERS
+                .acquire()
+                .await
+                .expect("permanent encoder semaphore"),
+        ),
+    };
     if allow_cancel && BATCH_CANCEL.load(Ordering::Relaxed) {
         return Err(RunError::Cancelled);
     }
@@ -478,12 +525,8 @@ async fn run_ffmpeg_cancelable(
                     }
                 }
                 Some(CommandEvent::Terminated(payload)) => {
-                    if allow_cancel && BATCH_CANCEL.load(Ordering::Relaxed) {
-                        return Err(RunError::Cancelled);
-                    }
-                    if payload.code == Some(0) {
-                        return Ok(());
-                    }
+                    if payload.code == Some(0) {return Ok(());}
+                    if allow_cancel && BATCH_CANCEL.load(Ordering::Relaxed){return Err(RunError::Cancelled);}
                     let msg = stderr.trim().to_string();
                     return Err(RunError::Failed(if msg.is_empty() {
                         format!("ffmpeg exited with {:?}", payload.code)
@@ -496,8 +539,16 @@ async fn run_ffmpeg_cancelable(
             },
             _ = tick.tick(), if allow_cancel => {
                 if BATCH_CANCEL.load(Ordering::Relaxed) {
-                    let _ = child.kill();
-                    return Err(RunError::Cancelled);
+                    let _=child.kill();
+                    let stopped=tokio::time::timeout(Duration::from_secs(5),async {
+                        while let Some(event)=rx.recv().await {
+                            if let CommandEvent::Terminated(payload)=event {
+                                return if payload.code==Some(0){Ok(())}else{Err(RunError::Cancelled)};
+                            }
+                        }
+                        Err(RunError::Cancelled)
+                    }).await;
+                    return stopped.unwrap_or_else(|_|Err(RunError::Failed("Timed out waiting for encoder shutdown".into())));
                 }
             }
         }
@@ -523,6 +574,30 @@ async fn run_vertical_with_fallback(
     for codec in codecs {
         for with_audio in [true, false] {
             let args = vertical_clip_args(slices, reframe, codec, with_audio, dest);
+            if slices.len() == 1 && codec != "libx264" && crate::gpu_pipeline::enabled() {
+                if let Some(mut gpu) = crate::gpu_pipeline::candidate_for_live(
+                    &Default::default(),
+                    app,
+                    &args,
+                    &AtomicBool::new(true),
+                )
+                .await
+                {
+                    if gpu
+                        .windows(2)
+                        .any(|a| a[0] == "-hwaccel_output_format" && a[1] != "nv12")
+                    {
+                        if let Some(i) = gpu.iter().position(|arg| arg == "-pix_fmt") {
+                            gpu.drain(i..i + 2);
+                        }
+                    }
+                    match run_ffmpeg_cancelable(app, gpu, allow_cancel).await {
+                        Ok(()) => return Ok(()),
+                        Err(RunError::Cancelled) => return Err(RunError::Cancelled),
+                        Err(RunError::Failed(_)) => {}
+                    }
+                }
+            }
             match run_ffmpeg_cancelable(app, args, allow_cancel).await {
                 Ok(()) => return Ok(()),
                 Err(RunError::Cancelled) => return Err(RunError::Cancelled),
@@ -576,12 +651,14 @@ async fn export_one_clip(
             let mut list_body = String::new();
             for (idx, slice) in slices.iter().enumerate() {
                 let part = tmp.path().join(format!("part-{idx:02}.mp4"));
-                let args = single_copy_args(slice, &part);
+                let args = intermediate_copy_args(slice, &part);
                 run_ffmpeg_cancelable(app, args, ctx.allow_cancel).await?;
                 list_body.push_str(&format!("file '{}'\n", escape_concat_path(&part)));
             }
             let list_file = tmp.path().join("concat.txt");
-            std::fs::write(&list_file, list_body).map_err(|e| RunError::Failed(e.to_string()))?;
+            tokio::fs::write(&list_file, list_body)
+                .await
+                .map_err(|e| RunError::Failed(e.to_string()))?;
             let copy_res =
                 run_ffmpeg_cancelable(app, concat_copy_args(&list_file, dest), ctx.allow_cancel)
                     .await;
@@ -593,7 +670,8 @@ async fn export_one_clip(
                         return Err(err);
                     }
                     // Incompatible segments across a reconnection fall back to filter concat.
-                    let codec = ctx.hw_codec.unwrap_or("libx264");
+                    let hardware = crate::commands::detect_hw_encoder(app).await;
+                    let codec = hardware.as_deref().unwrap_or("libx264");
                     let mut last_err = err;
                     for c in if codec == "libx264" {
                         vec!["libx264"]
@@ -622,12 +700,17 @@ pub async fn export_single_slices(
     slices: Vec<ClipSegmentSlice>,
 ) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
-    if slices.is_empty() || slices.len() > MAX_SLICES_PER_CLIP {
+    if slices.is_empty() || slices.len() > LIMITS.max_parts {
         return Err(Msg::SessionNotFound.now());
     }
-    for slice in &slices {
-        validate_slice(slice)?;
-    }
+    let slices = tauri::async_runtime::spawn_blocking(move || {
+        for slice in &slices {
+            validate_slice(slice)?;
+        }
+        Ok::<_, String>(slices)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     let (tx, rx) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
@@ -644,11 +727,7 @@ pub async fn export_single_slices(
         let eng = state.engine.lock().unwrap();
         (eng.live || eng.rehearsing, eng.begin_pending_activity())
     };
-    let hw_codec = if !live_or_rehearsing && slices.len() > 1 {
-        crate::commands::detect_hw_encoder(&app).await
-    } else {
-        None
-    };
+
     let temp_root = dest
         .parent()
         .map(Path::to_path_buf)
@@ -656,7 +735,7 @@ pub async fn export_single_slices(
     let ctx = ClipRunContext {
         format: ClipExportFormat::Copy,
         reframe: None,
-        hw_codec: hw_codec.as_deref(),
+        hw_codec: None,
         allow_reencode_fallback: !live_or_rehearsing,
         temp_root: &temp_root,
         allow_cancel: false,
@@ -664,11 +743,11 @@ pub async fn export_single_slices(
     match export_one_clip(&app, &slices, &ctx, &dest).await {
         Ok(()) => Ok(Some(dest.to_string_lossy().to_string())),
         Err(RunError::Cancelled) => {
-            let _ = std::fs::remove_file(&dest);
+            let _ = tokio::fs::remove_file(&dest).await;
             Ok(None)
         }
         Err(RunError::Failed(msg)) => {
-            let _ = std::fs::remove_file(&dest);
+            let _ = tokio::fs::remove_file(&dest).await;
             Err(msg)
         }
     }
@@ -682,31 +761,36 @@ pub async fn export_batch(
     format: ClipExportFormat,
     reframe: Option<Reframe>,
 ) -> Result<BatchClipResult, String> {
-    if clips.is_empty() || clips.len() > MAX_BATCH_CLIPS {
+    if clips.is_empty() || clips.len() > LIMITS.max_clips {
         return Err(Msg::ClipsEmpty.now());
     }
     let _running = RunningGuard::acquire()?;
 
-    let dest_dir = PathBuf::from(dir.trim());
-    if !recorder::check_dir(&dest_dir).ok {
-        return Err(Msg::ClipsInvalidDir.now());
-    }
-    let needed = required_disk_bytes(&clips);
-    if let Some(free) = recorder::free_bytes(&dest_dir) {
-        if free < needed {
-            return Err(Msg::ClipsDiskLow.now());
+    let (clips, dest_dir) = tauri::async_runtime::spawn_blocking(move || {
+        let dest_dir = PathBuf::from(dir.trim());
+        if !recorder::check_dir(&dest_dir).ok {
+            return Err(Msg::ClipsInvalidDir.now());
         }
-    }
+        let needed = required_disk_bytes(&clips);
+        if let Some(free) = recorder::free_bytes(&dest_dir) {
+            if free < needed {
+                return Err(Msg::ClipsDiskLow.now());
+            }
+        }
 
-    for clip in &clips {
-        if clip.slices.is_empty() || clip.slices.len() > MAX_SLICES_PER_CLIP {
-            return Err(Msg::SessionNotFound.now());
+        for clip in &clips {
+            if clip.slices.is_empty() || clip.slices.len() > LIMITS.max_parts {
+                return Err(Msg::SessionNotFound.now());
+            }
+            for slice in &clip.slices {
+                validate_slice(slice)?;
+            }
         }
-        for slice in &clip.slices {
-            validate_slice(slice)?;
-        }
-    }
 
+        Ok::<_, String>((clips, dest_dir))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     // Streaming comes before auxiliary tasks: block re-encoding batches during live or rehearsal.
     let (live_or_rehearsing, _activity) = {
         let state = app.state::<AppState>();
@@ -718,8 +802,7 @@ pub async fn export_batch(
         (busy, eng.begin_pending_activity())
     };
 
-    let needs_hw = format == ClipExportFormat::Vertical
-        || (!live_or_rehearsing && clips.iter().any(|c| c.slices.len() > 1));
+    let needs_hw = format == ClipExportFormat::Vertical;
     let hw_codec = if needs_hw {
         crate::commands::detect_hw_encoder(&app).await
     } else {
@@ -727,62 +810,134 @@ pub async fn export_batch(
     };
 
     let total = clips.len();
-    let mut saved: Vec<String> = Vec::with_capacity(total);
-    let mut failed = 0usize;
+    let mut saved = Vec::with_capacity(total);
+    let mut failures = Vec::new();
+    let mut slugs = std::collections::HashMap::new();
     let mut cancelled = false;
 
-    for (index, clip) in clips.iter().enumerate() {
-        if BATCH_CANCEL.load(Ordering::Relaxed) {
-            cancelled = true;
-            break;
-        }
-        let dest = resolve_unique_mp4_path(&dest_dir, &clip.slug);
-        let file_name = dest
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("clip.mp4")
-            .to_string();
+    let limit = match format {
+        ClipExportFormat::Copy if !live_or_rehearsing => 3,
+        ClipExportFormat::Vertical if hw_codec.is_some() => 2,
+        _ => 1,
+    };
+    let mut jobs = tokio::task::JoinSet::new();
+    let mut queue = clips.into_iter().enumerate();
+    let mut completed = 0;
+    let progress = |done, active, failed, current_name| {
         let _ = app.emit(
             "clips://progress",
             ClipProgressEvent {
-                done: index,
+                done,
                 total,
-                current_name: file_name.clone(),
+                active,
+                failed,
+                current_name,
             },
         );
-
-        let ctx = ClipRunContext {
-            format,
-            reframe: reframe.as_ref(),
-            hw_codec: hw_codec.as_deref(),
-            allow_reencode_fallback: !live_or_rehearsing,
-            temp_root: &dest_dir,
-            allow_cancel: true,
-        };
-        match export_one_clip(&app, &clip.slices, &ctx, &dest).await {
-            Ok(()) => saved.push(dest.to_string_lossy().to_string()),
-            Err(RunError::Cancelled) => {
-                let _ = std::fs::remove_file(&dest);
-                cancelled = true;
+    };
+    loop {
+        while jobs.len() < limit && !BATCH_CANCEL.load(Ordering::Relaxed) {
+            let Some((index, clip)) = queue.next() else {
                 break;
+            };
+            let directory = dest_dir.clone();
+            let slug = clip.slug.clone();
+            let reservation = tauri::async_runtime::spawn_blocking(move || {
+                let dest = resolve_unique_mp4_path(&directory, &slug);
+                std::fs::File::create_new(&dest).map(|_| dest)
+            })
+            .await
+            .map_err(|e| e.to_string())?;
+            let dest = match reservation {
+                Ok(dest) => dest,
+                Err(err) => {
+                    log::warn!("clips: could not reserve output: {err}");
+                    failures.push(ClipFailure {
+                        slug: clip.slug,
+                        reason: Msg::ClipsReserveFailed.now(),
+                    });
+                    completed += 1;
+                    progress(completed, jobs.len(), failures.len(), String::new());
+                    continue;
+                }
+            };
+            let file_name = dest
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("clip.mp4")
+                .to_string();
+            progress(completed, jobs.len() + 1, failures.len(), file_name.clone());
+            let (app, reframe, hw_codec, dest_dir) = (
+                app.clone(),
+                reframe.clone(),
+                hw_codec.clone(),
+                dest_dir.clone(),
+            );
+            let slug = clip.slug.clone();
+            let handle = jobs.spawn(async move {
+                let ctx = ClipRunContext {
+                    format,
+                    reframe: reframe.as_ref(),
+                    hw_codec: hw_codec.as_deref(),
+                    allow_reencode_fallback: !live_or_rehearsing,
+                    temp_root: &dest_dir,
+                    allow_cancel: true,
+                };
+                let result = export_one_clip(&app, &clip.slices, &ctx, &dest).await;
+                (index, dest, file_name, result)
+            });
+            slugs.insert(handle.id(), slug);
+        }
+        let Some(job) = jobs.join_next_with_id().await else {
+            break;
+        };
+        let (task, (index, dest, file_name, result)) = match job {
+            Ok(out) => out,
+            Err(error) => {
+                failures.push(ClipFailure {
+                    slug: slugs.remove(&error.id()).unwrap_or_default(),
+                    reason: Msg::ClipsExportFailed.now(),
+                });
+                completed += 1;
+                progress(completed, jobs.len(), failures.len(), String::new());
+                continue;
             }
-            Err(RunError::Failed(msg)) => {
-                let _ = std::fs::remove_file(&dest);
-                log::warn!("clips: failed to export {file_name}: {msg}");
-                failed += 1;
+        };
+        let slug = slugs.remove(&task).unwrap_or_default();
+        match result {
+            Ok(()) => {
+                saved.push((index, dest.to_string_lossy().to_string()));
+                completed += 1;
+            }
+            Err(error) => {
+                let reason = match error {
+                    RunError::Cancelled => {
+                        cancelled = true;
+                        None
+                    }
+                    RunError::Failed(msg) => {
+                        log::warn!("clips: failed to export {file_name}: {msg}");
+                        Some(Msg::ClipsExportFailed.now())
+                    }
+                };
+                let cleanup = tokio::fs::remove_file(&dest).await;
+                let reason = if cleanup.is_err_and(|e| e.kind() != std::io::ErrorKind::NotFound) {
+                    Some(Msg::ClipsCleanupFailed.now())
+                } else {
+                    reason
+                };
+                if let Some(reason) = reason {
+                    failures.push(ClipFailure { slug, reason });
+                    completed += 1;
+                }
             }
         }
+        progress(completed, jobs.len(), failures.len(), String::new());
     }
-
-    let _ = app.emit(
-        "clips://progress",
-        ClipProgressEvent {
-            done: if cancelled { saved.len() } else { total },
-            total,
-            current_name: String::new(),
-        },
-    );
-
+    cancelled |= BATCH_CANCEL.load(Ordering::Relaxed) && completed < total;
+    saved.sort_unstable_by_key(|(i, _)| *i);
+    let saved: Vec<_> = saved.into_iter().map(|(_, path)| path).collect();
+    progress(completed, 0, failures.len(), String::new());
     if !saved.is_empty() {
         *LAST_EXPORT_DIR.lock().unwrap() = Some(dest_dir.clone());
     }
@@ -791,7 +946,8 @@ pub async fn export_batch(
         dir: dest_dir.to_string_lossy().to_string(),
         saved,
         cancelled,
-        failed,
+        failed: failures.len(),
+        failures,
     })
 }
 
@@ -905,6 +1061,11 @@ mod tests {
                 end_ms: 8_000,
             },
         ];
+        let out = Path::new("clip.mp4");
+        assert!(!intermediate_copy_args(&slices[0], out).contains(&"+faststart".to_owned()));
+        assert!(vertical_clip_args(&slices[..1], None, "libx264", true, out)
+            .windows(2)
+            .any(|a| a == ["-c:a", "copy"]));
         let split_reframe = Reframe {
             x: 0.5,
             y: 0.5,

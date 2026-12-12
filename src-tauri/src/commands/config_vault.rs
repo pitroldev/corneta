@@ -10,10 +10,14 @@ pub fn take_config_notice() -> Option<String> {
 }
 
 #[tauri::command]
-pub fn get_config(app: AppHandle) -> AppConfig {
-    let mut cfg = config::load(&app);
-    refresh_secret_presence(&app, &mut cfg);
-    cfg
+pub async fn get_config(app: AppHandle) -> Result<AppConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut cfg = config::load(&app);
+        refresh_secret_presence(&app, &mut cfg);
+        cfg
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())
 }
 
 // Persistence clears credential flags; hydrate every config returned or emitted to a webview.
@@ -48,6 +52,12 @@ fn report_vanished_keys(app: &AppHandle, config: &AppConfig) {
 }
 
 fn refresh_secret_presence_with(config: &mut AppConfig, mut has_secret: impl FnMut(&str) -> bool) {
+    let mut presence = std::collections::HashMap::new();
+    let mut has_secret = |key: &str| {
+        *presence
+            .entry(key.to_owned())
+            .or_insert_with(|| has_secret(key))
+    };
     for target in &mut config.targets {
         target.has_key = has_secret(&target.id);
     }
@@ -66,22 +76,31 @@ fn refresh_secret_presence_with(config: &mut AppConfig, mut has_secret: impl FnM
 }
 
 #[tauri::command]
-pub fn save_config(app: AppHandle, config: AppConfig) -> Result<AppConfig, String> {
-    let mut config = config.validate_and_normalize()?;
-    let current = config::load(&app);
-    let disk_revision = current.revision;
-    if config.revision < disk_revision {
-        return Err(Msg::ConfigSaveStaleRevision.now());
-    }
-    config.revision = disk_revision.saturating_add(1);
-    // Phones pair and unpair through native prompts; a webview's copy may be stale.
-    config.settings.deck_devices = current.settings.deck_devices;
-    config::save(&app, &config)?;
-    crate::apply_native_language(&app, &config.settings.language);
-    refresh_secret_presence(&app, &mut config);
-    // Other webviews must update their save baseline without persisting this event again.
-    let _ = app.emit("config://changed", &config);
-    Ok(config)
+pub async fn save_config(app: AppHandle, config: AppConfig) -> Result<AppConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let _edit = state.config_edits.lock().unwrap();
+        let mut config = config.validate_and_normalize()?;
+        let current = config::load(&app);
+        let disk_revision = current.revision;
+        if config.revision < disk_revision {
+            return Err(Msg::ConfigSaveStaleRevision.now());
+        }
+        config.revision = disk_revision.saturating_add(1);
+        // Phones pair and unpair through native prompts; a webview's copy may be stale.
+        config.settings.deck_devices = current.settings.deck_devices;
+        config::save(&app, &config)?;
+        if current.active_profile_id != config.active_profile_id {
+            crate::chat::update_history_scope(&app, &config);
+        }
+        crate::apply_native_language(&app, &config.settings.language);
+        refresh_secret_presence(&app, &mut config);
+        // Other webviews must update their save baseline without persisting this event again.
+        let _ = app.emit("config://changed", &config);
+        Ok(config)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// Native edits (deck pairing and layout) take the same validation, save and broadcast as the webview's.
@@ -89,6 +108,8 @@ pub(crate) fn save_native_config(
     app: &AppHandle,
     edit: impl FnOnce(&mut AppConfig),
 ) -> Result<AppConfig, String> {
+    let state = app.state::<AppState>();
+    let _edit = state.config_edits.lock().unwrap();
     let mut config = config::load(app);
     edit(&mut config);
     let mut config = config.validate_and_normalize()?;
@@ -118,51 +139,68 @@ fn secret_namespace_exists(config: &AppConfig, namespace: &str) -> bool {
 }
 
 #[tauri::command]
-pub fn set_key(app: AppHandle, target_id: String, key: String) -> Result<(), String> {
-    config::validate_secret_namespace(&target_id)?;
-    if !secret_namespace_exists(&config::load(&app), &target_id) {
-        return Err(Msg::VaultNamespaceNotInConfig.now());
-    }
-    if key.len() > 8_192 {
-        return Err(Msg::VaultSecretTooBig.now());
-    }
-    keys::set_key(&target_id, &key)
+pub async fn set_key(app: AppHandle, target_id: String, key: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        config::validate_secret_namespace(&target_id)?;
+        if !secret_namespace_exists(&config::load(&app), &target_id) {
+            return Err(Msg::VaultNamespaceNotInConfig.now());
+        }
+        if key.len() > 8_192 {
+            return Err(Msg::VaultSecretTooBig.now());
+        }
+        keys::set_key(&target_id, &key)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn clear_key(app: AppHandle, target_id: String) -> Result<(), String> {
-    config::validate_secret_namespace(&target_id)?;
-    if !secret_namespace_exists(&config::load(&app), &target_id) {
-        return Err(Msg::VaultNamespaceNotInConfig.now());
-    }
-    keys::clear_key(&target_id)
+pub async fn clear_key(app: AppHandle, target_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        config::validate_secret_namespace(&target_id)?;
+        if !secret_namespace_exists(&config::load(&app), &target_id) {
+            return Err(Msg::VaultNamespaceNotInConfig.now());
+        }
+        keys::clear_key(&target_id)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn has_key(app: AppHandle, target_id: String) -> bool {
-    config::validate_secret_namespace(&target_id).is_ok()
-        && secret_namespace_exists(&config::load(&app), &target_id)
-        && keys::has_key(&target_id)
+pub async fn has_key(app: AppHandle, target_id: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        config::validate_secret_namespace(&target_id).is_ok()
+            && secret_namespace_exists(&config::load(&app), &target_id)
+            && keys::has_key(&target_id)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())
 }
 
 /// Export profiles and settings without stored credentials.
 #[tauri::command]
-pub fn export_config(app: AppHandle) -> Result<bool, String> {
+pub async fn export_config(app: AppHandle) -> Result<bool, String> {
     use tauri_plugin_dialog::DialogExt;
     let mut cfg = config::load(&app);
     cfg.settings.obs_password = String::new();
     cfg.settings.youtube_api_key = String::new();
     let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    match app
-        .dialog()
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
         .file()
         .add_filter(Msg::ConfigFilePickerFilter.now(), &["json"])
         .set_file_name("corneta-config.json")
-        .blocking_save_file()
-    {
+        .save_file(move |p| {
+            let _ = tx.send(p);
+        });
+    match rx.await.ok().flatten() {
         Some(p) => {
             let pb = p.into_path().map_err(|e| e.to_string())?;
-            std::fs::write(pb, json).map_err(|e| e.to_string())?;
+            tauri::async_runtime::spawn_blocking(move || std::fs::write(pb, json))
+                .await
+                .map_err(|_| "File writer failed".to_owned())?
+                .map_err(|e| e.to_string())?;
             Ok(true)
         }
         None => Ok(false),
@@ -170,31 +208,39 @@ pub fn export_config(app: AppHandle) -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub fn import_config(app: AppHandle) -> Result<bool, String> {
+pub async fn import_config(app: AppHandle) -> Result<bool, String> {
     use tauri_plugin_dialog::DialogExt;
-    let Some(p) = app
-        .dialog()
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
         .file()
         .add_filter(Msg::ConfigFilePickerFilter.now(), &["json"])
-        .blocking_pick_file()
-    else {
+        .pick_file(move |path| {
+            let _ = tx.send(path);
+        });
+    let Some(p) = rx.await.ok().flatten() else {
         return Ok(false);
     };
-    let pb = p.into_path().map_err(|e| e.to_string())?;
-    let content = config::read_config_file(&pb).map_err(|e| e.to_string())?;
-    let current = config::load(&app);
-    let mut cfg = config::config_from_import(&content, &current, crate::i18n::locale())?;
-    // Preserve the current configuration before replacing profiles and settings.
-    if let Ok(dir) = app.path().app_config_dir() {
-        if let Ok(json) = serde_json::to_string_pretty(&current) {
-            let _ = std::fs::write(dir.join("corneta-backup-antes-do-import.json"), json);
+    tauri::async_runtime::spawn_blocking(move || {
+        let pb = p.into_path().map_err(|e| e.to_string())?;
+        let content = config::read_config_file(&pb).map_err(|e| e.to_string())?;
+        let state = app.state::<AppState>();
+        let _edit = state.config_edits.lock().unwrap();
+        let current = config::load(&app);
+        let mut cfg = config::config_from_import(&content, &current, crate::i18n::locale())?;
+        // Preserve the current configuration before replacing profiles and settings.
+        if let Ok(dir) = app.path().app_config_dir() {
+            if let Ok(json) = serde_json::to_string_pretty(&current) {
+                let _ = std::fs::write(dir.join("corneta-backup-antes-do-import.json"), json);
+            }
         }
-    }
-    config::save(&app, &cfg)?;
-    crate::apply_native_language(&app, &cfg.settings.language);
-    refresh_secret_presence(&app, &mut cfg);
-    let _ = app.emit("config://changed", &cfg);
-    Ok(true)
+        config::save(&app, &cfg)?;
+        crate::apply_native_language(&app, &cfg.settings.language);
+        refresh_secret_presence(&app, &mut cfg);
+        let _ = app.emit("config://changed", &cfg);
+        Ok(true)
+    })
+    .await
+    .map_err(|_| "Configuration import failed".to_string())?
 }
 
 #[cfg(test)]

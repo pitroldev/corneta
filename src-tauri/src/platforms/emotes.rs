@@ -11,14 +11,16 @@ use crate::http_client as ureq;
 /// Emote code to image, plus the codes drawn over the previous emote (7TV zero-width).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ThirdParty {
-    pub urls: HashMap<String, String>,
-    pub overlay: HashSet<String>,
+    pub urls: std::sync::Arc<HashMap<String, String>>,
+    pub overlay: std::sync::Arc<HashSet<String>>,
 }
 
 impl ThirdParty {
-    fn extend(&mut self, other: ThirdParty) {
-        self.urls.extend(other.urls);
-        self.overlay.extend(other.overlay);
+    pub(crate) fn extend(&mut self, other: ThirdParty) {
+        std::sync::Arc::make_mut(&mut self.urls)
+            .extend(std::sync::Arc::unwrap_or_clone(other.urls));
+        std::sync::Arc::make_mut(&mut self.overlay)
+            .extend(std::sync::Arc::unwrap_or_clone(other.overlay));
     }
 }
 
@@ -39,7 +41,7 @@ fn add_bttv(v: &Value, set: &mut ThirdParty) {
             e.get("code").and_then(Value::as_str),
             e.get("id").and_then(Value::as_str),
         ) {
-            set.urls.insert(
+            std::sync::Arc::make_mut(&mut set.urls).insert(
                 code.to_string(),
                 format!("https://cdn.betterttv.net/emote/{id}/2x"),
             );
@@ -63,7 +65,7 @@ fn add_ffz(v: &Value, set: &mut ThirdParty) {
                     Some(rest) => format!("https://{rest}"),
                     None => u.to_string(),
                 };
-                set.urls.insert(name.to_string(), full);
+                std::sync::Arc::make_mut(&mut set.urls).insert(name.to_string(), full);
             }
         }
     }
@@ -79,7 +81,7 @@ fn add_7tv(emotes: &Value, set: &mut ThirdParty) {
             e.get("name").and_then(Value::as_str),
             e.get("id").and_then(Value::as_str),
         ) {
-            set.urls.insert(
+            std::sync::Arc::make_mut(&mut set.urls).insert(
                 name.to_string(),
                 format!("https://cdn.7tv.app/emote/{id}/2x.webp"),
             );
@@ -89,7 +91,7 @@ fn add_7tv(emotes: &Value, set: &mut ThirdParty) {
                 .and_then(Value::as_u64)
                 .unwrap_or(0);
             if flags & SEVENTV_ZERO_WIDTH != 0 || data_flags & SEVENTV_DATA_ZERO_WIDTH != 0 {
-                set.overlay.insert(name.to_string());
+                std::sync::Arc::make_mut(&mut set.overlay).insert(name.to_string());
             }
         }
     }
@@ -109,14 +111,30 @@ pub(crate) fn fetch_global_thirdparty() -> ThirdParty {
             }
         }
     }
+    static LOAD: Mutex<()> = Mutex::new(());
+    let _loading = LOAD.lock().ok();
+    if let Some((_, set)) = cache
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|(at, _)| at.elapsed() < Duration::from_secs(3600))
+    {
+        return set.clone();
+    }
     let mut set = ThirdParty::default();
-    if let Some(v) = fetch_json("https://api.betterttv.net/3/cached/emotes/global") {
+    let (bttv, ffz, seven) = std::thread::scope(|s| {
+        let b = s.spawn(|| fetch_json("https://api.betterttv.net/3/cached/emotes/global"));
+        let f = s.spawn(|| fetch_json("https://api.frankerfacez.com/v1/set/global"));
+        let seven = fetch_json("https://7tv.io/v3/emote-sets/global");
+        (b.join().ok().flatten(), f.join().ok().flatten(), seven)
+    });
+    if let Some(v) = bttv {
         add_bttv(&v, &mut set);
     }
-    if let Some(v) = fetch_json("https://api.frankerfacez.com/v1/set/global") {
+    if let Some(v) = ffz {
         add_ffz(&v, &mut set);
     }
-    if let Some(v) = fetch_json("https://7tv.io/v3/emote-sets/global") {
+    if let Some(v) = seven {
         add_7tv(v.get("emotes").unwrap_or(&Value::Null), &mut set);
     }
     // A temporary network failure must not suppress emotes for the entire TTL.

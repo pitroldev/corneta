@@ -47,8 +47,29 @@ export const useToasts = create<ToastState>((set) => {
     toasts: [],
     push: (kind, message, action, duration = 3400) => {
       const id = Math.random().toString(36).slice(2);
-      set((s) => ({ toasts: [...s.toasts, { id, kind, message, action }] }));
-      arm(id, duration);
+      set((s) => {
+        const kept = s.toasts.filter(
+          (item) =>
+            item.action ||
+            action ||
+            item.kind !== kind ||
+            item.message !== message,
+        );
+        if (kept.length >= 3) {
+          const disposable = kept.findIndex((item) => !item.action);
+          if (disposable === -1 && !action) return s;
+          kept.splice(Math.max(disposable, 0), 1);
+        }
+        for (const item of s.toasts) {
+          if (kept.includes(item)) continue;
+          const timer = clocks.get(item.id);
+          if (timer?.handle) clearTimeout(timer.handle);
+          clocks.delete(item.id);
+        }
+        return { toasts: [...kept, { id, kind, message, action }] };
+      });
+      if (useToasts.getState().toasts.some((item) => item.id === id))
+        arm(id, duration);
     },
     dismiss: (id) => {
       const clock = clocks.get(id);

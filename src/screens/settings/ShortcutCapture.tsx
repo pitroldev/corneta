@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { captureShortcut, shortcutLabel } from "../../lib/shortcuts";
@@ -21,22 +21,8 @@ export function ShortcutCapture({
   const [hint, setHint] = useState<"needsModifier" | "unsupported" | null>(
     null,
   );
-  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const flashHint = useCallback((kind: "needsModifier" | "unsupported") => {
-    if (hintTimer.current) clearTimeout(hintTimer.current);
-    setHint(kind);
-    hintTimer.current = setTimeout(() => setHint(null), 1500);
-  }, []);
-  useEffect(
-    () => () => {
-      if (hintTimer.current) clearTimeout(hintTimer.current);
-    },
-    [],
-  );
-
   const onKey = (e: React.KeyboardEvent) => {
-    if (!capturing || disabled) return;
+    if (!capturing || disabled || e.key === "Tab") return;
     e.preventDefault();
     const result = captureShortcut({
       code: e.code,
@@ -54,7 +40,7 @@ export function ShortcutCapture({
     }
     if (result.kind === "ignore") return;
     if (result.kind === "needsModifier" || result.kind === "unsupported") {
-      flashHint(result.kind);
+      setHint(result.kind);
       return;
     }
     if (result.kind !== "shortcut") return;

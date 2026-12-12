@@ -99,6 +99,15 @@ export function SettingsScreen() {
   const live = useStore(
     (s) => s.snapshot.state === "live" || s.snapshot.state === "starting",
   );
+  const [filter, setFilter] = useState("");
+  const [jump, setJump] = useState<string | null>(null);
+  useEffect(() => {
+    if (!jump) return;
+    const el = document.getElementById(jump);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
+    setJump(null);
+  }, [jump]);
   const requestedTab = useStore((s) => s.settingsTab);
   const setSettingsTab = useStore((s) => s.setSettingsTab);
 
@@ -160,6 +169,76 @@ export function SettingsScreen() {
       </div>
     );
   }
+  const options: { tab: SettingsTab; section: string; key: MessageKey }[] = [
+    { tab: "obs", section: "obs.ingest", key: "settings.obs.ingest.title" },
+    {
+      tab: "obs",
+      section: "obs.autoconfig",
+      key: "settings.obs.autoconfig.title",
+    },
+    { tab: "obs", section: "obs.password", key: "settings.obs.password.title" },
+    {
+      tab: "obs",
+      section: "obs.autostart",
+      key: "settings.obs.autostart.title",
+    },
+    { tab: "safety", section: "safety", key: "settings.safety.title" },
+    { tab: "safety", section: "safety.brb", key: "settings.safety.brb.title" },
+    {
+      tab: "safety",
+      section: "safety.blackScreen",
+      key: "settings.safety.blackScreen.title",
+    },
+    {
+      tab: "safety",
+      section: "safety.frozen",
+      key: "settings.safety.frozen.title",
+    },
+    {
+      tab: "safety",
+      section: "safety.silent",
+      key: "settings.safety.silent.title",
+    },
+    {
+      tab: "safety",
+      section: "safety.bitrate",
+      key: "settings.safety.bitrate.title",
+    },
+    {
+      tab: "safety",
+      section: "safety.loudness",
+      key: "settings.safety.loudness.title",
+    },
+    { tab: "general", section: "record", key: "settings.record.title" },
+    { tab: "general", section: "hotkey", key: "settings.hotkey.title" },
+    { tab: "general", section: "deck", key: "settings.deck.title" },
+    { tab: "general", section: "system", key: "settings.system.title" },
+    {
+      tab: "general",
+      section: "system.tray",
+      key: "settings.system.tray.title",
+    },
+    {
+      tab: "general",
+      section: "system.autostart",
+      key: "settings.system.autostart.title",
+    },
+    { tab: "general", section: "appearance", key: "settings.appearance.title" },
+    { tab: "general", section: "language", key: "settings.language.title" },
+    { tab: "general", section: "data", key: "settings.data.title" },
+    {
+      tab: "general",
+      section: "data.backup",
+      key: "settings.data.backup.title",
+    },
+  ];
+  const matches = filter.trim()
+    ? options.filter((item) =>
+        t(item.key)
+          .toLocaleLowerCase()
+          .includes(filter.trim().toLocaleLowerCase()),
+      )
+    : [];
   const { ingest, settings } = config;
   const portShown = portDraft ?? String(ingest.port);
   const portNum = Number(portShown);
@@ -204,8 +283,46 @@ export function SettingsScreen() {
         subtitle={t("settings.header.subtitle")}
       />
 
+      <div className="mb-3">
+        <Input
+          type="search"
+          placeholder={t("settings.search")}
+          aria-label={t("settings.search")}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setFilter("");
+          }}
+        />
+        {filter.trim() && (
+          <div className="mt-1 max-h-52 overflow-y-auto rounded-md border border-border bg-surface p-1">
+            {matches.map((item) => (
+              <button
+                type="button"
+                key={item.key}
+                onClick={() => {
+                  setFilter("");
+                  setTab(item.tab);
+                  setJump(item.section);
+                }}
+                className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-surface-3"
+              >
+                {t(item.key)}
+              </button>
+            ))}
+            {!matches.length && (
+              <p role="status" className="px-3 py-2 text-sm text-ink-muted">
+                {t("settings.noResults")}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
       <RTabs.Root value={tab} onValueChange={(v) => setTab(v as SettingsTab)}>
-        <RTabs.List className="mb-5 flex flex-wrap gap-2">
+        <RTabs.List
+          aria-label={t("settings.header.title")}
+          className="mb-5 flex flex-wrap gap-2"
+        >
           {TABS.map((item) => {
             const Icon = item.icon;
             return (
@@ -226,10 +343,12 @@ export function SettingsScreen() {
         </RTabs.List>
 
         <RTabs.Content value="obs">
-          <Card className="mb-4">
+          <Card className="defer-card mb-4">
             <h3 className="flex items-center gap-2 text-lg">
               <Server className="size-5 text-brass" />{" "}
-              {t("settings.obs.ingest.title")}
+              <span id="obs.ingest" tabIndex={-1}>
+                {t("settings.obs.ingest.title")}
+              </span>
             </h3>
             <p className="mt-1 mb-4 text-xs text-ink-faint">
               {rich(t, "settings.obs.ingest.desc", {
@@ -319,10 +438,12 @@ export function SettingsScreen() {
             </Collapsible.Root>
           </Card>
 
-          <Card className="mb-4">
+          <Card className="defer-card mb-4">
             <h3 className="flex items-center gap-2 text-lg">
               <Plug className="size-5 text-brass" />{" "}
-              {t("settings.obs.autoconfig.title")}
+              <span id="obs.autoconfig" tabIndex={-1}>
+                {t("settings.obs.autoconfig.title")}
+              </span>
             </h3>
             <p className="mt-1 mb-4 text-xs text-ink-faint">
               {rich(t, "settings.obs.autoconfig.desc", {
@@ -340,7 +461,11 @@ export function SettingsScreen() {
             </p>
             <div className="divide-y divide-border-soft">
               <SettingRow
-                title={t("settings.obs.password.title")}
+                title={
+                  <span id="obs.password" tabIndex={-1}>
+                    {t("settings.obs.password.title")}
+                  </span>
+                }
                 desc={t("settings.obs.password.desc")}
               >
                 <div className="flex flex-col items-end gap-2">
@@ -355,7 +480,11 @@ export function SettingsScreen() {
                 </div>
               </SettingRow>
               <SettingRow
-                title={t("settings.obs.autostart.title")}
+                title={
+                  <span id="obs.autostart" tabIndex={-1}>
+                    {t("settings.obs.autostart.title")}
+                  </span>
+                }
                 desc={t("settings.obs.autostart.desc")}
               >
                 <Toggle
@@ -373,7 +502,9 @@ export function SettingsScreen() {
           <Card accent>
             <h3 className="mb-1 flex items-center gap-2 text-lg">
               <Shield className="size-5 text-brass" />{" "}
-              {t("settings.safety.title")}
+              <span id="safety" tabIndex={-1}>
+                {t("settings.safety.title")}
+              </span>
             </h3>
             <p className="mb-2 text-xs text-ink-faint">
               {t("settings.safety.desc")}
@@ -383,7 +514,11 @@ export function SettingsScreen() {
                 <SecurityFeature
                   preview={<BrbPreview />}
                   on={settings.brbEnabled}
-                  title={t("settings.safety.brb.title")}
+                  title={
+                    <span id="safety.brb" tabIndex={-1}>
+                      {t("settings.safety.brb.title")}
+                    </span>
+                  }
                   desc={t("settings.safety.brb.desc")}
                 >
                   <Toggle
@@ -403,7 +538,11 @@ export function SettingsScreen() {
                 <SecurityFeature
                   preview={<BlackScreenPreview />}
                   on={settings.blackScreenAlert}
-                  title={t("settings.safety.blackScreen.title")}
+                  title={
+                    <span id="safety.blackScreen" tabIndex={-1}>
+                      {t("settings.safety.blackScreen.title")}
+                    </span>
+                  }
                   desc={t("settings.safety.blackScreen.desc")}
                 >
                   <Toggle
@@ -418,7 +557,11 @@ export function SettingsScreen() {
                 <SecurityFeature
                   preview={<FrozenPreview />}
                   on={settings.frozenFrameAlert}
-                  title={t("settings.safety.frozen.title")}
+                  title={
+                    <span id="safety.frozen" tabIndex={-1}>
+                      {t("settings.safety.frozen.title")}
+                    </span>
+                  }
                   desc={t("settings.safety.frozen.desc")}
                 >
                   <Toggle
@@ -433,7 +576,11 @@ export function SettingsScreen() {
                 <SecurityFeature
                   preview={<SilentPreview />}
                   on={settings.silentAudioAlert}
-                  title={t("settings.safety.silent.title")}
+                  title={
+                    <span id="safety.silent" tabIndex={-1}>
+                      {t("settings.safety.silent.title")}
+                    </span>
+                  }
                   desc={t("settings.safety.silent.desc")}
                 >
                   <Toggle
@@ -448,7 +595,11 @@ export function SettingsScreen() {
                 <SecurityFeature
                   preview={<BitratePreview />}
                   on={settings.autoBitrate}
-                  title={t("settings.safety.bitrate.title")}
+                  title={
+                    <span id="safety.bitrate" tabIndex={-1}>
+                      {t("settings.safety.bitrate.title")}
+                    </span>
+                  }
                   desc={t("settings.safety.bitrate.desc")}
                 >
                   <Toggle
@@ -463,7 +614,11 @@ export function SettingsScreen() {
                 <SecurityFeature
                   preview={<LoudnessPreview />}
                   on={settings.loudnessNormalize}
-                  title={t("settings.safety.loudness.title")}
+                  title={
+                    <span id="safety.loudness" tabIndex={-1}>
+                      {t("settings.safety.loudness.title")}
+                    </span>
+                  }
                   desc={t("settings.safety.loudness.desc")}
                 >
                   <Toggle
@@ -483,11 +638,15 @@ export function SettingsScreen() {
         </RTabs.Content>
 
         <RTabs.Content value="general">
-          <RecordingSettings />
-          <Card className="mb-4">
+          <div id="record" tabIndex={-1}>
+            <RecordingSettings />
+          </div>
+          <Card className="defer-card mb-4">
             <h3 className="mb-1 flex items-center gap-2 text-lg">
               <Keyboard className="size-5 text-brass" />{" "}
-              {t("settings.hotkey.title")}
+              <span id="hotkey" tabIndex={-1}>
+                {t("settings.hotkey.title")}
+              </span>
             </h3>
             <p className="mb-3 text-xs text-ink-faint">
               {t("settings.hotkey.desc")}
@@ -514,6 +673,9 @@ export function SettingsScreen() {
                       variant="ghost"
                       size="sm"
                       disabled={shortcutBusy}
+                      aria-label={t("components.shortcuts.clear", {
+                        action: t(label),
+                      })}
                       onClick={() => void changeShortcut(action, key, "")}
                     >
                       <X className="size-4" /> {t("settings.hotkey.clear")}
@@ -524,16 +686,24 @@ export function SettingsScreen() {
             </div>
           </Card>
 
-          <DeckSettings />
+          <div id="deck" tabIndex={-1}>
+            <DeckSettings />
+          </div>
 
-          <Card className="mb-4">
+          <Card className="defer-card mb-4">
             <h3 className="mb-1 flex items-center gap-2 text-lg">
               <MonitorCog className="size-5 text-brass" />{" "}
-              {t("settings.system.title")}
+              <span id="system" tabIndex={-1}>
+                {t("settings.system.title")}
+              </span>
             </h3>
             <div className="divide-y divide-border-soft">
               <SettingRow
-                title={t("settings.system.tray.title")}
+                title={
+                  <span id="system.tray" tabIndex={-1}>
+                    {t("settings.system.tray.title")}
+                  </span>
+                }
                 desc={t("settings.system.tray.desc")}
               >
                 <Toggle
@@ -543,7 +713,11 @@ export function SettingsScreen() {
                 />
               </SettingRow>
               <SettingRow
-                title={t("settings.system.autostart.title")}
+                title={
+                  <span id="system.autostart" tabIndex={-1}>
+                    {t("settings.system.autostart.title")}
+                  </span>
+                }
                 desc={t("settings.system.autostart.desc")}
               >
                 <Toggle
@@ -555,10 +729,12 @@ export function SettingsScreen() {
             </div>
           </Card>
 
-          <Card className="mb-4">
+          <Card className="defer-card mb-4">
             <h3 className="mb-1 flex items-center gap-2 text-lg">
               <Palette className="size-5 text-brass" />{" "}
-              {t("settings.appearance.title")}
+              <span id="appearance" tabIndex={-1}>
+                {t("settings.appearance.title")}
+              </span>
             </h3>
             <div className="divide-y divide-border-soft">
               <SettingRow title={t("settings.appearance.lightTheme.title")}>
@@ -571,10 +747,15 @@ export function SettingsScreen() {
 
               {/* Language names use their own language so users can recover from an accidental locale choice. */}
               <SettingRow
-                title={t("settings.language.title")}
+                title={
+                  <span id="language" tabIndex={-1}>
+                    {t("settings.language.title")}
+                  </span>
+                }
                 desc={t("settings.language.desc")}
               >
                 <Select
+                  className="w-48 shrink-0"
                   aria-label={t("settings.language.title")}
                   value={settings.language}
                   onChange={(v) =>
@@ -595,12 +776,18 @@ export function SettingsScreen() {
           <Card>
             <h3 className="mb-1 flex items-center gap-2 text-lg">
               <Database className="size-5 text-brass" />{" "}
-              {t("settings.data.title")}
+              <span id="data" tabIndex={-1}>
+                {t("settings.data.title")}
+              </span>
             </h3>
             <TelemetrySettingsPanel />
             <div className="divide-y divide-border-soft">
               <SettingRow
-                title={t("settings.data.backup.title")}
+                title={
+                  <span id="data.backup" tabIndex={-1}>
+                    {t("settings.data.backup.title")}
+                  </span>
+                }
                 desc={t("settings.data.backup.desc")}
               >
                 <div className="flex gap-2">

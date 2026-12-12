@@ -314,7 +314,14 @@ export function slicesForGlobalRange(
   if (rangeEnd - rangeStart < MIN_SLICE_MS) return [];
 
   const slices: ClipSegmentSlice[] = [];
-  for (let i = 0; i < replay.segments.length; i++) {
+  let low = 0;
+  let high = replay.starts.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (replay.starts[mid] <= rangeStart) low = mid + 1;
+    else high = mid;
+  }
+  for (let i = Math.max(0, low - 1); i < replay.segments.length; i++) {
     const seg = replay.segments[i];
     const segStart = replay.starts[i];
     const segDur = Math.max(0, seg.endT - seg.t);

@@ -1,4 +1,7 @@
+import { Slider } from "./Slider";
+import { createPlaybackClock } from "../lib/playbackClock";
 import {
+  useSyncExternalStore,
   useCallback,
   useEffect,
   useMemo,
@@ -12,6 +15,7 @@ import {
   FolderOpen,
   LoaderCircle,
   Maximize2,
+  Minimize2,
   Pause,
   Play,
   Scissors,
@@ -27,7 +31,6 @@ import { useI18n } from "../lib/i18n";
 import { toast } from "../lib/toast";
 import { cn, errMsg } from "../lib/utils";
 import {
-  buildReplayIndex,
   enhancedCodecLabel,
   epochAtGlobal,
   firstEnhancedCodecLabel,
@@ -39,12 +42,7 @@ import {
   type ReplayIndex,
 } from "../lib/replay";
 import { slicesForGlobalRange } from "../lib/export/moments";
-import type {
-  ReplayChatGap,
-  ReplayChatMessage,
-  SessionData,
-  SessionMarker,
-} from "../lib/types";
+import type { SessionData, SessionMarker } from "../lib/types";
 import { ReplayChatPanel } from "./ReplayChatPanel";
 import {
   upperBoundChat,
@@ -74,8 +72,8 @@ const PLAY_RATES = [0.5, 1, 1.5, 2] as const;
 export function ReplayPlayer({
   data,
   sessionId,
-  chat: initialChat,
-  gaps: initialGaps,
+  initialChatPage,
+  idx,
   readChatPage,
   ticks,
   seek,
@@ -86,9 +84,10 @@ export function ReplayPlayer({
 }: {
   data: SessionData;
   sessionId: string;
-  chat: ReplayChatMessage[];
+  initialChatPage: ChatPage;
+  idx: ReplayIndex;
   readChatPage?: (epoch: number) => Promise<ChatPage>;
-  gaps: ReplayChatGap[];
+
   ticks: ReplayTick[];
   seek: SeekRequest | null;
   onPlayhead: (epoch: number | null) => void;
@@ -108,35 +107,30 @@ export function ReplayPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const previewRef = useRef<HTMLVideoElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      setFullscreen(
+        !!stageRef.current && document.fullscreenElement === stageRef.current,
+      );
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
 
-  const idx: ReplayIndex = useMemo(
-    () =>
-      buildReplayIndex(
-        data.recordings.map((r) => ({
-          seg: r.seg,
-          t: r.t,
-          path: r.path,
-          codec: r.codec,
-          estimated: r.estimated,
-          syncs: r.syncs,
-          endT: r.endT,
-        })),
-        data.clockJumps,
-        data.offsetMs,
-      ),
-    [data.clockJumps, data.offsetMs, data.recordings],
-  );
-
-  const [globalMs, setGlobalMs] = useState(0);
+  const position = useMemo(createPlaybackClock, []);
+  const currentMs = position.getSnapshot;
+  const setGlobalMs = position.set;
   const [segIndex, setSegIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<number>(1);
   const [offset, setOffset] = useState(data.offsetMs);
   const [hoverMs, setHoverMs] = useState<number | null>(null);
-  const [showDeleted, setShowDeleted] = useState(false);
+
   const [clipFrom, setClipFrom] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const deleteStep = useConfirm();
+  const [failedDeletion, setFailedDeletion] = useState<string | null>(null);
+  const retryDeletion = failedDeletion === sessionId;
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [showOffset, setShowOffset] = useState(false);
@@ -145,6 +139,24 @@ export function ReplayPlayer({
   const [failedUrl, setFailedUrl] = useState<string>();
   const previewSeek = useRef(0);
   const lastHover = useRef(0);
+  const appliedPreview = useRef<{
+    video: HTMLVideoElement;
+    target: number;
+  } | null>(null);
+  const seekPreview = (video: HTMLVideoElement) => {
+    if (!Number.isFinite(video.duration) || video.seeking) return;
+    const target = Math.min(
+      previewSeek.current,
+      Math.max(0, video.duration - 0.05),
+    );
+    if (
+      appliedPreview.current?.video === video &&
+      appliedPreview.current.target === target
+    )
+      return;
+    appliedPreview.current = { video, target };
+    if (Math.abs(video.currentTime - target) > 0.05) video.currentTime = target;
+  };
   const lastPreviewSeek = useRef(0);
   const pendingSeek = useRef<{ sec: number; play: boolean } | null>(null);
   const bindPreview = useCallback((node: HTMLVideoElement | null) => {
@@ -212,7 +224,7 @@ export function ReplayPlayer({
         v.currentTime = p.localSec;
       }
     },
-    [emitPlayhead, playing, segIndex, tuned],
+    [emitPlayhead, playing, segIndex, tuned, setGlobalMs],
   );
 
   const renewRecording = (prepare: boolean) => {
@@ -251,8 +263,16 @@ export function ReplayPlayer({
       if (!el || !stageRef.current?.contains(el) || !canControl) return;
       if (
         el.closest(
-          "button, a, input, textarea, select, [contenteditable='true'], [role='button'], [role='slider']",
+          "a, input, textarea, select, [contenteditable='true'], [role='button'], [role='slider']",
         )
+      )
+        return;
+      if (
+        e.defaultPrevented ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        (e.key === " " && el.closest("button"))
       )
         return;
       const step = e.shiftKey ? 60_000 : 10_000;
@@ -263,26 +283,26 @@ export function ReplayPlayer({
           break;
         case "ArrowLeft":
           e.preventDefault();
-          seekGlobal(globalMs - step);
+          seekGlobal((currentMs() ?? 0) - step);
           break;
         case "ArrowRight":
           e.preventDefault();
-          seekGlobal(globalMs + step);
+          seekGlobal((currentMs() ?? 0) + step);
           break;
         case ",":
           e.preventDefault();
-          seekGlobal(globalMs - 1000 / 30);
+          seekGlobal((currentMs() ?? 0) - 1000 / 30);
           break;
         case ".":
           e.preventDefault();
-          seekGlobal(globalMs + 1000 / 30);
+          seekGlobal((currentMs() ?? 0) + 1000 / 30);
           break;
         default:
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canControl, globalMs, seekGlobal, togglePlay]);
+  }, [canControl, currentMs, seekGlobal, togglePlay]);
 
   const applyVolume = (v: number) => {
     setVolume(v);
@@ -302,9 +322,16 @@ export function ReplayPlayer({
   /** Fullscreen the container so custom controls and the synchronized timeline remain visible. */
   const toggleFullscreen = () => {
     const box = stageRef.current;
+    box?.focus();
     if (!box) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void box.requestFullscreen().catch(() => {});
+    if (document.fullscreenElement)
+      void document
+        .exitFullscreen()
+        .catch(() => toast.error(t("replay.fullscreen.error")));
+    else
+      void box
+        .requestFullscreen()
+        .catch(() => toast.error(t("replay.fullscreen.error")));
   };
 
   const onTimeUpdate = () => {
@@ -359,7 +386,7 @@ export function ReplayPlayer({
   };
 
   const addMarker = async () => {
-    const epoch = epochAtGlobal(tuned, globalMs);
+    const epoch = epochAtGlobal(tuned, currentMs() ?? 0);
     if (epoch == null) return;
     const marker: SessionMarker = {
       t: Math.round(epoch),
@@ -376,11 +403,11 @@ export function ReplayPlayer({
 
   const exportClip = async () => {
     if (clipFrom == null) {
-      setClipFrom(globalMs);
+      setClipFrom(currentMs() ?? 0);
       return;
     }
-    const a = Math.min(clipFrom, globalMs);
-    const b = Math.max(clipFrom, globalMs);
+    const a = Math.min(clipFrom, currentMs() ?? 0);
+    const b = Math.max(clipFrom, currentMs() ?? 0);
     if (b - a < 500) {
       setClipFrom(null);
       return;
@@ -415,57 +442,17 @@ export function ReplayPlayer({
     try {
       await api.deleteSessionRecordings(sessionId);
       toast.info(t("replay.delete.done"));
+      setFailedDeletion(null);
       onRecordingsDeleted();
     } catch (e) {
+      setFailedDeletion(sessionId);
       toast.error(errMsg(e));
     } finally {
       setBusy(false);
     }
   };
 
-  const cursorEpoch = epochAtGlobal(tuned, globalMs);
-  const [chatPage, setChatPage] = useState<ChatPage | null>(null);
-  const chat = chatPage?.messages ?? initialChat;
-  const gaps = chatPage?.gaps ?? initialGaps;
-  useEffect(() => {
-    if (
-      !readChatPage ||
-      cursorEpoch == null ||
-      (initialChat.length === 0 && initialGaps.length === 0)
-    )
-      return;
-    if (chatPage && chatPageContains(chatPage, cursorEpoch)) return;
-    let alive = true;
-    void readChatPage(cursorEpoch)
-      .then((page) => {
-        if (alive) setChatPage(page);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [readChatPage, cursorEpoch, initialChat, initialGaps, chatPage]);
-  const chatCursor =
-    cursorEpoch == null ? 0 : upperBoundChat(chat, cursorEpoch);
-  const visibleChat = useMemo(() => {
-    if (chatCursor === 0 || !chat.length) return [];
-    // Binary search plus a bounded tail avoids scanning or rendering the entire chat on every timeupdate.
-    const tail = chat.slice(Math.max(0, chatCursor - 300), chatCursor);
-    return (showDeleted ? tail : tail.filter((m) => !m.deleted)).slice(-120);
-  }, [chat, chatCursor, showDeleted]);
-
-  const gapBefore = useMemo(() => {
-    if (cursorEpoch == null) return null;
-    return gaps.find((g) => Math.abs(g.t - cursorEpoch) < 15_000) ?? null;
-  }, [gaps, cursorEpoch]);
-
   if (!tuned.segments.length) return null;
-
-  const pct = tuned.totalMs > 0 ? (globalMs / tuned.totalMs) * 100 : 0;
-  const tickAt = (epoch: number): number | null => {
-    const g = globalAtEpoch(tuned, epoch);
-    return g == null || tuned.totalMs <= 0 ? null : (g / tuned.totalMs) * 100;
-  };
 
   const onScrub = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -508,7 +495,7 @@ export function ReplayPlayer({
         now - lastPreviewSeek.current >= 200
       ) {
         lastPreviewSeek.current = now;
-        v.currentTime = p.localSec;
+        seekPreview(v);
       }
     }
   };
@@ -524,15 +511,23 @@ export function ReplayPlayer({
         <div
           className={cn(
             "grid min-h-0 gap-px bg-border-soft",
-            chat.length > 0 &&
+            initialChatPage.total > 0 &&
               "xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start",
           )}
         >
-          <div className="min-w-0 bg-night">
-            <div
-              ref={stageRef}
-              className="bg-night outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brass [&:fullscreen]:flex [&:fullscreen]:h-screen [&:fullscreen]:flex-col [&:fullscreen]:justify-center [&:fullscreen]:bg-night [&:fullscreen]:p-4 [&:fullscreen_video]:max-h-[calc(100vh-9rem)]"
-            >
+          <div
+            ref={stageRef}
+            onClickCapture={(e) => {
+              if (
+                e.detail > 0 &&
+                (e.target as Element).closest("button:not([aria-haspopup])")
+              )
+                stageRef.current?.focus({ preventScroll: true });
+            }}
+            tabIndex={-1}
+            className="min-w-0 bg-panel outline-none [&:fullscreen]:overflow-y-auto [&:fullscreen]:p-4 [&:fullscreen_video]:max-h-[calc(100dvh-15rem)]"
+          >
+            <div className="bg-night">
               {mediaState === "unsupported" ? (
                 <div className="flex flex-col items-center gap-3 pb-3">
                   <Note tone="bad">
@@ -569,10 +564,13 @@ export function ReplayPlayer({
                     }}
                     onPlay={() => {
                       setPlaying(true);
-                      setPreviewSource(undefined);
+                      setHoverMs(null);
                     }}
                     onPause={() => setPlaying(false)}
-                    onClick={togglePlay}
+                    onClick={() => {
+                      stageRef.current?.focus();
+                      togglePlay();
+                    }}
                     preload="metadata"
                   />
                   {mediaState !== "ready" && (
@@ -622,11 +620,12 @@ export function ReplayPlayer({
                       </div>
                     </div>
                   )}
-                  {src && previewSource === src && canControl && !playing && (
+                  {src && previewSource === src && canControl && (
                     <div
                       className={cn(
                         "pointer-events-none absolute right-2 bottom-2 w-40 overflow-hidden rounded border-2 border-border bg-black",
-                        previewAtHover?.index !== segIndex && "hidden",
+                        (playing || previewAtHover?.index !== segIndex) &&
+                          "hidden",
                       )}
                     >
                       <video
@@ -635,20 +634,8 @@ export function ReplayPlayer({
                         muted
                         preload="metadata"
                         className="w-full"
-                        onLoadedMetadata={() => {
-                          if (previewRef.current)
-                            previewRef.current.currentTime =
-                              previewSeek.current;
-                        }}
-                        onSeeked={() => {
-                          const video = previewRef.current;
-                          if (
-                            video &&
-                            Math.abs(video.currentTime - previewSeek.current) >
-                              0.2
-                          )
-                            video.currentTime = previewSeek.current;
-                        }}
+                        onLoadedMetadata={(e) => seekPreview(e.currentTarget)}
+                        onSeeked={(e) => seekPreview(e.currentTarget)}
                       />
                       {hoverMs != null && (
                         <p className="px-2 py-1 text-center text-xs tabular-nums text-white">
@@ -660,76 +647,17 @@ export function ReplayPlayer({
                 </div>
               )}
 
-              <div
-                className={cn(
-                  "group relative h-10 px-4",
-                  canControl
-                    ? "cursor-pointer"
-                    : "cursor-not-allowed opacity-50",
-                )}
-                onClick={canControl ? onScrub : undefined}
-                onMouseMove={canControl ? onScrubHover : undefined}
-                onMouseLeave={() => setHoverMs(null)}
-                onKeyDown={(e) => {
-                  if (!canControl) return;
-                  const step = e.shiftKey ? 60_000 : 10_000;
-                  if (e.key === "ArrowLeft") {
-                    e.preventDefault();
-                    seekGlobal(globalMs - step);
-                  } else if (e.key === "ArrowRight") {
-                    e.preventDefault();
-                    seekGlobal(globalMs + step);
-                  } else if (e.key === "Home") {
-                    e.preventDefault();
-                    seekGlobal(0);
-                  } else if (e.key === "End") {
-                    e.preventDefault();
-                    seekGlobal(tuned.totalMs);
-                  }
-                }}
-                role="slider"
-                tabIndex={0}
-                aria-valuemin={0}
-                aria-valuemax={Math.round(tuned.totalMs / 1000)}
-                aria-valuenow={Math.round(globalMs / 1000)}
-                aria-valuetext={`${clock(globalMs)} / ${clock(tuned.totalMs)}`}
-                aria-disabled={!canControl}
-                aria-label={t("replay.scrub.aria")}
-              >
-                <div className="absolute top-[17px] right-4 left-4 h-1.5 rounded bg-surface-3" />
-                <div
-                  className="absolute top-[17px] left-4 h-1.5 rounded bg-brass"
-                  style={{ width: `calc((100% - 2rem) * ${pct / 100})` }}
-                />
-                {ticks.map((k, i) => {
-                  const x = tickAt(k.t);
-                  return x == null ? null : (
-                    <span
-                      key={i}
-                      title={k.label}
-                      className="absolute top-3 h-4 w-0.5 rounded-full"
-                      style={{
-                        left: `calc(1rem + (100% - 2rem) * ${x / 100})`,
-                        background: k.color,
-                      }}
-                    />
-                  );
-                })}
-                {clipFrom != null && tuned.totalMs > 0 && (
-                  <span
-                    className="absolute top-2.5 h-5 w-0.5 bg-ok"
-                    style={{
-                      left: `calc(1rem + (100% - 2rem) * ${clipFrom / tuned.totalMs})`,
-                    }}
-                  />
-                )}
-                <span
-                  className="absolute top-[13px] size-4 -translate-x-1/2 rounded-full border-2 border-brass bg-night"
-                  style={{
-                    left: `calc(1rem + (100% - 2rem) * ${pct / 100})`,
-                  }}
-                />
-              </div>
+              <ReplayScrubBar
+                source={position}
+                tuned={tuned}
+                ticks={ticks}
+                clipFrom={clipFrom}
+                canControl={canControl}
+                seekGlobal={seekGlobal}
+                onScrub={onScrub}
+                onScrubHover={onScrubHover}
+                onLeave={() => setHoverMs(null)}
+              />
             </div>
 
             <ReplayPreparationNotice
@@ -755,8 +683,9 @@ export function ReplayPlayer({
                 variant="ghost"
                 className="size-10 px-0"
                 disabled={!canControl}
-                onClick={() => seekGlobal(globalMs - 10_000)}
+                onClick={() => seekGlobal((currentMs() ?? 0) - 10_000)}
                 title={t("replay.back10")}
+                aria-label={t("replay.back10")}
               >
                 <SkipBack className="size-4" />
               </Button>
@@ -780,13 +709,14 @@ export function ReplayPlayer({
                 variant="ghost"
                 className="size-10 px-0"
                 disabled={!canControl}
-                onClick={() => seekGlobal(globalMs + 10_000)}
+                onClick={() => seekGlobal((currentMs() ?? 0) + 10_000)}
                 title={t("replay.fwd10")}
+                aria-label={t("replay.fwd10")}
               >
                 <SkipForward className="size-4" />
               </Button>
               <span className="ml-1 font-mono text-xs tabular-nums text-ink sm:text-sm">
-                {clock(globalMs)} / {clock(tuned.totalMs)}
+                <ReplayTimecode source={position} total={tuned.totalMs} />
               </span>
               <Select
                 value={String(rate)}
@@ -816,25 +746,37 @@ export function ReplayPlayer({
                   <Volume2 className="size-4" />
                 )}
               </button>
-              <input
-                type="range"
+              <Slider
+                showValue={false}
+                formatValue={(value) => Math.round(value * 100) + "%"}
                 min={0}
                 max={1}
                 step={0.05}
                 value={muted ? 0 : volume}
                 disabled={!canControl}
-                onChange={(e) => applyVolume(Number(e.target.value))}
-                className="hidden h-1 w-20 accent-brass sm:block"
+                onChange={applyVolume}
+                onPreview={(v) => {
+                  if (v != null) applyVolume(v);
+                }}
+                className="hidden w-20 sm:flex"
                 aria-label={t("replay.volume")}
               />
               <button
                 onClick={toggleFullscreen}
                 disabled={!canControl}
                 className="grid size-10 place-items-center rounded-md text-ink-faint transition-colors hover:bg-surface-2 hover:text-brass disabled:pointer-events-none disabled:opacity-40"
-                title={t("replay.fullscreen")}
-                aria-label={t("replay.fullscreen")}
+                title={t(
+                  fullscreen ? "replay.fullscreen.exit" : "replay.fullscreen",
+                )}
+                aria-label={t(
+                  fullscreen ? "replay.fullscreen.exit" : "replay.fullscreen",
+                )}
               >
-                <Maximize2 className="size-4" />
+                {fullscreen ? (
+                  <Minimize2 className="size-4" />
+                ) : (
+                  <Maximize2 className="size-4" />
+                )}
               </button>
             </div>
 
@@ -845,6 +787,7 @@ export function ReplayPlayer({
                 disabled={!canControl}
                 onClick={() => void addMarker()}
                 title={t("replay.marker.cta")}
+                aria-label={t("replay.marker.cta")}
               >
                 <Flag className="size-4" />
                 <span className="hidden sm:inline">
@@ -857,6 +800,7 @@ export function ReplayPlayer({
                 disabled={busy || !canControl}
                 onClick={() => void exportClip()}
                 title={t("replay.clip.cta")}
+                aria-label={t("replay.clip.cta")}
               >
                 <Scissors className="size-4" />
                 <span className="hidden sm:inline">
@@ -879,6 +823,7 @@ export function ReplayPlayer({
                 variant="ghost"
                 onClick={() => void api.openRecordingFolder()}
                 title={t("replay.folder")}
+                aria-label={t("replay.folder")}
               >
                 <FolderOpen className="size-4" />
               </Button>
@@ -887,9 +832,17 @@ export function ReplayPlayer({
                 variant={deleteStep.armed ? "danger" : "ghost"}
                 disabled={busy}
                 onClick={() => void removeRecordings()}
-                title={t("replay.delete.cta")}
+                title={t(
+                  retryDeletion ? "replay.delete.retry" : "replay.delete.cta",
+                )}
+                aria-label={t(
+                  retryDeletion ? "replay.delete.retry" : "replay.delete.cta",
+                )}
               >
                 <Trash2 className="size-4" />
+                {retryDeletion && !deleteStep.armed && (
+                  <span className="text-xs">{t("replay.delete.retry")}</span>
+                )}
                 {deleteStep.armed && (
                   <span className="text-[11px]">
                     {t("replay.delete.confirm")}
@@ -919,19 +872,18 @@ export function ReplayPlayer({
               )}
             >
               <span className="font-semibold">{t("replay.offset.label")}</span>
-              <input
-                type="range"
+              <Slider
+                showValue={false}
+                formatValue={(value) => fmt.dec(value / 1000, 1) + "s"}
                 min={-30000}
                 max={30000}
                 step={100}
                 value={offset}
-                onChange={(e) => previewOffset(Number(e.target.value))}
-                onPointerUp={(e) =>
-                  void applyOffset(Number(e.currentTarget.value))
-                }
-                onKeyUp={(e) => void applyOffset(Number(e.currentTarget.value))}
-                onBlur={(e) => void applyOffset(Number(e.currentTarget.value))}
-                className="h-1 flex-1 accent-brass"
+                onPreview={(v) => {
+                  if (v != null) previewOffset(v);
+                }}
+                onChange={(v) => void applyOffset(v)}
+                className="flex-1"
                 aria-label={t("replay.offset.label")}
               />
               <span className="w-16 text-right font-mono">
@@ -968,14 +920,14 @@ export function ReplayPlayer({
             )}
           </div>
 
-          {chat.length > 0 ? (
-            <ReplayChatPanel
-              messages={visibleChat}
-              gap={gapBefore}
-              showDeleted={showDeleted}
-              onToggleDeleted={() => setShowDeleted((value) => !value)}
+          {initialChatPage.total > 0 && (
+            <SyncedChat
+              source={position}
+              tuned={tuned}
+              initial={initialChatPage}
+              readChatPage={readChatPage}
             />
-          ) : null}
+          )}
         </div>
       </div>
     </>
@@ -1010,5 +962,248 @@ function Note({
       <AlertTriangle className="mt-px size-3.5 shrink-0" />
       {children}
     </p>
+  );
+}
+
+type ReplayClock = ReturnType<typeof createPlaybackClock>;
+function usePosition(source: ReplayClock) {
+  return (
+    useSyncExternalStore(
+      source.subscribe,
+      source.getSnapshot,
+      source.getSnapshot,
+    ) ?? 0
+  );
+}
+function ReplayTimecode({
+  source,
+  total,
+}: {
+  source: ReplayClock;
+  total: number;
+}) {
+  return (
+    <>
+      {clock(usePosition(source))} / {clock(total)}
+    </>
+  );
+}
+
+function ReplayScrubBar({
+  source,
+  tuned,
+  ticks,
+  clipFrom,
+  canControl,
+  seekGlobal,
+  onScrub,
+  onScrubHover,
+  onLeave,
+}: {
+  source: ReplayClock;
+  tuned: ReplayIndex;
+  ticks: ReplayTick[];
+  clipFrom: number | null;
+  canControl: boolean;
+  seekGlobal: (next: number) => void;
+  onScrub: React.MouseEventHandler<HTMLDivElement>;
+  onScrubHover: React.MouseEventHandler<HTMLDivElement>;
+  onLeave: () => void;
+}) {
+  const { t } = useI18n();
+  const globalMs = usePosition(source);
+  const pct = tuned.totalMs > 0 ? (globalMs / tuned.totalMs) * 100 : 0;
+  const positions = useMemo(
+    () =>
+      ticks.map((k) => {
+        const g = globalAtEpoch(tuned, k.t);
+        return {
+          k,
+          x: g == null || !tuned.totalMs ? null : (g / tuned.totalMs) * 100,
+        };
+      }),
+    [ticks, tuned],
+  );
+  return (
+    <div
+      className={cn(
+        "group relative h-10 px-4",
+        canControl ? "cursor-pointer" : "cursor-not-allowed opacity-50",
+      )}
+      onClick={canControl ? onScrub : undefined}
+      onMouseMove={canControl ? onScrubHover : undefined}
+      onMouseLeave={onLeave}
+      onKeyDown={(e) => {
+        if (!canControl) return;
+        const step = e.shiftKey ? 60_000 : 10_000;
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          seekGlobal(globalMs - step);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          seekGlobal(globalMs + step);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          seekGlobal(0);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          seekGlobal(tuned.totalMs);
+        }
+      }}
+      role="slider"
+      tabIndex={0}
+      aria-valuemin={0}
+      aria-valuemax={Math.round(tuned.totalMs / 1000)}
+      aria-valuenow={Math.round(globalMs / 1000)}
+      aria-valuetext={`${clock(globalMs)} / ${clock(tuned.totalMs)}`}
+      aria-disabled={!canControl}
+      aria-label={t("replay.scrub.aria")}
+    >
+      <div className="absolute top-[17px] right-4 left-4 h-1.5 rounded bg-surface-3" />
+      <div
+        className="absolute top-[17px] left-4 h-1.5 rounded bg-brass"
+        style={{ width: `calc((100% - 2rem) * ${pct / 100})` }}
+      />
+      {positions.map(({ k, x }, i) => {
+        return x == null ? null : (
+          <span
+            key={i}
+            title={k.label}
+            className="absolute top-3 h-4 w-0.5 rounded-full"
+            style={{
+              left: `calc(1rem + (100% - 2rem) * ${x / 100})`,
+              background: k.color,
+            }}
+          />
+        );
+      })}
+      {clipFrom != null && tuned.totalMs > 0 && (
+        <>
+          <span className="pointer-events-none absolute right-4 top-0 z-10 rounded bg-surface px-1 font-mono text-[11px] text-ok">
+            {clock(Math.abs(globalMs - clipFrom))}
+          </span>
+          <span
+            className="absolute top-3 h-4 bg-ok/30"
+            style={{
+              left:
+                "calc(1rem + (100% - 2rem) * " +
+                Math.min(clipFrom, globalMs) / tuned.totalMs +
+                ")",
+              width:
+                "calc((100% - 2rem) * " +
+                Math.abs(clipFrom - globalMs) / tuned.totalMs +
+                ")",
+            }}
+          />{" "}
+          <span
+            className="absolute top-2.5 h-5 w-0.5 bg-ok"
+            style={{
+              left: `calc(1rem + (100% - 2rem) * ${clipFrom / tuned.totalMs})`,
+            }}
+          />
+        </>
+      )}
+      <span
+        className="absolute top-[13px] size-4 -translate-x-1/2 rounded-full border-2 border-brass bg-night"
+        style={{
+          left: `calc(1rem + (100% - 2rem) * ${pct / 100})`,
+        }}
+      />
+    </div>
+  );
+}
+
+function SyncedChat({
+  source,
+  tuned,
+  initial,
+  readChatPage,
+}: {
+  source: ReplayClock;
+  tuned: ReplayIndex;
+  initial: ChatPage;
+  readChatPage?: (epoch: number) => Promise<ChatPage>;
+}) {
+  const globalMs = usePosition(source);
+  const cursorEpoch = epochAtGlobal(tuned, globalMs);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const onToggleDeleted = useCallback(() => setShowDeleted((v) => !v), []);
+  const { t } = useI18n();
+  const [page, setPage] = useState(initial);
+  const [failed, setFailed] = useState(false);
+  const { messages: chat, gaps } = page;
+  const latest = useRef<number | null>(null);
+  const pending = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    latest.current = cursorEpoch;
+    if (
+      failed ||
+      pending.current ||
+      cursorEpoch == null ||
+      !readChatPage ||
+      chatPageContains(page, cursorEpoch)
+    )
+      return;
+    pending.current = true;
+    void (async () => {
+      let target = cursorEpoch;
+      while (active.current) {
+        const next = await readChatPage(target);
+        if (!active.current) return;
+        const queued = latest.current;
+        if (
+          queued == null ||
+          queued === target ||
+          chatPageContains(next, queued)
+        ) {
+          setPage(next);
+          return;
+        }
+        target = queued;
+      }
+    })()
+      .catch(() => {
+        if (active.current) setFailed(true);
+      })
+      .finally(() => {
+        pending.current = false;
+      });
+  }, [cursorEpoch, readChatPage, page, failed]);
+  const chatCursor =
+    cursorEpoch == null ? 0 : upperBoundChat(chat, cursorEpoch);
+  const visibleChat = useMemo(() => {
+    if (chatCursor === 0 || !chat.length) return [];
+    // Binary search plus a bounded tail avoids scanning or rendering the entire chat on every timeupdate.
+    const tail = chat.slice(Math.max(0, chatCursor - 300), chatCursor);
+    return (showDeleted ? tail : tail.filter((m) => !m.deleted)).slice(-120);
+  }, [chat, chatCursor, showDeleted]);
+
+  const gapBefore = useMemo(() => {
+    if (cursorEpoch == null) return null;
+    return gaps.find((g) => Math.abs(g.t - cursorEpoch) < 15_000) ?? null;
+  }, [gaps, cursorEpoch]);
+  if (failed && cursorEpoch != null && !chatPageContains(page, cursorEpoch))
+    return (
+      <div className="p-3" role="status">
+        <p>{t("replay.chat.failed")}</p>
+        <Button size="sm" onClick={() => setFailed(false)}>
+          {t("replay.chat.retry")}
+        </Button>
+      </div>
+    );
+  return (
+    <ReplayChatPanel
+      messages={visibleChat}
+      gap={gapBefore}
+      showDeleted={showDeleted}
+      onToggleDeleted={onToggleDeleted}
+    />
   );
 }

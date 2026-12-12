@@ -1,10 +1,19 @@
-import { useEffect, useMemo, type ComponentProps, type ReactNode } from "react";
+import { useSyncExternalStore } from "react";
+import { subscribeVisibleChat, useChatStore } from "../../lib/store/chat";
+import {
+  memo,
+  useState,
+  useEffect,
+  useMemo,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { MonitorPlay, X } from "lucide-react";
 import { AlertsFeed } from "../../components/AlertsFeed";
-import { ChatFeed } from "../../components/ChatFeed";
+import { ChatFeed, classifyRegularMessage } from "../../components/ChatFeed";
 import { useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { toast } from "../../lib/toast";
+import { toast, useToasts } from "../../lib/toast";
 import type { ChatMessage, ChatPlatform } from "../../lib/types";
 import { cn, errMsg } from "../../lib/utils";
 import { PinnedAndPolls } from "./ChatSide";
@@ -12,7 +21,8 @@ import { PinnedAndPolls } from "./ChatSide";
 // These wrappers own the high-frequency subscriptions, so a chat batch or an alert re-renders the
 // feed instead of the whole chat screen or popout window.
 
-export function LiveChatFeed({
+export const LiveChatFeed = memo(function LiveChatFeed({
+  searchable = false,
   platformFilter,
   className,
   ...props
@@ -21,10 +31,14 @@ export function LiveChatFeed({
   "messages" | "allFilteredOut" | "highlightedId" | "onHighlight"
 > & {
   /** Platforms to show; `null` shows everything and keeps the store's array identity. */
+  searchable?: boolean;
   platformFilter: Record<ChatPlatform, boolean> | null;
 }) {
   const t = useT();
-  const messages = useStore((s) => s.chatMessages);
+  const messages = useSyncExternalStore(
+    subscribeVisibleChat,
+    () => useChatStore.getState().chatMessages,
+  );
   const highlighted = useStore((s) => s.highlightedMessage);
   const highlightMessage = useStore((s) => s.highlightMessage);
   const clearHighlight = useStore((s) => s.clearHighlight);
@@ -32,7 +46,12 @@ export function LiveChatFeed({
   useEffect(() => {
     if (!highlighted) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (
+        e.key !== "Escape" ||
+        e.defaultPrevented ||
+        useToasts.getState().toasts.length
+      )
+        return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -53,15 +72,64 @@ export function LiveChatFeed({
     void highlightMessage(message).catch((err) => toast.error(errMsg(err)));
   };
 
-  const shown = useMemo(
-    () =>
-      platformFilter
-        ? messages.filter((m) => platformFilter[m.platform])
-        : messages,
-    [messages, platformFilter],
-  );
+  const [query, setQuery] = useState("");
+  const [cue, setCue] = useState<"mention" | "question" | null>(null);
+  const shown = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase();
+    if (!platformFilter && !cue && !term) return messages;
+    const filtered = messages.filter(
+      (message) =>
+        (!platformFilter || platformFilter[message.platform]) &&
+        (!cue ||
+          classifyRegularMessage(message, props.mentionHandles) === cue) &&
+        (!term ||
+          message.author.toLocaleLowerCase().includes(term) ||
+          message.text.toLocaleLowerCase().includes(term)),
+    );
+    return filtered.length === messages.length ? messages : filtered;
+  }, [messages, platformFilter, query, cue, props.mentionHandles]);
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
+      {searchable && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-border-soft p-1.5 text-xs">
+          <input
+            type="search"
+            aria-label={t("chat.feed.search")}
+            placeholder={t("chat.feed.search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-8 min-w-0 flex-[1_1_8rem] rounded border border-border bg-surface-2 px-2"
+          />
+          {(["mention", "question"] as const).map((key) => (
+            <button
+              type="button"
+              key={key}
+              className="h-8 rounded px-2 font-semibold text-ink-muted hover:bg-surface-3 aria-pressed:bg-brass aria-pressed:text-brass-ink"
+              aria-pressed={cue === key}
+              onClick={() => setCue((value) => (key === value ? null : key))}
+            >
+              {t(
+                key === "mention"
+                  ? "chat.feed.mentions"
+                  : "chat.feed.questions",
+              )}
+            </button>
+          ))}
+          {(cue || query) && (
+            <button
+              type="button"
+              className="grid size-8 place-items-center"
+              aria-label={t("chat.feed.clearSearch")}
+              onClick={() => {
+                setQuery("");
+                setCue(null);
+              }}
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      )}
       {highlighted && (
         <div
           role="status"
@@ -100,12 +168,15 @@ export function LiveChatFeed({
       />
     </div>
   );
-}
+});
 
 export function LiveAlertsFeed(
   props: Omit<ComponentProps<typeof AlertsFeed>, "alerts">,
 ) {
-  const alerts = useStore((s) => s.alerts);
+  const alerts = useSyncExternalStore(
+    subscribeVisibleChat,
+    () => useChatStore.getState().alerts,
+  );
   return <AlertsFeed {...props} alerts={alerts} />;
 }
 
@@ -114,6 +185,9 @@ export function AlertCountLabel({
 }: {
   children: (count: number) => ReactNode;
 }) {
-  const count = useStore((s) => s.alertsReceived);
+  const count = useSyncExternalStore(
+    subscribeVisibleChat,
+    () => useChatStore.getState().alertsReceived,
+  );
   return <>{children(count)}</>;
 }

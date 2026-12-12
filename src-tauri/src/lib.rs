@@ -36,6 +36,7 @@ mod store_updater;
 mod studio;
 mod telemetry;
 mod updater;
+mod wake;
 
 // The library test harness also needs Tauri's Common Controls v6 manifest.
 #[cfg(all(test, target_os = "windows", target_env = "msvc"))]
@@ -77,6 +78,10 @@ pub(crate) fn apply_native_language(app: &tauri::AppHandle, setting: &str) {
 }
 
 pub struct AppState {
+    pub config_cache: std::sync::RwLock<Option<config::AppConfig>>,
+    pub config_edits: Mutex<()>,
+    pub recovery: std::sync::OnceLock<()>,
+    pub active_session: std::sync::RwLock<Option<std::sync::Arc<std::path::PathBuf>>>,
     pub engine: Mutex<engine::EngineRuntime>,
     pub chat: Mutex<chat::ChatRuntime>,
     pub alerts: Mutex<alerts::AlertRuntime>,
@@ -262,6 +267,10 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(AppState {
+            config_cache: Default::default(),
+            config_edits: Default::default(),
+            recovery: Default::default(),
+            active_session: Default::default(),
             engine: Mutex::new(engine::EngineRuntime::default()),
             chat: Mutex::new(chat::ChatRuntime::default()),
             alerts: Mutex::new(alerts::AlertRuntime::default()),
@@ -301,6 +310,7 @@ pub fn run() {
             commands::retry_target,
             commands::reencode_target,
             commands::set_force_brb,
+            commands::latest_session_ended_at,
             commands::list_sessions,
             commands::read_session,
             commands::read_session_chat,
@@ -326,6 +336,7 @@ pub fn run() {
             commands::cancel_clips_batch,
             commands::open_clips_export_folder,
             commands::open_external,
+            commands::chat_history,
             commands::chat_start,
             commands::chat_stop,
             commands::chat_running,
@@ -398,11 +409,11 @@ pub fn run() {
             telemetry_state.initialize(app.handle());
             telemetry::install_panic_hook(app.handle().clone());
             telemetry_state.capture_app_started(&previous_exit, startup_started.elapsed());
-            session::recover_incomplete_sessions(app.handle());
             // Collect orphaned recordings after interrupted sessions, without blocking startup on disk I/O.
             {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
+                    session::recover_incomplete_sessions(&handle);
                     remove_retired_ocr_models(&handle);
                     let cfg = config::load(&handle);
                     let dir = recorder::resolve_dir(&handle, &cfg.settings.record_video_dir);
@@ -423,13 +434,19 @@ pub fn run() {
             if !std::env::args().any(|arg| arg == AUTOSTART_ARG) {
                 show_main(app.handle());
             }
-            // Entries registered by older versions lack the argument; enabling again rewrites them.
             #[cfg(not(corneta_store))]
             if config::load(app.handle()).settings.autostart {
                 use tauri_plugin_autostart::ManagerExt;
-                if let Err(error) = app.autolaunch().enable() {
-                    log::warn!("autostart: could not refresh the login entry: {error}");
-                }
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    if matches!(handle.autolaunch().is_enabled(), Ok(false))
+                        && config::load(&handle).settings.autostart
+                    {
+                        if let Err(error) = handle.autolaunch().enable() {
+                            log::warn!("autostart: could not register the login entry: {error}");
+                        }
+                    }
+                });
             }
             // Start enabled overlays at boot so persisted OBS sources reconnect before a stream begins.
             {

@@ -4,10 +4,13 @@ export type ChatEvent =
   | { kind: "message"; message: ChatMessage }
   | { kind: "delete"; deletion: ChatDelete };
 // Length prefixes keep the key unambiguous without serializing every kept message per batch.
-const keyOf = ({ platform, source, nativeId }: ChatMessage) =>
+const keyOf = ({ platform, source, nativeId, id }: ChatMessage) =>
   nativeId
-    ? `${platform.length}:${platform}${source.length}:${source}${nativeId}`
-    : null;
+    ? "native:" +
+      `${platform.length}:${platform}${source.length}:${source}${nativeId}`
+    : id
+      ? "id:" + id
+      : null;
 
 // Duplicate keys of each array this module returned, handed to the next batch instead of rebuilt.
 const keysByBatch = new WeakMap<readonly ChatMessage[], Set<string>>();
@@ -65,7 +68,8 @@ export function applyChatBatch(
     if (key !== null) ids.add(key);
     changed = true;
   }
-  const result = changed ? next.slice(head) : current;
+  if (changed && head) next.splice(0, head);
+  const result = changed ? next : current;
   keysByBatch.set(result, ids);
   return result;
 }

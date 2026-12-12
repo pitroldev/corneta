@@ -2,6 +2,9 @@ import { loadI18n } from "./i18n/core";
 import type { Locale } from "./i18n/locale";
 import {
   analyze,
+  analyzeSummary,
+  analyzeHistoryRow,
+  withReportMarkers,
   parseSession,
   parseChatSession,
   summarize,
@@ -23,11 +26,13 @@ export type ReportTask =
       meta: SessionMeta;
     }
   | { kind: "chat"; raw: string | ArrayBuffer; epoch: number }
+  | { kind: "clearChat" }
   | { kind: "chatPage"; epoch: number }
   | {
       kind: "export";
-      data: SessionData;
-      analysis: ReportAnalysis | null;
+      changes: Pick<SessionData, "markers" | "offsetMs"> & {
+        recordingsDeleted: boolean;
+      };
       locale: Locale;
       format: DownloadFormat;
       anonymous: boolean;
@@ -50,47 +55,73 @@ export interface ReportResultByKind {
   historyRow: Cell[] | null;
   chat: ChatPage;
   chatPage: ChatPage;
-  export: Awaited<ReturnType<typeof selectedReportExport>>;
+  clearChat: null;
+  export: Omit<Awaited<ReturnType<typeof selectedReportExport>>, "content"> & {
+    content: Uint8Array<ArrayBuffer>;
+  };
 }
 
 export type ReportTaskResult = ReportResultByKind[ReportTask["kind"]];
 
-const decode = (raw: string | ArrayBuffer) =>
-  typeof raw === "string" ? raw : new TextDecoder().decode(raw);
+const encoder = new TextEncoder();
 
 export function createReportTaskRunner() {
+  let detail: ReportDetailResult | null = null;
   let chat: ReturnType<typeof parseChatSession> = { messages: [], gaps: [] };
   function runReportTask<Task extends ReportTask>(
     task: Task,
   ): Promise<ReportResultByKind[Task["kind"]]>;
   async function runReportTask(task: ReportTask): Promise<ReportTaskResult> {
+    if (task.kind === "clearChat") {
+      chat = { messages: [], gaps: [] };
+      return null;
+    }
     if (task.kind === "chat") {
-      chat = parseChatSession(decode(task.raw));
+      chat = parseChatSession(task.raw);
       chat.gaps.sort((a, b) => a.t - b.t);
       return replayChatPage(chat, task.epoch);
     }
     if (task.kind === "chatPage") return replayChatPage(chat, task.epoch);
     const i18n = await loadI18n(task.locale);
-    if (task.kind === "export")
-      return selectedReportExport(
-        task.data,
-        task.analysis,
+    if (task.kind === "export") {
+      if (!detail) throw new Error("report_not_loaded");
+      const { markers, offsetMs, recordingsDeleted } = task.changes;
+      const data = {
+        ...detail.data,
+        markers,
+        offsetMs,
+        recordings: recordingsDeleted ? [] : detail.data.recordings,
+      };
+      const analysis = withReportMarkers(detail.analysis, markers, i18n.t);
+      const file = await selectedReportExport(
+        data,
+        analysis,
         i18n,
         task.format,
         task.anonymous,
       );
-    const data = parseSession(decode(task.raw), i18n.t);
+      return { ...file, content: encoder.encode(file.content) };
+    }
+    if (task.kind === "analyze") detail = null;
+    const data = parseSession(task.raw, i18n.t);
     if (!data) return null;
-    const analysis = analyze(data, i18n.t);
     if (task.kind === "historyRow")
-      return historyCells({ meta: { ...task.meta, ...data.meta }, analysis });
-    const summary = summarize(data, analysis);
-    return task.kind === "summary"
-      ? ({
-          summary,
-          complete: data.meta.endedAt != null,
-        } satisfies ReportSummaryResult)
-      : { data, analysis, summary };
+      return historyCells({
+        meta: { ...task.meta, ...data.meta },
+        analysis: analyzeHistoryRow(data, i18n.t),
+      });
+    if (task.kind === "summary")
+      return {
+        summary: summarize(data, analyzeSummary(data, i18n.t)),
+        complete: data.meta.endedAt != null,
+      };
+    const analysis = analyze(data, i18n.t);
+    detail = { data, analysis, summary: summarize(data, analysis) };
+    // Keep full samples available for export without copying process data into the webview.
+    const samples = data.samples.map((sample) =>
+      sample.apps ? { ...sample, apps: undefined } : sample,
+    );
+    return { ...detail, data: { ...data, samples } };
   }
   return runReportTask;
 }

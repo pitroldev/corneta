@@ -8,6 +8,20 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Added
+
+- Per-channel chat results, retryable clip exports, scoped replay moderation, safer recording cleanup, bounded overlay work, and clearer phone controls. Search now covers full paragraphs in both languages.
+
+- Chat search, reply and moderation controls in the floating window, recent message and alert history, compact mode and an always-on-top switch.
+- Phone Deck confirmation options, emergency sounds, screen wake status, a home screen manifest and a shortcut back to the latest messages.
+- Instant help and guide search with collection filters, extra upload calculator destinations and a mobile download link for Windows users.
+
+### Changed
+
+- Reduced redundant work in stream preparation, bitrate adaptation, slate switching, replay, reports and clip exports. Phone Deck batches messages and limits work for slow clients.
+- Improved keyboard navigation, focus, contrast, small window layouts, unsaved edit prompts and live control feedback.
+- The site separates editorial styles, caches public installer metadata and provider settings, and supports shared Kick rate limits through Upstash Redis REST.
+
 ## [0.17.0] - 2026-11-20
 
 ### Added

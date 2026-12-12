@@ -36,7 +36,7 @@ export function SecurityFeature({
 }: {
   preview: ReactNode;
   on: boolean;
-  title: string;
+  title: React.ReactNode;
   desc: string;
   badge?: ReactNode;
   children: ReactNode;
@@ -84,7 +84,7 @@ export function SettingRow({
   badge,
   children,
 }: {
-  title: string;
+  title: React.ReactNode;
   desc?: string;
   badge?: ReactNode;
   children: ReactNode;

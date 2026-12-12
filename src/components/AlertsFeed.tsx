@@ -1,3 +1,4 @@
+import { Bell } from "lucide-react";
 import { memo, useMemo } from "react";
 import { cn } from "../lib/utils";
 import { useI18n } from "../lib/i18n";
@@ -33,7 +34,7 @@ const AlertRow = memo(function AlertRow({
     <div
       style={{ fontSize }}
       className={cn(
-        "flex items-start gap-2 rounded-sm border-l-4 bg-surface-2 px-2.5 py-2",
+        "[content-visibility:auto] [contain-intrinsic-size:auto_64px] flex items-start gap-2 rounded-sm border-l-4 bg-surface-2 px-2.5 py-2",
         accent.bar,
       )}
     >
@@ -64,6 +65,7 @@ const AlertRow = memo(function AlertRow({
         </div>
         {a.image && (
           <img
+            decoding="async"
             src={a.image}
             alt={a.title ?? ""}
             title={a.title}
@@ -73,7 +75,7 @@ const AlertRow = memo(function AlertRow({
         )}
         {(a.fragments?.length || a.message) && (
           <div
-            className="mt-0.5 truncate italic text-ink-faint"
+            className="mt-0.5 whitespace-pre-wrap break-words italic text-ink-muted"
             style={{ fontSize: "0.85em" }}
             title={a.message}
           >
@@ -114,7 +116,7 @@ export function AlertsFeed({
         <div className="grid h-full place-items-center p-5 text-center text-sm text-ink-faint">
           <div>
             <div className="mb-1 text-2xl" aria-hidden>
-              🔔
+              <Bell className="size-5" aria-hidden />
             </div>
             {t("chat.alerts.empty")}
           </div>

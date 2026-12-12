@@ -37,6 +37,9 @@ type EditorialCopy = {
     emptyDescription: string;
     noResultsTitle: string;
     noResultsDescription: string;
+    all: string;
+    forQuery: string;
+    topics: string[];
     resultSingular: string;
     resultPlural: string;
   };
@@ -92,6 +95,9 @@ const COPY: Record<Locale, EditorialCopy> = {
       noResultsTitle: "Não achei isso por aqui.",
       noResultsDescription:
         "Tente menos palavras ou procure pelo nome que aparece na tela da Corneta.",
+      all: "Tudo",
+      forQuery: "para",
+      topics: ["OBS", "Upload", "Twitch", "YouTube"],
       resultSingular: "resultado",
       resultPlural: "resultados",
     },
@@ -231,6 +237,9 @@ const COPY: Record<Locale, EditorialCopy> = {
       noResultsTitle: "Nothing matched that search.",
       noResultsDescription:
         "Try fewer words or use the label shown in the Corneta interface.",
+      all: "All",
+      forQuery: "for",
+      topics: ["OBS", "Upload", "Twitch", "YouTube"],
       resultSingular: "result",
       resultPlural: "results",
     },

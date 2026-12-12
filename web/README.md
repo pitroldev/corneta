@@ -57,13 +57,12 @@ never go into the site, the API or the repository. In production, client and ser
 same project token, `https://us.i.posthog.com` and the full SHA of the same commit; the
 `pnpm telemetry:release:check` gate validates this contract together with the desktop.
 
-The Kick routes are protected by local memory capped at 10,000 entries per instance,
-with no storage service or additional secret: 20 exchanges and 60 refreshes per
-origin in fixed 60-second windows. Restarting/scaling creates fresh counters; this
-is not a global limit. Shared protection in front of the instances depends on a
-WAF/edge configured and tested on the host, answering `429` without an interactive challenge.
-The build neither configures nor proves this protection. Check scope, coverage and
-test runs before distributing.
+Kick allows 20 exchanges, 30 revocations and 60 refreshes per origin in
+separate 60-second windows. Configure both server-only Upstash Redis REST
+variables on every production instance to share these counters. An incomplete
+or unavailable configured service returns HTTP 503. With both variables unset,
+each process uses its own in-memory limiter. See the [configuration matrix](../docs/CONFIGURATION.md)
+for proxy trust and WAF coverage.
 
 ## Telemetry and diagnostics
 

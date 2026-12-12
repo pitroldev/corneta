@@ -435,3 +435,35 @@ describe("batch clip planning", () => {
     ]);
   });
 });
+
+it("seeks directly into long segmented recordings without changing cut boundaries", () => {
+  const replay = buildReplayIndex(
+    Array.from({ length: 600 }, (_, i) =>
+      segment(i + 1, T0 + i * 10000, 10000),
+    ),
+  );
+  let reads = 0;
+  function count<T>(xs: T[]) {
+    return new Proxy(xs, {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  }
+  const clips = planMomentClips(
+    Array.from({ length: 100 }, (_, i) => moment(15 + i * 60, "Cut")),
+    {
+      ...replay,
+      segments: count(replay.segments),
+      starts: count(replay.starts),
+    },
+    { preMs: 15000, postMs: 30000, mergeGapMs: 5000 },
+  );
+  expect(clips).toHaveLength(100);
+  expect(
+    clips.every((c) => c.slices.length === 5 && c.durationMs === 45000),
+  ).toBe(true);
+  expect(clips[99].slices[0].path).toBe("S595.mp4");
+  expect(reads).toBeLessThan(2500);
+});

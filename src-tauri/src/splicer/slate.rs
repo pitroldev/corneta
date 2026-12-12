@@ -15,10 +15,13 @@ pub(super) const SLATE_VIDEO_MAX_SEC: u64 = 30;
 
 pub(super) struct SlateFrame {
     pub keyframe: bool,
-    pub data: Vec<u8>, // AVC tag body: frame type, packet type, CTS, then NALUs.
+    pub data: bytes::Bytes, // AVC tag body: frame type, packet type, CTS, then NALUs.
 }
 
+#[derive(Clone)]
 pub(super) struct SlateMediaSpec {
+    pub preview: bool,
+    pub running: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub width: u32,
     pub height: u32,
     pub sample_rate: u32,
@@ -147,6 +150,147 @@ pub(super) fn slate_encoder_candidates(
 }
 
 /// Encode slate media once during setup; live forwarding remains stream copy.
+pub(super) type Media = (Vec<SlateFrame>, Vec<bytes::Bytes>);
+
+fn cache_path(
+    app: &AppHandle,
+    slate: &Slate,
+    obs: &AvcC,
+    spec: &SlateMediaSpec,
+) -> Option<PathBuf> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(format!(
+        "v1/{:?}/{}/{}/{}/{}/{}",
+        obs.info, spec.width, spec.height, spec.sample_rate, spec.channels, spec.video_kbps
+    ));
+    hash.update(&obs.raw);
+    match slate {
+        Slate::Still(frame) => hash.update(frame),
+        Slate::Video { path, has_audio } => {
+            let meta = std::fs::metadata(path).ok()?;
+            hash.update(format!(
+                "{path}/{has_audio}/{}/{:?}",
+                meta.len(),
+                meta.modified().ok()?
+            ));
+        }
+    }
+    Some(
+        app.path()
+            .app_config_dir()
+            .ok()?
+            .join("slate-cache")
+            .join(format!(
+                "{:x}.flv",
+                bytes::Bytes::copy_from_slice(&hash.finalize())
+            )),
+    )
+}
+
+pub(super) fn cached_media(
+    app: &AppHandle,
+    slate: &Slate,
+    obs: &AvcC,
+    spec: &SlateMediaSpec,
+) -> Option<Media> {
+    let path = cache_path(app, slate, obs, spec)?;
+    let meta = std::fs::symlink_metadata(&path).ok()?;
+    if !meta.is_file() {
+        return None;
+    }
+    if meta.len() <= 64 * 1024 * 1024 {
+        let flv = std::fs::read(&path).ok()?;
+        if let Some(media) =
+            extract_slate_media(&flv).filter(|m| m.0.first().is_some_and(|f| f.keyframe))
+        {
+            if let Ok(file) = std::fs::OpenOptions::new().write(true).open(&path) {
+                let _ = file.set_modified(std::time::SystemTime::now());
+            }
+            return Some(media);
+        }
+    }
+    let _ = std::fs::remove_file(path);
+    None
+}
+
+fn trim_cache(dir: &Path, latest: &Path, budget: u64) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut cached = Vec::new();
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let file = entry.path();
+        if file.extension().is_none_or(|e| e != "flv")
+            || !file
+                .file_stem()
+                .and_then(|n| n.to_str())
+                .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if !meta.is_file() {
+            continue;
+        }
+        total = total.saturating_add(meta.len());
+        if file != latest {
+            cached.push((meta.modified().ok(), file, meta.len()));
+        }
+    }
+    cached.sort_unstable();
+    for (_, file, len) in cached {
+        if total <= budget {
+            break;
+        }
+        if std::fs::remove_file(file).is_ok() {
+            total = total.saturating_sub(len);
+        }
+    }
+}
+
+fn cache_encoded(app: &AppHandle, source: &Path, slate: &Slate, obs: &AvcC, spec: &SlateMediaSpec) {
+    let Some(dest) = cache_path(app, slate, obs, spec) else {
+        return;
+    };
+    let Some(dir) = dest.parent() else { return };
+    if std::fs::create_dir_all(dir).is_err() {
+        return;
+    }
+    // Both directories are local to this profile. Publish only a fully parsed encode.
+    if std::fs::metadata(source).is_ok_and(|m| m.len() <= 64 * 1024 * 1024)
+        && std::fs::rename(source, &dest).is_ok()
+    {
+        trim_cache(dir, &dest, 192 * 1024 * 1024);
+    }
+}
+
+fn encode(ffmpeg: &Path, args: &[String], spec: &SlateMediaSpec) -> bool {
+    let Ok(mut child) = base_cmd(ffmpeg)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    crate::job::adopt(&child);
+    let started = std::time::Instant::now();
+    while spec.running.load(std::sync::atomic::Ordering::Relaxed)
+        && started.elapsed().as_secs() < 90
+    {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(25)),
+            Err(_) => break,
+        }
+    }
+    kill(&mut child);
+    false
+}
+
 pub(super) fn build_slate_media(
     app: &AppHandle,
     ffmpeg: &Path,
@@ -154,7 +298,7 @@ pub(super) fn build_slate_media(
     obs: &AvcC,
     hw_codec: Option<&str>,
     spec: &SlateMediaSpec,
-) -> Option<(Vec<SlateFrame>, Vec<Vec<u8>>)> {
+) -> Option<Media> {
     match slate {
         Slate::Still(still) => {
             let frames = build_slate_still(app, ffmpeg, still, spec, obs, hw_codec)?;
@@ -169,7 +313,7 @@ pub(super) fn build_slate_media(
 fn build_slate_still(
     app: &AppHandle,
     ffmpeg: &Path,
-    still: &[u8],
+    still: &bytes::Bytes,
     spec: &SlateMediaSpec,
     obs: &AvcC,
     hw_codec: Option<&str>,
@@ -212,19 +356,16 @@ fn build_slate_still(
             "flv".into(),
             out.to_string_lossy().to_string(),
         ]);
-        let ok = base_cmd(ffmpeg)
-            .args(&args)
-            .stdin(Stdio::null()) // Never prompt on inherited stdin when a temporary output already exists.
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success());
-        if !ok {
+        if !spec.running.load(std::sync::atomic::Ordering::Relaxed) {
+            break;
+        }
+        if !encode(ffmpeg, &args, spec) {
             continue;
         }
         if let Ok(flv) = std::fs::read(&out) {
             if let Some((frames, _audio)) = extract_slate_media(&flv) {
                 if frames.first().is_some_and(|f| f.keyframe) {
+                    cache_encoded(app, &out, &Slate::Still(still.clone()), obs, spec);
                     frames_out = Some(frames);
                     break;
                 }
@@ -245,13 +386,14 @@ fn build_slate_video(
     obs: &AvcC,
     hw_codec: Option<&str>,
     spec: &SlateMediaSpec,
-) -> Option<(Vec<SlateFrame>, Vec<Vec<u8>>)> {
+) -> Option<Media> {
     let (sr, ch) = (spec.sample_rate, spec.channels);
     let gop = (SLATE_FPS * 2).to_string();
     let candidates = slate_encoder_candidates(obs, hw_codec, &gop, spec.video_kbps)?;
     let dir = app.path().app_config_dir().ok()?.join("splice-tmp");
     let _ = std::fs::create_dir_all(&dir);
-    let out = dir.join("slate_vid.flv");
+    let out = dir.join(format!("slate-{}.flv", uuid::Uuid::new_v4()));
+    let original = std::fs::metadata(path).ok()?.modified().ok()?;
     let mut media_out = None;
     for enc_args in candidates {
         let mut args: Vec<String> = vec![
@@ -270,7 +412,9 @@ fn build_slate_video(
             ),
         ];
         args.extend(enc_args);
-        if has_audio {
+        if spec.preview {
+            args.extend(["-frames:v", "1", "-an"].map(String::from));
+        } else if has_audio {
             // Match OBS's out-of-band AAC-LC configuration, sample rate, and channel count.
             args.extend(
                 [
@@ -289,19 +433,29 @@ fn build_slate_video(
             args.push("-an".into());
         }
         args.extend(["-f".into(), "flv".into(), out.to_string_lossy().to_string()]);
-        let ok = base_cmd(ffmpeg)
-            .args(&args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success());
-        if !ok {
+        if !spec.running.load(std::sync::atomic::Ordering::Relaxed) {
+            break;
+        }
+        if !encode(ffmpeg, &args, spec) {
             continue;
         }
         if let Ok(flv) = std::fs::read(&out) {
             if let Some(media) = extract_slate_media(&flv) {
                 if media.0.first().is_some_and(|f| f.keyframe) {
+                    if !spec.preview
+                        && std::fs::metadata(path).and_then(|m| m.modified()).ok() == Some(original)
+                    {
+                        cache_encoded(
+                            app,
+                            &out,
+                            &Slate::Video {
+                                path: path.into(),
+                                has_audio,
+                            },
+                            obs,
+                            spec,
+                        );
+                    }
                     media_out = Some(media);
                     break;
                 }
@@ -312,16 +466,17 @@ fn build_slate_video(
     media_out
 }
 
-pub(super) fn extract_slate_media(flv: &[u8]) -> Option<(Vec<SlateFrame>, Vec<Vec<u8>>)> {
+pub(super) fn extract_slate_media(flv: &[u8]) -> Option<Media> {
     let mut r = flv;
     read_flv_header(&mut r).ok()?;
     let mut avcc: Option<AvcC> = None;
     let mut frames = Vec::new();
     let mut audio = Vec::new();
-    while let Ok(Some(tag)) = read_tag(&mut r) {
+    while !r.is_empty() {
+        let tag = read_tag(&mut r).ok()??;
         if tag.tag_type == 8 {
             if !tag_is_audio_seqhdr(&tag.data) {
-                audio.push(tag.data);
+                audio.push(tag.data.into());
             }
             continue;
         }
@@ -340,11 +495,11 @@ pub(super) fn extract_slate_media(flv: &[u8]) -> Option<(Vec<SlateFrame>, Vec<Ve
         let data = if is_key {
             cfg.decorate_keyframe(&tag.data)
         } else {
-            tag.data.clone()
+            tag.data
         };
         frames.push(SlateFrame {
             keyframe: is_key,
-            data,
+            data: data.into(),
         });
     }
     if frames.is_empty() || avcc.is_none() {
@@ -357,78 +512,33 @@ pub(super) fn extract_slate_media(flv: &[u8]) -> Option<(Vec<SlateFrame>, Vec<Ve
     Some((frames, audio))
 }
 
-pub(super) fn build_silence(app: &AppHandle, ffmpeg: &Path, sr: u32, ch: u8) -> Vec<u8> {
-    let fallback = |ch: u8| -> Vec<u8> {
-        // Rate-independent AAC-LC silence access units for stereo and mono.
-        let mut v = vec![0xAF, 0x01];
-        if ch >= 2 {
-            v.extend_from_slice(&[0x21, 0x10, 0x04, 0x60, 0x8C, 0x1C]);
-        } else {
-            v.extend_from_slice(&[0x01, 0x18, 0x20, 0x07]);
-        }
-        v
-    };
-    let Some(dir) = app
-        .path()
-        .app_config_dir()
-        .ok()
-        .map(|d| d.join("splice-tmp"))
-    else {
-        return fallback(ch);
-    };
-    let _ = std::fs::create_dir_all(&dir);
-    let out = dir.join("silence.flv");
-    let cl = if ch >= 2 { "stereo" } else { "mono" };
-    let ok = base_cmd(ffmpeg)
-        .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            &format!("anullsrc=r={sr}:cl={cl}"),
-            "-t",
-            "1",
-            "-c:a",
-            "aac",
-            "-ar",
-            &sr.to_string(),
-            "-ac",
-            &ch.to_string(),
-            "-b:a",
-            "160k",
-            "-f",
-            "flv",
-            &out.to_string_lossy(),
-        ])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    if !ok {
-        return fallback(ch);
+pub(super) fn build_silence(channels: u8) -> bytes::Bytes {
+    // FLV AAC-LC raw access units are independent of the rate in the sequence header.
+    bytes::Bytes::from_static(match channels {
+        1 => &[0xAF, 0x01, 0x01, 0x18, 0x20, 0x07],
+        2 => &[0xAF, 0x01, 0x21, 0x10, 0x04, 0x60, 0x8C, 0x1C],
+        _ => unreachable!("splicer accepts only mono and stereo"),
+    })
+}
+
+#[test]
+fn keeps_hot_slates_within_the_byte_limit() {
+    let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    std::fs::create_dir(&dir).unwrap();
+    let entry = |id: u32| dir.join(format!("{id:064x}.flv"));
+    for i in 1..=3 {
+        std::fs::write(entry(i), [0; 16]).unwrap();
     }
-    let Ok(flv) = std::fs::read(&out) else {
-        return fallback(ch);
-    };
-    let _ = std::fs::remove_file(&out);
-    let mut r = &flv[..];
-    if read_flv_header(&mut r).is_err() {
-        return fallback(ch);
-    }
-    // Skip the sequence header and priming frame; use a stable silence frame.
-    let mut audio_frames = Vec::new();
-    while let Ok(Some(tag)) = read_tag(&mut r) {
-        if tag.tag_type == 8 && !tag_is_audio_seqhdr(&tag.data) {
-            audio_frames.push(tag.data);
-        }
-    }
-    audio_frames
-        .into_iter()
-        .nth(1)
-        .unwrap_or_else(|| fallback(ch))
+    std::fs::File::options()
+        .write(true)
+        .open(entry(2))
+        .unwrap()
+        .set_modified(std::time::UNIX_EPOCH)
+        .unwrap();
+    trim_cache(&dir, &entry(3), 32);
+    assert!(entry(1).exists() && entry(3).exists());
+    assert!(!entry(2).exists());
+    std::fs::remove_file(entry(1)).unwrap();
+    std::fs::remove_file(entry(3)).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }

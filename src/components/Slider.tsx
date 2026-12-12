@@ -10,6 +10,8 @@ export function Slider({
   onChange,
   onPreview,
   suffix,
+  showValue = true,
+  formatValue,
   disabled = false,
   "aria-label": ariaLabel,
   className,
@@ -23,6 +25,8 @@ export function Slider({
   /** Receives every step while dragging, then `null` when the drag ends. */
   onPreview?: (v: number | null) => void;
   suffix?: string;
+  showValue?: boolean;
+  formatValue?: (value: number) => string;
   disabled?: boolean;
   "aria-label"?: string;
   className?: string;
@@ -50,28 +54,34 @@ export function Slider({
         onValueCommit={(v) => {
           setDragged(null);
           onPreview?.(null);
-          if (v[0] !== value) onChange(v[0]);
+          if (v[0] !== value || onPreview) onChange(v[0]);
         }}
         className="relative flex h-4 flex-1 cursor-pointer touch-none select-none items-center disabled:cursor-not-allowed"
       >
         <RSlider.Track className="relative h-1.5 flex-1 rounded-full bg-surface-3">
-          <RSlider.Range className="absolute h-full rounded-full bg-brass/40" />
+          <RSlider.Range className="absolute h-full rounded-full bg-brass-text" />
         </RSlider.Track>
         <RSlider.Thumb
           aria-label={ariaLabel}
           // Expose the displayed value and unit to assistive technology.
-          aria-valuetext={suffix != null ? `${shown}${suffix}` : undefined}
+          aria-valuetext={
+            formatValue
+              ? formatValue(shown)
+              : suffix != null
+                ? `${shown}${suffix}`
+                : undefined
+          }
           className={cn(
             "block size-4 rounded-[3px] border-2 border-brass-ink bg-brass outline-none",
-            "shadow-[1px_1px_0_0_rgba(0,0,0,0.35)] transition-transform hover:scale-110",
+            "pop-sm transition-transform hover:scale-110",
             "focus-visible:ring-2 focus-visible:ring-brass",
           )}
         />
       </RSlider.Root>
-      {suffix != null && (
+      {showValue && (
         <span className="min-w-10 shrink-0 text-right text-xs font-bold tabular-nums text-ink-muted">
           {shown}
-          {suffix}
+          {suffix ?? ""}
         </span>
       )}
     </div>

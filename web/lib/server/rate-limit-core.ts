@@ -7,7 +7,7 @@ type Entry = { count: number; resetAt: number };
 const MAX_LOCAL_ENTRIES = 10_000;
 const SWEEP_INTERVAL_MS = 1_000;
 
-function unavailable() {
+export function unavailable() {
   return new ApiError(
     503,
     "RATE_LIMIT_UNAVAILABLE",
@@ -17,7 +17,7 @@ function unavailable() {
   );
 }
 
-function limited(ttlMs: number) {
+export function limited(ttlMs: number) {
   return new ApiError(
     429,
     "RATE_LIMITED",
@@ -38,7 +38,17 @@ export function clientAddress(
       ? "x-vercel-forwarded-for"
       : env.OAUTH_TRUSTED_IP_HEADER?.trim().toLowerCase();
   if (!header || !/^[a-z0-9-]+$/.test(header)) return "unknown";
-  const raw = request.headers.get(header)?.trim();
+  const forwarded = request.headers.get(header)?.trim();
+  if (!forwarded || forwarded.length > 1024) return "unknown";
+  const hops = forwarded.split(",").map((ip) => ip.trim());
+  // Only a chain overwritten by the edge can identify the original connection.
+  if (
+    hops.length > 1 &&
+    ((env.VERCEL !== "1" && env.OAUTH_TRUSTED_IP_CHAIN !== "1") ||
+      hops.some((ip) => !isIP(ip) || ip.includes("%")))
+  )
+    return "unknown";
+  const raw = hops[0];
   if (!raw || raw.length > 64 || raw.includes("%") || !isIP(raw))
     return "unknown";
   if (isIP(raw) === 4) return raw;

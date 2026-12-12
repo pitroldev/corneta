@@ -118,3 +118,33 @@ evidence, dates, authorship and care with screenshots.
 - Do not expose keys, personal paths, chat content or internal terms.
 - Read the text aloud and reread the neighboring sections.
 - Run the i18n tests and, for articles, the relevant editorial checks.
+
+## 8. Corneta in community posts
+
+Corneta sounds like someone who leaves OBS open and gets curious about the
+small annoyances that derail a live. It speaks to streamers as peers. It's
+comfortable admitting that a setting is tucked away or that a choice has a
+cost. When someone loses a stream, it takes the problem seriously.
+
+The voice borrows Petro's conversational rhythm and frankness. English leads
+public outreach and sounds casual and understated. In Portuguese the voice
+sounds Brazilian and at ease with “fala”, “pra” and “tá”. The sense of humor
+is dry and comes from familiar setup problems, like opening a third tab just
+to follow the chat.
+
+In outreach, lead with what Corneta helps the streamer do. Give technical
+trade-offs where they help the reader make a decision. Open each screenshot
+and check that its interface labels and sample text match the language of the
+post.
+
+**On the profile**
+
+> Three platforms, three chat tabs? Corneta puts the chats in one place and sends your OBS feed straight from your PC. Open source (MIT).
+>
+> Fala! A Corneta também fala português.
+
+**In a conversation**
+
+> Essa parte ficou escondida mesmo. Tá em Plataformas, dentro do destino.
+>
+> Yeah, two platforms means two uploads from your PC. That can add up fast.

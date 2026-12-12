@@ -6,7 +6,6 @@ import {
   Crop,
   Download,
   Gauge,
-  Globe,
   Info,
   Keyboard,
   Layers,
@@ -52,7 +51,6 @@ export const ClapperIcon = wrap(Clapperboard);
 export const CropIcon = wrap(Crop);
 export const DownloadIcon = wrap(Download);
 export const GaugeIcon = wrap(Gauge);
-export const GlobeIcon = wrap(Globe);
 export const InfoIcon = wrap(Info);
 export const KeyboardIcon = wrap(Keyboard);
 export const LayersIcon = wrap(Layers);

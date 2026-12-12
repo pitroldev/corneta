@@ -3,7 +3,10 @@ import {
   useEffect,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
+  useId,
+  useContext,
+  createContext,
+  useLayoutEffect,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -64,20 +67,23 @@ export interface ToastItem {
   id: number;
   kind: ToastKind;
   text: string;
+  undo?: () => void;
 }
 
 export function useToasts() {
   const [items, setItems] = useState<ToastItem[]>([]);
   const seq = useRef(0);
-  const push = useCallback((kind: ToastKind, text: string) => {
-    const id = ++seq.current;
-    // One at a time: the deck keys under it stay readable.
-    setItems([{ id, kind, text }]);
-    setTimeout(
-      () => setItems((list) => list.filter((t) => t.id !== id)),
-      kind === "bad" ? 5200 : 3400,
-    );
-  }, []);
+  const push = useCallback(
+    (kind: ToastKind, text: string, undo?: () => void) => {
+      const id = ++seq.current;
+      setItems([{ id, kind, text, undo }]);
+      setTimeout(
+        () => setItems((list) => list.filter((t) => t.id !== id)),
+        undo ? 6500 : kind === "bad" ? 5200 : 3400,
+      );
+    },
+    [],
+  );
   const dismiss = useCallback(
     (id: number) => setItems((list) => list.filter((t) => t.id !== id)),
     [],
@@ -106,6 +112,18 @@ export function Toasts({
           <div key={item.id} className={`toast ${item.kind}`}>
             <Icon className="ic" aria-hidden />
             <p>{item.text}</p>
+            {item.undo && (
+              <button
+                type="button"
+                className="btn btn-subtle btn-sm"
+                onClick={() => {
+                  onDismiss(item.id);
+                  item.undo?.();
+                }}
+              >
+                {t("deck.undo")}
+              </button>
+            )}
             <button
               className="close"
               onClick={() => onDismiss(item.id)}
@@ -155,16 +173,16 @@ export function applyTheme(theme: string) {
     ?.setAttribute("content", theme === "light" ? "light" : "dark");
 }
 
-/**
- * Hold-to-confirm for the two actions that reach the audience: going live and cutting.
- * A short tap only explains; the fill shows how long is left.
- */
+export const HoldMode = createContext({ twoTaps: false, guardKeys: true });
 export function useHold<T extends HTMLElement>(
   ms: number,
   onDone: () => void,
   onTooShort: () => void,
   disabled = false,
 ) {
+  const t = useT();
+  const { twoTaps } = useContext(HoldMode);
+  const [confirming, setConfirming] = useState<string>();
   const ref = useRef<T>(null) as RefObject<T | null>;
   const [holding, setHolding] = useState(false);
   const state = useRef<{ t0: number; raf: number } | null>(null);
@@ -206,29 +224,64 @@ export function useHold<T extends HTMLElement>(
     state.current.raf = requestAnimationFrame(step);
   }, [disabled, ms]);
 
-  useEffect(() => () => cancel(false), [cancel]);
+  useEffect(() => {
+    const reset = () => {
+      cancel(false);
+      setConfirming(undefined);
+    };
+    if (disabled) reset();
+    document.addEventListener("visibilitychange", reset);
+    return () => {
+      document.removeEventListener("visibilitychange", reset);
+      cancel(false);
+    };
+  }, [disabled, cancel]);
+  const activate = (e: ReactMouseEvent) => {
+    if (disabled || (!twoTaps && e.detail !== 0)) return;
+    setConfirming(
+      e.currentTarget.querySelector("b")?.textContent ??
+        e.currentTarget.textContent ??
+        "",
+    );
+  };
+  const confirmation = confirming !== undefined && !disabled && (
+    <Sheet title={confirming} onClose={() => setConfirming(undefined)}>
+      <div className="confirm-actions">
+        <button
+          type="button"
+          className="btn btn-subtle"
+          onClick={() => setConfirming(undefined)}
+        >
+          {t("deck.confirm.cancel")}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            setConfirming(undefined);
+            buzz(30);
+            done.current();
+          }}
+        >
+          {t("deck.confirm.go")}
+        </button>
+      </div>
+    </Sheet>
+  );
 
   const handlers = {
+    style: { touchAction: "none" },
     onPointerDown: (e: ReactPointerEvent) => {
-      if (e.button !== 0) return;
-      e.preventDefault();
+      if (e.button !== 0 || !e.isPrimary || disabled || twoTaps) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
       start();
     },
     onPointerUp: () => cancel(true),
-    onPointerLeave: () => cancel(false),
+    onLostPointerCapture: () => cancel(false),
     onPointerCancel: () => cancel(false),
-    onKeyDown: (e: ReactKeyboardEvent) => {
-      if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-        e.preventDefault();
-        start();
-      }
-    },
-    onKeyUp: (e: ReactKeyboardEvent) => {
-      if (e.key === " " || e.key === "Enter") cancel(true);
-    },
     onContextMenu: (e: ReactMouseEvent) => e.preventDefault(),
   };
-  return { ref, holding, handlers };
+  return { ref, holding, handlers, confirmation, activate };
 }
 
 export function Sheet({
@@ -240,38 +293,75 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const opener = useRef<Element | null>(null);
+  const t = useT();
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const start = useRef<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   useEffect(() => {
-    opener.current = document.activeElement;
-    ref.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const dialog = ref.current!;
+    const backdrop = (event: MouseEvent) => {
+      if (event.target !== dialog) return;
+      const b = dialog.getBoundingClientRect();
+      if (
+        event.clientY < b.top ||
+        event.clientY > b.bottom ||
+        event.clientX < b.left ||
+        event.clientX > b.right
+      )
+        onClose();
     };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      const back = opener.current;
-      if (back instanceof HTMLElement && back.isConnected)
-        back.focus({ preventScroll: true });
-    };
+    dialog.addEventListener("click", backdrop);
+    return () => dialog.removeEventListener("click", backdrop);
   }, [onClose]);
   return (
-    <>
-      <div className="scrim" aria-hidden="true" onClick={onClose} />
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+    >
       <div
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sheet-title"
-        tabIndex={-1}
-        ref={ref}
+        className="sheet-head"
+        onPointerDown={(e) => {
+          if (
+            !e.isPrimary ||
+            e.button !== 0 ||
+            (e.target as Element).closest("button")
+          )
+            return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start.current = e.clientY;
+        }}
+        onPointerCancel={() => {
+          start.current = undefined;
+        }}
+        onPointerUp={(e) => {
+          if (start.current !== undefined && e.clientY - start.current > 65)
+            onClose();
+          start.current = undefined;
+        }}
       >
         <div className="grabber" />
-        <h3 id="sheet-title">{title}</h3>
-        {children}
+        <h3 id={titleId}>{title}</h3>
+        <button
+          type="button"
+          className="close"
+          aria-label={t("deck.toast.close")}
+          onClick={onClose}
+        >
+          <X className="ic" aria-hidden />
+        </button>
       </div>
-    </>
+      {children}
+    </dialog>
   );
 }
 

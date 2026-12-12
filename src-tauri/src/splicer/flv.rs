@@ -1,5 +1,6 @@
 use std::io::{Read, Write};
 
+#[derive(Clone)]
 pub(super) struct FlvTag {
     pub tag_type: u8, // 8=audio, 9=video, 18=script
     pub ts: u32,      // Milliseconds: ts_ext << 24 | low24.
@@ -9,7 +10,7 @@ pub(super) struct FlvTag {
 pub(super) struct WriteOp {
     pub tag_type: u8,
     pub ts: u32,
-    pub data: Vec<u8>,
+    pub data: bytes::Bytes,
 }
 
 pub(super) fn write_preamble(w: &mut impl Write) -> std::io::Result<()> {
@@ -48,7 +49,7 @@ pub(super) fn write_ops<W: Write>(w: &mut W, ops: &[WriteOp]) -> bool {
             return false;
         }
     }
-    true
+    ops.is_empty() || w.flush().is_ok()
 }
 
 pub(super) fn read_flv_header(r: &mut impl Read) -> std::io::Result<()> {

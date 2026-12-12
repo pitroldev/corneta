@@ -44,10 +44,6 @@ pub(crate) fn read_config_file(path: &std::path::Path) -> Result<String, ConfigR
     read_config_bytes(std::fs::File::open(path).map_err(ConfigReadError::Io)?)
 }
 
-fn default_schema_version() -> u32 {
-    CURRENT_SCHEMA_VERSION
-}
-
 fn valid_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 80
@@ -110,6 +106,8 @@ pub struct DeckDevice {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DeckComboStep {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<bool>,
     /// mark | brb | mic | scene | say | pause | wait
     pub action: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -632,7 +630,7 @@ pub struct Profile {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
-    #[serde(default = "default_schema_version")]
+    #[serde(default)]
     pub schema_version: u32,
     #[serde(default)]
     pub revision: u64,
@@ -1002,6 +1000,7 @@ impl std::fmt::Display for ConfigLoadError {
     }
 }
 
+#[cfg(test)]
 fn config_from_value(
     value: serde_json::Value,
     locale: Locale,
@@ -1013,18 +1012,33 @@ fn config_from_value(
 }
 
 pub fn load(app: &AppHandle) -> AppConfig {
+    let state = app.state::<crate::AppState>();
+    if let Some(config) = state.config_cache.read().unwrap().as_ref() {
+        return config.clone();
+    }
+    let cfg = read_disk(app);
+    let cached = state
+        .config_cache
+        .write()
+        .unwrap()
+        .get_or_insert(cfg)
+        .clone();
+    cached
+}
+
+fn read_disk(app: &AppHandle) -> AppConfig {
     let path = match config_path(app) {
         Ok(p) => p,
         Err(_) => return AppConfig::default(),
     };
     match read_config_file(&path) {
-        Ok(raw) => match serde_json::from_str::<serde_json::Value>(&raw) {
+        Ok(raw) => match serde_json::from_str::<AppConfig>(&raw) {
             Ok(value) => {
-                let old_schema = value
-                    .get("schemaVersion")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0) as u32;
-                match config_from_value(value, i18n::locale()) {
+                let old_schema = value.schema_version;
+                match value
+                    .validate_and_normalize_for_locale(i18n::locale())
+                    .map_err(|_| ConfigLoadError::Validation)
+                {
                     Ok(cfg) => {
                         if old_schema < CURRENT_SCHEMA_VERSION {
                             let backup =
@@ -1044,8 +1058,13 @@ pub fn load(app: &AppHandle) -> AppConfig {
                 }
             }
             Err(e) => {
-                log::error!("config.json invalid ({e}); preserving as .corrupt and using defaults");
-                set_aside(&path, "corrupt");
+                let (reason, label) = if e.is_data() {
+                    (ConfigLoadError::Structure.to_string(), "rejected")
+                } else {
+                    ("invalid_json".to_string(), "corrupt")
+                };
+                log::error!("config.json rejected ({reason}); preserving it and using defaults");
+                set_aside(&path, label);
                 AppConfig::default()
             }
         },
@@ -1090,6 +1109,7 @@ pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
     file.sync_all().map_err(|e| e.to_string())?;
     drop(file);
     std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(config.clone());
     crate::deck::config_saved(app, config);
     Ok(())
 }

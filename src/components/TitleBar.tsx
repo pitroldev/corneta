@@ -21,14 +21,29 @@ export function TitleBar() {
   useEffect(() => {
     if (!IS_TAURI) return;
     let unlisten: (() => void) | undefined;
-    (async () => {
-      const w = await getWin();
-      setMaximized(await w.isMaximized());
-      unlisten = await w.onResized(async () =>
-        setMaximized(await w.isMaximized()),
-      );
-    })();
-    return () => unlisten?.();
+    let cancelled = false,
+      frame = 0,
+      version = 0;
+    void getWin().then(async (w) => {
+      if (cancelled) return;
+      const refresh = () => {
+        cancelAnimationFrame(frame);
+        const current = ++version;
+        frame = requestAnimationFrame(() => {
+          void w.isMaximized().then((value) => {
+            if (!cancelled && current === version) setMaximized(value);
+          });
+        });
+      };
+      refresh();
+      unlisten = await w.onResized(refresh);
+      if (cancelled) unlisten();
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      unlisten?.();
+    };
   }, []);
 
   const min = async () => IS_TAURI && (await getWin()).minimize();
@@ -108,7 +123,7 @@ function WinBtn({
       className={cn(
         "grid h-full w-12 place-items-center text-ink-muted transition-colors",
         danger
-          ? "hover:bg-bad hover:text-white"
+          ? "hover:bg-bad hover:text-night"
           : "hover:bg-surface-2 hover:text-ink",
       )}
     >

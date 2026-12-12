@@ -31,6 +31,37 @@ const raw = [
   .join("\n");
 
 describe("report tasks", () => {
+  it("exports the retained session with the latest edits and rebuilds anonymous analysis", async () => {
+    const run = createReportTaskRunner();
+    const task = {
+      kind: "export",
+      format: "json",
+      locale: "en",
+      anonymous: false,
+      changes: {
+        markers: [{ t: 2200, label: "updated" }],
+        offsetMs: 220,
+        recordingsDeleted: true,
+      },
+    } as const;
+    const changes = { ...task.changes, markers: [...task.changes.markers] };
+    await expect(run({ ...task, changes })).rejects.toThrow(
+      "report_not_loaded",
+    );
+    const detail = await run({ kind: "analyze", locale: "en", raw });
+    if (!detail) throw new Error("Missing session");
+    const result = await run({ ...task, changes });
+    expect(new TextDecoder().decode(result.content)).toBe("json");
+    expect(exporters.json.mock.lastCall?.[0]).toMatchObject({
+      offsetMs: 220,
+      markers: changes.markers,
+      recordings: [],
+    });
+    expect(detail.data.markers).toHaveLength(0);
+    const previous = exporters.json.mock.lastCall?.[1];
+    await run({ ...task, changes, anonymous: true });
+    expect(exporters.json.mock.lastCall?.[1]).not.toBe(previous);
+  });
   it("returns only the history spreadsheet row, preferring the session's own metadata", async () => {
     const cells = await createReportTaskRunner()({
       kind: "historyRow",
@@ -132,5 +163,10 @@ describe("report tasks", () => {
     );
     const previous = await run({ kind: "chatPage", epoch: 0 });
     expect(previous).toMatchObject({ start: 0, total: 10000 });
+    await run({ kind: "clearChat" });
+    expect(await run({ kind: "chatPage", epoch: 5100 })).toMatchObject({
+      total: 0,
+      messages: [],
+    });
   });
 });

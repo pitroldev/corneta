@@ -5,6 +5,9 @@ import type { Locale } from "@/lib/i18n";
 
 const COPY = {
   "pt-BR": {
+    extra: "Adicionar destino",
+    vertical: "Saída vertical",
+    remove: "Remover",
     kicker: "Faça a conta",
     title: "Quanto a sua live vai pedir?",
     hint: "Use o bitrate de vídeo + áudio de cada saída local.",
@@ -16,6 +19,9 @@ const COPY = {
     note: "Essa faixa usa a margem de 1,5× a 2× indicada pelo YouTube para multistream. Teste com áudio, câmera e movimento reais antes da live.",
   },
   en: {
+    extra: "Add destination",
+    vertical: "Vertical output",
+    remove: "Remove",
     kicker: "Do the math",
     title: "How much will your stream need?",
     hint: "Use the video + audio bitrate of each local output.",
@@ -34,7 +40,7 @@ const DESTINATIONS = [
 ] as const;
 
 function safeBitrate(value: string) {
-  const parsed = Number.parseFloat(value.replace(",", "."));
+  const parsed = Number(value.trim().replace(",", "."));
   return Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 0;
 }
 
@@ -46,13 +52,25 @@ function formatMbps(locale: Locale, value: number) {
 
 export function UploadCalculator({ locale }: { locale: Locale }) {
   const copy = COPY[locale];
-  const [bitrates, setBitrates] = useState<Record<string, number>>(() =>
+  const extras = [
+    { id: "facebook", label: "Facebook" },
+    { id: "tiktok", label: "TikTok" },
+    { id: "vertical", label: copy.vertical },
+  ];
+  const [bitrates, setBitrates] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      DESTINATIONS.map((destination) => [destination.id, destination.initial]),
+      DESTINATIONS.map((destination) => [
+        destination.id,
+        String(destination.initial),
+      ]),
     ),
   );
-  const total = DESTINATIONS.reduce(
-    (sum, destination) => sum + (bitrates[destination.id] ?? 0),
+  const destinations = [
+    ...DESTINATIONS,
+    ...extras.filter((d) => d.id in bitrates),
+  ];
+  const total = destinations.reduce(
+    (sum, destination) => sum + safeBitrate(bitrates[destination.id] ?? ""),
     0,
   );
 
@@ -68,31 +86,76 @@ export function UploadCalculator({ locale }: { locale: Locale }) {
       </div>
 
       <div className="editorial-upload-calculator__fields">
-        {DESTINATIONS.map((destination) => (
-          <label key={destination.id} data-platform={destination.id}>
-            <span>{destination.label}</span>
-            <span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.1"
-                inputMode="decimal"
-                value={bitrates[destination.id]}
-                onChange={(event) =>
-                  setBitrates((current) => ({
-                    ...current,
-                    [destination.id]: safeBitrate(event.target.value),
-                  }))
+        {destinations.map((destination) => (
+          <div key={destination.id}>
+            <label data-platform={destination.id}>
+              <span>{destination.label}</span>
+              <span>
+                <input
+                  type="text"
+                  maxLength={8}
+                  inputMode="decimal"
+                  value={bitrates[destination.id]}
+                  onChange={(event) => {
+                    const raw = event.currentTarget.value;
+                    if (/^\d{0,4}([.,]\d{0,3})?$/.test(raw))
+                      setBitrates((current) => ({
+                        ...current,
+                        [destination.id]: raw,
+                      }));
+                  }}
+                  onBlur={(event) => {
+                    const value = formatMbps(
+                      locale,
+                      safeBitrate(event.currentTarget.value),
+                    );
+                    setBitrates((current) => ({
+                      ...current,
+                      [destination.id]: value,
+                    }));
+                  }}
+                  aria-label={copy.input(destination.label)}
+                />
+                <b>Mb/s</b>
+              </span>
+            </label>
+            {extras.some((d) => d.id === destination.id) && (
+              <button
+                type="button"
+                className="mt-1 text-sm font-bold underline"
+                aria-label={copy.remove + " " + destination.label}
+                onClick={() =>
+                  setBitrates((current) => {
+                    const next = { ...current };
+                    delete next[destination.id];
+                    return next;
+                  })
                 }
-                aria-label={copy.input(destination.label)}
-              />
-              <b>Mb/s</b>
-            </span>
-          </label>
+              >
+                {copy.remove}
+              </button>
+            )}
+          </div>
         ))}
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {extras
+          .filter((d) => !(d.id in bitrates))
+          .map((d) => (
+            <button
+              type="button"
+              key={d.id}
+              className="min-h-11 rounded-md border-2 border-current px-3 text-sm font-bold"
+              aria-label={copy.extra + " " + d.label}
+              onClick={() =>
+                setBitrates((current) => ({ ...current, [d.id]: "" }))
+              }
+            >
+              + {d.label}
+            </button>
+          ))}
+      </div>
       <div className="editorial-upload-calculator__result" aria-live="polite">
         <div>
           <span>{copy.total}</span>

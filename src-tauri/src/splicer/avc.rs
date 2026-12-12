@@ -366,23 +366,22 @@ pub(super) fn parse_asc(data: &[u8]) -> Option<Asc> {
     })
 }
 
-pub(super) fn each_nalu(payload: &[u8], length_size: u8) -> Vec<&[u8]> {
-    let ls = length_size as usize;
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i + ls <= payload.len() {
-        let mut len = 0usize;
-        for k in 0..ls {
-            len = (len << 8) | payload[i + k] as usize;
+pub(super) fn each_nalu(mut payload: &[u8], length_size: u8) -> impl Iterator<Item = &[u8]> {
+    std::iter::from_fn(move || {
+        if !(1..=4).contains(&length_size) {
+            return None;
         }
-        i += ls;
-        if len == 0 || i + len > payload.len() {
-            break;
+        let (prefix, rest) = payload.split_at_checked(length_size as usize)?;
+        let len = prefix
+            .iter()
+            .fold(0usize, |value, b| (value << 8) | usize::from(*b));
+        if len == 0 {
+            return None;
         }
-        out.push(&payload[i..i + len]);
-        i += len;
-    }
-    out
+        let (unit, tail) = rest.split_at_checked(len)?;
+        payload = tail;
+        Some(unit)
+    })
 }
 
 /// Require NAL type 5 (or Enhanced RTMP IRAP/keyframe); the FLV keyframe flag alone does not prove an IDR.
@@ -393,9 +392,7 @@ pub(super) fn tag_is_idr(data: &[u8], length_size: u8) -> bool {
     if data.len() < 5 || (data[0] & 0x0F) != 7 || data[1] != 1 {
         return false;
     }
-    each_nalu(&data[5..], length_size)
-        .iter()
-        .any(|n| !n.is_empty() && (n[0] & 0x1F) == 5)
+    each_nalu(&data[5..], length_size).any(|n| !n.is_empty() && (n[0] & 0x1F) == 5)
 }
 
 /// Prefix parameter sets in-band before switching sources at an IDR.

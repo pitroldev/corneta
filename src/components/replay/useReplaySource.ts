@@ -63,6 +63,7 @@ export function useReplaySource(
       path,
       (next) => setSource({ key, ...next }),
       detach,
+      true,
     );
     controller.current = session;
     const unsubscribe = api.subscribeRecordingReplay(

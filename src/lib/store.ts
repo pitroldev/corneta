@@ -20,6 +20,8 @@ import type { AppConfig, EncoderInfo, EngineSnapshot, Target } from "./types";
 import { errMsg, uid } from "./utils";
 import { createObsCoordinator, ObsConfigSaveError } from "./obsCoordinator";
 
+import { liveTargetsSignature } from "./liveTargets";
+export const EMPTY_TARGETS: Target[] = [];
 let pendingRemoval: { target: Target; index: number } | null = null;
 
 // Share one encoder probe per webview to avoid duplicate FFmpeg processes.
@@ -41,8 +43,32 @@ export function downTargets(snapshot: EngineSnapshot): number {
   ).length;
 }
 
+let prefetched: Promise<AppConfig> | undefined;
+export function prefetchConfig() {
+  prefetched ??= api.getConfig();
+  void prefetched.catch(() => {});
+}
+
+function cachedUpload() {
+  try {
+    const info = JSON.parse(localStorage.getItem("corneta.upload") ?? "null");
+    if (
+      info?.mbps > 0 &&
+      Number.isFinite(info.mbps) &&
+      Date.now() >= info.at &&
+      Date.now() - info.at < 7 * 86400000
+    )
+      return info.mbps as number;
+  } catch {
+    /* Storage is optional in restricted webviews. */
+  }
+  return null;
+}
+
 async function readConfig(t: T): Promise<AppConfig> {
-  let config = await api.getConfig();
+  const request = prefetched ?? api.getConfig();
+  prefetched = undefined;
+  let config = await request;
   if (!config.profiles || config.profiles.length === 0) {
     const id = uid("prof");
     config = {
@@ -71,6 +97,7 @@ async function readConfig(t: T): Promise<AppConfig> {
 }
 
 export const useStore = create<State>((set, get) => {
+  let uploadTask: Promise<void> | null = null;
   // Queue writes immediately and in order; asynchronous beforeunload is not reliable in WebView.
   // Edits made while a save is in flight collapse into one follow-up save of the latest config.
   let saveChain: Promise<void> = Promise.resolve();
@@ -122,7 +149,11 @@ export const useStore = create<State>((set, get) => {
         // A config another window saved on top of this one supersedes it.
         const latest = pendingRemote ?? saved;
         confirmSaved(latest);
-        set({ config: latest });
+        // Keep nested selectors stable when the native save only advances the revision.
+        const revised = { ...next, revision: latest.revision };
+        set({
+          config: cfgOps.sameJson(revised, latest) ? revised : latest,
+        });
       }
     } catch (error) {
       rebased = await rebaseOnNewerFile(revision);
@@ -173,10 +204,31 @@ export const useStore = create<State>((set, get) => {
     bootError: null,
     config: null,
     snapshot: EMPTY_SNAPSHOT,
+    downCount: 0,
+    onAirCount: 0,
+    totalKbps: 0,
+    targetsSignature: "[]",
+    targetStates: [],
     encoders: [],
     encodersError: false,
-    uploadMbps: null,
+    uploadMbps: cachedUpload(),
     lastOperationId: null,
+    async loadForPopout(t) {
+      translate = t;
+      try {
+        const [config, chatConnected] = await Promise.all([
+          readConfig(t),
+          api.chatRunning().catch(() => false),
+          get().loadAuthStatus(),
+        ]);
+        if (!get().loaded) {
+          confirmSaved(config);
+          set({ config, chatConnected, loaded: true, bootError: null });
+        }
+      } catch (error) {
+        set({ bootError: errMsg(error) });
+      }
+    },
     async load(t) {
       // Encoder probing starts native processes, so keep it off the initial configuration load path.
       set({ bootError: null });
@@ -205,15 +257,14 @@ export const useStore = create<State>((set, get) => {
         /* Keep the disconnected default when the backend is unavailable. */
       }
       try {
-        const sessions = await api.listSessions(t);
-        const newest = sessions[0];
+        const newest = await api.latestSessionEndedAt(t);
         const seenAt = Number(
           localStorage.getItem("corneta.lastSeenReportAt") || 0,
         );
         if (seenAt === 0) {
           // Existing sessions should not appear unread when the visit timestamp is first introduced.
           localStorage.setItem("corneta.lastSeenReportAt", String(Date.now()));
-        } else if (newest && (newest.endedAt ?? newest.startedAt) > seenAt) {
+        } else if (newest && newest > seenAt) {
           set({ unseenReport: true });
         }
       } catch {
@@ -221,14 +272,47 @@ export const useStore = create<State>((set, get) => {
       }
     },
     bindEngine(t) {
+      const onVideoStall = () => toast.error(t("core.video.stalled"));
       return api.subscribe((snapshot) => {
         const previousSnapshot = get().snapshot;
         const prev = previousSnapshot.state;
         const operationId = isUuid(snapshot.operationId)
           ? snapshot.operationId
           : liveOperation?.id;
+        const targets = Object.values(snapshot.targets);
+        const before = get().targetStates;
+        const targetStates =
+          before.length === targets.length &&
+          targets.every(
+            ({ name, targetId, state }, i) =>
+              name === before[i].name &&
+              state === before[i].state &&
+              targetId === before[i].targetId,
+          )
+            ? before
+            : targets.map(({ name, targetId, state }) => ({
+                name,
+                targetId,
+                state,
+              }));
+        let totalKbps = 0,
+          onAirCount = 0;
+        for (const item of targets) {
+          if (item.state === "brb" || item.state === "live") {
+            onAirCount++;
+            totalKbps += item.bitrateKbps ?? 0;
+          }
+        }
         set({
           snapshot,
+          targetStates,
+          onAirCount,
+          totalKbps,
+          downCount: downTargets(snapshot),
+          targetsSignature:
+            targetStates === before
+              ? get().targetsSignature
+              : liveTargetsSignature(snapshot.targets),
           ...(isUuid(operationId) ? { lastOperationId: operationId } : {}),
         });
         if (prev !== "live" && snapshot.state === "live" && operationId)
@@ -250,7 +334,7 @@ export const useStore = create<State>((set, get) => {
             );
           }
         }
-      });
+      }, onVideoStall);
     },
     bindConfigSync() {
       // Apply other-window saves without persisting again to avoid write loops.
@@ -514,8 +598,23 @@ export const useStore = create<State>((set, get) => {
       await obs.configure();
       set({ obs: null });
     },
-    async runUploadTest() {
-      set({ uploadMbps: await api.testUpload() });
+    runUploadTest() {
+      if (uploadTask) return uploadTask;
+      uploadTask = (async () => {
+        const uploadMbps = await api.testUpload();
+        set({ uploadMbps });
+        try {
+          localStorage.setItem(
+            "corneta.upload",
+            JSON.stringify({ at: Date.now(), mbps: uploadMbps }),
+          );
+        } catch {
+          /* Storage is optional in restricted webviews. */
+        }
+      })().finally(() => {
+        uploadTask = null;
+      });
+      return uploadTask;
     },
     async start() {
       const config = get().config;

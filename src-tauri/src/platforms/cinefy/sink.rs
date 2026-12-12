@@ -63,7 +63,7 @@ impl super::OutputPort for CinefySink {
                 );
             }
             super::Event::DeleteMessage { native_id } => {
-                delete_message(&self.app, "cinefy", &native_id);
+                delete_message(&self.app, "cinefy", &self.source, &native_id);
             }
         }
     }

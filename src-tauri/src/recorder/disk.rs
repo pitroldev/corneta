@@ -37,12 +37,15 @@ pub fn check_dir(dir: &Path) -> DirCheck {
         return DirCheck::problem(DirProblem::NotDir);
     }
     // A real write catches ACL and cloud-sync restrictions that permission metadata misses.
-    let probe = dir.join(".corneta-write-test");
-    match std::fs::write(&probe, b"corneta") {
-        Ok(()) => {
-            let _ = std::fs::remove_file(&probe);
-        }
-        Err(_) => return DirCheck::problem(DirProblem::ReadOnly),
+    use std::io::Write;
+    let probe = dir.join(format!(".corneta-write-test-{}", uuid::Uuid::new_v4()));
+    let Ok(mut file) = std::fs::File::create_new(&probe) else {
+        return DirCheck::problem(DirProblem::ReadOnly);
+    };
+    let written = file.write_all(b"corneta");
+    drop(file);
+    if std::fs::remove_file(probe).is_err() || written.is_err() {
+        return DirCheck::problem(DirProblem::ReadOnly);
     }
     DirCheck::healthy(&dir.to_string_lossy(), free_bytes(dir))
 }
@@ -78,4 +81,21 @@ pub fn resolve_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
         return None;
     }
     session::sessions_dir(app)
+}
+
+#[test]
+fn concurrent_checks_preserve_existing_files() {
+    let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    std::fs::create_dir(&dir).unwrap();
+    let sentinel = dir.join(".corneta-write-test");
+    std::fs::write(&sentinel, b"original").unwrap();
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| assert!(check_dir(&dir).ok));
+        }
+    });
+    assert_eq!(std::fs::read(&sentinel).unwrap(), b"original");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    std::fs::remove_file(sentinel).unwrap();
+    std::fs::remove_dir(dir).unwrap();
 }

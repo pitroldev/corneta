@@ -1,3 +1,5 @@
+import { memo as memoComponent } from "react";
+import { readableInk } from "../lib/contrast";
 import {
   useEffect,
   useLayoutEffect,
@@ -35,11 +37,13 @@ export interface Draft {
 function useStickToBottom(dep: unknown) {
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const [following, setFollowing] = useState(true);
   useEffect(() => {
     const box = ref.current?.closest(".scroll");
     if (!box) return;
     const onScroll = () => {
-      stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+      stick.current = box.scrollHeight - box.scrollTop - box.clientHeight < 100;
+      setFollowing(stick.current);
     };
     box.addEventListener("scroll", onScroll, { passive: true });
     box.scrollTop = box.scrollHeight;
@@ -49,10 +53,22 @@ function useStickToBottom(dep: unknown) {
     const box = ref.current?.closest(".scroll");
     if (box && stick.current) box.scrollTop = box.scrollHeight;
   }, [dep]);
-  return ref;
+  return {
+    ref,
+    following,
+    end: () => {
+      const box = ref.current?.closest(".scroll");
+      if (box) box.scrollTop = box.scrollHeight;
+      stick.current = true;
+      setFollowing(true);
+    },
+  };
 }
 
-export function Chat({
+export const Chat = memoComponent(function Chat({
+  unread,
+  onFollow,
+  light,
   messages,
   highlight,
   canHighlight,
@@ -61,7 +77,10 @@ export function Chat({
   canReply,
   onReply,
 }: {
+  light: boolean;
   messages: DeckChat[];
+  unread?: number;
+  onFollow?: (following: boolean) => void;
   highlight?: DeckState["highlight"];
   canHighlight?: boolean;
   onHighlight?: (message: DeckChat) => void;
@@ -71,7 +90,12 @@ export function Chat({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState<string | null>(null);
-  const ref = useStickToBottom(messages[messages.length - 1]?.id);
+  const { ref, following, end } = useStickToBottom(
+    messages[messages.length - 1]?.id,
+  );
+  useLayoutEffect(() => {
+    onFollow?.(following);
+  }, [onFollow, following]);
   const hlBar = highlight ? (
     <div className="hl-bar" role="status">
       <MonitorPlay className="ic" aria-hidden />
@@ -135,7 +159,13 @@ export function Chat({
               <PlatformGlyph platform={m.platform} size={13} />
               <span
                 className="who"
-                style={m.color ? { color: m.color } : undefined}
+                style={
+                  m.color
+                    ? {
+                        color: readableInk(m.color, light),
+                      }
+                    : undefined
+                }
               >
                 {m.author}
               </span>
@@ -184,9 +214,19 @@ export function Chat({
           </div>
         );
       })}
+      {!following && (
+        <button
+          type="button"
+          className="btn btn-primary jump-end"
+          onClick={end}
+        >
+          {t("deck.chat.end")}
+          {unread ? " · " + unread : null}
+        </button>
+      )}
     </div>
   );
-}
+});
 
 export function Composer({
   platforms,
@@ -276,7 +316,7 @@ function Bar({ value }: { value: number }) {
   );
 }
 
-export function Health({
+export const Health = memoComponent(function Health({
   state,
   onTarget,
   onMic,
@@ -444,4 +484,4 @@ export function Health({
       </div>
     </>
   );
-}
+});

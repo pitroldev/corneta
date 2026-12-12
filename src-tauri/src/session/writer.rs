@@ -67,9 +67,17 @@ impl JournalWriter {
             let success = loop {
                 let (lock, ready) = &*worker;
                 let state = lock.lock().unwrap();
+                let state = ready
+                    .wait_while(state, |s| {
+                        s.lines.is_empty() && s.gap.is_none() && !s.closing && !s.invalidate_chat
+                    })
+                    .unwrap();
                 let (mut state, _) = ready
                     .wait_timeout_while(state, Duration::from_millis(100), |state| {
-                        state.lines.is_empty() && !state.closing && !state.invalidate_chat
+                        state.bytes < 64 * 1024
+                            && state.gap.is_none()
+                            && !state.closing
+                            && !state.invalidate_chat
                     })
                     .unwrap();
                 // At most one bounded batch is detached; producers can refill only
@@ -213,7 +221,7 @@ impl JournalWriter {
         state.bytes += text.len();
         state.lines.push_back(text);
         // Flush small traffic on the timer; wake early for a useful I/O batch.
-        if state.closing || state.bytes >= 64 * 1024 {
+        if state.lines.len() == 1 || state.closing || state.bytes >= 64 * 1024 {
             ready.notify_one();
         }
         true

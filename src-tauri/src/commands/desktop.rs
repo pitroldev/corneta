@@ -34,14 +34,18 @@ fn build_diagnostic_report(
 
 #[cfg(not(corneta_store))]
 #[tauri::command]
-pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
-    use tauri_plugin_autostart::ManagerExt;
-    let m = app.autolaunch();
-    if enabled {
-        m.enable().map_err(|e| e.to_string())
-    } else {
-        m.disable().map_err(|e| e.to_string())
-    }
+pub async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_autostart::ManagerExt;
+        let m = app.autolaunch();
+        if enabled {
+            m.enable().map_err(|e| e.to_string())
+        } else {
+            m.disable().map_err(|e| e.to_string())
+        }
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[cfg(corneta_store)]
@@ -73,33 +77,42 @@ pub async fn set_autostart(enabled: bool) -> Result<(), String> {
 
 // Enforce HTTPS here rather than exposing unrestricted shell URLs to webviews.
 #[tauri::command]
-pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
-    if url.len() > 2_048 || !url.starts_with("https://") || url.chars().any(char::is_whitespace) {
-        return Err(Msg::OpenExternalRefused.now());
-    }
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| Msg::OpenExternalFailed { e: &e.to_string() }.now())
+pub async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if url.len() > 2_048 || !url.starts_with("https://") || url.chars().any(char::is_whitespace)
+        {
+            return Err(Msg::OpenExternalRefused.now());
+        }
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| Msg::OpenExternalFailed { e: &e.to_string() }.now())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
-    let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
-    let _ = std::fs::create_dir_all(&dir);
-    #[cfg(windows)]
-    {
-        let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-    }
-    Ok(())
+pub async fn open_logs_dir(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
+        let _ = std::fs::create_dir_all(&dir);
+        #[cfg(windows)]
+        {
+            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// Export allowlisted support data without raw logs, free-text identifiers, or credentials.
 #[tauri::command]
-pub fn export_diagnostics(
+pub async fn export_diagnostics(
     app: AppHandle,
     include_telemetry_id: Option<bool>,
 ) -> Result<bool, String> {
@@ -131,13 +144,15 @@ pub fn export_diagnostics(
         &cfg,
         &telemetry_summary,
     )?;
-    let Some(path) = app
-        .dialog()
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.dialog()
         .file()
         .add_filter(Msg::DiagFilePickerFilter.now(), &["txt"])
         .set_file_name("corneta-diagnostico.txt")
-        .blocking_save_file()
-    else {
+        .save_file(move |p| {
+            let _ = tx.send(p);
+        });
+    let Some(path) = rx.await.ok().flatten() else {
         let mut properties = serde_json::Map::new();
         properties.insert(
             "outcome".into(),
@@ -147,7 +162,10 @@ pub fn export_diagnostics(
         return Ok(false);
     };
     let path = path.into_path().map_err(|e| e.to_string())?;
-    if let Err(error) = std::fs::write(path, report) {
+    if let Err(error) = tauri::async_runtime::spawn_blocking(move || std::fs::write(path, report))
+        .await
+        .map_err(|_| "File writer failed".to_owned())?
+    {
         let mut properties = serde_json::Map::new();
         properties.insert("outcome".into(), serde_json::Value::String("failed".into()));
         let _ = telemetry_state.capture("diagnostics_exported", properties);
@@ -182,18 +200,28 @@ pub fn deck_status(app: AppHandle) -> crate::deck::DeckStatus {
 }
 
 #[tauri::command]
-pub fn deck_pair_start(app: AppHandle) -> Result<crate::deck::PairTicket, String> {
-    crate::deck::pair_start(&app)
+pub async fn deck_pair_start(app: AppHandle) -> Result<crate::deck::PairTicket, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::deck::pair_start(&app))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn deck_pair_answer(app: AppHandle, request_id: String, allow: bool) -> Result<(), String> {
-    crate::deck::pair_answer(&app, &request_id, allow)
+pub async fn deck_pair_answer(
+    app: AppHandle,
+    request_id: String,
+    allow: bool,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::deck::pair_answer(&app, &request_id, allow))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn deck_device_remove(app: AppHandle, id: String) -> Result<(), String> {
-    crate::deck::remove_device(&app, &id)
+pub async fn deck_device_remove(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::deck::remove_device(&app, &id))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// The main window reports how a start or stop asked by the phone went.
@@ -209,14 +237,18 @@ pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<S
 
 // Keep OS settings destinations allowlisted outside the webview.
 #[tauri::command]
-pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
-    let uri = match which.as_str() {
-        "camera" => "ms-settings:privacy-webcam",
-        "microphone" => "ms-settings:privacy-microphone",
-        _ => return Err(Msg::PrivacySettingsUnknown.now()),
-    };
-    #[allow(deprecated)]
-    app.shell().open(uri, None).map_err(|e| e.to_string())
+pub async fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let uri = match which.as_str() {
+            "camera" => "ms-settings:privacy-webcam",
+            "microphone" => "ms-settings:privacy-microphone",
+            _ => return Err(Msg::PrivacySettingsUnknown.now()),
+        };
+        #[allow(deprecated)]
+        app.shell().open(uri, None).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[cfg(test)]

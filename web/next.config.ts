@@ -49,6 +49,36 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": ["./.generated/editorial.json", "./content/people.json"],
   },
+  images: { formats: ["image/avif", "image/webp"] },
+  async headers() {
+    const media = [
+      {
+        key: "Cache-Control",
+        value: "public, max-age=86400, stale-while-revalidate=604800",
+      },
+    ];
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+          },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+      { source: "/video/:path*", headers: media },
+      { source: "/images/:path*", headers: media },
+    ];
+  },
   async redirects() {
     return [
       // The internal Portuguese prefix must redirect to the established public URL.

@@ -7,7 +7,10 @@ self.onmessage = (event: MessageEvent<{ id: number; task: ReportTask }>) => {
   queue = queue.then(async () => {
     const { id, task } = event.data;
     try {
-      self.postMessage({ id, result: await runReportTask(task) });
+      const result = await runReportTask(task);
+      const transfer =
+        result && "content" in result ? [result.content.buffer] : [];
+      self.postMessage({ id, result }, { transfer });
     } catch (error) {
       self.postMessage({
         id,

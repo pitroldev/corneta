@@ -63,7 +63,10 @@ function OverlayBlock({
         {title}
       </div>
       <div className="flex items-center gap-1.5">
-        <code className="min-w-0 flex-1 truncate rounded-md bg-surface px-2.5 py-2 text-[11px] text-ink-muted ring-1 ring-border">
+        <code
+          data-selectable
+          className="min-w-0 flex-1 truncate rounded-md bg-surface px-2.5 py-2 text-[11px] text-ink-muted ring-1 ring-border"
+        >
           {url}
         </code>
         <Button variant="subtle" size="sm" onClick={() => void copy()}>

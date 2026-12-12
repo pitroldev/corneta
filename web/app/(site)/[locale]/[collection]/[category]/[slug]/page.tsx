@@ -1,3 +1,4 @@
+import { EditorialTelemetry } from "@/app/_components/editorial/editorial-telemetry";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
@@ -12,7 +13,6 @@ import {
   EditorialChrome,
   EditorialMeta,
   EditorialRelated,
-  EditorialTelemetry,
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";

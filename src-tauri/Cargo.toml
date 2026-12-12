@@ -37,7 +37,8 @@ uuid = { version = "1.24.0", features = ["v4", "serde"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 ureq3 = { package = "ureq", version = "3.3.0" }
 sysinfo = { version = "0.39.6", default-features = false, features = ["system"] }
-tungstenite = { version = "0.30.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
+flate2 = "1.1.9"
+tungstenite = { version = "0.29.0", default-features = false, features = ["handshake", "rustls-tls-webpki-roots"] }
 # The graph enables both ring and aws-lc-rs, so rustls cannot pick a process default on its own.
 rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
 ring = "0.17"
@@ -52,7 +53,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 # Other operating systems need an explicitly configured and validated credential provider.
 keyring = { version = "4.1.6", default-features = false, features = ["v1", "windows-native-keyring-store"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
-tokio = { version = "1.53.1", features = ["net", "sync", "macros", "time", "io-util"] }
+tokio = { version = "1.53.1", features = ["net", "sync", "macros", "time", "io-util", "fs"] }
 # Updater artifacts are plain NSIS installers; the default zip feature only adds vulnerable archive extraction.
 tauri-plugin-updater = { version = "2.10.1", default-features = false, features = ["rustls-tls"] }
 
@@ -75,7 +76,7 @@ minisign-verify = "=0.3.0"
 [profile.release]
 # Isolate worker panics and allow buffered session writers to flush during unwinding.
 panic = "unwind"
-codegen-units = 16
+codegen-units = 4
 lto = "thin"
 # Favor video throughput; thin LTO and stripping limit binary size without single-threaded link stalls.
 opt-level = 3

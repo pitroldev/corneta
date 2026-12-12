@@ -1,9 +1,9 @@
-use super::{get_config, kill_sidecar, save_native_config};
+use super::{kill_sidecar, save_native_config};
 use crate::config::{self, AppConfig};
 use crate::engine;
 use crate::engine_policy::{
     brb_slate_is_video, is_brb_slate_path, is_loopback_host, mediamtx_port_conflict,
-    parse_mediamtx_path_codec, parse_mediamtx_paths,
+    parse_mediamtx_path_codec,
 };
 use crate::http_client as ureq;
 use crate::i18n::Msg;
@@ -14,14 +14,18 @@ use tauri_plugin_shell::ShellExt;
 
 /// Moves the local ingest to a port nothing else is using, for when another program holds it.
 #[tauri::command]
-pub fn pick_ingest_port(app: AppHandle) -> Result<AppConfig, String> {
-    let current = config::load(&app).ingest.port;
-    let port = free_ingest_port(current).ok_or_else(|| Msg::EngineNoFreePort.now())?;
-    save_native_config(&app, move |cfg| {
-        cfg.ingest.port = port.into();
-        // What was pasted into OBS by hand names the old port.
-        cfg.settings.obs_manual = false;
+pub async fn pick_ingest_port(app: AppHandle) -> Result<AppConfig, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let current = config::load(&app).ingest.port;
+        let port = free_ingest_port(current).ok_or_else(|| Msg::EngineNoFreePort.now())?;
+        save_native_config(&app, move |cfg| {
+            cfg.ingest.port = port.into();
+            // What was pasted into OBS by hand names the old port.
+            cfg.settings.obs_manual = false;
+        })
     })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
@@ -62,8 +66,9 @@ pub(crate) async fn start_rehearsal_ingest(
     if let Some(port) = blocked {
         return Err(Msg::EngineIngestPortInUse { port }.now());
     }
-    let yml = mediamtx_config_path(app)?;
-    std::fs::write(&yml, engine::mediamtx_config(config))
+    let yml = mediamtx_config_path(app).await?;
+    tokio::fs::write(&yml, engine::mediamtx_config(config))
+        .await
         .map_err(|error| format!("MediaMTX config: {error}"))?;
     let (mut events, child) = app
         .shell()
@@ -99,47 +104,38 @@ pub(crate) fn mediamtx_paths_with_codec(
     program_name: &str,
     use_program: bool,
 ) -> (bool, u64, bool, Option<crate::platforms::VideoCodec>) {
-    let (ready, bytes, prog, _, _, codec) =
-        mediamtx_paths_full(ingest_name, program_name, None, use_program);
-    (ready, bytes, prog, codec)
+    let [input, program, _] = mediamtx_paths_full(ingest_name, program_name, None);
+    (
+        input.ready,
+        input.bytes,
+        program.ready,
+        if use_program {
+            program.codec
+        } else {
+            input.codec
+        },
+    )
 }
 
 pub(crate) fn mediamtx_paths_full(
     ingest_name: &str,
     program_name: &str,
     vertical_name: Option<&str>,
-    use_program: bool,
-) -> (
-    bool,
-    u64,
-    bool,
-    bool,
-    u64,
-    Option<crate::platforms::VideoCodec>,
-) {
+) -> [crate::engine_policy::Feed; 3] {
     let url = format!(
         "http://127.0.0.1:{}/v3/paths/list",
         engine::MEDIAMTX_API_PORT
     );
-    let body = match ureq::get(&url)
+    let body = ureq::get(&url)
         .timeout(std::time::Duration::from_millis(700))
         .call()
-    {
-        Ok(r) => r.into_string().unwrap_or_default(),
-        Err(_) => return (false, 0, false, false, 0, None),
-    };
-    let (ready, bytes, prog) = parse_mediamtx_paths(&body, ingest_name, program_name);
-    let (v_ready, v_bytes) = match vertical_name {
-        Some(name) => crate::engine_policy::parse_mediamtx_single_path(&body, name),
-        None => (false, 0),
-    };
-    let codec_path = if use_program {
-        program_name
-    } else {
-        ingest_name
-    };
-    let codec = parse_mediamtx_path_codec(&body, codec_path);
-    (ready, bytes, prog, v_ready, v_bytes, codec)
+        .ok()
+        .and_then(|r| r.into_string().ok())
+        .unwrap_or_default();
+    crate::engine_policy::media_feeds(
+        &body,
+        [ingest_name, program_name, vertical_name.unwrap_or_default()],
+    )
 }
 
 pub(crate) fn mediamtx_source_codec(source_url: &str) -> Option<crate::platforms::VideoCodec> {
@@ -245,9 +241,11 @@ fn mediamtx_ingest_ready(config: &AppConfig) -> bool {
     ready
 }
 
-pub(super) fn mediamtx_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+pub(super) async fn mediamtx_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    tokio::fs::create_dir_all(&dir)
+        .await
+        .map_err(|e| e.to_string())?;
     Ok(dir.join("mediamtx.yml"))
 }
 
@@ -264,6 +262,14 @@ pub(super) fn brb_slate_file(app: &AppHandle) -> Option<std::path::PathBuf> {
 }
 
 fn remove_brb_slate_files(dir: &std::path::Path) {
+    if let Ok(entries) = std::fs::read_dir(dir.join("slate-cache")) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.extension().is_some_and(|e| e == "flv") {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+    }
     if let Ok(entries) = std::fs::read_dir(dir) {
         for entry in entries.flatten() {
             let p = entry.path();
@@ -289,32 +295,41 @@ pub(super) async fn brb_slate_has_audio(app: &AppHandle, path: &str) -> bool {
 const GENERATED_SLATE_MARKER: &str = "generated-slate.version";
 
 #[tauri::command]
-pub fn brb_slate_needs_refresh(app: AppHandle, generation: String) -> bool {
-    let Ok(dir) = app.path().app_config_dir() else {
-        return true;
-    };
-    let marker = std::fs::read_to_string(dir.join(GENERATED_SLATE_MARKER)).unwrap_or_default();
-    marker.trim() != generation || !dir.join("brb-slate.png").is_file()
+pub async fn brb_slate_needs_refresh(app: AppHandle, generation: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Ok(dir) = app.path().app_config_dir() else {
+            return true;
+        };
+        let marker = std::fs::read_to_string(dir.join(GENERATED_SLATE_MARKER)).unwrap_or_default();
+        marker.trim() != generation || !dir.join("brb-slate.png").is_file()
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())
 }
 
 #[tauri::command]
-pub fn save_brb_slate(
+pub async fn save_brb_slate(
     app: AppHandle,
     data: String,
     generation: Option<String>,
 ) -> Result<(), String> {
-    use base64::Engine;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data.trim())
-        .map_err(|e| e.to_string())?;
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    remove_brb_slate_files(&dir);
-    std::fs::write(dir.join("brb-slate.png"), bytes).map_err(|e| e.to_string())?;
-    if let Some(generation) = generation {
-        std::fs::write(dir.join(GENERATED_SLATE_MARKER), generation).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    tauri::async_runtime::spawn_blocking(move || {
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data.trim())
+            .map_err(|e| e.to_string())?;
+        let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        remove_brb_slate_files(&dir);
+        std::fs::write(dir.join("brb-slate.png"), bytes).map_err(|e| e.to_string())?;
+        if let Some(generation) = generation {
+            std::fs::write(dir.join(GENERATED_SLATE_MARKER), generation)
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[derive(serde::Serialize)]
@@ -329,59 +344,65 @@ pub struct BrbSlateInfo {
 pub async fn set_brb_slate(app: AppHandle) -> Result<Option<BrbSlateInfo>, String> {
     use tauri_plugin_dialog::DialogExt;
     let app2 = app.clone();
-    let picked = tauri::async_runtime::spawn_blocking(move || {
-        app2.dialog()
-            .file()
-            // A single filter keeps both supported media types visible.
-            .add_filter(
-                Msg::BrbFilePickerFilter.now(),
-                &[
-                    "png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4", "mov", "mkv", "webm", "m4v",
-                ],
-            )
-            .blocking_pick_file()
-    })
-    .await
-    .map_err(|e| format!("join: {e}"))?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app2.dialog()
+        .file()
+        // A single filter keeps both supported media types visible.
+        .add_filter(
+            Msg::BrbFilePickerFilter.now(),
+            &[
+                "png", "jpg", "jpeg", "webp", "gif", "bmp", "mp4", "mov", "mkv", "webm", "m4v",
+            ],
+        )
+        .pick_file(move |file| {
+            let _ = tx.send(file);
+        });
+    let picked = rx.await.map_err(|e| format!("join: {e}"))?;
     let Some(file) = picked else {
         return Ok(None);
     };
-    let src = file.into_path().map_err(|e| e.to_string())?;
-    let ext = src
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| e.to_ascii_lowercase())
-        .filter(|e| !e.is_empty())
-        .ok_or_else(|| Msg::BrbFileNoExtension.now())?;
-    let file_name = src
-        .file_name()
-        .and_then(|n| n.to_str())
-        .map(str::to_owned)
-        .unwrap_or_else(|| Msg::BrbFileNameFallback.now());
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    remove_brb_slate_files(&dir);
-    let _ = std::fs::remove_file(dir.join(GENERATED_SLATE_MARKER));
-    let dest = dir.join(format!("brb-slate.{ext}"));
-    std::fs::copy(&src, &dest).map_err(|e| Msg::BrbCopyFailed { e: &e.to_string() }.now())?;
-    let kind = if brb_slate_is_video(&dest) {
-        "video"
-    } else {
-        "image"
-    }
-    .to_string();
-    Ok(Some(BrbSlateInfo { kind, file_name }))
+    tauri::async_runtime::spawn_blocking(move || {
+        let src = file.into_path().map_err(|e| e.to_string())?;
+        let ext = src
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.to_ascii_lowercase())
+            .filter(|e| !e.is_empty())
+            .ok_or_else(|| Msg::BrbFileNoExtension.now())?;
+        let file_name = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::to_owned)
+            .unwrap_or_else(|| Msg::BrbFileNameFallback.now());
+        let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        remove_brb_slate_files(&dir);
+        let _ = std::fs::remove_file(dir.join(GENERATED_SLATE_MARKER));
+        let dest = dir.join(format!("brb-slate.{ext}"));
+        std::fs::copy(&src, &dest).map_err(|e| Msg::BrbCopyFailed { e: &e.to_string() }.now())?;
+        let kind = if brb_slate_is_video(&dest) {
+            "video"
+        } else {
+            "image"
+        }
+        .to_string();
+        Ok(Some(BrbSlateInfo { kind, file_name }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Returns a base64 JPEG, or an empty string when no preview is available.
 #[tauri::command]
 pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     use base64::Engine;
-    let Some(src) = brb_slate_file(&app) else {
+    let handle = app.clone();
+    let Some(src) = tauri::async_runtime::spawn_blocking(move || brb_slate_file(&handle))
+        .await
+        .map_err(|e| e.to_string())?
+    else {
         return Ok(String::new());
     };
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    let out = dir.join("brb-slate-preview.jpg");
     let args: Vec<String> = vec![
         "-y".into(),
         "-hide_banner".into(),
@@ -389,51 +410,87 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
         "error".into(),
         "-i".into(),
         src.to_string_lossy().to_string(),
+        "-an".into(),
+        "-sn".into(),
         "-frames:v".into(),
         "1".into(),
         "-vf".into(),
         "scale=480:-2".into(),
         "-q:v".into(),
         "5".into(),
-        out.to_string_lossy().to_string(),
+        "-f".into(),
+        "image2pipe".into(),
+        "-vcodec".into(),
+        "mjpeg".into(),
+        "pipe:1".into(),
     ];
-    let output = app
+    let command = app
         .shell()
         .sidecar("ffmpeg")
         .map_err(|e| e.to_string())?
-        .args(args)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
+        .args(args);
+    let Some(bytes) = jpeg_bytes(command).await else {
         return Ok(String::new());
-    }
-    let bytes = std::fs::read(&out).map_err(|e| e.to_string())?;
-    let _ = std::fs::remove_file(&out);
+    };
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
 #[tauri::command]
-pub fn clear_brb_slate(app: AppHandle) -> Result<(), String> {
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    remove_brb_slate_files(&dir);
-    let _ = std::fs::remove_file(dir.join(GENERATED_SLATE_MARKER));
-    Ok(())
+pub async fn clear_brb_slate(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
+        remove_brb_slate_files(&dir);
+        let _ = std::fs::remove_file(dir.join(GENERATED_SLATE_MARKER));
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
-/// Returns JPEG bytes; name identifies the temporary output file in the config directory.
-async fn grab_frame_named(app: &AppHandle, name: &str) -> Result<Vec<u8>, String> {
-    let cfg = get_config(app.clone());
-    if !mediamtx_ingest_ready(&cfg) {
-        return Err(Msg::FrameNoSignal.now());
+pub(crate) async fn jpeg_bytes(command: tauri_plugin_shell::process::Command) -> Option<Vec<u8>> {
+    use tauri_plugin_shell::process::CommandEvent;
+    let (mut events, child) = command.set_raw_out(true).spawn().ok()?;
+    let mut bytes = Vec::new();
+    let deadline = tokio::time::sleep(std::time::Duration::from_secs(10));
+    tokio::pin!(deadline);
+    loop {
+        let event = tokio::select! {
+            _ = &mut deadline => break,
+            event=events.recv()=> event,
+        };
+        match event {
+            Some(CommandEvent::Stdout(chunk)) if bytes.len() + chunk.len() <= 16 * 1024 * 1024 => {
+                bytes.extend_from_slice(&chunk)
+            }
+            Some(CommandEvent::Terminated(status)) => {
+                return (status.code == Some(0)
+                    && bytes.starts_with(&[0xff, 0xd8])
+                    && bytes.ends_with(&[0xff, 0xd9]))
+                .then_some(bytes)
+            }
+            Some(CommandEvent::Stdout(_) | CommandEvent::Error(_)) | None => break,
+            _ => {}
+        }
     }
+    let _ = child.kill();
+    None
+}
+
+async fn grab_frame(app: &AppHandle) -> Result<Vec<u8>, String> {
+    let handle = app.clone();
+    let Some(cfg) = tauri::async_runtime::spawn_blocking(move || {
+        let cfg = crate::config::load(&handle);
+        mediamtx_ingest_ready(&cfg).then_some(cfg)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    else {
+        return Err(Msg::FrameNoSignal.now());
+    };
     let ingest = format!(
         "{}://{}:{}/{}/{}",
         cfg.ingest.protocol, cfg.ingest.host, cfg.ingest.port, cfg.ingest.app, cfg.ingest.key
     );
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let out = dir.join(name);
     let args: Vec<String> = vec![
         "-y".into(),
         "-hide_banner".into(),
@@ -443,32 +500,39 @@ async fn grab_frame_named(app: &AppHandle, name: &str) -> Result<Vec<u8>, String
         "5000000".into(),
         "-rtmp_enhanced_codecs".into(),
         "hvc1,av01".into(),
+        "-analyzeduration".into(),
+        "500000".into(),
+        "-probesize".into(),
+        "524288".into(),
         "-i".into(),
         ingest,
+        "-an".into(),
+        "-sn".into(),
         "-frames:v".into(),
         "1".into(),
         "-q:v".into(),
         "3".into(),
-        out.to_string_lossy().to_string(),
+        "-f".into(),
+        "image2pipe".into(),
+        "-vcodec".into(),
+        "mjpeg".into(),
+        "pipe:1".into(),
     ];
-    let output = app
+    let command = app
         .shell()
         .sidecar("ffmpeg")
         .map_err(|e| e.to_string())?
-        .args(args)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
+        .args(args);
+    let Some(bytes) = jpeg_bytes(command).await else {
         return Err(Msg::FrameGrabFailed.now());
-    }
-    std::fs::read(&out).map_err(|e| e.to_string())
+    };
+    Ok(bytes)
 }
 
 #[tauri::command]
 pub async fn capture_frame(app: AppHandle) -> Result<String, String> {
     use base64::Engine;
-    let bytes = grab_frame_named(&app, "frame.jpg").await?;
+    let bytes = grab_frame(&app).await?;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 

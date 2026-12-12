@@ -1,3 +1,4 @@
+import { DownloadNote } from "../_components/download-note";
 import { localePath, type T, type Locale } from "@/lib/i18n";
 import { DOWNLOAD_PATH, MICROSOFT_STORE_URL } from "@/lib/download";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
@@ -80,8 +81,8 @@ export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
   const langLabel = t("hero.nav.lang");
 
   return (
-    <header className="sticky top-0 z-60 relative border-b border-border-soft bg-night/95 backdrop-blur-[8px]">
-      <Shell className="flex min-h-17 items-center gap-7 max-[980px]:gap-4 max-[420px]:gap-2.5">
+    <header className="sticky top-0 z-60 border-b border-border-soft bg-night/95 backdrop-blur-[8px]">
+      <Shell className="flex min-h-17 items-center gap-5 max-[980px]:grid max-[980px]:grid-cols-[1fr_auto] max-[980px]:gap-y-0 max-[980px]:py-2 max-[980px]:gap-4 max-[420px]:gap-2.5">
         <a
           className="shrink-0"
           href="#topo"
@@ -93,6 +94,7 @@ export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
         <SiteNav
           copy={{
             aria: t("hero.nav.aria"),
+            menu: t("hero.nav.menu"),
             items: [
               { href: "#como-funciona", label: t("hero.nav.how") },
               { href: "#recursos", label: t("hero.nav.features") },
@@ -107,12 +109,16 @@ export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
                 label: t("hero.nav.help"),
                 ctaId: "nav_help",
               },
+              {
+                href: localePath(locale, "/search"),
+                label: t("hero.nav.search"),
+              },
             ],
           }}
           locale={<LocaleSwitch current={locale} label={langLabel} />}
         />
 
-        <div className="ml-auto shrink-0">
+        <div className="ml-auto shrink-0 max-[980px]:col-start-2 max-[980px]:row-start-2">
           <DownloadButton
             t={t}
             ctaId="header_download"
@@ -178,7 +184,7 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
         </p>
       </Shell>
 
-      <div className="relative mx-auto mt-[clamp(34px,4.4vw,58px)] w-[min(calc(100%-2rem),1140px)] animate-[copy-in_720ms_210ms_cubic-bezier(0.16,1,0.3,1)_both]">
+      <div className="relative mx-auto mt-[clamp(34px,4.4vw,58px)] w-[min(calc(100%-2rem),1140px)]">
         <Tape className="-top-3.5 left-[6%] -rotate-[5deg]" />
         <Tape className="-top-3.5 right-[24%] rotate-[4deg]" />
         <Sticker className="absolute -top-4 -right-3 z-10 max-[760px]:hidden">
@@ -195,8 +201,12 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
           }}
           copy={{
             play: t("hero.video.play"),
+            retry: t("hero.video.retry"),
+            blocked: t("hero.video.blocked"),
+            failed: t("hero.video.failed"),
             duration: clock(media.video.seconds),
             videoLabel: t("hero.video.label"),
+            waiting: t("hero.video.wait"),
           }}
         />
       </div>
@@ -206,6 +216,13 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
           <DownloadButton t={t} ctaId="hero_download" />
           <StoreDownloadButton t={t} storeCtaId="hero_store" />
         </div>
+        <DownloadNote
+          note={t("hero.windows.note")}
+          copy={t("hero.windows.copy")}
+          copied={t("hero.windows.copied")}
+          failed={t("hero.windows.failed")}
+          href={DOWNLOAD_PATH}
+        />
         <p className="text-[0.84rem] font-semibold text-ink-faint">
           {t("hero.cta.footnote")} ·{" "}
           <a

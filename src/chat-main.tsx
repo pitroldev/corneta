@@ -1,15 +1,15 @@
+import { LazyMotion, MotionConfig } from "framer-motion";
+import { Toaster } from "./components/Toaster";
+import { Provider as TooltipProvider } from "@radix-ui/react-tooltip";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@fontsource/baloo-2/latin-600.css";
-import "@fontsource/baloo-2/latin-700.css";
-import "@fontsource/baloo-2/latin-800.css";
 import { ChatPopout } from "./screens/ChatPopout";
 import { crashText } from "./components/ErrorBoundary";
-import { api } from "./lib/api";
+import { IS_TAURI, startClient } from "./lib/api";
 import { I18nFromConfig } from "./lib/i18n/provider";
-import { captureException, initializeTelemetry } from "./lib/telemetry";
 import { redactTelemetryText } from "./lib/telemetry-schema";
 import "./index.css";
+import "./lib/visibility";
 
 // Keep this entry independent of App so the popout does not load engine, navigation or shortcut setup.
 class ErrorBoundary extends React.Component<
@@ -21,15 +21,15 @@ class ErrorBoundary extends React.Component<
     return { error };
   }
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    const errorId = captureException(error, {
-      handled: false,
-      severity: "error",
-      error_code: "chat_render_failed",
-      stage: "chat_render",
-      screen_id: "chat_popout",
-      component_stack: info.componentStack ?? undefined,
-    });
-    if (errorId) this.setState({ errorId });
+    if (IS_TAURI)
+      void import("@tauri-apps/api/event")
+        .then(({ emitTo }) =>
+          emitTo("main", "chat://render-error", {
+            message: redactTelemetryText(error.message, 500),
+            stack: redactTelemetryText(info.componentStack ?? "", 2000),
+          }),
+        )
+        .catch(() => undefined);
   }
   render() {
     if (this.state.error) {
@@ -77,12 +77,23 @@ function render() {
     <React.StrictMode>
       <ErrorBoundary>
         <I18nFromConfig>
-          <ChatPopout />
+          <TooltipProvider delayDuration={150} skipDelayDuration={300}>
+            <MotionConfig reducedMotion="user">
+              <LazyMotion
+                strict
+                features={() =>
+                  import("./lib/motionFeatures").then((m) => m.default)
+                }
+              >
+                <ChatPopout />
+                <Toaster compact />
+              </LazyMotion>
+            </MotionConfig>
+          </TooltipProvider>
         </I18nFromConfig>
       </ErrorBoundary>
     </React.StrictMode>,
   );
 }
 
-void initializeTelemetry(api);
-render();
+startClient(render);

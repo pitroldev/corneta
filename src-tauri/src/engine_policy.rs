@@ -80,11 +80,11 @@ pub(crate) fn tray_tooltip(snap: &EngineSnapshot, locale: Locale) -> String {
 pub(crate) fn parse_kv(line: &str, key: &str) -> Option<f64> {
     let idx = line.find(key)?;
     let rest = line[idx + key.len()..].trim_start();
-    let num: String = rest
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '.')
-        .collect();
-    num.parse().ok()
+    let len = rest
+        .bytes()
+        .take_while(|c| c.is_ascii_digit() || *c == b'.')
+        .count();
+    rest[..len].parse().ok()
 }
 
 /// FFmpeg prefixes lines with heap addresses (`[tls @ 0x55d4c403a0c0]`) and echoes destination
@@ -182,6 +182,8 @@ pub(crate) enum TargetLine {
         fps: Option<u32>,
         bitrate_kbps: Option<u32>,
         dropped: Option<u32>,
+        written_kb: Option<f64>,
+        media_secs: Option<f64>,
     },
     /// An error-looking line, lowercased for classification.
     Error(String),
@@ -195,6 +197,8 @@ pub(crate) fn classify_target_line(line: &str) -> TargetLine {
             fps: parse_kv(line, "fps=").map(|v| v as u32),
             bitrate_kbps: parse_kv(line, "bitrate=").map(|v| v as u32),
             dropped: parse_kv(line, "drop=").map(|v| v as u32),
+            written_kb: parse_kv(line, "size="),
+            media_secs: media_time(line),
         };
     }
     const ERR_KEYS: [&str; 8] = [
@@ -326,89 +330,63 @@ pub(crate) fn brb_slate_is_video(p: &Path) -> bool {
     )
 }
 
-pub(crate) fn parse_mediamtx_paths(
-    body: &str,
-    ingest_name: &str,
-    program_name: &str,
-) -> (bool, u64, bool) {
-    let v: serde_json::Value = match serde_json::from_str(body) {
-        Ok(v) => v,
-        Err(_) => return (false, 0, false),
-    };
-    let mut ingest_ready = false;
-    let mut bytes = 0u64;
-    let mut prog_ready = false;
-    if let Some(arr) = v.get("items").and_then(|i| i.as_array()) {
-        for p in arr {
-            let name = p.get("name").and_then(|n| n.as_str()).unwrap_or("");
-            // Accept current MediaMTX fields and deprecated aliases for sidecar compatibility.
-            let ready = p
-                .get("online")
-                .and_then(|r| r.as_bool())
-                .or_else(|| p.get("ready").and_then(|r| r.as_bool()))
-                == Some(true);
-            if name == ingest_name {
-                ingest_ready = ready;
-                bytes = p
-                    .get("inboundBytes")
-                    .and_then(|b| b.as_u64())
-                    .or_else(|| p.get("bytesReceived").and_then(|b| b.as_u64()))
-                    .unwrap_or(0);
-            } else if name == program_name {
-                prog_ready = ready;
-            }
-        }
-    }
-    (ingest_ready, bytes, prog_ready)
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Feed {
+    pub ready: bool,
+    pub bytes: u64,
+    pub codec: Option<crate::platforms::VideoCodec>,
+    pub aac: bool,
 }
 
-pub(crate) fn parse_mediamtx_single_path(body: &str, path_name: &str) -> (bool, u64) {
-    let v: serde_json::Value = match serde_json::from_str(body) {
-        Ok(v) => v,
-        Err(_) => return (false, 0),
+pub(crate) fn media_feeds(body: &str, names: [&str; 3]) -> [Feed; 3] {
+    let mut feeds = [Feed::default(); 3];
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
+        return feeds;
     };
-    if let Some(arr) = v.get("items").and_then(|i| i.as_array()) {
-        for p in arr {
-            if p.get("name").and_then(|n| n.as_str()) != Some(path_name) {
-                continue;
-            }
-            let ready = p
-                .get("online")
-                .and_then(|r| r.as_bool())
-                .or_else(|| p.get("ready").and_then(|r| r.as_bool()))
-                == Some(true);
-            let bytes = p
-                .get("inboundBytes")
-                .and_then(|b| b.as_u64())
-                .or_else(|| p.get("bytesReceived").and_then(|b| b.as_u64()))
-                .unwrap_or(0);
-            return (ready, bytes);
+    for item in value["items"].as_array().into_iter().flatten() {
+        let Some(name) = item["name"].as_str() else {
+            continue;
+        };
+        let Some(index) = names.iter().position(|&n| !n.is_empty() && n == name) else {
+            continue;
+        };
+        let feed = &mut feeds[index];
+        feed.ready = item["online"]
+            .as_bool()
+            .or_else(|| item["ready"].as_bool())
+            .unwrap_or(false);
+        feed.bytes = item["inboundBytes"]
+            .as_u64()
+            .or_else(|| item["bytesReceived"].as_u64())
+            .unwrap_or_default();
+        for track in item["tracks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str())
+        {
+            feed.codec = feed
+                .codec
+                .or_else(|| crate::platforms::VideoCodec::from_mediamtx_track(track));
+            feed.aac |= ["MPEG-4 Audio", "MPEG4Audio", "AAC"]
+                .iter()
+                .any(|name| track.eq_ignore_ascii_case(name));
         }
     }
-    (false, 0)
+    feeds
+}
+
+#[cfg(test)]
+fn parse_mediamtx_paths(body: &str, ingest: &str, program: &str) -> (bool, u64, bool) {
+    let [input, output, _] = media_feeds(body, [ingest, program, ""]);
+    (input.ready, input.bytes, output.ready)
 }
 
 pub(crate) fn parse_mediamtx_path_codec(
     body: &str,
     path_name: &str,
 ) -> Option<crate::platforms::VideoCodec> {
-    let v: serde_json::Value = serde_json::from_str(body).ok()?;
-    let arr = v.get("items")?.as_array()?;
-    for p in arr {
-        if p.get("name").and_then(|n| n.as_str()) != Some(path_name) {
-            continue;
-        }
-        let tracks = p.get("tracks").and_then(|t| t.as_array())?;
-        for track in tracks {
-            if let Some(codec) = track
-                .as_str()
-                .and_then(crate::platforms::VideoCodec::from_mediamtx_track)
-            {
-                return Some(codec);
-            }
-        }
-    }
-    None
+    media_feeds(body, [path_name, "", ""])[0].codec
 }
 
 /// Returns the local port MediaMTX could not bind, or `fallback_port` when the line omits it.
@@ -618,10 +596,7 @@ impl SpeedWindow {
 }
 
 /// The media time a stats line reports as written (`time=HH:MM:SS.cc`), in seconds.
-pub(crate) fn stats_media_secs(line: &str) -> Option<f64> {
-    if !matches!(classify_target_line(line), TargetLine::Stats { .. }) {
-        return None;
-    }
+fn media_time(line: &str) -> Option<f64> {
     let rest = &line[line.find("time=")? + 5..];
     let clock = rest.split_whitespace().next()?;
     let mut parts = clock.split(':');
@@ -632,15 +607,6 @@ pub(crate) fn stats_media_secs(line: &str) -> Option<f64> {
         return None;
     }
     Some(hours * 3600.0 + minutes * 60.0 + seconds)
-}
-
-/// The output size a stats line reports, in kB.
-pub(crate) fn stats_written_kb(line: &str) -> Option<f64> {
-    if matches!(classify_target_line(line), TargetLine::Stats { .. }) {
-        parse_kv(line, "size=")
-    } else {
-        None
-    }
 }
 
 /// The video codec an FFmpeg command line encodes with, or `copy`.
@@ -846,6 +812,8 @@ mod tests {
                 fps: Some(60),
                 bitrate_kbps: Some(6000),
                 dropped: Some(3),
+                written_kb: Some(1024.0),
+                media_secs: None,
             }
         );
         assert_eq!(
@@ -854,6 +822,8 @@ mod tests {
                 fps: None,
                 bitrate_kbps: None,
                 dropped: None,
+                written_kb: None,
+                media_secs: None,
             }
         );
         for line in [
@@ -1225,6 +1195,12 @@ mod tests {
 
     #[test]
     fn stats_media_secs_reads_the_time_field_of_stats_lines_only() {
+        fn stats_media_secs(line: &str) -> Option<f64> {
+            match classify_target_line(line) {
+                TargetLine::Stats { media_secs, .. } => media_secs,
+                _ => None,
+            }
+        }
         let line = "frame= 1234 fps= 60 q=23.0 size=   10240kB time=01:02:03.50 bitrate=6000.0kbits/s speed=1x";
         assert_eq!(stats_media_secs(line), Some(3723.5));
         assert_eq!(

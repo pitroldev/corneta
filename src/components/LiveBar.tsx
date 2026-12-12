@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, ChevronRight, Eye, Shield, X } from "lucide-react";
-import { downTargets, useStore } from "../lib/store";
-import { fmtUptime } from "../lib/utils";
+import { useStore } from "../lib/store";
+import { LiveUptime } from "./LiveUptime";
 import { useI18n } from "../lib/i18n";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 
@@ -11,7 +11,7 @@ export function LiveBar({ onOpen }: { onOpen: () => void }) {
   const ingestLive = useStore((s) => s.snapshot.ingestLive ?? false);
   const startedAt = useStore((s) => s.snapshot.startedAt);
   // Keep destination counts consistent with the App live-region announcement.
-  const down = useStore((s) => downTargets(s.snapshot));
+  const down = useStore((s) => s.downCount);
   const viewers = useStore((s) => s.viewers);
   const brbOn = useStore((s) => s.config?.settings.brbEnabled ?? false);
   const autoBitrateOn = useStore(
@@ -21,13 +21,6 @@ export function LiveBar({ onOpen }: { onOpen: () => void }) {
   const live = state === "live";
   const starting = state === "starting";
   const error = state === "error";
-
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!live) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [live]);
 
   const [errDismissed, setErrDismissed] = useState(false);
   useEffect(() => {
@@ -68,7 +61,6 @@ export function LiveBar({ onOpen }: { onOpen: () => void }) {
 
   if (!live && !starting) return null;
 
-  const secs = live && startedAt ? (now - startedAt) / 1000 : 0;
   const protections = [
     brbOn && t("golive.bar.protection.brb"),
     autoBitrateOn && t("golive.bar.protection.bitrate"),
@@ -82,9 +74,9 @@ export function LiveBar({ onOpen }: { onOpen: () => void }) {
     >
       {live ? (
         <span className="flex items-center gap-2">
-          <span className="size-2.5 rounded-full bg-live live-dot" />
+          <span className="size-2.5 rounded-full bg-live" />
           <span className="font-display text-lg font-extrabold leading-none tabular-nums">
-            {fmtUptime(secs)}
+            <LiveUptime startedAt={startedAt} />
           </span>
           <span className="text-[11px] font-bold uppercase tracking-wide">
             {t("golive.bar.onAir")}

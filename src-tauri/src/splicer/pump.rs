@@ -1,5 +1,5 @@
 use std::collections::VecDeque;
-use std::io::BufReader;
+use std::io::{BufReader, BufWriter, Write};
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -16,7 +16,7 @@ use super::flv::{
 };
 use super::slate::{
     base_cmd, build_silence, build_slate_media, ffmpeg_path, kill, map_profile, SlateMediaSpec,
-    SLATE_FPS, SLATE_VIDEO_MAX_SEC,
+    SLATE_FPS,
 };
 use crate::compositor::{CompositorOpts, Slate};
 use crate::engine;
@@ -55,10 +55,16 @@ fn spawn_input(ffmpeg: &Path, ingest: &str) -> std::io::Result<Child> {
             "+genpts",
             "-rtmp_enhanced_codecs",
             "hvc1,av01",
+            "-analyzeduration",
+            "500000",
+            "-probesize",
+            "524288",
             "-i",
             ingest,
             "-c",
             "copy",
+            "-flvflags",
+            "no_duration_filesize",
             "-f",
             "flv",
             "pipe:1",
@@ -78,10 +84,16 @@ fn spawn_output(ffmpeg: &Path, program_url: &str) -> std::io::Result<Child> {
             "error",
             "-f",
             "flv",
+            "-analyzeduration",
+            "500000",
+            "-probesize",
+            "524288",
             "-i",
             "pipe:0",
             "-c",
             "copy",
+            "-flvflags",
+            "no_duration_filesize",
             "-f",
             "flv",
             program_url,
@@ -124,20 +136,7 @@ fn spawn_reader(
 /// Drain queued tags before joining: killing the child cannot wake a reader blocked in send.
 fn drain_and_join(rx: &Receiver<(u64, FlvTag)>, reader: Option<std::thread::JoinHandle<()>>) {
     let Some(r) = reader else { return };
-    let mut spins = 0u32;
-    loop {
-        match rx.try_recv() {
-            Ok(_) => {}
-            Err(TryRecvError::Disconnected) => break,
-            Err(TryRecvError::Empty) => {
-                spins += 1;
-                if spins > 2000 {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(1));
-            }
-        }
-    }
+    while rx.recv().is_ok() {}
     let _ = r.join();
 }
 
@@ -365,6 +364,7 @@ fn setup_and_pump(
         && profile_ok
         && i.width > 0
         && i.height > 0
+        && matches!(asc.channels, 1 | 2)
         && asc.object_type == 2; // Generated silence is AAC-LC; delegate HE/SBR during setup.
     if !gate_ok {
         return fail_setup(
@@ -376,32 +376,56 @@ fn setup_and_pump(
         );
     }
 
-    let (slate, slate_audio) = match build_slate_media(
-        app,
-        &ffmpeg,
-        &opts.slate,
-        &avcc,
-        opts.hw_codec.as_deref(),
-        &SlateMediaSpec {
-            width: opts.spec.w,
-            height: opts.spec.h,
-            sample_rate: asc.sample_rate,
-            channels: asc.channels,
-            video_kbps: opts.spec.video_kbps,
-        },
-    ) {
-        Some(m) => m,
-        None => return fail_setup(&mut in_child, &rx, reader, opts, "slate preparation failed"),
+    let mut spec = SlateMediaSpec {
+        running: running.clone(),
+        preview: false,
+        width: opts.spec.w,
+        height: opts.spec.h,
+        sample_rate: asc.sample_rate,
+        channels: asc.channels,
+        video_kbps: opts.spec.video_kbps,
     };
-    let silence = build_silence(app, &ffmpeg, asc.sample_rate, asc.channels);
-    if matches!(opts.slate, Slate::Video { .. }) {
-        log::info!(
-            "splicer: video slate ready; {} video frames, {} audio frames (loop cap {}s)",
-            slate.len(),
-            slate_audio.len(),
-            SLATE_VIDEO_MAX_SEC
-        );
-    }
+    let mut pending_loop = None;
+    let (mut slate, mut slate_audio) =
+        if let Some(media) = super::slate::cached_media(app, &opts.slate, &avcc, &spec) {
+            media
+        } else {
+            // A manual pause must hide both camera and microphone even during a cold video encode.
+            spec.preview = matches!(opts.slate, Slate::Video { .. });
+            let Some(media) = build_slate_media(
+                app,
+                &ffmpeg,
+                &opts.slate,
+                &avcc,
+                opts.hw_codec.as_deref(),
+                &spec,
+            ) else {
+                return fail_setup(&mut in_child, &rx, reader, opts, "slate preparation failed");
+            };
+            if spec.preview {
+                spec.preview = false;
+                let (app, ffmpeg, slate, obs, hw) = (
+                    app.clone(),
+                    ffmpeg.clone(),
+                    opts.slate.clone(),
+                    avcc.clone(),
+                    opts.hw_codec.clone(),
+                );
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                std::thread::spawn(move || {
+                    if let Some(media) =
+                        build_slate_media(&app, &ffmpeg, &slate, &obs, hw.as_deref(), &spec)
+                    {
+                        let _ = tx.send(media);
+                    } else if spec.running.load(Ordering::Relaxed) {
+                        log::warn!("splicer: video loop unavailable, keeping its first frame");
+                    }
+                });
+                pending_loop = Some(rx);
+            }
+            media
+        };
+    let silence = build_silence(asc.channels);
 
     let mut out_child = match spawn_output(&ffmpeg, &program) {
         Ok(c) => c,
@@ -416,10 +440,11 @@ fn setup_and_pump(
             );
         }
     };
-    let mut out_stdin = out_child
+    let out_stdin = out_child
         .stdin
         .take()
         .expect("output ffmpeg has no stdin pipe");
+    let mut out_stdin = BufWriter::with_capacity(64 * 1024, out_stdin);
     // A blocked stdin write cannot observe cancellation; the watchdog kills the publisher.
     let mut gen_done = Arc::new(AtomicBool::new(false));
     spawn_output_watchdog(
@@ -431,6 +456,7 @@ fn setup_and_pump(
     if write_preamble(&mut out_stdin).is_err()
         || write_tag(&mut out_stdin, 9, 0, &seqhdr_video(&avcc)).is_err()
         || write_tag(&mut out_stdin, 8, 0, &asc.bytes).is_err()
+        || out_stdin.flush().is_err()
     {
         gen_done.store(true, Ordering::Relaxed);
         kill(&mut out_child);
@@ -443,6 +469,11 @@ fn setup_and_pump(
         );
     }
 
+    opts.source_cache.seed(crate::gpu_pipeline::SourceVideo {
+        codec: avcc.codec().as_str().into(),
+        width: avcc.info.width,
+        height: avcc.info.height,
+    });
     log::info!(
         "splicer: ready; {}x{} profile={} {}Hz/{}ch; copying OBS to _program without re-encoding",
         avcc.info.width,
@@ -474,13 +505,14 @@ fn setup_and_pump(
     let mut publisher_budget = RestartBudget::new(u32::MAX, PUBLISHER_QUIET_MS);
     let mut publisher_down_since: Option<Instant> = None;
     let mut publisher_wait_ms = 0u64;
+    let mut ops = Vec::<WriteOp>::with_capacity(16);
 
     loop {
         if !running.load(Ordering::Relaxed) {
             break;
         }
         let forced = opts.force_slate.load(Ordering::Relaxed);
-        let mut ops: Vec<WriteOp> = Vec::new();
+        ops.clear();
 
         while let Some(tag) = pending.pop_front() {
             handle_input_tag(
@@ -546,6 +578,19 @@ fn setup_and_pump(
         }
 
         let showing_slate = matches!(state, State::Slate | State::HoldIncompat) && primed;
+        if let Some(receiver) = &pending_loop {
+            match receiver.try_recv() {
+                Ok((video, audio)) => {
+                    slate = video;
+                    slate_audio = audio;
+                    slate_i = 0;
+                    slate_a_i = 0;
+                    pending_loop = None;
+                }
+                Err(TryRecvError::Disconnected) => pending_loop = None,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
         if showing_slate {
             if slate_epoch.is_none() {
                 slate_epoch = Some(Instant::now());
@@ -618,7 +663,7 @@ fn setup_and_pump(
             match restart_publisher(&ffmpeg, &program, &avcc, &asc, clock.out_dts, running) {
                 Some((child, stdin, done)) => {
                     out_child = child;
-                    out_stdin = stdin;
+                    out_stdin = BufWriter::with_capacity(64 * 1024, stdin);
                     gen_done = done;
                     publisher_down_since = None;
                     // A new publish must open on a keyframe: run the slate from its IDR until OBS sends one.
@@ -658,7 +703,21 @@ fn setup_and_pump(
             }
         }
 
-        std::thread::sleep(Duration::from_millis(4));
+        let wait = slate_epoch.map_or(Duration::from_millis(50), |epoch| {
+            let next =
+                Duration::from_millis(u64::from(clock.out_dts.wrapping_sub(slate_base_dts)) + 1);
+            next.saturating_sub(epoch.elapsed())
+                .min(Duration::from_millis(50))
+        });
+        if input_alive {
+            if let Ok((generation, tag)) = rx.recv_timeout(wait) {
+                if generation == gen {
+                    pending.push_back(tag);
+                }
+            }
+        } else {
+            std::thread::sleep(wait);
+        }
     }
 
     // Reap the publisher before joining readers, and drain channels to release blocked sends.
@@ -793,7 +852,7 @@ fn handle_input_tag(
                             avcc.length_size,
                         )
                     {
-                        emit_copy_video(&tag, avcc, clock, need_copy_epoch, v_epoch, ops);
+                        emit_copy_video(tag, avcc, clock, need_copy_epoch, v_epoch, ops);
                         *last_video_at = Instant::now();
                     }
                 }
@@ -802,7 +861,7 @@ fn handle_input_tag(
                     ops.push(WriteOp {
                         tag_type: 8,
                         ts,
-                        data: tag.data,
+                        data: tag.data.into(),
                     });
                     clock.a_idx += 1;
                 }
@@ -813,7 +872,7 @@ fn handle_input_tag(
 }
 
 pub(super) fn emit_copy_video(
-    tag: &FlvTag,
+    tag: FlvTag,
     _avcc: &AvcC,
     clock: &mut Clock,
     need_epoch: &mut bool,
@@ -840,7 +899,7 @@ pub(super) fn emit_copy_video(
     ops.push(WriteOp {
         tag_type: 9,
         ts: dts,
-        data: tag.data.clone(),
+        data: tag.data.into(),
     });
 }
 
@@ -870,7 +929,7 @@ pub(super) fn emit_resume_idr(
     ops.push(WriteOp {
         tag_type: 9,
         ts: dts,
-        data,
+        data: data.into(),
     });
 }
 

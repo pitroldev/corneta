@@ -256,11 +256,35 @@ function viewerTotal(
     : null;
 }
 
-export function parseSession(ndjson: string, t: Translate): SessionData | null {
-  const lines = ndjson
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+function maxSegment(ids: Iterable<number>) {
+  let max = 1;
+  for (const id of ids) max = Math.max(max, id);
+  return max;
+}
+
+function* journalLines(input: string | ArrayBuffer) {
+  const bytes = typeof input === "string" ? null : new Uint8Array(input);
+  const decoder = new TextDecoder();
+  let start = 0;
+  while (start < (bytes?.length ?? (input as string).length)) {
+    const index = bytes
+      ? bytes.indexOf(10, start)
+      : (input as string).indexOf("\n", start);
+    const end = index < 0 ? undefined : index;
+    const line = bytes
+      ? decoder.decode(bytes.subarray(start, end))
+      : (input as string).slice(start, end);
+    if (line.trim()) yield line;
+    if (index < 0) break;
+    start = index + 1;
+  }
+}
+
+export function parseSession(
+  ndjson: string | ArrayBuffer,
+  t: Translate,
+): SessionData | null {
+  const lines = journalLines(ndjson);
   let meta: SessionMeta | null = null;
   const samples: SessionSample[] = [];
   const markers: SessionMarker[] = [];
@@ -362,8 +386,7 @@ export function parseSession(ndjson: string, t: Translate): SessionData | null {
     } else if (o.kind === "recEnd") {
       const ts = Number(o.t);
       // Boot recovery emits recEnd without a segment ID; apply it to the last open segment.
-      const seg =
-        o.seg == null ? Math.max(...recs.keys(), 1) : Number(o.seg) || 1;
+      const seg = o.seg == null ? maxSegment(recs.keys()) : Number(o.seg) || 1;
       const r = recs.get(seg);
       if (r) {
         if (Number.isFinite(ts) && ts > r.endT) r.endT = ts;
@@ -417,14 +440,22 @@ export function parseSession(ndjson: string, t: Translate): SessionData | null {
 }
 
 /** Apply moderation deletions while parsing chat so consumers cannot accidentally expose deleted messages. */
-export function parseChatSession(ndjson: string): {
+export function parseChatSession(ndjson: string | ArrayBuffer): {
   messages: ReplayChatMessage[];
   gaps: ReplayChatGap[];
 } {
   const messages: ReplayChatMessage[] = [];
   const gaps: ReplayChatGap[] = [];
   const deleted = new Set<string>();
-  for (const line of ndjson.split("\n")) {
+  const removals = new Map<string, number>();
+  const authorIds: (string | undefined)[] = [];
+  const key = (
+    platform: unknown,
+    source: unknown,
+    scope: string,
+    value: unknown = "",
+  ) => JSON.stringify([platform, source, scope, value]);
+  for (const line of journalLines(ndjson)) {
     const raw = line.trim();
     if (!raw) continue;
     let o: RawLine;
@@ -436,11 +467,26 @@ export function parseChatSession(ndjson: string): {
     const t = Number(o.t);
     if (!Number.isFinite(t)) continue;
     if (o.unavailable === true) return { messages: [], gaps: [] };
-    if (o.del != null) {
+    if (o.moderation && typeof o.moderation === "object") {
+      const d = o.moderation as RawLine;
+      const tag = (scope: string, value?: unknown) =>
+        removals.set(key(d.platform, d.source, scope, value), messages.length);
+      if (d.scope === "message" && d.nativeId) tag("message", d.nativeId);
+      if (d.scope === "all") tag("all");
+      if (d.scope === "user") {
+        if (d.authorId) tag("user", d.authorId);
+        if (d.author)
+          tag(
+            d.authorId ? "fallback" : "author",
+            String(d.author).toLowerCase(),
+          );
+      }
+    } else if (o.del != null) {
       deleted.add(String(o.del));
     } else if (o.gap != null) {
       gaps.push({ t, from: Number(o.gap) || t });
     } else if (o.m != null) {
+      authorIds.push(o.u == null ? undefined : String(o.u));
       messages.push({
         t,
         p: String(o.p ?? "twitch") as ReplayChatMessage["p"],
@@ -472,7 +518,22 @@ export function parseChatSession(ndjson: string): {
       });
     }
   }
-  for (const m of messages) if (m.i && deleted.has(m.i)) m.deleted = true;
+  messages.forEach((m, index) => {
+    if (m.i && deleted.has(m.i)) m.deleted = true;
+    if (!removals.size) return;
+    const applied = (scope: string, value?: unknown) =>
+      index < (removals.get(key(m.p, m.s, scope, value)) ?? 0);
+    const author = authorIds[index];
+    if (
+      applied("all") ||
+      (m.i && applied("message", m.i)) ||
+      applied("author", m.a.toLowerCase()) ||
+      (author
+        ? applied("user", author)
+        : applied("fallback", m.a.toLowerCase()))
+    )
+      m.deleted = true;
+  });
   messages.sort((a, b) => a.t - b.t);
   return { messages, gaps };
 }
@@ -776,7 +837,13 @@ function isBad(
   if (
     counterRise(previous?.obs?.renderSkipped, s.obs?.renderSkipped) > 0 ||
     counterRise(previous?.obs?.outputSkipped, s.obs?.outputSkipped) > 0 ||
-    targetDroppedIncrease([s], previous).total > 0
+    s.targets.some(
+      (target) =>
+        counterRise(
+          previous?.targets.find((item) => item.id === target.id)?.dropped,
+          target.dropped,
+        ) > 0,
+    )
   )
     return true;
   return false;
@@ -2049,19 +2116,35 @@ function highlights(d: SessionData, t: Translate): Highlight[] {
   return kept.sort((a, b) => a.t - b.t).slice(0, 10);
 }
 
-export function analyze(data: SessionData, t: Translate): ReportAnalysis {
+export function analyzeSummary(data: SessionData, t: Translate) {
   const ctxs = targetCtxs(data.samples);
-  const typical = typicalBitrates(data.samples, ctxs);
-  const windows = problemWindows(data, typical, ctxs, t);
+  const windows = problemWindows(
+    data,
+    typicalBitrates(data.samples, ctxs),
+    ctxs,
+    t,
+  );
   return {
-    events: deriveEvents(data, t),
     windows,
     verdict: buildVerdict(windows, t),
-    ...aggregates(data),
     viewers: viewerStats(data),
     chat: chatStats(data),
+  };
+}
+
+export function analyzeHistoryRow(data: SessionData, t: Translate) {
+  return {
+    ...analyzeSummary(data, t),
     alerts: alertStats(data),
     byChannel: channelBreakdown(data),
+  };
+}
+
+export function analyze(data: SessionData, t: Translate): ReportAnalysis {
+  return {
+    ...analyzeHistoryRow(data, t),
+    events: deriveEvents(data, t),
+    ...aggregates(data),
     highlights: highlights(data, t),
   };
 }
@@ -2102,7 +2185,7 @@ function peakViewersByPlatform(
 
 export function summarize(
   data: SessionData,
-  a: ReportAnalysis,
+  a: Pick<ReportAnalysis, "windows" | "verdict" | "viewers" | "chat">,
 ): SessionSummary {
   const peakByPlatform = a.viewers.hasData
     ? peakViewersByPlatform(data, a.viewers.peak)

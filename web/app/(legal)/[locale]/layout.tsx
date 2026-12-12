@@ -48,7 +48,9 @@ export default async function LegalLayout({
             {ui.skipToDocument}
           </a>
           <LegalHeader locale={locale} />
-          <main id="documento">{children}</main>
+          <main id="documento" tabIndex={-1}>
+            {children}
+          </main>
         </div>
       </body>
     </html>

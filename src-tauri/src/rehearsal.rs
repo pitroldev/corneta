@@ -16,7 +16,7 @@ use tauri_plugin_shell::ShellExt;
 use crate::config::{AppConfig, Settings, Target};
 use crate::engine;
 use crate::engine_policy::{
-    classify_target_line, stats_written_kb, target_error_update, TargetErrorUpdate, TargetLine,
+    classify_target_line, target_error_update, TargetErrorUpdate, TargetLine,
 };
 use crate::http_client as ureq;
 use crate::platforms::provider::{AccountProvider, PlatformIssue, ProvisionedIngest};
@@ -168,16 +168,7 @@ pub(crate) fn route_for(
 
 /// Copies OBS's signal as it is: a rehearsal checks delivery, not Corneta's encoders.
 fn copy_args(config: &AppConfig, target: &Target, key: &str) -> Vec<String> {
-    let mut passthrough = config.clone();
-    passthrough.mode = "passthrough".into();
-    engine::ffmpeg_args_for_target(
-        &passthrough,
-        target,
-        key,
-        None,
-        &engine::ingest_url(config),
-        None,
-    )
+    engine::ffmpeg_args_for_rendition_egress(config, target, key, &engine::ingest_url(config))
 }
 
 struct IngestProbe {
@@ -240,6 +231,7 @@ impl Claim<'_> {
         let state = app.state::<AppState>();
         let mut eng = state.engine.lock().unwrap();
         crate::updater::claim_start(&mut eng)?;
+        crate::commands::interrupt_upload();
         eng.rehearsing = true;
         eng.start_gen = eng.start_gen.wrapping_add(1);
         Ok(Claim {
@@ -278,19 +270,10 @@ fn emit(app: &AppHandle, report: &RehearsalReport) {
 }
 
 async fn set_obs_stream(app: &AppHandle, start: bool) -> bool {
-    let password = crate::obs_env::password(
-        &crate::commands::get_config(app.clone())
-            .settings
-            .obs_password,
-    );
+    let configured = crate::config::load(app).settings.obs_password;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::set_stream(
-            crate::commands::OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password,
-            start,
-        )
-        .is_ok()
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::set_stream(crate::commands::OBS_WS_HOST, port, &password, start).is_ok()
     })
     .await
     .unwrap_or(false)
@@ -298,30 +281,38 @@ async fn set_obs_stream(app: &AppHandle, start: bool) -> bool {
 
 async fn grab_frame(app: &AppHandle, config: &AppConfig) -> Option<String> {
     use base64::Engine as _;
-    let file = std::env::temp_dir().join(format!("corneta-rehearsal-{}.jpg", std::process::id()));
-    let _ = std::fs::remove_file(&file);
     let command = app.shell().sidecar("ffmpeg").ok()?.args([
         "-hide_banner",
         "-loglevel",
         "error",
-        "-y",
+        "-analyzeduration",
+        "500000",
+        "-probesize",
+        "524288",
+        "-rw_timeout",
+        "5000000",
         "-rtmp_enhanced_codecs",
         "hvc1,av01",
         "-i",
         &engine::ingest_url(config),
+        "-an",
+        "-sn",
         "-frames:v",
         "1",
         "-vf",
         "scale=480:-2",
         "-q:v",
         "5",
-        &file.to_string_lossy(),
+        "-f",
+        "image2pipe",
+        "-vcodec",
+        "mjpeg",
+        "pipe:1",
     ]);
-    let done = tokio::time::timeout(Duration::from_secs(8), command.output()).await;
-    let bytes = std::fs::read(&file).ok();
-    let _ = std::fs::remove_file(&file);
-    done.ok()?.ok()?;
-    let bytes = bytes.filter(|bytes| !bytes.is_empty() && bytes.len() < 600_000)?;
+    let bytes = crate::commands::jpeg_bytes(command).await?;
+    if bytes.len() >= 600_000 {
+        return None;
+    }
     Some(format!(
         "data:image/jpeg;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -351,7 +342,7 @@ fn private_provider(
 pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
     CANCEL.store(false, Ordering::SeqCst);
     let claim = Claim::take(&app)?;
-    let config = crate::commands::get_config(app.clone());
+    let config = crate::config::load(&app);
     let enabled: Vec<&Target> = config
         .targets
         .iter()
@@ -532,22 +523,24 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                 .map(|probe| probe.bytes)
         };
         let mut verdict_asked = false;
+        let mut thumbnail = None;
         while send_started.elapsed() < SEND_FOR && !stopped(&claim) {
             for output in &mut outputs {
                 while let Ok(event) = output.events.try_recv() {
                     let entry = &mut report.targets[output.index];
                     match event {
                         CommandEvent::Stderr(bytes) | CommandEvent::Stdout(bytes) => {
-                            let text = String::from_utf8_lossy(&bytes).to_string();
+                            let text = String::from_utf8_lossy(&bytes);
                             for line in text.split(['\r', '\n']).filter(|line| !line.is_empty()) {
                                 match classify_target_line(line) {
-                                    TargetLine::Stats { .. } => {
-                                        if let Some(kb) = stats_written_kb(line) {
-                                            if kb > output.written_kb {
-                                                output.written_kb = kb;
-                                                if entry.outcome == RehearsalOutcome::Pending {
-                                                    entry.outcome = RehearsalOutcome::Received;
-                                                }
+                                    TargetLine::Stats {
+                                        written_kb: Some(kb),
+                                        ..
+                                    } => {
+                                        if kb > output.written_kb {
+                                            output.written_kb = kb;
+                                            if entry.outcome == RehearsalOutcome::Pending {
+                                                entry.outcome = RehearsalOutcome::Received;
                                             }
                                         }
                                     }
@@ -585,8 +578,15 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                     }
                 }
             }
+            if outputs.iter().all(|o| o.child.is_none()) {
+                break;
+            }
             if !verdict_asked && send_started.elapsed() >= VERDICT_AFTER {
                 verdict_asked = true;
+                let (handle, cfg) = (app.clone(), config.clone());
+                thumbnail = Some(tauri::async_runtime::spawn(async move {
+                    grab_frame(&handle, &cfg).await
+                }));
                 if let (Some((provider, target_id, _)), Some(ingest)) = (&private, &private_open) {
                     let (app2, key) = (app.clone(), ingest.key.clone());
                     let provider: &'static dyn AccountProvider = *provider;
@@ -640,7 +640,9 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
             report.has_audio |= last.has_audio;
         }
         if !stopped(&claim) {
-            report.thumbnail = grab_frame(&app, &config).await;
+            if let Some(task) = thumbnail {
+                report.thumbnail = task.await.ok().flatten();
+            }
         }
     }
 

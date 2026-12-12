@@ -438,7 +438,7 @@ fn dispatch_yt(app: &AppHandle, gen: u64, source: &str, feed: &mut YtFeed, event
     match event {
         YtEvent::Chat(message) => emit_chat_gen(app, gen, message),
         YtEvent::Alert(alert) => emit_alert(app, alert),
-        YtEvent::DeleteMessage(id) => delete_message(app, "youtube", &id),
+        YtEvent::DeleteMessage(id) => delete_message(app, "youtube", source, &id),
         YtEvent::DeleteUser {
             author,
             author_id,
@@ -1247,11 +1247,7 @@ fn youtube_innertube(
             .and_then(|v| v.as_u64())
             .unwrap_or(2000)
             .clamp(1000, 5000);
-        let mut slept = 0u64;
-        while running.load(Ordering::Relaxed) && slept < timeout {
-            thread::sleep(Duration::from_millis(200));
-            slept += 200;
-        }
+        crate::wake::wait(running, Duration::from_millis(timeout));
     }
     chat_status_gen(app, gen, "youtube", source, "disconnected");
     true
@@ -1540,11 +1536,7 @@ fn youtube_dataapi(
         }
         first = false;
 
-        let mut slept = 0u64;
-        while running.load(Ordering::Relaxed) && slept < interval {
-            thread::sleep(Duration::from_millis(200));
-            slept += 200;
-        }
+        crate::wake::wait(&running, Duration::from_millis(interval));
     }
     chat_status_gen(&app, gen, "youtube", source, "disconnected");
     true

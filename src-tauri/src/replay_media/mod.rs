@@ -7,7 +7,7 @@ use std::fs::File;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::{Arc, Mutex, RwLock, Weak};
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
@@ -42,7 +42,7 @@ struct Grant {
     path: PathBuf,
     file: File,
     file_bytes: u64,
-    last_used: Mutex<Instant>,
+    last_used: AtomicU64,
     revoked: AtomicBool,
     bytes_read: AtomicU64,
     requests: AtomicU64,
@@ -53,7 +53,19 @@ struct Grant {
     connections: Mutex<HashMap<u64, Weak<connection::Control>>>,
 }
 
+fn elapsed_ms() -> u64 {
+    static START: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+    1 + START.elapsed().as_millis() as u64
+}
+
 impl Grant {
+    fn touch(&self) {
+        self.last_used.fetch_max(elapsed_ms(), Ordering::Relaxed);
+    }
+    fn expired(&self) -> bool {
+        let last = self.last_used.load(Ordering::Relaxed);
+        last == 0 || elapsed_ms().saturating_sub(last) >= GRANT_IDLE_TTL.as_millis() as u64
+    }
     fn revoke(&self) {
         self.revoked.store(true, Ordering::Release);
         let connections = self
@@ -87,7 +99,7 @@ impl Grant {
 #[derive(Clone)]
 struct Server {
     authority: String,
-    grants: Arc<Mutex<HashMap<String, Arc<Grant>>>>,
+    grants: Arc<RwLock<HashMap<String, Arc<Grant>>>>,
     slots: Arc<Semaphore>,
 }
 
@@ -124,7 +136,7 @@ impl Server {
                 let Some(grants) = grants.upgrade() else {
                     break;
                 };
-                if let Ok(mut grants) = grants.lock() {
+                if let Ok(mut grants) = grants.write() {
                     prune(&mut grants);
                 };
             }
@@ -147,7 +159,7 @@ impl Server {
                 path,
                 file,
                 file_bytes: metadata.len(),
-                last_used: Mutex::new(Instant::now()),
+                last_used: AtomicU64::new(elapsed_ms()),
                 revoked: AtomicBool::new(false),
                 bytes_read: AtomicU64::new(0),
                 requests: AtomicU64::new(0),
@@ -162,7 +174,7 @@ impl Server {
         .map_err(|_| "Replay file preparation task failed")??;
         let mut grants = self
             .grants
-            .lock()
+            .write()
             .map_err(|_| "Replay access is unavailable")?;
         prune(&mut grants);
         if grants.len() >= MAX_GRANTS {
@@ -183,10 +195,16 @@ impl Server {
     }
 
     fn find(&self, token: &str) -> Option<Arc<Grant>> {
-        let mut grants = self.grants.lock().ok()?;
-        prune(&mut grants);
+        let grants = self.grants.read().ok()?;
         let grant = grants.get(token)?.clone();
-        *grant.last_used.lock().ok()? = Instant::now();
+        if grant.expired() {
+            drop(grants);
+            if let Ok(mut all) = self.grants.write() {
+                prune(&mut all);
+            }
+            return None;
+        }
+        grant.touch();
         Some(grant)
     }
 
@@ -194,7 +212,7 @@ impl Server {
         let Some(token) = self.token(url) else {
             return;
         };
-        if let Ok(mut grants) = self.grants.lock() {
+        if let Ok(mut grants) = self.grants.write() {
             if let Some(grant) = grants.remove(token) {
                 grant.revoke();
             }
@@ -203,7 +221,7 @@ impl Server {
 
     fn revoke_path(&self, path: &Path) {
         let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        if let Ok(mut grants) = self.grants.lock() {
+        if let Ok(mut grants) = self.grants.write() {
             grants.retain(|_, grant| {
                 if grant.path == path {
                     grant.revoke();
@@ -248,10 +266,7 @@ pub fn revoke_path(path: &Path) {
 
 fn prune(grants: &mut HashMap<String, Arc<Grant>>) {
     grants.retain(|_, grant| {
-        let keep = grant
-            .last_used
-            .lock()
-            .is_ok_and(|last| last.elapsed() < GRANT_IDLE_TTL);
+        let keep = !grant.expired();
         if !keep {
             grant.revoke();
         }
@@ -330,11 +345,11 @@ async fn serve(
         grant.range_requests.fetch_add(1, Ordering::Relaxed);
     }
     let range_headers = if method == Method::HEAD {
-        HeaderMap::new()
+        &HeaderMap::new()
     } else {
-        headers.clone()
+        &headers
     };
-    let range = match range::parse(&range_headers, grant.file_bytes) {
+    let range = match range::parse(range_headers, grant.file_bytes) {
         Ok(range) => range,
         Err(()) => {
             let mut response = empty(StatusCode::RANGE_NOT_SATISFIABLE);

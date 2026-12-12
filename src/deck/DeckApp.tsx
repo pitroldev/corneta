@@ -13,7 +13,7 @@ import {
   type X25519KeyPair,
 } from "./crypto";
 import {
-  appendChat,
+  novelChat,
   clearCredentials,
   forgetToken,
   guessDeviceName,
@@ -38,7 +38,6 @@ import {
   Stop,
   Welcome,
 } from "./screens";
-import { applySavedPrefs } from "./prefs";
 import { Shell, type DeckEvent } from "./Shell";
 
 type Phase =
@@ -108,37 +107,8 @@ function initialPhase(): { phase: Phase; intent: Intent } {
   return { phase: { kind: "welcome" }, intent: null };
 }
 
-/** Keeps the screen on where the browser allows it; plain-http pages usually do not get it. */
-function useWakeLock(active: boolean) {
-  useEffect(() => {
-    if (!active || !("wakeLock" in navigator)) return;
-    let lock: { release: () => Promise<void> } | null = null;
-    let cancelled = false;
-    const request = () => {
-      navigator.wakeLock
-        .request("screen")
-        .then((sentinel) => {
-          if (cancelled) void sentinel.release();
-          else lock = sentinel;
-        })
-        .catch(() => undefined);
-    };
-    const onVisible = () => {
-      if (document.visibilityState === "visible") request();
-    };
-    request();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      cancelled = true;
-      document.removeEventListener("visibilitychange", onVisible);
-      void lock?.release();
-    };
-  }, [active]);
-}
-
 export function DeckApp() {
   const start = useMemo(() => {
-    applySavedPrefs();
     return initialPhase();
   }, []);
   const [phase, setPhase] = useState<Phase>(start.phase);
@@ -146,6 +116,7 @@ export function DeckApp() {
     null,
   );
   const [chat, setChat] = useState<DeckChat[]>([]);
+  const chatRef = useRef<DeckChat[]>([]);
   const [chatSeq, setChatSeq] = useState(0);
   const [link, setLink] = useState<Link>("connecting");
   const [failures, setFailures] = useState(0);
@@ -304,22 +275,31 @@ export function DeckApp() {
           clearCredentials(window.localStorage);
           return finish(forgetting.current ? "forgotten" : "revoked");
         case "chat-history":
-          setChat(message.messages.slice(-80));
+          chatRef.current = novelChat([], message.messages).slice(-80);
+          setChat(chatRef.current);
           return;
-        case "chat": {
-          setChat((list) => appendChat(list, message.message));
-          setChatSeq((n) => n + 1);
-          if (
-            !message.message.system &&
-            mentions(message.message.text, handles.current)
-          )
-            setEvent({ seq: ++eventSeq.current, mention: message.message });
+        case "chat":
+        case "chat-batch": {
+          const incoming = novelChat(
+            chatRef.current,
+            message.type === "chat" ? [message.message] : message.messages,
+          );
+          if (!incoming.length) return;
+          chatRef.current = chatRef.current.concat(incoming).slice(-80);
+          setChat(chatRef.current);
+          setChatSeq((n) => n + incoming.length);
+          const mention = incoming
+            .slice()
+            .reverse()
+            .find((m) => !m.system && mentions(m.text, handles.current));
+          if (mention) setEvent({ seq: ++eventSeq.current, mention });
           return;
         }
         case "chat-delete":
-          setChat((list) =>
-            list.filter((m) => !matchesDelete(m, message.event)),
+          chatRef.current = chatRef.current.filter(
+            (m) => !matchesDelete(m, message.event),
           );
+          setChat(chatRef.current);
           return;
         case "alert":
           setEvent({ seq: ++eventSeq.current, alert: message.alert });
@@ -390,8 +370,6 @@ export function DeckApp() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
-
-  useWakeLock(phase.kind === "deck");
 
   const pair = (token: string, name: string) => {
     intent.current = { kind: "pair", token, name, sent: false };
@@ -495,7 +473,7 @@ export function DeckApp() {
   }
 
   return (
-    <I18nProvider language={state?.value.lang}>
+    <I18nProvider scope="deck" language={state?.value.lang}>
       <div className="deck-root">{screen}</div>
     </I18nProvider>
   );

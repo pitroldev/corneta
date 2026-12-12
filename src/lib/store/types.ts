@@ -3,7 +3,6 @@ import type { AccountPlatform } from "../../platforms";
 import type { ChatReply, SignOutOutcome } from "../api";
 import type { I18n } from "../i18n";
 import type {
-  Alert,
   AppConfig,
   AppSettings,
   ChatMessage,
@@ -54,6 +53,14 @@ export interface State {
   bootError: string | null;
   config: AppConfig | null;
   snapshot: EngineSnapshot;
+  downCount: number;
+  onAirCount: number;
+  totalKbps: number;
+  targetsSignature: string;
+  targetStates: Pick<
+    import("../types").TargetStatus,
+    "targetId" | "name" | "state"
+  >[];
   encoders: EncoderInfo[];
   /** An empty encoder list caused by probe failure, not confirmed absence. */
   encodersError: boolean;
@@ -61,6 +68,8 @@ export interface State {
   /** Latest long-running operation, retained after failure for support diagnostics. */
   lastOperationId: string | null;
 
+  loadForPopout: (t: T) => Promise<void>;
+  loadAuthStatus: () => Promise<void>;
   load: (t: T) => Promise<void>;
   bindEngine: (t: T) => () => void;
   bindConfigSync: () => () => void;
@@ -116,7 +125,6 @@ export interface State {
   start: () => Promise<"obs-ok" | "obs-failed" | "manual">;
   stop: () => Promise<void>;
 
-  chatMessages: ChatMessage[];
   chatConnected: boolean;
   chatStatuses: Record<string, { platform: string; status: string }>;
   /** Modes, pinned message and running poll per source, keyed by `chatSideKey`. */
@@ -141,7 +149,7 @@ export interface State {
     text: string,
     sources?: string[],
     reply?: ChatReply,
-  ) => Promise<void>;
+  ) => Promise<import("../api/types").ChatSendResult | void>;
   setChatSendToken: (id: string, token: string) => Promise<void>;
   clearChatSendToken: (id: string) => Promise<void>;
 
@@ -181,9 +189,6 @@ export interface State {
   ) => Promise<void>;
   clearChat: () => void;
 
-  alerts: Alert[];
-  /** Alerts received since the list was last cleared, beyond the list's cap. */
-  alertsReceived: number;
   bindAlerts: () => () => void;
   clearAlerts: () => void;
 

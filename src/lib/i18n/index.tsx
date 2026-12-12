@@ -23,9 +23,53 @@ export { bold, rich, strong } from "./rich";
 export type { Dict, MessageKey };
 
 /** Load only the active dictionary to keep translations out of the initial bundle. */
-const LOADERS: Record<Locale, () => Promise<Dict>> = {
-  "pt-BR": () => import("./pt").then((m) => m.pt),
-  en: () => import("./en").then((m) => m.en),
+const MAIN_LOADERS = {
+  "pt-BR": async () => {
+    const [part, common] = await Promise.all([
+      import("./main-pt"),
+      import("./shared-pt"),
+    ]);
+    return { ...part.main, ...common.shared } as Dict;
+  },
+  en: async () => {
+    const [part, common] = await Promise.all([
+      import("./main-en"),
+      import("./shared-en"),
+    ]);
+    return { ...part.main, ...common.shared } as Dict;
+  },
+};
+const DECK_LOADERS = {
+  "pt-BR": async () => {
+    const [part, common] = await Promise.all([
+      import("./deck-pt"),
+      import("./shared-pt"),
+    ]);
+    return { ...part.deck, ...common.shared } as Dict;
+  },
+  en: async () => {
+    const [part, common] = await Promise.all([
+      import("./deck-en"),
+      import("./shared-en"),
+    ]);
+    return { ...part.deck, ...common.shared } as Dict;
+  },
+};
+const REPORTS_LOADERS = {
+  "pt-BR": async () => {
+    const [part, common] = await Promise.all([
+      import("./reports-pt"),
+      import("./shared-pt"),
+    ]);
+    return { ...part.reports, ...common.shared } as Dict;
+  },
+  en: async () => {
+    const [part, common] = await Promise.all([
+      import("./reports-en"),
+      import("./shared-en"),
+    ]);
+    return { ...part.reports, ...common.shared } as Dict;
+  },
 };
 
 export interface I18n {
@@ -48,31 +92,65 @@ const Ctx = createContext<I18n>(LOADING);
 
 export function I18nProvider({
   language,
+  scope = "main",
   children,
 }: {
+  scope?: "main" | "deck" | "reports";
   language: LanguageSetting | undefined;
   children: ReactNode;
 }) {
-  const locale = useMemo(() => resolveLocale(language), [language]);
+  const parent = useContext(Ctx);
+  const locale = useMemo(() => {
+    if (language === undefined) {
+      try {
+        const cached = localStorage.getItem("corneta.locale");
+        if (cached === "en" || cached === "pt-BR") return cached;
+      } catch {
+        /* Storage is optional in restricted webviews. */
+      }
+    }
+    return resolveLocale(language);
+  }, [language]);
   const [dict, setDict] = useState<{ locale: Locale; dict: Dict } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    void LOADERS[locale]().then((d) => {
-      if (alive) setDict({ locale, dict: d });
+    const loaders =
+      scope === "deck"
+        ? DECK_LOADERS
+        : scope === "reports"
+          ? REPORTS_LOADERS
+          : MAIN_LOADERS;
+    void loaders[locale]().then((d) => {
+      if (alive) {
+        if (scope !== "reports") document.documentElement.lang = locale;
+        setDict({ locale, dict: d });
+        try {
+          localStorage.setItem("corneta.locale", locale);
+        } catch {
+          /* Storage is optional in restricted webviews. */
+        }
+      }
     });
     return () => {
       alive = false;
     };
-  }, [locale]);
+  }, [locale, scope]);
 
   const value = useMemo(
-    () => (dict ? buildI18n(dict.locale, dict.dict) : LOADING),
-    [dict],
+    () =>
+      dict
+        ? buildI18n(
+            dict.locale,
+            dict.dict,
+            scope === "reports" ? parent : undefined,
+          )
+        : LOADING,
+    [dict, parent, scope],
   );
 
   // Do not render raw keys while the requested dictionary loads.
-  if (!dict || dict.locale !== locale) return null;
+  if (!dict) return null;
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

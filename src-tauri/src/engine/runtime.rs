@@ -201,6 +201,7 @@ pub struct EngineRuntime {
     pub started_ms: u128,
     /// Cached to avoid redrawing an unchanged tray icon.
     pub tray_quality: String,
+    pub tray_tooltip: String,
     /// Cached to avoid a window-title update on every metric emission.
     pub win_title: String,
     pub session_path: Option<std::path::PathBuf>,

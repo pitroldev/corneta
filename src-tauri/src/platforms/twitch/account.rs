@@ -22,6 +22,7 @@ const TWITCH_SCOPES: &str =
 const TWITCH_OPTIONAL_SCOPES: &str =
     "channel:read:redemptions channel:read:polls channel:read:predictions channel:read:hype_train";
 
+#[derive(Clone)]
 pub struct TwitchInfo {
     pub user_id: String,
     pub login: String,
@@ -36,7 +37,28 @@ pub(crate) fn missing_twitch_scopes(granted: &[String]) -> Vec<&'static str> {
         .collect()
 }
 
+struct Validation {
+    digest: [u8; 32],
+    until: Instant,
+    info: TwitchInfo,
+}
+static VALIDATION: Mutex<Option<Validation>> = Mutex::new(None);
+
+pub(super) fn invalidate_validation() {
+    *VALIDATION.lock().unwrap() = None;
+}
+
 pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
+    use sha2::{Digest, Sha256};
+    let digest: [u8; 32] = Sha256::digest(token.as_bytes()).into();
+    if let Some(cached) = VALIDATION
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|v| v.digest == digest && v.until > Instant::now())
+    {
+        return Some(cached.info.clone());
+    }
     let body = ureq::get("https://id.twitch.tv/oauth2/validate")
         .set("Authorization", &format!("OAuth {token}"))
         .timeout(Duration::from_secs(8))
@@ -45,7 +67,7 @@ pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
         .into_string()
         .ok()?;
     let v: Value = serde_json::from_str(&body).ok()?;
-    Some(TwitchInfo {
+    let info = TwitchInfo {
         user_id: v.get("user_id")?.as_str()?.to_string(),
         login: v.get("login")?.as_str()?.to_lowercase(),
         scopes: v
@@ -58,7 +80,18 @@ pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
                     .collect()
             })
             .unwrap_or_default(),
-    })
+    };
+    let ttl = v["expires_in"]
+        .as_u64()
+        .unwrap_or(60)
+        .saturating_sub(5)
+        .min(120);
+    *VALIDATION.lock().unwrap() = Some(Validation {
+        digest,
+        until: Instant::now() + Duration::from_secs(ttl),
+        info: info.clone(),
+    });
+    Some(info)
 }
 
 pub(crate) fn twitch_fetch_stream_key(
@@ -110,7 +143,10 @@ fn fetch_twitch_stream_key(
             .and_then(|body| serde_json::from_str::<Value>(&body).ok())
             .and_then(|body| twitch_stream_key_from(&body))
             .ok_or_else(|| Msg::TwitchStreamKeyFailed.now()),
-        Err(ureq::Error::Status(401, _)) => Err(Msg::TwitchStreamKeyReconnect.now()),
+        Err(ureq::Error::Status(401, _)) => {
+            invalidate_validation();
+            Err(Msg::TwitchStreamKeyReconnect.now())
+        }
         // Twitch asks clients to show this message: the account has steps left before streaming.
         Err(ureq::Error::Status(403, response)) => {
             let reason = (*response)
@@ -272,7 +308,7 @@ pub(crate) fn twitch_logout(app: &AppHandle) -> Result<SignOutOutcome, String> {
             let token = keys::get_key("twitch_oauth");
             finish_local_logout(
                 || keys::clear_keys(&["twitch_refresh", "twitch_oauth"]),
-                || {},
+                invalidate_validation,
                 || auth_event(app, "twitch", "loggedout", "", "", ""),
             )?;
             Ok(token)
@@ -333,6 +369,11 @@ fn helix(token: &str, client_id: &str, url: &str) -> Option<Value> {
         .set("Client-Id", client_id)
         .timeout(Duration::from_secs(10))
         .call()
+        .inspect_err(|err| {
+            if matches!(err, ureq::Error::Status(401, _)) {
+                invalidate_validation();
+            }
+        })
         .ok()?
         .into_string()
         .ok()?;
@@ -455,6 +496,9 @@ pub(crate) fn twitch_moderate(
                 .send_string(&b.to_string()),
             None => req.call(),
         };
+        if matches!(res, Err(ureq::Error::Status(401, _))) {
+            invalidate_validation();
+        }
         match res {
             Ok(_) => Ok(()),
             Err(ureq::Error::Status(c, r)) => Err(Msg::AuthTwitchApiError {
@@ -535,6 +579,7 @@ pub(crate) fn twitch_set_info(
     {
         Ok(_) => Ok(warn),
         Err(ureq::Error::Status(401, _)) | Err(ureq::Error::Status(403, _)) => {
+            invalidate_validation();
             Err(Msg::StreamInfoTwitchMissingScope.now())
         }
         Err(ureq::Error::Status(c, r)) => Err(Msg::AuthTwitchApiError {
@@ -570,6 +615,9 @@ pub(crate) fn twitch_mark_moment(app: &AppHandle, label: &str) -> MarkOutcome {
         Ok(_) => MarkOutcome::Marked,
         Err(ureq::Error::Status(code, _)) => {
             log::warn!("twitch: marker refused with HTTP {code}");
+            if code == 401 {
+                invalidate_validation();
+            }
             marker_outcome(code)
         }
         Err(e) => {

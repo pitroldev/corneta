@@ -1,5 +1,5 @@
 //! Credentials belong in the OS vault, never in config.json.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
 
 use keyring::Entry;
@@ -18,7 +18,9 @@ fn entry(target_id: &str) -> Result<Entry, String> {
 pub fn set_key(target_id: &str, key: &str) -> Result<(), String> {
     entry(target_id)?
         .set_password(key)
-        .map_err(|e| format!("set_password: {e}"))
+        .map_err(|e| format!("set_password: {e}"))?;
+    invalidate_presence(target_id);
+    Ok(())
 }
 
 pub fn get_key(target_id: &str) -> Option<String> {
@@ -41,7 +43,10 @@ fn read_key_with(read: impl FnOnce() -> keyring::Result<String>) -> Result<Optio
 pub fn clear_key(target_id: &str) -> Result<(), String> {
     clear_key_with(
         || Entry::new(SERVICE, target_id)?.delete_credential(),
-        || forget_present(target_id),
+        || {
+            invalidate_presence(target_id);
+            forget_present(target_id)
+        },
     )
 }
 
@@ -89,8 +94,46 @@ fn clear_keys_with(
     }
 }
 
+#[derive(Default)]
+struct Presence {
+    revision: u64,
+    entries: HashMap<String, (bool, std::time::Instant)>,
+}
+static PRESENCE: std::sync::LazyLock<std::sync::RwLock<Presence>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn invalidate_presence(id: &str) {
+    let mut cache = PRESENCE.write().unwrap();
+    cache.revision = cache.revision.wrapping_add(1);
+    cache.entries.remove(id);
+}
+
 pub fn has_key(target_id: &str) -> bool {
-    get_key(target_id).is_some()
+    presence_with(target_id, || read_key(target_id).map(|v| v.is_some()))
+}
+
+fn presence_with(id: &str, read: impl FnOnce() -> Result<bool, String>) -> bool {
+    let revision = {
+        let cache = PRESENCE.read().unwrap();
+        if let Some((value, at)) = cache.entries.get(id) {
+            if at.elapsed().as_secs() < 15 {
+                return *value;
+            }
+        }
+        cache.revision
+    };
+    // Expire presence to notice out-of-process deletion. Never retain credential values or I/O errors.
+    let Ok(value) = read() else { return false };
+    let mut cache = PRESENCE.write().unwrap();
+    if revision == cache.revision {
+        if cache.entries.len() >= 1024 {
+            cache.entries.clear();
+        }
+        cache
+            .entries
+            .insert(id.to_owned(), (value, std::time::Instant::now()));
+    }
+    value
 }
 
 // Track presence only in memory; configuration must not become credential truth.
@@ -137,6 +180,17 @@ fn vanished_ids(seen: &HashSet<String>, current: &[(String, bool)]) -> Vec<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn caches_presence_until_mutation_but_not_transient_failures() {
+        let id = "presence-test";
+        assert!(!presence_with(id, || Err("offline".into())));
+        assert!(presence_with(id, || Ok(true)));
+        assert!(presence_with(id, || panic!("should use cached presence")));
+        invalidate_presence(id);
+        assert!(!presence_with(id, || Ok(false)));
+        invalidate_presence(id);
+    }
 
     #[test]
     fn checked_read_distinguishes_absence_from_failure_without_echoing_provider_data() {

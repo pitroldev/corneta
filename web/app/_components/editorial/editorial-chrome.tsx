@@ -1,3 +1,5 @@
+import { LocaleLink, SearchLocaleLink } from "../locale-switch";
+import "./editorial.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BrandMark } from "@/app/_components/brand-mark";
@@ -41,6 +43,7 @@ export function EditorialHeader({
     ["search", links.search],
   ] as const;
 
+  const LanguageLink = current === "search" ? SearchLocaleLink : LocaleLink;
   return (
     <header className="editorial-header" data-locale={locale}>
       <div className="editorial-header__inner">
@@ -70,15 +73,15 @@ export function EditorialHeader({
         </nav>
 
         {links.language ? (
-          <Link
+          <LanguageLink
             className="editorial-header__language"
             href={links.language.href}
-            hrefLang={links.language.hrefLang}
+            hrefLang={locale === "en" ? "pt-BR" : "en"}
             aria-label={links.language.ariaLabel}
             data-telemetry-cta={links.language.ctaId}
           >
             {links.language.label}
-          </Link>
+          </LanguageLink>
         ) : null}
       </div>
     </header>

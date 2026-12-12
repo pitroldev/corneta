@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { memo as memoComponent } from "react";
+import { type ReactNode } from "react";
 import {
   Activity,
   Clapperboard,
@@ -29,16 +30,7 @@ import { PlatformGlyph, platformLabel } from "./ui";
 
 export type Tab = "deck" | "chat" | "health";
 
-/** Ticks once a second while something on screen counts time. */
-export function useNow(active: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return now;
-}
+import { useNow } from "../lib/useNow";
 
 export function Head({
   state,
@@ -137,7 +129,7 @@ export function chipName(state: DeckState, target: DeckTarget): string {
   return twins && target.name ? target.name : platformLabel(target.platform);
 }
 
-export function Plats({
+export const Plats = memoComponent(function Plats({
   state,
   onOpen,
 }: {
@@ -170,7 +162,7 @@ export function Plats({
       })}
     </div>
   );
-}
+});
 
 export interface Banner {
   id: string;

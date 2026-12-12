@@ -48,12 +48,15 @@ export interface BatchClipSpec {
 export type ClipExportFormat = "copy" | "vertical";
 
 export interface ClipProgressEvent {
+  failed?: number;
+  active?: number;
   done: number;
   total: number;
   currentName: string;
 }
 
 export interface BatchClipResult {
+  failures?: { slug: string; reason: string }[];
   dir: string;
   saved: string[];
   cancelled: boolean;
@@ -70,6 +73,10 @@ export interface AccountChatChannel {
 }
 
 /** The message a send answers; Twitch and Kick thread it, YouTube gets a mention. */
+export interface ChatSendResult {
+  accepted: string[];
+  failures: { id: string; label: string; error: string }[];
+}
 export interface ChatReply {
   nativeId?: string;
   author: string;
@@ -102,8 +109,12 @@ export interface CornetaApi {
   reencodeTarget(targetId: string): Promise<void>;
   /** Toggle manual BRB; requires protection to have been enabled at stream startup. */
   setForceBrb(on: boolean): Promise<void>;
-  subscribe(cb: (s: EngineSnapshot) => void): () => void;
+  subscribe(
+    cb: (s: EngineSnapshot) => void,
+    onVideoStall?: () => void,
+  ): () => void;
   /** Translation is used only for browser demo fixtures. */
+  latestSessionEndedAt(t: I18n["t"]): Promise<number | null>;
   listSessions(t: I18n["t"]): Promise<SessionMeta[]>;
   readSession(id: string): Promise<string>;
   readSessionBytes(id: string, chat?: boolean): Promise<ArrayBuffer>;
@@ -162,15 +173,20 @@ export interface CornetaApi {
     name: string;
     label: string;
     ext: string;
-    content: string;
+    content: string | Uint8Array<ArrayBuffer>;
   }): Promise<boolean>;
   /** Translation is used only for browser demo fixtures. */
   chatStart(t: I18n["t"]): Promise<void>;
   chatStop(): Promise<void>;
+  chatHistory(): Promise<[ChatMessage[], Alert[]]>;
   chatRunning(): Promise<boolean>;
   /** Chat connection state is shared across webviews. */
   subscribeChatRunning(cb: (running: boolean) => void): () => void;
-  chatSend(text: string, sources?: string[], reply?: ChatReply): Promise<void>;
+  chatSend(
+    text: string,
+    sources?: string[],
+    reply?: ChatReply,
+  ): Promise<ChatSendResult | void>;
   subscribeChatAuth(
     onAuth: (a: { source: string; login: string; ok: boolean }) => void,
   ): () => void;
@@ -237,6 +253,7 @@ export interface CornetaApi {
     onMsg: (m: ChatMessage) => void,
     onStatus: (s: ChatStatus) => void,
     onDelete: (d: ChatDelete) => void,
+    onReset?: () => void,
   ): () => void;
   /** Modes, the pinned message and the running poll of each source. */
   subscribeChatSide(onEvent: (e: ChatSideEvent) => void): () => void;

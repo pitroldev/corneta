@@ -891,6 +891,10 @@ export function mockApi(): CornetaApi {
       cb(structuredClone(snapshot));
       return () => listeners.delete(cb);
     },
+    async latestSessionEndedAt(t) {
+      const [last] = await this.listSessions(t);
+      return last?.endedAt ?? last?.startedAt ?? null;
+    },
     async listSessions(t) {
       seedSessions(t);
       const m = loadSessions();
@@ -1260,6 +1264,9 @@ export function mockApi(): CornetaApi {
       viewerListeners.forEach((l) =>
         l({ total: 0, anyLive: false, items: [] }),
       );
+    },
+    async chatHistory() {
+      return [[], []];
     },
     async chatRunning() {
       return chatTimer != null;

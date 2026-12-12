@@ -21,8 +21,9 @@ export interface ClockJump {
   delta: number;
 }
 
+type IndexedSegment = ReplaySegment & { byOutput: ReplaySegment["syncs"] };
 export interface ReplayIndex {
-  segments: ReplaySegment[];
+  segments: IndexedSegment[];
   jumps: ClockJump[];
   /** Manual offset in milliseconds; positive advances a delayed video. */
   offsetMs: number;
@@ -67,6 +68,11 @@ export function buildReplayIndex(
 ): ReplayIndex {
   const clean = segments
     .filter((s) => Number.isFinite(s.t) && durationOf(s) > 0)
+    .map((s) => ({
+      ...s,
+      syncs: [...s.syncs].sort((a, b) => a.t - b.t),
+      byOutput: [...s.syncs].sort((a, b) => a.out - b.out),
+    }))
     .sort((a, b) => a.t - b.t);
   if (!clean.length) return { ...EMPTY, offsetMs };
 
@@ -79,48 +85,41 @@ export function buildReplayIndex(
   return { segments: clean, jumps, offsetMs, totalMs: acc, starts };
 }
 
-/** Interpolate between anchors to account for drift between media and wall clocks. */
-function outMsWithin(seg: ReplaySegment, epoch: number): number {
-  const pts = [...seg.syncs].sort((a, b) => a.t - b.t);
-  if (!pts.length) return epoch - seg.t;
-  if (epoch <= pts[0].t) {
-    // Before the first anchor, assume real-time progression.
-    return pts[0].out + (epoch - pts[0].t);
+function interpolateSync(
+  points: ReplaySegment["syncs"],
+  value: number,
+  key: "t" | "out",
+) {
+  const other = key === "t" ? "out" : "t";
+  let lo = 0,
+    hi = points.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (points[mid][key] < value) lo = mid + 1;
+    else hi = mid;
   }
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    if (epoch <= b.t) {
-      const span = b.t - a.t;
-      // Coincident anchors have no slope; use the left value.
-      if (span <= 0) return a.out;
-      const k = (epoch - a.t) / span;
-      return a.out + k * (b.out - a.out);
-    }
+  if (!lo || lo === points.length) {
+    const point = points[lo ? lo - 1 : 0];
+    return point[other] + (value - point[key]);
   }
-  const last = pts[pts.length - 1];
-  return last.out + (epoch - last.t);
+  const a = points[lo - 1],
+    b = points[lo];
+  return (
+    a[other] + ((value - a[key]) / (b[key] - a[key])) * (b[other] - a[other])
+  );
 }
 
-function epochWithin(seg: ReplaySegment, outMs: number): number {
-  const pts = [...seg.syncs].sort((a, b) => a.out - b.out);
-  if (!pts.length) return seg.t + outMs;
-  if (outMs <= pts[0].out) return pts[0].t + (outMs - pts[0].out);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i];
-    const b = pts[i + 1];
-    if (outMs <= b.out) {
-      const span = b.out - a.out;
-      if (span <= 0) return a.t;
-      const k = (outMs - a.out) / span;
-      return a.t + k * (b.t - a.t);
-    }
-  }
-  const last = pts[pts.length - 1];
-  return last.t + (outMs - last.out);
+function outMsWithin(seg: IndexedSegment, epoch: number): number {
+  return seg.syncs.length
+    ? interpolateSync(seg.syncs, epoch, "t")
+    : epoch - seg.t;
+}
+function epochWithin(seg: IndexedSegment, outMs: number): number {
+  return seg.byOutput.length
+    ? interpolateSync(seg.byOutput, outMs, "out")
+    : seg.t + outMs;
 }
 
-/** Map epoch to global recording time; clamp gaps to a neighboring segment and return null outside the recording. */
 export function globalAtEpoch(idx: ReplayIndex, epoch: number): number | null {
   if (!idx.segments.length) return null;
   const e = normalizeEpoch(epoch, idx.jumps) + idx.offsetMs;

@@ -19,9 +19,11 @@ import {
   Repeat2,
   Trash2,
 } from "lucide-react";
-import { cn } from "../lib/utils";
+import { useStore } from "../lib/store";
+import { cn, readableInk } from "../lib/utils";
 import type { ChatBadge, ChatHighlight, ChatMessage } from "../lib/types";
-import { useT, type MessageKey } from "../lib/i18n";
+import { useConfirm } from "../lib/useConfirm";
+import { useT, useI18n, type MessageKey } from "../lib/i18n";
 import { PlatformGlyph } from "./ui";
 import { ChatFragments } from "./ChatFragments";
 import { pruneChatMeasurements } from "../lib/chatMeasurements";
@@ -39,13 +41,7 @@ export interface ChatView {
 /** Estimated row height before measurement, in pixels. */
 const ROW_ESTIMATE = 28;
 
-const fmtTime = (ms: number) =>
-  new Date(ms).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-export function ChatFeed({
+export const ChatFeed = memo(function ChatFeed({
   messages,
   view,
   connected,
@@ -91,6 +87,8 @@ export function ChatFeed({
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  const [moderating, setModerating] = useState(false);
+  const [pausedAt, setPausedAt] = useState<string>();
   const [paused, setPaused] = useState(false);
   const onFontSizeRef = useRef(onFontSize);
   const modLevelRef = useRef(modLevel);
@@ -125,20 +123,29 @@ export function ChatFeed({
   const virt = useVirtualizer({
     count: messages.length,
     getScrollElement: () => ref.current,
-    estimateSize: () => ROW_ESTIMATE,
-    overscan: 12,
+    estimateSize: (i) =>
+      view.emotes &&
+      messages[i].fragments?.some(
+        (f) => f.kind === "gif" || f.kind === "sticker" || f.giant,
+      )
+        ? 120
+        : Math.max(30, Math.ceil(1.4 * view.fontSize) + 8),
+    overscan: 6,
     getItemKey: (i) => messages[i].id,
     // A scroll correction inside the ResizeObserver callback re-renders with flushSync and makes
     // Chromium raise "ResizeObserver loop completed with undelivered notifications".
     useAnimationFrameWithResizeObserver: true,
   });
+  useLayoutEffect(() => {
+    virt.measure();
+  }, [virt, view.fontSize, view.emotes]);
   const totalSize = virt.getTotalSize();
 
   useLayoutEffect(() => {
-    if (stick.current && ref.current) {
+    if (!moderating && stick.current && ref.current) {
       ref.current.scrollTop = ref.current.scrollHeight;
     }
-  }, [totalSize]);
+  }, [totalSize, moderating, messages]);
 
   // Translated virtual rows bypass native scroll anchoring; compensate for evicted rows before paint.
   const prevMsgs = useRef<ChatMessage[]>(messages);
@@ -146,7 +153,7 @@ export function ChatFeed({
     const prev = prevMsgs.current;
     prevMsgs.current = messages;
     const el = ref.current;
-    if (stick.current || !el || prev === messages) return;
+    if ((!moderating && stick.current) || !el || prev === messages) return;
     const firstId = messages[0]?.id;
     if (!firstId || prev.length === 0 || prev[0].id === firstId) return;
     // Only prefix eviction preserves the anchor; a replaced list has no shared position.
@@ -168,11 +175,12 @@ export function ChatFeed({
       removed += unknown * (sizes.size > 0 ? sum / sizes.size : ROW_ESTIMATE);
     }
     el.scrollTop = Math.max(0, el.scrollTop - removed);
-  }, [messages, virt]);
+  }, [moderating, messages, virt]);
 
   // Must follow anchor compensation, which still needs the evicted rows.
   useLayoutEffect(() => {
-    pruneChatMeasurements(virt.itemSizeCache, messages);
+    if (virt.itemSizeCache.size > messages.length + 32)
+      pruneChatMeasurements(virt.itemSizeCache, messages);
   }, [messages, virt]);
 
   // A non-passive listener is required to cancel browser zoom.
@@ -196,6 +204,9 @@ export function ChatFeed({
     const el = ref.current;
     if (!el) return;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+    if (moderating) return;
+    if (!atBottom && stick.current)
+      setPausedAt(messages[messages.length - 1]?.id);
     stick.current = atBottom;
     setPaused(!atBottom);
   };
@@ -210,7 +221,23 @@ export function ChatFeed({
     <div className={cn("relative min-h-0", className)}>
       <div
         ref={ref}
-        role="feed"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        onPointerOver={(e) =>
+          setModerating(
+            !!(e.target as HTMLElement).closest("[data-moderation]"),
+          )
+        }
+        onPointerLeave={() => setModerating(false)}
+        onFocus={(e) =>
+          setModerating(
+            !!(e.target as HTMLElement).closest("[data-moderation]"),
+          )
+        }
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setModerating(false);
+        }}
         aria-label={ariaLabel}
         onScroll={onScroll}
         style={{ fontSize: view.fontSize }}
@@ -250,6 +277,7 @@ export function ChatFeed({
               <div
                 key={vi.key}
                 data-index={vi.index}
+                className="[contain:layout_style_paint]"
                 ref={virt.measureElement}
                 style={{
                   position: "absolute",
@@ -278,18 +306,31 @@ export function ChatFeed({
         )}
       </div>
 
-      {paused && messages.length > 0 && (
+      {moderating && (
+        <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-surface-3 px-2 py-1 text-xs">
+          {t("chat.mod.paused")}
+        </span>
+      )}
+      {paused && !moderating && messages.length > 0 && (
         <button
           onClick={jumpToBottom}
-          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border-2 border-brass-ink bg-brass px-3 py-1 text-xs font-extrabold text-brass-ink shadow-[2px_2px_0_0_rgba(0,0,0,0.35)] transition-transform hover:scale-105"
+          className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md border-2 border-brass-ink bg-brass px-3 py-1 text-xs font-extrabold text-brass-ink pop-brass transition-transform hover:scale-105"
         >
           <ArrowDown className="size-3.5" strokeWidth={2.6} />
-          {t("chat.feed.follow")}
+          {t("chat.feed.follow")}{" "}
+          {pausedAt && pausedAt !== messages[messages.length - 1]?.id
+            ? t("chat.feed.new", {
+                n:
+                  messages.length -
+                  1 -
+                  messages.findIndex((m) => m.id === pausedAt),
+              })
+            : null}
         </button>
       )}
     </div>
   );
-}
+});
 
 interface MsgRowProps {
   m: ChatMessage;
@@ -303,7 +344,7 @@ interface MsgRowProps {
   mentionHandles?: readonly string[];
 }
 
-function classifyRegularMessage(
+export function classifyRegularMessage(
   m: ChatMessage,
   handles?: readonly string[],
 ): "mention" | "question" | null {
@@ -338,7 +379,10 @@ const MsgRow = memo(function MsgRow({
   onHighlight,
   mentionHandles,
 }: MsgRowProps) {
-  const t = useT();
+  const light = useStore((state) => state.config?.settings.theme === "light");
+  const { t, fmt } = useI18n();
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
   if (m.deleted) {
     return (
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-1 leading-snug">
@@ -347,7 +391,7 @@ const MsgRow = memo(function MsgRow({
         </span>
         <span
           className="font-bold line-through opacity-60"
-          style={m.color ? { color: m.color } : undefined}
+          style={m.color ? { color: readableInk(m.color, light) } : undefined}
         >
           {m.author}
         </span>
@@ -377,8 +421,14 @@ const MsgRow = memo(function MsgRow({
   const cue = classifyRegularMessage(m, mentionHandles);
   return (
     <div
+      onPointerEnter={() => setHover(true)}
+      onPointerLeave={() => setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false);
+      }}
       className={cn(
-        "group relative px-3 py-1 pr-20 leading-snug hover:bg-surface-2",
+        "group relative px-3 py-1 min-h-8 leading-snug hover:bg-surface-2",
         isHighlighted && "border-l-[3px] border-l-brass bg-brass/15",
         !isHighlighted && m.highlight && "border-l-[3px] bg-surface-2/60",
         !isHighlighted &&
@@ -397,7 +447,7 @@ const MsgRow = memo(function MsgRow({
           {m.highlight && (
             <span
               className="shrink-0 font-bold uppercase tracking-wide"
-              style={accent ? { color: accent } : undefined}
+              style={accent ? { color: readableInk(accent, light) } : undefined}
             >
               {t(`chat.feed.highlight.${m.highlight}` as MessageKey)}
               {m.note ? ` · ${m.note}` : ""}
@@ -417,7 +467,7 @@ const MsgRow = memo(function MsgRow({
       <div className="flex flex-wrap items-start gap-1.5">
         {view.timestamps && (
           <span className="mt-0.5 shrink-0 text-[10px] tabular-nums text-ink-faint">
-            {fmtTime(m.ts)}
+            {fmt.time(m.ts)}
           </span>
         )}
         {view.platform && (
@@ -442,7 +492,7 @@ const MsgRow = memo(function MsgRow({
         )}
         <span
           className="shrink-0 font-bold"
-          style={m.color ? { color: m.color } : undefined}
+          style={m.color ? { color: readableInk(m.color, light) } : undefined}
         >
           {m.author}
         </span>
@@ -451,20 +501,35 @@ const MsgRow = memo(function MsgRow({
             "min-w-0 break-words",
             m.action ? "italic" : cue ? "text-ink" : "text-ink-muted",
           )}
-          style={m.action && m.color ? { color: m.color } : undefined}
+          style={
+            m.action && m.color
+              ? { color: readableInk(m.color, light) }
+              : undefined
+          }
         >
           <ChatFragments fragments={m.fragments} images={view.emotes} />
         </span>
       </div>
-      <ModButtons
-        m={m}
-        modLevel={modLevel}
-        onModerate={onModerate}
-        canReply={canReply}
-        onReply={onReply}
-        isHighlighted={isHighlighted}
-        onHighlight={onHighlight}
-      />
+      {(onModerate || onReply || onHighlight) && (
+        <button
+          type="button"
+          data-moderation
+          aria-label={t("chat.mod.controls", { author: m.author })}
+          className="sr-only focus:not-sr-only focus:absolute focus:right-1 focus:top-0"
+          onClick={() => setFocus(true)}
+        />
+      )}
+      {(hover || focus || isHighlighted) && (
+        <ModButtons
+          m={m}
+          modLevel={modLevel}
+          onModerate={onModerate}
+          canReply={canReply}
+          onReply={onReply}
+          isHighlighted={isHighlighted}
+          onHighlight={onHighlight}
+        />
+      )}
     </div>
   );
 }, areRowPropsEqual);
@@ -486,6 +551,7 @@ function Badge({ b }: { b: ChatBadge }) {
   if (b.url)
     return (
       <img
+        decoding="async"
         src={b.url}
         alt={b.title ?? b.label}
         title={b.title ?? b.label}
@@ -544,16 +610,19 @@ function ModButtons({
   onHighlight?: (m: ChatMessage) => void;
 }) {
   const t = useT();
+  const ban = useConfirm(4000, { resetKey: m.id, minDelayMs: 400 });
+  const timeout = useConfirm(4000, { resetKey: m.id, minDelayMs: 400 });
   const lvl = onModerate && modLevel ? modLevel(m) : "none";
   const reply = !!onReply && !!canReply?.(m);
   const highlight = !!onHighlight && !m.deleted && !m.system;
   if (lvl === "none" && !reply && !highlight) return null;
   const btn =
-    "grid size-6 place-items-center rounded text-ink-faint transition-colors";
+    "grid min-w-7 min-h-7 place-items-center rounded text-ink-faint transition-colors";
   return (
     <div
+      data-moderation
       className={cn(
-        "absolute right-1.5 top-0.5 flex items-center gap-0.5 rounded-md bg-surface ring-1 ring-border transition-opacity focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100",
+        "absolute right-1.5 top-0.5 flex items-center gap-1 rounded-md bg-surface ring-1 ring-border transition-opacity focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100",
         isHighlighted ? "opacity-100" : "opacity-0",
       )}
     >
@@ -606,23 +675,50 @@ function ModButtons({
       )}
       {lvl === "full" && (
         <>
+          <span aria-hidden className="h-5 border-l border-border" />
           <button
             type="button"
-            onClick={() => onModerate?.(m, "timeout")}
+            onClick={() => {
+              ban.disarm();
+              if (timeout.confirm()) onModerate?.(m, "timeout");
+            }}
             title={t("chat.mod.action.timeout")}
-            aria-label={t("chat.mod.action.timeout")}
+            aria-label={
+              timeout.armed
+                ? t("chat.mod.confirm", { author: m.author })
+                : t("chat.mod.action.timeout")
+            }
             className={cn(btn, "hover:text-warn")}
           >
-            <Clock className="size-3.5" />
+            {timeout.armed ? (
+              <span className="px-1 text-xs font-bold">
+                {t("chat.mod.confirm", { author: m.author })}
+              </span>
+            ) : (
+              <Clock className="size-3.5" />
+            )}
           </button>
           <button
             type="button"
-            onClick={() => onModerate?.(m, "ban")}
+            onClick={() => {
+              timeout.disarm();
+              if (ban.confirm()) onModerate?.(m, "ban");
+            }}
             title={t("chat.mod.action.ban")}
-            aria-label={t("chat.mod.action.ban")}
+            aria-label={
+              ban.armed
+                ? t("chat.mod.confirm", { author: m.author })
+                : t("chat.mod.action.ban")
+            }
             className={cn(btn, "hover:text-bad")}
           >
-            <Ban className="size-3.5" />
+            {ban.armed ? (
+              <span className="px-1 text-xs font-bold">
+                {t("chat.mod.confirm", { author: m.author })}
+              </span>
+            ) : (
+              <Ban className="size-3.5" />
+            )}
           </button>
         </>
       )}

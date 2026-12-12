@@ -1,4 +1,5 @@
-import { useId, useRef, type ReactNode } from "react";
+import { memo as memoComponent } from "react";
+import { useContext, useId, useRef, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -23,7 +24,7 @@ import {
   type KeyView,
 } from "./keys";
 import { MAX_KEYS, type DeckState } from "./model";
-import { buzz, platformLabel, useHold } from "./ui";
+import { HoldMode, buzz, platformLabel, useHold } from "./ui";
 
 const LONG_PRESS_MS = 480;
 
@@ -85,21 +86,24 @@ function HoldKey({
     !!blocked || busy,
   );
   return (
-    <button
-      type="button"
-      ref={hold.ref}
-      className={`${keyClass(view, wide, busy)} ${hold.holding ? "holding" : ""}`}
-      aria-disabled={blocked ? true : undefined}
-      aria-busy={busy || undefined}
-      {...hold.handlers}
-      onClick={() => blocked && onBlocked(blocked)}
-    >
-      <KeyFace
-        view={view}
-        busy={busy}
-        holding={hold.holding ? t("deck.key.holding") : undefined}
-      />
-    </button>
+    <>
+      <button
+        type="button"
+        ref={hold.ref}
+        className={`${keyClass(view, wide, busy)} ${hold.holding ? "holding" : ""}`}
+        aria-disabled={blocked ? true : undefined}
+        aria-busy={busy || undefined}
+        {...hold.handlers}
+        onClick={(e) => (blocked ? onBlocked(blocked) : hold.activate(e))}
+      >
+        <KeyFace
+          view={view}
+          busy={busy}
+          holding={hold.holding ? t("deck.key.holding") : undefined}
+        />
+      </button>
+      {hold.confirmation}
+    </>
   );
 }
 
@@ -152,7 +156,10 @@ function TapKey({
         press.current = null;
         if (fired) return;
         if (blocked) onBlocked(blocked);
-        else if (!busy) onPress();
+        else if (!busy) {
+          buzz(12);
+          onPress();
+        }
       }}
     >
       <KeyFace view={view} busy={busy} />
@@ -160,7 +167,7 @@ function TapKey({
   );
 }
 
-export function Grid({
+export const Grid = memoComponent(function Grid({
   layout,
   ctx,
   busy,
@@ -180,10 +187,17 @@ export function Grid({
   onTooShort: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const { guardKeys } = useContext(HoldMode);
   return (
     <div className="grid">
       {layout.map((id, i) => {
-        const view = keyView(id, ctx);
+        const base = keyView(id, ctx);
+        const view =
+          guardKeys &&
+          !base.hold &&
+          /^(brb$|mic$|break$|bye$|pause:|combo:)/.test(id)
+            ? { ...base, hold: 600 }
+            : base;
         const wide = i === 0;
         const props: KeyProps = {
           id,
@@ -220,7 +234,7 @@ export function Grid({
       })}
     </div>
   );
-}
+});
 
 export function EditGrid({
   layout,
@@ -484,7 +498,7 @@ export function Ready({
               aria-disabled={blocked ? true : undefined}
               aria-describedby={hintId}
               {...hold.handlers}
-              onClick={() => blocked && onBlocked(blocked)}
+              onClick={(e) => (blocked ? onBlocked(blocked) : hold.activate(e))}
             >
               <span className="fill" />
               <span className="lbl">
@@ -492,6 +506,7 @@ export function Ready({
                 {hold.holding ? t("deck.key.holding") : t("deck.ready.goLive")}
               </span>
             </button>
+            {hold.confirmation}
             <p className="fine" id={hintId}>
               {blocked ?? t("deck.ready.goLiveHint")}
             </p>

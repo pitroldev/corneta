@@ -1,4 +1,10 @@
-import { useId, useState, type ReactNode } from "react";
+import {
+  useId,
+  useRef,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -21,6 +27,27 @@ import {
 } from "./model";
 import { PlatformGlyph, platformLabel, Sheet } from "./ui";
 
+function radioKey(event: import("react").KeyboardEvent<HTMLButtonElement>) {
+  const items = Array.from(
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+      '[role="radio"]',
+    ) ?? [],
+  );
+  const move =
+    event.key === "ArrowRight" || event.key === "ArrowDown"
+      ? 1
+      : event.key === "ArrowUp" || event.key === "ArrowLeft"
+        ? -1
+        : 0;
+  if (!move || !items.length) return;
+  event.preventDefault();
+  const next =
+    items[
+      (items.indexOf(event.currentTarget) + move + items.length) % items.length
+    ];
+  next.focus();
+  next.click();
+}
 const STEP_TYPES: DeckComboAction[] = [
   "scene",
   "mark",
@@ -69,6 +96,13 @@ function Seg<T extends string | number | boolean>({
           type="button"
           role="radio"
           aria-checked={value === option.value}
+          onKeyDown={radioKey}
+          tabIndex={
+            value === option.value ||
+            (!options.some((o) => o.value === value) && options[0] === option)
+              ? 0
+              : -1
+          }
           aria-label={option.name}
           onClick={() => onChange(option.value)}
         >
@@ -165,6 +199,14 @@ function StepForm({
                 type="button"
                 role="radio"
                 aria-checked={step.scene === scene}
+                onKeyDown={radioKey}
+                tabIndex={
+                  step.scene === scene ||
+                  (!state.obs.scenes.includes(step.scene ?? "") &&
+                    state.obs.scenes[0] === scene)
+                    ? 0
+                    : -1
+                }
                 className="pick"
                 onClick={() => onChange({ ...step, scene })}
               >
@@ -353,7 +395,38 @@ export function ComboEditor({
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<DeckComboStep | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const valid = name.trim().length > 0 && steps.length > 0 && !busy;
+  const valid = name.trim().length > 0 && steps.length > 0 && !busy && !draft;
+  const [discard, setDiscard] = useState(false);
+  const priorFocus = useRef<HTMLElement | null>(null);
+  const discardButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (discard) {
+      discardButton.current?.focus();
+    } else if (priorFocus.current) {
+      priorFocus.current.focus();
+      priorFocus.current = null;
+    }
+  }, [discard]);
+  const requestClose = () => {
+    if (busy) return;
+    if (discard) {
+      setDiscard(false);
+      return;
+    }
+    if (
+      draft ||
+      name !== (combo?.name ?? "") ||
+      JSON.stringify(steps) !== JSON.stringify(combo?.steps ?? [])
+    ) {
+      priorFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setDiscard(true);
+      return;
+    }
+    onClose();
+  };
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= steps.length) return;
@@ -370,152 +443,187 @@ export function ComboEditor({
   return (
     <Sheet
       title={combo ? t("deck.combo.editTitle") : t("deck.combo.newTitle")}
-      onClose={onClose}
+      onClose={requestClose}
     >
-      <p className="lede">{t("deck.combo.lede")}</p>
-      <div className="field">
-        <label htmlFor={nameId}>{t("deck.combo.name")}</label>
-        <input
-          id={nameId}
-          className="input"
-          value={name}
-          maxLength={24}
-          placeholder={t("deck.combo.namePlaceholder")}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </div>
-      <h4 className="prefs-sec">{t("deck.combo.steps")}</h4>
-      {steps.length ? (
-        <ol className="group steps">
-          {steps.map((step, i) => {
-            const Icon = stepIcon(step);
-            const text = stepText(step, t);
-            return (
-              <li key={i} className="row step-row">
-                <span className="step-n">{i + 1}</span>
-                <Icon className="ic step-ic" aria-hidden />
-                <span className="main">
-                  <b>{text}</b>
-                </span>
-                <span className="step-tools">
-                  <button
-                    type="button"
-                    className="iconbtn sm"
-                    aria-disabled={i === 0 || undefined}
-                    aria-label={t("deck.combo.up", { step: text })}
-                    onClick={() => move(i, i - 1)}
-                  >
-                    <ArrowUp className="ic" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="iconbtn sm"
-                    aria-disabled={i === steps.length - 1 || undefined}
-                    aria-label={t("deck.combo.down", { step: text })}
-                    onClick={() => move(i, i + 1)}
-                  >
-                    <ArrowDown className="ic" aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="iconbtn sm"
-                    aria-label={t("deck.combo.removeStep", { step: text })}
-                    onClick={() => setSteps(steps.filter((_, j) => j !== i))}
-                  >
-                    <X className="ic" aria-hidden />
-                  </button>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      ) : (
-        <p className="fine spaced-bottom">{t("deck.combo.noSteps")}</p>
-      )}
-
-      {draft ? (
-        <StepForm
-          state={state}
-          step={draft}
-          onChange={setDraft}
-          onAdd={() => {
-            setSteps([...steps, draft]);
-            setDraft(null);
-          }}
-          onCancel={() => setDraft(null)}
-        />
-      ) : picking ? (
-        <div className="step-picker">
-          {STEP_TYPES.map((action) => {
-            const Icon = stepIcon(blankStep(action, state));
-            return (
-              <button
-                key={action}
-                type="button"
-                className="btn btn-subtle"
-                onClick={() => {
-                  setDraft(blankStep(action, state));
-                  setPicking(false);
-                }}
-              >
-                <Icon className="ic" aria-hidden />
-                {typeName(action)}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className="btn btn-ghost"
-            onClick={() => setPicking(false)}
-          >
-            {t("deck.code.cancel")}
-          </button>
+      {discard ? (
+        <div role="alert">
+          <p className="lede">{t("deck.combo.unsaved")}</p>
+          <div className="actions">
+            <button
+              className="btn btn-primary"
+              ref={discardButton}
+              onClick={() => setDiscard(false)}
+            >
+              {t("deck.combo.keepEditing")}
+            </button>
+            <button className="btn btn-ghost" onClick={onClose}>
+              {t("deck.combo.discard")}
+            </button>
+          </div>
         </div>
-      ) : steps.length < MAX_COMBO_STEPS ? (
-        <button
-          type="button"
-          className="btn btn-subtle btn-block"
-          onClick={() => setPicking(true)}
-        >
-          <Plus className="ic" aria-hidden />
-          {t("deck.combo.addStep")}
-        </button>
-      ) : (
-        <p className="fine">
-          {t("deck.combo.fullSteps", { n: MAX_COMBO_STEPS })}
-        </p>
-      )}
+      ) : null}
+      <div hidden={discard}>
+        <p className="lede">{t("deck.combo.lede")}</p>
+        <div className="field">
+          <label htmlFor={nameId}>{t("deck.combo.name")}</label>
+          <input
+            id={nameId}
+            className="input"
+            value={name}
+            maxLength={24}
+            placeholder={t("deck.combo.namePlaceholder")}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <h4 className="prefs-sec">{t("deck.combo.steps")}</h4>
+        {steps.length ? (
+          <ol className="group steps">
+            {steps.map((step, i) => {
+              const Icon = stepIcon(step);
+              const text = stepText(step, t);
+              return (
+                <li key={i} className="row step-row">
+                  <span className="step-n">{i + 1}</span>
+                  <Icon className="ic step-ic" aria-hidden />
+                  <span className="main">
+                    <b>{text}</b>
+                    <label className="combo-required">
+                      <input
+                        type="checkbox"
+                        checked={!!step.required}
+                        onChange={(e) =>
+                          setSteps(
+                            steps.map((s, index) =>
+                              index === i
+                                ? { ...s, required: e.target.checked }
+                                : s,
+                            ),
+                          )
+                        }
+                      />
+                      {t("deck.combo.required")}
+                    </label>
+                  </span>
+                  <span className="step-tools">
+                    <button
+                      type="button"
+                      className="iconbtn sm"
+                      aria-disabled={i === 0 || undefined}
+                      aria-label={t("deck.combo.up", { step: text })}
+                      onClick={() => move(i, i - 1)}
+                    >
+                      <ArrowUp className="ic" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn sm"
+                      aria-disabled={i === steps.length - 1 || undefined}
+                      aria-label={t("deck.combo.down", { step: text })}
+                      onClick={() => move(i, i + 1)}
+                    >
+                      <ArrowDown className="ic" aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      className="iconbtn sm"
+                      aria-label={t("deck.combo.removeStep", { step: text })}
+                      onClick={() => setSteps(steps.filter((_, j) => j !== i))}
+                    >
+                      <X className="ic" aria-hidden />
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        ) : (
+          <p className="fine spaced-bottom">{t("deck.combo.noSteps")}</p>
+        )}
 
-      <div className="actions top-gap">
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          aria-disabled={!valid || undefined}
-          aria-busy={busy || undefined}
-          onClick={save}
-          data-on-brass
-        >
-          {t("deck.combo.save")}
-        </button>
-        {combo && (
+        {draft ? (
+          <StepForm
+            state={state}
+            step={draft}
+            onChange={setDraft}
+            onAdd={() => {
+              setSteps([...steps, draft]);
+              setDraft(null);
+            }}
+            onCancel={() => setDraft(null)}
+          />
+        ) : picking ? (
+          <div className="step-picker">
+            {STEP_TYPES.map((action) => {
+              const Icon = stepIcon(blankStep(action, state));
+              return (
+                <button
+                  key={action}
+                  type="button"
+                  className="btn btn-subtle"
+                  onClick={() => {
+                    setDraft(blankStep(action, state));
+                    setPicking(false);
+                  }}
+                >
+                  <Icon className="ic" aria-hidden />
+                  {typeName(action)}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => setPicking(false)}
+            >
+              {t("deck.code.cancel")}
+            </button>
+          </div>
+        ) : steps.length < MAX_COMBO_STEPS ? (
           <button
             type="button"
-            className={`btn btn-block ${confirmDelete ? "btn-danger" : "btn-ghost"}`}
-            onClick={() => {
-              if (!confirmDelete) {
-                setConfirmDelete(true);
-                setTimeout(() => setConfirmDelete(false), 4000);
-                return;
-              }
-              onDelete(combo.id);
-            }}
+            className="btn btn-subtle btn-block"
+            onClick={() => setPicking(true)}
           >
-            <Trash2 className="ic" aria-hidden />
-            {confirmDelete
-              ? t("deck.combo.deleteConfirm")
-              : t("deck.combo.delete")}
+            <Plus className="ic" aria-hidden />
+            {t("deck.combo.addStep")}
           </button>
+        ) : (
+          <p className="fine">
+            {t("deck.combo.fullSteps", { n: MAX_COMBO_STEPS })}
+          </p>
         )}
+
+        <div className="actions top-gap">
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            aria-disabled={!valid || undefined}
+            aria-busy={busy || undefined}
+            onClick={save}
+            data-on-brass
+          >
+            {t("deck.combo.save")}
+          </button>
+          {combo && (
+            <button
+              type="button"
+              className={`btn btn-block ${confirmDelete ? "btn-danger" : "btn-ghost"}`}
+              onClick={() => {
+                if (!confirmDelete) {
+                  setConfirmDelete(true);
+                  setTimeout(() => setConfirmDelete(false), 4000);
+                  return;
+                }
+                onDelete(combo.id);
+              }}
+            >
+              <Trash2 className="ic" aria-hidden />
+              {confirmDelete
+                ? t("deck.combo.deleteConfirm")
+                : t("deck.combo.delete")}
+            </button>
+          )}
+        </div>
       </div>
     </Sheet>
   );

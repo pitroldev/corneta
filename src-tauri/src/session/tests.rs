@@ -904,3 +904,16 @@ fn memory_store_rejects_new_records_after_reaching_capacity() {
         "after reaching capacity, the next record is discarded"
     );
 }
+
+#[test]
+fn attachment_deletion_is_idempotent_and_propagates_real_errors() {
+    let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    std::fs::create_dir(&root).unwrap();
+    let file = root.join("fixture.mp4");
+    std::fs::write(&file, [1u8]).unwrap();
+    super::remove_attachment(&file).unwrap();
+    super::remove_attachment(&file).unwrap();
+    assert!(super::remove_attachment(&root).is_err());
+    assert!(root.is_dir());
+    std::fs::remove_dir(root).unwrap();
+}

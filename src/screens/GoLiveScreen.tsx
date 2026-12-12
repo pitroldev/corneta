@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import {
@@ -32,14 +33,15 @@ import { announceMark } from "../lib/markMoment";
 import { toast } from "../lib/toast";
 import { updateBusy, useUpdate } from "../lib/updater";
 import { useConfirm } from "../lib/useConfirm";
-import { useNow } from "../lib/useNow";
 import { useEncoder } from "../lib/useEncoder";
 import { useReadiness, useReadinessContext } from "../lib/useReadiness";
-import { liveTargetRows, liveTargetsSignature } from "../lib/liveTargets";
+import { liveTargetRows } from "../lib/liveTargets";
 import { engineErrorCause } from "../lib/engineError";
 import { armDeckOffer, closeDeckOffer, deckOfferDue } from "../lib/deckOffer";
-import { DeckStep } from "../components/setup/DeckStep";
-import { cn, errMsg, fmtUptime } from "../lib/utils";
+const DeckStep = lazy(() =>
+  import("../components/setup/DeckStep").then((m) => ({ default: m.DeckStep })),
+);
+import { cn, errMsg } from "../lib/utils";
 import type { EngineState } from "../lib/types";
 import { isUuid } from "../lib/telemetry-schema";
 import type { Screen } from "../components/Sidebar";
@@ -52,10 +54,20 @@ import {
   SectionTitle,
   Toggle,
 } from "../components/ui";
-import { ObsWizard } from "../components/ObsWizard";
+const ObsWizard = lazy(() =>
+  import("../components/ObsWizard").then((m) => ({ default: m.ObsWizard })),
+);
 import { Modal } from "../components/Modal";
-import { RehearsalPanel } from "../components/Rehearsal";
-import { ObsQualityGuide } from "../components/ObsQualityGuide";
+const RehearsalPanel = lazy(() =>
+  import("../components/Rehearsal").then((m) => ({
+    default: m.RehearsalPanel,
+  })),
+);
+const ObsQualityGuide = lazy(() =>
+  import("../components/ObsQualityGuide").then((m) => ({
+    default: m.ObsQualityGuide,
+  })),
+);
 import { modeTitleKey } from "../components/QualityModes";
 import {
   ReadinessDrawer,
@@ -66,7 +78,7 @@ import { LiveCockpit } from "./golive/LiveCockpit";
 import { StreamInfoCard } from "./golive/StreamInfoCard";
 import { BrbNowButton } from "./golive/parts";
 
-let prewarmedUpload = false;
+import { runWhenIdle } from "../lib/idle";
 // The preflight bypass lasts only for this process; persisting it would hide future OBS warnings.
 let skippedPreflightOnce = false;
 /** How long a rejected start waits for the engine's error snapshot before falling back to a toast. */
@@ -104,9 +116,7 @@ export function GoLiveScreen({
   const signalLost = useStore((s) =>
     Object.values(s.snapshot.targets).some((x) => x.state === "signal-lost"),
   );
-  const liveSignature = useStore((s) =>
-    liveTargetsSignature(s.snapshot.targets),
-  );
+  const liveSignature = useStore((s) => s.targetsSignature);
   const configTargets = useStore((s) => s.config?.targets);
   const liveTargets = useMemo(
     () => liveTargetRows(liveSignature, configTargets ?? []),
@@ -164,7 +174,7 @@ export function GoLiveScreen({
   const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
-    if (encoders.length === 0) void refreshEncoders();
+    if (encoders.length === 0) return runWhenIdle(() => void refreshEncoders());
   }, [encoders.length, refreshEncoders]);
   const runObs = () => runObsCheck(true);
   const onTest = async () => {
@@ -179,27 +189,31 @@ export function GoLiveScreen({
   };
 
   useEffect(() => {
-    if (prewarmedUpload || onAir || uploadMbps != null) return;
-    prewarmedUpload = true;
-    setTesting(true);
-    runUploadTest()
-      .catch(() => {})
-      .finally(() => setTesting(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (onAir || uploadMbps != null) return;
+    return runWhenIdle(() => {
+      if (!document.hidden && useStore.getState().snapshot.state === "stopped")
+        void runUploadTest().catch(() => {});
+    }, 5000);
+  }, [onAir, uploadMbps, runUploadTest]);
 
   useEffect(() => {
     if (onAir) return;
-    void runObsCheck();
-    const id = setInterval(() => void runObsCheck(), 6000);
-    const onFocus = () => void runObsCheck();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("focus", onFocus);
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const refresh = () => {
+      clearInterval(timer);
+      if (document.hidden) return;
+      void runObsCheck();
+      timer = setInterval(() => void runObsCheck(), 6000);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onAir]);
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [onAir, runObsCheck]);
 
   // Block duplicate clicks locally while config persistence delays the native starting snapshot.
   const [startBusy, setStartBusy] = useState(false);
@@ -1233,17 +1247,10 @@ function IdleControls({
 
 function LiveControls({ onStop }: { onStop: () => Promise<void> }) {
   const { t, fmt, locale } = useI18n();
-  const startedAt = useStore((s) => s.snapshot.startedAt);
   const markShortcut = useStore((s) => s.config?.settings.markMomentShortcut);
   const viewers = useStore((s) => s.viewers);
-  const onAirCount = useStore(
-    (s) =>
-      Object.values(s.snapshot.targets).filter(
-        (x) => x.state === "live" || x.state === "brb",
-      ).length,
-  );
-  const total = useStore((s) => Object.keys(s.snapshot.targets).length);
-  const now = useNow(true);
+  const onAirCount = useStore((s) => s.onAirCount);
+  const total = useStore((s) => s.targetStates.length);
   const stopStep = useConfirm(3000, { minDelayMs: 400 });
   const onMark = async () => {
     try {
@@ -1260,17 +1267,8 @@ function LiveControls({ onStop }: { onStop: () => Promise<void> }) {
     <>
       <div className="flex shrink-0 items-center gap-4">
         <span className="flex items-center gap-2 text-sm font-semibold text-ink-muted xl:hidden">
-          <span className="live-dot size-2 rounded-full bg-live" />
+          <span className="size-2 rounded-full bg-live" />
           {t("golive.bar.liveCount", { live: onAirCount, total })}
-        </span>
-        <span className="hidden h-11 shrink-0 -rotate-1 items-center gap-2.5 rounded-md bg-live px-3.5 text-white pop-sm xl:flex">
-          <span className="live-dot size-2.5 rounded-full bg-white" />
-          <span className="font-display text-base font-extrabold uppercase tracking-wide">
-            {t("golive.timer.onAir")}
-          </span>
-          <span className="font-display text-lg font-extrabold tabular-nums">
-            {fmtUptime(startedAt ? (now - startedAt) / 1000 : 0)}
-          </span>
         </span>
         {showAudience(viewers) && (
           <span

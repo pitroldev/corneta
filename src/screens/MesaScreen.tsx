@@ -71,7 +71,7 @@ function VideoTile({
           </div>
         </div>
       )}
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent px-3 pb-2 pt-6">
+      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-night/90 px-3 pb-2 pt-6">
         <span className="truncate font-display text-sm font-bold text-white">
           {label}
         </span>
@@ -392,6 +392,7 @@ export function MesaScreen() {
               <Button
                 variant={mesa.camOn ? "subtle" : "danger"}
                 size="sm"
+                aria-pressed={mesa.camOn}
                 onClick={mesa.toggleCam}
                 disabled={!mesa.localStream}
                 className="flex-1"
@@ -408,6 +409,7 @@ export function MesaScreen() {
               <Button
                 variant={mesa.micOn ? "subtle" : "danger"}
                 size="sm"
+                aria-pressed={mesa.micOn}
                 onClick={mesa.toggleMic}
                 disabled={!mesa.localStream}
                 className="flex-1"

@@ -578,8 +578,8 @@ messages! {
         pt: "essa live não tem um id válido",
         en: "that stream id isn't valid";
     SessionDeleteFailed { e: &'a str } = "rust.session.deleteFailed" =>
-        pt: "não consegui apagar o relatório dessa live: {e}",
-        en: "Couldn't delete that stream's report: {e}";
+        pt: "não consegui apagar o arquivo: {e}",
+        en: "Couldn't delete the file: {e}";
     RecordingPreparationBusy = "rust.record.preparationBusy" =>
         pt: "a gravação ainda está sendo preparada — espere terminar antes de apagar",
         en: "the recording is still being prepared — wait until it finishes before deleting";
@@ -610,6 +610,15 @@ messages! {
     ClipsNoFolder = "rust.clips.noFolder" =>
         pt: "ainda não há nenhuma pasta de clipes exportada nesta sessão",
         en: "no clips folder has been exported in this session yet";
+    ClipsReserveFailed = "rust.clips.reserveFailed" =>
+        pt: "Não foi possível criar o arquivo de saída. Verifique a pasta e o espaço livre.",
+        en: "Could not create the output file. Check the folder and free space.";
+    ClipsExportFailed = "rust.clips.exportFailed" =>
+        pt: "A conversão falhou. Verifique a gravação e tente de novo.",
+        en: "Conversion failed. Check the recording and retry.";
+    ClipsCleanupFailed = "rust.clips.cleanupFailed" =>
+        pt: "Um arquivo parcial não pôde ser removido. Confira a pasta de saída.",
+        en: "A partial file could not be removed. Check the output folder.";
     ClipsEmpty = "rust.clips.empty" =>
         pt: "nenhum clipe válido foi enviado para exportação",
         en: "no valid clips were queued for export";

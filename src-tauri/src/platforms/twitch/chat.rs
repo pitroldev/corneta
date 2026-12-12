@@ -8,7 +8,7 @@ use tauri::{AppHandle, Manager};
 use tungstenite::Message;
 
 use super::assets::{ChannelAssets, Helix};
-use super::irc::{is_ping, line_events, room_id, TwitchEvent};
+use super::irc::{is_ping, parse_line, parsed_events, TwitchEvent};
 use crate::chat::{
     chat_auth, chat_status, chat_status_gen, clear_source, delete_message, delete_user, emit_alert,
     emit_chat_gen, emit_modes, next_id, now_ms, reply_id, sanitize_outgoing, text_frag,
@@ -119,16 +119,28 @@ pub(crate) fn run_twitch(
     }
     let mut sends: Vec<Instant> = Vec::new();
 
-    // Load before parsing messages; late emote lookup would leave them permanently rendered as text.
-
-    let helix = super::account::twitch_token(&app)
-        .map(|token| Helix {
-            token,
-            client_id: crate::auth::oauth(&app).twitch_client_id,
-        })
-        .filter(|h| !h.client_id.is_empty());
-    let mut assets = ChannelAssets::global(helix.as_ref());
-    let mut channel_assets_done = false;
+    let (room_tx, room_rx) = std::sync::mpsc::sync_channel::<String>(1);
+    let (assets_tx, assets_rx) = std::sync::mpsc::sync_channel(2);
+    let app_assets = app.clone();
+    std::thread::spawn(move || {
+        let helix = super::account::twitch_token(&app_assets)
+            .map(|token| Helix {
+                token,
+                client_id: crate::auth::oauth(&app_assets).twitch_client_id,
+            })
+            .filter(|h| !h.client_id.is_empty());
+        let global = ChannelAssets::global(helix.as_ref());
+        if assets_tx.send(global.clone()).is_err() {
+            return;
+        }
+        if let Ok(room) = room_rx.recv() {
+            let mut channel = global;
+            channel.load_channel(&room, helix.as_ref());
+            let _ = assets_tx.send(channel);
+        }
+    });
+    let mut assets = ChannelAssets::default();
+    let mut room_tx = Some(room_tx);
 
     let mut liveness = crate::chat::Liveness::new(Instant::now());
     while running.load(Ordering::Relaxed) {
@@ -195,17 +207,22 @@ pub(crate) fn run_twitch(
                         let _ = socket.send(Message::Text("PONG :tmi.twitch.tv".into()));
                         continue;
                     }
-                    if !channel_assets_done {
-                        if let Some(room) = room_id(line) {
-                            assets.load_channel(&room, helix.as_ref());
-                            channel_assets_done = true;
+                    let Some(irc) = parse_line(line) else {
+                        continue;
+                    };
+                    if let Some(room) = irc.tag("room-id") {
+                        if let Some(tx) = room_tx.take() {
+                            let _ = tx.try_send(room.to_owned());
                         }
                     }
-                    for event in line_events(line, source, &assets) {
+                    while let Ok(next) = assets_rx.try_recv() {
+                        assets = next;
+                    }
+                    for event in parsed_events(irc, source, &assets) {
                         match event {
                             TwitchEvent::Message(msg) => emit_chat_gen(&app, gen, msg),
                             TwitchEvent::Alert(alert) => emit_alert(&app, alert),
-                            TwitchEvent::Delete(id) => delete_message(&app, "twitch", &id),
+                            TwitchEvent::Delete(id) => delete_message(&app, "twitch", source, &id),
                             TwitchEvent::DeleteUser {
                                 login,
                                 user_id,

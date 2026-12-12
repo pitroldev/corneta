@@ -121,8 +121,7 @@ export function ReportDetail({
       {downloadOpen ? (
         <Suspense fallback={null}>
           <DownloadModal
-            data={detail.data}
-            analysis={detail.analysis}
+            exportReport={detail.exportReport}
             onClose={closeDownload}
           />
         </Suspense>
@@ -133,9 +132,9 @@ export function ReportDetail({
         recordingsDeleted={detail.recordingsDeleted}
         data={detail.data}
         sessionId={id}
-        chat={detail.chat.messages}
+        chat={detail.chat}
+        replayIndex={detail.replayIndex}
         readChatPage={detail.readChatPage}
-        gaps={detail.chat.gaps}
         ticks={story.replayTicks}
         seek={timeline.seek}
         onPlayhead={timeline.setPlayhead}

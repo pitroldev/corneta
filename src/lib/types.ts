@@ -653,6 +653,7 @@ export type DeckComboAction =
 
 /** One combo step; only the fields its action uses are set. */
 export interface DeckComboStep {
+  required?: boolean;
   action: DeckComboAction;
   label?: string;
   on?: boolean;

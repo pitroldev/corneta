@@ -1,3 +1,4 @@
+import { TocDetails } from "./toc-details";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Mascot, SoundWaves } from "@/app/_components/decor";
@@ -135,10 +136,10 @@ export function EditorialToc({
   if (items.length === 0) return null;
   return (
     <nav className="editorial-toc" aria-label={label}>
-      <details open>
+      <TocDetails>
         <summary>{title}</summary>
         <TocItems items={items} />
-      </details>
+      </TocDetails>
     </nav>
   );
 }

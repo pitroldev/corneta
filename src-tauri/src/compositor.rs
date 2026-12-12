@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::engine::{self, ProgramSpec};
 use crate::queue_probe::{QueueProbe, Timed};
@@ -34,9 +34,10 @@ fn capture_compositor_error(app: &AppHandle, code: &str, retryable: bool) {
 const HOLD_MS: u64 = 500;
 const RESPAWN_MS: u64 = 1500;
 
+#[derive(Clone)]
 pub enum Slate {
     /// A pre-rasterized yuv420p frame.
-    Still(Vec<u8>),
+    Still(Bytes),
     Video {
         path: String,
         has_audio: bool,
@@ -44,6 +45,8 @@ pub enum Slate {
 }
 
 pub struct CompositorOpts {
+    pub input_aac: Arc<AtomicBool>,
+    pub source_cache: crate::gpu_pipeline::SourceCache,
     pub spec: ProgramSpec,
     pub hw_codec: Option<String>,
     pub slate: Slate,
@@ -56,6 +59,7 @@ pub struct CompositorOpts {
 enum GenExit {
     Stop,
     EncoderDied,
+    VideoStalled,
     SetupFailed,
 }
 
@@ -84,7 +88,8 @@ fn spawn_ff(
     } else {
         cmd.stdin(Stdio::piped()).stdout(Stdio::null());
     }
-    if tag.is_some() {
+    let pcm = args.last().is_some_and(|arg| arg == "pipe:2");
+    if tag.is_some() || pcm {
         cmd.stderr(Stdio::piped());
     } else {
         cmd.stderr(Stdio::null());
@@ -96,7 +101,10 @@ fn spawn_ff(
     }
     let mut child = cmd.spawn()?;
     crate::job::adopt(&child);
-    if let (Some(tag), Some(err)) = (tag, child.stderr.take()) {
+    if let Some(tag) = tag {
+        let Some(err) = child.stderr.take() else {
+            return Ok(child);
+        };
         std::thread::spawn(move || {
             use std::io::BufRead;
             for line in std::io::BufReader::new(err).lines().map_while(Result::ok) {
@@ -121,8 +129,20 @@ struct FrameSource {
 }
 
 struct ByteSource {
-    rx: Receiver<Timed<Vec<u8>>>,
-    child: Child,
+    rx: Receiver<Timed<Bytes>>,
+    child: Option<Child>,
+}
+impl Drop for ByteSource {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.child {
+            kill(child)
+        }
+    }
+}
+impl Drop for FrameSource {
+    fn drop(&mut self) {
+        kill(&mut self.child)
+    }
 }
 
 fn spawn_frame_source(
@@ -132,7 +152,7 @@ fn spawn_frame_source(
     tag: Option<&'static str>,
 ) -> std::io::Result<FrameSource> {
     let mut child = spawn_ff(ffmpeg, args, true, tag)?;
-    let mut out = std::io::BufReader::with_capacity(fsize * 2, child.stdout.take().unwrap());
+    let mut out = child.stdout.take().unwrap();
     let (tx, rx) = std::sync::mpsc::sync_channel(4);
     let probe = QueueProbe::new("decoder/video");
     let pool = crate::frame_pool::FramePool::new(fsize, 8);
@@ -150,23 +170,51 @@ fn spawn_frame_source(
 
 fn spawn_byte_source(ffmpeg: &std::path::Path, args: &[String]) -> std::io::Result<ByteSource> {
     let mut child = spawn_ff(ffmpeg, args, true, None)?;
-    let mut out = child.stdout.take().unwrap();
+    let out = child.stdout.take().unwrap();
+    Ok(pcm_source(out, Some(child)))
+}
+
+fn pcm_source(mut out: impl Read + Send + 'static, child: Option<Child>) -> ByteSource {
     let (tx, rx) = std::sync::mpsc::sync_channel(64);
     let probe = QueueProbe::new("decoder/audio");
     std::thread::spawn(move || {
-        let mut buf = [0u8; 4096];
+        let pool = crate::frame_pool::FramePool::new(4096, 16);
         loop {
-            match out.read(&mut buf) {
+            let mut buf = pool.take();
+            match out.read(buf.as_mut_slice()) {
                 Ok(0) | Err(_) => return,
                 Ok(n) => {
-                    if tx.send(probe.track(buf[..n].to_vec())).is_err() {
+                    if tx.send(probe.track(buf.freeze().slice(..n))).is_err() {
                         return;
                     }
                 }
             }
         }
     });
-    Ok(ByteSource { rx, child })
+    ByteSource { rx, child }
+}
+
+fn spawn_input(
+    ffmpeg: &std::path::Path,
+    cfg: &crate::config::AppConfig,
+    spec: &ProgramSpec,
+    paired: bool,
+) -> std::io::Result<(FrameSource, Option<ByteSource>)> {
+    let mut video = spawn_frame_source(
+        ffmpeg,
+        &engine::ffmpeg_args_for_decoder(cfg, spec, paired),
+        spec.frame_size(),
+        (!paired).then_some("decoder"),
+    )?;
+    let audio = if paired {
+        Some(pcm_source(
+            video.child.stderr.take().expect("PCM pipe"),
+            None,
+        ))
+    } else {
+        spawn_byte_source(ffmpeg, &engine::ffmpeg_args_for_audio_decoder(cfg)).ok()
+    };
+    Ok((video, audio))
 }
 
 fn drain_frames(src: &mut Option<FrameSource>, mut on_frame: impl FnMut(Bytes)) -> (usize, bool) {
@@ -189,9 +237,7 @@ fn drain_frames(src: &mut Option<FrameSource>, mut on_frame: impl FnMut(Bytes)) 
         }
     }
     if dead {
-        if let Some(mut s) = src.take() {
-            kill(&mut s.child);
-        }
+        drop(src.take());
     }
     (got, dead)
 }
@@ -216,15 +262,15 @@ fn drain_audio(src: &mut Option<ByteSource>, fifo: &mut VecDeque<u8>, cap: usize
         fifo.drain(..excess);
     }
     if dead {
-        if let Some(mut s) = src.take() {
-            kill(&mut s.child);
-        }
+        drop(src.take());
     }
     dead
 }
 
-fn take_audio(fifo: &mut VecDeque<u8>, n: usize) -> Vec<u8> {
-    let mut out = vec![0; n];
+fn take_audio(fifo: &mut VecDeque<u8>, pool: &crate::frame_pool::FramePool) -> Bytes {
+    let mut frame = pool.take();
+    let out = frame.as_mut_slice();
+    let n = out.len();
     let avail = fifo.len().min(n);
     if avail > 0 {
         let (front, back) = fifo.as_slices();
@@ -236,7 +282,8 @@ fn take_audio(fifo: &mut VecDeque<u8>, n: usize) -> Vec<u8> {
         }
         fifo.drain(..avail);
     }
-    out
+    out[avail..].fill(0);
+    frame.freeze()
 }
 
 /// Restore audio bytes == buffered frames * bytes_per_frame after either decoder respawns.
@@ -265,19 +312,17 @@ fn rgb_to_yuv420(rgb: &image::RgbImage) -> Vec<u8> {
     let (cw, ch) = (w / 2, h / 2);
     let y_size = w * h;
     let c_size = cw * ch;
-    for y in 0..h {
-        for x in 0..w {
-            let p = rgb.get_pixel(x as u32, y as u32);
-            let (r, g, b) = (p[0] as f32, p[1] as f32, p[2] as f32);
-            out[y * w + x] = (0.257 * r + 0.504 * g + 0.098 * b + 16.0).clamp(16.0, 235.0) as u8;
-        }
+    let pixels = rgb.as_raw();
+    for (luma, p) in out[..y_size].iter_mut().zip(pixels.chunks_exact(3)) {
+        *luma = (0.257 * p[0] as f32 + 0.504 * p[1] as f32 + 0.098 * p[2] as f32 + 16.0)
+            .clamp(16.0, 235.0) as u8;
     }
     for cy in 0..ch {
         for cx in 0..cw {
             let (mut rs, mut gs, mut bs) = (0f32, 0f32, 0f32);
             for dy in 0..2 {
                 for dx in 0..2 {
-                    let p = rgb.get_pixel((cx * 2 + dx) as u32, (cy * 2 + dy) as u32);
+                    let p = &pixels[((cy * 2 + dy) * w + cx * 2 + dx) * 3..];
                     rs += p[0] as f32;
                     gs += p[1] as f32;
                     bs += p[2] as f32;
@@ -350,10 +395,11 @@ pub async fn run(
             Slate::Still(f) => f.clone(),
             Slate::Video { .. } => {
                 let solid = image::RgbImage::from_pixel(spec.w, spec.h, image::Rgb([20, 16, 10]));
-                rgb_to_yuv420(&solid)
+                rgb_to_yuv420(&solid).into()
             }
         };
 
+        let mut restarts = VecDeque::new();
         while running.load(Ordering::Relaxed) {
             let exit = generation(
                 &ffmpeg,
@@ -367,10 +413,14 @@ pub async fn run(
             );
             match exit {
                 GenExit::Stop => break,
-                GenExit::EncoderDied => {
-                    log::warn!("compositor: program encoder exited; restarting");
+                GenExit::EncoderDied | GenExit::VideoStalled => {
+                    let delay = next_restart(&mut restarts, Instant::now());
+                    if matches!(exit, GenExit::VideoStalled) {
+                        let _ = app.emit("engine://video-stalled", ());
+                    }
+                    log::warn!("compositor: program encoder exited, restarting in {delay:?}");
                     capture_compositor_error(&app, "compositor_encoder_died", true);
-                    std::thread::sleep(Duration::from_millis(500));
+                    crate::wake::wait(&running, delay);
                 }
                 GenExit::SetupFailed => {
                     capture_compositor_error(&app, "compositor_setup_failed", true);
@@ -384,13 +434,38 @@ pub async fn run(
     .await;
 }
 
+fn next_restart(restarts: &mut VecDeque<Instant>, now: Instant) -> Duration {
+    const WINDOW: Duration = Duration::from_secs(60);
+    const MAX_RESTARTS: usize = 5;
+    while restarts
+        .front()
+        .is_some_and(|t| now.duration_since(*t) >= WINDOW)
+    {
+        restarts.pop_front();
+    }
+    let mut next = now + Duration::from_millis(500 << restarts.len().min(4));
+    if restarts.len() == MAX_RESTARTS {
+        next = next.max(restarts.pop_front().unwrap() + WINDOW);
+    }
+    restarts.push_back(next);
+    next.duration_since(now)
+}
+
+fn video_capacity(bytes: usize, fps: usize) -> usize {
+    fps.min((96 * 1024 * 1024) / bytes.max(1)).max(1)
+}
+
+fn video_stalled(elapsed_ms: u64, dropped: u64, fps: u64) -> bool {
+    elapsed_ms >= 5000 && dropped >= fps
+}
+
 #[allow(clippy::too_many_arguments)]
 fn generation(
     ffmpeg: &std::path::Path,
     cfg: &crate::config::AppConfig,
     spec: &ProgramSpec,
     opts: &CompositorOpts,
-    still: &[u8],
+    still: &Bytes,
     running: &Arc<AtomicBool>,
     has_signal: &AtomicBool,
     slate_on: &AtomicBool,
@@ -404,36 +479,30 @@ fn generation(
         if !running.load(Ordering::Relaxed) {
             return GenExit::Stop;
         }
-        std::thread::sleep(Duration::from_millis(300));
+        crate::wake::wait_while(Duration::from_secs(1), || {
+            running.load(Ordering::Relaxed) && !has_signal.load(Ordering::Acquire)
+        });
     }
 
     // Do not publish before receiving the first real frame.
-    let mut vsrc = match spawn_frame_source(
-        ffmpeg,
-        &engine::ffmpeg_args_for_decoder(cfg, spec),
-        fsize,
-        Some("decoder"),
-    ) {
-        Ok(s) => Some(s),
+    let mut paired = opts.input_aac.load(Ordering::Acquire);
+    let (video, mut asrc) = match spawn_input(ffmpeg, cfg, spec, paired) {
+        Ok(pair) => pair,
         Err(e) => {
-            log::warn!("compositor: video decoder could not start: {e}");
+            log::warn!("compositor: decoder could not start: {e}");
             return GenExit::SetupFailed;
         }
     };
-    let mut asrc = spawn_byte_source(ffmpeg, &engine::ffmpeg_args_for_audio_decoder(cfg)).ok();
+    let mut vsrc = Some(video);
     let mut a_spawned_at = Instant::now();
     let mut a_fast_deaths = 0u32;
 
     let first = {
-        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut deadline = Instant::now() + Duration::from_secs(10);
         loop {
             if !running.load(Ordering::Relaxed) {
-                if let Some(mut s) = vsrc.take() {
-                    kill(&mut s.child);
-                }
-                if let Some(mut s) = asrc.take() {
-                    kill(&mut s.child);
-                }
+                drop(vsrc.take());
+                drop(asrc.take());
                 return GenExit::Stop;
             }
             match vsrc
@@ -444,23 +513,26 @@ fn generation(
                 Some(Err(std::sync::mpsc::RecvTimeoutError::Timeout)) => {
                     if Instant::now() > deadline {
                         log::warn!("compositor: decoder produced no frame within 10s; retrying");
-                        if let Some(mut s) = vsrc.take() {
-                            kill(&mut s.child);
-                        }
-                        if let Some(mut s) = asrc.take() {
-                            kill(&mut s.child);
-                        }
+                        drop(vsrc.take());
+                        drop(asrc.take());
                         return GenExit::SetupFailed;
                     }
                 }
+                _ if paired => {
+                    drop(vsrc.take());
+                    drop(asrc.take());
+                    paired = false;
+                    let Ok((video, audio)) = spawn_input(ffmpeg, cfg, spec, false) else {
+                        return GenExit::SetupFailed;
+                    };
+                    vsrc = Some(video);
+                    asrc = audio;
+                    deadline = Instant::now() + Duration::from_secs(10);
+                }
                 _ => {
                     log::warn!("compositor: decoder exited before the first frame; retrying");
-                    if let Some(mut s) = vsrc.take() {
-                        kill(&mut s.child);
-                    }
-                    if let Some(mut s) = asrc.take() {
-                        kill(&mut s.child);
-                    }
+                    drop(vsrc.take());
+                    drop(asrc.take());
                     return GenExit::SetupFailed;
                 }
             }
@@ -472,12 +544,8 @@ fn generation(
         Ok(l) => l,
         Err(e) => {
             log::error!("compositor: audio listener failed: {e}");
-            if let Some(mut s) = vsrc.take() {
-                kill(&mut s.child);
-            }
-            if let Some(mut s) = asrc.take() {
-                kill(&mut s.child);
-            }
+            drop(vsrc.take());
+            drop(asrc.take());
             return GenExit::SetupFailed;
         }
     };
@@ -487,23 +555,24 @@ fn generation(
         Ok(c) => c,
         Err(e) => {
             log::error!("compositor: encoder could not start: {e}");
-            if let Some(mut s) = vsrc.take() {
-                kill(&mut s.child);
-            }
-            if let Some(mut s) = asrc.take() {
-                kill(&mut s.child);
-            }
+            drop(vsrc.take());
+            drop(asrc.take());
             return GenExit::SetupFailed;
         }
     };
     // Separate audio/video writers avoid deadlock while FFmpeg probes inputs sequentially.
     let mut ein = enc.stdin.take().unwrap();
+    let output_clock = Instant::now();
+    let last_written = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let written = last_written.clone();
+    let mut dropped_pairs = 0u64;
     let (vtx, vrx): (SyncSender<Bytes>, Receiver<Bytes>) = std::sync::mpsc::sync_channel(8);
     std::thread::spawn(move || {
         for f in vrx {
             if ein.write_all(&f).is_err() {
                 return;
             }
+            written.store(output_clock.elapsed().as_millis() as u64, Ordering::Relaxed);
         }
     });
     // A blocked pipe write cannot observe cancellation; the watchdog kills a stalled encoder.
@@ -529,17 +598,18 @@ fn generation(
     // FFmpeg opens video before audio; accept must stay nonblocking until video starts flowing.
     // Catch-up silence aligns audio PTS zero with frames emitted before the connection.
     let _ = listener.set_nonblocking(true);
-    let mut audio_tx: Option<SyncSender<Vec<u8>>> = None;
+    let mut audio_tx: Option<SyncSender<Bytes>> = None;
     let mut audio_backlog_frames: u64 = 0; // Frames emitted before audio connected.
     let accept_deadline = Instant::now() + Duration::from_secs(15);
 
     let tick_ns: u64 = 1_000_000_000 / (spec.fps as u64);
-    let mut frames: VecDeque<Bytes> = VecDeque::with_capacity(spec.fps as usize + 8);
+    let frame_limit = video_capacity(fsize, spec.fps as usize);
+    let mut frames: VecDeque<Bytes> = VecDeque::with_capacity(frame_limit + 8);
     let mut afifo: VecDeque<u8> = VecDeque::new();
     let mut slate_afifo: VecDeque<u8> = VecDeque::new();
     let mut slate_vsrc: Option<FrameSource> = None;
     let mut slate_asrc: Option<ByteSource> = None;
-    let mut slate_frame = Bytes::copy_from_slice(still);
+    let mut slate_frame = still.clone();
     let mut last_out = Bytes::from(black_frame(spec));
     let mut last_arrival = Instant::now();
     let mut last_respawn = Instant::now();
@@ -552,8 +622,10 @@ fn generation(
 
     let clock = Instant::now();
     let mut emitted: u64 = 0;
+    let silence = Bytes::from(vec![0; abpf]);
+    let pcm = crate::frame_pool::FramePool::new(abpf, 16);
 
-    let exit = loop {
+    let exit = 'generation: loop {
         if !running.load(Ordering::Relaxed) {
             break GenExit::Stop;
         }
@@ -566,7 +638,7 @@ fn generation(
                     let _ = s.set_nodelay(true);
                     let mut sock = s;
                     // Ten seconds absorb encoder stalls; overflowing this queue restarts the generation.
-                    let (tx, rx): (SyncSender<Vec<u8>>, Receiver<Vec<u8>>) =
+                    let (tx, rx): (SyncSender<Bytes>, Receiver<Bytes>) =
                         std::sync::mpsc::sync_channel(10 * spec.fps as usize);
                     std::thread::spawn(move || {
                         for chunk in rx {
@@ -577,7 +649,7 @@ fn generation(
                     });
                     let silence = vec![0u8; (audio_backlog_frames as usize) * abpf];
                     if !silence.is_empty() {
-                        let _ = tx.send(silence);
+                        let _ = tx.send(silence.into());
                     }
                     audio_tx = Some(tx);
                     log::info!("compositor: encoder connected; program is live");
@@ -601,7 +673,7 @@ fn generation(
         }
         let a_dead = drain_audio(&mut asrc, &mut afifo, audio_cap);
         // Trim the oldest video/audio pair together when clock drift exceeds buffer headroom.
-        while frames.len() > spec.fps as usize {
+        while frames.len() > frame_limit {
             frames.pop_front();
             let audio_to_drop = abpf.min(afifo.len());
             if audio_to_drop > 0 {
@@ -614,6 +686,11 @@ fn generation(
         }
 
         // Back off repeated immediate audio exits, which may indicate input without an audio track.
+        if paired && (a_dead || v_dead) {
+            drop(vsrc.take());
+            drop(asrc.take());
+            paired = false;
+        }
         if a_dead {
             if a_spawned_at.elapsed() < Duration::from_secs(2) {
                 a_fast_deaths = a_fast_deaths.saturating_add(1);
@@ -627,7 +704,7 @@ fn generation(
             last_respawn = Instant::now();
             vsrc = spawn_frame_source(
                 ffmpeg,
-                &engine::ffmpeg_args_for_decoder(cfg, spec),
+                &engine::ffmpeg_args_for_decoder(cfg, spec, false),
                 fsize,
                 Some("decoder"),
             )
@@ -644,7 +721,6 @@ fn generation(
             asrc = spawn_byte_source(ffmpeg, &engine::ffmpeg_args_for_audio_decoder(cfg)).ok();
             repair_pairing(&mut afifo, frames.len() * abpf);
         }
-        let _ = v_dead;
 
         let forced = opts.force_slate.load(Ordering::Relaxed);
         let want_slate_media = brb_active || forced;
@@ -668,12 +744,8 @@ fn generation(
                 slate_afifo.clear();
             }
             if !want_slate_media && slate_vsrc.is_some() {
-                if let Some(mut s) = slate_vsrc.take() {
-                    kill(&mut s.child);
-                }
-                if let Some(mut s) = slate_asrc.take() {
-                    kill(&mut s.child);
-                }
+                drop(slate_vsrc.take());
+                drop(slate_asrc.take());
                 slate_afifo.clear();
             }
             let _ = drain_frames(&mut slate_vsrc, |f| slate_frame = f);
@@ -686,16 +758,15 @@ fn generation(
             log::warn!("compositor: output scheduling delayed; skipping ahead");
             emitted = due;
         }
-        let mut io_err = false;
         while emitted < due {
             emitted += 1;
             let gap = last_arrival.elapsed();
             let popped = frames.pop_front();
 
-            let (frame_out, audio_out, brb_now): (Bytes, Vec<u8>, bool) = match &popped {
+            let (frame_out, audio_out, brb_now): (Bytes, Bytes, bool) = match &popped {
                 Some(f) => {
-                    let audio = take_audio(&mut afifo, abpf);
                     if forced {
+                        afifo.drain(..abpf.min(afifo.len()));
                         // Keep consuming paired program audio during pause so resuming does not replay private content.
                         let slate_audio = if matches!(
                             &opts.slate,
@@ -704,13 +775,13 @@ fn generation(
                                 ..
                             }
                         ) {
-                            take_audio(&mut slate_afifo, abpf)
+                            take_audio(&mut slate_afifo, &pcm)
                         } else {
-                            vec![0u8; abpf]
+                            silence.clone()
                         };
                         (slate_frame.clone(), slate_audio, true)
                     } else {
-                        (f.clone(), audio, false)
+                        (f.clone(), take_audio(&mut afifo, &pcm), false)
                     }
                 }
                 // Keep the slate until real frames resume so a stale image is never shown.
@@ -722,13 +793,13 @@ fn generation(
                             ..
                         }
                     ) {
-                        take_audio(&mut slate_afifo, abpf)
+                        take_audio(&mut slate_afifo, &pcm)
                     } else {
-                        vec![0u8; abpf]
+                        silence.clone()
                     };
                     (slate_frame.clone(), audio, true)
                 }
-                None => (last_out.clone(), vec![0u8; abpf], false),
+                None => (last_out.clone(), silence.clone(), false),
             };
 
             if brb_now != brb_active {
@@ -749,6 +820,10 @@ fn generation(
             // A full video queue skips the whole A/V pair; a full audio queue means the encoder stalled.
             match vtx.try_send(frame_out) {
                 Ok(()) => {
+                    if dropped_pairs >= spec.fps as u64 {
+                        log::warn!("compositor: video queue recovered after dropping {dropped_pairs} pairs");
+                    }
+                    dropped_pairs = 0;
                     let aud_ok = match audio_tx.as_ref() {
                         Some(tx) => tx.try_send(audio_out).is_ok(),
                         None => {
@@ -758,41 +833,43 @@ fn generation(
                     };
                     if !aud_ok {
                         log::error!("compositor: audio queue overflowed (encoder stalled)");
-                        io_err = true;
-                        break;
+                        break 'generation GenExit::EncoderDied;
                     }
                 }
-                Err(TrySendError::Full(_)) => {}
+                Err(TrySendError::Full(_)) => {
+                    dropped_pairs += 1;
+                    let blocked_for = (output_clock.elapsed().as_millis() as u64)
+                        .saturating_sub(last_written.load(Ordering::Relaxed));
+                    if audio_tx.is_some()
+                        && video_stalled(blocked_for, dropped_pairs, spec.fps as u64)
+                    {
+                        log::error!("compositor: no video write for {blocked_for} ms, dropped {dropped_pairs} pairs");
+                        break 'generation GenExit::VideoStalled;
+                    }
+                }
                 Err(TrySendError::Disconnected(_)) => {
-                    io_err = true;
-                    break;
+                    break 'generation GenExit::EncoderDied;
                 }
             }
             if let Some(f) = popped {
                 last_out = f;
             }
         }
-        if io_err {
-            break GenExit::EncoderDied;
-        }
 
-        std::thread::sleep(Duration::from_millis(3));
+        let next_tick = Duration::from_nanos((emitted + 1) * tick_ns);
+        std::thread::sleep(
+            next_tick
+                .saturating_sub(clock.elapsed())
+                .min(Duration::from_millis(50)),
+        );
     };
 
     gen_done.store(true, Ordering::Relaxed); // Disarm the watchdog before this PID can be recycled.
     kill(&mut enc);
-    if let Some(mut s) = vsrc.take() {
-        kill(&mut s.child);
-    }
-    if let Some(mut s) = asrc.take() {
-        kill(&mut s.child);
-    }
-    if let Some(mut s) = slate_vsrc.take() {
-        kill(&mut s.child);
-    }
-    if let Some(mut s) = slate_asrc.take() {
-        kill(&mut s.child);
-    }
+    drop(vsrc.take());
+    drop(asrc.take());
+    drop(slate_vsrc.take());
+    drop(slate_asrc.take());
     slate_on.store(false, Ordering::Relaxed);
     exit
 }
@@ -803,6 +880,54 @@ mod tests {
     use std::collections::VecDeque;
 
     #[test]
+    #[ignore = "requires ffmpeg on PATH"]
+    fn paired_decoder_delivers_independent_binary_streams() {
+        let spec = crate::engine::ProgramSpec {
+            w: 160,
+            h: 90,
+            fps: 10,
+            video_kbps: 500,
+        };
+        let mut args = crate::engine::ffmpeg_args_for_decoder(&Default::default(), &spec, true);
+        let input = args.iter().position(|a| a == "-i").unwrap();
+        let options = args.iter().position(|a| a == "-hwaccel").unwrap();
+        args.splice(
+            options..=input + 1,
+            [
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=s=160x90:r=10:d=1[out0];anullsrc=r=48000:cl=stereo:d=1[out1]",
+            ]
+            .map(String::from),
+        );
+        let mut video = super::spawn_frame_source(
+            std::path::Path::new("ffmpeg"),
+            &args,
+            spec.frame_size(),
+            None,
+        )
+        .unwrap();
+        let audio = super::pcm_source(video.child.stderr.take().unwrap(), None);
+        let pcm = std::thread::spawn(move || {
+            audio
+                .rx
+                .iter()
+                .flat_map(|buf| buf.into_inner())
+                .collect::<Vec<_>>()
+        });
+        let frames = video
+            .rx
+            .iter()
+            .map(|f| f.into_inner().len())
+            .collect::<Vec<_>>();
+        let pcm = pcm.join().unwrap();
+        assert_eq!(frames, vec![spec.frame_size(); 10]);
+        assert_eq!(pcm.len(), 10 * spec.audio_bytes_per_frame());
+        assert!(pcm.iter().all(|sample| *sample == 0));
+    }
+
+    #[test]
     fn take_audio_copies_wrapped_fifo_and_pads_silence() {
         let mut fifo = VecDeque::with_capacity(5);
         fifo.extend([1, 2, 3, 4, 5]);
@@ -810,14 +935,47 @@ mod tests {
         fifo.pop_front();
         fifo.extend([6, 7]);
 
-        assert_eq!(take_audio(&mut fifo, 7), vec![3, 4, 5, 6, 7, 0, 0]);
+        assert_eq!(
+            take_audio(&mut fifo, &crate::frame_pool::FramePool::new(7, 2)),
+            vec![3, 4, 5, 6, 7, 0, 0]
+        );
         assert!(fifo.is_empty());
     }
 
     #[test]
     fn take_audio_leaves_remaining_samples_in_order() {
         let mut fifo = VecDeque::from([10, 11, 12, 13]);
-        assert_eq!(take_audio(&mut fifo, 2), vec![10, 11]);
+        assert_eq!(
+            take_audio(&mut fifo, &crate::frame_pool::FramePool::new(2, 2)),
+            vec![10, 11]
+        );
         assert_eq!(fifo, VecDeque::from([12, 13]));
     }
+}
+
+#[test]
+fn video_headroom_is_bounded_by_time_and_size() {
+    assert_eq!(video_capacity(1920 * 1080 * 3 / 2, 60), 32);
+    assert_eq!(video_capacity(1280 * 720 * 3 / 2, 30), 30);
+    assert!(!video_stalled(4999, 300, 60));
+    assert!(!video_stalled(5001, 1, 60));
+    assert!(video_stalled(5001, 300, 60));
+}
+
+#[test]
+fn rapid_encoder_failures_allow_only_five_restarts_per_minute() {
+    let mut restarts = VecDeque::new();
+    let mut now = Instant::now();
+    let mut times = Vec::new();
+    for _ in 0..20 {
+        now += next_restart(&mut restarts, now);
+        times.push(now);
+    }
+    for burst in times.windows(6) {
+        assert!(burst[5].duration_since(burst[0]) >= Duration::from_secs(60));
+    }
+    assert_eq!(
+        next_restart(&mut restarts, now + Duration::from_secs(61)),
+        Duration::from_millis(500)
+    );
 }

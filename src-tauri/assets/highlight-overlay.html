@@ -444,7 +444,10 @@
           card.appendChild(content);
           stage.appendChild(card);
 
-          const ms = QUERY_DUR_MS > 0 ? QUERY_DUR_MS : durationMs || 0;
+          const ms =
+            QUERY_DUR_MS > 0
+              ? Math.min(QUERY_DUR_MS, durationMs || QUERY_DUR_MS)
+              : durationMs || 0;
           if (ms > 0) {
             hideTimer = setTimeout(clearStage, ms);
           }
@@ -470,6 +473,7 @@
             }
           };
           ws.onclose = () => {
+            clearStage();
             setTimeout(connect, retryMs);
             retryMs = Math.min(5000, Math.round(retryMs * 1.5));
           };

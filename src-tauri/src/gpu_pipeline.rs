@@ -63,18 +63,39 @@ pub(crate) fn enabled() -> bool {
     std::env::var(SWITCH).map_or(true, |value| value != "0")
 }
 
+/// One cache per feed and live. In-flight probes cannot repopulate a replaced input.
+#[derive(Clone, Default)]
+pub(crate) struct SourceCache(
+    std::sync::Arc<std::sync::Mutex<std::sync::Arc<tokio::sync::OnceCell<SourceVideo>>>>,
+);
+
+impl SourceCache {
+    pub fn invalidate(&self) {
+        *self.0.lock().unwrap() = Default::default();
+    }
+
+    pub fn seed(&self, video: SourceVideo) {
+        *self.0.lock().unwrap() = std::sync::Arc::new(tokio::sync::OnceCell::new_with(Some(video)));
+    }
+}
+
 pub(crate) async fn candidate_for_live(
+    cache: &SourceCache,
     app: &AppHandle,
     args: &[String],
     running: &AtomicBool,
 ) -> Option<Vec<String>> {
     let unmeasured = unmeasured_enabled();
+    let cell = cache.0.lock().unwrap().clone();
     if !needs_source_video_for(args, unmeasured) {
-        return candidate_for(args, None, unmeasured);
+        return candidate_for(args, cell.get(), unmeasured);
     }
     let source_url = input_url(args)?;
-    let source = probe_source_video(app, source_url, running).await?;
-    candidate_for(args, Some(&source), unmeasured)
+    let source = cell
+        .get_or_try_init(|| async { probe_source_video(app, source_url, running).await.ok_or(()) })
+        .await
+        .ok()?;
+    candidate_for(args, Some(source), unmeasured)
 }
 
 fn unmeasured_enabled() -> bool {
@@ -290,6 +311,22 @@ fn candidate_for(
     source: Option<&SourceVideo>,
     unmeasured: bool,
 ) -> Option<Vec<String>> {
+    if args.windows(2).any(|w| {
+        w[0] == "-vf"
+            && w[1].starts_with("split=2[cam][main];[cam]crop=")
+            && w[1].ends_with("[top][bottom]vstack=inputs=2")
+    }) && crate::engine_policy::video_codec(args) == Some("h264_nvenc")
+        && !args.iter().any(|a| a == "-hwaccel")
+    {
+        // Split layouts still need CPU filters. Keep only decode on the GPU.
+        let input = input_index(args)?;
+        let mut result = args.to_vec();
+        result.splice(
+            input..input,
+            ["-hwaccel", "cuda", "-hwaccel_output_format", "nv12"].map(String::from),
+        );
+        return Some(result);
+    }
     let (input, filter_index, codec, shape) = inspect_args(args)?;
     if let Some(src) = source {
         if codec == "h264_nvenc" {
@@ -303,7 +340,11 @@ fn candidate_for(
     let mut result = args.to_vec();
     match (codec, shape) {
         ("h264_nvenc", FilterShape::Scale { width, height }) => {
-            result[filter_index + 1] = format!("scale_cuda=w={width}:h={height}:format=nv12");
+            if source.is_some_and(|s| (s.width, s.height) == (width, height)) {
+                result.drain(filter_index..filter_index + 2);
+            } else {
+                result[filter_index + 1] = format!("scale_cuda=w={width}:h={height}:format=nv12");
+            }
             result.splice(
                 input..input,
                 ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"].map(String::from),
@@ -464,6 +505,18 @@ pub(crate) fn parse_source_video(stderr: &str) -> Option<SourceVideo> {
     found
 }
 
+fn observe_probe(output: &mut String, bytes: &[u8]) -> Option<SourceVideo> {
+    if output.len() + bytes.len() > 32 * 1024 {
+        return None;
+    }
+    output.push_str(&String::from_utf8_lossy(bytes));
+    output.push('\n');
+    let video = parse_source_video(output)?;
+    // Some AV1 streams report a different coded size before the first decoded frame.
+    (!video.codec.eq_ignore_ascii_case("av1") || output.contains("wrapped_avframe"))
+        .then_some(video)
+}
+
 async fn probe_source_video(
     app: &AppHandle,
     source_url: &str,
@@ -501,27 +554,20 @@ async fn probe_source_video(
     let deadline = tokio::time::Instant::now() + PROBE_TIMEOUT;
     let mut poll = tokio::time::interval(Duration::from_millis(100));
     poll.tick().await;
-    let terminated = loop {
+    let (terminated, result) = loop {
         tokio::select! {
             ev = events.recv() => match ev {
                 Some(CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes)) => {
-                    if output.len() < 32 * 1024 {
-                        output.push_str(&String::from_utf8_lossy(&bytes));
-                    }
-                    if let Some(probed) = parse_source_video(&output) {
-                        if !probed.codec.eq_ignore_ascii_case("av1")
-                            || output.contains("wrapped_avframe")
-                        {
-                            break false;
-                        }
+                    if let Some(video) = observe_probe(&mut output, &bytes) {
+                        break (false, Some(video));
                     }
                 }
-                Some(CommandEvent::Terminated(_)) | None => break true,
+                Some(CommandEvent::Terminated(_)) | None => break (true, parse_source_video(&output)),
                 _ => {}
             },
             _ = poll.tick() => {
                 if !running.load(Ordering::Relaxed) || tokio::time::Instant::now() >= deadline {
-                    break false;
+                    break (false, None);
                 }
             }
         }
@@ -531,9 +577,8 @@ async fn probe_source_video(
             crate::commands::kill_sidecar(child);
         })
         .await;
-        return None;
     }
-    parse_source_video(&output)
+    result.filter(|_| running.load(Ordering::Relaxed))
 }
 
 #[cfg(test)]
@@ -585,10 +630,12 @@ mod tests {
     }
 
     #[test]
-    fn a_split_portrait_graph_keeps_the_cpu_path() {
+    fn split_portrait_keeps_cpu_filters_with_cuda_decode() {
         let split = "split=2[cam][main];[cam]crop=min(ih*0.3000\\,iw/1.6071)*1.6071:min(ih*0.3000\\,iw/1.6071):(iw-min(ih*0.3000\\,iw/1.6071)*1.6071)*1.0000:(ih-min(ih*0.3000\\,iw/1.6071))*1.0000,scale=720:448,setsar=1[top];[main]crop=min(ih*1.0000\\,iw/0.8654)*0.8654:min(ih*1.0000\\,iw/0.8654):(iw-min(ih*1.0000\\,iw/0.8654)*0.8654)*0.5000:(ih-min(ih*1.0000\\,iw/0.8654))*0.5000,scale=720:832,setsar=1[bottom];[top][bottom]vstack=inputs=2";
         let src = h264_1080p();
-        assert!(candidate_for(&args("h264_nvenc", split), Some(&src), true).is_none());
+        let nv = candidate_for(&args("h264_nvenc", split), Some(&src), true).unwrap();
+        assert!(nv.windows(2).any(|w| w == ["-hwaccel", "cuda"]));
+        assert!(nv.contains(&split.to_owned()));
         assert!(candidate_for(&args("h264_qsv", split), Some(&src), true).is_none());
         assert!(!needs_source_video_for(&args("h264_nvenc", split), true));
     }
@@ -710,6 +757,33 @@ mod tests {
         complex.push("-filter_complex".into());
         complex.push("null".into());
         assert!(candidate_for(&complex, Some(&src), true).is_none());
+    }
+
+    #[test]
+    fn probe_returns_early_video_and_waits_for_decoded_av1_size() {
+        let mut log = String::new();
+        let video =
+            observe_probe(&mut log, b"  Stream #0:0: Video: h264, yuv420p, 1920x1080").unwrap();
+        assert_eq!(video, h264_1080p());
+        assert!(candidate_for(
+            &args("h264_nvenc", "crop=600:1080,scale=540:960"),
+            Some(&video),
+            false
+        )
+        .is_some());
+        log.clear();
+        assert!(
+            observe_probe(&mut log, b"  Stream #0:0: Video: av1, yuv420p, 1920x1080").is_none()
+        );
+        let video = observe_probe(
+            &mut log,
+            b"  Stream #0:0: Video: wrapped_avframe, yuv420p, 1280x720",
+        )
+        .unwrap();
+        assert_eq!(
+            (video.codec.as_str(), video.width, video.height),
+            ("av1", 1280, 720)
+        );
     }
 
     #[test]

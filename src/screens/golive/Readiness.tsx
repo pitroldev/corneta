@@ -226,8 +226,8 @@ export function ReadinessTiles({
       className={cn(
         "grid gap-3",
         hasTargets
-          ? "grid-cols-1 sm:grid-cols-3"
-          : "grid-cols-2 lg:grid-cols-4",
+          ? "grid-cols-1 @min-[41rem]:grid-cols-3"
+          : "grid-cols-2 @min-[55rem]:grid-cols-4",
       )}
     >
       {tiles.map(([panel, Icon, label, props], i) => (
@@ -305,7 +305,7 @@ function Tile({
         <span className="line-clamp-2 min-w-0">
           {sub.replaceAll("-", "\u2011")}
         </span>
-        <ChevronRight className="ml-auto size-3.5 shrink-0 text-ink-faint opacity-0 transition-opacity group-hover:opacity-100" />
+        <ChevronRight className="ml-auto size-3.5 shrink-0 text-ink-faint opacity-50 transition-opacity group-hover:opacity-100" />
       </span>
     </button>
   );

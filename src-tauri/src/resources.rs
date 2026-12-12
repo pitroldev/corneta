@@ -7,7 +7,7 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 
 const NORMAL_PROCESS_EVERY_TICKS: u64 = 3;
 const PRESSURE_THRESHOLD: f64 = 75.0;
-const PRESSURE_DETAIL_TICKS: u8 = 15;
+const PRESSURE_DETAIL_TICKS: u8 = 1;
 const MAX_RECORDED_APPS: usize = 3;
 const MIN_RELEVANT_PRESSURE: f64 = 4.0;
 const MIN_RELEVANT_MEMORY_MB: f64 = 512.0;
@@ -90,8 +90,7 @@ impl ResourceSampler {
             under_pressure,
         );
 
-        let refresh_processes =
-            self.tick.is_multiple_of(NORMAL_PROCESS_EVERY_TICKS) || self.pressure_ticks_left > 0;
+        let refresh_processes = self.tick.is_multiple_of(NORMAL_PROCESS_EVERY_TICKS);
         let apps = if refresh_processes {
             self.system.refresh_processes_specifics(
                 ProcessesToUpdate::All,
@@ -104,8 +103,8 @@ impl ResourceSampler {
                 memory_pct.unwrap_or_default(),
                 gpu_sample.as_ref(),
             );
-            // During pressure bursts, persist only material ranking changes or the normal interval.
-            if self.tick.is_multiple_of(NORMAL_PROCESS_EVERY_TICKS)
+            if self.tick.is_multiple_of(NORMAL_PROCESS_EVERY_TICKS * 2)
+                || self.pressure_ticks_left > 0
                 || materially_changed(&self.last_recorded_apps, &fresh)
             {
                 self.last_recorded_apps.clone_from(&fresh);
@@ -118,7 +117,9 @@ impl ResourceSampler {
         };
 
         self.tick = self.tick.wrapping_add(1);
-        self.pressure_ticks_left = self.pressure_ticks_left.saturating_sub(1);
+        if refresh_processes {
+            self.pressure_ticks_left = 0;
+        }
 
         ResourceUsage {
             cpu,
@@ -197,6 +198,11 @@ fn collect_relevant_apps(
     let mut grouped: HashMap<String, AppAggregate> = HashMap::new();
 
     for (pid, process) in system.processes() {
+        let cpu = process.cpu_usage() as f64 / logical_cpus.max(1.0);
+        let per_pid = gpu.and_then(|sample| sample.by_pid.get(&pid.as_u32()));
+        if cpu < 0.5 && process.memory() < 32 * 1024 * 1024 && per_pid.is_none() {
+            continue;
+        }
         let Some((app_ref, name)) = normalized_app_name(&process.name().to_string_lossy()) else {
             continue;
         };
@@ -204,10 +210,10 @@ fn collect_relevant_apps(
         if entry.name.is_empty() {
             entry.name = name;
         }
-        entry.cpu += process.cpu_usage() as f64 / logical_cpus.max(1.0);
+        entry.cpu += cpu;
         entry.memory_mb += process.memory() as f64 / 1_048_576.0;
 
-        if let Some(per_pid) = gpu.and_then(|sample| sample.by_pid.get(&pid.as_u32())) {
+        if let Some(per_pid) = per_pid {
             entry.gpu_3d += per_pid.gpu_3d;
             entry.gpu_encode += per_pid.gpu_encode;
             entry.has_gpu_3d |= per_pid.has_gpu_3d;
@@ -328,6 +334,9 @@ impl GpuSample {
 
 #[cfg(windows)]
 struct WindowsGpuSampler {
+    scratch: Vec<
+        std::mem::MaybeUninit<windows::Win32::System::Performance::PDH_FMT_COUNTERVALUE_ITEM_W>,
+    >,
     query: windows::Win32::System::Performance::PDH_HQUERY,
     counter: windows::Win32::System::Performance::PDH_HCOUNTER,
 }
@@ -365,7 +374,11 @@ impl WindowsGpuSampler {
         unsafe {
             PdhCollectQueryData(query);
         }
-        Some(Self { query, counter })
+        Some(Self {
+            query,
+            counter,
+            scratch: Vec::new(),
+        })
     }
 
     fn sample(&mut self) -> Option<GpuSample> {
@@ -389,7 +402,8 @@ impl WindowsGpuSampler {
 
         // Aligned storage includes the extra string bytes reported by PDH.
         let slots = (bytes as usize).div_ceil(size_of::<PDH_FMT_COUNTERVALUE_ITEM_W>());
-        let mut buffer = vec![MaybeUninit::<PDH_FMT_COUNTERVALUE_ITEM_W>::uninit(); slots];
+        self.scratch.resize_with(slots, MaybeUninit::uninit);
+        let buffer = &mut self.scratch;
         let status = unsafe {
             PdhGetFormattedCounterArrayW(
                 self.counter,
@@ -421,6 +435,10 @@ impl WindowsGpuSampler {
             {
                 continue;
             }
+            let value = unsafe { item.FmtValue.Anonymous.doubleValue };
+            if !value.is_finite() || value <= 0.0 {
+                continue;
+            }
             let name_ptr = item.szName.0 as usize;
             if name_ptr < buffer_start
                 || name_ptr >= buffer_end
@@ -433,10 +451,6 @@ impl WindowsGpuSampler {
             let Some((pid, engine)) = parse_gpu_instance(&instance) else {
                 continue;
             };
-            let value = unsafe { item.FmtValue.Anonymous.doubleValue };
-            if !value.is_finite() || value <= 0.0 {
-                continue;
-            }
             let usage = sample.by_pid.entry(pid).or_default();
             match engine {
                 GpuEngine::ThreeD => {

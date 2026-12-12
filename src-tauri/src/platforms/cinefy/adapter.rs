@@ -357,6 +357,19 @@ pub(crate) fn run(input: &str, running: Arc<AtomicBool>, sink: &dyn OutputPort) 
     }
 
     let mut seen = HashSet::new();
+    let mut order = std::collections::VecDeque::new();
+    let mut first = |id: &str| {
+        if !seen.insert(id.to_owned()) {
+            return false;
+        }
+        order.push_back(id.to_owned());
+        if order.len() > 2048 {
+            if let Some(old) = order.pop_front() {
+                seen.remove(&old);
+            }
+        }
+        true
+    };
 
     // TCP/WebSocket acceptance is not channel authorization; wait for the expected subscription ack.
     let subscribe_deadline = Instant::now() + Duration::from_secs(8);
@@ -399,7 +412,7 @@ pub(crate) fn run(input: &str, running: Arc<AtomicBool>, sink: &dyn OutputPort) 
             break;
         }
         if let Some(message) = parse_thread(&thread) {
-            if seen.insert(message.native_id.clone()) {
+            if first(&message.native_id) {
                 sink.publish(Event::Message(message));
             }
         }
@@ -434,7 +447,7 @@ pub(crate) fn run(input: &str, running: Arc<AtomicBool>, sink: &dyn OutputPort) 
                 }
                 if let Some(event) = parse_event(raw) {
                     match &event {
-                        Event::Message(message) if !seen.insert(message.native_id.clone()) => {}
+                        Event::Message(message) if !first(&message.native_id) => {}
                         _ => sink.publish(event),
                     }
                 }

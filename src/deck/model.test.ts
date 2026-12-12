@@ -12,6 +12,7 @@ import {
   sanitizePrefs,
   savePrefs,
   appendChat,
+  novelChat,
   catalog,
   clearCredentials,
   effectiveLayout,
@@ -509,4 +510,10 @@ describe("deck look and feel", () => {
       "normal",
     ]);
   });
+});
+
+it("counts a new mention once across a history overlap and a repeated batch ID", () => {
+  const a = { id: "a" } as Parameters<typeof novelChat>[0][number];
+  const b = { ...a, id: "b" };
+  expect(novelChat([a], [a, b, b])).toEqual([b]);
 });

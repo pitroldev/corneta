@@ -1,6 +1,9 @@
 import { api } from "../api";
 import { applyChatBatch, type ChatEvent } from "../chatBatch";
-import { appendAlert } from "../alertList";
+import { ALERT_CAP, type AlertList } from "../alertList";
+import type { Alert, ChatMessage } from "../types";
+import { create } from "zustand";
+
 import type { ChatSideEvent } from "../types";
 import {
   chatSideKey,
@@ -8,6 +11,10 @@ import {
   type SliceContext,
   type State,
 } from "./types";
+
+export const useChatStore = create<AlertList & { chatMessages: ChatMessage[] }>(
+  () => ({ chatMessages: [], alerts: [], alertsReceived: 0 }),
+);
 
 function applySide(
   side: Record<string, ChatSide>,
@@ -30,6 +37,52 @@ function applySide(
   return { ...side, [key]: next };
 }
 const CHAT_CAP = 400;
+let historyPending: ChatEvent[] | null = null;
+export function hydratePopout() {
+  const pending: ChatEvent[] = [];
+  historyPending = pending;
+  void api
+    .chatHistory()
+    .then(([messages, alerts]) => {
+      if (historyPending !== pending) return;
+      historyPending = null;
+      useChatStore.setState((state) => {
+        const liveIds = new Set(state.chatMessages.map((m) => m.id));
+        const combined = messages
+          .filter((m) => !liveIds.has(m.id))
+          .concat(state.chatMessages)
+          .slice(-CHAT_CAP);
+        const byId = new Map(
+          [...alerts, ...state.alerts].map((a) => [a.id, a]),
+        );
+        return {
+          chatMessages: applyChatBatch(combined, pending, CHAT_CAP),
+          alerts: [...byId.values()].slice(-ALERT_CAP),
+          alertsReceived: Math.max(state.alertsReceived, byId.size),
+        };
+      });
+    })
+    .catch(() => {
+      if (historyPending === pending) historyPending = null;
+    });
+  return () => {
+    if (historyPending === pending) historyPending = null;
+  };
+}
+
+export function subscribeVisibleChat(listener: () => void) {
+  if (typeof document === "undefined") return useChatStore.subscribe(listener);
+  const update = () => {
+    if (!document.hidden) listener();
+  };
+  const off = useChatStore.subscribe(update);
+  document.addEventListener("visibilitychange", update);
+  return () => {
+    off();
+    document.removeEventListener("visibilitychange", update);
+  };
+}
+
 export function createChatSlice({
   set,
   get,
@@ -37,7 +90,6 @@ export function createChatSlice({
   flushSave,
 }: SliceContext): Pick<
   State,
-  | "chatMessages"
   | "chatConnected"
   | "chatStatuses"
   | "chatSide"
@@ -59,16 +111,14 @@ export function createChatSlice({
   | "clearChatSendToken"
   | "moderate"
   | "clearChat"
-  | "alerts"
-  | "alertsReceived"
   | "bindAlerts"
   | "clearAlerts"
   | "viewers"
   | "bindViewers"
 > {
+  let discardAlerts = () => {};
   let discardPendingChat = () => {};
   return {
-    chatMessages: [],
     chatConnected: false,
     chatStatuses: {},
     chatSide: {},
@@ -90,19 +140,24 @@ export function createChatSlice({
     bindChat() {
       let queue: ChatEvent[] = [];
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let frame: number | undefined;
       const discard = () => {
         if (timer) clearTimeout(timer);
+        if (frame != null) cancelAnimationFrame(frame);
+        frame = undefined;
         timer = undefined;
         queue = [];
       };
       discardPendingChat = discard;
       const flush = () => {
         if (timer) clearTimeout(timer);
+        if (frame != null) cancelAnimationFrame(frame);
+        frame = undefined;
         timer = undefined;
         const events = queue;
         queue = [];
         if (events.length)
-          set((state) => {
+          useChatStore.setState((state) => {
             const chatMessages = applyChatBatch(
               state.chatMessages,
               events,
@@ -114,13 +169,21 @@ export function createChatSlice({
           });
       };
       const enqueue = (event: ChatEvent) => {
+        if (event.kind === "delete" && historyPending) {
+          if (historyPending.length < CHAT_CAP) historyPending.push(event);
+          else historyPending = null;
+        }
         queue.push(event);
         if (queue.length >= 128) flush();
-        else if (!timer)
-          timer = setTimeout(
-            flush,
-            typeof document !== "undefined" && document.hidden ? 100 : 16,
-          );
+        else if (!timer && frame == null) {
+          if (typeof requestAnimationFrame === "function" && !document.hidden)
+            frame = requestAnimationFrame(flush);
+          else
+            timer = setTimeout(
+              flush,
+              typeof document === "undefined" ? 16 : 100,
+            );
+        }
       };
       const unsubscribe = api.subscribeChat(
         (message) => enqueue({ kind: "message", message }),
@@ -149,6 +212,17 @@ export function createChatSlice({
           });
         },
         (deletion) => enqueue({ kind: "delete", deletion }),
+        () => {
+          historyPending = null;
+          discardPendingChat();
+          discardAlerts();
+          useChatStore.setState({
+            chatMessages: [],
+            alerts: [],
+            alertsReceived: 0,
+          });
+          set({ chatSide: {}, highlightedMessage: null });
+        },
       );
       const unsubscribeSide = api.subscribeChatSide((event) =>
         set((state) => ({ chatSide: applySide(state.chatSide, event) })),
@@ -246,7 +320,7 @@ export function createChatSlice({
       );
     },
     async sendChat(text, sources, reply) {
-      await api.chatSend(text, sources, reply);
+      return api.chatSend(text, sources, reply);
     },
     async setChatSendToken(id, token) {
       await flushSave();
@@ -282,16 +356,52 @@ export function createChatSlice({
       await api.chatModerate(sourceId, action, opts);
     },
     clearChat() {
+      historyPending = null;
       discardPendingChat();
-      set({ chatMessages: [] });
+      useChatStore.setState({ chatMessages: [] });
     },
-    alerts: [],
-    alertsReceived: 0,
     bindAlerts() {
-      return api.subscribeAlerts((a) => set((s) => appendAlert(s, a)));
+      let queue: Alert[] = [];
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const flush = () => {
+        timer = undefined;
+        if (queue.length)
+          useChatStore.setState((s) => {
+            const known = new Set(s.alerts.map((a) => a.id));
+            const fresh = queue.filter(({ id }) => {
+              if (known.has(id)) return false;
+              known.add(id);
+              return true;
+            });
+            return {
+              alerts: s.alerts.concat(fresh).slice(-ALERT_CAP),
+              alertsReceived: s.alertsReceived + fresh.length,
+            };
+          });
+        queue = [];
+      };
+      discardAlerts = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        queue = [];
+      };
+      const stop = api.subscribeAlerts((alert) => {
+        queue.push(alert);
+        if (queue.length >= ALERT_CAP) {
+          clearTimeout(timer);
+          flush();
+        } else timer ??= setTimeout(flush, 50);
+      });
+      return () => {
+        stop();
+        clearTimeout(timer);
+        flush();
+      };
     },
     clearAlerts() {
-      set({ alerts: [], alertsReceived: 0 });
+      historyPending = null;
+      discardAlerts();
+      useChatStore.setState({ alerts: [], alertsReceived: 0 });
     },
     viewers: { total: 0, anyLive: false, items: [] },
     bindViewers() {

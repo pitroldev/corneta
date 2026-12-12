@@ -348,6 +348,18 @@ function safeOnboardingEvent(
 }
 
 async function defaultSdkLoader(): ReturnType<SdkLoader> {
+  if (typeof window !== "undefined") {
+    await new Promise<void>((resolve) => {
+      const controller = new AbortController();
+      const start = () => {
+        controller.abort();
+        window.setTimeout(resolve, 3000);
+      };
+      for (const event of ["pointerdown", "keydown"])
+        window.addEventListener(event, start, { signal: controller.signal });
+      if (navigator.userActivation?.hasBeenActive) start();
+    });
+  }
   const module = await import("posthog-js/dist/module.no-external");
   return {
     init(token, options) {

@@ -13,7 +13,6 @@ import {
   Pause,
   Play,
   Plug,
-  Send,
 } from "lucide-react";
 import { api } from "../../lib/api";
 import {
@@ -22,10 +21,9 @@ import {
   showAudience,
 } from "../../lib/audience";
 import { useStore } from "../../lib/store";
-import { useNow } from "../../lib/useNow";
 import { acceptsCodec } from "../../lib/estimates";
 import { PLATFORMS, platformName } from "../../lib/platforms";
-import { resolveSendTargets } from "../../lib/chatSend";
+import { ChatComposer } from "../chat/ChatComposer";
 import {
   describePlatformCheck,
   obsGuide,
@@ -45,7 +43,7 @@ import { Button, Card, PlatformGlyph } from "../../components/ui";
 import { MiniStat, StatePill, Usage } from "./parts";
 
 /** While on air: unified vital strip + per-platform status on the left, unified chat beside them. */
-export function LiveCockpit({
+export const LiveCockpit = memo(function LiveCockpit({
   targets,
   onNavigate,
 }: {
@@ -53,7 +51,7 @@ export function LiveCockpit({
   onNavigate?: (s: Screen) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-4 @min-[68rem]:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-3">
         <VitalsStrip />
         <VerticalIngestBanner />
@@ -62,7 +60,7 @@ export function LiveCockpit({
       <LiveChatPanel onNavigate={onNavigate} />
     </div>
   );
-}
+});
 
 function VerticalIngestBanner() {
   const t = useT();
@@ -84,40 +82,37 @@ function VerticalIngestBanner() {
   );
 }
 
+function UploadBitrate() {
+  const { t, fmt } = useI18n();
+  const totalKbps = useStore((s) => s.totalKbps);
+  return totalKbps > 0 ? (
+    <span className="flex items-baseline gap-1.5 text-xs">
+      <span className="font-bold uppercase tracking-wide text-ink-faint">
+        {t("golive.vitals.upload")}
+      </span>
+      <span className="font-display text-sm font-extrabold tabular-nums text-ink">
+        {fmt.bitrate(totalKbps)}
+      </span>
+    </span>
+  ) : null;
+}
+
 function VitalsStrip() {
   const { t, fmt } = useI18n();
   const state = useStore((s) => s.snapshot.state);
-  const startedAt = useStore((s) => s.snapshot.startedAt);
   const cpu = useStore((s) => s.snapshot.cpu);
   const gpu = useStore((s) => s.snapshot.gpu);
   const recordVideo = useStore((s) => s.config?.settings.recordVideo ?? false);
   const viewers = useStore((s) => s.viewers);
-  const totalKbps = useStore((s) =>
-    Object.values(s.snapshot.targets).reduce(
-      (sum, item) =>
-        item.state === "live" || item.state === "brb"
-          ? sum + (item.bitrateKbps ?? 0)
-          : sum,
-      0,
-    ),
-  );
   const live = state === "live";
-  const now = useNow(live);
   const audience = live && showAudience(viewers);
 
   return (
     <Card className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border border-border-soft bg-surface-2 px-4 py-2.5">
       <div className="flex flex-wrap items-center gap-2">
-        {live && startedAt ? (
-          <span className="inline-flex items-center gap-1.5 rounded-sm bg-live px-2 py-0.5 font-display text-xs font-extrabold uppercase tracking-wide text-white tabular-nums">
-            <span className="live-dot size-2 rounded-full bg-white" />
-            {t("sidebar.state.live")} · {fmtUptime((now - startedAt) / 1000)}
-          </span>
-        ) : (
-          <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
-            {t("golive.machine.label")}
-          </span>
-        )}
+        <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+          {t("golive.machine.label")}
+        </span>
         {live && recordVideo && (
           <span className="inline-flex items-center gap-1 rounded-sm border border-bad/35 bg-bad/12 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wide text-bad">
             <Circle className="size-2 fill-current" aria-hidden />
@@ -136,16 +131,7 @@ function VitalsStrip() {
       </div>
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-        {live && totalKbps > 0 && (
-          <span className="flex items-baseline gap-1.5 text-xs">
-            <span className="font-bold uppercase tracking-wide text-ink-faint">
-              {t("golive.vitals.upload")}
-            </span>
-            <span className="font-display text-sm font-extrabold tabular-nums text-ink">
-              {fmt.bitrate(totalKbps)}
-            </span>
-          </span>
-        )}
+        {live && <UploadBitrate />}
         <Usage label="CPU" value={cpu} />
         <Usage label="GPU" value={gpu} />
       </div>
@@ -191,8 +177,11 @@ function BitrateMeter({
         return (
           <span
             key={i}
-            className={cn("w-1 rounded-[1px] transition-[height]", tone)}
-            style={{ height: `${pct}%` }}
+            className={cn(
+              "w-1 h-full origin-bottom rounded-[1px] transition-transform",
+              tone,
+            )}
+            style={{ transform: "scaleY(" + pct / 100 + ")" }}
           />
         );
       })}
@@ -214,7 +203,6 @@ const LiveTargetList = memo(function LiveTargetList({
         {targets.map((target, i) => (
           <m.div
             key={target.id}
-            layout
             layoutDependency={i}
             initial={{ opacity: 0, x: -16 }}
             animate={{ opacity: 1, x: 0 }}
@@ -332,7 +320,7 @@ const LiveTargetRow = memo(function LiveTargetRow({
   return (
     <Card
       className={cn(
-        "flex items-center gap-3.5 border border-l-4 py-3 pl-3.5 transition-colors",
+        "flex flex-wrap items-center gap-3.5 border border-l-4 py-3 pl-3.5 transition-colors",
         accentCls,
         paused && "opacity-70",
       )}
@@ -388,7 +376,7 @@ const LiveTargetRow = memo(function LiveTargetRow({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <BitrateMeter
           samples={samples}
           flowing={flowing}
@@ -590,12 +578,7 @@ function LiveChatPanel({ onNavigate }: { onNavigate?: (s: Screen) => void }) {
   const t = useT();
   const settings = useStore((s) => s.config!.settings);
   const connected = useStore((s) => s.chatConnected);
-  const chatLogin = useStore((s) => s.chatLogin);
-  const chatAuth = useStore((s) => s.chatAuth);
-  const sendChat = useStore((s) => s.sendChat);
   const connectChat = useStore((s) => s.connectChat);
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const sources = settings.chatSources ?? [];
   const hasSources = sources.some((x) => x.enabled && x.value.trim() !== "");
@@ -617,33 +600,6 @@ function LiveChatPanel({ onNavigate }: { onNavigate?: (s: Screen) => void }) {
       settings.chatFontSize,
     ],
   );
-  const { targets, canSend } = resolveSendTargets(
-    sources,
-    "all",
-    {
-      twitch: chatLogin.twitch.state === "connected",
-      youtube: chatLogin.youtube.state === "connected",
-      kick: chatLogin.kick.state === "connected",
-    },
-    chatAuth,
-  );
-
-  const send = async () => {
-    const text = draft.trim();
-    if (!text || sending || !canSend) return;
-    setSending(true);
-    try {
-      await sendChat(
-        text,
-        targets.map((x) => x.id),
-      );
-      setDraft("");
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setSending(false);
-    }
-  };
   const connect = async () => {
     setConnecting(true);
     try {
@@ -690,38 +646,7 @@ function LiveChatPanel({ onNavigate }: { onNavigate?: (s: Screen) => void }) {
             className="min-h-0 flex-1"
             aria-label={t("golive.chat.title")}
           />
-          <form
-            className="flex items-center gap-2 border-t border-border-soft p-2.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void send();
-            }}
-          >
-            <input
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                canSend
-                  ? t("golive.chat.placeholder")
-                  : t("golive.chat.cantSend")
-              }
-              aria-label={t("golive.chat.placeholder")}
-              disabled={!canSend}
-              maxLength={500}
-              className="h-9 min-w-0 flex-1 rounded-md border-2 border-border bg-surface-2 px-3 text-sm text-ink outline-none placeholder:text-ink-faint focus:border-brass disabled:opacity-60"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              className="h-9"
-              disabled={!draft.trim() || sending || !canSend}
-              loading={sending}
-              aria-label={t("golive.chat.send")}
-            >
-              {!sending && <Send className="size-4" />}
-            </Button>
-          </form>
+          <ChatComposer compact />
         </>
       ) : (
         <div className="grid flex-1 place-items-center px-6 py-8 text-center">

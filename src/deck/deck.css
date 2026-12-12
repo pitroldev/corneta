@@ -1,4 +1,20 @@
 @font-face {
+  font-family: "Baloo 2";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/baloo-2/files/baloo-2-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Baloo 2";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/baloo-2/files/baloo-2-latin-800-normal.woff2")
+    format("woff2");
+}
+@font-face {
   font-family: "Inter Variable";
   font-style: normal;
   font-display: swap;
@@ -35,10 +51,10 @@
   --display: "Baloo 2", "Segoe UI", system-ui, sans-serif;
   --sans: "Inter Variable", Inter, "Segoe UI", system-ui, sans-serif;
   --dots: radial-gradient(rgba(255, 179, 35, 0.045) 1px, transparent 1.5px);
-  --safe-t: env(safe-area-inset-top, 0px);
-  --safe-r: env(safe-area-inset-right, 0px);
-  --safe-b: env(safe-area-inset-bottom, 0px);
-  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-t: calc(env(safe-area-inset-top, 0px) / var(--ui-scale, 1));
+  --safe-r: calc(env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
+  --safe-b: calc(env(safe-area-inset-bottom, 0px) / var(--ui-scale, 1));
+  --safe-l: calc(env(safe-area-inset-left, 0px) / var(--ui-scale, 1));
   color-scheme: dark;
 }
 /* Same light palette as the desktop app, for daylight and IRL streams. */
@@ -55,7 +71,8 @@
   --brass-fg: #7a5200;
   --tomato: #c93a1a;
   --tomato-strong: #b23015;
-  --live: #d32f22;
+  --live: #c3291d;
+  --contrast-live: white;
   --ok: #14703d;
   --warn: #8a5a00;
   --bad: #c02f28;
@@ -242,7 +259,7 @@ strong {
 }
 .btn-tomato {
   background: var(--tomato);
-  color: #fff;
+  color: var(--contrast-live, var(--brass-ink));
   box-shadow: 4px 4px 0 var(--night);
 }
 .btn-tomato.holding {
@@ -345,7 +362,7 @@ strong {
   padding: 0 12px;
   border-radius: 7px;
   background: var(--live);
-  color: #fff;
+  color: var(--contrast-live, var(--brass-ink));
   font-family: var(--display);
   font-weight: 800;
   font-size: 15px;
@@ -865,7 +882,7 @@ strong {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--tomato);
-  color: #fff;
+  color: var(--contrast-live, var(--brass-ink));
   font-family: var(--display);
   font-weight: 800;
   font-size: 11px;
@@ -945,7 +962,7 @@ button.row:active {
 }
 .tile.on {
   background: var(--live);
-  color: #fff;
+  color: var(--contrast-live, var(--brass-ink));
 }
 .tile .ic {
   width: 19px;
@@ -1532,7 +1549,7 @@ button.row:active {
     transform: translateY(8px);
   }
 }
-.scrim {
+.sheet::backdrop {
   position: fixed;
   z-index: 50;
   inset: 0;
@@ -1540,6 +1557,13 @@ button.row:active {
   animation: fade 0.11s ease-out;
 }
 .sheet {
+  top: auto;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  border: 0;
+  color: var(--ink);
+  zoom: var(--ui-scale, 1);
   position: fixed;
   z-index: 51;
   left: 0;
@@ -1651,7 +1675,7 @@ button.row:active {
   flex-direction: row;
 }
 .deck.phone.landscape .rail {
-  width: 262px;
+  width: clamp(188px, 30vw, 250px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -1729,7 +1753,7 @@ button.row:active {
   --key-wide-b: 22px;
 }
 .deck.phone.landscape .toasts {
-  left: calc(282px + var(--safe-l));
+  left: calc(clamp(208px, 30vw + 20px, 270px) + var(--safe-l));
   bottom: calc(16px + var(--safe-b));
 }
 .deck.phone.landscape.composing .toasts {
@@ -2111,7 +2135,7 @@ button.row:active {
 }
 .deck.phone.landscape.left .toasts {
   left: calc(14px + var(--safe-l));
-  right: calc(282px + var(--safe-r));
+  right: calc(clamp(208px, 30vw + 20px, 270px) + var(--safe-r));
 }
 
 /* Combos */
@@ -2214,4 +2238,77 @@ button.row:active {
 .pick[aria-checked="true"] {
   background: var(--brass);
   color: var(--brass-ink);
+}
+
+.deck-root button,
+.deck-root input {
+  min-height: calc(44px / var(--s));
+}
+.deck-root button:not(.msg) {
+  min-width: calc(44px / var(--s));
+}
+.sheet-head {
+  touch-action: none;
+  position: relative;
+  padding: 0 50px 10px 0;
+}
+.sheet-head .close {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.sheet-head .grabber {
+  position: relative;
+  left: 25px;
+}
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.toast button {
+  pointer-events: auto;
+}
+.jump-end {
+  position: sticky;
+  bottom: 8px;
+  align-self: center;
+  margin-inline: auto;
+}
+.deck.phone.landscape .grid,
+.deck.tablet .grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+}
+.deck.phone.landscape .slot.wide,
+.deck.tablet .slot.wide {
+  grid-column: 1/-1;
+}
+.deck .scroll {
+  container-type: inline-size;
+}
+@container (width < 290px) {
+  .deck .scroll .grid {
+    grid-template-columns: 1fr;
+  }
+  .deck .scroll .slot.wide {
+    grid-column: 1/-1;
+  }
+}
+
+.combo-required,
+.deck-send-failure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.combo-required input {
+  width: 20px;
+  height: 20px;
+}
+.deck-send-failure {
+  padding: 8px 14px;
 }

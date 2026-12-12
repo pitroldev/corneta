@@ -1,0 +1,21 @@
+{
+  "name": "Corneta Deck",
+  "short_name": "Corneta",
+  "start_url": "/deck",
+  "scope": "/deck",
+  "display": "standalone",
+  "background_color": "#100b07",
+  "theme_color": "#100b07",
+  "icons": [
+    {
+      "src": "/deck/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/deck/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png"
+    }
+  ]
+}

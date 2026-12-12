@@ -8,12 +8,7 @@ import {
 import { Button } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import type {
-  ReplayChatGap,
-  ReplayChatMessage,
-  SessionData,
-  SessionMarker,
-} from "../../lib/types";
+import type { SessionData, SessionMarker } from "../../lib/types";
 import { StorySectionHeading } from "./ReportPrimitives";
 import type { ReplayState } from "./useReportModels";
 import type { ChatPage } from "../../lib/replayChatPage";
@@ -40,8 +35,8 @@ export const ReportReplaySection = memo(function ReportReplaySection({
   data,
   sessionId,
   chat,
+  replayIndex,
   readChatPage,
-  gaps,
   ticks,
   seek,
   onPlayhead,
@@ -54,9 +49,9 @@ export const ReportReplaySection = memo(function ReportReplaySection({
   recordingsDeleted: boolean;
   data: SessionData;
   sessionId: string;
-  chat: ReplayChatMessage[];
+  chat: ChatPage;
+  replayIndex: import("../../lib/replay").ReplayIndex | null;
   readChatPage: (epoch: number) => Promise<ChatPage>;
-  gaps: ReplayChatGap[];
   ticks: ReplayTick[];
   seek: SeekRequest | null;
   onPlayhead: (timestamp: number | null) => void;
@@ -83,14 +78,14 @@ export const ReportReplaySection = memo(function ReportReplaySection({
         title={t("reports.story.replay.title")}
         description={t(descriptionKey)}
       />
-      {view === "ready" ? (
+      {view === "ready" && replayIndex ? (
         <div className="mt-5 overflow-hidden rounded-xl bg-night pop [&>h3]:sr-only [&>div]:mb-0">
           <ReplayPlayer
             data={data}
             sessionId={sessionId}
-            chat={chat}
+            initialChatPage={chat}
+            idx={replayIndex}
             readChatPage={readChatPage}
-            gaps={gaps}
             ticks={ticks}
             seek={seek}
             onPlayhead={onPlayhead}
@@ -100,7 +95,7 @@ export const ReportReplaySection = memo(function ReportReplaySection({
           />
         </div>
       ) : (
-        <ReplayUnavailable state={view} />
+        <ReplayUnavailable state={view === "ready" ? "empty" : view} />
       )}
     </section>
   );

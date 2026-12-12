@@ -11,13 +11,13 @@ use super::live_status::{
     update_target_metrics, update_usage, WatchAlert,
 };
 use super::obs::pin_smart_choices;
-use super::{capture_native_error, get_config, kill_sidecar, notify, now_ms, OBS_WS_HOST};
+use super::{capture_native_error, kill_sidecar, notify, now_ms, OBS_WS_HOST};
 use crate::chat;
 use crate::engine::{self, EngineSnapshot};
 use crate::engine_policy::{
-    brb_slate_is_video, hardware_encoder_failed, is_current_live, is_hardware_video_codec,
-    is_loopback_host, mediamtx_port_conflict, parse_kv, safe_ffmpeg_diagnostic, stats_written_kb,
-    video_codec, ProgressWatch, RestartBudget,
+    brb_slate_is_video, classify_target_line, hardware_encoder_failed, is_current_live,
+    is_hardware_video_codec, is_loopback_host, mediamtx_port_conflict, safe_ffmpeg_diagnostic,
+    video_codec, ProgressWatch, RestartBudget, TargetLine,
 };
 use crate::i18n::Msg;
 use crate::keys;
@@ -292,6 +292,7 @@ async fn start_engine_inner(
     let (my_gen, _startup_activity) = {
         let mut eng = state.engine.lock().unwrap();
         crate::updater::claim_start(&mut eng)?;
+        super::encoders::interrupt_upload();
         eng.start_gen = eng.start_gen.wrapping_add(1);
         eng.operation_id = Some(operation_id.clone());
         eng.telemetry_reconnect_count = 0;
@@ -306,7 +307,7 @@ async fn start_engine_inner(
         armed: true,
     };
 
-    let mut config = get_config(app.clone());
+    let mut config = crate::config::load(&app);
     pin_smart_choices(&mut config).await;
     // The frontend blocks going live with a destination that has no URL yet; never start one.
     let enabled: Vec<_> = config
@@ -347,12 +348,15 @@ async fn start_engine_inner(
         provider.before_go_live(&app);
     }
 
-    let mut keymap: HashMap<String, String> = HashMap::new();
-    for t in &enabled {
-        if let Some(k) = keys::get_key(&t.id) {
-            keymap.insert(t.id.clone(), k);
-        }
-    }
+    let ids = enabled
+        .iter()
+        .map(|target| target.id.clone())
+        .collect::<Vec<_>>();
+    let key_task = tauri::async_runtime::spawn_blocking(move || {
+        ids.into_iter()
+            .filter_map(|id| keys::get_key(&id).map(|key| (id, key)))
+            .collect::<HashMap<_, _>>()
+    });
     let ingest_port = u16::try_from(config.ingest.port).unwrap_or(1935);
     let mut listen_addresses = vec![("127.0.0.1", engine::MEDIAMTX_API_PORT)];
     // Listening on a LAN address would make Windows Firewall prompt for Corneta itself; MediaMTX's
@@ -381,7 +385,7 @@ async fn start_engine_inner(
         mark_port_failure(&app, port);
         return Err(message);
     }
-    let yml = mediamtx_config_path(&app).inspect_err(|error| {
+    let yml = mediamtx_config_path(&app).await.inspect_err(|error| {
         capture_engine_error(
             &app,
             "mediamtx_config_path_failed",
@@ -390,16 +394,18 @@ async fn start_engine_inner(
             Some(error.clone()),
         );
     })?;
-    std::fs::write(&yml, engine::mediamtx_config(&config)).map_err(|error| {
-        capture_engine_error(
-            &app,
-            "mediamtx_config_write_failed",
-            "config",
-            true,
-            Some(error.to_string()),
-        );
-        format!("MediaMTX config: {error}")
-    })?;
+    tokio::fs::write(&yml, engine::mediamtx_config(&config))
+        .await
+        .map_err(|error| {
+            capture_engine_error(
+                &app,
+                "mediamtx_config_write_failed",
+                "config",
+                true,
+                Some(error.to_string()),
+            );
+            format!("MediaMTX config: {error}")
+        })?;
 
     let (mut mtx_rx, mtx_child) = app
         .shell()
@@ -433,10 +439,60 @@ async fn start_engine_inner(
 
     let running = Arc::new(AtomicBool::new(true));
     let has_signal = Arc::new(AtomicBool::new(false));
+    let input_aac = Arc::new(AtomicBool::new(false));
+    let observed_aac = input_aac.clone();
     let has_vertical_signal = Arc::new(AtomicBool::new(false));
     let prog_ready = Arc::new(AtomicBool::new(false));
     let slate_on = Arc::new(AtomicBool::new(false));
-    let session_path = session::start_session(&app, &config);
+    let compositor_on = config.settings.brb_enabled;
+    // Avoid probing hardware unless a compositor or automatic transcode needs it.
+    let needs_hw = compositor_on
+        || enabled.iter().any(|t| {
+            engine::effective_action(&config.mode, t) == "transcode" && t.encoding.encoder == "auto"
+        });
+    let media_setup = tauri::async_runtime::spawn({
+        let app = app.clone();
+        let spec = compositor_on.then(|| engine::program_spec(&config));
+        async move {
+            let hw = async {
+                if needs_hw {
+                    detect_hw_encoder(&app).await
+                } else {
+                    None
+                }
+            };
+            let prepare_slate = async {
+                let spec = spec?;
+                let handle = app.clone();
+                let file = tauri::async_runtime::spawn_blocking(move || brb_slate_file(&handle))
+                    .await
+                    .ok()?;
+                let slate = if let Some(path) = file.as_deref().filter(|p| brb_slate_is_video(p)) {
+                    let path = path.to_string_lossy().into_owned();
+                    let has_audio = brb_slate_has_audio(&app, &path).await;
+                    crate::compositor::Slate::Video { path, has_audio }
+                } else {
+                    let handle = app.clone();
+                    let frame = tauri::async_runtime::spawn_blocking(move || {
+                        crate::compositor::load_slate_still(&handle, &spec, file.as_deref())
+                    })
+                    .await
+                    .ok()?;
+                    crate::compositor::Slate::Still(frame.into())
+                };
+                Some((spec, slate))
+            };
+            tokio::join!(hw, prepare_slate)
+        }
+    });
+    let (app_session, session_config) = (app.clone(), config.clone());
+    let session_path = tauri::async_runtime::spawn_blocking(move || {
+        session::recover_incomplete_sessions(&app_session);
+        session::start_session(&app_session, &session_config)
+    })
+    .await
+    .ok()
+    .flatten();
     chat::reset_msg_counts();
     session::set_chat_recording(config.settings.record_chat);
     let pause_flags: HashMap<String, Arc<AtomicBool>> = enabled
@@ -470,6 +526,7 @@ async fn start_engine_inner(
         eng.snapshot = Some(snap.clone());
         eng.started_ms = started;
         eng.running = running.clone();
+        *state.active_session.write().unwrap() = session_path.clone().map(Arc::new);
         eng.session_path = session_path;
         eng.paused = pause_flags.clone();
         eng.auth_error = auth_flags.clone();
@@ -496,6 +553,9 @@ async fn start_engine_inner(
         );
         return Err(message);
     }
+    let keymap = key_task
+        .await
+        .map_err(|_| "Failed to read destination credentials".to_owned())?;
     {
         let eng = state.engine.lock().unwrap();
         if !eng.live || eng.start_gen != my_gen {
@@ -607,6 +667,12 @@ async fn start_engine_inner(
     });
 
     let run_sig = running.clone();
+    let (updates, feed_changes) = tokio::sync::watch::channel([false; 2]);
+    let sources = [
+        crate::gpu_pipeline::SourceCache::default(),
+        crate::gpu_pipeline::SourceCache::default(),
+    ];
+    let observed_sources = sources.clone();
     let sig = has_signal.clone();
     let v_sig = has_vertical_signal.clone();
     let prog_sig = prog_ready.clone();
@@ -633,7 +699,7 @@ async fn start_engine_inner(
     };
     let reencode_sig = reencode_flags.clone();
     let brb_for_codec = config.settings.brb_enabled;
-    tauri::async_runtime::spawn_blocking(move || {
+    std::thread::spawn(move || {
         // Two polls without byte changes count as stalled even if MediaMTX still reports ready.
         let mut last_bytes = 0u64;
         let mut stalls = 0u32;
@@ -641,12 +707,17 @@ async fn start_engine_inner(
         let mut v_stalls = 0u32;
         let mut checked_codec = false;
         while run_sig.load(Ordering::Relaxed) {
-            let (ready, bytes, prog, v_ready, v_bytes, source_codec) = mediamtx_paths_full(
-                &ingest_name,
-                &program_name,
-                vertical_name.as_deref(),
-                brb_for_codec,
+            let [input, program, vertical] =
+                mediamtx_paths_full(&ingest_name, &program_name, vertical_name.as_deref());
+            let (ready, bytes, prog, v_ready, v_bytes) = (
+                input.ready,
+                input.bytes,
+                program.ready,
+                vertical.ready,
+                vertical.bytes,
             );
+            let primary = if brb_for_codec { program } else { input };
+            let source_codec = primary.codec;
             let flowing = bytes != last_bytes; // Counter resets also indicate activity.
             last_bytes = bytes;
             if ready && flowing {
@@ -664,7 +735,9 @@ async fn start_engine_inner(
                     v_stalls = v_stalls.saturating_add(1);
                 }
                 let vl = v_ready && v_stalls < 2;
-                v_sig.store(vl, Ordering::Relaxed);
+                if v_sig.swap(vl, Ordering::Relaxed) && !vl {
+                    observed_sources[1].invalidate();
+                }
                 Some(vl)
             } else {
                 None
@@ -685,10 +758,21 @@ async fn start_engine_inner(
                     }
                 }
             }
-            sig.store(live, Ordering::Relaxed);
-            prog_sig.store(prog, Ordering::Relaxed);
+            if !source_ready {
+                checked_codec = false;
+            }
+            observed_aac.store(input.aac, Ordering::Relaxed);
+            let was_live = sig.swap(live, Ordering::Release);
+            if was_live != live {
+                crate::wake::notify();
+            }
+            let was_prog = prog_sig.swap(prog, Ordering::Relaxed);
+            if (if brb_for_codec { was_prog } else { was_live }) && !source_ready {
+                observed_sources[0].invalidate();
+            }
+            updates.send_replace([primary.aac, vertical.aac]);
             set_ingest_live(&app_sig, live, vertical_live);
-            std::thread::sleep(std::time::Duration::from_millis(700));
+            crate::wake::wait(&run_sig, std::time::Duration::from_millis(700));
         }
     });
 
@@ -702,7 +786,7 @@ async fn start_engine_inner(
     if let Some(ffmpeg) = watch_ffmpeg.clone().filter(|_| picture_alerts.any()) {
         let (app_b, run_b, sig_b) = (app.clone(), running.clone(), has_signal.clone());
         let url = engine::ingest_url(&config);
-        tauri::async_runtime::spawn_blocking(move || {
+        std::thread::spawn(move || {
             let app_p = app_b.clone();
             crate::black_screen::run(
                 &ffmpeg,
@@ -718,7 +802,7 @@ async fn start_engine_inner(
     if let Some(ffmpeg) = watch_ffmpeg.filter(|_| config.settings.silent_audio_alert) {
         let (app_s, run_s, sig_s) = (app.clone(), running.clone(), has_signal.clone());
         let url = engine::ingest_url(&config);
-        tauri::async_runtime::spawn_blocking(move || {
+        std::thread::spawn(move || {
             let app_p = app_s.clone();
             crate::silence_watch::run(
                 &ffmpeg,
@@ -731,11 +815,9 @@ async fn start_engine_inner(
         });
     }
 
-    let brb_enabled = config.settings.brb_enabled;
     let auto_bitrate = config.settings.auto_bitrate;
 
     // A continuous program feed keeps output connections alive while the input is replaced.
-    let compositor_on = brb_enabled;
     let out_source = if compositor_on {
         engine::program_url(&config)
     } else {
@@ -753,79 +835,91 @@ async fn start_engine_inner(
             let eng = state.engine.lock().unwrap();
             eng.session_path.clone()
         };
-        match (
-            recorder::resolve_dir(&app, &config.settings.record_video_dir),
-            sess,
-        ) {
-            (Some(dir), Some(sp)) => {
-                // Prune before recording to preserve headroom; unrecognized files are not ours to delete.
-                let leftover =
-                    session::prune_videos(&app, Some(&dir), config.settings.record_video_keep_gb);
-                if leftover > 0 {
-                    log::warn!(
+        let (app, config, running, out_source) = (
+            app.clone(),
+            config.clone(),
+            running.clone(),
+            out_source.clone(),
+        );
+        tauri::async_runtime::spawn_blocking(move || {
+            let state = app.state::<AppState>();
+            if !running.load(Ordering::Relaxed) {
+                return;
+            }
+            match (
+                recorder::resolve_dir(&app, &config.settings.record_video_dir),
+                sess,
+            ) {
+                (Some(dir), Some(sp)) => {
+                    // Prune before recording to preserve headroom; unrecognized files are not ours to delete.
+                    let leftover = session::prune_videos(
+                        &app,
+                        Some(&dir),
+                        config.settings.record_video_keep_gb,
+                    );
+                    if leftover > 0 {
+                        log::warn!(
                         "recording: unrecognized files exceed the storage limit by {leftover} bytes"
                     );
+                    }
+                    let free = recorder::free_bytes(&dir);
+                    if free.is_some_and(|f| f < recorder::DISK_START_FLOOR) {
+                        log::warn!(
+                            "recording: insufficient disk space at {}; skipping recording",
+                            dir.display()
+                        );
+                        let _ = app.emit(
+                            "recorder://status",
+                            serde_json::json!({ "kind": "diskFull", "detail": null }),
+                        );
+                    } else {
+                        let id = sp
+                            .file_stem()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or_default()
+                            .to_string();
+                        let launch = engine::RecorderLaunch {
+                            source: out_source.clone(),
+                            dir,
+                            session_path: sp,
+                            id,
+                        };
+                        let activity = {
+                            let mut eng = state.engine.lock().unwrap();
+                            if !eng.live
+                                || eng.start_gen != my_gen
+                                || !running.load(Ordering::Relaxed)
+                            {
+                                return;
+                            }
+                            eng.recorder_launch = Some(launch.clone());
+                            eng.begin_pending_activity()
+                        };
+                        let (a, run) = (app.clone(), running.clone());
+                        tauri::async_runtime::spawn(recorder::run(
+                            a,
+                            launch.source,
+                            launch.dir,
+                            launch.session_path,
+                            launch.id,
+                            run,
+                            activity,
+                        ));
+                    }
                 }
-                let free = recorder::free_bytes(&dir);
-                if free.is_some_and(|f| f < recorder::DISK_START_FLOOR) {
-                    log::warn!(
-                        "recording: insufficient disk space at {}; skipping recording",
-                        dir.display()
-                    );
+                (None, _) => {
+                    // Do not silently recreate or substitute a missing configured recording directory.
+                    log::warn!("recording: directory unavailable; streaming without recording");
                     let _ = app.emit(
                         "recorder://status",
-                        serde_json::json!({ "kind": "diskFull", "detail": null }),
+                        serde_json::json!({ "kind": "noDir", "detail": null }),
                     );
-                } else {
-                    let id = sp
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .unwrap_or_default()
-                        .to_string();
-                    let launch = engine::RecorderLaunch {
-                        source: out_source.clone(),
-                        dir,
-                        session_path: sp,
-                        id,
-                    };
-                    let activity = {
-                        let mut eng = state.engine.lock().unwrap();
-                        eng.recorder_launch = Some(launch.clone());
-                        eng.begin_pending_activity()
-                    };
-                    let (a, run) = (app.clone(), running.clone());
-                    tauri::async_runtime::spawn(recorder::run(
-                        a,
-                        launch.source,
-                        launch.dir,
-                        launch.session_path,
-                        launch.id,
-                        run,
-                        activity,
-                    ));
                 }
+                (_, None) => {}
             }
-            (None, _) => {
-                // Do not silently recreate or substitute a missing configured recording directory.
-                log::warn!("recording: directory unavailable; streaming without recording");
-                let _ = app.emit(
-                    "recorder://status",
-                    serde_json::json!({ "kind": "noDir", "detail": null }),
-                );
-            }
-            (_, None) => {}
-        }
-    }
-    // Avoid probing hardware unless a compositor or automatic transcode needs it.
-    let needs_hw = compositor_on
-        || enabled.iter().any(|t| {
-            engine::effective_action(&config.mode, t) == "transcode" && t.encoding.encoder == "auto"
         });
-    let hw_codec: Option<String> = if needs_hw {
-        detect_hw_encoder(&app).await
-    } else {
-        None
-    };
+    }
+    let (hw_codec, prepared_slate) = media_setup.await.unwrap_or_default();
     // Recheck generation after slow provisioning/probes before starting new supervisors.
     {
         let eng = state.engine.lock().unwrap();
@@ -839,30 +933,16 @@ async fn start_engine_inner(
         }
     }
     if compositor_on {
-        let slate_file = brb_slate_file(&app);
-        let slate_is_video = slate_file
-            .as_deref()
-            .map(brb_slate_is_video)
-            .unwrap_or(false);
-        let spec = engine::program_spec(&config);
-        let slate = match (&slate_file, slate_is_video) {
-            (Some(p), true) => {
-                let path = p.to_string_lossy().to_string();
-                let has_audio = brb_slate_has_audio(&app, &path).await;
-                crate::compositor::Slate::Video { path, has_audio }
-            }
-            _ => crate::compositor::Slate::Still(crate::compositor::load_slate_still(
-                &app,
-                &spec,
-                slate_file.as_deref(),
-            )),
-        };
+        let (spec, slate) =
+            prepared_slate.ok_or_else(|| "Failed to prepare the pause screen".to_owned())?;
         let force_brb = Arc::new(AtomicBool::new(false));
         {
             let mut eng = state.engine.lock().unwrap();
             eng.force_brb = Some(force_brb.clone());
         }
         let opts = crate::compositor::CompositorOpts {
+            input_aac,
+            source_cache: sources[0].clone(),
             spec,
             hw_codec: hw_codec.clone(),
             slate,
@@ -887,12 +967,34 @@ async fn start_engine_inner(
     } else {
         &has_signal
     };
+    let mut conversions = config.clone();
+    conversions.mode = "per-platform".into();
+    for target in &mut conversions.targets {
+        target.enabled &= engine::effective_action(&config.mode, target) == "copy";
+    }
+    let alternate = crate::renditions::plan(
+        &conversions,
+        &out_source,
+        &vertical_source,
+        hw_codec.as_deref(),
+    );
+    let converted_renditions = crate::renditions::start(
+        &app,
+        alternate,
+        &running,
+        shared_signal,
+        &has_vertical_signal,
+        &sources,
+        "switch",
+    );
     let shared_renditions = crate::renditions::start(
         &app,
         crate::renditions::plan(&config, &out_source, &vertical_source, hw_codec.as_deref()),
         &running,
         shared_signal,
         &has_vertical_signal,
+        &sources,
+        "base",
     );
 
     for &t in &enabled {
@@ -930,6 +1032,9 @@ async fn start_engine_inner(
         } else {
             out_source.clone()
         };
+        let mut changes = feed_changes.clone();
+        let source_cache = sources[usize::from(is_vertical_feed)].clone();
+        let converted = converted_renditions.get(&t.id).cloned();
         let rendition = shared_renditions.get(&t.id).cloned();
         let reencode_flag = reencode_flags.get(&t.id).cloned().unwrap_or_default();
         // A mid-live re-encode follows the destination's preset, as per-platform mode would.
@@ -980,22 +1085,33 @@ async fn start_engine_inner(
 
                 if !signal.load(Ordering::Relaxed) {
                     set_target_waiting(&app_t, &target_id);
-                    if !supervisor_wait(&run_flag, std::time::Duration::from_millis(700)).await {
+                    if changes.changed().await.is_err() {
                         break;
                     }
                     continue;
                 }
 
-                let shared = rendition.as_ref().filter(|rendition| {
-                    abr.current() == base_kbps && !rendition.failed.load(Ordering::Relaxed)
-                });
-                let _lease = shared.map(|rendition| rendition.acquire());
-                if shared.is_some_and(|rendition| !rendition.ready.load(Ordering::Relaxed)) {
-                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-                    continue;
-                }
                 let reencoding = !is_transcode && reencode_flag.load(Ordering::Relaxed);
-                if reencoding && !probed {
+                let shared = (if reencoding { &converted } else { &rendition })
+                    .as_ref()
+                    .filter(|rendition| {
+                        abr.current() == base_kbps && !rendition.failed.load(Ordering::Relaxed)
+                    });
+                let _lease = shared.map(|rendition| rendition.acquire());
+                if let Some(rendition) = shared {
+                    let transition = rendition.changed.notified();
+                    if rendition.failed.load(Ordering::Acquire) {
+                        continue;
+                    }
+                    if !rendition.ready.load(Ordering::Acquire) {
+                        tokio::select! {
+                            _ = transition=>{},
+                            _ = changes.changed()=>{},
+                        }
+                        continue;
+                    }
+                }
+                if reencoding && !probed && shared.is_none() {
                     probed = true;
                     auto_codec = detect_hw_encoder(&app_t).await;
                 }
@@ -1016,8 +1132,16 @@ async fn start_engine_inner(
                         auto_codec.as_deref(),
                     )
                 };
+                if !transcoding
+                    && shared.is_none()
+                    && !cfg.settings.loudness_normalize
+                    && changes.borrow()[usize::from(is_vertical_feed)]
+                {
+                    engine::copy_encoded_audio(&mut args);
+                }
                 let accelerated = if gpu_pipeline {
-                    crate::gpu_pipeline::candidate_for_live(&app_t, &args, &run_flag).await
+                    crate::gpu_pipeline::candidate_for_live(&source_cache, &app_t, &args, &run_flag)
+                        .await
                 } else {
                     None
                 };
@@ -1078,6 +1202,7 @@ async fn start_engine_inner(
                 let mut encoder_failed = false;
                 let mut reencode_restart = false;
                 let mut progress = ProgressWatch::new(now_ms() as u64);
+                let connected = std::time::Instant::now();
                 let mut recent_speed = crate::engine_policy::SpeedWindow::default();
                 // Release the output promptly if its input stalls or it is paused.
                 let mut watchdog = tokio::time::interval(std::time::Duration::from_millis(250));
@@ -1089,32 +1214,21 @@ async fn start_engine_inner(
                             match ev {
                                 CommandEvent::Stdout(b) | CommandEvent::Stderr(b) => {
                                     let line = String::from_utf8_lossy(&b);
-                                    if let Some(diagnostic) =
-                                        safe_ffmpeg_diagnostic(&line, &key)
-                                    {
-                                        log::warn!("target FFmpeg: {diagnostic}");
-                                    }
-                                    update_target_metrics(
-                                        &app_t,
-                                        &target_id,
-                                        &line,
-                                        signal.load(Ordering::Relaxed),
-                                        brb_flag.load(Ordering::Relaxed),
-                                    );
-                                    progress.on_stats(stats_written_kb(&line), now_ms() as u64);
-                                    if let Some(codec) = hardware_codec.as_deref() {
-                                        if hardware_encoder_failed(&line.to_lowercase(), codec) {
-                                            encoder_failed = true;
+                                    let kind = classify_target_line(&line);
+                                    let mut windowed = None;
+                                    if let TargetLine::Stats{written_kb,media_secs,..} = &kind {
+                                        progress.on_stats(*written_kb, now_ms() as u64);
+                                        if auto_bitrate && transcoding {
+                                            windowed = recent_speed.on_stats(*media_secs,connected.elapsed().as_millis() as u64);
+                                        }
+                                    } else {
+                                        if let Some(diagnostic) = safe_ffmpeg_diagnostic(&line,&key) { log::warn!("target FFmpeg: {diagnostic}"); }
+                                        if let Some(codec) = hardware_codec.as_deref() {
+                                            encoder_failed |= hardware_encoder_failed(&line.to_lowercase(),codec);
                                         }
                                     }
-                                    // Adaptation updates the bitrate; restart FFmpeg to apply the selected value.
-                                    if auto_bitrate && transcoding {
-                                        let stats_speed = parse_kv(&line, "speed=");
-                                        let windowed = recent_speed.on_stats(
-                                            crate::engine_policy::stats_media_secs(&line),
-                                            now_ms() as u64,
-                                        );
-                                        if let Some(speed) = windowed.or(stats_speed) {
+                                    update_target_metrics(&app_t,&target_id,kind,signal.load(Ordering::Relaxed),brb_flag.load(Ordering::Relaxed));
+                                    if let Some(speed) = windowed {
                                             match abr.on_speed(speed) {
                                                 engine::BitrateAction::Down(kbps) => {
                                                     log::info!("auto-bitrate: reducing target to {kbps} kbps");
@@ -1144,7 +1258,6 @@ async fn start_engine_inner(
                                                 }
                                                 engine::BitrateAction::Hold => {}
                                             }
-                                        }
                                     }
                                 }
                                 CommandEvent::Terminated(_) => break,
@@ -1248,7 +1361,7 @@ async fn start_engine_inner(
 
     let app_u = app.clone();
     let run_u = running.clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    std::thread::spawn(move || {
         let mut sampler = crate::resources::ResourceSampler::new();
         // Disable the NVIDIA utility fallback for this session after a failed sample.
         let mut fallback_gpu_ok = true;
@@ -1270,30 +1383,20 @@ async fn start_engine_inner(
                 usage.gpu = fallback_gpu;
             }
             update_usage(&app_u, usage);
-            std::thread::sleep(std::time::Duration::from_secs(2));
+            crate::wake::wait(&run_u, std::time::Duration::from_secs(2));
         }
     });
 
     let app_o = app.clone();
     let run_o = running.clone();
-    let obs_pw = crate::obs_env::password(&config.settings.obs_password);
-    tauri::async_runtime::spawn_blocking(move || {
+    let configured = config.settings.obs_password.clone();
+    std::thread::spawn(move || {
         while run_o.load(Ordering::Relaxed) {
-            crate::obs::poll_stats(
-                OBS_WS_HOST,
-                crate::obs_env::port(),
-                &obs_pw,
-                &run_o,
-                |stats| {
-                    update_obs_stats(&app_o, stats);
-                },
-            );
-            for _ in 0..25 {
-                if !run_o.load(Ordering::Relaxed) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(200));
-            }
+            let (port, obs_pw) = crate::obs_env::connection(&configured);
+            crate::obs::poll_stats(OBS_WS_HOST, port, &obs_pw, &run_o, |stats| {
+                update_obs_stats(&app_o, stats);
+            });
+            crate::wake::wait(&run_o, std::time::Duration::from_secs(5));
         }
     });
 
@@ -1479,7 +1582,6 @@ pub(crate) fn kill_engine_for_shutdown(app: &AppHandle) {
 
 // First shutdown wins; duplicate errors must not replace the terminal snapshot or kill twice.
 fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
-    use std::sync::atomic::Ordering;
     let state = app.state::<AppState>();
     let (children, session_path, out, telemetry_end, target_transitions, _cleanup_activity) = {
         let mut eng = state.engine.lock().unwrap();
@@ -1493,7 +1595,7 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
             if error.is_some() { " (error)" } else { "" }
         );
         // Signal stop before draining under the insertion lock so late children can detect shutdown.
-        eng.running.store(false, Ordering::Relaxed);
+        crate::wake::stop(&eng.running);
         let was_live = eng
             .snapshot
             .as_ref()
@@ -1538,6 +1640,7 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
         eng.force_brb = None;
         eng.target_platforms.clear();
         eng.operation_id = None;
+        *state.active_session.write().unwrap() = None;
         let session_path = eng.session_path.take();
         // Let FFmpeg flush the recording trailer; failed stdin writes fall back to forced cleanup.
         let recorder_stopping_gracefully = eng

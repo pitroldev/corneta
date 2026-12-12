@@ -31,16 +31,24 @@ export function makeFmt(locale: Locale): Fmt {
     hour12: false,
   });
 
-  const dec = (v: number, digits = 1) =>
-    v.toLocaleString(locale, {
-      minimumFractionDigits: digits,
-      maximumFractionDigits: digits,
-    });
+  const numFmt = new Intl.NumberFormat(locale);
+  const decimals = new Map<number, Intl.NumberFormat>();
+  const dec = (v: number, digits = 1) => {
+    let formatter = decimals.get(digits);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(locale, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+      decimals.set(digits, formatter);
+    }
+    return formatter.format(v);
+  };
 
   return {
     date: (ms) => dateFmt.format(ms),
     time: (ms) => timeFmt.format(ms),
-    num: (v) => v.toLocaleString(locale),
+    num: (v) => numFmt.format(v),
     dec,
     bitrate: (kbps) =>
       kbps >= 1000 ? `${dec(kbps / 1000)} Mbps` : `${Math.round(kbps)} kbps`,

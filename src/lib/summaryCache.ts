@@ -57,7 +57,7 @@ export function flushSummaryCache(): void {
 }
 
 function scheduleFlush(): void {
-  if (!flushTimer) flushTimer = setTimeout(flushSummaryCache, 100);
+  if (!flushTimer) flushTimer = setTimeout(flushSummaryCache, 1500);
 }
 
 export function reconcileSummaryCache(sessions: readonly SessionMeta[]): void {

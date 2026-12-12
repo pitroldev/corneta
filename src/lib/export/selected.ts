@@ -1,3 +1,4 @@
+import { seriesCsv } from "./csv";
 import type { I18n } from "../i18n";
 import { fileStamp } from "../i18n/format";
 import { analyze, type ReportAnalysis } from "../report";
@@ -34,7 +35,7 @@ export async function selectedReportExport(
         name: `${base}${t("reports.file.seriesSuffix")}.csv`,
         label: t("reports.download.csv.label"),
         ext: format,
-        content: (await import("./csv")).seriesCsv(report, analysis, i18n),
+        content: seriesCsv(report, analysis, i18n),
       };
     case "json":
       return {
