@@ -48,18 +48,9 @@ fn capture_splicer_error(app: &AppHandle, code: &str) {
 
 fn spawn_input(ffmpeg: &Path, ingest: &str) -> std::io::Result<Child> {
     base_cmd(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-fflags", "+genpts"])
+        .args(engine::RTMP_VIDEO_INPUT_OPTIONS)
         .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-fflags",
-            "+genpts",
-            "-rtmp_enhanced_codecs",
-            "hvc1,av01",
-            "-analyzeduration",
-            "500000",
-            "-probesize",
-            "524288",
             "-i",
             ingest,
             "-c",
@@ -85,10 +76,6 @@ fn spawn_output(ffmpeg: &Path, program_url: &str) -> std::io::Result<Child> {
             "error",
             "-f",
             "flv",
-            "-analyzeduration",
-            "500000",
-            "-probesize",
-            "524288",
             "-i",
             "pipe:0",
             "-c",

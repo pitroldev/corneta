@@ -231,17 +231,7 @@ pub fn ffmpeg_args_for_target(
     ];
     let upload = codec.is_some_and(|codec| vaapi::add_device(&mut args, codec));
     if ingest.starts_with("rtmp://") || ingest.starts_with("rtmps://") {
-        args.extend(
-            [
-                "-analyzeduration",
-                "500000",
-                "-probesize",
-                "524288",
-                "-rtmp_enhanced_codecs",
-                "hvc1,av01",
-            ]
-            .map(String::from),
-        );
+        args.extend(super::RTMP_VIDEO_INPUT_OPTIONS.map(String::from));
     }
     args.extend(["-i".into(), ingest]);
 
@@ -1084,6 +1074,35 @@ mod tests {
         let mut fields: Vec<&str> = line.split(',').collect();
         fields.sort_unstable();
         assert_eq!(fields, ["1280", "1:1", "720", "yuv420p"], "{line}");
+    }
+
+    #[test]
+    fn rtmp_copy_keeps_adaptive_probing_when_audio_precedes_the_first_keyframe() {
+        let config = cfg("passthrough", vec![tgt("custom", None)]);
+        let target = &config.targets[0];
+        for source in [
+            "rtmp://127.0.0.1/live/obs",
+            "rtmps://example.test/live/program",
+        ] {
+            for args in [
+                ffmpeg_args_for_target(&config, target, "", None, source, None),
+                ffmpeg_args_for_rendition_egress(&config, target, "", source),
+                crate::recorder::domain::record_args(source, std::path::Path::new("recording.mp4")),
+            ] {
+                let input = args.iter().position(|arg| arg == "-i").unwrap();
+                assert_eq!(args[input + 1], source);
+                let options = &args[..input];
+                assert!(options
+                    .windows(2)
+                    .any(|pair| pair == ["-rtmp_enhanced_codecs", "hvc1,av01"]));
+                assert!(
+                    !options
+                        .iter()
+                        .any(|arg| arg == "-analyzeduration" || arg == "-probesize"),
+                    "{options:?}"
+                );
+            }
+        }
     }
 
     #[test]

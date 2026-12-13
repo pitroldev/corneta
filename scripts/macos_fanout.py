@@ -29,15 +29,17 @@ def stall_obs_reader(app, target):
         ["ps", "-axww", "-o", "pid=,pgid=,command="], text=True, timeout=5,
     )
     executable = str(target / "debug/ffmpeg-core") + " "
-    source = re.compile(r" -i rtmp://127\.0\.0\.1:[0-9]+/live/corneta-fixture ")
+    source = re.compile(
+        r" -i rtmp://127\.0\.0\.1:[0-9]+/live/corneta-fixture "
+        r"-c copy -flvflags no_duration_filesize -f flv pipe:1$"
+    )
     matches = []
     for line in processes.splitlines():
         fields = line.split(None, 2)
         if len(fields) != 3:
             continue
         pid, group, command = fields
-        if (int(group) == app.pid and command.startswith(executable)
-                and source.search(command) and command.endswith(" -c copy -f flv pipe:1")):
+        if int(group) == app.pid and command.startswith(executable) and source.search(command):
             matches.append(int(pid))
     if len(matches) != 1 or os.getpgid(matches[0]) != app.pid:
         raise RuntimeError("Expected one OBS input reader owned by the fixture")
