@@ -266,6 +266,11 @@ struct Output {
     written_kb: f64,
 }
 
+fn all_outputs_finished(outputs: &[Output]) -> bool {
+    // Local-only rehearsals still need time to measure bitrate and capture a preview.
+    !outputs.is_empty() && outputs.iter().all(|output| output.child.is_none())
+}
+
 fn emit(app: &AppHandle, report: &RehearsalReport) {
     let _ = app.emit("rehearsal://progress", report);
 }
@@ -559,7 +564,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                     }
                 }
             }
-            if outputs.iter().all(|o| o.child.is_none()) {
+            if all_outputs_finished(&outputs) {
                 break;
             }
             if !verdict_asked && send_started.elapsed() >= VERDICT_AFTER {
@@ -777,6 +782,20 @@ mod tests {
         let args = copy_args(&config, &own, "abc");
         let video = args.windows(2).find(|pair| pair[0] == "-c:v").unwrap();
         assert_eq!(video[1], "copy");
+    }
+
+    #[test]
+    fn local_only_rehearsals_keep_sampling_but_terminated_outputs_stop_early() {
+        assert!(!all_outputs_finished(&[]));
+
+        let (_, events) = tauri::async_runtime::channel(1);
+        let terminated = Output {
+            index: 0,
+            events,
+            child: None,
+            written_kb: 0.0,
+        };
+        assert!(all_outputs_finished(&[terminated]));
     }
 
     #[test]
