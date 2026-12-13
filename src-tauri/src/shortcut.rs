@@ -1,13 +1,37 @@
 //! Atomic-style replacement of the app's global shortcuts, one per action, with typed IPC errors.
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
+use tauri::Emitter;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+
+#[cfg(target_os = "linux")]
+mod portal;
+#[cfg(target_os = "linux")]
+pub use portal::manage_desktop_shortcuts;
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Operation {
+    Status,
+    Restore,
+    Enable,
+    Configure,
+    Disable,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DesktopResponse {
+    active: bool,
+    can_configure: bool,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ErrorCode {
     Invalid,
     InUse,
+    Unavailable,
     RegisterFailed,
     UnregisterFailed,
     CleanupFailed,
@@ -39,6 +63,41 @@ impl Action {
     fn slot(self) -> usize {
         self as usize
     }
+
+    #[cfg(target_os = "linux")]
+    fn desktop_id(self) -> &'static str {
+        match self {
+            Self::ToggleLive => "toggle-live",
+            Self::MarkMoment => "mark-moment",
+            Self::Brb => "brb",
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn from_desktop_id(id: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|action| action.desktop_id() == id)
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn from_secondary_launch(args: &[String]) -> Option<Action> {
+    match args {
+        [_, flag, action] if flag == "--shortcut-action" => Action::from_desktop_id(action),
+        _ => None,
+    }
+}
+
+pub fn uses_desktop_shortcuts() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        std::env::var_os("DISPLAY").is_none()
+            || std::env::var_os("WAYLAND_DISPLAY").is_some()
+            || std::env::var("XDG_SESSION_TYPE").as_deref() == Ok("wayland")
+    }
+    #[cfg(not(target_os = "linux"))]
+    false
 }
 
 // Normally one entry per action. Keep both tracked if rollback also fails, so a retry can recover.
@@ -52,7 +111,20 @@ pub fn action_for(pressed: &Shortcut) -> Option<Action> {
         .find(|action| active[action.slot()].contains(pressed))
 }
 
+pub fn dispatch(app: &tauri::AppHandle, action: Action) {
+    let _ = app.emit("shortcut://action", action);
+}
+
 pub fn register(app: &tauri::AppHandle, action: Action, value: &str) -> Result<(), ShortcutError> {
+    #[cfg(target_os = "linux")]
+    if uses_desktop_shortcuts() {
+        // The X11 backend can report success after its connection thread exits.
+        return if value.trim().is_empty() {
+            Ok(())
+        } else {
+            Err(ErrorCode::Unavailable.into())
+        };
+    }
     let manager = app.global_shortcut();
     let mut active = ACTIVE.lock().map_err(|_| ErrorCode::CleanupFailed)?;
     replace(
@@ -131,6 +203,27 @@ mod tests {
         ACTIVE.lock().unwrap()[Action::MarkMoment.slot()].retain(|entry| *entry != mark);
     }
     use std::cell::RefCell;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_an_exact_secondary_launch_command_dispatches_an_action() {
+        let launch = |args: &[&str]| {
+            from_secondary_launch(&args.iter().map(ToString::to_string).collect::<Vec<_>>())
+        };
+        for action in Action::ALL {
+            assert_eq!(
+                launch(&["corneta", "--shortcut-action", action.desktop_id()]),
+                Some(action),
+            );
+        }
+        for args in [
+            &["corneta", "--shortcut-action", "unknown"][..],
+            &["corneta", "--shortcut-action"],
+            &["corneta", "--autostart", "--shortcut-action", "toggle-live"],
+        ] {
+            assert_eq!(launch(args), None);
+        }
+    }
 
     fn old() -> Shortcut {
         "Control+KeyK".parse().unwrap()

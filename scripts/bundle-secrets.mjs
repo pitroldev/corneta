@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { environmentCandidates } from "./environment-contract.mjs";
 
 const publicName =
@@ -24,7 +25,7 @@ const pemPrefix = Buffer.from("-----BEGIN ");
 const pemHeader = /^-----BEGIN ((?:[A-Z0-9]+ ){0,5}PRIVATE KEY)-----/;
 const maximumPemBodyBytes = 64 * 1024;
 
-export function containsPemPrivateKey(bytes) {
+export function containsPemPrivateKey(bytes, publicVectors) {
   let offset = 0;
   while (offset < bytes.length) {
     const start = bytes.indexOf(pemPrefix, offset);
@@ -47,6 +48,16 @@ export function containsPemPrivateKey(bytes) {
       .subarray(0, terminator < 0 ? candidate.length : terminator)
       .toString("latin1")
       .replace(/\\r\\n|\\n|\\r/g, "\n");
+    if (publicVectors) {
+      const footer = body.indexOf(`-----END ${header[1]}-----`);
+      if (footer >= 0) {
+        const encoded = body.slice(0, footer).replace(/[ \t\r\n]/g, "");
+        const digest = createHash("sha256")
+          .update(header[1] + "\n" + encoded)
+          .digest("hex");
+        if (publicVectors.has(digest)) continue;
+      }
+    }
     let payloadLength = 0;
     for (const rawLine of body.split(/\r\n?|\n/)) {
       const line = rawLine.trim();

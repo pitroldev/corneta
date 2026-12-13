@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "A Corneta usa a câmera quando você participa de uma chamada de vídeo na Mesa.";
+"NSMicrophoneUsageDescription" = "A Corneta usa o microfone para enviar sua voz aos participantes da Mesa.";
+"NSLocalNetworkUsageDescription" = "A Corneta usa a rede local para conectar o OBS, o celular pareado e os participantes da Mesa.";

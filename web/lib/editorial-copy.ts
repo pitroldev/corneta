@@ -55,6 +55,7 @@ type EditorialCopy = {
     tableOfContents: string;
     tableOfContentsLabel: string;
     relatedTitle: string;
+    downloadOptions: string;
     published: string;
     productVersion: string;
     testedWith: string;
@@ -194,6 +195,7 @@ const COPY: Record<Locale, EditorialCopy> = {
       tableOfContents: "Nesta página",
       tableOfContentsLabel: "Sumário do artigo",
       relatedTitle: "Continue por aqui",
+      downloadOptions: "Todas as opções de download",
       published: "Publicado",
       productVersion: "Versão da Corneta",
       testedWith: "Testado com",
@@ -336,6 +338,7 @@ const COPY: Record<Locale, EditorialCopy> = {
       tableOfContents: "On this page",
       tableOfContentsLabel: "Article table of contents",
       relatedTitle: "Keep reading",
+      downloadOptions: "All download options",
       published: "Published",
       productVersion: "Corneta version",
       testedWith: "Tested with",

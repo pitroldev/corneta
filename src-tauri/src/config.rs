@@ -1,13 +1,15 @@
 //! Persisted configuration contract shared with src/lib/types.ts.
 use crate::i18n::{self, Locale, Msg};
 use serde::{Deserialize, Serialize};
-use std::io::Read;
-use std::path::PathBuf;
+use std::io::{self, Read, Seek, Write};
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 const MAX_TARGETS: usize = 32;
 const MAX_PROFILES: usize = 20;
+// Bound the setting at the Windows extended-path limit without truncating a folder name.
+const MAX_MEDIA_DIR_UTF16: usize = 32_767;
 pub(crate) const MAX_CONFIG_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Debug)]
@@ -219,7 +221,7 @@ pub struct TargetEncoding {
     pub action: String,
     #[serde(default)]
     pub preset: Option<VideoPreset>,
-    /// auto | nvenc | qsv | amf | videotoolbox | software
+    /// auto | nvenc | qsv | amf | videotoolbox | vaapi | software
     pub encoder: String,
     /// None lets hybrid mode select copy or transcode automatically.
     #[serde(default)]
@@ -812,7 +814,11 @@ impl AppConfig {
             s.theme = default_theme();
         }
         s.record_video_keep_gb = s.record_video_keep_gb.clamp(1, 2048);
-        s.record_video_dir = s.record_video_dir.trim().chars().take(400).collect();
+        let directory = media_directory(&s.record_video_dir);
+        if directory.encode_utf16().count() > MAX_MEDIA_DIR_UTF16 {
+            return Err(Msg::RecordDirUnusable.text(l));
+        }
+        s.record_video_dir = directory.to_owned();
         Ok(self)
     }
 }
@@ -859,7 +865,7 @@ fn normalize_target(target: &mut Target, l: Locale) -> Result<(), String> {
     if !matches!(target.encoding.action.as_str(), "copy" | "transcode")
         || !matches!(
             target.encoding.encoder.as_str(),
-            "auto" | "nvenc" | "qsv" | "amf" | "videotoolbox" | "software"
+            "auto" | "nvenc" | "qsv" | "amf" | "videotoolbox" | "vaapi" | "software"
         )
         || target
             .encoding
@@ -903,13 +909,22 @@ fn url_has_userinfo(url: &str) -> bool {
     })
 }
 
+pub(crate) fn media_directory(value: &str) -> &str {
+    // A trailing space can distinguish two folders returned by the macOS picker.
+    if cfg!(unix) && Path::new(value).is_absolute() {
+        value
+    } else {
+        value.trim()
+    }
+}
+
 /// Only a plain absolute path on a local drive; an empty value selects the session directory.
 fn is_local_absolute_dir(value: &str) -> bool {
     use std::path::{Component, Path};
     if value.is_empty() {
         return true;
     }
-    if value.chars().any(char::is_control) {
+    if value.starts_with("//") || value.chars().any(char::is_control) {
         return false;
     }
     let path = Path::new(value);
@@ -1099,24 +1114,155 @@ pub fn take_set_aside_notice() -> Option<String> {
 }
 
 pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
-    use std::io::Write;
-    let path = config_path(app)?;
-    let raw = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    let mut file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
-    file.write_all(raw.as_bytes()).map_err(|e| e.to_string())?;
-    // A power cut after the rename must not leave an empty settings file.
-    file.sync_all().map_err(|e| e.to_string())?;
-    drop(file);
-    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    write_settings(&config_path(app)?, config).map_err(|e| e.to_string())?;
     *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(config.clone());
     crate::deck::config_saved(app, config);
     Ok(())
 }
 
+fn replace_settings_file(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> io::Result<()>,
+) -> io::Result<()> {
+    let dir = path.parent().ok_or(io::ErrorKind::InvalidInput)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+    write(tmp.as_file_mut())?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path)?;
+    Ok(())
+}
+
+fn write_settings(path: &Path, config: &AppConfig) -> io::Result<()> {
+    let bytes = serde_json::to_vec_pretty(config)?;
+    replace_settings_file(path, |file| file.write_all(&bytes))
+}
+
+fn import_at(path: &Path, content: &str, locale: Locale) -> Result<AppConfig, String> {
+    let backup_error = |_| Msg::ConfigImportBackupFailed.text(locale);
+    let mut previous = match std::fs::metadata(path) {
+        Ok(info) if info.is_file() => Some(std::fs::File::open(path).map_err(backup_error)?),
+        Ok(_) => return Err(Msg::ConfigImportBackupFailed.text(locale)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(backup_error(error)),
+    };
+    // Normal startup migrates or sets aside older files. Import must preserve their original bytes first.
+    let mut current = AppConfig::default();
+    if let Some(file) = &mut previous {
+        match read_config_bytes(&mut *file) {
+            Ok(raw) => {
+                current = serde_json::from_str(&raw)
+                    .ok()
+                    .and_then(|value| config_from_value(value, locale).ok())
+                    .unwrap_or_default();
+            }
+            Err(ConfigReadError::TooLarge) => {}
+            Err(ConfigReadError::Io(e)) if e.kind() == io::ErrorKind::InvalidData => {}
+            Err(ConfigReadError::Io(e)) => return Err(backup_error(e)),
+        }
+        file.rewind().map_err(backup_error)?;
+    }
+    let imported = config_from_import(content, &current, locale)?;
+    let backup = path.with_file_name("corneta-backup-antes-do-import.json");
+    replace_settings_file(&backup, |file| match previous {
+        Some(mut source) => io::copy(&mut source, file).map(|_| ()),
+        None => file.write_all(&serde_json::to_vec_pretty(&current)?),
+    })
+    .map_err(backup_error)?;
+    write_settings(path, &imported).map_err(|e| e.to_string())?;
+    Ok(imported)
+}
+
+pub(crate) fn import(app: &AppHandle, content: &str) -> Result<AppConfig, String> {
+    let imported = import_at(&config_path(app)?, content, i18n::locale())?;
+    *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(imported.clone());
+    crate::deck::config_saved(app, &imported);
+    Ok(imported)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn import_requires_a_recovery_copy_before_replacing_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("config.json");
+        let backup = dir.path().join("corneta-backup-antes-do-import.json");
+        let current = AppConfig::default();
+        let incoming = serde_json::to_string(&current).unwrap();
+        let mut old_json = serde_json::to_value(&current).unwrap();
+        old_json["legacyField"] = serde_json::json!("preserve");
+        old_json["schemaVersion"] = serde_json::json!(0);
+        old_json["revision"] = serde_json::json!(8);
+        let old_bytes = serde_json::to_vec(&old_json).unwrap();
+        std::fs::write(&active, &old_bytes).unwrap();
+        std::fs::create_dir(&backup).unwrap();
+        assert_eq!(
+            import_at(&active, &incoming, Locale::En).unwrap_err(),
+            Msg::ConfigImportBackupFailed.text(Locale::En)
+        );
+        assert_eq!(std::fs::read(&active).unwrap(), old_bytes);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 2);
+
+        std::fs::remove_dir(&backup).unwrap();
+        std::fs::write(&backup, b"older backup").unwrap();
+        assert!(import_at(&active, "{", Locale::En).is_err());
+        assert_eq!(std::fs::read(&backup).unwrap(), b"older backup");
+        assert_eq!(std::fs::read(&active).unwrap(), old_bytes);
+        let imported = import_at(&active, &incoming, Locale::En).unwrap();
+        assert_eq!(imported.revision, 9);
+        assert_eq!(std::fs::read(&backup).unwrap(), old_bytes);
+        assert_eq!(
+            std::fs::read(&active).unwrap(),
+            serde_json::to_vec_pretty(&imported).unwrap()
+        );
+    }
+
+    #[test]
+    fn incomplete_settings_writes_leave_the_existing_file_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("settings.json");
+        std::fs::write(&path, b"original").unwrap();
+        let result = replace_settings_file(&path, |file| {
+            file.write_all(b"partial")?;
+            Err(io::ErrorKind::StorageFull.into())
+        });
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
+        assert_eq!(std::fs::read(&path).unwrap(), b"original");
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn first_import_backs_up_the_effective_default_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("config.json");
+        let current = AppConfig::default();
+        let incoming = serde_json::to_string(&current).unwrap();
+        let imported = import_at(&active, &incoming, Locale::En).unwrap();
+        assert_eq!(imported.revision, 1);
+        let bytes = std::fs::read(dir.path().join("corneta-backup-antes-do-import.json")).unwrap();
+        assert_eq!(bytes, serde_json::to_vec_pretty(&current).unwrap());
+        assert_eq!(
+            std::fs::read(&active).unwrap(),
+            serde_json::to_vec_pretty(&imported).unwrap()
+        );
+    }
+
+    #[test]
+    fn importing_over_damaged_settings_preserves_their_original_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let active = dir.path().join("config.json");
+        std::fs::write(&active, [0xff, 0xfe]).unwrap();
+        let incoming = serde_json::to_string(&AppConfig::default()).unwrap();
+        assert_eq!(
+            import_at(&active, &incoming, Locale::En).unwrap().revision,
+            1
+        );
+        assert_eq!(
+            std::fs::read(dir.path().join("corneta-backup-antes-do-import.json")).unwrap(),
+            [0xff, 0xfe]
+        );
+    }
 
     #[test]
     fn config_load_diagnostics_do_not_reuse_localized_validation_or_user_values() {
@@ -1852,6 +1998,51 @@ mod tests {
             .unwrap();
             assert_eq!(cfg.settings.record_video_dir, accepted);
         }
+    }
+
+    #[test]
+    fn recording_folder_survives_import_and_reload_without_shortening() {
+        let component = "a".repeat(120);
+        let path = Path::new(LOCAL_DIR)
+            .join(&component)
+            .join(&component)
+            .join(&component)
+            .join(&component)
+            .join("Clips");
+        let chosen = path.to_str().unwrap();
+        let config = import(&edited(|file| {
+            file["settings"]["recordVideoDir"] = json!(chosen)
+        }))
+        .unwrap();
+        assert_eq!(config.settings.record_video_dir, chosen);
+        let reloaded =
+            config_from_value(serde_json::to_value(config).unwrap(), Locale::En).unwrap();
+        assert_eq!(reloaded.settings.record_video_dir, chosen);
+    }
+
+    #[test]
+    fn oversized_recording_folder_is_rejected_instead_of_redirected() {
+        let mut config = AppConfig::default();
+        config.settings.record_video_dir = "x".repeat(MAX_MEDIA_DIR_UTF16 + 1);
+        assert!(config
+            .validate_and_normalize_for_locale(Locale::En)
+            .is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn media_folder_with_a_trailing_space_stays_distinct_from_its_neighbor() {
+        let root = tempfile::tempdir().unwrap();
+        let chosen = root.path().join("Recordings ");
+        std::fs::create_dir(&chosen).unwrap();
+        std::fs::write(root.path().join("Recordings"), b"fixture").unwrap();
+        let chosen = chosen.to_str().unwrap();
+        let config = import(&edited(|file| {
+            file["settings"]["recordVideoDir"] = json!(chosen)
+        }))
+        .unwrap();
+        assert_eq!(config.settings.record_video_dir, chosen);
+        assert!(crate::recorder::check_dir(Path::new(media_directory(chosen))).ok);
     }
 
     #[test]

@@ -1,0 +1,66 @@
+name: Package signed Linux desktop
+on:
+  workflow_call:
+    inputs:
+      runner:
+        required: true
+        type: string
+      sha:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+      frontend_id:
+        required: true
+        type: string
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
+        required: true
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD:
+        required: false
+    outputs:
+      artifact_id:
+        value: ${{ jobs.package.outputs.artifact_id }}
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 240
+    environment: production-telemetry
+    outputs:
+      artifact_id: ${{ steps.distribution.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/linux-tools
+      - run: sudo apt-get install -y --no-install-recommends gstreamer1.0-libav gstreamer1.0-plugins-good
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.frontend_id }}
+          path: dist
+          digest-mismatch: error
+      - run: pnpm bundle:check
+      - name: Verify and sign both Linux packages
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          CORNETA_BUILD_SHA: ${{ inputs.sha }}
+          TELEMETRY_DISABLED: ${{ vars.TELEMETRY_DISABLED || '0' }}
+          POSTHOG_DESKTOP_TOKEN: ${{ vars.POSTHOG_DESKTOP_TOKEN }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bash scripts/package-linux-release.sh
+      - id: distribution
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux-${{ inputs.runner }}-${{ inputs.tag }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/linux-distribution/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

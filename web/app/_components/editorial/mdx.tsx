@@ -1,8 +1,9 @@
 import { EditorialCallout } from "./article";
 import { EditorialImage } from "./editorial-image";
 import { UploadCalculator } from "./upload-calculator";
+import { DesktopInstallShare } from "../desktop-install-share";
 import type { EditorialImage as EditorialImageData } from "@/lib/editorial/types";
-import type { Locale } from "@/lib/i18n";
+import { translator, type Locale } from "@/lib/i18n";
 
 export interface EditorialMdxImagePresentation {
   source: string;
@@ -60,6 +61,17 @@ export function createEditorialMdxComponents({
   return {
     Callout: EditorialCallout,
     ContentImage,
-    UploadCalculator: () => <UploadCalculator locale={locale} />,
+    UploadCalculator: () => (
+      <UploadCalculator
+        locale={locale}
+        storeLabel={translator(locale)("hero.download.store")}
+        installShare={
+          <DesktopInstallShare
+            locale={locale}
+            className="editorial-upload-calculator__share items-start"
+          />
+        }
+      />
+    ),
   };
 }

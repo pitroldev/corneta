@@ -105,7 +105,7 @@ export function PrivacyBodyEn() {
           </li>
           <li>
             <strong>The Corneta app</strong> — the program you install on
-            Windows and that runs on your machine.
+            Windows, macOS or Linux and run on your own computer.
           </li>
         </ul>
         <p>
@@ -311,8 +311,9 @@ export function PrivacyBodyEn() {
         <ul>
           <li>
             <strong>Stream keys and access tokens</strong> live in the operating
-            system’s credential vault (on Windows, Credential Manager). The
-            config file stores only the fact that a key exists, never the key.
+            system’s credential vault (Windows Credential Manager, macOS
+            Keychain or a Linux Secret Service keyring). The config file stores
+            only the fact that a key exists, never the key.
           </li>
           <li>
             <strong>Settings</strong> — destinations, per-platform quality,
@@ -397,10 +398,11 @@ export function PrivacyBodyEn() {
           Uninstalling the app does not guarantee removal of credentials or all
           local data. Before uninstalling, disconnect your accounts in Corneta
           and revoke access on the platforms. To check remaining credentials,
-          open Windows Credential Manager and remove only entries identified as
-          Corneta (service <code>br.com.pitroldev.corneta</code>); do not delete
-          other apps’ credentials. If the app reports a failure when
-          disconnecting, cleanup may be incomplete.
+          open your system’s credential vault and remove only entries identified
+          as Corneta (service <code>br.com.pitroldev.corneta</code>). Use
+          Windows Credential Manager, macOS Keychain Access or your Linux
+          keyring manager. Do not delete other apps’ credentials. If the app
+          reports a failure when disconnecting, cleanup may be incomplete.
         </p>
         <p>
           Settings, reports, recordings and exported copies are separate data:
@@ -488,7 +490,7 @@ export function PrivacyBodyEn() {
           flow for installed apps and{" "}
           <strong>does not pass through our servers</strong>: not the
           authorisation code, not the token, not the refresh. The tokens are
-          kept in the Windows credential vault.
+          kept in your operating system’s credential vault.
         </p>
 
         <h3>Limited Use</h3>

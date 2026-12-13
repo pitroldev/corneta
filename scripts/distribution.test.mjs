@@ -1,5 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,6 +16,13 @@ import {
   updateScoop,
   validateDownloads,
 } from "./distribution.mjs";
+
+import {
+  assembleRelease,
+  linuxPackages,
+  macosPackages,
+  packageNames,
+} from "./release-assets.mjs";
 
 const folders = [];
 afterEach(() =>
@@ -66,6 +79,65 @@ describe("distribution input boundaries", () => {
     const { directory, release } = fixture();
     expect(validateDownloads(releaseIdentity(release), directory)).toBe(
       hash("synthetic installer bytes"),
+    );
+  });
+
+  it("assembles Mac and Linux packages and preserves the Windows package manager handoff", async () => {
+    const { directory, release } = fixture();
+    const sources = mkdtempSync(join(tmpdir(), "corneta-distribution-native-"));
+    folders.push(sources);
+    const windows = release.assets.map((asset) => ({
+      name: asset.name,
+      size: asset.size,
+      sha256: asset.digest.slice(7),
+    }));
+    const packages = [...macosPackages("1.2.3"), ...linuxPackages("1.2.3")];
+    for (const [folder, entries] of Map.groupBy(
+      packages,
+      (pkg) => pkg.directory,
+    )) {
+      mkdirSync(join(sources, folder));
+      for (const name of packageNames(entries))
+        writeFileSync(join(sources, folder, name), "fixture " + name);
+    }
+    const approved = await assembleRelease(
+      directory,
+      sources,
+      windows,
+      "1.2.3",
+      "pitroldev/corneta",
+      { includeMacos: true, includeLinux: true },
+    );
+    expect(approved).toHaveLength(21);
+    const manifest = JSON.parse(
+      readFileSync(join(directory, "latest.json"), "utf8"),
+    );
+    for (const pkg of packages)
+      expect(manifest.platforms[pkg.target]).toEqual({
+        url: url + pkg.update,
+        signature: "fixture " + pkg.signature,
+      });
+    release.assets = approved.map((file) => ({
+      name: file.name,
+      state: "uploaded",
+      size: file.size,
+      digest: "sha256:" + file.sha256,
+      browser_download_url: url + file.name,
+    }));
+    expect(validateDownloads(releaseIdentity(release), directory)).toBe(
+      hash("synthetic installer bytes"),
+    );
+    release.assets = release.assets.filter(
+      (asset) => asset.name !== "Corneta_1.2.3_aarch64.deb.sig",
+    );
+    expect(() => releaseIdentity(release)).toThrow(
+      /Invalid native release inventory for linux/,
+    );
+    release.assets = release.assets.filter(
+      (asset) => asset.name !== "Corneta_1.2.3_aarch64.dmg",
+    );
+    expect(() => releaseIdentity(release)).toThrow(
+      /Invalid native release inventory for darwin/,
     );
   });
 

@@ -90,6 +90,12 @@
       "reviewScope": "Visual privacy inspection by coding agents of regenerated project branding at multiple sizes on light and dark surfaces; no personal data or third-party artwork added. Not a human sign-off or legal approval."
     },
     {
+      "file": "src-tauri/icons/icon.icns",
+      "sha256": "7b8bf30fe166c42f500d80fd96ae39fe5ad4e2c2e14417d88549a422ac7c762e",
+      "reviewedAt": "2026-11-30",
+      "reviewScope": "Mac icon generated solely from the reviewed Corneta icon.png. Checked the decoded branding and the source image."
+    },
+    {
       "file": "src-tauri/icons/icon.ico",
       "sha256": "8fd55ebd19ea6107d5f3727eb6269d09f5850f3058c0c1ee5daec5c3526e665a",
       "reviewedAt": "2026-09-07",

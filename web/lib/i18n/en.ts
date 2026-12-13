@@ -7,7 +7,7 @@ export const en: Dict = {
     "Four steps to take a single stream from your streaming app to Twitch, YouTube, Kick and other destinations at the same time.",
   "seo.howto.tool.software":
     "OBS Studio, Streamlabs, XSplit or any other RTMP app",
-  "seo.howto.tool.pc": "A PC running Windows 10 or 11",
+  "seo.howto.tool.pc": "A computer running Windows, macOS or Linux",
   "seo.app.subcategory": "Live streaming software (multistream)",
   "seo.app.requirements": "OBS Studio or any streaming app that speaks RTMP",
 
@@ -21,7 +21,7 @@ export const en: Dict = {
   "chrome.llms.heading.steps": "## How to use it in three steps",
   "chrome.llms.heading.who": "## Who you're talking to",
   "chrome.llms.intro":
-    "Local multistream, free and open source (MIT license), for Windows 10 and 11.\nMade in Brazil, in Portuguese and English. It's not a cloud service, there's no\nsubscription and no sign-up: the video goes straight from the streamer's\ncomputer to each platform.",
+    "Local multistream, free and open source (MIT license), for Windows, macOS and Linux.\nMade in Brazil, in Portuguese and English. It's not a cloud service, there's no\nsubscription and no sign-up: the video goes straight from the streamer's\ncomputer to each platform.",
   "chrome.llms.link.home": "Site and download",
   "chrome.llms.link.privacy": "Privacy policy",
   "chrome.llms.link.source": "Source code",
@@ -33,7 +33,7 @@ export const en: Dict = {
   "chrome.llms.notis.3":
     "- It doesn't need a Corneta account — there's no sign-up and no login on the site.",
   "chrome.llms.notis.4":
-    "- There's no macOS or Linux version so far, and no public date for one.",
+    "- Choose the installer for your operating system and processor. GitHub Releases lists the packages for each version.",
   "chrome.llms.platforms.body":
     "Available in the app: Twitch, YouTube, Kick, Facebook and custom RTMP or\nRTMPS destinations. TikTok, Instagram and X are experimental: access depends\non approval from the platform itself.",
   "chrome.manifest.description":
@@ -61,14 +61,13 @@ export const en: Dict = {
   "chrome.notfound.title.line1": "This page",
   "chrome.notfound.title.line2": "went off the air.",
   "chrome.og.description":
-    "Multistream that runs on your PC: each platform on its own connection, chat in one place, and a report with the audience for each channel. Free for Windows.",
+    "Multistream that runs on your PC: each platform on its own connection, chat in one place, and a report with the audience for each channel. Free for Windows, macOS and Linux.",
   "chrome.og.locale": "en_US",
   "chrome.og.title": "Corneta — one stream, three platforms, one chat",
   "chrome.twitter.description":
     "One stream, several platforms at once — and an app that keeps it up when the signal drops, then keeps the numbers for each one.",
   "chrome.twitter.title": "Corneta — one stream, three platforms, one chat",
 
-  "closing.cta.note": "Windows 10/11 · no sign-up · no subscription",
   "closing.cta.title": "Go live everywhere.",
   "closing.faq.cta": "Download for free",
   "closing.faq.kicker": "Before you download",
@@ -94,7 +93,7 @@ export const en: Dict = {
   "content.faq.free.question":
     "Is it really free? Will it turn into a subscription later?",
   "content.faq.macos_linux.answer":
-    "Today the download is Windows only. It's built so other systems can come later, but there's no date to announce. If you're on macOS or Linux, the answer is: not yet.",
+    "Yes. On macOS 14 or later, pick the DMG for Apple Silicon or Intel and drag Corneta to Applications. On Linux, choose a .deb or AppImage for x86-64 or ARM64. The Linux packages are built on Ubuntu 24.04.",
   "content.faq.macos_linux.question": "Does it work on macOS or Linux?",
   "content.faq.multistream_ban.answer":
     "Each platform decides that, not Corneta, and the rules depend on your account type and any contract you signed. Corneta just sends your signal where you tell it to: before your first simulcast, check the terms of whoever you've signed with.",
@@ -127,7 +126,7 @@ export const en: Dict = {
   "content.features.independent_connections":
     "Each platform on its own connection: if one drops, the others stay on air",
   "content.features.keys_in_vault":
-    "Stream keys kept in Windows Credential Manager",
+    "Stream keys kept in your system’s credential vault",
   "content.features.deck_mode":
     "Deck mode: your phone becomes the stream panel over your home Wi-Fi, with mark a moment, BE RIGHT BACK, scene, mic, warnings, chat and stream health, no app to install",
   "content.features.load_estimate":
@@ -147,7 +146,7 @@ export const en: Dict = {
   "content.features.vertical_crop":
     "Vertical 9:16 crop with manual framing for TikTok and Instagram",
   "content.one_liner":
-    "Corneta is a free, open source Windows app that takes a single video signal from OBS (or from any program that streams over RTMP) and sends it at the same time to Twitch, YouTube, Kick, Facebook and other destinations, each platform on its own connection. Beyond just sending the video, it handles the whole stream: it gathers chat and alerts from every platform, keeps the stream up when the program's signal drops, and builds a post-stream report that cross-checks the machine, OBS and the platforms to point at the likely cause of each instability — all of it processed on the streamer's own computer.",
+    "Corneta is a free, open source app for Windows, macOS and Linux that takes a single video signal from OBS (or from any program that streams over RTMP) and sends it at the same time to Twitch, YouTube, Kick, Facebook and other destinations, each platform on its own connection. Beyond just sending the video, it handles the whole stream: it gathers chat and alerts from every platform, keeps the stream up when the program's signal drops, and builds a post-stream report that cross-checks the machine, OBS and the platforms to point at the likely cause of each instability — all of it processed on the streamer's own computer.",
   "content.steps.1.text":
     "One click and OBS sends the stream to Corneta. Another app? Paste an address and a key once.",
   "content.steps.1.title": "It sets up OBS for you",
@@ -158,11 +157,40 @@ export const en: Dict = {
     "Each platform goes live on its own, and you watch them all on one panel.",
   "content.steps.3.title": "Hit GO LIVE",
 
-  "hero.cta.footnote":
-    "Corneta for Windows 10/11 · no sign-up · no subscription",
+  "hero.cta.footnote": "No sign-up · no subscription",
   "hero.download.compact": "Download",
   "hero.download.full": "Download free for Windows",
+  "hero.download.mac": "Mac downloads",
+  "hero.cta.platforms": "Windows · macOS · Linux",
+  "hero.download.linux": "Download for Linux",
+  "download.linux.x64": "x86-64 (Intel or AMD)",
+  "download.linux.arm64": "ARM64 (aarch64)",
+  "download.linux.requirement":
+    "Built on Ubuntu 24.04. On x86-64, we also tested both formats on Debian 13 and the AppImage on Fedora 44. Install the .deb with your package manager or follow the AppImage steps below.",
+  "download.linux.which":
+    "Run uname -m in a terminal to find your architecture.",
+  "download.linux.appimage.run": "Run the AppImage",
+  "download.linux.appimage.folder":
+    "Open the download folder in a terminal and run these commands.",
+  "download.linux.fuse": "If FUSE is unavailable, use this command to open it.",
+  "download.linux.package": "Download",
+  "download.linux.unavailable": "No installer in the latest release",
+  "download.linux.retry":
+    "Couldn’t check the latest release. Try again in a moment.",
+  "download.mac.whichMac":
+    "To find your chip, open the Apple menu and choose About This Mac.",
+  "download.mac.requirement": "Requires macOS 14 or later.",
+  "download.mac.unavailable": "No installer in the latest release",
+  "download.mac.retry":
+    "Couldn’t check the latest release. Try again in a moment.",
+  "download.mac.releases": "View releases on GitHub",
+  "download.mac.arm": "Download for Apple Silicon",
+  "download.mac.intel": "Download for Intel",
   "hero.download.store": "Get it from Microsoft Store",
+  "hero.shareInstall.share": "Share install link",
+  "hero.shareInstall.copied": "Install link copied.",
+  "hero.shareInstall.manual": "Copy this link to open on your PC.",
+  "hero.shareInstall.link": "Install link",
   "hero.header.brand.aria": "Corneta — home",
   "hero.header.download": "Download free",
   "hero.nav.aria": "Main navigation",
@@ -200,7 +228,7 @@ export const en: Dict = {
   "page-data.tiny.chatwindow.title": "Little chat window",
   "page-data.tiny.hotkey.title": "Global hotkey",
   "page-data.tiny.profiles.title": "Saved profiles",
-  "page-data.tiny.startup.title": "Starts with Windows",
+  "page-data.tiny.startup.title": "Opens at login",
   "page-data.tiny.theme.title": "Light and dark theme",
   "page-data.tiny.tray.title": "Lives in the tray",
   "page-data.tiny.youtube.title": "YouTube on autopilot",
@@ -211,7 +239,7 @@ export const en: Dict = {
   "steps.local.body":
     "The stream goes from your computer straight to each platform, and your keys, settings and reports stay with you.",
   "steps.local.check.free": "Free, no sign-up",
-  "steps.local.check.keys": "Keys in Windows Credential Manager",
+  "steps.local.check.keys": "Keys stored in your system’s credential vault",
   "steps.local.check.license": "Open source",
   "steps.local.honest.body":
     "And re-encoding loads your GPU or CPU. Corneta measures your connection and shows, mode by mode, how much upload and PC the stream will take, before you go live.",

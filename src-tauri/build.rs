@@ -22,7 +22,22 @@ fn main() {
     } else {
         bake_public_env();
     }
+    println!(
+        "cargo:rustc-env=CORNETA_BUILD_TARGET={}",
+        std::env::var("TARGET").expect("Cargo target")
+    );
     assemble_destinations();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=macos/system.m");
+        cc::Build::new()
+            .file("macos/system.m")
+            .flag("-fobjc-arc")
+            .compile("corneta_macos");
+        println!("cargo:rustc-link-lib=framework=Foundation");
+        println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=IOKit");
+        println!("cargo:rustc-link-lib=framework=Security");
+    }
     tauri_build::build();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
         && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")

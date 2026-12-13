@@ -19,6 +19,7 @@ export function detachReplayVideo(video: HTMLVideoElement | null) {
   if (!video) return;
   video.pause();
   video.removeAttribute("src");
+  video.preload = "metadata";
   video.load();
 }
 

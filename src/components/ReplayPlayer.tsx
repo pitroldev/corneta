@@ -52,6 +52,7 @@ import {
 import { Select } from "./Select";
 import { Button } from "./ui";
 import { detachReplayVideo, useReplaySource } from "./replay/useReplaySource";
+import { createReplaySeeker } from "./replay/videoSeek";
 import { ReplayPreparationNotice } from "./replay/ReplayPreparationNotice";
 import { ReplayLoadingDetails } from "./replay/ReplayLoadingDetails";
 
@@ -159,6 +160,7 @@ export function ReplayPlayer({
   };
   const lastPreviewSeek = useRef(0);
   const pendingSeek = useRef<{ sec: number; play: boolean } | null>(null);
+  const [seeker] = useState(createReplaySeeker);
   const bindPreview = useCallback((node: HTMLVideoElement | null) => {
     if (previewRef.current !== node) detachReplayVideo(previewRef.current);
     previewRef.current = node;
@@ -216,15 +218,20 @@ export function ReplayPlayer({
       setGlobalMs(clamped);
       emitPlayhead(clamped);
       const v = videoRef.current;
-      // Defer currentTime assignment until metadata loads; earlier seeks can be discarded.
-      if (p.index !== segIndex || !v || v.readyState < 1) {
+      if (
+        p.index !== segIndex ||
+        !v ||
+        v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
         if (p.index !== segIndex) setSegIndex(p.index);
+        else if (v) v.preload = "auto";
         pendingSeek.current = { sec: p.localSec, play: keepPlaying };
       } else {
-        v.currentTime = p.localSec;
+        pendingSeek.current = null;
+        seeker.seek(v, p.localSec);
       }
     },
-    [emitPlayhead, playing, segIndex, tuned, setGlobalMs],
+    [emitPlayhead, playing, seeker, segIndex, tuned, setGlobalMs],
   );
 
   const renewRecording = (prepare: boolean) => {
@@ -275,6 +282,9 @@ export function ReplayPlayer({
         (e.key === " " && el.closest("button"))
       )
         return;
+      const video = videoRef.current;
+      if (!video || video.currentSrc !== src) return;
+      const position = tuned.starts[segIndex] + seeker.position(video) * 1000;
       const step = e.shiftKey ? 60_000 : 10_000;
       switch (e.key) {
         case " ":
@@ -283,26 +293,26 @@ export function ReplayPlayer({
           break;
         case "ArrowLeft":
           e.preventDefault();
-          seekGlobal((currentMs() ?? 0) - step);
+          seekGlobal(position - step);
           break;
         case "ArrowRight":
           e.preventDefault();
-          seekGlobal((currentMs() ?? 0) + step);
+          seekGlobal(position + step);
           break;
         case ",":
           e.preventDefault();
-          seekGlobal((currentMs() ?? 0) - 1000 / 30);
+          seekGlobal(position - 1000 / 30);
           break;
         case ".":
           e.preventDefault();
-          seekGlobal((currentMs() ?? 0) + 1000 / 30);
+          seekGlobal(position + 1000 / 30);
           break;
         default:
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canControl, currentMs, seekGlobal, togglePlay]);
+  }, [canControl, seekGlobal, seeker, segIndex, src, togglePlay, tuned.starts]);
 
   const applyVolume = (v: number) => {
     setVolume(v);
@@ -351,6 +361,20 @@ export function ReplayPlayer({
     }
   };
 
+  const applyPendingSeek = () => {
+    const v = videoRef.current;
+    const want = pendingSeek.current;
+    if (!want || !v || !src || v.getAttribute("src") !== src) return;
+    // WKWebView can finish a metadata-only seek without reaching the requested frame.
+    if (v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      v.preload = "auto";
+      return;
+    }
+    pendingSeek.current = null;
+    seeker.seek(v, want.sec);
+    if (want.play) void v.play().catch(() => setPlaying(false));
+  };
+
   const onLoadedMetadata = () => {
     const v = videoRef.current;
     if (!v || !segment || !src || v.getAttribute("src") !== src) return;
@@ -360,11 +384,7 @@ export function ReplayPlayer({
     v.playbackRate = rate;
     v.volume = volume;
     v.muted = muted;
-    const want = pendingSeek.current;
-    if (!want) return;
-    pendingSeek.current = null;
-    v.currentTime = want.sec;
-    if (want.play) void v.play().catch(() => setPlaying(false));
+    applyPendingSeek();
   };
 
   // The range previews every step; the session file is written once when the drag ends.
@@ -382,6 +402,14 @@ export function ReplayPlayer({
       await api.setSessionOffset(sessionId, clamped);
     } catch {
       // An offset persistence failure must not interrupt playback.
+    }
+  };
+
+  const openRecordingFolder = async () => {
+    try {
+      await api.openRecordingFolder();
+    } catch (e) {
+      toast.error(errMsg(e));
     }
   };
 
@@ -540,7 +568,7 @@ export function ReplayPlayer({
                   <Button
                     size="sm"
                     variant="subtle"
-                    onClick={() => void api.openRecordingFolder()}
+                    onClick={openRecordingFolder}
                   >
                     <FolderOpen className="size-4" />
                     {t("replay.folder")}
@@ -558,6 +586,8 @@ export function ReplayPlayer({
                     onTimeUpdate={onTimeUpdate}
                     onEnded={onEnded}
                     onLoadedMetadata={onLoadedMetadata}
+                    onLoadedData={applyPendingSeek}
+                    onSeeked={(e) => seeker.settled(e.currentTarget)}
                     onError={() => {
                       if (src && videoRef.current?.getAttribute("src") === src)
                         setFailedUrl(src);
@@ -821,7 +851,7 @@ export function ReplayPlayer({
               <Button
                 size="sm"
                 variant="ghost"
-                onClick={() => void api.openRecordingFolder()}
+                onClick={openRecordingFolder}
                 title={t("replay.folder")}
                 aria-label={t("replay.folder")}
               >

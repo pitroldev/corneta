@@ -310,12 +310,48 @@ pub fn stop(server: &Mutex<StudioServer>) {
     s.port = 0;
 }
 
-/// UDP connect selects a route without sending a packet.
 pub(crate) fn lan_ipv4() -> Option<Ipv4Addr> {
+    let address = routed_ipv4();
+    #[cfg(target_os = "linux")]
+    let address = address.or_else(linux_interface_ipv4);
+    address
+}
+
+/// UDP connect selects a route without sending a packet.
+fn routed_ipv4() -> Option<Ipv4Addr> {
     let sock = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
     sock.connect((Ipv4Addr::new(8, 8, 8, 8), 80)).ok()?;
     match sock.local_addr().ok()?.ip() {
         IpAddr::V4(v4) if !v4.is_loopback() => Some(v4),
         _ => None,
     }
+}
+
+#[cfg(target_os = "linux")]
+fn linux_interface_ipv4() -> Option<Ipv4Addr> {
+    use nix::ifaddrs::getifaddrs;
+    use nix::net::if_::InterfaceFlags;
+
+    let active = InterfaceFlags::IFF_UP | InterfaceFlags::IFF_RUNNING;
+    let mut link_local = None;
+    for interface in getifaddrs().ok()? {
+        if !interface.flags.contains(active)
+            || interface.flags.contains(InterfaceFlags::IFF_LOOPBACK)
+        {
+            continue;
+        }
+        let Some(ip) = interface
+            .address
+            .and_then(|address| address.as_sockaddr_in().map(|ipv4| ipv4.ip()))
+        else {
+            continue;
+        };
+        if ip.is_private() {
+            return Some(ip);
+        }
+        if ip.is_link_local() {
+            link_local.get_or_insert(ip);
+        }
+    }
+    link_local
 }

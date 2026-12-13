@@ -8,8 +8,8 @@ import { cardFonts, DISPLAY_FONT, LABEL_FONT } from "./fonts";
 import { Badge, BrandMark, CARD_COLORS, DESTINATIONS } from "./parts";
 
 const TAGLINE: Record<Locale, string> = {
-  "pt-BR": "Multistream local e gratuito para Windows",
-  en: "Free local multistream for Windows",
+  "pt-BR": "Multistream local e gratuito · Windows, macOS e Linux",
+  en: "Free local multistream · Windows, macOS and Linux",
 };
 
 export type ArticleCardParams = Promise<{

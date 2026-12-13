@@ -1,0 +1,95 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        110000000000000000000001 = {
+            isa = PBXProject;
+            buildConfigurationList = 110000000000000000000002;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            knownRegions = (en, Base);
+            mainGroup = 110000000000000000000004;
+            productRefGroup = 110000000000000000000005;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (110000000000000000000006);
+        };
+        110000000000000000000002 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (110000000000000000000003);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        110000000000000000000003 = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                SDKROOT = macosx;
+                MACOSX_DEPLOYMENT_TARGET = 14.0;
+                SWIFT_VERSION = 5.0;
+                ONLY_ACTIVE_ARCH = YES;
+            };
+        };
+        110000000000000000000004 = {
+            isa = PBXGroup;
+            children = (11000000000000000000000A, 110000000000000000000005);
+            sourceTree = "<group>";
+        };
+        110000000000000000000005 = {
+            isa = PBXGroup;
+            children = (11000000000000000000000C);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        110000000000000000000006 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = 110000000000000000000007;
+            buildPhases = (110000000000000000000009);
+            buildRules = ();
+            dependencies = ();
+            name = CornetaUITests;
+            productName = CornetaUITests;
+            productReference = 11000000000000000000000C;
+            productType = "com.apple.product-type.bundle.ui-testing";
+        };
+        110000000000000000000007 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (110000000000000000000008);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        110000000000000000000008 = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                CODE_SIGN_IDENTITY = "-";
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = br.com.pitroldev.corneta.contributor.uitests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+            };
+        };
+        110000000000000000000009 = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (11000000000000000000000B);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        11000000000000000000000A = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.swift;
+            path = SettingsUITests.swift;
+            sourceTree = "<group>";
+        };
+        11000000000000000000000B = { isa = PBXBuildFile; fileRef = 11000000000000000000000A; };
+        11000000000000000000000C = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.cfbundle;
+            includeInIndex = 0;
+            path = CornetaUITests.xctest;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+    };
+    rootObject = 110000000000000000000001;
+}

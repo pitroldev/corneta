@@ -1,11 +1,46 @@
 import type { MessageKey } from "./i18n";
 
+const DESKTOP_SHORTCUTS_KEY = "corneta.desktop-shortcuts";
+
+export function desktopShortcutsEnabled(): boolean {
+  try {
+    return localStorage.getItem(DESKTOP_SHORTCUTS_KEY) === "enabled";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberDesktopShortcuts(enabled: boolean): void {
+  try {
+    if (enabled) localStorage.setItem(DESKTOP_SHORTCUTS_KEY, "enabled");
+    else localStorage.removeItem(DESKTOP_SHORTCUTS_KEY);
+  } catch {
+    // The active portal session remains usable when persistent storage is unavailable.
+  }
+}
+
+export function desktopShortcutLabels(
+  translate: (key: MessageKey) => string,
+): [string, string, string] {
+  return [
+    translate("settings.hotkey.live"),
+    translate("settings.hotkey.markMoment"),
+    translate("settings.hotkey.brb"),
+  ];
+}
+
 export type ShortcutFailureCode =
-  "invalid" | "inUse" | "registerFailed" | "unregisterFailed" | "cleanupFailed";
+  | "invalid"
+  | "inUse"
+  | "unavailable"
+  | "registerFailed"
+  | "unregisterFailed"
+  | "cleanupFailed";
 
 const failureKeys: Record<ShortcutFailureCode, MessageKey> = {
   invalid: "settings.hotkey.toast.invalid",
   inUse: "settings.hotkey.toast.inUse",
+  unavailable: "settings.hotkey.toast.unavailable",
   registerFailed: "settings.hotkey.toast.registerFailed",
   unregisterFailed: "settings.hotkey.toast.unregisterFailed",
   cleanupFailed: "settings.hotkey.toast.cleanupFailed",
@@ -18,6 +53,34 @@ export function shortcutErrorKey(error: unknown): MessageKey {
     Object.prototype.hasOwnProperty.call(failureKeys, code)
     ? failureKeys[code as ShortcutFailureCode]
     : failureKeys.registerFailed;
+}
+
+export function navigationShortcutIndex(
+  event: Pick<
+    KeyboardEvent,
+    | "key"
+    | "code"
+    | "altKey"
+    | "ctrlKey"
+    | "metaKey"
+    | "shiftKey"
+    | "isComposing"
+    | "defaultPrevented"
+  >,
+): number {
+  if (
+    !event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    event.defaultPrevented
+  )
+    return -1;
+  if (/^[1-9]$/.test(event.key)) return Number(event.key) - 1;
+  // Option can produce a symbol even when the physical key is on the number row.
+  if (!event.shiftKey && /^Digit[1-9]$/.test(event.code))
+    return Number(event.code.slice(-1)) - 1;
+  return -1;
 }
 
 export type ShortcutCaptureResult =
@@ -118,13 +181,27 @@ const MODIFIER_LABELS: Record<string, string> = {
 };
 
 /** Human label for a stored accelerator: "CommandOrControl+Alt+KeyL" → "Ctrl+Alt+L". */
-export function shortcutLabel(value: string): string {
+export function shortcutLabel(
+  value: string,
+  mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform),
+): string {
+  const labels = mac
+    ? {
+        ...MODIFIER_LABELS,
+        CommandOrControl: "⌘",
+        CmdOrCtrl: "⌘",
+        Super: "⌘",
+        Meta: "⌘",
+        Option: "⌥",
+        Alt: "⌥",
+      }
+    : MODIFIER_LABELS;
   return value
     .split("+")
     .filter(Boolean)
     .map(
       (part) =>
-        MODIFIER_LABELS[part] ??
+        labels[part] ??
         part.replace(/^Key([A-Z])$/, "$1").replace(/^Digit(\d)$/, "$1"),
     )
     .join("+");

@@ -1,5 +1,4 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { useConfirm } from "../lib/useConfirm";
 import { matchesSetting } from "../lib/settingsSearch";
 import * as RTabs from "@radix-ui/react-tabs";
 import {
@@ -18,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Modal } from "../components/Modal";
 import { Select } from "../components/Select";
 import { TelemetrySettingsPanel } from "../components/TelemetryConsent";
 import {
@@ -40,6 +40,7 @@ import {
 } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { shortcutErrorKey } from "../lib/shortcuts";
+import { DesktopShortcutSettings } from "./settings/DesktopShortcutSettings";
 import { addStep } from "../lib/telemetry";
 import { toast } from "../lib/toast";
 import type { AppSettings } from "../lib/types";
@@ -129,13 +130,28 @@ export function SettingsScreen() {
   const requestedTab = useStore((s) => s.settingsTab);
   const setSettingsTab = useStore((s) => s.setSettingsTab);
 
-  const importStep = useConfirm();
+  const [confirmImport, setConfirmImport] = useState(false);
   const [tab, setTab] = useState<SettingsTab>(
     () => (requestedTab as SettingsTab) || "general",
   );
   const [portDraft, setPortDraft] = useState<string | null>(null);
   const [shortcutBusy, setShortcutBusy] = useState(false);
+  const [desktopShortcuts, setDesktopShortcuts] = useState<boolean>();
   const shortcutPending = useRef(false);
+  useEffect(() => {
+    let open = true;
+    void api
+      .usesDesktopShortcuts()
+      .then((desktop) => {
+        if (open) setDesktopShortcuts(desktop);
+      })
+      .catch(() => {
+        if (open) setDesktopShortcuts(false);
+      });
+    return () => {
+      open = false;
+    };
+  }, []);
   const changeShortcut = async (
     action: ShortcutAction,
     key: ShortcutSetting,
@@ -314,7 +330,7 @@ export function SettingsScreen() {
     }
   };
   const onImport = async () => {
-    if (!importStep.confirm()) return;
+    setConfirmImport(false);
     try {
       if (await api.importConfig()) {
         await load(t);
@@ -708,47 +724,56 @@ export function SettingsScreen() {
                 {t("settings.hotkey.title")}
               </span>
             </h3>
-            <p className="mb-3 text-xs text-ink-faint">
-              {t("settings.hotkey.desc")}
-            </p>
-            <div className="space-y-2.5">
-              {SHORTCUTS.map(({ action, key, label }) => (
-                <div
-                  data-setting-row
-                  key={action}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <span
-                    tabIndex={-1}
-                    id={`shortcut-${action}`}
-                    className="w-44 shrink-0 text-sm text-ink-muted"
-                  >
-                    {t(label)}
-                  </span>
-                  <ShortcutCapture
-                    labelledBy={`shortcut-${action}`}
-                    value={settings[key]}
-                    disabled={shortcutBusy}
-                    onChange={(value) =>
-                      void changeShortcut(action, key, value)
-                    }
-                  />
-                  {settings[key] && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={shortcutBusy}
-                      aria-label={t("components.shortcuts.clear", {
-                        action: t(label),
-                      })}
-                      onClick={() => void changeShortcut(action, key, "")}
-                    >
-                      <X className="size-4" /> {t("settings.hotkey.clear")}
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
+            {desktopShortcuts ? (
+              <DesktopShortcutSettings />
+            ) : (
+              desktopShortcuts === false && (
+                <>
+                  <p className="mb-3 text-xs text-ink-faint">
+                    {t("settings.hotkey.desc")}
+                  </p>
+                  <div className="space-y-2.5">
+                    {SHORTCUTS.map(({ action, key, label }) => (
+                      <div
+                        data-setting-row
+                        key={action}
+                        className="flex flex-wrap items-center gap-2"
+                      >
+                        <span
+                          tabIndex={-1}
+                          id={`shortcut-${action}`}
+                          className="w-44 shrink-0 text-sm text-ink-muted"
+                        >
+                          {t(label)}
+                        </span>
+                        <ShortcutCapture
+                          labelledBy={`shortcut-${action}`}
+                          value={settings[key]}
+                          disabled={shortcutBusy}
+                          onChange={(value) =>
+                            void changeShortcut(action, key, value)
+                          }
+                        />
+                        {settings[key] && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={shortcutBusy}
+                            aria-label={t("components.shortcuts.clear", {
+                              action: t(label),
+                            })}
+                            onClick={() => void changeShortcut(action, key, "")}
+                          >
+                            <X className="size-4" />{" "}
+                            {t("settings.hotkey.clear")}
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )
+            )}
           </Card>
 
           <div id="deck" tabIndex={-1}>
@@ -867,14 +892,13 @@ export function SettingsScreen() {
                     {t("settings.data.backup.export")}
                   </Button>
                   <Button
-                    variant={importStep.armed ? "danger" : "subtle"}
+                    variant="subtle"
                     size="sm"
-                    onClick={onImport}
+                    aria-haspopup="dialog"
+                    onClick={() => setConfirmImport(true)}
                   >
                     <Upload className="size-4" />{" "}
-                    {importStep.armed
-                      ? t("settings.data.backup.import.confirm")
-                      : t("settings.data.backup.import")}
+                    {t("settings.data.backup.import")}
                   </Button>
                 </div>
               </SettingRow>
@@ -909,6 +933,27 @@ export function SettingsScreen() {
           </Card>
         </RTabs.Content>
       </RTabs.Root>
+      {confirmImport && (
+        <Modal
+          title={t("settings.data.backup.import.confirm")}
+          onClose={() => setConfirmImport(false)}
+          className="max-w-md"
+        >
+          <Card>
+            <h2 aria-hidden="true" className="text-lg font-bold">
+              {t("settings.data.backup.import.confirm")}
+            </h2>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <Button onClick={() => setConfirmImport(false)}>
+                {t("settings.data.backup.import.cancel")}
+              </Button>
+              <Button variant="danger" onClick={onImport}>
+                {t("settings.data.backup.import.choose")}
+              </Button>
+            </div>
+          </Card>
+        </Modal>
+      )}
     </div>
   );
 }

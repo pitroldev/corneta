@@ -232,6 +232,7 @@ impl Claim<'_> {
         let mut eng = state.engine.lock().unwrap();
         crate::updater::claim_start(&mut eng)?;
         crate::commands::interrupt_upload();
+        CANCEL.store(false, Ordering::SeqCst);
         eng.rehearsing = true;
         eng.start_gen = eng.start_gen.wrapping_add(1);
         Ok(Claim {
@@ -269,11 +270,26 @@ fn emit(app: &AppHandle, report: &RehearsalReport) {
     let _ = app.emit("rehearsal://progress", report);
 }
 
-async fn set_obs_stream(app: &AppHandle, start: bool) -> bool {
-    let configured = crate::config::load(app).settings.obs_password;
+async fn set_obs_stream(config: &AppConfig, start: bool) -> bool {
+    if config.settings.obs_manual
+        || matches!(
+            config.settings.encoder_app.as_deref(),
+            Some("streamlabs" | "other")
+        )
+    {
+        return false;
+    }
+    let password = crate::obs_env::password(&config.settings.obs_password);
+    let url = engine::ingest_url(config);
     tauri::async_runtime::spawn_blocking(move || {
-        let (port, password) = crate::obs_env::connection(&configured);
-        crate::obs::set_stream(crate::commands::OBS_WS_HOST, port, &password, start).is_ok()
+        crate::obs::set_rehearsal_stream(
+            crate::commands::OBS_WS_HOST,
+            crate::obs_env::port(),
+            &password,
+            &url,
+            start,
+        )
+        .unwrap_or(false)
     })
     .await
     .unwrap_or(false)
@@ -281,38 +297,9 @@ async fn set_obs_stream(app: &AppHandle, start: bool) -> bool {
 
 async fn grab_frame(app: &AppHandle, config: &AppConfig) -> Option<String> {
     use base64::Engine as _;
-    let command = app.shell().sidecar("ffmpeg").ok()?.args([
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-analyzeduration",
-        "500000",
-        "-probesize",
-        "524288",
-        "-rw_timeout",
-        "5000000",
-        "-rtmp_enhanced_codecs",
-        "hvc1,av01",
-        "-i",
-        &engine::ingest_url(config),
-        "-an",
-        "-sn",
-        "-frames:v",
-        "1",
-        "-vf",
-        "scale=480:-2",
-        "-q:v",
-        "5",
-        "-f",
-        "image2pipe",
-        "-vcodec",
-        "mjpeg",
-        "pipe:1",
-    ]);
-    let bytes = crate::commands::jpeg_bytes(command).await?;
-    if bytes.len() >= 600_000 {
-        return None;
-    }
+    let bytes = crate::commands::ingest_frame(app, config, true)
+        .await
+        .ok()?;
     Some(format!(
         "data:image/jpeg;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(bytes)
@@ -340,7 +327,6 @@ fn private_provider(
 
 /// Runs the rehearsal to the end, or until it is cancelled, and always leaves everything stopped.
 pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
-    CANCEL.store(false, Ordering::SeqCst);
     let claim = Claim::take(&app)?;
     let config = crate::config::load(&app);
     let enabled: Vec<&Target> = config
@@ -393,7 +379,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
     let stopped = |claim: &Claim<'_>| CANCEL.load(Ordering::SeqCst) || !claim.held();
 
     report.phase = RehearsalPhase::WaitingObs;
-    report.obs_started = set_obs_stream(&app, true).await;
+    report.obs_started = !stopped(&claim) && set_obs_stream(&config, true).await;
     emit(&app, &report);
 
     let wait_started = Instant::now();
@@ -493,7 +479,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
             };
             let spawned = app
                 .shell()
-                .sidecar("ffmpeg")
+                .sidecar(crate::media_tools::FFMPEG)
                 .and_then(|command| command.args(copy_args(&config, &target, &key)).spawn());
             match spawned {
                 Ok((events, child)) => {
@@ -657,7 +643,9 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         }
     }
     // Stop OBS before the server goes away, so it does not sit retrying a dead address.
-    set_obs_stream(&app, false).await;
+    if report.obs_started {
+        set_obs_stream(&config, false).await;
+    }
     crate::commands::kill_sidecar(ingest);
     if let (Some((provider, _, _)), Some(_)) = (&private, &private_open) {
         let (app2, generation) = (app.clone(), claim.generation);

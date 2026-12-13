@@ -17,7 +17,11 @@ import { toast } from "../lib/toast";
 import { issueTopic, obsGuide } from "../lib/platformCheck";
 import { GUIDE_KEY, TOPIC_KEY } from "../lib/platformCheckText";
 import { platformName } from "../lib/platforms";
-import { rehearsalVerdict, type RehearsalVerdict } from "../lib/rehearsal";
+import {
+  rehearsalTested,
+  rehearsalVerdict,
+  type RehearsalVerdict,
+} from "../lib/rehearsal";
 import { errMsg } from "../lib/utils";
 import { cn } from "../lib/utils";
 import { useI18n, type MessageKey } from "../lib/i18n";
@@ -325,6 +329,7 @@ export function RehearsalPanel({
 
   const verdict = rehearsalVerdict(report);
   const good = verdict === "passed" || verdict === "passedWithNotes";
+  const localOnly = good && !report.targets.some(rehearsalTested);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
@@ -342,10 +347,18 @@ export function RehearsalPanel({
         </span>
         <div className="min-w-0 flex-1">
           <h3 ref={headingRef} tabIndex={-1} className="text-2xl leading-tight">
-            {t(VERDICT_TITLE[verdict])}
+            {t(
+              localOnly
+                ? "components.rehearsal.verdict.local.title"
+                : VERDICT_TITLE[verdict],
+            )}
           </h3>
           <p className="mt-1 text-pretty text-sm text-ink-muted">
-            {t(VERDICT_LEAD[verdict])}
+            {t(
+              localOnly
+                ? "components.rehearsal.verdict.local.lead"
+                : VERDICT_LEAD[verdict],
+            )}
           </p>
         </div>
         {/* The frame sits with the verdict it proves, leaving the rows the full width. */}

@@ -1,5 +1,6 @@
 import { EditorialTelemetry } from "@/app/_components/editorial/editorial-telemetry";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import rehypeSlug from "rehype-slug";
@@ -16,6 +17,14 @@ import {
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";
+import { DesktopDownloadVariant } from "@/app/_components/desktop-download-variant";
+import { cn, downloadButton } from "@/app/_components/ui";
+import { DesktopInstallShare } from "@/app/_components/desktop-install-share";
+import {
+  linuxDownloadPagePath,
+  macDownloadPagePath,
+  MICROSOFT_STORE_URL,
+} from "@/lib/download";
 import {
   getPublishedEditorial,
   getPublishedEditorialAlternates,
@@ -38,7 +47,7 @@ import {
   editorialCopy,
   formatEditorialDate,
 } from "@/lib/editorial-copy";
-import { isLocale, localePath } from "@/lib/i18n";
+import { isLocale, localePath, translator } from "@/lib/i18n";
 import { articleStaticParams } from "@/lib/editorial/static-params";
 import { revisionDateTime } from "@/lib/editorial/revision-date";
 import { editorialArticleJsonLd, jsonLdScript } from "@/lib/seo";
@@ -120,7 +129,7 @@ async function registeredPeople(document: PublishedEditorialDocument): Promise<{
   ]);
   if (!author || !reviewer) {
     throw new Error(
-      `Registro editorial inconsistente para ${document.frontmatter.contentId}`,
+      `Missing editorial author or reviewer for ${document.frontmatter.contentId}`,
     );
   }
   return { author, reviewer };
@@ -208,6 +217,7 @@ export default async function EditorialArticlePage({
   const { frontmatter, readingTime, toc } = document;
   const { locale, collection, category } = frontmatter;
   const copy = editorialCopy(locale);
+  const t = translator(locale);
   const collectionCopy = copy.collections[collection];
   const categoryCopy = editorialCategoryCopy(locale, category);
   const collectionPath = editorialCollectionHref(locale, collection);
@@ -216,6 +226,12 @@ export default async function EditorialArticlePage({
   const related = relatedDocuments.filter(
     (candidate) => candidate.frontmatter.locale === locale,
   );
+  const showDownload =
+    (collection === "guides" &&
+      (category === "multistream" || category === "comparisons")) ||
+    (collection === "help" &&
+      category === "getting-started" &&
+      frontmatter.translationKey === "first-stream");
   const breadcrumbData = [
     { name: "Corneta", path: localePath(locale) },
     { name: collectionCopy.label, path: collectionPath },
@@ -337,16 +353,69 @@ export default async function EditorialArticlePage({
             ) : undefined
           }
           after={
-            related.length > 0 ? (
-              <EditorialRelated
-                title={copy.common.relatedTitle}
-                items={related.map((candidate) => ({
-                  href: candidate.href,
-                  label: copy.common.articleKinds[candidate.frontmatter.kind],
-                  title: candidate.frontmatter.title,
-                  summary: candidate.frontmatter.summary,
-                }))}
-              />
+            showDownload || related.length > 0 ? (
+              <>
+                {showDownload && (
+                  <div
+                    className={cn(
+                      "flex flex-col items-start",
+                      related.length > 0 && "mb-6",
+                    )}
+                  >
+                    <DesktopDownloadVariant
+                      mac={
+                        <Link
+                          className={downloadButton}
+                          href={macDownloadPagePath(locale)}
+                          data-telemetry-cta="content_download"
+                        >
+                          {t("hero.download.mac")}
+                        </Link>
+                      }
+                      linux={
+                        <Link
+                          className={downloadButton}
+                          href={linuxDownloadPagePath(locale)}
+                        >
+                          {t("hero.download.linux")}
+                        </Link>
+                      }
+                    >
+                      <a
+                        className={downloadButton}
+                        href={MICROSOFT_STORE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-telemetry-cta="content_download"
+                      >
+                        {t("hero.download.store")}
+                      </a>
+                    </DesktopDownloadVariant>
+                    <Link
+                      className="mt-3 font-semibold underline underline-offset-4"
+                      href={`${localePath(locale)}#desktop-downloads`}
+                      data-telemetry-cta="content_download"
+                    >
+                      {copy.common.downloadOptions}
+                    </Link>
+                    <DesktopDownloadVariant mac={null} linux={null}>
+                      <DesktopInstallShare
+                        locale={locale}
+                        className="items-start"
+                      />
+                    </DesktopDownloadVariant>
+                  </div>
+                )}
+                <EditorialRelated
+                  title={copy.common.relatedTitle}
+                  items={related.map((candidate) => ({
+                    href: candidate.href,
+                    label: copy.common.articleKinds[candidate.frontmatter.kind],
+                    title: candidate.frontmatter.title,
+                    summary: candidate.frontmatter.summary,
+                  }))}
+                />
+              </>
             ) : undefined
           }
         >

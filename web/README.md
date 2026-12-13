@@ -28,14 +28,15 @@ To test your own integrations, the relevant example is [web/.env.example](.env.e
 
 The production build requires `NEXT_PUBLIC_SITE_URL=https://www.corneta.live`; this does not enable arbitrary hosting of forks. On the production host, supply the variables through the host's environment/secret store. See the [configuration matrix](../docs/CONFIGURATION.md) for OAuth, local limits, proxy, precedence and the distinction between secrets and public values. The [release gates](../docs/RELEASE-GATES.md) collect the additional criteria required to distribute the product, including WAF/edge protection on the host.
 
-The download uses the stable `/download` address, with no environment variable or secret.
-The route reads the public `latest.json` of the official GitHub release and redirects
-to the versioned Windows `.exe` installer named in the manifest, after validating the
-repository, platform and version. A valid response may stay in the CDN cache for
-five minutes. If the manifest is invalid or unavailable, the route forwards
-to the `releases/latest` page of the official repository, uncached, instead of inventing
-a file name. This does not change the [desktop updater](../docs/AUTO-UPDATE.md),
-which still uses its own manifest endpoint and verifies the signature.
+The stable `/download` address reads the public `latest.json` from the official
+GitHub release. It defaults to the Windows x64 installer. The localized Mac and
+Linux download pages show the published packages and pass the selected platform
+to the same route. The route validates the repository, platform and version
+before redirecting to the installer. Valid installer redirects can be cached
+for five minutes. If the manifest or package is unavailable, the route redirects
+to the official releases page without caching. The
+[desktop updater](../docs/AUTO-UPDATE.md) uses its own manifest endpoint and
+verifies the signature before installing.
 
 Summary of the site variables:
 

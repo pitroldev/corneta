@@ -160,6 +160,7 @@ fn now_ms() -> u128 {
 fn pc_name() -> String {
     std::env::var("COMPUTERNAME")
         .ok()
+        .or_else(sysinfo::System::host_name)
         .filter(|name| !name.trim().is_empty())
         .unwrap_or_else(|| "PC".into())
 }

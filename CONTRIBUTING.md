@@ -31,7 +31,9 @@ Keep comments short and only to explain a non-obvious constraint, a risk, a comp
 
 For a bug, describe the expected result, the observed result and minimal steps. For a large feature, discuss it in an issue first: a finished implementation does not guarantee the change will be accepted. Keep refactoring, file normalization and behavior changes in separate PRs when possible.
 
-Include version/commit, Windows, OBS, GPU/driver and streaming mode when they are relevant. Use made-up data or minimal sanitized examples; do not attach personal logs/NDJSON/videos indiscriminately. A suspected vulnerability goes to the [private channel](SECURITY.md), not to a public issue.
+For native Apple Silicon or Intel Contributor builds, follow the [macOS guide](docs/MACOS.md) in a disposable checkout.
+
+Include version/commit, operating system, OBS, GPU/driver and streaming mode when they are relevant. Use made-up data or minimal sanitized examples; do not attach personal logs/NDJSON/videos indiscriminately. A suspected vulnerability goes to the [private channel](SECURITY.md), not to a public issue.
 
 ## Where to work
 

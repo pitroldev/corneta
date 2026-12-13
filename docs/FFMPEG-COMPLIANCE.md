@@ -2,6 +2,8 @@
 
 Maintenance guide for the third-party package. Corneta pins a static GPL Windows x64 FFmpeg build; distributing that binary also requires reviewing its sources, libraries, patches, recipes and notices. Corneta's own MIT-licensed code does not change the terms of the distributed components. This technical procedure does not replace legal review.
 
+The [macOS media recipe](../scripts/build-macos-media.sh) verifies the original archives and embeds them with the build configuration and component licenses. The Windows manifest below describes the prebuilt Windows toolchain.
+
 ## Sources of truth
 
 | File                                                           | Contents                                                                |

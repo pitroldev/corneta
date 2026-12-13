@@ -53,6 +53,23 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+pub(super) enum RecordingEvent {
+    CheckHealth,
+    Encoder(Option<CommandEvent>),
+}
+
+pub(super) async fn next_recording_event(
+    events: &mut tauri::async_runtime::Receiver<CommandEvent>,
+    checks: &mut tokio::time::Interval,
+) -> RecordingEvent {
+    tokio::select! {
+        // Frequent encoder progress must not postpone disk, stall or cancellation checks.
+        biased;
+        _ = checks.tick() => RecordingEvent::CheckHealth,
+        event = events.recv() => RecordingEvent::Encoder(event),
+    }
+}
+
 /// Recording failures must not change the live stream's state.
 pub async fn run(
     app: AppHandle,
@@ -85,7 +102,7 @@ pub async fn run(
         let out = domain::video_path(&dir, &id, seg);
         let spawned = app
             .shell()
-            .sidecar("ffmpeg")
+            .sidecar(crate::media_tools::FFMPEG)
             .and_then(|c| c.args(domain::record_args(&source, &out)).spawn());
         let (mut rx, child) = match spawned {
             Ok(v) => v,
@@ -118,17 +135,11 @@ pub async fn run(
         let mut last_disk = Instant::now();
         let mut reason = REASON_DIED;
 
-        let mut watchdog = tokio::time::interval(Duration::from_secs(2));
-        watchdog.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        watchdog.tick().await;
+        let mut checks = tokio::time::interval(Duration::from_secs(2));
+        checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            let ev = tokio::select! {
-                biased;
-                _ = watchdog.tick() => Err(()),
-                event = rx.recv() => Ok(event),
-            };
-            match ev {
-                Ok(Some(CommandEvent::Stdout(b))) => {
+            match next_recording_event(&mut rx, &mut checks).await {
+                RecordingEvent::Encoder(Some(CommandEvent::Stdout(b))) => {
                     let text = String::from_utf8_lossy(&b);
                     for line in text.lines() {
                         let Some(out_ms) = domain::parse_out_time_ms(line) else {
@@ -156,16 +167,17 @@ pub async fn run(
                         }
                     }
                 }
-                Ok(Some(CommandEvent::Stderr(b))) => {
+                RecordingEvent::Encoder(Some(CommandEvent::Stderr(b))) => {
                     let raw = String::from_utf8_lossy(&b);
                     let t = raw.trim();
                     if !t.is_empty() {
                         log::warn!("recording/ffmpeg: {t}");
                     }
                 }
-                Ok(Some(CommandEvent::Terminated(_))) | Ok(None) => break,
-                Ok(Some(_)) => {}
-                Err(_) => {
+                RecordingEvent::Encoder(Some(CommandEvent::Terminated(_)))
+                | RecordingEvent::Encoder(None) => break,
+                RecordingEvent::Encoder(Some(_)) => {}
+                RecordingEvent::CheckHealth => {
                     if !running.load(Ordering::Relaxed) {
                         reason = domain::REASON_STOP;
                         break;
@@ -289,15 +301,34 @@ async fn finalize(app: &AppHandle, session_path: &Path, seg: u32, src: &Path) {
 }
 
 pub async fn test_record(app: &AppHandle, dir: &Path) -> Result<String, String> {
-    let out = dir.join("corneta-teste.mp4");
+    let preview = reserve_test_recording(dir).map_err(|e| e.to_string())?;
     let cmd = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
-        .args(domain::test_args(&out));
+        .args(domain::test_args(&preview));
     let res = cmd.output().await.map_err(|e| e.to_string())?;
     if !res.status.success() {
         return Err(String::from_utf8_lossy(&res.stderr).trim().to_string());
     }
-    Ok(out.to_string_lossy().to_string())
+    let saved = preview.keep().map_err(|e| e.to_string())?;
+    Ok(saved.to_string_lossy().into_owned())
+}
+
+pub(super) fn reserve_test_recording(dir: &Path) -> std::io::Result<tempfile::TempPath> {
+    // Reserve the final filename exclusively. Some removable volumes cannot rename exclusively or hard-link.
+    let reserve = |name: &str| {
+        tempfile::Builder::new()
+            .prefix(name)
+            .rand_bytes(0)
+            .tempfile_in(dir)
+    };
+    let file = match reserve(domain::TEST_VIDEO) {
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let id = uuid::Uuid::new_v4().simple();
+            reserve(&format!("corneta-teste-{id}.mp4"))
+        }
+        result => result,
+    }?;
+    Ok(file.into_temp_path())
 }

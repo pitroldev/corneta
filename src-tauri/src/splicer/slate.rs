@@ -1,5 +1,8 @@
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::io;
+use std::path::Path;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
 use super::avc::{parse_video_seqhdr, tag_is_idr, AvcC};
@@ -12,6 +15,7 @@ use crate::platforms::VideoCodec;
 pub(super) const SLATE_FPS: u32 = 30;
 /// Cap cached slate duration to bound setup time and encoded-frame memory.
 pub(super) const SLATE_VIDEO_MAX_SEC: u64 = 30;
+pub(super) const ENCODER_STALL_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub(super) struct SlateFrame {
     pub keyframe: bool,
@@ -39,20 +43,12 @@ pub(super) fn map_profile(profile_idc: u8) -> Option<&'static str> {
     }
 }
 
-/// Tauri places sidecars beside the executable without the target-triple suffix.
-pub(super) fn ffmpeg_path() -> Option<PathBuf> {
-    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let name = if cfg!(windows) {
-        "ffmpeg.exe"
-    } else {
-        "ffmpeg"
-    };
-    let p = dir.join(name);
-    p.exists().then_some(p)
-}
+pub(super) use crate::media_tools::ffmpeg_path;
 
 pub(super) fn base_cmd(ffmpeg: &Path) -> Command {
-    let mut cmd = Command::new(ffmpeg);
+    let cmd = Command::new(ffmpeg);
+    #[cfg(windows)]
+    let mut cmd = cmd;
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -66,17 +62,81 @@ pub(super) fn kill(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// Cap every encoder at the program bitrate with a one-second buffer. Hardware encoders aim at
-/// half of it so they stay in VBR instead of padding a still slate up to the cap.
+pub(super) fn encode_slate(
+    command: &mut Command,
+    output: &Path,
+    running: &AtomicBool,
+    stall_timeout: Duration,
+) -> io::Result<ExitStatus> {
+    if !running.load(Ordering::Relaxed) {
+        return Err(io::ErrorKind::Interrupted.into());
+    }
+    let mut child = command
+        // The stall detector needs to see each muxed packet even before FFmpeg fills its buffer.
+        .args(["-flush_packets", "1"])
+        .arg(output)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut last_change = Instant::now();
+    let mut last_size = None;
+    let error = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Err(error) => break error,
+            Ok(None) => {}
+        }
+        if !running.load(Ordering::Relaxed) {
+            break io::ErrorKind::Interrupted.into();
+        }
+        // Track output progress so slow encoders can finish while a stalled driver releases setup.
+        let size = std::fs::metadata(output).ok().map(|file| file.len());
+        if size != last_size {
+            last_size = size;
+            last_change = Instant::now();
+        } else if last_change.elapsed() >= stall_timeout {
+            let reason = format!(
+                "slate encoder output stayed at {} bytes for {stall_timeout:?}",
+                size.unwrap_or(0)
+            );
+            log::warn!("splicer: {reason}");
+            break io::Error::new(io::ErrorKind::TimedOut, reason);
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    kill(&mut child);
+    Err(error)
+}
+
 fn rate_args(encoder: &str, kbps: u32) -> Vec<String> {
     let mut args: Vec<String> = match encoder {
         "libx264" => vec!["-crf".into(), "23".into()],
-        "libsvtav1" => vec!["-crf".into(), "35".into()],
+        "libsvtav1" => vec![
+            "-crf".into(),
+            "35".into(),
+            "-svtav1-params".into(),
+            "mbr-overshoot-pct=0".into(),
+        ],
         _ => vec!["-b:v".into(), format!("{}k", (kbps / 2).max(1))],
     };
-    let peak = format!("{kbps}k");
+    // SVT's capped CRF can overshoot its target over a short, high-motion loop.
+    let peak = if encoder == "libsvtav1" {
+        (u64::from(kbps) * 85 / 100).max(1)
+    } else {
+        u64::from(kbps)
+    };
+    let peak = format!("{peak}k");
     args.extend(["-maxrate".into(), peak.clone(), "-bufsize".into(), peak]);
     args
+}
+
+fn within_software_av1_budget(frames: &[SlateFrame], kbps: u32) -> bool {
+    let bits = frames
+        .iter()
+        .map(|frame| frame.data.len() as u64 * 8)
+        .sum::<u64>();
+    bits * u64::from(SLATE_FPS) <= u64::from(kbps) * 1000 * frames.len() as u64
 }
 
 pub(super) fn slate_encoder_candidates(
@@ -86,11 +146,25 @@ pub(super) fn slate_encoder_candidates(
     kbps: u32,
 ) -> Option<Vec<Vec<String>>> {
     let hardware = |enc: &str| -> Vec<String> {
-        let mut args: Vec<String> = ["-c:v", enc, "-g", gop, "-bf", "0", "-pix_fmt", "yuv420p"]
+        let mut args: Vec<String> = ["-c:v", enc, "-g", gop, "-bf", "0"]
             .map(String::from)
             .to_vec();
+        if !crate::vaapi::is_encoder(enc) {
+            args.extend(["-pix_fmt", "yuv420p"].map(String::from));
+        }
         args.extend(rate_args(enc, kbps));
         args
+    };
+    let hardware_candidates = |order: [&str; 3], vaapi: &str| {
+        let mut list: Vec<_> = order.into_iter().map(hardware).collect();
+        if crate::vaapi::device().is_some() {
+            if hw_codec == Some(crate::vaapi::H264_CODEC) {
+                list.insert(0, hardware(vaapi));
+            } else {
+                list.push(hardware(vaapi));
+            }
+        }
+        list
     };
     match obs.codec() {
         VideoCodec::H264 => {
@@ -116,12 +190,15 @@ pub(super) fn slate_encoder_candidates(
         }
         // Use only hardware HEVC encoders; fall back to the H.264 compositor when unavailable.
         VideoCodec::Hevc => {
+            if cfg!(target_os = "macos") || hw_codec == Some("h264_videotoolbox") {
+                return Some(vec![hardware("hevc_videotoolbox")]);
+            }
             let order = match hw_codec {
                 Some("h264_qsv") => ["hevc_qsv", "hevc_nvenc", "hevc_amf"],
                 Some("h264_amf") => ["hevc_amf", "hevc_nvenc", "hevc_qsv"],
                 _ => ["hevc_nvenc", "hevc_qsv", "hevc_amf"],
             };
-            Some(order.into_iter().map(hardware).collect())
+            Some(hardware_candidates(order, "hevc_vaapi"))
         }
         VideoCodec::Av1 => {
             let hw_order = match hw_codec {
@@ -129,7 +206,7 @@ pub(super) fn slate_encoder_candidates(
                 Some("h264_amf") => ["av1_amf", "av1_nvenc", "av1_qsv"],
                 _ => ["av1_nvenc", "av1_qsv", "av1_amf"],
             };
-            let mut list: Vec<Vec<String>> = hw_order.into_iter().map(hardware).collect();
+            let mut list = hardware_candidates(hw_order, "av1_vaapi");
             let mut software: Vec<String> = [
                 "-c:v",
                 "libsvtav1",
@@ -266,31 +343,6 @@ fn cache_encoded(app: &AppHandle, source: &Path, slate: &Slate, obs: &AvcC, spec
     }
 }
 
-fn encode(ffmpeg: &Path, args: &[String], spec: &SlateMediaSpec) -> bool {
-    let Ok(mut child) = base_cmd(ffmpeg)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-    else {
-        return false;
-    };
-    crate::job::adopt(&child);
-    let started = std::time::Instant::now();
-    while spec.running.load(std::sync::atomic::Ordering::Relaxed)
-        && started.elapsed().as_secs() < 90
-    {
-        match child.try_wait() {
-            Ok(Some(status)) => return status.success(),
-            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(25)),
-            Err(_) => break,
-        }
-    }
-    kill(&mut child);
-    false
-}
-
 pub(super) fn build_slate_media(
     app: &AppHandle,
     ffmpeg: &Path,
@@ -327,7 +379,10 @@ fn build_slate_still(
     std::fs::write(&src, still).ok()?;
     let mut frames_out = None;
     for enc_args in candidates {
-        let mut args: Vec<String> = vec![
+        let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
+        let mut args = Vec::new();
+        let upload = crate::vaapi::add_device(&mut args, &enc_args[1]);
+        args.extend([
             "-hide_banner".into(),
             "-loglevel".into(),
             "error".into(),
@@ -347,23 +402,28 @@ fn build_slate_still(
             "-t".into(),
             "2".into(),
             "-vf".into(),
-            format!("scale={}:{}", obs.info.width, obs.info.height),
-        ];
-        args.extend(enc_args);
-        args.extend([
-            "-an".into(),
-            "-f".into(),
-            "flv".into(),
-            out.to_string_lossy().to_string(),
+            crate::vaapi::filter(
+                format!("scale={}:{}", obs.info.width, obs.info.height),
+                upload,
+            ),
         ]);
-        if !spec.running.load(std::sync::atomic::Ordering::Relaxed) {
-            break;
-        }
-        if !encode(ffmpeg, &args, spec) {
+        args.extend(enc_args);
+        args.extend(["-an", "-f", "flv"].map(String::from));
+        let ok = encode_slate(
+            base_cmd(ffmpeg).args(args),
+            &out,
+            &spec.running,
+            ENCODER_STALL_TIMEOUT,
+        )
+        .is_ok_and(|s| s.success());
+        if !ok {
             continue;
         }
         if let Ok(flv) = std::fs::read(&out) {
             if let Some((frames, _audio)) = extract_slate_media(&flv) {
+                if software_av1 && !within_software_av1_budget(&frames, spec.video_kbps) {
+                    continue;
+                }
                 if frames.first().is_some_and(|f| f.keyframe) {
                     cache_encoded(app, &out, &Slate::Still(still.clone()), obs, spec);
                     frames_out = Some(frames);
@@ -396,7 +456,10 @@ fn build_slate_video(
     let original = std::fs::metadata(path).ok()?.modified().ok()?;
     let mut media_out = None;
     for enc_args in candidates {
-        let mut args: Vec<String> = vec![
+        let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
+        let mut args = Vec::new();
+        let upload = crate::vaapi::add_device(&mut args, &enc_args[1]);
+        args.extend([
             "-hide_banner".into(),
             "-loglevel".into(),
             "error".into(),
@@ -406,11 +469,14 @@ fn build_slate_video(
             "-t".into(),
             SLATE_VIDEO_MAX_SEC.to_string(),
             "-vf".into(),
-            format!(
-                "scale={}:{},fps={}",
-                obs.info.width, obs.info.height, SLATE_FPS
+            crate::vaapi::filter(
+                format!(
+                    "scale={}:{},fps={}",
+                    obs.info.width, obs.info.height, SLATE_FPS
+                ),
+                upload,
             ),
-        ];
+        ]);
         args.extend(enc_args);
         if spec.preview {
             args.extend(["-frames:v", "1", "-an"].map(String::from));
@@ -432,15 +498,22 @@ fn build_slate_video(
         } else {
             args.push("-an".into());
         }
-        args.extend(["-f".into(), "flv".into(), out.to_string_lossy().to_string()]);
-        if !spec.running.load(std::sync::atomic::Ordering::Relaxed) {
-            break;
-        }
-        if !encode(ffmpeg, &args, spec) {
+        args.extend(["-f", "flv"].map(String::from));
+        let ok = encode_slate(
+            base_cmd(ffmpeg).args(args),
+            &out,
+            &spec.running,
+            ENCODER_STALL_TIMEOUT,
+        )
+        .is_ok_and(|s| s.success());
+        if !ok {
             continue;
         }
         if let Ok(flv) = std::fs::read(&out) {
             if let Some(media) = extract_slate_media(&flv) {
+                if software_av1 && !within_software_av1_budget(&media.0, spec.video_kbps) {
+                    continue;
+                }
                 if media.0.first().is_some_and(|f| f.keyframe) {
                     if !spec.preview
                         && std::fs::metadata(path).and_then(|m| m.modified()).ok() == Some(original)

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { downloadMetadata, RELEASES_URL } from "../download";
+import { DOWNLOAD_PATH, downloadMetadata, RELEASES_URL } from "../download";
 import { readBoundedText } from "./bounded-body";
 
 const MANIFEST_URL = `${RELEASES_URL}/download/latest.json`;
@@ -11,16 +11,50 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function manifestDownloadUrl(manifest: unknown): string | null {
+const NATIVE_SIGNED_ASSETS = {
+  "darwin-aarch64": "aarch64.app.tar.gz",
+  "darwin-x86_64": "x86_64.app.tar.gz",
+  "linux-aarch64-appimage": "aarch64.AppImage",
+  "linux-aarch64-deb": "aarch64.deb",
+  "linux-x86_64-appimage": "x86_64.AppImage",
+  "linux-x86_64-deb": "x86_64.deb",
+} as const;
+
+type Platform = "windows-x86_64" | keyof typeof NATIVE_SIGNED_ASSETS;
+
+export function isInstallerPlatform(value: string): value is Platform {
+  return (
+    value === "windows-x86_64" || Object.hasOwn(NATIVE_SIGNED_ASSETS, value)
+  );
+}
+
+function manifestDownloadUrl(
+  manifest: unknown,
+  target: Platform,
+): string | null {
   if (!isRecord(manifest) || !isRecord(manifest.platforms)) return null;
-  const platform = manifest.platforms["windows-x86_64"];
+  const platform = manifest.platforms[target];
   if (!isRecord(platform) || typeof platform.url !== "string") return null;
+  if (target !== "windows-x86_64") {
+    const version = manifest.version;
+    if (
+      typeof version !== "string" ||
+      !/^\d+\.\d+\.\d+$/.test(version) ||
+      typeof platform.signature !== "string" ||
+      !platform.signature.trim()
+    )
+      return null;
+    const asset = "Corneta_" + version + "_" + NATIVE_SIGNED_ASSETS[target];
+    const url =
+      RELEASES_URL.replace(/\/latest$/, "/download/v" + version + "/") + asset;
+    return platform.url === url ? url.replace(/\.app\.tar\.gz$/, ".dmg") : null;
+  }
   const download = downloadMetadata(platform.url);
   if (!download?.version || download.version !== manifest.version) return null;
   return download.url;
 }
 
-export async function latestInstallerUrl(): Promise<string | null> {
+async function latestManifest(): Promise<unknown> {
   try {
     const response = await fetch(MANIFEST_URL, {
       headers: { Accept: "application/json" },
@@ -36,8 +70,48 @@ export async function latestInstallerUrl(): Promise<string | null> {
       MAX_MANIFEST_BYTES,
       MANIFEST_TIMEOUT_MS,
     );
-    return manifestDownloadUrl(JSON.parse(body));
+    return JSON.parse(body);
   } catch {
     return null;
   }
+}
+
+export async function latestInstallerUrl(
+  target: Platform = "windows-x86_64",
+): Promise<string | null> {
+  return manifestDownloadUrl(await latestManifest(), target);
+}
+
+export async function latestMacInstallers() {
+  const manifest = await latestManifest();
+  if (!isRecord(manifest) || !isRecord(manifest.platforms)) return null;
+  return {
+    arm: manifestDownloadUrl(manifest, "darwin-aarch64"),
+    intel: manifestDownloadUrl(manifest, "darwin-x86_64"),
+  };
+}
+
+export async function latestLinuxInstallers() {
+  const manifest = await latestManifest();
+  if (!isRecord(manifest) || !isRecord(manifest.platforms)) return null;
+
+  return (["x86_64", "aarch64"] as const).map((architecture) => {
+    const deb = `linux-${architecture}-deb` as const;
+    const appimage = manifestDownloadUrl(
+      manifest,
+      `linux-${architecture}-appimage`,
+    );
+    return {
+      architecture,
+      deb: manifestDownloadUrl(manifest, deb)
+        ? DOWNLOAD_PATH + "?platform=" + deb
+        : null,
+      appimage: appimage
+        ? {
+            url: appimage,
+            filename: appimage.slice(appimage.lastIndexOf("/") + 1),
+          }
+        : null,
+    };
+  });
 }

@@ -23,6 +23,65 @@ in English and Portuguese, with the installers.
 - Reduced redundant work in stream preparation, bitrate adaptation, slate switching, replay, reports and clip exports. Phone Deck batches messages and limits work for slow clients.
 - Improved keyboard navigation, focus, contrast, small window layouts, unsaved edit prompts and live control feedback.
 - The site separates editorial styles, caches public installer metadata and provider settings, and supports shared Kick rate limits through Upstash Redis REST.
+## [0.19.0] - 2026-12-07
+
+### Added
+
+- Native Linux .deb and AppImage installers for x86-64 and ARM64, with signed in-app updates for each format.
+- OBS discovery on Linux for native and Flatpak installations, with stream keys stored through Secret Service.
+- Global shortcuts on X11 and support for the desktop shortcut portal on Wayland.
+- Open at login on Linux, including when running Corneta from an AppImage.
+- Use Deck and Mesa on a Linux local network without internet access.
+- NVIDIA encoding and decoding through NVENC and NVDEC. Compatible Intel and AMD drivers can use VA-API for H.264 after a device check.
+
+### Changed
+
+- The homepage leads with the Microsoft Store for Windows installs.
+- First-stream, multistream and comparison guides link to the Microsoft Store on Windows and the Mac downloads on macOS.
+
+### Fixed
+
+- Vertical clips keep audio and video in sync and respect the selected duration when the recording contains a gap between video frames.
+
+## [0.18.1] - 2026-12-06
+
+### Added
+
+- Share a link to the Windows download options from a phone.
+
+### Changed
+
+- On a Mac, the website offers the Apple Silicon and Intel installers as its primary downloads.
+- The multistream upload calculator links directly to Corneta in the Microsoft Store.
+- First-stream, multistream and comparison guides link directly to Corneta's download options.
+- The homepage puts the download options above the product demo.
+
+### Fixed
+
+- macOS packaging resumes notarization after a connection interruption and retries disk image creation when the image service is busy.
+- Recording settings preserve long folder paths. On macOS, recordings and exported clips also keep trailing spaces in folder names selected in Finder.
+- Preparing an interrupted recording for replay recovers intact audio and video packets when the last packet was only partially written.
+- Standby video preparation counts small encoded packets as progress while FFmpeg is still writing the file.
+
+## [0.18.0] - 2026-12-01
+
+### Added
+
+- Native macOS 14+ builds for Apple Silicon and Intel, including bundled media tools, VideoToolbox, OBS discovery, Keychain integration, Finder actions and architecture-specific signed distribution.
+
+### Fixed
+
+- Opening or saving settings, reports and diagnostics keeps the desktop event loop responsive while the native file panel is open.
+- Importing settings waits for confirmation and replaces the current configuration only after saving its recovery copy.
+- When OBS starts sending again, Corneta reconnects a stalled input reader while keeping the standby stream and its destinations connected.
+- Repeated login launches keep Corneta in the background. Opening it manually on macOS restores the existing window, including when the first instance is still starting.
+- A temporarily inaccessible credential vault preserves the last confirmed status in Settings and no longer triggers a false lost-key report.
+- Recording continues to monitor available space and stalled timestamps while FFmpeg reports progress.
+- Checking a recording folder preserves existing files. Test recordings keep earlier videos, and macOS warns when the selected volume can disconnect.
+- OBS profile detection follows custom configuration and profile folders, including on macOS.
+- Replay waits for video data before restoring a seek when opening a recording or switching segments.
+- Sidebar shortcuts recognize Option and a number key on Mac keyboard layouts that produce a symbol.
+- Standby image and video preparation releases stalled encoders and respects cancellation during stream setup.
 
 ## [0.17.0] - 2026-11-20
 
@@ -292,7 +351,9 @@ Versions 0.8.2, 0.8.3 and 0.8.4 were never published; their changes are included
 
 - First release published on GitHub, with the Windows installer, `SHA256SUMS.txt` and the third-party compliance bundle.
 
-[Unreleased]: https://github.com/pitroldev/corneta/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/pitroldev/corneta/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/pitroldev/corneta/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/pitroldev/corneta/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/pitroldev/corneta/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/pitroldev/corneta/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/pitroldev/corneta/compare/v0.14.0...v0.15.0

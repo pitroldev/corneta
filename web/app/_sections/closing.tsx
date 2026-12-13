@@ -3,20 +3,18 @@ import { localePath, type Locale, type T } from "@/lib/i18n";
 import Image from "next/image";
 import Link from "next/link";
 import { faqsFor } from "@/lib/content";
-import { DOWNLOAD_PATH, MICROSOFT_STORE_URL } from "@/lib/download";
+import {
+  DOWNLOAD_PATH,
+  linuxDownloadPagePath,
+  macDownloadPagePath,
+  MICROSOFT_STORE_URL,
+} from "@/lib/download";
 import { LEGAL_CNPJ, LEGAL_OPERATOR, legalHref } from "@/lib/legal";
 import { BrandMark } from "../_components/brand-mark";
 import { Mascot, SoundWaves } from "../_components/decor";
-import { ArrowIcon, PlayIcon, WindowsIcon } from "../_components/icons";
+import { ArrowIcon, PlayIcon } from "../_components/icons";
 import { lpMedia } from "@/lib/lp-media";
-import {
-  cn,
-  downloadButton,
-  Section,
-  SectionHeading,
-  Shell,
-  TwoCol,
-} from "../_components/ui";
+import { cn, Section, SectionHeading, Shell, TwoCol } from "../_components/ui";
 import { DownloadButton, StoreDownloadButton } from "./hero";
 
 const FAQ_LIST =
@@ -59,17 +57,14 @@ export function Faq({ t, locale }: { t: T; locale: Locale }) {
               className="max-[980px]:order-1"
             >
               <p>{t("closing.faq.subtitle")}</p>
-              <a
-                className={cn(
-                  downloadButton,
-                  "mt-7 min-h-11 gap-[9px] rounded-sm px-[15px] text-[0.92rem] shadow-[4px_4px_0_0_var(--ink)] [&>svg]:h-[18px] [&>svg]:w-[18px]",
-                )}
-                href={DOWNLOAD_PATH}
-                data-telemetry-cta="faq_download"
-              >
-                <WindowsIcon />
-                <span>{t("closing.faq.cta")}</span>
-              </a>
+              <DownloadButton
+                t={t}
+                compact
+                locale={locale}
+                ctaId="faq_download"
+                label={t("closing.faq.cta")}
+                className="mt-7 shadow-[4px_4px_0_0_var(--ink)]"
+              />
             </SectionHeading>
             <nav
               aria-label={t("closing.faq.more")}
@@ -148,9 +143,16 @@ export function FinalCta({ t, locale }: { t: T; locale: Locale }) {
               {t("closing.cta.title")}
             </h2>
             <div className="mt-8 flex w-[min(420px,100%)] flex-col gap-3.5 [&>a]:w-full [&>p]:text-[0.8rem] [&>p]:font-[650] [&>p]:text-faint">
-              <DownloadButton t={t} ctaId="final_download" />
               <StoreDownloadButton t={t} storeCtaId="final_store" />
-              <p>{t("closing.cta.note")}</p>
+              <DownloadButton
+                t={t}
+                locale={locale}
+                ctaId="final_download"
+                secondaryOnWindows
+              />
+              <p>
+                {t("hero.cta.platforms")} · {t("hero.cta.footnote")}
+              </p>
             </div>
           </div>
           <a
@@ -231,6 +233,19 @@ export function SiteFooter({ t, locale }: { t: T; locale: Locale }) {
                     data-telemetry-cta="footer_download"
                   >
                     {t("closing.footer.download")}
+                  </a>
+                </li>
+                <li>
+                  <a className={FOOTER_LINK} href={macDownloadPagePath(locale)}>
+                    {t("hero.download.mac")}
+                  </a>
+                </li>
+                <li>
+                  <a
+                    className={FOOTER_LINK}
+                    href={linuxDownloadPagePath(locale)}
+                  >
+                    {t("hero.download.linux")}
                   </a>
                 </li>
                 <li>

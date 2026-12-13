@@ -7,15 +7,13 @@ mod platform {
     use std::process::Child;
     use std::sync::OnceLock;
     use windows::core::PCWSTR;
-    use windows::Win32::Foundation::{CloseHandle, DuplicateHandle, DUPLICATE_SAME_ACCESS, HANDLE};
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::System::JobObjects::{
         AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
         SetInformationJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
         JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
-    use windows::Win32::System::Threading::{
-        GetCurrentProcess, OpenProcess, TerminateProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE,
-    };
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_SET_QUOTA, PROCESS_TERMINATE};
 
     pub(super) struct Job(pub(super) HANDLE);
     // SAFETY: a job handle is a kernel object reference that any thread may use.
@@ -76,43 +74,6 @@ mod platform {
             Err(error) => log::warn!("sidecar {pid} could not join the job object: {error}"),
         }
     }
-
-    /// An open handle keeps the PID from being recycled until the watchdog has used it.
-    pub struct Killer(HANDLE);
-    // SAFETY: a process handle is a kernel object reference that any thread may use.
-    unsafe impl Send for Killer {}
-
-    impl Killer {
-        pub fn new(child: &Child) -> Option<Self> {
-            let mut duplicate = HANDLE::default();
-            // SAFETY: duplicates this process's own handle to the child into this process.
-            unsafe {
-                DuplicateHandle(
-                    GetCurrentProcess(),
-                    HANDLE(child.as_raw_handle()),
-                    GetCurrentProcess(),
-                    &mut duplicate,
-                    0,
-                    false,
-                    DUPLICATE_SAME_ACCESS,
-                )
-            }
-            .ok()?;
-            Some(Self(duplicate))
-        }
-
-        pub fn kill(&self) {
-            // SAFETY: the handle stays open until drop.
-            let _ = unsafe { TerminateProcess(self.0, 1) };
-        }
-    }
-
-    impl Drop for Killer {
-        fn drop(&mut self) {
-            // SAFETY: closing the handle duplicated in `new`.
-            let _ = unsafe { CloseHandle(self.0) };
-        }
-    }
 }
 
 #[cfg(not(windows))]
@@ -122,24 +83,29 @@ mod platform {
     pub fn adopt(_: &Child) {}
 
     pub fn adopt_pid(_: u32) {}
-
-    pub struct Killer;
-
-    impl Killer {
-        pub fn new(_: &Child) -> Option<Self> {
-            Some(Self)
-        }
-
-        pub fn kill(&self) {}
-    }
 }
 
-pub use platform::{adopt, adopt_pid, Killer};
+pub use platform::{adopt, adopt_pid};
+
+/// The owning child handle coordinates cancellation and reaping so a delayed watchdog cannot signal a reused PID.
+#[derive(Clone)]
+pub struct WatchedChild(std::sync::Arc<std::sync::Mutex<std::process::Child>>);
+
+impl WatchedChild {
+    pub fn new(child: std::process::Child) -> Self {
+        Self(std::sync::Arc::new(std::sync::Mutex::new(child)))
+    }
+
+    pub fn stop(&self) {
+        let mut child = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
 
 #[cfg(all(test, windows))]
 mod tests {
     use super::platform::{assign, kill_on_close_job};
-    use super::Killer;
     use std::os::windows::io::AsRawHandle;
     use std::process::{Child, Command, Stdio};
     use std::time::{Duration, Instant};
@@ -177,9 +143,10 @@ mod tests {
 
     #[test]
     fn killer_ends_the_process_it_was_made_for() {
-        let mut child = long_running();
-        let killer = Killer::new(&child).expect("process handle");
-        killer.kill();
-        assert!(exits_within(&mut child, Duration::from_secs(5)));
+        let child = super::WatchedChild::new(long_running());
+        let watchdog = child.clone();
+        watchdog.stop();
+        child.stop();
+        assert!(child.0.lock().unwrap().try_wait().unwrap().is_some());
     }
 }

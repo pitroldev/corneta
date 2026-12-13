@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use super::domain::{
     self, AfterSegment, DirCheck, DirProblem, RestartBudget, SegmentProgress, DISK_FLOOR,
@@ -8,13 +8,6 @@ use super::domain::{
 
 const GB: u64 = 1024 * 1024 * 1024;
 const AFTER_SOURCE_WAIT: u128 = domain::WAIT_FOR_SOURCE_MS + 1;
-
-#[cfg(windows)]
-fn bundled_ffmpeg() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("binaries")
-        .join("ffmpeg-x86_64-pc-windows-msvc.exe")
-}
 
 #[test]
 fn out_time_is_parsed_in_milliseconds() {
@@ -215,20 +208,20 @@ fn starting_and_continuing_have_different_disk_thresholds() {
 
 #[test]
 fn network_directory_warns_without_blocking_selection() {
-    let network = DirCheck::healthy("\\\\servidor\\lives", Some(50 * GB));
+    let network = DirCheck::healthy("\\\\servidor\\lives", Some(50 * GB), false);
     assert!(network.ok);
     assert!(network.removable_or_network);
     assert!(!network.low_space);
     assert!(network.error.is_none());
 
-    let low_space = DirCheck::healthy("D:/Lives", Some(GB));
+    let low_space = DirCheck::healthy("D:/Lives", Some(GB), false);
     assert!(
         low_space.ok,
         "low space warns without blocking directory selection"
     );
     assert!(low_space.low_space);
 
-    let long_path = DirCheck::healthy(&format!("D:/{}", "a".repeat(250)), None);
+    let long_path = DirCheck::healthy(&format!("D:/{}", "a".repeat(250)), None, false);
     assert!(long_path.long_path);
     assert!(long_path.free_bytes.is_none());
 }
@@ -244,6 +237,134 @@ fn invalid_directory_returns_a_translatable_protocol_code() {
         assert!(!c.ok);
         assert_eq!(c.error.as_deref(), Some(code));
     }
+}
+
+#[test]
+fn folder_checks_and_recording_tests_preserve_existing_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let dir = directory.path();
+    let existing = dir.join(".corneta-write-test");
+    std::fs::write(&existing, b"existing file").unwrap();
+    assert!(super::disk::check_dir(dir).ok);
+    assert_eq!(std::fs::read(&existing).unwrap(), b"existing file");
+    let preferred = super::ffmpeg::reserve_test_recording(dir)
+        .unwrap()
+        .keep()
+        .unwrap();
+    assert_eq!(preferred, dir.join(domain::TEST_VIDEO));
+    std::fs::write(&preferred, b"existing recording").unwrap();
+    let other = super::ffmpeg::reserve_test_recording(dir).unwrap();
+    let interrupted = super::ffmpeg::reserve_test_recording(dir).unwrap();
+    std::fs::write(&interrupted, b"partial preview").unwrap();
+    drop(interrupted);
+    std::fs::write(&other, b"completed preview").unwrap();
+    let other = other.keep().unwrap();
+    assert!(domain::is_test_video(
+        other.file_name().unwrap().to_str().unwrap()
+    ));
+    assert_eq!(std::fs::read(&other).unwrap(), b"completed preview");
+    assert_eq!(std::fs::read(&preferred).unwrap(), b"existing recording");
+    assert_eq!(std::fs::read_dir(dir).unwrap().count(), 3);
+    assert!(!domain::is_test_video("corneta-teste-other.mp4"));
+}
+
+#[cfg(all(target_os = "macos", corneta_contributor))]
+#[test]
+#[ignore = "requires the hosted Contributor disk image fixture"]
+fn mounted_recording_volume() {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::process::Command;
+
+    assert_eq!(
+        std::env::var("RUNNER_ENVIRONMENT").unwrap(),
+        "github-hosted"
+    );
+    let dir = PathBuf::from(std::env::var_os("CORNETA_RECORDING_VOLUME_DIR").unwrap());
+    let check = super::disk::check_dir(&dir);
+    match std::env::var("CORNETA_RECORDING_VOLUME_MODE")
+        .unwrap()
+        .as_str()
+    {
+        "offline" => {
+            assert_eq!(check.error.as_deref(), Some("missing"));
+            assert_eq!(super::disk::free_bytes(&dir), None);
+            assert!(!dir.exists());
+            return;
+        }
+        "readonly" => assert_eq!(check.error.as_deref(), Some("readonly")),
+        "writable" => {
+            assert!(check.ok, "The mounted folder must accept writes");
+            assert!(
+                check.low_space,
+                "The small recording volume must warn about space"
+            );
+            assert!(
+                check.removable_or_network,
+                "The ejectable volume must warn about disconnection"
+            );
+            assert!(check
+                .free_bytes
+                .is_some_and(|bytes| bytes > 0 && bytes <= 128 * 1024 * 1024));
+            let staged = super::ffmpeg::reserve_test_recording(&dir).unwrap();
+            let ffmpeg = PathBuf::from(std::env::var_os("CARGO_TARGET_DIR").unwrap())
+                .join("release/bundle/macos/Corneta Contributor.app/Contents/MacOS/ffmpeg");
+            assert!(Command::new(&ffmpeg)
+                .args(domain::test_args(&staged))
+                .status()
+                .unwrap()
+                .success());
+            let preview = staged.keep().unwrap();
+            assert!(domain::is_test_video(
+                preview.file_name().unwrap().to_str().unwrap()
+            ));
+            assert!(Command::new(ffmpeg)
+                .args(["-v", "error", "-xerror", "-i"])
+                .arg(preview)
+                .args(["-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"])
+                .status()
+                .unwrap()
+                .success());
+        }
+        mode => panic!("Unexpected volume mode: {mode}"),
+    }
+    assert_eq!(
+        fs::read(dir.join(".corneta-write-test")).unwrap(),
+        b"user file\n"
+    );
+    assert_eq!(
+        fs::read(dir.join(domain::TEST_VIDEO)).unwrap(),
+        b"previous recording\n"
+    );
+}
+
+#[tokio::test]
+async fn recorder_checks_health_while_encoder_events_are_ready() {
+    use super::ffmpeg::{next_recording_event, RecordingEvent};
+    use std::time::Duration;
+    use tauri_plugin_shell::process::CommandEvent;
+    use tokio::time::{interval_at, Instant, MissedTickBehavior};
+
+    let (sender, mut events) = tokio::sync::mpsc::channel(2);
+    for _ in 0..2 {
+        sender.try_send(CommandEvent::Stdout(Vec::new())).unwrap();
+    }
+    let period = Duration::from_secs(3600);
+    let mut checks = interval_at(Instant::now() + period, period);
+    checks.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    assert!(matches!(
+        next_recording_event(&mut events, &mut checks).await,
+        RecordingEvent::Encoder(Some(_))
+    ));
+    checks.reset_at(Instant::now() - Duration::from_secs(1));
+    assert!(matches!(
+        next_recording_event(&mut events, &mut checks).await,
+        RecordingEvent::CheckHealth
+    ));
+    assert!(matches!(
+        next_recording_event(&mut events, &mut checks).await,
+        RecordingEvent::Encoder(Some(_))
+    ));
 }
 
 #[test]
@@ -415,12 +536,12 @@ fn requested_stop_overrides_the_failure_reason() {
     assert_eq!(domain::final_reason(false, REASON_DISK), REASON_DISK);
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 #[test]
 fn bundled_ffmpeg_accepts_and_decodes_the_recording() {
     use std::process::Command;
 
-    let ffmpeg = bundled_ffmpeg();
+    let ffmpeg = crate::tests::bundled_ffmpeg();
     assert!(
         ffmpeg.is_file(),
         "the FFmpeg sidecar must exist to validate recording"
@@ -470,7 +591,7 @@ fn bundled_ffmpeg_accepts_and_decodes_the_recording() {
                 selector,
                 "-f",
                 "null",
-                "NUL",
+                "-",
             ])
             .output()
             .unwrap();

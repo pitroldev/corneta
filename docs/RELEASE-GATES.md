@@ -4,12 +4,12 @@ Approval criteria for an official distribution, for maintainers. A release may o
 
 ## Automated
 
-- The release artifact job depends on the reusable run of the `CI` workflow; every job receives
-  the same exact tag ref, including on `workflow_dispatch`, and the artifact does not start if
-  any quality job fails.
+- Before running release code, the release workflow resolves the version tag and verifies that
+  its commit belongs to the default branch. CI and packaging use that same commit, including on
+  manual retries of older tags. Ordinary CI builds use the commit selected by the GitHub event.
 - Green CI: frontend lint, tests and build.
 - `cargo fmt`, strict Clippy, tests and `cargo deny` green. `cargo deny` reads the same advisory
-  database as `cargo audit`, limited to the Windows graph.
+  database as `cargo audit`, covering Windows x64 and both Mac targets.
 - `cargo deny` ignores are restricted to informational advisories with no fix available and
   require a justification in `deny.toml`; vulnerabilities cannot be ignored.
 - Ignored media integration tests run with real FFmpeg/FFprobe, in the same `rust` job,
@@ -48,19 +48,26 @@ Approval criteria for an official distribution, for maintainers. A release may o
   interpret; it is not proof about compressed bytes in an opaque format that 7-Zip cannot open.
 - Only after that scan does the workflow use `gh release create/upload` to create or update a
   draft. An existing draft is rejected if it contains any asset other than the exact approved basenames of the
-  `.exe`, `.exe.sig`, `latest.json`, `SHA256SUMS.txt` and `corneta-third-party.zip`; no release action receives the
-  signing/telemetry secrets.
+  Windows files and the enabled native targets. Both architectures must succeed for each enabled
+  platform. The draft job has no access to signing or telemetry secrets.
+- The Linux jobs build on Ubuntu 24.04 on x86-64 and ARM64. They verify the AppImage build tools
+  and runtime against pinned SHA-256 hashes, verify the embedded runtime outside its generated checksum field,
+  extract both payloads, scan the contents, and verify versioned
+  updater signatures against the published key. The AppImage notices archive records the bundled
+  Ubuntu libraries by build ID, includes their copyright files and identifies their exact source
+  versions.
 - After the rehearsals and the `production-release` approval, the `publish` job validates that
-  Environment's protection, the remote tag, the five files preserved by the run's artifact ID,
+  Environment's protection, the remote tag, the approved files preserved by the run's artifact ID,
   their hashes and their match with the remote assets. Only then does it promote the draft; it
   does not rebuild or overwrite public assets. Promotions are serialized and older versions do
   not replace Latest. A missing reviewer, an enabled bypass or inaccessible metadata blocks it.
 - The release job requires a `## [X.Y.Z] - YYYY-MM-DD` section for the tagged version in
   [CHANGELOG.md](../CHANGELOG.md). Move the `Unreleased` entries there before tagging; the
   release notes repeat them in English first, then in Portuguese.
-- Before promoting, the `publish` job attests the build provenance of the five files and attaches
+- Before promoting, the `publish` job attests the build provenance of every approved file and attaches
   an SPDX SBOM of the source dependencies to the installer, both through GitHub attestations; the
-  release keeps exactly five assets. See [how to verify a release](SIGNING.md#verify-where-a-release-was-built).
+  release keeps five Windows assets and adds six for [macOS](MACOS.md#direct-distribution) and ten
+  for Linux when those platforms are enabled. See [how to verify a release](SIGNING.md#verify-where-a-release-was-built).
 - The `telemetry:release:check` gate confirms the US region and the same public project token in
   the desktop app, site and Setup API, smoke-tests the published metadata without exposing the
   Personal API Key and requires an identical SHA across React/Rust/Next.js and the published
@@ -85,6 +92,12 @@ Approval criteria for an official distribution, for maintainers. A release may o
   A private draft is not a public endpoint; do not assume automatic downgrade.
 - FFmpeg GPL compliance package attached to the distribution as described in
   `THIRD_PARTY_NOTICES.md`.
+- For a Linux release, check the corresponding sources for the bundled AppImage components and
+  rehearse both formats on x86-64 and ARM64 before granting publication. Check clean installation,
+  OBS connection and streaming, recording and playback, and a signed upgrade within each format.
+  Pull requests that change Linux packaging or the updater rehearse the signed upgrade and
+  recovery of a compatible configuration snapshot on native x86-64 and ARM64 runners.
+  This rehearsal uses test keys, loopback HTTPS and synthetic profiles.
 - Approved real-world matrix: Windows 10 and 11; NVIDIA, Intel, AMD and software; OBS with
   authentication and without a password; Twitch/YouTube/Kick and one custom RTMP; network drop,
   OBS crash, suspend and resume; clean install and an upgrade that preserves the configuration.

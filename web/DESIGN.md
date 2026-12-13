@@ -216,7 +216,7 @@ tomato carrying brand and action.
 
 ### Secondary
 
-- **Tomato** (`#ff5a36`): reserved for action — download for Windows — and for the sticker on
+- **Tomato** (`#ff5a36`): reserved for the main download action and for the sticker on
   what is experimental. It never decorates a block that does not ask for a click; the video's
   play button is brass.
 - **Brass Ink** (`#2a1c00`): the dark ink that always goes with brass (text on brass, hard
@@ -295,10 +295,10 @@ A central shell of at most 1220px with a 3rem gutter, tightening to 2.5rem below
 below 760px. Sections breathe `clamp(78px, 8vw, 122px)`; panels and product surfaces work with
 8–26px of internal spacing.
 
-The first viewport is the desk: sticker, centered two-line title, short pitch and the large
-video in the center (up to 1140px), taped down, with the download button right below it. No
-supporting text between the video and the button other than the "Windows 10/11 · no sign-up"
-line. On mobile the video takes the full width and the tape disappears.
+The first viewport uses a sticker, centered two-line title, short pitch and download buttons.
+Keep the other desktop downloads visible below the primary action. The large video sits below
+the download choices, centered and taped down (up to 1140px). On mobile the video takes the
+full width and the tape disappears.
 
 After the hero, in this order: the dark four-step strip (brass number, title, one sentence and
 the shortcut to that part of the video); the feature mosaic on paper, with real crops and a row

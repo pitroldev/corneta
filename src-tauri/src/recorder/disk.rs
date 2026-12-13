@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use tauri::AppHandle;
@@ -24,7 +25,25 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
     Some(free)
 }
 
-#[cfg(not(windows))]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub fn free_bytes(dir: &Path) -> Option<u64> {
+    use std::ffi::CString;
+    use std::mem::MaybeUninit;
+    use std::os::unix::ffi::OsStrExt;
+
+    let path = CString::new(dir.as_os_str().as_bytes()).ok()?;
+    let mut stats = MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: the path is NUL-terminated and successful statvfs initializes the output.
+    let stats = unsafe {
+        if libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) != 0 {
+            return None;
+        }
+        stats.assume_init()
+    };
+    u64::try_from(u128::from(stats.f_bavail) * u128::from(stats.f_frsize)).ok()
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn free_bytes(_dir: &Path) -> Option<u64> {
     None
 }
@@ -37,17 +56,35 @@ pub fn check_dir(dir: &Path) -> DirCheck {
         return DirCheck::problem(DirProblem::NotDir);
     }
     // A real write catches ACL and cloud-sync restrictions that permission metadata misses.
-    use std::io::Write;
-    let probe = dir.join(format!(".corneta-write-test-{}", uuid::Uuid::new_v4()));
-    let Ok(mut file) = std::fs::File::create_new(&probe) else {
-        return DirCheck::problem(DirProblem::ReadOnly);
-    };
-    let written = file.write_all(b"corneta");
-    drop(file);
-    if std::fs::remove_file(probe).is_err() || written.is_err() {
+    if tempfile::tempfile_in(dir)
+        .and_then(|mut file| file.write_all(b"corneta"))
+        .is_err()
+    {
         return DirCheck::problem(DirProblem::ReadOnly);
     }
-    DirCheck::healthy(&dir.to_string_lossy(), free_bytes(dir))
+    DirCheck::healthy(
+        &dir.to_string_lossy(),
+        free_bytes(dir),
+        volume_can_disconnect(dir),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn volume_can_disconnect(dir: &Path) -> bool {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt;
+    unsafe extern "C" {
+        fn corneta_volume_can_disconnect(path: *const libc::c_char) -> libc::c_int;
+    }
+    CString::new(dir.as_os_str().as_bytes()).is_ok_and(|path| {
+        // SAFETY: Foundation reads the NUL-terminated path synchronously.
+        unsafe { corneta_volume_can_disconnect(path.as_ptr()) != 0 }
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn volume_can_disconnect(_dir: &Path) -> bool {
+    false
 }
 
 pub fn file_names(dir: &Path) -> Vec<String> {
@@ -67,9 +104,9 @@ pub fn file_len(path: &Path) -> u64 {
 
 /// An empty setting selects the local session directory, keeping exported profiles portable.
 pub fn resolve_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
-    let trimmed = configured.trim();
-    if !trimmed.is_empty() {
-        let p = PathBuf::from(trimmed);
+    let configured = crate::config::media_directory(configured);
+    if !configured.is_empty() {
+        let p = PathBuf::from(configured);
         if p.is_dir() {
             return Some(p);
         }

@@ -12,22 +12,22 @@ const COPY: Record<
   >
 > = {
   "pt-BR": {
-    badge: "MULTISTREAM LOCAL · WINDOWS",
+    badge: "Windows · macOS · Linux",
     line1: "Uma live.",
     line2: "Várias comunidades.",
     line3: "Tudo no seu controle.",
     panel: "1 SINAL DO OBS · 3 SAÍDAS",
     live: "NO AR",
-    cta: "Baixar grátis para Windows",
+    cta: "Baixar grátis",
   },
   en: {
-    badge: "LOCAL MULTISTREAM · WINDOWS",
+    badge: "Windows · macOS · Linux",
     line1: "One stream.",
     line2: "Many communities.",
     line3: "You stay in control.",
     panel: "1 OBS SIGNAL · 3 OUTPUTS",
     live: "LIVE",
-    cta: "Download free for Windows",
+    cta: "Download free",
   },
 };
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { MICROSOFT_STORE_URL } from "@/lib/download";
 import type { Locale } from "@/lib/i18n";
 
 const COPY = {
@@ -50,7 +51,15 @@ function formatMbps(locale: Locale, value: number) {
   }).format(value);
 }
 
-export function UploadCalculator({ locale }: { locale: Locale }) {
+export function UploadCalculator({
+  locale,
+  storeLabel,
+  installShare,
+}: {
+  locale: Locale;
+  storeLabel: string;
+  installShare: ReactNode;
+}) {
   const copy = COPY[locale];
   const extras = [
     { id: "facebook", label: "Facebook" },
@@ -173,6 +182,16 @@ export function UploadCalculator({ locale }: { locale: Locale }) {
       </div>
 
       <p className="editorial-upload-calculator__note">{copy.note}</p>
+      <a
+        className="editorial-upload-calculator__store-link"
+        href={MICROSOFT_STORE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-telemetry-cta="content_download"
+      >
+        {storeLabel}
+      </a>
+      {installShare}
     </section>
   );
 }

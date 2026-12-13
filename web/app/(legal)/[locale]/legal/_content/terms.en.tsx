@@ -242,7 +242,7 @@ export function TermsBodyEn() {
 
       <LegalSection id="requisitos" n={9} title="Requirements and performance">
         <p>
-          Today the installer is for <strong>Windows</strong> and the app
+          Corneta runs on <strong>Windows, macOS and Linux</strong>. The app
           receives a signal from OBS or another RTMP-compatible streaming app.
           Automatic setup and integrated statistics are specific to OBS. Each
           destination eats part of your upload, and re-encoding video eats CPU

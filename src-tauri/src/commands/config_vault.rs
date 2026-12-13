@@ -22,18 +22,8 @@ pub async fn get_config(app: AppHandle) -> Result<AppConfig, String> {
 
 // Persistence clears credential flags; hydrate every config returned or emitted to a webview.
 fn refresh_secret_presence(app: &AppHandle, config: &mut AppConfig) {
-    refresh_secret_presence_with(config, keys::has_key);
-    report_vanished_keys(app, config);
-}
-
-// Report unexpected credential loss without names, IDs, or secret values.
-fn report_vanished_keys(app: &AppHandle, config: &AppConfig) {
-    let current: Vec<(String, bool)> = config
-        .targets
-        .iter()
-        .map(|t| (t.id.clone(), t.has_key))
-        .collect();
-    for _missing in keys::drain_vanished(&current) {
+    let vanished = refresh_secret_presence_with(config, keys::observe_presence);
+    for _ in 0..vanished {
         log::error!("vault: a target key disappeared without an explicit deletion");
         app.state::<AppState>().telemetry.capture_error(
             crate::telemetry::AppError::new("vault_key_vanished", "config", false, None),
@@ -42,37 +32,37 @@ fn report_vanished_keys(app: &AppHandle, config: &AppConfig) {
             "warning",
         );
     }
-    keys::remember_present(
-        config
-            .targets
-            .iter()
-            .filter(|t| t.has_key)
-            .map(|t| t.id.as_str()),
-    );
 }
 
-fn refresh_secret_presence_with(config: &mut AppConfig, mut has_secret: impl FnMut(&str) -> bool) {
-    let mut presence = std::collections::HashMap::new();
-    let mut has_secret = |key: &str| {
-        *presence
-            .entry(key.to_owned())
-            .or_insert_with(|| has_secret(key))
+fn refresh_secret_presence_with(
+    config: &mut AppConfig,
+    mut lookup: impl FnMut(&str) -> keys::SecretPresence,
+) -> usize {
+    let mut observations = std::collections::HashMap::new();
+    let mut observe = |id: &str| {
+        *observations
+            .entry(id.to_owned())
+            .or_insert_with(|| lookup(id))
     };
+    let mut vanished = 0;
     for target in &mut config.targets {
-        target.has_key = has_secret(&target.id);
+        let observation = observe(&target.id);
+        target.has_key = observation.present;
+        vanished += usize::from(observation.vanished);
     }
-    // Profile switching uses these targets without another backend read.
+    // The active targets may also occur in a profile; use the same observation for both views.
     for profile in &mut config.profiles {
         for target in &mut profile.targets {
-            target.has_key = has_secret(&target.id);
+            target.has_key = observe(&target.id).present;
         }
     }
     for source in &mut config.settings.alert_sources {
-        source.has_token = has_secret(&format!("alert_{}", source.id));
+        source.has_token = observe(&format!("alert_{}", source.id)).present;
     }
     for source in &mut config.settings.chat_sources {
-        source.has_send_token = has_secret(&format!("chat_send_{}", source.id));
+        source.has_send_token = observe(&format!("chat_send_{}", source.id)).present;
     }
+    vanished
 }
 
 #[tauri::command]
@@ -181,30 +171,25 @@ pub async fn has_key(app: AppHandle, target_id: String) -> Result<bool, String> 
 /// Export profiles and settings without stored credentials.
 #[tauri::command]
 pub async fn export_config(app: AppHandle) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
     let mut cfg = config::load(&app);
     cfg.settings.obs_password = String::new();
     cfg.settings.youtube_api_key = String::new();
     let json = serde_json::to_string_pretty(&cfg).map_err(|e| e.to_string())?;
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .add_filter(Msg::ConfigFilePickerFilter.now(), &["json"])
-        .set_file_name("corneta-config.json")
-        .save_file(move |p| {
-            let _ = tx.send(p);
-        });
-    match rx.await.ok().flatten() {
-        Some(p) => {
-            let pb = p.into_path().map_err(|e| e.to_string())?;
-            tauri::async_runtime::spawn_blocking(move || std::fs::write(pb, json))
-                .await
-                .map_err(|_| "File writer failed".to_owned())?
-                .map_err(|e| e.to_string())?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
+    let Some(path) = super::choose_save_path(
+        &app,
+        "corneta-config.json",
+        &Msg::ConfigFilePickerFilter.now(),
+        "json",
+    )
+    .await?
+    else {
+        return Ok(false);
+    };
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(path, json))
+        .await
+        .map_err(|_| "File writer failed".to_owned())?
+        .map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 #[tauri::command]
@@ -217,7 +202,7 @@ pub async fn import_config(app: AppHandle) -> Result<bool, String> {
         .pick_file(move |path| {
             let _ = tx.send(path);
         });
-    let Some(p) = rx.await.ok().flatten() else {
+    let Some(p) = rx.await.map_err(|e| e.to_string())? else {
         return Ok(false);
     };
     tauri::async_runtime::spawn_blocking(move || {
@@ -225,15 +210,7 @@ pub async fn import_config(app: AppHandle) -> Result<bool, String> {
         let content = config::read_config_file(&pb).map_err(|e| e.to_string())?;
         let state = app.state::<AppState>();
         let _edit = state.config_edits.lock().unwrap();
-        let current = config::load(&app);
-        let mut cfg = config::config_from_import(&content, &current, crate::i18n::locale())?;
-        // Preserve the current configuration before replacing profiles and settings.
-        if let Ok(dir) = app.path().app_config_dir() {
-            if let Ok(json) = serde_json::to_string_pretty(&current) {
-                let _ = std::fs::write(dir.join("corneta-backup-antes-do-import.json"), json);
-            }
-        }
-        config::save(&app, &cfg)?;
+        let mut cfg = config::import(&app, &content)?;
         crate::apply_native_language(&app, &cfg.settings.language);
         refresh_secret_presence(&app, &mut cfg);
         let _ = app.emit("config://changed", &cfg);
@@ -282,6 +259,7 @@ mod secret_presence_tests {
             targets: vec![
                 target("profile_target_saved", false),
                 target("profile_target_empty", true),
+                target("target_saved", false),
             ],
             ..Default::default()
         });
@@ -316,7 +294,19 @@ mod secret_presence_tests {
             "alert_alerts_saved",
             "chat_send_chat_saved",
         ]);
-        refresh_secret_presence_with(&mut config, |namespace| present.contains(namespace));
+        let mut observed = HashSet::new();
+        let vanished = refresh_secret_presence_with(&mut config, |id| {
+            assert!(
+                observed.insert(id.to_owned()),
+                "Read each Keychain slot once per snapshot"
+            );
+            crate::keys::SecretPresence {
+                present: present.contains(id),
+                vanished: id == "target_empty" || id == "profile_target_empty",
+            }
+        });
+        assert_eq!(vanished, 1);
+        assert!(config.profiles[0].targets[2].has_key);
 
         assert!(config.targets[0].has_key);
         assert!(!config.targets[1].has_key);

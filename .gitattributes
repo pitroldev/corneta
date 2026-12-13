@@ -9,6 +9,7 @@
 *.avif binary
 *.gif binary
 *.ico binary
+*.icns binary
 *.bmp binary
 *.woff binary
 *.woff2 binary

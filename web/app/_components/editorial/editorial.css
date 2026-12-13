@@ -2673,3 +2673,41 @@
     box-shadow: none;
   }
 }
+
+.editorial-upload-calculator a.editorial-upload-calculator__store-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  margin-top: 14px;
+  color: var(--brass);
+  border: 1px solid currentcolor;
+  border-radius: var(--r-sm);
+  text-decoration: none;
+}
+
+.editorial-upload-calculator a.editorial-upload-calculator__store-link:hover {
+  color: var(--brass-ink);
+  background: var(--brass);
+}
+
+.editorial-upload-calculator__store-link:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 3px;
+}
+
+.editorial-upload-calculator__share button {
+  color: var(--brass);
+}
+
+.editorial-upload-calculator__share button:hover {
+  color: var(--ink-on-dark);
+}
+
+.editorial-upload-calculator__share button:focus-visible {
+  outline-color: var(--brass);
+}
+
+.editorial-upload-calculator__share [role="status"] {
+  color: var(--muted-on-dark);
+}

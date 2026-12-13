@@ -83,6 +83,7 @@ pub enum DownloadEvent {
         chunk_length: usize,
     },
     Finished,
+    #[cfg(windows)]
     StoreProgress {
         progress: f64,
         installing: bool,
@@ -92,8 +93,11 @@ pub enum DownloadEvent {
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum InstallOutcome {
+    #[cfg(windows)]
     Installed,
+    #[cfg(windows)]
     Cancelled,
+    #[cfg(windows)]
     Current,
 }
 

@@ -1,4 +1,5 @@
 import path from "node:path";
+import { linuxDownloadPagePath, macDownloadPagePath } from "../download";
 import {
   EDITORIAL_ENGLISH_ASSET_PATH_APPROVALS,
   EDITORIAL_ENGLISH_PATH_APPROVALS,
@@ -49,10 +50,15 @@ const SAFE_BODY_LINK_PROTOCOLS = new Set(["https:", "mailto:", "tel:"]);
 const STATIC_INTERNAL_PAGE_PATHS = new Set([
   "/",
   "/en",
+  "/pt-BR",
   "/legal/privacy",
   "/legal/terms-of-use",
   "/en/legal/privacy",
   "/en/legal/terms-of-use",
+  linuxDownloadPagePath("en"),
+  linuxDownloadPagePath("pt-BR"),
+  macDownloadPagePath("en"),
+  macDownloadPagePath("pt-BR"),
 ]);
 const PUBLIC_RESOURCE_PREFIXES = [
   "/images",

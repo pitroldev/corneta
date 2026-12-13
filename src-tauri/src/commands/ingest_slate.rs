@@ -72,7 +72,7 @@ pub(crate) async fn start_rehearsal_ingest(
         .map_err(|error| format!("MediaMTX config: {error}"))?;
     let (mut events, child) = app
         .shell()
-        .sidecar("mediamtx")
+        .sidecar(crate::media_tools::MEDIAMTX)
         .map_err(|_| Msg::EngineMissingSidecar.now())?
         .args([yml.to_string_lossy().to_string()])
         .spawn()
@@ -282,7 +282,7 @@ fn remove_brb_slate_files(dir: &std::path::Path) {
 
 // Inspect headers only to choose real audio or silence without decoding the slate.
 pub(super) async fn brb_slate_has_audio(app: &AppHandle, path: &str) -> bool {
-    let Ok(cmd) = app.shell().sidecar("ffmpeg") else {
+    let Ok(cmd) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
         return false;
     };
     match cmd.args(["-hide_banner", "-i", path]).output().await {
@@ -426,7 +426,7 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     ];
     let command = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
         .args(args);
     let Some(bytes) = jpeg_bytes(command).await else {
@@ -476,7 +476,89 @@ pub(crate) async fn jpeg_bytes(command: tauri_plugin_shell::process::Command) ->
     None
 }
 
-async fn grab_frame(app: &AppHandle) -> Result<Vec<u8>, String> {
+pub(crate) async fn ingest_frame(
+    app: &AppHandle,
+    config: &AppConfig,
+    thumbnail: bool,
+) -> Result<Vec<u8>, String> {
+    let url = engine::ingest_url(config);
+    let mut command = app
+        .shell()
+        .sidecar(crate::media_tools::FFMPEG)
+        .map_err(|e| e.to_string())?
+        .args([
+            "-nostdin",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-rw_timeout",
+            "5000000",
+            "-rtmp_enhanced_codecs",
+            "hvc1,av01",
+            "-analyzeduration",
+            "500000",
+            "-probesize",
+            "524288",
+            "-i",
+            &url,
+            "-map",
+            "0:v:0",
+            "-frames:v",
+            "1",
+        ]);
+    if thumbnail {
+        command = command.args(["-vf", "scale=480:-2"]);
+    }
+    let (mut events, child) = command
+        .args([
+            "-q:v",
+            if thumbnail { "5" } else { "3" },
+            "-c:v",
+            "mjpeg",
+            "-f",
+            "image2pipe",
+            "pipe:1",
+        ])
+        .set_raw_out(true)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    crate::job::adopt_pid(child.pid());
+    let timeout = if thumbnail { 8 } else { 15 };
+    let frame = tokio::time::timeout(std::time::Duration::from_secs(timeout), async {
+        let mut bytes = Vec::new();
+        while let Some(event) = events.recv().await {
+            match event {
+                CommandEvent::Stdout(chunk) => {
+                    if bytes.len() + chunk.len()
+                        >= (if thumbnail { 600_000 } else { 16 * 1024 * 1024 })
+                    {
+                        break;
+                    }
+                    bytes.extend_from_slice(&chunk);
+                }
+                CommandEvent::Terminated(exit) => {
+                    return (exit.code == Some(0)
+                        && bytes.starts_with(&[0xff, 0xd8])
+                        && bytes.ends_with(&[0xff, 0xd9]))
+                    .then_some(bytes);
+                }
+                CommandEvent::Error(_) => break,
+                _ => {}
+            }
+        }
+        None
+    })
+    .await;
+    if let Ok(Some(bytes)) = frame {
+        return Ok(bytes);
+    }
+    kill_sidecar(child);
+    Err(Msg::FrameGrabFailed.now())
+}
+
+#[tauri::command]
+pub async fn capture_frame(app: AppHandle) -> Result<String, String> {
+    use base64::Engine;
     let handle = app.clone();
     let Some(cfg) = tauri::async_runtime::spawn_blocking(move || {
         let cfg = crate::config::load(&handle);
@@ -487,52 +569,7 @@ async fn grab_frame(app: &AppHandle) -> Result<Vec<u8>, String> {
     else {
         return Err(Msg::FrameNoSignal.now());
     };
-    let ingest = format!(
-        "{}://{}:{}/{}/{}",
-        cfg.ingest.protocol, cfg.ingest.host, cfg.ingest.port, cfg.ingest.app, cfg.ingest.key
-    );
-    let args: Vec<String> = vec![
-        "-y".into(),
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "error".into(),
-        "-rw_timeout".into(),
-        "5000000".into(),
-        "-rtmp_enhanced_codecs".into(),
-        "hvc1,av01".into(),
-        "-analyzeduration".into(),
-        "500000".into(),
-        "-probesize".into(),
-        "524288".into(),
-        "-i".into(),
-        ingest,
-        "-an".into(),
-        "-sn".into(),
-        "-frames:v".into(),
-        "1".into(),
-        "-q:v".into(),
-        "3".into(),
-        "-f".into(),
-        "image2pipe".into(),
-        "-vcodec".into(),
-        "mjpeg".into(),
-        "pipe:1".into(),
-    ];
-    let command = app
-        .shell()
-        .sidecar("ffmpeg")
-        .map_err(|e| e.to_string())?
-        .args(args);
-    let Some(bytes) = jpeg_bytes(command).await else {
-        return Err(Msg::FrameGrabFailed.now());
-    };
-    Ok(bytes)
-}
-
-#[tauri::command]
-pub async fn capture_frame(app: AppHandle) -> Result<String, String> {
-    use base64::Engine;
-    let bytes = grab_frame(&app).await?;
+    let bytes = ingest_frame(&app, &cfg, false).await?;
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 

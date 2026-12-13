@@ -20,7 +20,9 @@ import { preview } from "vite";
 const browser =
   process.argv[2] ??
   process.env.CORNETA_CHROMIUM_PATH ??
-  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+  (process.platform === "darwin"
+    ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    : "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe");
 const locale = process.env.CORNETA_SMOKE_LOCALE || "pt-BR";
 assert(["pt-BR", "en"].includes(locale), "Smoke locale must be pt-BR or en");
 const labels =

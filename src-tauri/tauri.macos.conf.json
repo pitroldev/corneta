@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["app", "dmg"],
+    "icon": ["icons/icon.icns"],
+    "resources": {
+      "macos/pt-BR.lproj/InfoPlist.strings": "pt-BR.lproj/InfoPlist.strings"
+    },
+    "externalBin": [
+      "binaries/ffmpeg",
+      "binaries/mediamtx",
+      "binaries/ffmpeg-core",
+      "binaries/mediamtx-core"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "entitlements": "macos/Entitlements.plist",
+      "hardenedRuntime": true
+    }
+  }
+}

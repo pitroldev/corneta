@@ -10,7 +10,7 @@ export type VideoCodec = "h264" | "hevc" | "av1";
 export type EncodingMode = "per-platform" | "passthrough" | "hybrid";
 
 export type EncoderKind =
-  "auto" | "nvenc" | "qsv" | "amf" | "videotoolbox" | "software";
+  "auto" | "nvenc" | "qsv" | "amf" | "videotoolbox" | "vaapi" | "software";
 
 export interface VideoPreset {
   width: number;

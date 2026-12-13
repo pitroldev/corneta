@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-15
-reviewedAt: 2026-11-15
-productVersion: 0.15.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -36,7 +36,7 @@ sources:
   - title: Corneta ingest server recovery and platform checks
     kind: internal
     repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-11-15
+    reviewedAt: 2026-12-01
   - title: Corneta platform warning fixes
     kind: internal
     repoPath: src/lib/platformCheck.ts
@@ -77,7 +77,7 @@ The line doesn't show up without a connected account, or when there are two dest
 
 ## If the ingest server crashes
 
-The ingest server is the part of Corneta that receives the OBS signal on your PC. If it crashes mid-stream, Corneta brings it back on its own: the destinations spend a few seconds in **Reconnecting**, OBS reconnects and the live carries on. With BE RIGHT BACK turned on, viewers see the BE RIGHT BACK screen in the meantime. Windows and the paired phone say **The ingest server is back**. The output that builds the BE RIGHT BACK screen also comes back on its own if it crashes.
+The ingest server is the part of Corneta that receives the OBS signal on your PC. If it crashes mid-stream, Corneta brings it back on its own: the destinations spend a few seconds in **Reconnecting**, OBS reconnects and the live carries on. With BE RIGHT BACK turned on, viewers see the BE RIGHT BACK screen in the meantime. Corneta and the paired phone say **The ingest server is back**. The output that builds the BE RIGHT BACK screen also comes back on its own if it crashes.
 
 If the ingest server crashes three times within two minutes, the live ends in **Error** with the message "The ingest server crashed — try again." Start the live again. If it happens again, ask for help with the safe diagnostics file, as explained below.
 

@@ -12,9 +12,9 @@ Brazilian streamers who use OBS or another RTMP-compatible streaming app and wan
 
 ## Product Purpose
 
-The public site presents and distributes Corneta, a desktop app that receives a single local RTMP signal and sends it to multiple destinations. OBS is the recommended app because it has setup, control and stats integration. The public surface succeeds when a visitor understands the benefit within a few seconds and downloads the app for Windows.
+The public site presents and distributes Corneta, a desktop app that receives a single local RTMP signal and sends it to multiple destinations. OBS is the recommended app because it has setup, control and stats integration. The public surface succeeds when a visitor understands the benefit within a few seconds and finds the installer for their system.
 
-Corneta is ready to use on Windows x64. The app must not be presented as experimental or as getting ready for a beta. Experimental labels apply only to the specific features and integrations listed in this document, not to the product as a whole. Installer availability follows the published releases.
+Corneta runs on Windows, macOS and Linux. The app must not be presented as experimental or as getting ready for a beta. Experimental labels apply only to the specific features and integrations listed in this document, not to the product as a whole. Installer availability follows the published releases.
 
 ## Positioning
 
@@ -26,19 +26,19 @@ The streamer prepares scenes, camera and audio in OBS or another RTMP-compatible
 
 ## Capabilities and Constraints
 
-- The current app is Windows-first; there are no confirmed public builds for macOS or Linux.
+- Use Windows 10/11 x64, macOS 14 or later on Apple Silicon or Intel, or the Linux packages built on Ubuntu 24.04 for x86-64 and ARM64. Linux users can choose .deb or AppImage.
 - Requires an RTMP-compatible video/audio source. OBS is recommended but not required; accepting the signal from another app does not mean offering the same setup, control and stats integration.
 - Multistreaming, OBS setup, upload test, independent destinations, chat, alerts, aggregated audience and reports exist in the product.
 - Stream keys are kept in the operating system's native vault.
 - Three quality modes exist, with these names in the interface: “Straight up” (copies the OBS signal to every destination), “Smart” (copies what already fits and re-encodes only what needs it) and “All out” (re-encodes each destination with the platform's preset). The app estimates combined upload, number of re-encodes and load before the stream.
-- Re-encoding uses a hardware encoder when available (NVENC, QSV, AMF) and falls back to software; the app estimates how many simultaneous sessions the graphics card can handle.
+- Re-encoding uses a verified hardware encoder when available and falls back to software. The operating system, GPU and driver determine which encoders are available. Corneta estimates how many simultaneous sessions your graphics card can handle.
 - A vertical 9:16 crop with pan and zoom exists (framing editor + engine filter) for destinations that only accept portrait video.
 - Unified chat reads Twitch, Kick and YouTube with emotes (BTTV/FFZ/7TV and native), badges and timestamps; it sends messages and can delete messages and time users out. A floating window shows chat, alerts or both.
 - Native alerts (follower, sub, resub, subgift, bits, raid, member, superchat) and external sources (Streamlabs, StreamElements) exist; tokens are kept in the vault.
 - An OBS overlay exists: a local loopback server serves alerts and chat as a Browser Source, with configurable position, size, duration, sound and limits, plus a test alert.
 - Auto-bitrate exists and acts on destinations that are re-encoding. The Audio normalizer (loudnorm) exists and is opt-in.
 - Automatic YouTube exists: with the account connected, the app creates the broadcast and injects the key when the stream starts.
-- Global shortcut, tray, start with Windows, light/dark theme, destination profiles and settings backup exist.
+- Global shortcuts, tray, open at login, light/dark theme, destination profiles and settings backup exist.
 - Per-destination metrics during the stream exist: bitrate, fps, dropped frames, time on air, plus CPU, GPU and OBS stats.
 - Co-streaming with guests (“Table”) exists in the code, but it is turned off by a feature flag and must not be promoted.
 - The Twitch implementation is not a certification of real-world operation. This source does not present a verifiable per-platform stream rehearsal; the external matrix must be recorded and approved before distribution.
@@ -73,7 +73,7 @@ The streamer prepares scenes, camera and audio in OBS or another RTMP-compatible
 1. Explain the result before the technology.
 2. Show the app working instead of piling up claims.
 3. Be transparent about platform, upload and experimental features.
-4. Keep a single main action: download the Windows version.
+4. Lead with the download for the visitor's system and keep the other downloads visible.
 5. Make beginners feel capable without pushing away experienced streamers.
 
 ## Accessibility & Inclusion

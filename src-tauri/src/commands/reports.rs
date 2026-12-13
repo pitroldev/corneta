@@ -108,10 +108,11 @@ pub async fn delete_session(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 pub async fn record_check_dir(app: AppHandle, dir: String) -> Result<recorder::DirCheck, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let path = if dir.trim().is_empty() {
+        let dir = config::media_directory(&dir);
+        let path = if dir.is_empty() {
             session::sessions_dir(&app).unwrap_or_default()
         } else {
-            std::path::PathBuf::from(dir.trim())
+            std::path::PathBuf::from(dir)
         };
         recorder::check_dir(&path)
     })
@@ -170,10 +171,11 @@ pub fn record_retry(app: AppHandle, state: State<AppState>) -> Result<(), String
 pub async fn record_test(app: AppHandle, dir: String) -> Result<String, String> {
     let handle = app.clone();
     let path = tauri::async_runtime::spawn_blocking(move || {
-        let path = if dir.trim().is_empty() {
+        let dir = config::media_directory(&dir);
+        let path = if dir.is_empty() {
             session::sessions_dir(&handle).ok_or_else(|| Msg::SessionDirUnavailable.now())?
         } else {
-            std::path::PathBuf::from(dir.trim())
+            std::path::PathBuf::from(dir)
         };
         let check = recorder::check_dir(&path);
         if !check.ok {
@@ -290,7 +292,7 @@ pub async fn export_clip(
     ];
     let out = app
         .shell()
-        .sidecar("ffmpeg")
+        .sidecar(crate::media_tools::FFMPEG)
         .map_err(|e| e.to_string())?
         .args(args)
         .output()
@@ -327,21 +329,13 @@ pub fn cancel_clips_batch() {
 }
 
 #[tauri::command]
-pub async fn open_clips_export_folder() -> Result<(), String> {
+pub async fn open_clips_export_folder(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let dir = crate::clips::last_export_dir().ok_or_else(|| Msg::ClipsNoFolder.now())?;
         if !dir.is_dir() {
             return Err(Msg::ClipsInvalidDir.now());
         }
-        #[cfg(windows)]
-        {
-            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-        }
-        Ok(())
+        super::desktop::open_folder(&app, &dir)
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
@@ -350,18 +344,8 @@ pub async fn open_clips_export_folder() -> Result<(), String> {
 #[tauri::command]
 pub async fn open_recording_folder(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let dir = recording_dir(&app)
-            .or_else(|| session::sessions_dir(&app))
-            .ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-        #[cfg(windows)]
-        {
-            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-        }
-        Ok(())
+        let dir = recording_dir(&app).ok_or_else(|| Msg::RecordingFolderUnavailable.now())?;
+        super::desktop::open_folder(&app, &dir)
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
@@ -371,15 +355,7 @@ pub async fn open_recording_folder(app: AppHandle) -> Result<(), String> {
 pub async fn open_sessions_dir(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-        #[cfg(windows)]
-        {
-            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-        }
-        Ok(())
+        super::desktop::open_folder(&app, &dir)
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
@@ -466,7 +442,6 @@ pub async fn save_text_file(
     request: tauri::ipc::Request<'_>,
 ) -> Result<bool, String> {
     use base64::Engine as _;
-    use tauri_plugin_dialog::DialogExt;
     #[derive(serde::Deserialize)]
     struct FileMeta {
         name: String,
@@ -485,23 +460,12 @@ pub async fn save_text_file(
         return Err("Expected file bytes".to_owned());
     };
     let content = content.clone();
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .add_filter(&label, &[ext.as_str()])
-        .set_file_name(&name)
-        .save_file(move |p| {
-            let _ = tx.send(p);
-        });
-    match rx.await.ok().flatten() {
-        Some(p) => {
-            let pb = p.into_path().map_err(|e| e.to_string())?;
-            tauri::async_runtime::spawn_blocking(move || std::fs::write(pb, content))
-                .await
-                .map_err(|_| "File writer failed".to_owned())?
-                .map_err(|e| e.to_string())?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
+    let Some(path) = super::choose_save_path(&app, &name, &label, &ext).await? else {
+        return Ok(false);
+    };
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(path, content))
+        .await
+        .map_err(|_| "File writer failed".to_owned())?
+        .map_err(|e| e.to_string())?;
+    Ok(true)
 }

@@ -14,6 +14,12 @@ import {
   promoteRelease,
   runPromotionCommand,
 } from "./promote-release.mjs";
+import {
+  assembleRelease,
+  linuxPackages,
+  macosPackages,
+  packageNames,
+} from "./release-assets.mjs";
 import { RELEASE_NOTICE_VERSION } from "./release-readiness.mjs";
 
 const directories = [];
@@ -221,6 +227,45 @@ function serveFromDraftPath(test, path = "untagged-e53fb99a8a72337cacf4") {
 }
 
 describe("release promotion", () => {
+  it("verifies the Mac and Linux updater signatures and exact URLs before promotion", async () => {
+    const test = fixture();
+    const { root, options, state } = test;
+    const packages = [...macosPackages("0.8.1"), ...linuxPackages("0.8.1")];
+    for (const [folder, entries] of Map.groupBy(
+      packages,
+      (pkg) => pkg.directory,
+    )) {
+      mkdirSync(join(root, folder));
+      for (const name of packageNames(entries))
+        writeFileSync(join(root, folder, name), "fixture " + name);
+    }
+    options.expectedAssets = await assembleRelease(
+      join(root, "assets"),
+      root,
+      options.expectedAssets,
+      "0.8.1",
+      repository,
+      { includeMacos: true, includeLinux: true },
+    );
+    state.release.assets = options.expectedAssets.map((a, i) => ({
+      id: i + 1,
+      name: a.name,
+      size: a.size,
+      state: "uploaded",
+      digest: "sha256:" + a.sha256,
+      browser_download_url: url(a.name),
+    }));
+    const platforms = { includeMacos: true, includeLinux: true };
+    expect((await test.run(platforms)).status).toBe("published");
+    const manifest = JSON.parse(readFileSync(options.manifestPath, "utf8"));
+    manifest.platforms["linux-aarch64-deb"].url =
+      manifest.platforms["linux-aarch64-appimage"].url;
+    updateApprovedFile(test, options.manifestPath, JSON.stringify(manifest));
+    await expect(test.run(platforms)).rejects.toThrow(
+      /approved package for linux-aarch64-deb/,
+    );
+  });
+
   it("rechecks deployment after final asset validation and immediately before publication", async () => {
     const test = fixture();
     test.checkDeployment.mockImplementation(async (config) => {
@@ -373,6 +418,32 @@ describe("release promotion", () => {
     expect(
       test.calls.filter((request) => request.path.includes("git/tags/")),
     ).toHaveLength(2);
+  });
+
+  it("keeps both updater targets available after the first stable Mac release", async () => {
+    const test = fixture();
+    test.state.pages[0].push({
+      id: 42,
+      tag_name: "v0.8.0",
+      draft: false,
+      prerelease: false,
+      assets: [{ name: "Corneta_0.8.0_aarch64.dmg" }],
+    });
+    await expect(test.run()).rejects.toThrow(/macOS updater targets/);
+    expect(test.writes()).toEqual([]);
+  });
+
+  it("keeps the Linux updater targets available after the first stable Linux release", async () => {
+    const test = fixture();
+    test.state.pages[0].push({
+      id: 42,
+      tag_name: "v0.8.0",
+      draft: false,
+      prerelease: false,
+      assets: [{ name: "Corneta_0.8.0_aarch64.AppImage" }],
+    });
+    await expect(test.run()).rejects.toThrow(/Linux updater targets/);
+    expect(test.writes()).toEqual([]);
   });
 
   it("does not replace Latest when publishing an older stable version", async () => {
@@ -641,7 +712,7 @@ describe("release promotion", () => {
       draft: false,
       assets: [],
     };
-    await expect(test.run()).rejects.toThrow(/five approved assets/);
+    await expect(test.run()).rejects.toThrow(/approved assets/);
     expect(test.writes()).toHaveLength(1);
     expect(
       test.calls.every(

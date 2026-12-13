@@ -14,9 +14,9 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-15
-reviewedAt: 2026-11-15
-productVersion: 0.15.0
+updatedAt: 2026-12-01
+reviewedAt: 2026-12-01
+productVersion: 0.18.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -36,7 +36,7 @@ sources:
   - title: Corneta ingest server recovery and platform checks
     kind: internal
     repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-11-15
+    reviewedAt: 2026-12-01
   - title: Corneta platform warning fixes
     kind: internal
     repoPath: src/lib/platformCheck.ts
@@ -77,7 +77,7 @@ A linha não aparece sem conta conectada nem quando há dois destinos da mesma p
 
 ## Se o servidor de ingestão cair
 
-O servidor de ingestão é a parte da Corneta que recebe o sinal do OBS no seu PC. Se ele cair no meio da live, a Corneta sobe ele de novo sozinha: os destinos passam alguns segundos em **Reconectando**, o OBS reconecta e a live continua. Com o JÁ VOLTO ligado, o público vê a tela do JÁ VOLTO nesse intervalo. O Windows e o celular pareado avisam **O servidor de ingestão voltou**. A saída que monta o JÁ VOLTO também volta sozinha se cair.
+O servidor de ingestão é a parte da Corneta que recebe o sinal do OBS no seu PC. Se ele cair no meio da live, a Corneta sobe ele de novo sozinha: os destinos passam alguns segundos em **Reconectando**, o OBS reconecta e a live continua. Com o JÁ VOLTO ligado, o público vê a tela do JÁ VOLTO nesse intervalo. A Corneta e o celular pareado avisam **O servidor de ingestão voltou**. A saída que monta o JÁ VOLTO também volta sozinha se cair.
 
 Se o servidor de ingestão cair três vezes em dois minutos, a live termina em **Erro** com a mensagem "O servidor de ingestão caiu — tenta de novo." Comece a live de novo. Se voltar a acontecer, peça ajuda com o diagnóstico seguro, como explicado abaixo.
 

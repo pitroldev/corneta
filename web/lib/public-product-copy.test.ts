@@ -34,10 +34,10 @@ describe("public product claims", () => {
       expect(text).not.toContain("Revocation takes effect immediately");
     }
     expect(ptPrivacy).toContain("Gerenciador de Credenciais do Windows");
-    expect(ptPrivacy).toContain("não apague credenciais de outros aplicativos");
+    expect(ptPrivacy).toContain("Não apague credenciais de outros aplicativos");
     expect(ptPrivacy).toContain("a limpeza pode estar incompleta");
     expect(enPrivacy).toContain("Windows Credential Manager");
-    expect(enPrivacy).toContain("do not delete other apps’ credentials");
+    expect(enPrivacy).toContain("Do not delete other apps’ credentials");
     expect(enPrivacy).toContain("cleanup may be incomplete");
 
     const service = source("../../src-tauri/src/keys.rs").match(

@@ -25,6 +25,15 @@ const machineKeys = new Set([
   "HOMEPATH",
   "APPDATA",
   "LOCALAPPDATA",
+  "DISPLAY",
+  "WAYLAND_DISPLAY",
+  "XAUTHORITY",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_DATA_DIRS",
+  "XDG_RUNTIME_DIR",
+  "XDG_SESSION_TYPE",
+  "DBUS_SESSION_BUS_ADDRESS",
   "PROGRAMFILES",
   "PROGRAMFILES(X86)",
   "PROGRAMW6432",
@@ -53,6 +62,9 @@ const machineKeys = new Set([
   "INCLUDE",
   "LIB",
   "LIBPATH",
+  "MACOSX_DEPLOYMENT_TARGET",
+  "SDKROOT",
+  "DEVELOPER_DIR",
   "VCTOOLSINSTALLDIR",
   "VCINSTALLDIR",
   "VSINSTALLDIR",
@@ -234,8 +246,16 @@ async function main() {
   const env = contributorEnvironment(process.env);
   if (["web", "web:check", "check"].includes(task)) assertNoWebEnv();
   if (task.startsWith("app:")) {
-    if (process.platform !== "win32")
-      throw new Error("The contributor desktop is supported on Windows x64.");
+    if (
+      !(process.platform === "win32" && process.arch === "x64") &&
+      !(
+        ["darwin", "linux"].includes(process.platform) &&
+        ["x64", "arm64"].includes(process.arch)
+      )
+    )
+      throw new Error(
+        "The contributor desktop requires Windows x64, macOS, or Linux on x64 or ARM64.",
+      );
     console.log(
       "Corneta Contributor: isolated profile/vault, without updater, telemetry, or installer.\n" +
         "Close the production Corneta app before testing: OBS, ports, and shortcuts are still shared resources.\n" +

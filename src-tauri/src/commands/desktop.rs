@@ -5,7 +5,6 @@ use crate::telemetry;
 use crate::AppState;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_shell::ShellExt;
 
 fn build_diagnostic_report(
     version: &str,
@@ -32,7 +31,13 @@ fn build_diagnostic_report(
     Ok(report)
 }
 
-#[cfg(not(corneta_store))]
+#[cfg(all(not(corneta_store), target_os = "linux"))]
+#[tauri::command]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    crate::linux_desktop::set_autostart(&app, enabled).map_err(|error| error.to_string())
+}
+
+#[cfg(all(not(corneta_store), not(target_os = "linux")))]
 #[tauri::command]
 pub async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -95,19 +100,17 @@ pub async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
 pub async fn open_logs_dir(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
-        let _ = std::fs::create_dir_all(&dir);
-        #[cfg(windows)]
-        {
-            let _ = std::process::Command::new("explorer").arg(&dir).spawn();
-        }
-        #[cfg(not(windows))]
-        {
-            let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
-        }
-        Ok(())
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        open_folder(&app, &dir)
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
+}
+
+pub(super) fn open_folder(app: &AppHandle, dir: &std::path::Path) -> Result<(), String> {
+    app.opener()
+        .open_path(dir.to_string_lossy().into_owned(), None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /// Export allowlisted support data without raw logs, free-text identifiers, or credentials.
@@ -116,7 +119,6 @@ pub async fn export_diagnostics(
     app: AppHandle,
     include_telemetry_id: Option<bool>,
 ) -> Result<bool, String> {
-    use tauri_plugin_dialog::DialogExt;
     let cfg = config::load(&app);
     let telemetry_state = &app.state::<AppState>().telemetry;
     let status = telemetry_state.status();
@@ -144,15 +146,14 @@ pub async fn export_diagnostics(
         &cfg,
         &telemetry_summary,
     )?;
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .add_filter(Msg::DiagFilePickerFilter.now(), &["txt"])
-        .set_file_name("corneta-diagnostico.txt")
-        .save_file(move |p| {
-            let _ = tx.send(p);
-        });
-    let Some(path) = rx.await.ok().flatten() else {
+    let Some(path) = super::choose_save_path(
+        &app,
+        "corneta-diagnostico.txt",
+        &Msg::DiagFilePickerFilter.now(),
+        "txt",
+    )
+    .await?
+    else {
         let mut properties = serde_json::Map::new();
         properties.insert(
             "outcome".into(),
@@ -161,7 +162,6 @@ pub async fn export_diagnostics(
         let _ = telemetry_state.capture("diagnostics_exported", properties);
         return Ok(false);
     };
-    let path = path.into_path().map_err(|e| e.to_string())?;
     if let Err(error) = tauri::async_runtime::spawn_blocking(move || std::fs::write(path, report))
         .await
         .map_err(|_| "File writer failed".to_owned())?
@@ -192,6 +192,28 @@ pub fn register_shortcut(
 ) -> Result<(), crate::shortcut::ShortcutError> {
     let action = action.unwrap_or(crate::shortcut::Action::ToggleLive);
     crate::shortcut::register(&app, action, &shortcut)
+}
+
+#[tauri::command]
+pub fn uses_desktop_shortcuts() -> bool {
+    crate::shortcut::uses_desktop_shortcuts()
+}
+
+#[tauri::command]
+pub async fn manage_desktop_shortcuts(
+    app: AppHandle,
+    operation: crate::shortcut::Operation,
+    labels: [String; 3],
+) -> Result<crate::shortcut::DesktopResponse, crate::shortcut::ShortcutError> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::shortcut::manage_desktop_shortcuts(app, operation, labels).await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, operation, labels);
+        Err(crate::shortcut::ErrorCode::Unavailable.into())
+    }
 }
 
 #[tauri::command]
@@ -237,18 +259,26 @@ pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<S
 
 // Keep OS settings destinations allowlisted outside the webview.
 #[tauri::command]
-pub async fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let uri = match which.as_str() {
-            "camera" => "ms-settings:privacy-webcam",
-            "microphone" => "ms-settings:privacy-microphone",
-            _ => return Err(Msg::PrivacySettingsUnknown.now()),
-        };
-        #[allow(deprecated)]
-        app.shell().open(uri, None).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|_| "Background task failed".to_owned())?
+pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {
+    let uri: Option<&str> = match which.as_str() {
+        #[cfg(target_os = "macos")]
+        "camera" => Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera"),
+        #[cfg(target_os = "macos")]
+        "microphone" => {
+            Some("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        }
+        #[cfg(windows)]
+        "camera" => Some("ms-settings:privacy-webcam"),
+        #[cfg(windows)]
+        "microphone" => Some("ms-settings:privacy-microphone"),
+        _ => None,
+    };
+    app.opener()
+        .open_url(
+            uri.ok_or_else(|| Msg::PrivacySettingsUnknown.now())?,
+            None::<&str>,
+        )
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

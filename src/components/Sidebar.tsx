@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { saveMarker } from "../lib/saveMarker";
+import { shortcutLabel } from "../lib/shortcuts";
 import { toast } from "../lib/toast";
 import { cn, errMsg } from "../lib/utils";
 import { useI18n, type MessageKey } from "../lib/i18n";
@@ -99,7 +100,8 @@ export const NAV_ORDER: Screen[] = [
   "about",
 ];
 
-const shortcutOf = (id: Screen) => `Alt+${NAV_ORDER.indexOf(id) + 1}`;
+const shortcutOf = (id: Screen) =>
+  shortcutLabel(`Alt+${NAV_ORDER.indexOf(id) + 1}`);
 
 export const Sidebar = memo(function Sidebar({
   screen,

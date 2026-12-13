@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://apps.microsoft.com/detail/9P1Q28Q6Q6TD">Get Corneta from Microsoft Store</a> ·
-  <a href="https://www.corneta.live/download">Download the Windows installer</a>
+  <a href="https://www.corneta.live/en#desktop-downloads">Download Corneta</a>
 </p>
 
 <p align="center">
@@ -33,9 +33,9 @@
   <a href="#documentation">Documentation</a>
 </p>
 
-> **Windows x64 · Open source.** [Try the demo](#try-it-without-rust-obs-or-accounts) or see [how to use it on your stream](#use-it-on-your-stream).
+> **Windows · macOS · Linux · Open source.** [Try the demo](#try-it-without-rust-obs-or-accounts) or see [how to use it on your stream](#use-it-on-your-stream).
 
-[![Corneta's Live panel before the stream: platforms, OBS, upload and safety nets checked, with GO LIVE enabled.](docs/images/readme/live.webp)](docs/images/readme/live.webp)
+[![Corneta's Live panel with ready destinations, OBS setup, an upload estimate and the GO LIVE button.](web/public/images/editorial/getting-started/corneta-first-live-checklist-en.webp)](web/public/images/editorial/getting-started/corneta-first-live-checklist-en.webp)
 
 _The real interface in demo mode, with made-up data. Click the screenshots to enlarge them._
 
@@ -63,7 +63,7 @@ When available, GPU acceleration helps with processing. Each destination uses up
 
 Follow **Twitch, YouTube and Kick** chat in a single interface, with platform identification, emotes and moderation options depending on the integration. Chat and alerts can also open in separate windows.
 
-[![Corneta's built-in chat with made-up messages, platform identification and conversation controls.](docs/images/readme/chat.webp)](docs/images/readme/chat.webp)
+[![Corneta's built-in chat with made-up messages, platform identification and conversation controls.](web/public/images/editorial/chat-and-alerts/corneta-unified-chat-en.webp)](web/public/images/editorial/chat-and-alerts/corneta-unified-chat-en.webp)
 
 _A simulated conversation, with sources identified by platform._
 
@@ -75,7 +75,7 @@ The live panel tracks the state of each destination and the available OBS metric
 
 The report starts with your stream: duration, available audience data, chat participation and marked moments. Charts show how it evolved; technical details get a chapter of their own, for when you want to dig in.
 
-[![Corneta report with the stream at a glance, participation stats and the story of the stream.](docs/images/readme/report.webp)](docs/images/readme/report.webp)
+[![Corneta's post-stream report with the demo stream duration, audience metrics and chat totals.](web/public/images/editorial/reports-and-data/corneta-post-live-report-en.webp)](web/public/images/editorial/reports-and-data/corneta-post-live-report-en.webp)
 
 _A 48-minute demo report, with made-up data and no video recording._
 
@@ -102,11 +102,15 @@ The contributor profile does not load your personal `.env` and turns telemetry o
 
 ## Use it on your stream
 
-Install Corneta from the [official Microsoft Store listing](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD) for Store-managed updates, or [download the standalone Windows installer](https://www.corneta.live/download). Both options are free and support Windows 10/11 x64.
+[Choose your download](https://www.corneta.live/en#desktop-downloads) and install OBS Studio.
 
-See the [project releases](https://github.com/pitroldev/corneta/releases) for installers and release notes, and the [changelog](CHANGELOG.md) for every version in one place. Before running an installer, check it as described in the [code signing policy](docs/SIGNING.md#code-signing-policy) and [how to verify a release](docs/SIGNING.md#verify-where-a-release-was-built). **Windows x64 is the current platform**; macOS, Linux and Windows ARM do not have a validated distribution yet. Contributor builds are meant for development and do not replace the release installers.
+- **Windows 10/11 x64.** Install from the [Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD) for Store-managed updates, or [download the standalone installer](https://www.corneta.live/download).
+- **macOS 14 or later.** [Download the DMG](https://www.corneta.live/en/download/mac) for Apple Silicon or Intel. See [Corneta on macOS](docs/MACOS.md).
+- **Linux x86-64 and ARM64.** [Download the .deb or AppImage](https://www.corneta.live/en/download/linux) for your processor. The packages are built on Ubuntu 24.04. See [Corneta on Linux](docs/LINUX.md).
 
-To test the native app from source, follow the [desktop development](#native-desktop--windows-x64) path below. Run your tests outside a real stream.
+[GitHub Releases](https://github.com/pitroldev/corneta/releases) lists the installers for each version. Read the [changelog](CHANGELOG.md) and see [how to verify a release](docs/SIGNING.md#verify-where-a-release-was-built).
+
+Use the [native development instructions](docs/DEVELOPMENT.md) to build Corneta from source. Run contributor tests outside a real stream.
 
 ## Develop and contribute
 
@@ -134,10 +138,12 @@ Open **http://localhost:7390**. You can work on the website without configuring 
 
 The profile refuses real `web/.env*` files. If you already have a configured operation, use a clean clone — do not move or delete your credentials. For self-hosting and OAuth, see [configuration](docs/CONFIGURATION.md) and [network contracts](docs/NETWORK-SURFACE.md).
 
-### Native desktop — Windows x64
+### Native desktop
+
+For development on macOS or Linux, follow the [macOS setup guide](docs/MACOS.md#contributor-build) or [Linux setup guide](docs/LINUX.md#contributor-build).
 
 <details>
-<summary><strong>Requirements and commands to run the native app</strong></summary>
+<summary><strong>Requirements and commands for Windows x64</strong></summary>
 
 Besides Node/pnpm, install **Rust 1.97.1**, **Visual Studio Build Tools with C++/MSVC and the Windows SDK**, **PowerShell 7** (`pwsh`) and the **WebView2 Runtime**. OBS with obs-websocket v5 is required to test the OBS integration.
 
