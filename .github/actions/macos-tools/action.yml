@@ -35,7 +35,7 @@ runs:
     - if: steps.media.outputs.cache-hit != 'true'
       shell: bash
       run: |
-        brew install cmake meson ninja nasm pkgconf
+        HOMEBREW_NO_INSTALL_UPGRADE=1 brew install cmake ninja nasm pkgconf
         bash scripts/build-macos-media.sh
     - if: env.CORNETA_CONTRIBUTOR == '1' && steps.media.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

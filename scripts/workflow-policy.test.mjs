@@ -249,6 +249,25 @@ describe("workflow safety contracts", () => {
     expect(toolchains).toHaveLength(2);
     for (const step of toolchains) expect(step.with.toolchain).toBe("1.97.1");
   });
+  it("keeps the macOS media build independent of Homebrew's Python links", () => {
+    const action = parse(
+      readFileSync(
+        resolve(root, ".github/actions/macos-tools/action.yml"),
+        "utf8",
+      ),
+    );
+    const setup = action.runs.steps.map((step) => step.run).join("\n");
+    expect(setup).toContain("HOMEBREW_NO_INSTALL_UPGRADE=1 brew install");
+    expect(setup).not.toMatch(/brew (?:install|link).*\b(?:meson|python)\b/);
+    const build = readFileSync(
+      resolve(root, "scripts/build-macos-media.sh"),
+      "utf8",
+    );
+    expect(build).toMatch(/^meson_sum=[a-f0-9]{64}$/m);
+    expect(build).toMatch(
+      /^fetch "https:\/\/github\.com\/mesonbuild\/meson\/.*" "\$meson_sum"$/m,
+    );
+  });
   it("cancels superseded checks without sharing the release concurrency group", () => {
     const ci = workflow("ci");
     expect(ci).toContain("group: ci-");

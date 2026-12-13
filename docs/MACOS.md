@@ -12,10 +12,10 @@ The desktop updater selects a signed application archive for the installed archi
 
 ## Contributor build
 
-Use a disposable checkout without dotenv files, accounts, recordings or application configuration. Install Xcode Command Line Tools, the Rust version pinned in the repository, Node 24.18.1 and pnpm 11.18.0. Use a native shell for the intended chip.
+Use a disposable checkout without dotenv files, accounts, recordings or application configuration. Install Xcode Command Line Tools, the Rust version pinned in the repository, Python 3.10 or later, Node 24.18.1 and pnpm 11.18.0. Use a native shell for the intended chip. The media build verifies the Meson archive and runs it from a temporary directory with `python3`.
 
 ```sh
-brew install cmake meson ninja nasm pkgconf
+HOMEBREW_NO_INSTALL_UPGRADE=1 brew install cmake ninja nasm pkgconf
 pnpm install --frozen-lockfile
 bash scripts/build-macos-media.sh
 pnpm contrib:app:build
