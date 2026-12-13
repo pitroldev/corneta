@@ -1,5 +1,8 @@
 import type { Reframe } from "./types";
 
+export const MAX_FRAME_WIDTH = 960;
+export const MIN_FRAME_ASPECT = 0.5;
+
 export interface Face {
   x: number;
   y: number;

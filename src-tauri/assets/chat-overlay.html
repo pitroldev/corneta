@@ -260,7 +260,7 @@
         const pending = [];
         let frame = 0;
         function drop(el) {
-          clearTimeout(el.expiry);
+          el.expiry?.cancel();
           el.remove();
         }
         function reset() {
@@ -283,11 +283,11 @@
                     (x.author || "").toLowerCase() === d.author.toLowerCase()
                 : d.scope === "all");
           for (let i = pending.length - 1; i >= 0; i--)
-            if (matches(pending[i])) pending.splice(i, 1);
+            if (matches(pending[i].line)) pending.splice(i, 1);
           for (const el of Array.from(feed.children))
             if (matches(el.dataset)) drop(el);
         }
-        function queueLine(m) {
+        function queueLine(m, delay = FADE) {
           if (
             !m ||
             m.deleted ||
@@ -296,20 +296,20 @@
             return;
           if (
             m.id &&
-            (pending.some((x) => x.id === m.id) ||
+            (pending.some(({ line }) => line.id === m.id) ||
               Array.from(feed.children).some((el) => el.dataset.id === m.id))
           )
             return;
-          pending.push(m);
+          pending.push({ line: m, delay });
           if (pending.length > MAX) pending.shift();
           if (!frame)
             frame = requestAnimationFrame(() => {
               frame = 0;
-              for (const line of pending) render(line);
+              for (const { line, delay } of pending) render(line, delay);
               pending.length = 0;
             });
         }
-        function render(m) {
+        function render(m, delay = FADE) {
           if (!m || m.deleted) return;
           if (NOCMD && (m.text || "").trim().startsWith("!")) return;
           const el = document.createElement("div");
@@ -359,11 +359,13 @@
           feed.appendChild(el);
           while (feed.childElementCount > MAX) drop(feed.firstElementChild);
           if (FADE > 0) {
-            el.expiry = setTimeout(() => {
-              el.style.transition = "opacity 0.5s ease";
-              el.style.opacity = "0";
-              el.expiry = setTimeout(() => drop(el), 500);
-            }, m.remaining ?? FADE);
+            el.expiry = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+              delay,
+              duration: 500,
+              easing: "ease",
+              fill: "forwards",
+            });
+            el.expiry.onfinish = () => drop(el);
           }
         }
 
@@ -389,12 +391,13 @@
             if (m?.event === "reset") return reset();
             if (m?.event === "snapshot") {
               reset();
+              const now = Date.now();
               for (const line of m.data) {
-                if (FADE && line.ts) {
-                  line.remaining = FADE - Math.max(0, Date.now() - line.ts);
-                  if (line.remaining <= 0) continue;
-                }
-                queueLine(line);
+                const age = Number.isFinite(line?.ts)
+                  ? Math.max(0, now - line.ts)
+                  : 0;
+                if (FADE && age >= FADE) continue;
+                queueLine(line, FADE ? FADE - age : 0);
               }
               return;
             }

@@ -1,5 +1,10 @@
 import { api, type ClipSegmentSlice } from "./api";
-import { stableCamera, type Face } from "./cameraDetection";
+import {
+  MAX_FRAME_WIDTH,
+  MIN_FRAME_ASPECT,
+  stableCamera,
+  type Face,
+} from "./cameraDetection";
 
 function waitFor(
   video: HTMLVideoElement,
@@ -121,13 +126,13 @@ export async function analyzeClip(
         const ratio = video.videoWidth / video.videoHeight;
         if (
           !Number.isFinite(ratio) ||
-          ratio < 0.5 ||
+          ratio < MIN_FRAME_ASPECT ||
           ratio > 4 ||
           (aspect && Math.abs(aspect - ratio) > 0.02)
         )
           throw new Error("Inconsistent dimensions");
         aspect = ratio;
-        canvas.width = Math.min(960, video.videoWidth);
+        canvas.width = Math.min(MAX_FRAME_WIDTH, video.videoWidth);
         canvas.height = Math.round(canvas.width / ratio);
       }
       signal.throwIfAborted();

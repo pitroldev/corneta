@@ -287,8 +287,28 @@ try {
   await evaluate(`document.documentElement.style.fontSize = ''`);
   await captureScreenshot();
 
+  const assets = await readdir("dist/assets");
+  stage = "camera-worker";
+  const cameraWorker = assets.find((file) =>
+    /^camera\.worker-.*\.js$/.test(file),
+  );
+  assert(cameraWorker, "Built camera worker is missing");
+  const cameraResult = await evaluate(`(async () => {
+    const worker = new Worker('/assets/${cameraWorker}', { type: 'module' });
+    try {
+      const gray = new Uint8Array(160 * 90);
+      const result = await new Promise((resolve, reject) => {
+        worker.onmessage = event => resolve(event.data);
+        worker.onerror = () => reject(Error('Camera worker failed'));
+        worker.postMessage({ width: 160, height: 90, gray }, [gray.buffer]);
+      });
+      return { result, detached: gray.byteLength === 0 };
+    } finally { worker.terminate(); }
+  })()`);
+  assert.deepEqual(cameraResult, { result: { face: null }, detached: true });
+
   stage = "large-report-worker";
-  const workerFile = (await readdir("dist/assets")).find((file) =>
+  const workerFile = assets.find((file) =>
     /^report\.worker-.*\.js$/.test(file),
   );
   assert(workerFile, "Built report worker is missing");

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createReportTaskRunner } from "./reportTasks";
 import { analyze, parseSession, withReportMarkers } from "./report";
 import { loadI18n } from "./i18n/core";
+import type { Locale } from "./i18n/locale";
 import { selectedReportExport } from "./export/selected";
 
 const exporters = vi.hoisted(() => ({
@@ -31,6 +32,16 @@ const raw = [
   .join("\n");
 
 describe("report tasks", () => {
+  it.each(["constructor", "toString", "__proto__", "es"])(
+    "rejects unsupported report locale %s before loading messages",
+    async (locale) => {
+      const run = createReportTaskRunner();
+      await expect(
+        run({ kind: "summary", raw, locale: locale as Locale }),
+      ).rejects.toThrow("Unsupported report locale");
+    },
+  );
+
   it("exports the retained session with the latest edits and rebuilds anonymous analysis", async () => {
     const run = createReportTaskRunner();
     const task = {
