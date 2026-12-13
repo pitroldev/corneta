@@ -56,6 +56,8 @@ class Receiver:
             "-probesize", "256k", "-analyzeduration", "1000000",
             "-i", f"rtmp://127.0.0.1:{port}/live/fixture",
             "-map", "0:v:0", "-vf", "scale=32:18,format=gray", "-fps_mode", "passthrough",
+            # Preserve FLV milliseconds instead of rounding frames to a guessed frame rate.
+            "-enc_time_base:v", "1:1000",
             "-flush_packets", "1", "-f", "rawvideo", self.video,
             "-map", "0:a:0", "-ac", "1", "-ar", "8000", "-flush_packets", "1",
             "-f", "s16le", self.audio,
