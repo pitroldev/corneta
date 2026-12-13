@@ -84,10 +84,37 @@ mod tests {
     }
     #[cfg(windows)]
     #[test]
-    #[ignore = "Requires an installed Portuguese Windows voice"]
-    fn installed_voice_returns_wave_audio() {
-        let bytes = synthesize("Falta quanto tempo?", "pt-BR").unwrap();
-        assert_eq!(&bytes[0..4], b"RIFF");
-        assert_eq!(&bytes[8..12], b"WAVE");
+    #[ignore = "Exercises the Windows speech components installed on the host"]
+    fn synthesis_matches_installed_windows_voices() {
+        use windows::Media::SpeechSynthesis::SpeechSynthesizer;
+        use windows::Win32::Foundation::REGDB_E_CLASSNOTREG;
+
+        let languages: Vec<_> = match SpeechSynthesizer::AllVoices() {
+            Ok(voices) => voices
+                .into_iter()
+                .map(|voice| voice.Language().expect("Voice language").to_string_lossy())
+                .collect(),
+            Err(error) if error.code() == REGDB_E_CLASSNOTREG => Vec::new(),
+            Err(error) => panic!("Cannot enumerate Windows voices: {error}"),
+        };
+        for (locale, language, text) in [
+            ("pt-BR", "pt", "Falta quanto tempo?"),
+            ("en", "en", "How much time is left?"),
+        ] {
+            let result = synthesize(text, locale);
+            if languages
+                .iter()
+                .any(|tag| tag.split('-').next() == Some(language))
+            {
+                let bytes =
+                    result.unwrap_or_else(|error| panic!("Synthesis failed for {locale}: {error}"));
+                assert_eq!(&bytes[0..4], b"RIFF");
+                assert_eq!(&bytes[8..12], b"WAVE");
+                assert!(bytes.len() > 44);
+            } else {
+                assert_eq!(result.unwrap_err(), "voice-unavailable", "{locale}");
+            }
+        }
+        assert_eq!(synthesize("Test", "zxx").unwrap_err(), "voice-unavailable");
     }
 }

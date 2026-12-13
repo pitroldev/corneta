@@ -1,5 +1,6 @@
 //! Twitch login (device code), token refresh, stream key, moderation and stream info.
 
+use ring::{hmac, rand::SystemRandom};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -38,10 +39,33 @@ pub(crate) fn missing_twitch_scopes(granted: &[String]) -> Vec<&'static str> {
 }
 
 struct Validation {
-    digest: [u8; 32],
+    key: hmac::Key,
+    tag: hmac::Tag,
     until: Instant,
     info: TwitchInfo,
 }
+
+impl Validation {
+    fn new(token: &str, info: &TwitchInfo, ttl: Duration) -> Option<Self> {
+        if ttl.is_zero() {
+            return None;
+        }
+        // Keep the token out of the cache and discard the key with this validation.
+        let key = hmac::Key::generate(hmac::HMAC_SHA256, &SystemRandom::new()).ok()?;
+        Some(Self {
+            tag: hmac::sign(&key, token.as_bytes()),
+            key,
+            until: Instant::now() + ttl,
+            info: info.clone(),
+        })
+    }
+
+    fn matches(&self, token: &str) -> bool {
+        self.until > Instant::now()
+            && hmac::verify(&self.key, token.as_bytes(), self.tag.as_ref()).is_ok()
+    }
+}
+
 static VALIDATION: Mutex<Option<Validation>> = Mutex::new(None);
 
 pub(super) fn invalidate_validation() {
@@ -49,13 +73,11 @@ pub(super) fn invalidate_validation() {
 }
 
 pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
-    use sha2::{Digest, Sha256};
-    let digest: [u8; 32] = Sha256::digest(token.as_bytes()).into();
     if let Some(cached) = VALIDATION
         .lock()
         .unwrap()
         .as_ref()
-        .filter(|v| v.digest == digest && v.until > Instant::now())
+        .filter(|v| v.matches(token))
     {
         return Some(cached.info.clone());
     }
@@ -86,11 +108,8 @@ pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
         .unwrap_or(60)
         .saturating_sub(5)
         .min(120);
-    *VALIDATION.lock().unwrap() = Some(Validation {
-        digest,
-        until: Instant::now() + Duration::from_secs(ttl),
-        info: info.clone(),
-    });
+    let validation = Validation::new(token, &info, Duration::from_secs(ttl));
+    *VALIDATION.lock().unwrap() = validation;
     Some(info)
 }
 
@@ -677,6 +696,24 @@ fn twitch_game_id(token: &str, client_id: &str, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validation_is_bound_to_one_token_and_one_cache_lifetime() {
+        let info = TwitchInfo {
+            user_id: "42".into(),
+            login: "streamer".into(),
+            scopes: vec![],
+        };
+        let ttl = Duration::from_secs(120);
+        let mut entry = Validation::new("first", &info, ttl).unwrap();
+        assert!(entry.matches("first"));
+        assert!(!entry.matches("second"));
+        let renewed = Validation::new("first", &info, ttl).unwrap();
+        assert_ne!(entry.tag.as_ref(), renewed.tag.as_ref());
+        entry.until = Instant::now();
+        assert!(!entry.matches("first"));
+        assert!(Validation::new("first", &info, Duration::ZERO).is_none());
+    }
 
     #[test]
     fn helix_streams_confirm_only_a_live_broadcast() {
