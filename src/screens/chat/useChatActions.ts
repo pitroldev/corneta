@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { resolveSendTargets, srcLabel } from "../../lib/chatSend";
 import { useStore } from "../../lib/store";
 import { useT } from "../../lib/i18n";
@@ -17,6 +17,11 @@ export function useChatActions() {
     config = useStore((s) => s.config),
     chatLogin = useStore((s) => s.chatLogin);
   const sources = config?.settings.chatSources ?? [];
+  const connected = useStore((s) => s.chatConnected);
+  const [wasConnected, setWasConnected] = useState(connected);
+  useEffect(() => {
+    if (connected) setWasConnected(true);
+  }, [connected]);
   const chatAuth = useStore((s) => s.chatAuth);
   const accountLogin = useStore((s) => s.accountLogin);
   const moderate = useStore((s) => s.moderate);
@@ -123,6 +128,9 @@ export function useChatActions() {
     );
   };
   return {
+    connectLabel: t(
+      wasConnected ? "chat.action.reconnect" : "chat.action.connect",
+    ),
     modLevel,
     onModerate,
     canReply,

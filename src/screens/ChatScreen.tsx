@@ -18,7 +18,6 @@ import {
   TriangleAlert,
   Tv2,
   Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -27,6 +26,10 @@ import { AudienceDetails } from "../components/AudienceDetails";
 import { LegalLink } from "../components/legal";
 import { Modal } from "../components/Modal";
 import { ChatComposer } from "./chat/ChatComposer";
+import { DisconnectChat } from "./chat/DisconnectChat";
+import { QuestionsPanel } from "./chat/QuestionsPanel";
+import { useQuestions } from "./chat/questionSession";
+import { MessagesSquare, Headphones } from "lucide-react";
 import { Slider } from "../components/Slider";
 import { Tooltip } from "../components/Tooltip";
 import {
@@ -37,7 +40,7 @@ import {
   SectionTitle,
 } from "../components/ui";
 import { api, IS_TAURI, type AccountChatChannel } from "../lib/api";
-import { announceMark } from "../lib/markMoment";
+import { saveMarker } from "../lib/saveMarker";
 import { sameChatChannel } from "../lib/chatChannel";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { useChatActions } from "./chat/useChatActions";
@@ -89,7 +92,7 @@ export function ChatScreen() {
   const statuses = useStore((s) => s.chatStatuses);
   const chatSide = useStore((s) => s.chatSide);
   const connectChat = useStore((s) => s.connectChat);
-  const disconnectChat = useStore((s) => s.disconnectChat);
+
   const clearChat = useStore((s) => s.clearChat);
   const clearAlerts = useStore((s) => s.clearAlerts);
   const viewers = useStore((s) => s.viewers);
@@ -107,6 +110,7 @@ export function ChatScreen() {
   const [adding, setAdding] = useState(false);
   const [addingAlert, setAddingAlert] = useState(false);
   const {
+    connectLabel,
     modLevel,
     onModerate,
     canReply,
@@ -143,7 +147,10 @@ export function ChatScreen() {
     }
   }, [chatConfigRequest, requestChatConfig]);
 
-  const showAlerts = config?.settings.chatShowAlertsPanel ?? false;
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const listening = useQuestions((s) => s.listening.enabled);
+  const showAlerts =
+    !questionsOpen && (config?.settings.chatShowAlertsPanel ?? false);
   // Do not auto-open on new alerts: reflow would interrupt reading during a live stream.
   // Watch the store directly so each alert does not re-render this whole screen.
   const showAlertsRef = useRef(showAlerts);
@@ -389,13 +396,7 @@ export function ChatScreen() {
               </Button>
             )}
             {connected ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void disconnectChat()}
-              >
-                <WifiOff className="size-4" /> {t("chat.action.disconnect")}
-              </Button>
+              <DisconnectChat />
             ) : (
               <Button
                 variant="primary"
@@ -408,8 +409,7 @@ export function ChatScreen() {
                     : undefined
                 }
               >
-                {!connecting && <Wifi className="size-4" />}{" "}
-                {t("chat.action.connect")}
+                {!connecting && <Wifi className="size-4" />} {connectLabel}
               </Button>
             )}
           </div>
@@ -869,6 +869,11 @@ export function ChatScreen() {
       )}
 
       <div className="mb-2 flex flex-wrap items-center gap-2">
+        {showFilters && (
+          <span className="text-xs font-bold text-ink-muted">
+            {t("chat.feed.see")}
+          </span>
+        )}
         {showFilters &&
           feedPlatforms.map((p) => {
             const platStatuses = Object.values(statuses).filter(
@@ -915,11 +920,7 @@ export function ChatScreen() {
             onClick={() => {
               if (marking) return;
               setMarking(true);
-              void api
-                .markMoment()
-                .then((marks) => announceMark(marks, { t, locale }))
-                .catch((error: unknown) => toast.error(errMsg(error)))
-                .finally(() => setMarking(false));
+              void saveMarker({ t, locale }).finally(() => setMarking(false));
             }}
           >
             {!marking && <MapPin className="size-3.5 text-brass" />}{" "}
@@ -927,12 +928,30 @@ export function ChatScreen() {
           </Button>
         )}
         <Button
+          className="ml-auto"
+          variant={questionsOpen ? "primary" : "ghost"}
+          size="sm"
+          aria-expanded={questionsOpen}
+          onClick={() => setQuestionsOpen(!questionsOpen)}
+        >
+          {listening ? (
+            <Headphones className="size-4" />
+          ) : (
+            <MessagesSquare className="size-4" />
+          )}
+          {t("questions.title")}
+          {listening && (
+            <span className="sr-only">{t("questions.active")}</span>
+          )}
+        </Button>
+        <Button
           variant={showAlerts ? "primary" : "ghost"}
           size="sm"
           aria-expanded={showAlerts}
-          className={cn("ml-auto", alertPulse && "animate-pulse text-brass")}
+          className={cn(alertPulse && "animate-pulse text-brass")}
           onClick={() => {
             setAlertPulse(false);
+            setQuestionsOpen(false);
             setSettings({ chatShowAlertsPanel: !showAlerts });
           }}
           title={alertPulse ? t("chat.alerts.newPulse") : undefined}
@@ -959,8 +978,20 @@ export function ChatScreen() {
         </Button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 @min-[60rem]:flex-row">
-        <Card className="flex h-[clamp(20rem,55vh,52rem)] min-h-0 min-w-0 flex-col overflow-hidden p-0 @min-[60rem]:flex-1">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 gap-3",
+          questionsOpen
+            ? "flex-col-reverse @min-[46rem]:flex-row"
+            : "flex-col @min-[60rem]:flex-row",
+        )}
+      >
+        <Card
+          className={cn(
+            "flex h-[clamp(20rem,55vh,52rem)] min-h-0 min-w-0 flex-col overflow-hidden p-0",
+            questionsOpen ? "@min-[46rem]:flex-1" : "@min-[60rem]:flex-1",
+          )}
+        >
           <LiveChatFeed
             searchable
             platformFilter={platformFilter}
@@ -1022,8 +1053,7 @@ export function ChatScreen() {
                   loading={connecting}
                   onClick={() => void doConnect()}
                 >
-                  {!connecting && <Wifi className="size-4" />}{" "}
-                  {t("chat.action.connect")}
+                  {!connecting && <Wifi className="size-4" />} {connectLabel}
                 </Button>
               ) : (
                 <Button
@@ -1040,6 +1070,14 @@ export function ChatScreen() {
             }
           />
         </Card>
+        {questionsOpen && (
+          <div className="grid h-[clamp(20rem,55vh,52rem)] min-w-0 shrink-0 grid-rows-[minmax(0,1fr)] @min-[46rem]:w-[45%] @min-[60rem]:w-[24rem]">
+            <QuestionsPanel
+              filter={platformFilter}
+              onClose={() => setQuestionsOpen(false)}
+            />
+          </div>
+        )}
         {showAlerts && (
           <Card className="flex h-64 min-w-0 shrink-0 @min-[60rem]:h-[clamp(20rem,55vh,52rem)] @min-[60rem]:w-72 flex-col overflow-hidden p-0">
             <div className="flex items-center justify-between border-b-2 border-border-soft px-3 py-2">
@@ -1104,7 +1142,7 @@ export function ChatScreen() {
         )}
       </div>
 
-      {IS_TAURI && sendableSources.length > 0 && (
+      {IS_TAURI && (
         <ChatComposer
           replyTo={replyTo}
           onReply={setReplyTo}

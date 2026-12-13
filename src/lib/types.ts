@@ -191,7 +191,7 @@ export interface AppSettings {
   /** Last category applied or picked; Twitch and Kick names are not localized. */
   streamCategory: string;
   chatAutoConnect: boolean;
-  chatPopoutTab: "chat" | "alerts" | "both";
+  chatPopoutTab: "chat" | "alerts" | "both" | "questions";
   chatShowAlertsPanel: boolean;
   overlayEnabled: boolean;
   overlaySound: boolean;

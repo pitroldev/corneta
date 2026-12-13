@@ -433,7 +433,7 @@ export function KeyField({
   );
   const keySpec = accountProvider(destinationAccount(target.platformId) ?? "");
   const isKeyPlatform = keySpec?.connect === "fetch-key";
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => !!autoFocusKey && target.hasKey);
   const [value, setValue] = useState("");
   const [reveal, setReveal] = useState(false);
   const clearKeyStep = useConfirm();

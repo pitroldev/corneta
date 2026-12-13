@@ -4,11 +4,13 @@ import {
   memo,
   useState,
   useEffect,
+  useRef,
   useMemo,
   type ComponentProps,
   type ReactNode,
 } from "react";
 import { MonitorPlay, X } from "lucide-react";
+import { useAttention } from "../../lib/liveAttention";
 import { AlertsFeed } from "../../components/AlertsFeed";
 import { ChatFeed, classifyRegularMessage } from "../../components/ChatFeed";
 import { useT } from "../../lib/i18n";
@@ -23,6 +25,7 @@ import { PinnedAndPolls } from "./ChatSide";
 
 export const LiveChatFeed = memo(function LiveChatFeed({
   searchable = false,
+  onCloseSearch,
   platformFilter,
   className,
   ...props
@@ -32,6 +35,7 @@ export const LiveChatFeed = memo(function LiveChatFeed({
 > & {
   /** Platforms to show; `null` shows everything and keeps the store's array identity. */
   searchable?: boolean;
+  onCloseSearch?: () => void;
   platformFilter: Record<ChatPlatform, boolean> | null;
 }) {
   const t = useT();
@@ -72,28 +76,42 @@ export const LiveChatFeed = memo(function LiveChatFeed({
     void highlightMessage(message).catch((err) => toast.error(errMsg(err)));
   };
 
+  const input = useRef<HTMLInputElement>(null);
+  const collapsible = !!onCloseSearch;
+  useEffect(() => {
+    if (searchable && collapsible) input.current?.focus();
+  }, [searchable, collapsible]);
   const [query, setQuery] = useState("");
   const [cue, setCue] = useState<"mention" | "question" | null>(null);
   const shown = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase();
-    if (!platformFilter && !cue && !term) return messages;
+    const term = searchable ? query.trim().toLocaleLowerCase() : "";
+    if (!platformFilter && (!searchable || !cue) && !term) return messages;
     const filtered = messages.filter(
       (message) =>
         (!platformFilter || platformFilter[message.platform]) &&
-        (!cue ||
+        (!searchable ||
+          !cue ||
           classifyRegularMessage(message, props.mentionHandles) === cue) &&
         (!term ||
           message.author.toLocaleLowerCase().includes(term) ||
           message.text.toLocaleLowerCase().includes(term)),
     );
     return filtered.length === messages.length ? messages : filtered;
-  }, [messages, platformFilter, query, cue, props.mentionHandles]);
+  }, [messages, platformFilter, query, cue, searchable, props.mentionHandles]);
   return (
     <div className={cn("flex min-h-0 flex-col", className)}>
       {searchable && (
         <div className="flex flex-wrap items-center gap-1 border-b border-border-soft p-1.5 text-xs">
           <input
             type="search"
+            ref={input}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                setCue(null);
+                onCloseSearch?.();
+              }
+            }}
             aria-label={t("chat.feed.search")}
             placeholder={t("chat.feed.search")}
             value={query}
@@ -115,7 +133,7 @@ export const LiveChatFeed = memo(function LiveChatFeed({
               )}
             </button>
           ))}
-          {(cue || query) && (
+          {(cue || query || onCloseSearch) && (
             <button
               type="button"
               className="grid size-8 place-items-center"
@@ -123,6 +141,7 @@ export const LiveChatFeed = memo(function LiveChatFeed({
               onClick={() => {
                 setQuery("");
                 setCue(null);
+                onCloseSearch?.();
               }}
             >
               <X className="size-4" />
@@ -177,7 +196,11 @@ export function LiveAlertsFeed(
     subscribeVisibleChat,
     () => useChatStore.getState().alerts,
   );
-  return <AlertsFeed {...props} alerts={alerts} />;
+  const total = useSyncExternalStore(
+    subscribeVisibleChat,
+    () => useChatStore.getState().alertsReceived,
+  );
+  return <AlertsFeed {...props} alerts={alerts} total={total} />;
 }
 
 export function AlertCountLabel({
@@ -185,9 +208,12 @@ export function AlertCountLabel({
 }: {
   children: (count: number) => ReactNode;
 }) {
+  const seen = useAttention((s) => s.seen);
   const count = useSyncExternalStore(
     subscribeVisibleChat,
-    () => useChatStore.getState().alertsReceived,
+    () =>
+      useChatStore.getState().alerts.filter((item) => !seen.has(item.id))
+        .length,
   );
   return <>{children(count)}</>;
 }

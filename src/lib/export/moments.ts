@@ -1,17 +1,59 @@
 import type { MessageKey } from "../i18n";
 import type { Highlight } from "../report";
-import { globalAtEpoch, type ReplayIndex } from "../replay";
+import {
+  epochAtGlobal,
+  globalAtEpoch,
+  normalizeEpoch,
+  type ReplayIndex,
+} from "../replay";
 import type { SessionData } from "../types";
 import { toCsv } from "./csv";
 import type { ReportI18n } from "./html";
 
 export type MomentKind = "marker" | Highlight["kind"];
 
+export const REACTION_WINDOW = { preMs: 30_000, postMs: 15_000 };
+
+// Small gaps between adjacent files are normal. A reconnect can jump to an unrelated scene.
+function recordingBreaks(replay: ReplayIndex) {
+  return replay.starts.filter(
+    (_, i) =>
+      i > 0 &&
+      normalizeEpoch(replay.segments[i].t, replay.jumps) -
+        normalizeEpoch(replay.segments[i - 1].endT, replay.jumps) >
+        3000,
+  );
+}
+
+export function highlightPreviewEpoch(
+  highlight: Highlight,
+  replay: ReplayIndex,
+) {
+  const at = globalAtEpoch(replay, highlight.t, "skip");
+  if (at == null) return null;
+  if (highlight.kind !== "chat") return highlight.t;
+  let start = Math.max(0, at - REACTION_WINDOW.preMs);
+  for (const boundary of recordingBreaks(replay)) {
+    if (boundary > at) break;
+    start = Math.max(start, boundary);
+  }
+  return epochAtGlobal(replay, start);
+}
+
 export interface Moment {
   /** Milliseconds from the start of the timeline base. */
   ms: number;
   kind: MomentKind;
   label: string;
+}
+
+export function clipSelection(
+  moments: readonly Moment[],
+  kind: "chat" | "marker" = moments.some((m) => m.kind === "marker")
+    ? "marker"
+    : "chat",
+): Set<number> {
+  return new Set(moments.flatMap((m, i) => (m.kind === kind ? [i] : [])));
 }
 
 export interface MomentTimeline {
@@ -112,7 +154,7 @@ export function collectMoments(
   let outside = 0;
   const add = (epoch: number, kind: MomentKind, label: string) => {
     const ms = recording
-      ? globalAtEpoch(recording, epoch)
+      ? globalAtEpoch(recording, epoch, kind === "marker" ? "next" : "skip")
       : Math.max(0, epoch - data.meta.startedAt);
     if (ms == null) outside++;
     else moments.push({ ms, kind, label: oneLine(label) });
@@ -352,7 +394,12 @@ export function planMomentClips(
   const fallback = sanitizeClipSlug(options.fallbackLabel ?? "clip", "clip");
 
   const sorted = byTime(moments);
+  const breaks = sorted.some((m) => m.kind === "chat")
+    ? recordingBreaks(replay)
+    : [];
+  let section = 0;
   interface WindowAcc {
+    section: number;
     startGlobalMs: number;
     endGlobalMs: number;
     anchorMs: number;
@@ -364,22 +411,36 @@ export function planMomentClips(
 
   for (const moment of sorted) {
     if (!Number.isFinite(moment.ms)) continue;
-    const startGlobalMs = Math.max(0, Math.round(moment.ms - preMs));
+    while (section < breaks.length && breaks[section] <= moment.ms) section++;
+    const reaction = moment.kind === "chat";
+    const startGlobalMs = Math.max(
+      reaction ? (breaks[section - 1] ?? 0) : 0,
+      Math.round(moment.ms - preMs),
+    );
     const endGlobalMs = Math.min(
-      replay.totalMs,
+      reaction ? (breaks[section] ?? replay.totalMs) : replay.totalMs,
       Math.round(moment.ms + postMs),
     );
     if (endGlobalMs - startGlobalMs < MIN_CLIP_MS) continue;
 
     const prev = merged[merged.length - 1];
-    if (prev && startGlobalMs <= prev.endGlobalMs + mergeGapMs) {
+    if (
+      prev &&
+      startGlobalMs <= prev.endGlobalMs + mergeGapMs &&
+      (prev.section === section || (!reaction && !prev.kinds.includes("chat")))
+    ) {
+      prev.startGlobalMs = Math.min(prev.startGlobalMs, startGlobalMs);
       prev.endGlobalMs = Math.max(prev.endGlobalMs, endGlobalMs);
       prev.momentCount++;
+      if (moment.kind === "marker" && !prev.kinds.includes("marker")) {
+        prev.label = moment.label;
+        prev.anchorMs = moment.ms;
+      }
       if (!prev.kinds.includes(moment.kind)) prev.kinds.push(moment.kind);
-      // Prefer an explicit marker label over a generic highlight label when merging.
       if (!prev.label && moment.label) prev.label = moment.label;
     } else {
       merged.push({
+        section,
         startGlobalMs,
         endGlobalMs,
         anchorMs: Math.max(0, Math.min(replay.totalMs, Math.round(moment.ms))),
@@ -411,7 +472,8 @@ export function planMomentClips(
     const slug = `${prefix}${body}`;
 
     clips.push({
-      id: `${index}-${window.startGlobalMs}-${window.endGlobalMs}`,
+      // Reordering the export queue must not detach crops from an unchanged time range.
+      id: `${window.startGlobalMs}-${window.endGlobalMs}`,
       slug,
       label: window.label,
       startGlobalMs: window.startGlobalMs,

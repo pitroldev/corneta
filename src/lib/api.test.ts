@@ -113,6 +113,40 @@ describe("Tauri telemetry IPC", () => {
     expect(invoke).toHaveBeenCalledWith("open_clips_export_folder");
   });
 
+  it("keeps the camera suggestion scoped to its own clip and sends plain text to local speech", async () => {
+    const { api } = await import("./api");
+    const reframe = {
+      x: 0.4,
+      y: 0.5,
+      zoom: 1,
+      layout: "split" as const,
+      top: { x: 1, y: 1, zoom: 0.25 },
+    };
+    const clips = [
+      {
+        slug: "one",
+        slices: [{ path: "vod.mp4", startMs: 0, endMs: 2000 }],
+        reframe,
+      },
+      {
+        slug: "two",
+        slices: [{ path: "vod.mp4", startMs: 3000, endMs: 4000 }],
+      },
+    ];
+    await api.exportClipsBatch("D:/clips", clips, "vertical", null);
+    expect(invoke).toHaveBeenCalledWith("export_clips_batch", {
+      dir: "D:/clips",
+      clips,
+      format: "vertical",
+      reframe: null,
+    });
+    await api.readQuestion("Cadê a lua?", "pt-BR");
+    expect(invoke).toHaveBeenCalledWith("read_question", {
+      text: "Cadê a lua?",
+      locale: "pt-BR",
+    });
+  });
+
   it("passes chat replies and the Kick opt-in scopes as named arguments", async () => {
     const { api } = await import("./api");
     await api.chatSend("valeu", ["source-1"], {

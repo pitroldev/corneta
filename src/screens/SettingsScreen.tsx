@@ -1,5 +1,6 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { useConfirm } from "../lib/useConfirm";
+import { matchesSetting } from "../lib/settingsSearch";
 import * as RTabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -103,10 +104,27 @@ export function SettingsScreen() {
   const [jump, setJump] = useState<string | null>(null);
   useEffect(() => {
     if (!jump) return;
-    const el = document.getElementById(jump);
-    el?.scrollIntoView({ block: "center" });
-    el?.focus({ preventScroll: true });
-    setJump(null);
+    // Radix mounts the newly selected panel after the tab change commits.
+    const frame = requestAnimationFrame(() => {
+      const el = document.getElementById(jump === "pair" ? "deck" : jump);
+      if (el) {
+        const row =
+          el.closest("[data-setting-row]") ??
+          el.closest("h3")?.parentElement ??
+          el;
+        const target =
+          (jump === "pair" &&
+            row.querySelector<HTMLElement>("[data-pair-device]:enabled")) ||
+          row.querySelector<HTMLElement>(
+            'button:enabled, input:enabled:not([type="hidden"]), select:enabled, textarea:enabled',
+          ) ||
+          el;
+        target.scrollIntoView({ block: "center" });
+        target.focus({ preventScroll: true });
+      }
+      setJump(null);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [jump]);
   const requestedTab = useStore((s) => s.settingsTab);
   const setSettingsTab = useStore((s) => s.setSettingsTab);
@@ -169,7 +187,38 @@ export function SettingsScreen() {
       </div>
     );
   }
-  const options: { tab: SettingsTab; section: string; key: MessageKey }[] = [
+  const options: {
+    tab: SettingsTab;
+    section: string;
+    key: MessageKey;
+    terms?: MessageKey;
+  }[] = [
+    {
+      tab: "general",
+      section: "logs",
+      key: "settings.data.logs.title",
+      terms: "settings.log.terms",
+    },
+    {
+      tab: "general",
+      section: "theme",
+      key: "settings.appearance.lightTheme.title",
+    },
+    {
+      tab: "general",
+      section: "pair",
+      key: "settings.deck.pair.title",
+      terms: "settings.deck.terms",
+    },
+    ...SHORTCUTS.map(({ action, label }) => ({
+      tab: "general" as const,
+      section: "shortcut-" + action,
+      key: label,
+      terms:
+        action === "markMoment"
+          ? ("settings.hotkey.terms" as const)
+          : undefined,
+    })),
     { tab: "obs", section: "obs.ingest", key: "settings.obs.ingest.title" },
     {
       tab: "obs",
@@ -209,7 +258,12 @@ export function SettingsScreen() {
       section: "safety.loudness",
       key: "settings.safety.loudness.title",
     },
-    { tab: "general", section: "record", key: "settings.record.title" },
+    {
+      tab: "general",
+      section: "record",
+      key: "settings.record.title",
+      terms: "settings.record.terms",
+    },
     { tab: "general", section: "hotkey", key: "settings.hotkey.title" },
     { tab: "general", section: "deck", key: "settings.deck.title" },
     { tab: "general", section: "system", key: "settings.system.title" },
@@ -234,11 +288,14 @@ export function SettingsScreen() {
   ];
   const matches = filter.trim()
     ? options.filter((item) =>
-        t(item.key)
-          .toLocaleLowerCase()
-          .includes(filter.trim().toLocaleLowerCase()),
+        matchesSetting(filter, t(item.key), item.terms ? t(item.terms) : ""),
       )
     : [];
+  function jumpTo(item: (typeof options)[number]) {
+    setFilter("");
+    setTab(item.tab);
+    setJump(item.section);
+  }
   const { ingest, settings } = config;
   const portShown = portDraft ?? String(ingest.port);
   const portNum = Number(portShown);
@@ -291,6 +348,10 @@ export function SettingsScreen() {
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           onKeyDown={(e) => {
+            if (e.key === "Enter" && matches[0] && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              jumpTo(matches[0]);
+            }
             if (e.key === "Escape") setFilter("");
           }}
         />
@@ -300,13 +361,12 @@ export function SettingsScreen() {
               <button
                 type="button"
                 key={item.key}
-                onClick={() => {
-                  setFilter("");
-                  setTab(item.tab);
-                  setJump(item.section);
-                }}
+                onClick={() => jumpTo(item)}
                 className="block w-full rounded px-3 py-2 text-left text-sm hover:bg-surface-3"
               >
+                <span className="text-ink-muted">
+                  {t(TABS.find((x) => x.id === item.tab)!.labelKey)} ›{" "}
+                </span>
                 {t(item.key)}
               </button>
             ))}
@@ -653,8 +713,13 @@ export function SettingsScreen() {
             </p>
             <div className="space-y-2.5">
               {SHORTCUTS.map(({ action, key, label }) => (
-                <div key={action} className="flex flex-wrap items-center gap-2">
+                <div
+                  data-setting-row
+                  key={action}
+                  className="flex flex-wrap items-center gap-2"
+                >
                   <span
+                    tabIndex={-1}
                     id={`shortcut-${action}`}
                     className="w-44 shrink-0 text-sm text-ink-muted"
                   >
@@ -737,7 +802,13 @@ export function SettingsScreen() {
               </span>
             </h3>
             <div className="divide-y divide-border-soft">
-              <SettingRow title={t("settings.appearance.lightTheme.title")}>
+              <SettingRow
+                title={
+                  <span id="theme" tabIndex={-1}>
+                    {t("settings.appearance.lightTheme.title")}
+                  </span>
+                }
+              >
                 <Toggle
                   checked={settings.theme === "light"}
                   onChange={(v) => setSettings({ theme: v ? "light" : "dark" })}
@@ -808,7 +879,11 @@ export function SettingsScreen() {
                 </div>
               </SettingRow>
               <SettingRow
-                title={t("settings.data.logs.title")}
+                title={
+                  <span id="logs" tabIndex={-1}>
+                    {t("settings.data.logs.title")}
+                  </span>
+                }
                 desc={t("settings.data.logs.desc")}
               >
                 <div className="flex gap-2">

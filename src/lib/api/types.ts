@@ -43,6 +43,7 @@ export interface ClipSegmentSlice {
 export interface BatchClipSpec {
   slug: string;
   slices: ClipSegmentSlice[];
+  reframe?: Reframe;
 }
 
 export type ClipExportFormat = "copy" | "vertical";
@@ -179,6 +180,7 @@ export interface CornetaApi {
   chatStart(t: I18n["t"]): Promise<void>;
   chatStop(): Promise<void>;
   chatHistory(): Promise<[ChatMessage[], Alert[]]>;
+  readQuestion(text: string, locale: string): Promise<ArrayBuffer>;
   chatRunning(): Promise<boolean>;
   /** Chat connection state is shared across webviews. */
   subscribeChatRunning(cb: (running: boolean) => void): () => void;

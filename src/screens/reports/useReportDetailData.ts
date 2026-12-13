@@ -97,12 +97,24 @@ export function useReportDetailData(id: string, previousId: string | null) {
           locale,
         });
         if (!alive) return;
-        setLoaded(result);
-        if (!result) return;
+        if (!result) {
+          setLoaded(null);
+          return;
+        }
+        const checkChat = result.data.recordings.some(
+          (rec) => rec.endT > rec.t,
+        );
+        // Keep the rest of the report available while the worker checks the full chat.
+        setLoaded(
+          checkChat
+            ? { ...result, analysis: { ...result.analysis, highlights: [] } }
+            : result,
+        );
         if (result.data.meta.endedAt != null)
           setCachedSummary(id, result.summary);
         // Load detail first; navigation terminates pending worker work.
-        if (result.data.recordings.some((rec) => rec.endT > rec.t))
+        if (checkChat) {
+          let highlights = result.analysis.highlights;
           try {
             const raw = await api.readSessionBytes(id, true);
             if (
@@ -115,11 +127,21 @@ export function useReportDetailData(id: string, previousId: string | null) {
                 raw,
                 epoch: result.data.meta.startedAt,
               });
-              if (alive && generation === chatGeneration.current) setChat(next);
+              if (alive && generation === chatGeneration.current) {
+                setChat(next);
+                if (next.highlights) highlights = next.highlights;
+              }
             }
           } catch {
             /* Missing chat must not prevent loading the session. */
           }
+          if (alive)
+            setLoaded((current) =>
+              current && current !== "loading"
+                ? { ...current, analysis: { ...current.analysis, highlights } }
+                : current,
+            );
+        }
         if (!alive || !previousId) return;
         const cached = getCachedSummary(previousId);
         if (cached) {

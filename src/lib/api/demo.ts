@@ -1265,6 +1265,9 @@ export function mockApi(): CornetaApi {
         l({ total: 0, anyLive: false, items: [] }),
       );
     },
+    async readQuestion() {
+      throw new Error("Local speech requires the desktop app.");
+    },
     async chatHistory() {
       return [[], []];
     },

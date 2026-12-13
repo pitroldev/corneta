@@ -207,6 +207,7 @@ export interface State {
   settingsTab: string | null;
   setSettingsTab: (v: string | null) => void;
 
+  targetFocus?: string | null;
   navRequest: string | null;
   requestNavigate: (screen: string | null) => void;
 

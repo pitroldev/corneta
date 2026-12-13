@@ -61,15 +61,15 @@ export function Select<T extends string>({
           position="popper"
           sideOffset={4}
           collisionPadding={8}
-          className="z-[100] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border-2 border-border bg-surface-2 pop"
+          className="z-[100] max-w-[calc(100vw-1rem)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-md border-2 border-border bg-surface-2 pop"
         >
-          <RSelect.Viewport className="max-h-64 overflow-auto">
+          <RSelect.Viewport className="max-h-[min(16rem,var(--radix-select-content-available-height))] overflow-auto">
             {options.map((o) => (
               <RSelect.Item
                 key={o.value}
                 value={o.value}
                 className={cn(
-                  "flex cursor-pointer select-none items-center justify-between gap-4 whitespace-nowrap px-3 py-2 text-sm text-ink outline-none transition-colors",
+                  "flex cursor-pointer select-none items-center justify-between gap-4 wrap-anywhere px-3 py-2 text-sm text-ink outline-none transition-colors",
                   "data-[highlighted]:bg-surface-3 data-[state=checked]:font-bold data-[state=checked]:text-brass",
                 )}
               >

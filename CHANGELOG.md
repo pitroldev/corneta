@@ -10,6 +10,8 @@ in English and Portuguese, with the installers.
 
 ### Added
 
+- Local camera detection and per-clip framing for vertical exports, grouped questions with one-click dismissal and undo, and shared Windows audio controls in both the main chat and the floating window.
+
 - Per-channel chat results, retryable clip exports, scoped replay moderation, safer recording cleanup, bounded overlay work, and clearer phone controls. Search now covers full paragraphs in both languages.
 
 - Chat search, reply and moderation controls in the floating window, recent message and alert history, compact mode and an always-on-top switch.

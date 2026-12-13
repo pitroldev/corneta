@@ -10,12 +10,15 @@ import {
 import { MotionConfig, m } from "framer-motion";
 import { FileText, RefreshCw } from "lucide-react";
 import { useStore } from "./lib/store";
+import { bindQuestionSession } from "./screens/chat/questionSession";
 import { api, IS_TAURI, START_CANCELLED, type ShortcutAction } from "./lib/api";
 import { errMsg } from "./lib/utils";
 import { MESA_ENABLED } from "./lib/flags";
 import { toast } from "./lib/toast";
 import { brbSlateGeneration, renderBrbSlatePng } from "./lib/brbSlate";
-import { announceMark } from "./lib/markMoment";
+import { saveMarker } from "./lib/saveMarker";
+import { LiveNotice } from "./components/LiveNotice";
+import { bindAttention } from "./lib/liveAttention";
 import { runWhenIdle } from "./lib/idle";
 import { applyTheme } from "./lib/theme";
 import { useI18n, useT } from "./lib/i18n";
@@ -226,6 +229,8 @@ export default function App() {
     const unbind = bindEngine(t);
     const unbindConfigSync = bindConfigSync();
     const unbindChat = bindChat();
+    const unbindAttention = bindAttention(false);
+    const unbindQuestions = IS_TAURI ? bindQuestionSession("main") : undefined;
     const unbindChatRunning = bindChatRunning();
     const unbindAlerts = bindAlerts();
     const unbindViewers = bindViewers();
@@ -277,10 +282,7 @@ export default function App() {
       // Moment and BRB keys act only on a running live, like their buttons.
       if (st !== "live") return;
       if (action === "markMoment") {
-        api.markMoment().then(
-          (marks) => announceMark(marks, translation.current),
-          () => undefined,
-        );
+        void saveMarker(translation.current);
         return;
       }
       const forced = s.snapshot.forcedBrb ?? false;
@@ -295,6 +297,8 @@ export default function App() {
     return () => {
       unbind();
       unbindConfigSync();
+      unbindQuestions?.();
+      unbindAttention();
       unbindChat();
       unbindChatRunning();
       unbindAlerts();
@@ -528,6 +532,7 @@ export default function App() {
           <UpdateBanner />
 
           {/* The Live screen shows the same status in its own bar. */}
+          {screen !== "golive" && <LiveNotice />}
           {screen !== "golive" && <LiveBar onOpen={() => navigate("golive")} />}
         </div>
 

@@ -1,7 +1,8 @@
 import { ChevronDown, Eye, Scissors, TrendingUp } from "lucide-react";
 import { LineChart } from "../../components/LineChart";
+import { highlightPreviewEpoch } from "../../lib/export/moments";
 import { useI18n } from "../../lib/i18n";
-import type { ReportAnalysis } from "../../lib/report";
+import type { Highlight, ReportAnalysis } from "../../lib/report";
 import type { ReplayIndex } from "../../lib/replay";
 import type { SessionData } from "../../lib/types";
 import { ReportMomentsExport } from "./ReportMomentsExport";
@@ -32,6 +33,11 @@ export function ReportTimelineSection({
 }) {
   const { t, tp, fmt } = useI18n();
   const seekTo = story.replayState === "ready" ? timeline.seekTo : undefined;
+  function preview(highlight: Highlight) {
+    if (!seekTo || !replayIndex) return undefined;
+    const epoch = highlightPreviewEpoch(highlight, replayIndex);
+    return epoch == null ? undefined : () => seekTo(epoch);
+  }
   const hasViewerChart = analysis.viewers.hasData && story.viewerCount > 1;
   const hasHighlights = analysis.highlights.length > 0;
   const hasMoments = hasHighlights || data.markers.length > 0;
@@ -121,7 +127,7 @@ export function ReportTimelineSection({
                       key={index}
                       highlight={highlight}
                       time={timeline.relative(highlight.t)}
-                      onSeek={seekTo ? () => seekTo(highlight.t) : undefined}
+                      onSeek={preview(highlight)}
                     />
                   ))}
                 </div>
@@ -143,9 +149,7 @@ export function ReportTimelineSection({
                           key={index + 4}
                           highlight={highlight}
                           time={timeline.relative(highlight.t)}
-                          onSeek={
-                            seekTo ? () => seekTo(highlight.t) : undefined
-                          }
+                          onSeek={preview(highlight)}
                         />
                       ))}
                     </div>

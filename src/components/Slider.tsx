@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as RSlider from "@radix-ui/react-slider";
 import { cn } from "../lib/utils";
 
@@ -32,6 +32,13 @@ export function Slider({
   className?: string;
 }) {
   const [dragged, setDragged] = useState<number | null>(null);
+  const dragging = useRef(false);
+  function endPreview() {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setDragged(null);
+    onPreview?.(null);
+  }
   const shown = dragged ?? value;
   return (
     <div
@@ -47,13 +54,19 @@ export function Slider({
         step={step}
         value={[shown]}
         disabled={disabled}
+        onPointerDownCapture={() => {
+          if (!disabled) dragging.current = true;
+        }}
+        onLostPointerCapture={endPreview}
+        onPointerCancel={endPreview}
         onValueChange={(v) => {
+          // Radix can report a keyboard change after its commit. Only pointer drags need a preview.
+          if (!dragging.current) return;
           setDragged(v[0]);
           onPreview?.(v[0]);
         }}
         onValueCommit={(v) => {
-          setDragged(null);
-          onPreview?.(null);
+          endPreview();
           if (v[0] !== value || onPreview) onChange(v[0]);
         }}
         className="relative flex h-4 flex-1 cursor-pointer touch-none select-none items-center disabled:cursor-not-allowed"

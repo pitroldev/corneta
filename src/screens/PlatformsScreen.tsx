@@ -134,7 +134,12 @@ export function PlatformsScreen() {
   const r = useReadiness();
   const [picking, setPicking] = useState(false);
   const [reframeTarget, setReframeTarget] = useState<Target | null>(null);
-  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [justAddedId, setJustAddedId] = useState<string | null>(
+    () => useStore.getState().targetFocus ?? null,
+  );
+  useEffect(() => {
+    useStore.setState({ targetFocus: null });
+  }, []);
 
   if (!config) return null;
 
@@ -506,7 +511,7 @@ function TargetRow({
     obsCodec && obsCodec !== "h264" && acceptsCodec(target.platformId, obsCodec)
       ? obsCodec.toUpperCase()
       : null;
-  const [open, setOpen] = useState(() => !urlOk);
+  const [open, setOpen] = useState(() => justAdded || !urlOk);
 
   const itemRef = useRef<HTMLLIElement>(null);
   useEffect(() => {

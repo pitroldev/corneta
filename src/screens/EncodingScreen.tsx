@@ -380,26 +380,32 @@ export function EncodingScreen() {
           )
         ) : (
           <>
-            <div className="flex flex-wrap gap-2">
-              {encoders.map((e) => (
-                <span
-                  key={e.kind}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold",
-                    e.available
-                      ? "bg-ok/15 text-ok"
-                      : "bg-surface-2 text-ink-faint line-through",
-                  )}
-                >
-                  {e.label}
-                  {!e.available && (
-                    <span className="sr-only">
-                      {t("encoding.encoders.unavailable.sr")}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer py-1.5 font-semibold text-brass-text">
+                {t(anyHw ? "encoding.hw.ready" : "encoding.hw.none")} ·{" "}
+                {t("encoding.hw.list")}
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {encoders.map((e) => (
+                  <span
+                    key={e.kind}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold",
+                      e.available
+                        ? "bg-ok/15 text-ok"
+                        : "bg-surface-2 text-ink-faint line-through",
+                    )}
+                  >
+                    {e.label}
+                    {!e.available && (
+                      <span className="sr-only">
+                        {t("encoding.encoders.unavailable.sr")}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </details>
             {!anyHw && (
               <p className="mt-2 text-xs text-ink-faint">
                 {t("encoding.encoders.noHw")}

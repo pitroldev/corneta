@@ -1,4 +1,39 @@
 export const reports = {
+  "cut.changed": "Alterado",
+  "cut.default": "Padrão",
+  "cut.pending": "{n} com ajustes pendentes",
+  "cut.review": "Revisar",
+  "cut.discard": "Descartar ajustes",
+  "cut.applyAll": "Aplicar ajustes",
+  "cut.files.one": "1 arquivo",
+  "cut.files.other": "{count} arquivos",
+  "cut.reviewHint": "Revise a prévia antes de exportar.",
+  "cut.clip": "Clipe para ajustar",
+  "cut.title": "Corte inteligente",
+  "cut.applied": "Aplicado",
+  "cut.reset": "Restaurar",
+  "cut.find": "Encontrar câmera",
+  "cut.scanning": "Analisando {n}/5 · Cancelar",
+  "cut.error":
+    "Não consegui analisar o vídeo. Confira se o trecho abre no replay e tente de novo. O corte padrão continua disponível.",
+  "cut.hint":
+    "Analise cinco quadros deste clipe no computador. Você escolhe o que entra no vídeo vertical.",
+  "cut.frame": "Quadro original e áreas de corte",
+  "cut.preview": "Prévia do corte vertical",
+  "cut.center": "Centralizar",
+  "cut.split": "Câmera + conteúdo",
+  "cut.found":
+    "Rosto encontrado em uma posição estável. Confira a câmera em amarelo e o conteúdo em branco.",
+  "cut.noFace":
+    "Não encontrei um rosto estável. Você pode ajustar as duas áreas à mão.",
+  "cut.camera": "Câmera",
+  "cut.main": "Conteúdo",
+  "cut.apply": "Aplicar ao clipe",
+  "cut.x": "Horizontal",
+  "cut.y": "Vertical",
+  "cut.zoom": "Área visível",
+  "cut.height": "Altura da câmera",
+  "cut.unsaved": "Aplique a prévia para usá-la na exportação.",
   "reports.clips.invalidFolder":
     "Não dá para gravar nesta pasta. Escolha outra pasta.",
   "replay.delete.retry": "Tentar apagar de novo",
@@ -74,7 +109,10 @@ export const reports = {
   "analysis.event.signalLost": "{target} ficou sem sinal do OBS",
   "analysis.event.start": "Início da transmissão",
   "analysis.highlight.bits": "{user}: {n} bits",
-  "analysis.highlight.chatSpike": "Chat explodiu ({rate}/min)",
+  "analysis.highlight.requests": "{count} pessoas pediram um clipe em 10 s",
+  "analysis.highlight.reactions": "{count} pessoas reagiram em 10 s",
+  "analysis.highlight.activity":
+    "Pico de {count} mensagens em 10 s · sem texto do chat",
   "analysis.highlight.raid": "Raid de {user} (+{n})",
   "analysis.highlight.subgift": "{user} presenteou {n} subs",
   "analysis.highlight.superchat": "Super chat gordo de {user}",
@@ -268,6 +306,9 @@ export const reports = {
   "reports.clips.select.heading": "Momentos ({selected} de {total})",
   "reports.clips.select.markers": "Só marcadores",
   "reports.clips.select.none": "Nenhum",
+  "reports.clips.select.suggestions": "Só sugestões",
+  "reports.clips.select.noReaction":
+    "Sem reação forte do chat. Escolha um evento se quiser recortá-lo.",
   "reports.clips.start": "Escolher pasta e exportar",
   "reports.clips.summary.count.one": "1 clipe pronto pra cortar",
   "reports.clips.summary.count.other": "{count} clipes prontos pra cortar",
@@ -355,10 +396,10 @@ export const reports = {
   "reports.highlights.chartHint":
     "As marcas no gráfico correspondem aos momentos abaixo.",
   "reports.highlights.note":
-    "Os tempos contam do início da live — ache o minuto na gravação (VOD) pra cortar o clipe.",
+    "Os tempos contam do início da live. A prévia começa até 30 s antes da reação do chat. Raids, alertas e audiência ficam para escolha manual.",
   "reports.highlights.more.one": "Ver mais 1 momento",
   "reports.highlights.more.other": "Ver mais {count} momentos",
-  "reports.highlights.title": "Momentos de destaque (pra clipar)",
+  "reports.highlights.title": "Reações e eventos da live",
   "reports.history.busy": "Montando…",
   "reports.history.button": "Exportar histórico (CSV)",
   "reports.history.error.none":

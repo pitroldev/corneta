@@ -1,12 +1,16 @@
 import { loadI18n } from "./i18n/core";
+import { reactionPeaks, type ClipSignal } from "./clipSuggestions";
 import type { Locale } from "./i18n/locale";
 import {
   analyze,
   analyzeSummary,
   analyzeHistoryRow,
+  clipEligibility,
   withReportMarkers,
   parseSession,
   parseChatSession,
+  reportHighlights,
+  type Translate,
   summarize,
   type ReportAnalysis,
 } from "./report";
@@ -53,7 +57,7 @@ export interface ReportResultByKind {
   analyze: ReportDetailResult | null;
   summary: ReportSummaryResult | null;
   historyRow: Cell[] | null;
-  chat: ChatPage;
+  chat: ChatPage & { highlights?: ReportAnalysis["highlights"] };
   chatPage: ChatPage;
   clearChat: null;
   export: Omit<Awaited<ReturnType<typeof selectedReportExport>>, "content"> & {
@@ -67,6 +71,8 @@ const encoder = new TextEncoder();
 
 export function createReportTaskRunner() {
   let detail: ReportDetailResult | null = null;
+  let translate: Translate | undefined;
+  let signals: ClipSignal[] | undefined;
   let chat: ReturnType<typeof parseChatSession> = { messages: [], gaps: [] };
   function runReportTask<Task extends ReportTask>(
     task: Task,
@@ -79,7 +85,16 @@ export function createReportTaskRunner() {
     if (task.kind === "chat") {
       chat = parseChatSession(task.raw);
       chat.gaps.sort((a, b) => a.t - b.t);
-      return replayChatPage(chat, task.epoch);
+      const page = replayChatPage(chat, task.epoch);
+      if (!detail || !translate || !chat.messages.length) return page;
+      signals = reactionPeaks(
+        chat.messages,
+        chat.gaps,
+        clipEligibility(detail.data),
+      );
+      const highlights = reportHighlights(detail.data, translate, signals);
+      detail.analysis = { ...detail.analysis, highlights };
+      return { ...page, highlights };
     }
     if (task.kind === "chatPage") return replayChatPage(chat, task.epoch);
     const i18n = await loadI18n(task.locale);
@@ -99,10 +114,16 @@ export function createReportTaskRunner() {
         i18n,
         task.format,
         task.anonymous,
+        signals,
       );
       return { ...file, content: encoder.encode(file.content) };
     }
-    if (task.kind === "analyze") detail = null;
+    if (task.kind === "analyze") {
+      detail = null;
+      signals = undefined;
+      translate = i18n.t;
+      chat = { messages: [], gaps: [] };
+    }
     const data = parseSession(task.raw, i18n.t);
     if (!data) return null;
     if (task.kind === "historyRow")

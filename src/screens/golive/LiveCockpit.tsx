@@ -363,12 +363,15 @@ const LiveTargetRow = memo(function LiveTargetRow({
                   .retryTarget(target.id)
                   .catch((e) => toast.error(errMsg(e)))
               }
-              className="text-xs font-bold text-brass hover:underline"
+              className="my-1 min-h-9 rounded-md bg-brass px-3 text-sm font-bold text-brass-ink"
             >
               {t("golive.target.retry")}
             </button>
             <button
-              onClick={() => onNavigate?.("platforms")}
+              onClick={() => {
+                useStore.setState({ targetFocus: target.id });
+                onNavigate?.("platforms");
+              }}
               className="text-xs font-bold text-brass hover:underline"
             >
               {t("golive.target.swapKey")}
@@ -376,32 +379,45 @@ const LiveTargetRow = memo(function LiveTargetRow({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <BitrateMeter
-          samples={samples}
-          flowing={flowing}
-          hasDrops={(st.droppedFrames ?? 0) > 0}
-        />
-        <MiniStat
-          label={t("golive.stat.bitrate")}
-          value={flowing ? fmt.bitrate(st.bitrateKbps ?? 0) : "—"}
-        />
-        <MiniStat
-          label={t("golive.stat.drops")}
-          value={flowing ? String(st.droppedFrames ?? 0) : "—"}
-          tone={flowing && (st.droppedFrames ?? 0) > 0 ? "warn" : "default"}
-        />
-        <MiniStat
-          label={t("golive.stat.fps")}
-          value={flowing ? String(st.fps ?? 0) : "—"}
-        />
-        <div className="hidden 2xl:block">
-          <MiniStat
-            label={t("golive.stat.uptime")}
-            value={flowing ? fmtUptime(st.uptimeSec ?? 0) : "—"}
-          />
-        </div>
-      </div>
+      {flowing && (
+        <details className="min-w-0">
+          <summary className="cursor-pointer py-2 text-xs font-bold text-ink-muted">
+            {t("live.stats")} · {fmt.bitrate(st.bitrateKbps ?? 0)}
+            {(st.droppedFrames ?? 0) > 0 && (
+              <span className="text-warn">
+                {" "}
+                · {st.droppedFrames} {t("golive.stat.drops")}
+              </span>
+            )}
+          </summary>
+          <div className="flex flex-wrap items-center gap-4">
+            <BitrateMeter
+              samples={samples}
+              flowing={flowing}
+              hasDrops={(st.droppedFrames ?? 0) > 0}
+            />
+            <MiniStat
+              label={t("golive.stat.bitrate")}
+              value={flowing ? fmt.bitrate(st.bitrateKbps ?? 0) : "—"}
+            />
+            <MiniStat
+              label={t("golive.stat.drops")}
+              value={flowing ? String(st.droppedFrames ?? 0) : "—"}
+              tone={flowing && (st.droppedFrames ?? 0) > 0 ? "warn" : "default"}
+            />
+            <MiniStat
+              label={t("golive.stat.fps")}
+              value={flowing ? String(st.fps ?? 0) : "—"}
+            />
+            <div className="hidden 2xl:block">
+              <MiniStat
+                label={t("golive.stat.uptime")}
+                value={flowing ? fmtUptime(st.uptimeSec ?? 0) : "—"}
+              />
+            </div>
+          </div>
+        </details>
+      )}
       {PLATFORMS[target.platformId]?.liveUrl && (
         <button
           onClick={() =>
@@ -589,7 +605,7 @@ function LiveChatPanel({ onNavigate }: { onNavigate?: (s: Screen) => void }) {
       platform: settings.chatShowPlatform,
       source: settings.chatShowSource,
       timestamps: settings.chatShowTimestamps,
-      fontSize: Math.min(settings.chatFontSize, 15),
+      fontSize: settings.chatFontSize ?? 14,
     }),
     [
       settings.chatShowEmotes,

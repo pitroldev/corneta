@@ -10,7 +10,7 @@ import {
 } from "../../lib/chatSend";
 import { useT } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
-import { errMsg } from "../../lib/utils";
+import { cn, errMsg } from "../../lib/utils";
 import { useStore } from "../../lib/store";
 import type { ChatMessage } from "../../lib/types";
 import { ACCOUNT_PLATFORMS, type AccountPlatform } from "../../platforms";
@@ -40,6 +40,12 @@ export function ChatComposer({
   const sendReady = Object.fromEntries(
     ACCOUNT_PLATFORMS.map((p) => [p, chatLogin[p].state === "connected"]),
   ) as Record<AccountPlatform, boolean>;
+  const replySource = replyTo
+    ? sources.find(
+        (x) =>
+          x.platform === replyTo.platform && srcLabel(x) === replyTo.source,
+      )
+    : undefined;
   const {
     sendable: sendableSources,
     effectiveSendTo,
@@ -47,18 +53,10 @@ export function ChatComposer({
     canSend: ready,
   } = resolveSendTargets(
     sources,
-    replyTo
-      ? (sources.find(
-          (x) =>
-            x.platform === replyTo.platform && srcLabel(x) === replyTo.source,
-        )?.id ?? sendTo)
-      : sendTo,
+    replySource?.id ?? sendTo,
     sendReady,
     chatAuth,
   );
-  const sourceForMessage = (m: ChatMessage) =>
-    sources.find((x) => x.platform === m.platform && srcLabel(x) === m.source);
-  const replySource = replyTo ? sourceForMessage(replyTo) : undefined;
   const invalidReply =
     !!replyTo &&
     (!replySource ||
@@ -116,12 +114,12 @@ export function ChatComposer({
   const unavailable =
     !replyTo && effectiveSendTo !== "all" && !sendTargets.length;
   const sendStatus = unavailable
-    ? t("chat.send.unavailable")
+    ? t("chat.disabled")
     : invalidReply
       ? t("golive.chat.cantSend")
       : sendStatusLine(sendTargets, chatAuth, sendReady, t);
   const limit = sendMaxLength(sendTargets);
-  if (!sendableSources.length && !draft && !unavailable)
+  if (!sendableSources.length && !draft && !unavailable && !replyTo)
     return compact ? (
       <p className="p-2 text-xs text-ink-muted">{t("golive.chat.cantSend")}</p>
     ) : null;
@@ -132,7 +130,7 @@ export function ChatComposer({
       {replyTo && (
         <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-0.5 text-xs text-ink-muted">
           <Reply className="size-3.5 shrink-0 text-brass" />
-          <span className="truncate">
+          <span className="min-w-0 wrap-anywhere">
             {t("chat.reply.to", {
               author: replyTo.author,
               source: replySource ? srcLabel(replySource) : replyTo.source,
@@ -143,41 +141,80 @@ export function ChatComposer({
             onClick={() => setReplyTo(null)}
             title={t("chat.reply.cancel")}
             aria-label={t("chat.reply.cancel")}
-            className="grid size-5 shrink-0 place-items-center rounded text-ink-faint hover:text-ink"
+            className="grid size-8 shrink-0 place-items-center rounded text-ink-faint hover:text-ink"
           >
             <X className="size-3.5" />
           </button>
         </div>
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {(sendableSources.length > 1 || unavailable) && (
-          <Select
-            className={compact ? "w-full" : "w-40 shrink-0"}
-            aria-label={t("chat.send.target.aria")}
-            disabled={!!replySource}
-            value={replySource?.id ?? effectiveSendTo}
-            options={[
-              ...(unavailable
-                ? [
-                    {
-                      value: effectiveSendTo,
-                      label: t("chat.send.unavailable"),
-                    },
-                  ]
-                : []),
-              { value: "all", label: t("chat.send.target.all") },
-              ...sendableSources.map((x) => ({
-                value: x.id,
-                label: srcLabel(x),
-              })),
-            ]}
-            onChange={setSendTo}
-          />
+        {!replyTo && (
+          <div
+            className={cn(
+              "flex min-w-0 items-center gap-2",
+              compact ? "w-full" : "w-52",
+            )}
+          >
+            <span className="shrink-0 text-xs font-bold text-ink-muted">
+              {t("chat.send.to")}
+            </span>
+            {sendableSources.length > 1 || unavailable ? (
+              <Select
+                size="sm"
+                className={cn(
+                  "min-w-0 flex-1 [&>span:first-child]:truncate",
+                  effectiveSendTo === "all" && "text-brass-text",
+                  unavailable && "border-bad",
+                )}
+                aria-label={t("chat.send.target.aria")}
+                disabled={sending}
+                value={effectiveSendTo}
+                options={[
+                  ...(unavailable
+                    ? [
+                        {
+                          value: effectiveSendTo,
+                          label: t("chat.send.unavailable"),
+                        },
+                      ]
+                    : []),
+                  {
+                    value: "all",
+                    label: t("chat.send.every", { n: sendableSources.length }),
+                  },
+                  ...sendableSources.map((x) => ({
+                    value: x.id,
+                    label: srcLabel(x),
+                  })),
+                ]}
+                onChange={(id) => {
+                  setSendTo(id);
+                  requestAnimationFrame(() => composerRef.current?.focus());
+                }}
+              />
+            ) : (
+              <strong className="truncate text-sm">
+                {sendableSources[0]
+                  ? srcLabel(sendableSources[0])
+                  : t("chat.send.unavailable")}
+              </strong>
+            )}
+          </div>
         )}
         <Input
           ref={composerRef}
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            // A single visible channel is an implicit choice even if another connects mid-draft.
+            if (
+              !draft &&
+              !replyTo &&
+              sendTo === "all" &&
+              sendableSources.length === 1
+            )
+              setSendTo(sendableSources[0].id);
+            setDraft(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (
               !e.nativeEvent.isComposing &&
@@ -195,7 +232,7 @@ export function ChatComposer({
           aria-label={t("chat.send.placeholder")}
           maxLength={limit}
           disabled={sending}
-          className="min-w-0 flex-1"
+          className="min-w-24 flex-1"
         />
         <Button
           variant="primary"
@@ -214,7 +251,10 @@ export function ChatComposer({
           {!compact && t("chat.send.button")}
         </Button>
       </div>
-      <div role="status" className="mt-1 px-0.5 text-[11px] text-ink-faint">
+      <div
+        role="status"
+        className="mt-1 px-0.5 text-[11px] text-ink-faint empty:hidden"
+      >
         {(!compact || !canSend) && sendStatus}
         {limit != null && draft.length >= limit * 0.8 && (
           <span className="float-right font-bold tabular-nums">

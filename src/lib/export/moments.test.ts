@@ -7,7 +7,9 @@ import { buildReplayIndex, type ReplaySegment } from "../replay";
 import type { SessionMarker, SessionMeta } from "../types";
 import { BOM } from "./csv";
 import {
+  clipSelection,
   collectMoments,
+  highlightPreviewEpoch,
   momentsCsv,
   momentsEdl,
   planMomentClips,
@@ -70,7 +72,72 @@ const timeline = (moments: Moment[], durationSec = 3 * 3600) => ({
 const csvRows = (csv: string) =>
   (csv.startsWith(BOM) ? csv.slice(BOM.length) : csv).trim().split("\r\n");
 
+it("preselects manual markers, then chat suggestions, leaving other events opt-in", () => {
+  const events = [
+    moment(10, "Raid", "raid"),
+    moment(20, "Bits", "alert"),
+    moment(30, "Viewers", "viewers"),
+  ];
+  expect([...clipSelection(events)]).toEqual([]);
+  const automatic = [...events, moment(100, "Reactions", "chat")];
+  expect([...clipSelection(automatic)]).toEqual([3]);
+  const both = [...automatic, moment(200, "Marker")];
+  expect([...clipSelection(both)]).toEqual([4]);
+  expect([...clipSelection(both, "chat")]).toEqual([3]);
+});
+
 describe("collectMoments", () => {
+  it("previews the lead-in to a reaction, respecting the start of a new recording", () => {
+    const replay = buildReplayIndex([
+      segment(1, T0, 60_000),
+      segment(2, T0 + 120_000, 60_000),
+    ]);
+    const preview = (time: number, kind: Highlight["kind"] = "chat") =>
+      highlightPreviewEpoch(highlight(T0 + time, kind, "Event"), replay);
+    expect(preview(45_000)).toBe(T0 + 15_000);
+    expect(preview(45_000, "raid")).toBe(T0 + 45_000);
+    expect(preview(80_000)).toBeNull();
+    expect(preview(130_000)).toBe(T0 + 120_000);
+  });
+
+  it("never moves a chat peak in missing footage to a later scene", () => {
+    const replay = buildReplayIndex([
+      segment(1, T0, 60_000),
+      segment(2, T0 + 120_000, 60_000),
+    ]);
+    const result = collectMoments(
+      { meta, markers: [] },
+      [
+        highlight(T0 + 55_000, "chat", "Before"),
+        highlight(T0 + 80_000, "chat", "Missing"),
+        highlight(T0 + 135_000, "chat", "After"),
+      ],
+      replay,
+    );
+    expect(result.outside).toBe(1);
+    const clips = planMomentClips(result.moments, replay, {
+      preMs: 30_000,
+      postMs: 15_000,
+      mergeGapMs: 5000,
+    });
+    expect(clips.map((c) => c.slices)).toEqual([
+      [{ path: "S1.mp4", startMs: 25000, endMs: 60000 }],
+      [{ path: "S2.mp4", startMs: 0, endMs: 30000 }],
+    ]);
+  });
+
+  it("keeps the marker title and timestamp when a reaction came first", () => {
+    const replay = buildReplayIndex([segment(1, T0, 120_000)]);
+    const clips = planMomentClips(
+      [moment(50, "Chat", "chat"), moment(60, "Victory")],
+      replay,
+      { preMs: 30_000, postMs: 15_000 },
+    );
+    expect(clips).toMatchObject([
+      { label: "Victory", slug: "01-00h01m00s-victory", momentCount: 2 },
+    ]);
+  });
+
   it("counts from the stream start when there is no recording", () => {
     const result = collectMoments(
       { meta, markers: [marker(T0 + 90_000, "Momento")] },
@@ -380,6 +447,22 @@ describe("batch clip planning", () => {
       { path: "S2.mp4", startMs: 0, endMs: 30_000 },
     ]);
     expect(clips[0].durationMs).toBe(45_000);
+  });
+
+  it("keeps the crop identity when removing an earlier clip changes the file number", () => {
+    const replay = buildReplayIndex([segment(1, T0, 300_000)]);
+    const earlier = moment(60, "Opening");
+    const later = moment(200, "Closing");
+    const options = { preMs: 15_000, postMs: 30_000 };
+    const [, before] = planMomentClips([earlier, later], replay, options);
+    const [after] = planMomentClips([later], replay, options);
+    expect(after.id).toBe(before.id);
+    expect(after.slug).not.toBe(before.slug);
+    const [resized] = planMomentClips([later], replay, {
+      ...options,
+      preMs: 30_000,
+    });
+    expect(resized.id).not.toBe(after.id);
   });
 
   it("merges overlapping windows and windows separated by less than mergeGapMs", () => {

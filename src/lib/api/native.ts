@@ -285,6 +285,7 @@ export function tauriApi(): CornetaApi {
         dir,
         clips: clips.map((clip) => ({
           slug: clip.slug,
+          ...(clip.reframe ? { reframe: clip.reframe } : {}),
           slices: clip.slices.map((slice) => ({
             path: slice.path,
             startMs: integerArg(slice.startMs, "startMs", true),
@@ -325,6 +326,10 @@ export function tauriApi(): CornetaApi {
     async chatStop() {
       const { invoke } = await core();
       await invoke("chat_stop");
+    },
+    async readQuestion(text, locale) {
+      const { invoke } = await core();
+      return invoke<ArrayBuffer>("read_question", { text, locale });
     },
     async chatHistory() {
       const { invoke } = await core();

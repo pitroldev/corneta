@@ -1,4 +1,5 @@
 export const deck = {
+  "deck.chat.destination": "Enviar para",
   "deck.combo.halted":
     "Parou na etapa {step}. {done} concluídas, {pending} ignoradas. {error}",
   "deck.combo.required": "Parar se falhar",

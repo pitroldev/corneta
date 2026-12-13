@@ -17,11 +17,14 @@ import {
   MonitorPlay,
   Reply,
   Repeat2,
+  Shield,
+  X,
   Trash2,
 } from "lucide-react";
 import { useStore } from "../lib/store";
 import { cn, readableInk } from "../lib/utils";
 import type { ChatBadge, ChatHighlight, ChatMessage } from "../lib/types";
+import { Modal } from "./Modal";
 import { useConfirm } from "../lib/useConfirm";
 import { useT, useI18n, type MessageKey } from "../lib/i18n";
 import { PlatformGlyph } from "./ui";
@@ -87,7 +90,32 @@ export const ChatFeed = memo(function ChatFeed({
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
-  const [moderating, setModerating] = useState(false);
+  const [aiming, setModerating] = useState(false);
+  const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(idle.current), []);
+  function aim(target: EventTarget) {
+    clearTimeout(idle.current);
+    const el = target as HTMLElement;
+    if (el.closest("[data-moderation]")) {
+      setModerating(true);
+      return;
+    }
+    if (!el.closest("[data-chat-row]")) {
+      setModerating(false);
+      return;
+    }
+    setModerating(true);
+    // Resume following when the pointer is parked over text, but never over an action.
+    idle.current = setTimeout(() => {
+      if (!ref.current?.querySelector("[data-moderation]:focus-within"))
+        setModerating(false);
+    }, 1800);
+  }
+  const [selection, select] = useState<string | null>(null);
+  const chosen = selection
+    ? messages.find((item) => item.id === selection && !item.deleted)
+    : undefined;
+  const moderating = aiming || !!chosen;
   const [pausedAt, setPausedAt] = useState<string>();
   const [paused, setPaused] = useState(false);
   const onFontSizeRef = useRef(onFontSize);
@@ -120,7 +148,7 @@ export const ChatFeed = memo(function ChatFeed({
   ).current;
   const fontResizeEnabled = onFontSize !== undefined;
 
-  const virt = useVirtualizer({
+  const virt = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: messages.length,
     getScrollElement: () => ref.current,
     estimateSize: (i) =>
@@ -138,7 +166,21 @@ export const ChatFeed = memo(function ChatFeed({
   });
   useLayoutEffect(() => {
     virt.measure();
-  }, [virt, view.fontSize, view.emotes]);
+    // Rebuild estimates before resizeItem compares unchanged rows with the old layout.
+    virt.getTotalSize();
+    for (const row of virt.elementsCache.values()) {
+      const height = row.offsetHeight;
+      if (height) virt.resizeItem(virt.indexFromElement(row), height);
+    }
+  }, [
+    virt,
+    view.fontSize,
+    view.emotes,
+    view.badges,
+    view.platform,
+    view.source,
+    view.timestamps,
+  ]);
   const totalSize = virt.getTotalSize();
 
   useLayoutEffect(() => {
@@ -224,12 +266,13 @@ export const ChatFeed = memo(function ChatFeed({
         role="log"
         aria-live="polite"
         aria-relevant="additions"
-        onPointerOver={(e) =>
+        onPointerMove={(e) => aim(e.target)}
+        onPointerLeave={() => {
+          clearTimeout(idle.current);
           setModerating(
-            !!(e.target as HTMLElement).closest("[data-moderation]"),
-          )
-        }
-        onPointerLeave={() => setModerating(false)}
+            !!ref.current?.querySelector("[data-moderation]:focus-within"),
+          );
+        }}
         onFocus={(e) =>
           setModerating(
             !!(e.target as HTMLElement).closest("[data-moderation]"),
@@ -288,6 +331,7 @@ export const ChatFeed = memo(function ChatFeed({
                 }}
               >
                 <MsgRow
+                  onMenu={select}
                   m={messages[vi.index]}
                   view={view}
                   modLevel={stableModLevel}
@@ -306,6 +350,20 @@ export const ChatFeed = memo(function ChatFeed({
         )}
       </div>
 
+      {chosen && (
+        <MessageActions
+          key={chosen.id}
+          item={chosen}
+          level={modLevel?.(chosen) ?? "none"}
+          moderate={onModerate}
+          highlight={onHighlight}
+          pinned={chosen.id === highlightedId}
+          close={() => {
+            select(null);
+            setModerating(false);
+          }}
+        />
+      )}
       {moderating && (
         <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-surface-3 px-2 py-1 text-xs">
           {t("chat.mod.paused")}
@@ -333,6 +391,7 @@ export const ChatFeed = memo(function ChatFeed({
 });
 
 interface MsgRowProps {
+  onMenu: (id: string) => void;
   m: ChatMessage;
   view: ChatView;
   modLevel?: (m: ChatMessage) => "full" | "delete" | "none";
@@ -369,6 +428,7 @@ export function classifyRegularMessage(
 }
 
 const MsgRow = memo(function MsgRow({
+  onMenu,
   m,
   view,
   modLevel,
@@ -421,6 +481,7 @@ const MsgRow = memo(function MsgRow({
   const cue = classifyRegularMessage(m, mentionHandles);
   return (
     <div
+      data-chat-row={onModerate || onReply ? "" : undefined}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       onFocus={() => setFocus(true)}
@@ -476,7 +537,10 @@ const MsgRow = memo(function MsgRow({
           </span>
         )}
         {view.source && m.source && (
-          <span className="mt-0.5 shrink-0 rounded bg-surface-3 px-1 text-[9px] font-bold uppercase leading-4 text-ink-faint">
+          <span
+            className="mt-0.5 max-w-full truncate rounded bg-surface-3 px-1 text-[9px] font-bold uppercase leading-4 text-ink-faint"
+            title={m.source}
+          >
             {m.source}
           </span>
         )}
@@ -491,7 +555,7 @@ const MsgRow = memo(function MsgRow({
           </span>
         )}
         <span
-          className="shrink-0 font-bold"
+          className="max-w-full wrap-anywhere font-bold"
           style={m.color ? { color: readableInk(m.color, light) } : undefined}
         >
           {m.author}
@@ -521,6 +585,7 @@ const MsgRow = memo(function MsgRow({
       )}
       {(hover || focus || isHighlighted) && (
         <ModButtons
+          onMenu={onMenu}
           m={m}
           modLevel={modLevel}
           onModerate={onModerate}
@@ -593,6 +658,7 @@ function areRowPropsEqual(prev: MsgRowProps, next: MsgRowProps) {
 
 /** Keep moderation controls mounted so keyboard users can reach them even before hover. */
 function ModButtons({
+  onMenu,
   m,
   modLevel,
   onModerate,
@@ -601,6 +667,7 @@ function ModButtons({
   isHighlighted,
   onHighlight,
 }: {
+  onMenu: (id: string) => void;
   m: ChatMessage;
   modLevel?: (m: ChatMessage) => "full" | "delete" | "none";
   onModerate?: (m: ChatMessage, action: string) => void;
@@ -610,119 +677,145 @@ function ModButtons({
   onHighlight?: (m: ChatMessage) => void;
 }) {
   const t = useT();
-  const ban = useConfirm(4000, { resetKey: m.id, minDelayMs: 400 });
-  const timeout = useConfirm(4000, { resetKey: m.id, minDelayMs: 400 });
   const lvl = onModerate && modLevel ? modLevel(m) : "none";
   const reply = !!onReply && !!canReply?.(m);
-  const highlight = !!onHighlight && !m.deleted && !m.system;
-  if (lvl === "none" && !reply && !highlight) return null;
+  const more = lvl !== "none" || !!onHighlight;
+  if (!reply && !more) return null;
   const btn =
-    "grid min-w-7 min-h-7 place-items-center rounded text-ink-faint transition-colors";
+    "grid size-8 place-items-center rounded text-ink-muted hover:bg-surface-3 hover:text-brass-text";
   return (
     <div
       data-moderation
-      className={cn(
-        "absolute right-1.5 top-0.5 flex items-center gap-1 rounded-md bg-surface ring-1 ring-border transition-opacity focus-within:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100",
-        isHighlighted ? "opacity-100" : "opacity-0",
-      )}
+      className="absolute right-1 top-0 flex gap-0.5 rounded-md border border-border bg-surface"
     >
-      {highlight && (
-        <button
-          type="button"
-          onClick={() => onHighlight?.(m)}
-          aria-pressed={!!isHighlighted}
-          title={
-            isHighlighted
-              ? t("chat.highlight.action.clear")
-              : t("chat.highlight.action.show")
-          }
-          aria-label={
-            isHighlighted
-              ? t("chat.highlight.action.clear")
-              : t("chat.highlight.action.show")
-          }
-          className={cn(
-            btn,
-            isHighlighted
-              ? "bg-brass text-brass-ink hover:bg-brass/90"
-              : "hover:text-brass",
-          )}
-        >
-          <MonitorPlay className="size-3.5" />
-        </button>
-      )}
       {reply && (
         <button
-          type="button"
+          className={btn}
           onClick={() => onReply?.(m)}
           title={t("chat.reply.action")}
           aria-label={t("chat.reply.action")}
-          className={cn(btn, "hover:text-brass")}
         >
-          <Reply className="size-3.5" />
+          <Reply className="size-4" />
         </button>
       )}
-      {lvl !== "none" && (
+      {more && (
         <button
-          type="button"
-          onClick={() => onModerate?.(m, "delete")}
-          title={t("chat.mod.action.delete")}
-          aria-label={t("chat.mod.action.delete")}
-          className={cn(btn, "hover:text-bad")}
+          aria-haspopup="dialog"
+          className={cn(btn, isHighlighted && "text-brass-text")}
+          onClick={() => onMenu(m.id)}
+          title={t(lvl === "none" ? "chat.mod.more" : "chat.mod.manage")}
+          aria-label={t("chat.mod.controls", { author: m.author })}
         >
-          <Trash2 className="size-3.5" />
+          <Shield className="size-4" />
         </button>
-      )}
-      {lvl === "full" && (
-        <>
-          <span aria-hidden className="h-5 border-l border-border" />
-          <button
-            type="button"
-            onClick={() => {
-              ban.disarm();
-              if (timeout.confirm()) onModerate?.(m, "timeout");
-            }}
-            title={t("chat.mod.action.timeout")}
-            aria-label={
-              timeout.armed
-                ? t("chat.mod.confirm", { author: m.author })
-                : t("chat.mod.action.timeout")
-            }
-            className={cn(btn, "hover:text-warn")}
-          >
-            {timeout.armed ? (
-              <span className="px-1 text-xs font-bold">
-                {t("chat.mod.confirm", { author: m.author })}
-              </span>
-            ) : (
-              <Clock className="size-3.5" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              timeout.disarm();
-              if (ban.confirm()) onModerate?.(m, "ban");
-            }}
-            title={t("chat.mod.action.ban")}
-            aria-label={
-              ban.armed
-                ? t("chat.mod.confirm", { author: m.author })
-                : t("chat.mod.action.ban")
-            }
-            className={cn(btn, "hover:text-bad")}
-          >
-            {ban.armed ? (
-              <span className="px-1 text-xs font-bold">
-                {t("chat.mod.confirm", { author: m.author })}
-              </span>
-            ) : (
-              <Ban className="size-3.5" />
-            )}
-          </button>
-        </>
       )}
     </div>
+  );
+}
+function MessageActions({
+  item,
+  level,
+  moderate,
+  highlight,
+  pinned,
+  close,
+}: {
+  item: ChatMessage;
+  level: "full" | "delete" | "none";
+  moderate?: MsgRowProps["onModerate"];
+  highlight?: MsgRowProps["onHighlight"];
+  pinned: boolean;
+  close: () => void;
+}) {
+  const t = useT();
+  const [armed, setArmed] = useState<string>();
+  const step = useConfirm(4500, { minDelayMs: 350 });
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const label = t("chat.mod.controls", { author: item.author });
+  const actions =
+    level === "full"
+      ? (["delete", "timeout", "ban"] as const)
+      : level === "delete"
+        ? (["delete"] as const)
+        : [];
+  return (
+    <Modal
+      title={label}
+      onClose={close}
+      initialFocusRef={dismiss}
+      className="w-[calc(100%-1.5rem)] max-w-sm [&>div]:flex [&>div]:flex-col overflow-y-auto rounded-xl border border-border bg-surface p-3"
+    >
+      <div className="flex items-center gap-2">
+        <PlatformGlyph id={item.platform} size={18} />
+        <div className="min-w-0 flex-1">
+          <strong className="block wrap-anywhere">{item.author}</strong>
+          <div className="wrap-anywhere text-xs text-ink-muted">
+            {item.source}
+          </div>
+        </div>
+        <button
+          ref={dismiss}
+          aria-label={t("chat.mod.close")}
+          className="grid size-9 place-items-center rounded hover:bg-surface-3"
+          onClick={close}
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+      <p className="my-2 line-clamp-3 text-sm wrap-anywhere text-ink-muted">
+        {item.text}
+      </p>
+      {actions.map((action) => {
+        const Icon =
+          action === "delete" ? Trash2 : action === "timeout" ? Clock : Ban;
+        const confirm = step.armed && armed === action;
+        return (
+          <button
+            key={action}
+            type="button"
+            className={cn(
+              "flex min-h-10 items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-bold hover:bg-surface-3",
+              confirm ? "bg-bad/15 text-bad" : "text-ink",
+            )}
+            onClick={() => {
+              if (!confirm) {
+                step.disarm();
+                setArmed(action);
+                step.confirm();
+                return;
+              }
+              if (step.confirm()) {
+                moderate?.(item, action);
+                close();
+              }
+            }}
+          >
+            <Icon className="size-4 shrink-0" />
+            {confirm
+              ? t("chat.mod.confirmAction", {
+                  action: t(`chat.mod.action.${action}`),
+                })
+              : t(`chat.mod.action.${action}`)}
+          </button>
+        );
+      })}
+      {highlight && (
+        <button
+          className="mt-2 flex min-h-10 items-center gap-2 border-t border-border px-3 text-sm text-brass-text"
+          onClick={() => {
+            highlight(item);
+            close();
+          }}
+        >
+          <MonitorPlay className="size-4" />
+          {t(
+            pinned
+              ? "chat.highlight.action.clear"
+              : "chat.highlight.action.show",
+          )}
+        </button>
+      )}
+    </Modal>
   );
 }
 

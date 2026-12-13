@@ -1,5 +1,6 @@
 import type { deck as pt } from "./deck-pt";
 export const deck: Record<keyof typeof pt, string> = {
+  "deck.chat.destination": "Send to",
   "deck.combo.halted":
     "Stopped at step {step}. {done} succeeded, {pending} skipped. {error}",
   "deck.combo.required": "Stop on error",

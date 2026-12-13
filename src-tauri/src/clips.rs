@@ -48,6 +48,7 @@ pub struct ClipSegmentSlice {
 pub struct BatchClipSpec {
     pub slug: String,
     pub slices: Vec<ClipSegmentSlice>,
+    pub reframe: Option<Reframe>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -869,7 +870,7 @@ pub async fn export_batch(
             progress(completed, jobs.len() + 1, failures.len(), file_name.clone());
             let (app, reframe, hw_codec, dest_dir) = (
                 app.clone(),
-                reframe.clone(),
+                clip.reframe.clone().or_else(|| reframe.clone()),
                 hw_codec.clone(),
                 dest_dir.clone(),
             );

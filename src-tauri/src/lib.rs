@@ -20,6 +20,7 @@ mod obs_env;
 mod overlay;
 mod permissions;
 mod platforms;
+mod question_voice;
 mod queue_probe;
 mod recorder;
 mod rehearsal;
@@ -337,6 +338,7 @@ pub fn run() {
             commands::open_clips_export_folder,
             commands::open_external,
             commands::chat_history,
+            question_voice::read_question,
             commands::chat_start,
             commands::chat_stop,
             commands::chat_running,

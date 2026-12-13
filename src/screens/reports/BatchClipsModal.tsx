@@ -1,4 +1,5 @@
 import { OptionCheck } from "../golive/parts";
+import { SmartCut } from "./SmartCut";
 import { limits, preflight } from "../../lib/export/preflight";
 import { useEffect, useMemo, useState, useRef } from "react";
 import {
@@ -18,7 +19,9 @@ import {
   type ClipProgressEvent,
 } from "../../lib/api";
 import {
+  clipSelection,
   planMomentClips,
+  REACTION_WINDOW,
   type Moment,
   type MomentKind,
 } from "../../lib/export/moments";
@@ -30,12 +33,13 @@ import type { Reframe } from "../../lib/types";
 import { cn, errMsg } from "../../lib/utils";
 
 interface WindowPreset {
-  id: "15-30" | "20-40" | "30-60";
+  id: "30-15" | "15-30" | "20-40" | "30-60";
   preMs: number;
   postMs: number;
 }
 
 const WINDOW_PRESETS: readonly WindowPreset[] = [
+  { id: "30-15", ...REACTION_WINDOW },
   { id: "15-30", preMs: 15_000, postMs: 30_000 },
   { id: "20-40", preMs: 20_000, postMs: 40_000 },
   { id: "30-60", preMs: 30_000, postMs: 60_000 },
@@ -71,17 +75,23 @@ export function BatchClipsModal({
   const liveState = useStore((state) => state.snapshot.state);
   const isLive = liveState === "live" || liveState === "starting";
 
-  // Preselect manual markers; if the session has only auto-detected peaks, preselect those instead.
-  const [selected, setSelected] = useState<Set<number>>(() => {
-    const manual = moments
-      .map((m, idx) => (m.kind === "marker" ? idx : -1))
-      .filter((idx) => idx >= 0);
-    return new Set(
-      manual.length > 0 ? manual : moments.map((_, index) => index),
-    );
-  });
-  const [presetId, setPresetId] = useState<WindowPreset["id"]>("15-30");
+  const hasMarkers = moments.some((m) => m.kind === "marker");
+  const hasSuggestions = moments.some((m) => m.kind === "chat");
+  const [selected, setSelected] = useState(() => clipSelection(moments));
+  const [chosenPreset, setPresetId] = useState<WindowPreset["id"] | null>(null);
   const [format, setFormat] = useState<ClipExportFormat>("copy");
+  const [reframes, setReframes] = useState<Record<string, Reframe>>({});
+  const [drafts, setDrafts] = useState<Record<string, Reframe>>({});
+  const [review, setReview] = useState("");
+  const editor = useRef<HTMLDivElement>(null);
+  function edit(id: string, value?: Reframe) {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      if (value) next[id] = value;
+      else delete next[id];
+      return next;
+    });
+  }
   const batch = useRef({ offset: 0, total: 0, failed: 0 });
   const requested = useRef(false);
   const [preparing, setPreparing] = useState(false);
@@ -106,9 +116,6 @@ export function BatchClipsModal({
     };
   }, []);
 
-  const preset =
-    WINDOW_PRESETS.find((item) => item.id === presetId) ?? WINDOW_PRESETS[0];
-
   // Reuse the configured portrait reframe (single or split camera + gameplay) when available.
   const verticalReframe = useMemo<Reframe | null>(() => {
     const targets = config?.targets ?? [];
@@ -127,6 +134,13 @@ export function BatchClipsModal({
     () => moments.filter((_, idx) => selected.has(idx)),
     [moments, selected],
   );
+  // Reactions arrive after the scene, including the platform's stream delay.
+  const reactionsOnly =
+    selectedMoments.length > 0 &&
+    selectedMoments.every((m) => m.kind === "chat");
+  const presetId = chosenPreset ?? (reactionsOnly ? "30-15" : "15-30");
+  const preset =
+    WINDOW_PRESETS.find((item) => item.id === presetId) ?? WINDOW_PRESETS[0];
 
   const planned = useMemo(
     () =>
@@ -139,21 +153,31 @@ export function BatchClipsModal({
     [selectedMoments, replayIndex, preset.preMs, preset.postMs, t],
   );
 
-  const totalDurationSec = useMemo(
-    () =>
-      Math.round(
-        planned.reduce((acc, clip) => acc + clip.durationMs, 0) / 1000,
-      ),
+  const pending =
+    format === "vertical" ? planned.filter((c) => drafts[c.id]) : [];
+  function resolvePending(apply: boolean) {
+    if (apply)
+      setReframes((prev) => ({
+        ...prev,
+        ...Object.fromEntries(pending.map((c) => [c.id, drafts[c.id]])),
+      }));
+    setDrafts((prev) => {
+      const next = { ...prev };
+      for (const clip of pending) delete next[clip.id];
+      return next;
+    });
+  }
+  const totalDurationMs = useMemo(
+    () => planned.reduce((acc, clip) => acc + clip.durationMs, 0),
     [planned],
   );
   // Rough estimate: ~0.9 MB/s (~7.2 Mbps) for copy or ~1.0 MB/s (~8 Mbps) for 9:16 H.264.
   const approxMb = Math.max(
     1,
-    Math.round(totalDurationSec * (format === "vertical" ? 1.0 : 0.9)),
+    Math.round((totalDurationMs / 1000) * (format === "vertical" ? 1.0 : 0.9)),
   );
   const plan = useMemo(() => preflight(planned), [planned]);
   const mergedCount = Math.max(0, selectedMoments.length - planned.length);
-  const hasMarkers = moments.some((m) => m.kind === "marker");
   const isSplitReframe = verticalReframe?.layout === "split";
 
   const toggleIndex = (idx: number) => {
@@ -165,16 +189,6 @@ export function BatchClipsModal({
     });
   };
 
-  const selectMarkersOnly = () => {
-    setSelected(
-      new Set(
-        moments
-          .map((m, idx) => (m.kind === "marker" ? idx : -1))
-          .filter((idx) => idx >= 0),
-      ),
-    );
-  };
-
   const selectAll = () => {
     setSelected(new Set(moments.map((_, idx) => idx)));
   };
@@ -184,7 +198,14 @@ export function BatchClipsModal({
   };
 
   const startExport = async (retry = false) => {
-    if (running || preparing || !planned.length || plan.invalid) return;
+    if (
+      running ||
+      preparing ||
+      !planned.length ||
+      plan.invalid ||
+      pending.length
+    )
+      return;
     if (format === "vertical" && isLive) {
       toast.error(t("reports.clips.liveBlocked"));
       return;
@@ -231,7 +252,11 @@ export function BatchClipsModal({
         };
         const res = await api.exportClipsBatch(
           dir,
-          clips.map(({ slug, slices }) => ({ slug, slices })),
+          clips.map(({ id, slug, slices }) => ({
+            slug,
+            slices,
+            reframe: format === "vertical" ? reframes[id] : undefined,
+          })),
           format,
           format === "vertical" ? verticalReframe : null,
         );
@@ -418,10 +443,22 @@ export function BatchClipsModal({
                   <button
                     type="button"
                     disabled={running}
-                    onClick={selectMarkersOnly}
+                    onClick={() =>
+                      setSelected(clipSelection(moments, "marker"))
+                    }
                     className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
                   >
                     {t("reports.clips.select.markers")}
+                  </button>
+                ) : null}
+                {hasSuggestions && moments.some((m) => m.kind !== "chat") ? (
+                  <button
+                    type="button"
+                    disabled={running}
+                    onClick={() => setSelected(clipSelection(moments, "chat"))}
+                    className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
+                  >
+                    {t("reports.clips.select.suggestions")}
                   </button>
                 ) : null}
                 <button
@@ -443,6 +480,11 @@ export function BatchClipsModal({
               </div>
             </div>
 
+            {!hasMarkers && !hasSuggestions ? (
+              <p className="mb-2 text-xs text-ink-muted">
+                {t("reports.clips.select.noReaction")}
+              </p>
+            ) : null}
             <div className="max-h-48 divide-y divide-border-soft overflow-y-auto rounded-lg border border-border-soft bg-surface-2/50">
               {moments.map((moment, idx) => {
                 const checked = selected.has(idx);
@@ -561,13 +603,38 @@ export function BatchClipsModal({
             </div>
           </div>
 
+          {format === "vertical" &&
+            planned.length > 0 &&
+            !isLive &&
+            !preparing &&
+            !running && (
+              <div ref={editor} tabIndex={-1}>
+                <SmartCut
+                  selected={review}
+                  select={setReview}
+                  drafts={drafts}
+                  edit={edit}
+                  clips={planned}
+                  applied={reframes}
+                  update={(id, r) => {
+                    edit(id);
+                    setReframes((prev) => {
+                      const next = { ...prev };
+                      if (r) next[id] = r;
+                      else delete next[id];
+                      return next;
+                    });
+                  }}
+                />
+              </div>
+            )}
           <div className="space-y-2.5 rounded-lg border border-border-soft bg-surface-2/60 px-3.5 py-2.5 text-xs text-ink-muted">
             {planned.length > 0 && replayIndex.totalMs > 0 ? (
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                   <span className="font-bold uppercase tracking-wide text-ink-faint">
                     {t("reports.clips.timeline.label", {
-                      dur: fmt.dur(Math.round(replayIndex.totalMs / 1000)),
+                      dur: formatClock(replayIndex.totalMs),
                     })}
                   </span>
                   <span className="flex items-center gap-3 text-ink-muted">
@@ -593,7 +660,7 @@ export function BatchClipsModal({
                   className="relative h-5 w-full overflow-hidden rounded border border-border bg-surface"
                   role="img"
                   aria-label={t("reports.clips.timeline.label", {
-                    dur: fmt.dur(Math.round(replayIndex.totalMs / 1000)),
+                    dur: formatClock(replayIndex.totalMs),
                   })}
                 >
                   {planned.map((clip) => {
@@ -641,7 +708,7 @@ export function BatchClipsModal({
                 </span>
                 <span className="tabular-nums">
                   {t("reports.clips.summary.estimate", {
-                    dur: fmt.dur(totalDurationSec),
+                    dur: formatClock(totalDurationMs),
                     mb: fmt.num(approxMb),
                     free: fmt.num(Math.ceil(plan.required / 1e6)),
                   })}
@@ -696,8 +763,59 @@ export function BatchClipsModal({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            {running ? (
+          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface py-2">
+            {!running && planned.length > 0 && (
+              <div className="mr-auto flex flex-col text-xs text-ink-muted">
+                <strong className="text-sm text-ink">
+                  {tp("reports.list.moments", selectedMoments.length)} →{" "}
+                  {tp("cut.files", planned.length)}
+                </strong>
+                <span>
+                  {t(
+                    format === "vertical"
+                      ? "reports.clips.format.vertical.title"
+                      : "reports.clips.format.copy.title",
+                  )}{" "}
+                  · {formatClock(totalDurationMs)}
+                  {mergedCount > 0 &&
+                    " · " + tp("reports.clips.summary.merged", mergedCount)}
+                </span>
+              </div>
+            )}
+            {pending.length > 0 && !isLive ? (
+              <>
+                <div className="min-w-0 text-xs text-warn">
+                  <b>{t("cut.pending", { n: pending.length })}</b>
+                  <div className="max-h-12 overflow-y-auto wrap-anywhere">
+                    {pending.map((c) => c.slug).join(" · ")}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => resolvePending(false)}
+                >
+                  {t("cut.discard")}
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setReview(pending[0].id);
+                    editor.current?.focus();
+                    editor.current?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  {t("cut.review")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => resolvePending(true)}
+                >
+                  {t("cut.applyAll")}
+                </Button>
+              </>
+            ) : running ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -717,7 +835,12 @@ export function BatchClipsModal({
                   size="sm"
                   variant="primary"
                   loading={preparing}
-                  disabled={preparing || !planned.length || !!plan.invalid}
+                  disabled={
+                    preparing ||
+                    !planned.length ||
+                    !!plan.invalid ||
+                    (format === "vertical" && isLive)
+                  }
                   onClick={() => void startExport()}
                 >
                   <Film className="size-4" />

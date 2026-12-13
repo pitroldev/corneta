@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { announceMark } from "../lib/markMoment";
+import { saveMarker } from "../lib/saveMarker";
 import { toast } from "../lib/toast";
 import { cn, errMsg } from "../lib/utils";
 import { useI18n, type MessageKey } from "../lib/i18n";
@@ -336,10 +336,7 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
     if (markBusy) return;
     setMarkBusy(true);
     try {
-      const marks = await api.markMoment();
-      announceMark(marks, { t, locale });
-    } catch (error) {
-      toast.error(errMsg(error));
+      await saveMarker({ t, locale });
     } finally {
       setMarkBusy(false);
     }

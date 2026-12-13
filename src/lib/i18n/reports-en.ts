@@ -1,5 +1,39 @@
 import type { reports as pt } from "./reports-pt";
 export const reports: Record<keyof typeof pt, string> = {
+  "cut.changed": "Edited",
+  "cut.default": "Default",
+  "cut.pending": "{n} with pending changes",
+  "cut.review": "Review",
+  "cut.discard": "Discard changes",
+  "cut.applyAll": "Apply changes",
+  "cut.files.one": "1 file",
+  "cut.files.other": "{count} files",
+  "cut.reviewHint": "Review the preview before exporting.",
+  "cut.clip": "Clip to adjust",
+  "cut.title": "Smart framing",
+  "cut.applied": "Applied",
+  "cut.reset": "Reset",
+  "cut.find": "Find camera",
+  "cut.scanning": "Scanning {n}/5 · Cancel",
+  "cut.error":
+    "Could not analyze the video. Check replay playback and retry. The default crop is still available.",
+  "cut.hint":
+    "Analyze five frames of this clip locally. Choose what stays in the portrait video.",
+  "cut.frame": "Source frame and crop regions",
+  "cut.preview": "Portrait preview",
+  "cut.center": "Center",
+  "cut.split": "Camera + content",
+  "cut.found":
+    "Found a face in a stable position. Check the camera in yellow and the content in white.",
+  "cut.noFace": "No stable face found. You can adjust both regions manually.",
+  "cut.camera": "Camera",
+  "cut.main": "Content",
+  "cut.apply": "Apply to clip",
+  "cut.x": "Horizontal",
+  "cut.y": "Vertical",
+  "cut.zoom": "Visible area",
+  "cut.height": "Camera height",
+  "cut.unsaved": "Apply this preview to use it in the export.",
   "reports.clips.invalidFolder":
     "Cannot write to this folder. Choose another folder.",
   "replay.delete.retry": "Retry deletion",
@@ -74,7 +108,10 @@ export const reports: Record<keyof typeof pt, string> = {
   "analysis.event.signalLost": "{target} lost the OBS signal",
   "analysis.event.start": "Stream started",
   "analysis.highlight.bits": "{user}: {n} bits",
-  "analysis.highlight.chatSpike": "Chat blew up ({rate}/min)",
+  "analysis.highlight.requests": "{count} people asked for a clip in 10 s",
+  "analysis.highlight.reactions": "{count} people reacted in 10 s",
+  "analysis.highlight.activity":
+    "Spike of {count} messages in 10 s · no chat text",
   "analysis.highlight.raid": "Raid from {user} (+{n})",
   "analysis.highlight.subgift": "{user} gifted {n} subs",
   "analysis.highlight.superchat": "Big Super Chat from {user}",
@@ -268,6 +305,9 @@ export const reports: Record<keyof typeof pt, string> = {
   "reports.clips.select.heading": "Moments ({selected} of {total})",
   "reports.clips.select.markers": "Markers only",
   "reports.clips.select.none": "None",
+  "reports.clips.select.suggestions": "Suggestions only",
+  "reports.clips.select.noReaction":
+    "No strong chat reaction. Select an event if you want to clip it.",
   "reports.clips.start": "Choose folder and export",
   "reports.clips.summary.count.one": "1 clip ready to cut",
   "reports.clips.summary.count.other": "{count} clips ready to cut",
@@ -354,10 +394,10 @@ export const reports: Record<keyof typeof pt, string> = {
   "reports.highlights.chartHint":
     "The chart markers match the moments listed below.",
   "reports.highlights.note":
-    "Times count from when the stream started — find that minute in the VOD to cut your clip.",
+    "Times start at the beginning of the stream. Previews start up to 30 s before a chat reaction. Select raids, alerts and audience changes manually.",
   "reports.highlights.more.one": "Show 1 more moment",
   "reports.highlights.more.other": "Show {count} more moments",
-  "reports.highlights.title": "Highlights (worth clipping)",
+  "reports.highlights.title": "Stream reactions and events",
   "reports.history.busy": "Building…",
   "reports.history.button": "Export history (CSV)",
   "reports.history.error.none":

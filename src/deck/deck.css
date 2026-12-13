@@ -1194,6 +1194,8 @@ button.row:active {
   flex-shrink: 0;
 }
 .dest {
+  color: var(--ink);
+  text-overflow: ellipsis;
   flex-shrink: 0;
   max-width: 108px;
   height: 44px;
@@ -1211,6 +1213,10 @@ button.row:active {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.composer .sheet .btn {
+  width: 100%;
+  margin-top: 5px;
 }
 .dest .ic {
   width: 17px;

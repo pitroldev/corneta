@@ -11,17 +11,26 @@ import {
   AppWindow,
   Bell,
   Eye,
+  Headphones,
   Maximize2,
   Minimize2,
   Minus,
   Settings2,
   Trash2,
   Wifi,
-  WifiOff,
+  Search,
+  MapPin,
   X,
 } from "lucide-react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Pin } from "lucide-react";
+import { DisconnectChat } from "./chat/DisconnectChat";
+import { LiveNotice } from "../components/LiveNotice";
+import { bindAttention, useAttention } from "../lib/liveAttention";
+import { saveMarker } from "../lib/saveMarker";
+import { QuestionsPanel } from "./chat/QuestionsPanel";
+import { bindQuestionSession, useQuestions } from "./chat/questionSession";
+import type { AppSettings } from "../lib/types";
 import { hydratePopout } from "../lib/store/chat";
 import { useChatActions } from "./chat/useChatActions";
 import { chatProvider, type ChatPlatform } from "../platforms";
@@ -64,13 +73,13 @@ const layoutOpts = (t: Translate) => [
 ];
 
 export function ChatPopout() {
-  const { t, fmt } = useI18n();
+  const { t, fmt, locale } = useI18n();
   const config = useStore((s) => s.config);
   const loaded = useStore((s) => s.loaded);
   const viewers = useStore((s) => s.viewers);
   const connected = useStore((s) => s.chatConnected);
   const connectChat = useStore((s) => s.connectChat);
-  const disconnectChat = useStore((s) => s.disconnectChat);
+
   const clearChat = useStore((s) => s.clearChat);
   const clearAlerts = useStore((s) => s.clearAlerts);
   const setSettings = useStore((s) => s.setSettings);
@@ -82,6 +91,7 @@ export function ChatPopout() {
   const bindAlerts = useStore((s) => s.bindAlerts);
   const bindViewers = useStore((s) => s.bindViewers);
   const {
+    connectLabel,
     modLevel,
     onModerate,
     canReply,
@@ -116,7 +126,30 @@ export function ChatPopout() {
   const bindChatAuth = useStore((s) => s.bindChatAuth);
   const bindAuthFlow = useStore((s) => s.bindAuthFlow);
   const theme = useStore((s) => s.config?.settings.theme ?? "dark");
-  const [tab, setTab] = useState<"chat" | "alerts" | "both">("both");
+  const [tab, setTab] = useState<AppSettings["chatPopoutTab"]>("both");
+  const listening = useQuestions((s) => s.listening.enabled);
+  const questions = tab === "questions";
+  useEffect(() => (IS_TAURI ? bindQuestionSession("chat") : undefined), []);
+  const [search, setSearch] = useState(false);
+  const [showMark, setShowMark] = useState(true);
+  const live = useAttention((s) => s.live);
+  const canWrite = tab === "chat" || tab === "both";
+  useEffect(() => (IS_TAURI ? bindAttention(true) : undefined), []);
+  useEffect(() => {
+    function openSearch(e: KeyboardEvent) {
+      if (
+        canWrite &&
+        e.ctrlKey &&
+        e.key.toLowerCase() === "f" &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        e.preventDefault();
+        setSearch(true);
+      }
+    }
+    window.addEventListener("keydown", openSearch);
+    return () => window.removeEventListener("keydown", openSearch);
+  }, [canWrite]);
   const [showConfig, setShowConfig] = useState(false);
   const clearStep = useConfirm(3000, { resetKey: tab });
   const clearAlertsStep = useConfirm();
@@ -167,7 +200,11 @@ export function ChatPopout() {
   useEffect(() => {
     if (!showConfig) return;
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        !document.querySelector('[role="dialog"],[role="listbox"]')
+      ) {
         e.preventDefault();
         setShowConfig(false);
       }
@@ -224,7 +261,7 @@ export function ChatPopout() {
       platform: st?.chatShowPlatform ?? true,
       source: st?.chatShowSource ?? false,
       timestamps: st?.chatShowTimestamps ?? false,
-      fontSize: fontPreview ?? (compact ? 12 : (st?.chatFontSize ?? 14)),
+      fontSize: fontPreview ?? st?.chatFontSize ?? 14,
     }),
     [
       st?.chatShowEmotes,
@@ -292,7 +329,9 @@ export function ChatPopout() {
     setMaximized(await w.isMaximized());
   });
 
-  const pickTab = (next: "chat" | "alerts" | "both") => {
+  const pickTab = (next: typeof tab) => {
+    setShowConfig(false);
+    setSearch(false);
     setTab(next);
     setSettings({ chatPopoutTab: next });
   };
@@ -386,32 +425,6 @@ export function ChatPopout() {
             }
           </AlertCountLabel>
         </span>
-        <button
-          onClick={() => {
-            if (!clearAlertsStep.confirm()) return;
-            clearAlerts();
-          }}
-          title={
-            clearAlertsStep.armed
-              ? t("chat.alerts.clear.confirmTitle")
-              : t("chat.alerts.clear.title")
-          }
-          aria-label={
-            clearAlertsStep.armed ? undefined : t("chat.alerts.clear.title")
-          }
-          className={cn(
-            "grid h-8 min-w-8 place-items-center rounded px-1 transition-colors",
-            clearAlertsStep.armed
-              ? "text-xs font-bold text-bad"
-              : "text-ink-faint hover:text-bad",
-          )}
-        >
-          {clearAlertsStep.armed ? (
-            t("chat.alerts.clear.confirmLabel")
-          ) : (
-            <Trash2 className="size-3.5" />
-          )}
-        </button>
       </div>
       <LiveAlertsFeed
         className="min-h-0 flex-1"
@@ -421,7 +434,8 @@ export function ChatPopout() {
   );
   const chatPanel = (
     <LiveChatFeed
-      searchable
+      searchable={search}
+      onCloseSearch={() => setSearch(false)}
       key="chat"
       platformFilter={platformFilter}
       mentionHandles={mentionHandles}
@@ -441,7 +455,7 @@ export function ChatPopout() {
       emptyAction={
         configured ? (
           <Button variant="primary" size="sm" onClick={() => void doConnect()}>
-            <Wifi className="size-4" /> {t("chat.action.connect")}
+            <Wifi className="size-4" /> {connectLabel}
           </Button>
         ) : (
           <Button variant="primary" size="sm" onClick={() => void focusMain()}>
@@ -494,9 +508,55 @@ export function ChatPopout() {
           data-tauri-drag-region
           className="pointer-events-none min-w-0 truncate font-display text-xs font-extrabold"
         >
-          {t("chat.popout.windowTitle")}
+          <span className="max-[360px]:hidden">
+            {t("chat.popout.windowTitle")}
+          </span>
+          <span className="min-[361px]:hidden">
+            {t("chat.popout.tab.chat")}
+          </span>
         </span>
-        <div className="ml-auto flex h-full shrink-0">
+        <div className="ml-auto flex h-full shrink-0 items-center">
+          {live && showMark && (
+            <button
+              className={iconBtn}
+              title={t("chat.markMoment.title")}
+              aria-label={t("chat.markMoment.title")}
+              onClick={() => void saveMarker({ t, locale })}
+            >
+              <MapPin className="size-4 text-brass-text" />
+            </button>
+          )}
+          {canWrite && (
+            <button
+              className={cn(iconBtn, search && "bg-surface-3 text-brass-text")}
+              title={t("chat.feed.search") + " · Ctrl+F"}
+              aria-label={t("chat.feed.search")}
+              aria-pressed={search}
+              onClick={() => setSearch(!search)}
+            >
+              <Search className="size-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowConfig(!showConfig)}
+            aria-expanded={showConfig}
+            aria-label={t("chat.menu")}
+            title={t("chat.menu")}
+            className={cn(
+              iconBtn,
+              "relative",
+              showConfig && "bg-surface-2 text-ink",
+            )}
+          >
+            <Settings2 className="size-4" />
+            <span
+              className={cn(
+                "absolute right-0.5 bottom-0.5 size-1.5 rounded-full",
+                connected ? "bg-ok" : "bg-ink-faint",
+              )}
+            />
+          </button>
           <button
             type="button"
             title={t("chat.popout.pin")}
@@ -533,10 +593,15 @@ export function ChatPopout() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-b-2 border-border-soft px-2 py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-border-soft px-2 py-1.5">
         <Tabs.List
           aria-label={t("chat.popout.windowTitle")}
-          className="flex items-center gap-0.5 rounded-md bg-surface-2 p-0.5"
+          onClick={(event) => {
+            // Keyboard tab navigation keeps focus on the tab strip.
+            if (event.detail && composerRef.current?.value && canWrite)
+              composerRef.current.focus();
+          }}
+          className="flex min-w-0 items-center gap-0.5 rounded-md bg-surface-2 p-0.5 max-[460px]:w-full [&>button]:min-w-0 [&>button]:grow [&>button]:whitespace-nowrap max-[360px]:[&>button]:px-1 [&>button]:truncate"
         >
           <Tabs.Trigger
             value="both"
@@ -562,109 +627,91 @@ export function ChatPopout() {
               }
             </AlertCountLabel>
           </Tabs.Trigger>
-        </Tabs.List>
-        <div className="ml-auto flex items-center gap-1">
-          {showAudience(viewers) && (st?.chatShowViewers ?? true) && (
-            <button
-              type="button"
-              onClick={() => {
-                setSettings({ chatShowViewers: false });
-                toast.action(
-                  t("chat.viewers.hidden"),
-                  t("chat.viewers.undo"),
-                  () => setSettings({ chatShowViewers: true }),
-                );
-              }}
-              className="flex items-center gap-1 px-0.5 text-xs font-bold text-ink-muted transition-colors hover:text-ink"
-              title={
-                audienceTooltip(viewers.items, { t, fmt }) +
-                "\n" +
-                t("chat.viewers.tooltip.hide")
-              }
-            >
-              <Eye className="size-3.5 text-brass" />
-              {audienceTotal(viewers, fmt)}
-            </button>
-          )}
-          {connected ? (
-            <button
-              onClick={() => void disconnectChat()}
-              aria-label={t("chat.action.disconnect")}
-              title={t("chat.action.disconnect")}
-              className={iconBtn}
-            >
-              <WifiOff className="size-4" />
-            </button>
-          ) : configured ? (
-            <button
-              onClick={() => void doConnect()}
-              aria-label={t("chat.action.connect")}
-              title={t("chat.action.connect")}
-              className={iconBtn}
-            >
-              <Wifi className="size-4" />
-            </button>
-          ) : (
-            <button
-              onClick={() => void focusMain()}
-              title={t("chat.popout.needSetup")}
-              aria-label={t("chat.popout.openMain")}
-              className={iconBtn}
-            >
-              <AppWindow className="size-4" />
-            </button>
-          )}
-          <button
-            onClick={() => {
-              if (!clearStep.confirm()) return;
-              if (tab === "alerts") clearAlerts();
-              else clearChat();
-            }}
-            title={
-              clearStep.armed
-                ? t("chat.alerts.clear.confirmTitle")
-                : tab === "alerts"
-                  ? t("chat.alerts.clear.title")
-                  : t("chat.popout.clear.chat")
-            }
-            aria-label={
-              clearStep.armed
-                ? undefined
-                : tab === "alerts"
-                  ? t("chat.alerts.clear.title")
-                  : t("chat.popout.clear.chat")
-            }
-            className={cn(
-              iconBtn,
-              clearStep.armed &&
-                "flex items-center gap-1 text-xs font-bold text-bad",
+          <Tabs.Trigger
+            value="questions"
+            title={t("questions.title")}
+            className="flex items-center justify-center gap-1 rounded px-2 py-1 font-display text-xs font-extrabold text-ink hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
+          >
+            {listening && (
+              <Headphones
+                className="size-3.5 shrink-0"
+                aria-label={t("questions.active")}
+              />
             )}
-          >
-            <Trash2 className="size-4" />
-            {clearStep.armed && t("chat.clear.confirm")}
-          </button>
-          <button
-            onClick={() => setShowConfig((v) => !v)}
-            aria-label={t("chat.popout.displaySettings")}
-            aria-controls={showConfig ? "popout-settings" : undefined}
-            aria-expanded={showConfig}
-            title={t("chat.popout.displaySettings")}
-            className={cn(iconBtn, showConfig && "bg-surface-2 text-ink")}
-          >
-            <Settings2 className="size-4" />
-          </button>
-        </div>
+            {t("questions.tab")}
+          </Tabs.Trigger>
+        </Tabs.List>
       </div>
-
-      {(st?.chatShowViewers ?? true) && (
+      <LiveNotice focusMain={focusMain} />
+      {!questions && (st?.chatShowViewers ?? true) && (
         <AudienceDetails items={viewers.items} />
       )}
 
       {showConfig && (
         <div
           id="popout-settings"
-          className="flex max-h-[60vh] shrink-0 flex-col overflow-y-auto gap-3 border-b-2 border-border-soft bg-surface-2 px-2.5 py-2.5 text-xs"
+          className="flex max-h-[min(60vh,calc(100vh-12rem))] shrink-0 flex-col overflow-y-auto gap-3 border-b-2 border-border-soft bg-surface-2 px-2.5 py-2.5 text-xs"
         >
+          <div className="flex items-center justify-between gap-2">
+            <strong>{t("chat.menu")}</strong>
+            {connected ? (
+              <DisconnectChat />
+            ) : configured ? (
+              <Button size="sm" onClick={() => void doConnect()}>
+                <Wifi className="size-4" />
+                {connectLabel}
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => void focusMain()}>
+                <AppWindow className="size-4" />
+                {t("chat.popout.openMain")}
+              </Button>
+            )}
+          </div>
+          {showAudience(viewers) && (
+            <span
+              className="flex items-center gap-1"
+              title={audienceTooltip(viewers.items, { t, fmt })}
+            >
+              <Eye className="size-4" />
+              {audienceTotal(viewers, fmt)}
+            </span>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {[
+              { step: clearStep, clear: clearChat, text: t("chat.clearchat") },
+              {
+                step: clearAlertsStep,
+                clear: clearAlerts,
+                text: t("chat.alerts.clear.title"),
+              },
+            ].map(({ step, clear, text }) => (
+              <button
+                type="button"
+                className={cn(
+                  "flex min-h-8 items-center gap-1 rounded-md bg-surface px-2 text-sm",
+                  step.armed && "text-bad",
+                )}
+                key={text}
+                onClick={() => {
+                  if (step.confirm()) {
+                    clear();
+                    setShowConfig(false);
+                  }
+                }}
+              >
+                <Trash2 className="size-3.5" />
+                {step.armed
+                  ? t("chat.mod.confirmAction", { action: text })
+                  : text}
+              </button>
+            ))}
+          </div>
+          <CfgToggle
+            checked={showMark}
+            onChange={setShowMark}
+            label={t("live.markQuick")}
+          />
           <CfgToggle
             checked={compact}
             onChange={setCompact}
@@ -675,16 +722,24 @@ export function ChatPopout() {
               {t("chat.display.section")}
             </span>
             <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-1.5">
-              <CfgToggle
-                label={t("chat.display.emotes")}
-                checked={view.emotes}
-                onChange={(v) => setSettings({ chatShowEmotes: v })}
-              />
-              <CfgToggle
-                label={t("chat.display.badges")}
-                checked={view.badges}
-                onChange={(v) => setSettings({ chatShowBadges: v })}
-              />
+              {compact ? (
+                <span className="col-span-full text-ink-muted">
+                  {t("chat.compactHint")}
+                </span>
+              ) : (
+                <>
+                  <CfgToggle
+                    label={t("chat.display.emotes")}
+                    checked={view.emotes}
+                    onChange={(v) => setSettings({ chatShowEmotes: v })}
+                  />
+                  <CfgToggle
+                    label={t("chat.display.badges")}
+                    checked={view.badges}
+                    onChange={(v) => setSettings({ chatShowBadges: v })}
+                  />
+                </>
+              )}
               <CfgToggle
                 label={t("chat.display.platform")}
                 checked={view.platform}
@@ -771,6 +826,9 @@ export function ChatPopout() {
       >
         {tab !== "alerts" && platforms.length > 1 && (
           <div className="flex shrink-0 flex-wrap gap-1 border-b border-border-soft p-1">
+            <span className="self-center px-1 text-xs font-bold text-ink-muted">
+              {t("chat.feed.see")}
+            </span>
             {platforms.map((p) => (
               <button
                 type="button"
@@ -784,7 +842,9 @@ export function ChatPopout() {
             ))}
           </div>
         )}
-        {tab === "both" ? (
+        {questions ? (
+          <QuestionsPanel filter={platformFilter} />
+        ) : tab === "both" ? (
           <div
             ref={containerRef}
             className={cn(
@@ -805,13 +865,15 @@ export function ChatPopout() {
           />
         )}
       </Tabs.Content>
-      {IS_TAURI && tab !== "alerts" && (
-        <ChatComposer
-          compact
-          replyTo={replyTo}
-          onReply={setReplyTo}
-          inputRef={composerRef}
-        />
+      {IS_TAURI && (
+        <div hidden={!canWrite} className="shrink-0">
+          <ChatComposer
+            compact
+            replyTo={replyTo}
+            onReply={setReplyTo}
+            inputRef={composerRef}
+          />
+        </div>
       )}
     </Tabs.Root>
   );

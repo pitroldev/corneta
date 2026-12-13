@@ -43,7 +43,7 @@ export function SecurityFeature({
 }) {
   const t = useT();
   return (
-    <div className="flex items-center gap-4 py-4">
+    <div data-setting-row className="flex items-center gap-4 py-4">
       <div
         className={cn(
           "relative aspect-video w-32 shrink-0 overflow-hidden rounded-md transition",
@@ -90,7 +90,10 @@ export function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3.5">
+    <div
+      data-setting-row
+      className="flex items-center justify-between gap-4 py-3.5"
+    >
       <div>
         <div className="flex items-center gap-2 font-display font-bold">
           {title}

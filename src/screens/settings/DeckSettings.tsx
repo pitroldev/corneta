@@ -221,6 +221,7 @@ export function DeckSettings() {
             </span>
             <span className="flex-1" />
             <Button
+              data-pair-device
               variant="primary"
               onClick={() => setPairing(true)}
               disabled={!running || !status?.address}

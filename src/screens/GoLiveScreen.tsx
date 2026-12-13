@@ -29,7 +29,8 @@ import {
   youtubeAutoTargetId,
 } from "../lib/readiness";
 import { shortcutLabel } from "../lib/shortcuts";
-import { announceMark } from "../lib/markMoment";
+import { saveMarker } from "../lib/saveMarker";
+import { attention, useAttention } from "../lib/liveAttention";
 import { toast } from "../lib/toast";
 import { updateBusy, useUpdate } from "../lib/updater";
 import { useConfirm } from "../lib/useConfirm";
@@ -122,14 +123,16 @@ export function GoLiveScreen({
     () => liveTargetRows(liveSignature, configTargets ?? []),
     [liveSignature, configTargets],
   );
-  const blackScreen = useStore((s) => s.snapshot.blackScreen ?? false);
-  const [frozenShown, dismissFrozen] = useDismissible(
-    useStore((s) => s.snapshot.frozenScreen ?? false),
+  const issues = useAttention((s) => s.issues);
+  const blackScreen = issues.find(
+    (i) => i.kind === "blackScreen" && !i.dismissed,
   );
-  const [silentShown, dismissSilent] = useDismissible(
-    useStore((s) => s.snapshot.silentAudio ?? false),
+  const frozenShown = issues.find(
+    (i) => i.kind === "frozenScreen" && !i.dismissed,
   );
-
+  const silentShown = issues.find(
+    (i) => i.kind === "silentAudio" && !i.dismissed,
+  );
   const deckEnabled = useStore((s) => s.config?.settings.deckEnabled ?? false);
   const [deckOffer, setDeckOffer] = useState(() => deckOfferDue(deckEnabled));
   const [showDeck, setShowDeck] = useState(false);
@@ -536,7 +539,16 @@ export function GoLiveScreen({
               tone="bad"
               title={t("golive.blackScreen.title")}
               body={t("golive.blackScreen.body")}
-            />
+            >
+              <Button
+                size="sm"
+                onClick={() =>
+                  attention({ type: "dismiss", key: blackScreen.key })
+                }
+              >
+                {t("golive.watch.dismiss")}
+              </Button>
+            </AlertCard>
           )}
           {live && frozenShown && !signalLost && (
             <AlertCard
@@ -544,7 +556,13 @@ export function GoLiveScreen({
               title={t("golive.frozen.title")}
               body={t("golive.frozen.body")}
             >
-              <Button variant="subtle" size="sm" onClick={dismissFrozen}>
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() =>
+                  attention({ type: "dismiss", key: frozenShown.key })
+                }
+              >
                 {t("golive.watch.dismiss")}
               </Button>
             </AlertCard>
@@ -555,7 +573,13 @@ export function GoLiveScreen({
               title={t("golive.silent.title")}
               body={t("golive.silent.body")}
             >
-              <Button variant="subtle" size="sm" onClick={dismissSilent}>
+              <Button
+                variant="subtle"
+                size="sm"
+                onClick={() =>
+                  attention({ type: "dismiss", key: silentShown.key })
+                }
+              >
                 {t("golive.watch.dismiss")}
               </Button>
             </AlertCard>
@@ -702,17 +726,6 @@ export function GoLiveScreen({
       )}
     </div>
   );
-}
-
-/** A dismissed alert stays hidden until its problem clears, then comes back the next time. */
-function useDismissible(active: boolean) {
-  const [dismissed, setDismissed] = useState(false);
-  const [wasActive, setWasActive] = useState(active);
-  if (active !== wasActive) {
-    setWasActive(active);
-    if (!active) setDismissed(false);
-  }
-  return [active && !dismissed, () => setDismissed(true)] as const;
 }
 
 function AlertCard({
@@ -1252,13 +1265,7 @@ function LiveControls({ onStop }: { onStop: () => Promise<void> }) {
   const onAirCount = useStore((s) => s.onAirCount);
   const total = useStore((s) => s.targetStates.length);
   const stopStep = useConfirm(3000, { minDelayMs: 400 });
-  const onMark = async () => {
-    try {
-      announceMark(await api.markMoment(), { t, locale });
-    } catch {
-      /* Marker failures must not interrupt the active stream. */
-    }
-  };
+  const onMark = () => saveMarker({ t, locale });
   const onStopClick = () => {
     // minDelayMs requires a pause between clicks, so an accidental double-click cannot stop the stream.
     if (stopStep.confirm()) void onStop();

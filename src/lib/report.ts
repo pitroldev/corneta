@@ -1,6 +1,8 @@
 import type { I18n, MessageKey } from "./i18n";
 import { CHAT_PLATFORMS } from "../platforms";
 import { pluralSuffix } from "./i18n/locale";
+import { activityPeaks, type ClipSignal } from "./clipSuggestions";
+import { sampleIndexAt } from "./replay";
 import type {
   AlertKind,
   ChatBadge,
@@ -2038,21 +2040,48 @@ function alertStats(d: SessionData): AlertStats {
   };
 }
 
-function highlights(d: SessionData, t: Translate): Highlight[] {
+export function clipEligibility(data: SessionData) {
+  const times = timeAxis(data);
+  const arrivals = data.alertEvents.filter(
+    (e) => e.kind === "raid" || e.kind === "subgift",
+  );
+  const recorded = data.recordings.filter((r) => r.endT > r.t);
+  return (peak: ClipSignal) => {
+    const epoch = peak.t + data.offsetMs;
+    if (
+      recorded.length &&
+      !recorded.some((r) => epoch >= r.t && epoch < r.endT)
+    )
+      return false;
+    const index = sampleIndexAt(times, peak.t);
+    const sample = index == null ? undefined : data.samples[index];
+    if (
+      sample &&
+      Math.abs(sample.t - peak.t) <= 2000 &&
+      sample.targets.length &&
+      sample.targets.every((target) => target.state !== "live")
+    )
+      return false;
+    // A raid can bring a wave of emotes. Explicit requests are still meaningful.
+    return (
+      peak.kind === "requests" ||
+      !arrivals.some((e) => e.t <= peak.t && peak.t - e.t <= 30_000)
+    );
+  };
+}
+
+export function reportHighlights(
+  d: SessionData,
+  t: Translate,
+  signals: readonly ClipSignal[] = activityPeaks(d.samples, clipEligibility(d)),
+): Highlight[] {
   const out: Highlight[] = [];
-  const rate = chatRateSeries(d);
-  const valid = rate.filter((x): x is number => x != null && x > 0);
-  if (valid.length > 4) {
-    const avg = valid.reduce((a, b) => a + b, 0) / valid.length;
-    const thresh = Math.max(avg * 2.5, avg + 15);
-    rate.forEach((r, i) => {
-      if (r != null && r >= thresh)
-        out.push({
-          t: d.samples[i].t,
-          kind: "chat",
-          reason: t("analysis.highlight.chatSpike", { rate: r }),
-          score: r,
-        });
+  for (const signal of signals) {
+    out.push({
+      t: signal.t,
+      kind: "chat",
+      reason: t(`analysis.highlight.${signal.kind}`, { count: signal.count }),
+      score: signal.score,
     });
   }
   for (const e of d.alertEvents) {
@@ -2109,11 +2138,24 @@ function highlights(d: SessionData, t: Translate): Highlight[] {
         score: 150 + delta,
       });
   }
-  out.sort((a, b) => b.score - a.score);
+  out.sort(
+    (a, b) =>
+      Number(b.kind === "chat") - Number(a.kind === "chat") ||
+      b.score - a.score,
+  );
   const kept: Highlight[] = [];
-  for (const h of out)
-    if (!kept.some((k) => Math.abs(k.t - h.t) < 40_000)) kept.push(h);
-  return kept.sort((a, b) => a.t - b.t).slice(0, 10);
+  for (const h of out) {
+    if (
+      !kept.some(
+        (k) =>
+          (k.kind === "chat") === (h.kind === "chat") &&
+          Math.abs(k.t - h.t) < 40_000,
+      )
+    )
+      kept.push(h);
+    if (kept.length === 10) break;
+  }
+  return kept.sort((a, b) => a.t - b.t);
 }
 
 export function analyzeSummary(data: SessionData, t: Translate) {
@@ -2140,12 +2182,16 @@ export function analyzeHistoryRow(data: SessionData, t: Translate) {
   };
 }
 
-export function analyze(data: SessionData, t: Translate): ReportAnalysis {
+export function analyze(
+  data: SessionData,
+  t: Translate,
+  signals?: readonly ClipSignal[],
+): ReportAnalysis {
   return {
     ...analyzeHistoryRow(data, t),
     events: deriveEvents(data, t),
     ...aggregates(data),
-    highlights: highlights(data, t),
+    highlights: reportHighlights(data, t, signals),
   };
 }
 

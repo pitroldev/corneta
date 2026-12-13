@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   ChevronRight,
-  Layers,
   MessagesSquare,
   MonitorPlay,
   Reply,
@@ -25,7 +24,7 @@ import {
   type DeckTarget,
 } from "./model";
 import { chipName, stateText } from "./parts";
-import { PlatformGlyph, platformLabel } from "./ui";
+import { Sheet, PlatformGlyph, platformLabel } from "./ui";
 
 export interface Draft {
   text: string;
@@ -244,6 +243,7 @@ export function Composer({
   inputRef: RefObject<HTMLInputElement | null>;
 }) {
   const { t } = useI18n();
+  const [choosing, choose] = useState(false);
   if (!platforms.length)
     return <p className="composer note">{t("deck.chat.noSend")}</p>;
   const submit = (e: FormEvent) => {
@@ -253,34 +253,54 @@ export function Composer({
   return (
     <form className="composer" autoComplete="off" onSubmit={submit}>
       {platforms.length > 1 && (
-        <button
-          type="button"
-          className="dest"
-          onClick={() => {
-            const order = ["", ...platforms];
-            onDraft({
-              ...draft,
-              platform:
-                order[(order.indexOf(draft.platform) + 1) % order.length]!,
-            });
-          }}
-          aria-label={t("deck.chat.toCycle", {
-            platform: draft.platform
-              ? platformLabel(draft.platform)
-              : t("deck.chat.toAll"),
-          })}
-        >
-          {draft.platform ? (
-            <PlatformGlyph platform={draft.platform} size={18} />
-          ) : (
-            <Layers className="ic" aria-hidden />
+        <>
+          <button
+            type="button"
+            className="dest"
+            aria-haspopup="dialog"
+            aria-label={t("deck.chat.toCycle", {
+              platform: draft.platform
+                ? platformLabel(draft.platform)
+                : t("deck.chat.toAll"),
+            })}
+            disabled={busy}
+            onClick={() => choose(true)}
+          >
+            <span>
+              {draft.platform
+                ? platformLabel(draft.platform)
+                : t("deck.chat.toAllShort")}
+            </span>
+            <ChevronRight className="ic" aria-hidden />
+          </button>
+          {choosing && (
+            <Sheet
+              title={t("deck.chat.destination")}
+              onClose={() => choose(false)}
+            >
+              {["", ...platforms].map((platform) => (
+                <button
+                  type="button"
+                  className={
+                    draft.platform === platform ? "btn btn-primary" : "btn"
+                  }
+                  key={platform}
+                  aria-pressed={draft.platform === platform}
+                  onClick={() => {
+                    onDraft({ ...draft, platform });
+                    choose(false);
+                    requestAnimationFrame(() => inputRef.current?.focus());
+                  }}
+                >
+                  {platform ? (
+                    <PlatformGlyph platform={platform} size={18} />
+                  ) : null}
+                  {platform ? platformLabel(platform) : t("deck.chat.toAll")}
+                </button>
+              ))}
+            </Sheet>
           )}
-          <span>
-            {draft.platform
-              ? platformLabel(draft.platform)
-              : t("deck.chat.toAllShort")}
-          </span>
-        </button>
+        </>
       )}
       <input
         ref={inputRef}

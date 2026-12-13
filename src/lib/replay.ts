@@ -120,7 +120,11 @@ function epochWithin(seg: IndexedSegment, outMs: number): number {
     : seg.t + outMs;
 }
 
-export function globalAtEpoch(idx: ReplayIndex, epoch: number): number | null {
+export function globalAtEpoch(
+  idx: ReplayIndex,
+  epoch: number,
+  gap: "next" | "skip" = "next",
+): number | null {
   if (!idx.segments.length) return null;
   const e = normalizeEpoch(epoch, idx.jumps) + idx.offsetMs;
   for (let i = 0; i < idx.segments.length; i++) {
@@ -128,8 +132,7 @@ export function globalAtEpoch(idx: ReplayIndex, epoch: number): number | null {
     const t0 = normalizeEpoch(seg.t, idx.jumps);
     const t1 = normalizeEpoch(seg.endT, idx.jumps);
     if (e < t0) {
-      // Before the first segment is outside; between segments, clamp to the next start.
-      return i === 0 ? null : idx.starts[i];
+      return i === 0 || gap === "skip" ? null : idx.starts[i];
     }
     if (e <= t1) {
       const out = outMsWithin(seg, e - t0 + seg.t);

@@ -145,6 +145,75 @@ describe("report tasks", () => {
     },
   );
 
+  it("ranks the entire moderated chat and retains only aggregate reactions in anonymous exports", async () => {
+    const run = createReportTaskRunner();
+    const session = [
+      { kind: "meta", id: "1", startedAt: 1000, platforms: [] },
+      ...Array.from({ length: 100 }, (_, i) => ({
+        kind: "sample",
+        t: 1000 + i * 2000,
+        chat: i >= 30 && i < 35 ? 5 : 0,
+        targets: [],
+      })),
+      { kind: "end", endedAt: 201000 },
+    ]
+      .map((x) => JSON.stringify(x))
+      .join("\n");
+    const detail = await run({ kind: "analyze", raw: session, locale: "en" });
+    expect(detail?.analysis.highlights).toMatchObject([
+      { t: 69000, kind: "chat" },
+    ]);
+    const page = await run({
+      kind: "chat",
+      epoch: 1000,
+      raw: [
+        ...Array.from({ length: 1200 }, (_, i) => ({
+          t: 1000 + i * 100,
+          a: "viewer" + i,
+          m: "67",
+        })),
+        ...Array.from({ length: 5 }, (_, i) => ({
+          t: 150000 + i * 100,
+          a: "private" + i,
+          m: "wow private",
+          i: String(i),
+        })),
+        { t: 180000, del: "4" },
+      ]
+        .map((x) => JSON.stringify(x))
+        .join("\n"),
+    });
+    expect(page.messages.length).toBeLessThanOrEqual(700);
+    expect(page.messages.some((message) => message.t >= 150000)).toBe(false);
+    expect(page.highlights).toMatchObject([
+      { t: 150300, kind: "chat", reason: "4 people reacted in 10 s" },
+    ]);
+    await run({
+      kind: "export",
+      format: "json",
+      locale: "en",
+      anonymous: true,
+      changes: {
+        markers: [],
+        offsetMs: 0,
+        recordingsDeleted: false,
+      },
+    });
+    expect(exporters.json.mock.lastCall?.[1]).toMatchObject({
+      highlights: page.highlights,
+    });
+    expect(JSON.stringify(exporters.json.mock.lastCall)).not.toContain(
+      "private",
+    );
+    await run({ kind: "analyze", raw: session, locale: "en" });
+    const quiet = await run({
+      kind: "chat",
+      epoch: 1000,
+      raw: JSON.stringify({ t: 60000, a: "viewer", m: "hello" }),
+    });
+    expect(quiet.highlights).toEqual([]);
+  });
+
   it("keeps chat pages bounded and applies deletions from outside the visible interval", async () => {
     const run = createReportTaskRunner();
     const lines = Array.from({ length: 10000 }, (_, t) =>
