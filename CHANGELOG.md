@@ -29,6 +29,7 @@ in English and Portuguese, with the installers.
 ### Fixed
 
 - Clip suggestions skip gaps in recordings. Manual markers take priority, and audience jumps, raids and alerts require explicit selection.
+- Updated the software AV1 encoder on macOS and Linux to prevent stalls while preparing standby videos.
 
 ## [0.19.0] - 2026-12-07
 
