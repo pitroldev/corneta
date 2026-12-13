@@ -1,4 +1,3 @@
-import { DownloadNote } from "../_components/download-note";
 import { localePath, type T, type Locale } from "@/lib/i18n";
 import {
   DOWNLOAD_PATH,
