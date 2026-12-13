@@ -40,8 +40,8 @@
     {
       "article": "en/guides/multistream/one-platform-disconnected.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The Live controls still pause and resume one destination independently. The triage steps for an isolated outage remain the same."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Waiting for the first video keyframe preserves independent destination controls and the steps for recovering a single output."
     },
     {
       "article": "en/guides/multistream/one-platform-disconnected.mdx",
@@ -100,8 +100,8 @@
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The configuration and encoder changes preserve how each quality mode selects copy or transcode and when audio normalization can run."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "RTMP probing now waits for video dimensions. Mode selection, video stream copy and audio normalization rules are unchanged."
     },
     {
       "article": "en/guides/quality/dropped-frames.mdx",
@@ -214,8 +214,8 @@
     {
       "article": "en/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The automatic bitrate setting still applies only to re-encoded outputs, with the same arming and status checks."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Input probing happens before output rate measurements and leaves the bitrate policy for re-encoded streams unchanged."
     },
     {
       "article": "en/help/quality/quality-modes.mdx",
@@ -232,8 +232,8 @@
     {
       "article": "en/help/quality/stream-metrics.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The engine still exposes the same bitrate and output health measurements for diagnosing an individual destination or shared input."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Discovering the video track before opening an output preserves the meaning of bitrate and stream health indicators."
     },
     {
       "article": "en/help/quality/test-upload.mdx",
@@ -316,8 +316,8 @@
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Automatic RTMP probing preserves the 25-second opening timeout, the 15-second stall threshold and the retry controls."
     },
     {
       "article": "en/help/troubleshooting/stream-statuses.mdx",
@@ -376,8 +376,8 @@
     {
       "article": "pt-BR/guides/multistream/one-platform-disconnected.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The Live controls still pause and resume one destination independently. The triage steps for an isolated outage remain the same."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Waiting for the first video keyframe preserves independent destination controls and the steps for recovering a single output."
     },
     {
       "article": "pt-BR/guides/multistream/one-platform-disconnected.mdx",
@@ -436,8 +436,8 @@
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The configuration and encoder changes preserve how each quality mode selects copy or transcode and when audio normalization can run."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "RTMP probing now waits for video dimensions. Mode selection, video stream copy and audio normalization rules are unchanged."
     },
     {
       "article": "pt-BR/guides/quality/dropped-frames.mdx",
@@ -568,8 +568,8 @@
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The automatic bitrate setting still applies only to re-encoded outputs, with the same arming and status checks."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Input probing happens before output rate measurements and leaves the bitrate policy for re-encoded streams unchanged."
     },
     {
       "article": "pt-BR/help/quality/quality-modes.mdx",
@@ -586,8 +586,8 @@
     {
       "article": "pt-BR/help/quality/stream-metrics.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The engine still exposes the same bitrate and output health measurements for diagnosing an individual destination or shared input."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Discovering the video track before opening an output preserves the meaning of bitrate and stream health indicators."
     },
     {
       "article": "pt-BR/help/quality/test-upload.mdx",
@@ -682,8 +682,8 @@
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "b811903031bf6d457ed737ca94705f1ecc6441d9",
-      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Automatic RTMP probing preserves the 25-second opening timeout, the 15-second stall threshold and the retry controls."
     },
     {
       "article": "pt-BR/help/troubleshooting/stream-statuses.mdx",
