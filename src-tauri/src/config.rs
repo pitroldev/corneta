@@ -1150,9 +1150,9 @@ fn import_at(path: &Path, content: &str, locale: Locale) -> Result<AppConfig, St
     if let Some(file) = &mut previous {
         match read_config_bytes(&mut *file) {
             Ok(raw) => {
-                current = serde_json::from_str(&raw)
+                current = serde_json::from_str::<AppConfig>(&raw)
                     .ok()
-                    .and_then(|value| config_from_value(value, locale).ok())
+                    .and_then(|value| value.validate_and_normalize_for_locale(locale).ok())
                     .unwrap_or_default();
             }
             Err(ConfigReadError::TooLarge) => {}

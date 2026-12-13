@@ -33,6 +33,8 @@ const labels =
         crashes: "Send crash reports",
         reports: "Reports",
         story: "Open the stream story",
+        questions: "Questions",
+        questionPanel: "Questions & audio",
         download: "Download",
         noVideo: "This stream was not recorded",
       }
@@ -42,6 +44,8 @@ const labels =
         crashes: "Enviar relatórios de falha",
         reports: "Relatórios",
         story: "Abrir a história da live",
+        questions: "Perguntas",
+        questionPanel: "Perguntas e fone",
         download: "Baixar",
         noVideo: "Esta live não foi gravada",
       };
@@ -332,7 +336,7 @@ try {
     mobile: false,
   });
   await call("Page.navigate", { url: base + "/chat.html" });
-  await until("document.querySelectorAll('[role=tab]').length===3");
+  await until("document.querySelectorAll('[role=tab]').length===4");
   await until("!!document.querySelector('button[aria-expanded=false]')");
   assert.equal(await evaluate("document.documentElement.lang"), locale);
   await evaluate(
@@ -352,6 +356,17 @@ try {
     windowsVirtualKeyCode: 27,
   });
   await until("!document.getElementById('popout-settings')");
+  stage = "small-chat-questions";
+  await evaluate(
+    `[...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent.trim() === ${JSON.stringify(labels.questions)}).focus()`,
+  );
+  await until(
+    `[...document.querySelectorAll('[role=tabpanel] section')].some(panel => panel.getAttribute("aria-label") === ${JSON.stringify(labels.questionPanel)} && panel.clientHeight > 0)`,
+  );
+  assert(
+    await evaluate("document.documentElement.scrollWidth<=321"),
+    "Floating chat questions must fit the viewport",
+  );
   stage = "deck-welcome";
   await call("Page.navigate", { url: base + "/deck.html" });
   await until("!!document.querySelector('.deck-root h1')");

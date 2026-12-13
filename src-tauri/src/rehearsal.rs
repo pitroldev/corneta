@@ -279,17 +279,12 @@ async fn set_obs_stream(config: &AppConfig, start: bool) -> bool {
     {
         return false;
     }
-    let password = crate::obs_env::password(&config.settings.obs_password);
+    let configured = config.settings.obs_password.clone();
     let url = engine::ingest_url(config);
     tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::set_rehearsal_stream(
-            crate::commands::OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password,
-            &url,
-            start,
-        )
-        .unwrap_or(false)
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::set_rehearsal_stream(crate::commands::OBS_WS_HOST, port, &password, &url, start)
+            .unwrap_or(false)
     })
     .await
     .unwrap_or(false)

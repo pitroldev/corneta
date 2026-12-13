@@ -181,7 +181,7 @@ describe("stable installer download redirect", () => {
       const download = await GET(request);
       expect(download.headers.get("location")).toBe(url);
       expect(download.headers.get("cache-control")).toBe(
-        "public, max-age=0, s-maxage=300",
+        "public, max-age=0, s-maxage=300, stale-while-revalidate=600",
       );
 
       for (const platform of [

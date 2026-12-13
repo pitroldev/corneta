@@ -709,7 +709,7 @@ fn setup_and_pump(
             next.saturating_sub(epoch.elapsed())
                 .min(Duration::from_millis(50))
         });
-        if input_alive {
+        if !reader_lost {
             if let Ok((generation, tag)) = rx.recv_timeout(wait) {
                 if generation == gen {
                     pending.push_back(tag);

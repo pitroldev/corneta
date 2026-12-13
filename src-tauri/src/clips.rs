@@ -418,9 +418,8 @@ pub(crate) fn vertical_clip_args(
         }
     }
     push_video_encode_args(&mut args, codec);
-    if with_audio && slices.len() == 1 {
-        args.extend(["-c:a", "copy"].map(String::from));
-    } else if with_audio {
+    // Single slices also pass through atrim, which cannot be used with stream copy.
+    if with_audio {
         args.extend([
             "-c:a".into(),
             "aac".into(),
@@ -1079,9 +1078,11 @@ mod tests {
         ];
         let out = Path::new("clip.mp4");
         assert!(!intermediate_copy_args(&slices[0], out).contains(&"+faststart".to_owned()));
-        assert!(vertical_clip_args(&slices[..1], None, "libx264", true, out)
+        let single = vertical_clip_args(&slices[..1], None, "libx264", true, out);
+        assert!(single
             .windows(2)
-            .any(|a| a == ["-c:a", "copy"]));
+            .any(|a| a == ["-af", "atrim=start=0:end=5.000"]));
+        assert!(single.windows(2).any(|a| a == ["-c:a", "aac"]));
         let split_reframe = Reframe {
             x: 0.5,
             y: 0.5,
