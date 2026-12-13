@@ -8,12 +8,14 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-12
+
 ### Added
 
-- Local camera detection and per-clip framing for vertical exports, grouped questions with one-click dismissal and undo, and shared Windows audio controls in both the main chat and the floating window.
-
-- Per-channel chat results, retryable clip exports, scoped replay moderation, safer recording cleanup, bounded overlay work, and clearer phone controls. Search now covers full paragraphs in both languages.
-
+- Clip suggestions use distinct reactions and clip requests from saved chat. Without saved chat, Corneta looks for sustained bursts of activity. Previews start up to 30 seconds before the reaction.
+- Local camera detection and per-clip framing for vertical exports, with the option to retry failed exports.
+- Group repeated questions, dismiss them with undo, and listen to them on Windows from the main chat or the floating window.
+- Per-channel chat results, scoped replay moderation and safer recording cleanup.
 - Chat search, reply and moderation controls in the floating window, recent message and alert history, compact mode and an always-on-top switch.
 - Phone Deck confirmation options, emergency sounds, screen wake status, a home screen manifest and a shortcut back to the latest messages.
 - Instant help and guide search with collection filters, extra upload calculator destinations and a mobile download link for Windows users.
@@ -23,6 +25,11 @@ in English and Portuguese, with the installers.
 - Reduced redundant work in stream preparation, bitrate adaptation, slate switching, replay, reports and clip exports. Phone Deck batches messages and limits work for slow clients.
 - Improved keyboard navigation, focus, contrast, small window layouts, unsaved edit prompts and live control feedback.
 - The site separates editorial styles, caches public installer metadata and provider settings, and supports shared Kick rate limits through Upstash Redis REST.
+
+### Fixed
+
+- Clip suggestions skip gaps in recordings. Manual markers take priority, and audience jumps, raids and alerts require explicit selection.
+
 ## [0.19.0] - 2026-12-07
 
 ### Added
