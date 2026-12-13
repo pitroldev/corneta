@@ -121,21 +121,20 @@ async function checkRehearsal() {
   if (!result.ok) throw new Error("Rehearsal fixture rejected completion");
 
   const before = await invoke("get_config");
-  for (const [command, args] of [
-    ["export_diagnostics", {}],
-    ["export_config", {}],
-    ["import_config", {}],
+  const reportFile = { name: "corneta-report.csv", label: "CSV", ext: "csv" };
+  for (const [command, ...args] of [
+    ["export_diagnostics"],
+    ["export_config"],
+    ["import_config"],
     [
       "save_text_file",
+      new TextEncoder().encode("fixture"),
       {
-        name: "corneta-report.csv",
-        label: "CSV",
-        ext: "csv",
-        content: "fixture",
+        headers: { "x-corneta-file": window.btoa(JSON.stringify(reportFile)) },
       },
     ],
   ]) {
-    if ((await invoke(command, args)) !== false)
+    if ((await invoke(command, ...args)) !== false)
       throw new Error(`Expected cancellation from ${command}`);
   }
   if (JSON.stringify(await invoke("get_config")) !== JSON.stringify(before))

@@ -54,7 +54,7 @@ export function useReportStoryModel({
   splitChat: boolean;
   t: I18n["t"];
 }): ReportStoryModel | null {
-  return useMemo(() => {
+  const base = useMemo(() => {
     if (!data || !analysis) return null;
     const sampleCount = data.samples.length;
     const viewerCount = data.viewerSamples.length;
@@ -138,34 +138,8 @@ export function useReportStoryModel({
       channelColors: colors,
       canSplitViewers,
       canSplitChat,
-      viewerSeries:
-        splitViewers && canSplitViewers
-          ? viewerChannels.map((channel) => ({
-              label: channel.source,
-              color: colors[channel.key],
-              values: viewerSeriesFor(data, channel.key),
-            }))
-          : [
-              {
-                label: t("reports.viewers.series"),
-                color: "#56e39b",
-                values: viewerSeries(data),
-              },
-            ],
-      chatSeries:
-        splitChat && canSplitChat
-          ? chatChannels.map((channel) => ({
-              label: channel.source,
-              color: colors[channel.key],
-              values: chatRateSeriesFor(data, channel.key),
-            }))
-          : [
-              {
-                label: t("reports.chat.series"),
-                color: "#ffb323",
-                values: chatRateSeries(data),
-              },
-            ],
+      viewerChannels,
+      chatChannels,
       chatMarkers: analysis.highlights
         .filter((highlight) => highlight.kind === "chat")
         .map((highlight) => ({
@@ -173,7 +147,52 @@ export function useReportStoryModel({
           color: "#ffb323",
         })),
     };
-  }, [analysis, data, replayIndex, splitChat, splitViewers, t]);
+  }, [analysis, data, replayIndex]);
+  const viewerSeriesData = useMemo(() => {
+    if (!base || !data) return [];
+    const { viewerChannels, channelColors: colors, canSplitViewers } = base;
+    return splitViewers && canSplitViewers
+      ? viewerChannels.map((channel) => ({
+          label: channel.source,
+          color: colors[channel.key],
+          values: viewerSeriesFor(data, channel.key),
+        }))
+      : [
+          {
+            label: t("reports.viewers.series"),
+            color: "#56e39b",
+            values: viewerSeries(data),
+          },
+        ];
+  }, [base, data, t, splitViewers]);
+  const chatSeriesData = useMemo(() => {
+    if (!base || !data) return [];
+    const { chatChannels, channelColors: colors, canSplitChat } = base;
+    return splitChat && canSplitChat
+      ? chatChannels.map((channel) => ({
+          label: channel.source,
+          color: colors[channel.key],
+          values: chatRateSeriesFor(data, channel.key),
+        }))
+      : [
+          {
+            label: t("reports.chat.series"),
+            color: "#ffb323",
+            values: chatRateSeries(data),
+          },
+        ];
+  }, [base, data, t, splitChat]);
+  return useMemo(
+    () =>
+      base
+        ? {
+            ...base,
+            viewerSeries: viewerSeriesData,
+            chatSeries: chatSeriesData,
+          }
+        : null,
+    [base, viewerSeriesData, chatSeriesData],
+  );
 }
 
 export interface ReportTechnicalModel {
@@ -198,9 +217,14 @@ export function useReportTechnicalModel({
   return useMemo(() => {
     if (!data || !analysis || !open) return null;
     const indexAt = (timestamp: number) => {
-      for (let index = 0; index < data.samples.length; index++)
-        if (data.samples[index].t >= timestamp) return index;
-      return Math.max(0, data.samples.length - 1);
+      let low = 0;
+      let high = data.samples.length;
+      while (low < high) {
+        const middle = low + ((high - low) >> 1);
+        if (data.samples[middle].t < timestamp) low = middle + 1;
+        else high = middle;
+      }
+      return Math.min(low, Math.max(0, data.samples.length - 1));
     };
     const cpu = cpuSeries(data);
     const gpu = gpuSeries(data);

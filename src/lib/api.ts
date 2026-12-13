@@ -1,4 +1,3 @@
-import { mockApi } from "./api/demo";
 import { tauriApi } from "./api/native";
 import { IS_TAURI } from "./api/runtime";
 import { CornetaApi } from "./api/types";
@@ -19,4 +18,11 @@ export type {
   SignOutOutcome,
 } from "./api/types";
 
-export const api: CornetaApi = IS_TAURI ? tauriApi() : mockApi();
+export let api: CornetaApi = tauriApi();
+export function startClient(start: () => void) {
+  if (IS_TAURI) return start();
+  void import("./api/demo").then(({ mockApi }) => {
+    api = mockApi();
+    start();
+  });
+}

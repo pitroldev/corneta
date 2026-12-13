@@ -1,19 +1,31 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Modal } from "./components/Modal";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { MotionConfig, m } from "framer-motion";
 import { FileText, RefreshCw } from "lucide-react";
-import { downTargets, useStore } from "./lib/store";
+import { useStore } from "./lib/store";
+import { bindQuestionSession } from "./screens/chat/questionSession";
 import { api, IS_TAURI, START_CANCELLED, type ShortcutAction } from "./lib/api";
 import { errMsg } from "./lib/utils";
 import { MESA_ENABLED } from "./lib/flags";
 import { toast } from "./lib/toast";
 import { brbSlateGeneration, renderBrbSlatePng } from "./lib/brbSlate";
-import { announceMark } from "./lib/markMoment";
+import { saveMarker } from "./lib/saveMarker";
+import { LiveNotice } from "./components/LiveNotice";
+import { bindAttention } from "./lib/liveAttention";
 import { runWhenIdle } from "./lib/idle";
 import { applyTheme } from "./lib/theme";
 import { useI18n, useT } from "./lib/i18n";
 import {
   addStep,
   capture,
+  captureException,
   flushTelemetry,
   setTelemetryLocale,
 } from "./lib/telemetry";
@@ -79,7 +91,15 @@ const SCREEN_PRELOADERS: Partial<Record<Screen, () => Promise<unknown>>> = {
   about: loadAboutScreen,
 };
 
-function preloadScreen(screen: Screen) {
+export function initialScreen(): Screen {
+  try {
+    const stored = localStorage.getItem("corneta.screen") as Screen | null;
+    return stored && SCREENS.includes(stored) ? stored : "golive";
+  } catch {
+    return "golive";
+  }
+}
+export function preloadScreen(screen: Screen) {
   void SCREEN_PRELOADERS[screen]?.();
 }
 
@@ -104,6 +124,30 @@ function ScreenLoading() {
 const STOP_CONFIRM_MS = 5000;
 
 export default function App() {
+  useEffect(() => {
+    if (!IS_TAURI) return;
+    const sub = import("@tauri-apps/api/event")
+      .then(({ listen }) =>
+        listen<{ message: string; stack: string }>(
+          "chat://render-error",
+          ({ payload }) => {
+            captureException(new Error(payload.message), {
+              handled: false,
+              severity: "error",
+              error_code: "chat_render_failed",
+              stage: "chat_render",
+              screen_id: "chat_popout",
+              component_stack: payload.stack,
+            });
+          },
+        ),
+      )
+      .catch(() => undefined);
+    return () => {
+      void sub.then((off) => off?.());
+    };
+  }, []);
+
   const { t, tp, locale } = useI18n();
   const loaded = useStore((s) => s.loaded);
   const bootError = useStore((s) => s.bootError);
@@ -120,10 +164,12 @@ export default function App() {
   const setupOauth = useStore((s) => s.setupOauth);
   const liveState = useStore((s) => s.snapshot.state);
   const ingestLive = useStore((s) => s.snapshot.ingestLive ?? false);
-  const down = useStore((s) => downTargets(s.snapshot));
+  const down = useStore((s) => s.downCount);
   const theme = useStore((s) => s.config?.settings.theme ?? "dark");
   const brbSlateKind = useStore((s) => s.config?.settings.brbSlateKind);
   const appStarted = useRef(false);
+  const [help, setHelp] = useState(false);
+  const setupOpen = useStore((s) => s.setupOpen);
 
   useEffect(() => {
     setTelemetryLocale(locale);
@@ -149,15 +195,8 @@ export default function App() {
         : liveState === "error"
           ? t("components.app.live.aria.error")
           : t("components.app.live.aria.stopped");
-  const [screen, setScreen] = useState<Screen>(() => {
-    try {
-      const stored = localStorage.getItem("corneta.screen") as Screen | null;
-      return stored && SCREENS.includes(stored) ? stored : "golive";
-    } catch {
-      return "golive";
-    }
-  });
-  const navigate = (s: Screen) => {
+  const [screen, setScreen] = useState<Screen>(initialScreen);
+  const navigate = useCallback((s: Screen) => {
     preloadScreen(s);
     setScreen(s);
     try {
@@ -165,7 +204,7 @@ export default function App() {
     } catch {
       /* Storage may be unavailable; navigation remains usable. */
     }
-  };
+  }, []);
 
   useEffect(() => preloadScreen(screen), [screen]);
 
@@ -183,12 +222,20 @@ export default function App() {
     return () => window.removeEventListener("beforeunload", onClose);
   }, []);
 
+  const translation = useRef({ t, locale });
   useEffect(() => {
+    translation.current = { t, locale };
+  }, [t, locale]);
+  useEffect(() => {
+    const t: typeof translation.current.t = (key, vars) =>
+      translation.current.t(key, vars);
     void load(t);
     void setupOauth();
     const unbind = bindEngine(t);
     const unbindConfigSync = bindConfigSync();
     const unbindChat = bindChat();
+    const unbindAttention = bindAttention(false);
+    const unbindQuestions = IS_TAURI ? bindQuestionSession("main") : undefined;
     const unbindChatRunning = bindChatRunning();
     const unbindAlerts = bindAlerts();
     const unbindViewers = bindViewers();
@@ -240,10 +287,7 @@ export default function App() {
       // Moment and BRB keys act only on a running live, like their buttons.
       if (st !== "live") return;
       if (action === "markMoment") {
-        api.markMoment().then(
-          (marks) => announceMark(marks, { t, locale }),
-          () => undefined,
-        );
+        void saveMarker(translation.current);
         return;
       }
       const forced = s.snapshot.forcedBrb ?? false;
@@ -258,6 +302,8 @@ export default function App() {
     return () => {
       unbind();
       unbindConfigSync();
+      unbindQuestions?.();
+      unbindAttention();
       unbindChat();
       unbindChatRunning();
       unbindAlerts();
@@ -269,8 +315,6 @@ export default function App() {
       unbindDeck();
     };
   }, [
-    t,
-    locale,
     load,
     setupOauth,
     bindEngine,
@@ -340,8 +384,12 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const index = navigationShortcutIndex(e);
-      if (index < 0 || index >= SCREENS.length) return;
+      if (
+        e.defaultPrevented ||
+        setupOpen ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
       const el = document.activeElement as HTMLElement | null;
       if (
         el &&
@@ -350,12 +398,19 @@ export default function App() {
           el.isContentEditable)
       )
         return;
+      if (e.key === "?" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault();
+        setHelp(true);
+        return;
+      }
+      const index = navigationShortcutIndex(e);
+      if (index < 0 || index >= SCREENS.length) return;
       e.preventDefault();
       navigate(SCREENS[index]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [navigate, setupOpen]);
 
   // Recorder notices belong in the shell because users may be on any screen when recording fails.
   useEffect(() => {
@@ -396,7 +451,6 @@ export default function App() {
     });
   }, [t]);
 
-  const setupOpen = useStore((s) => s.setupOpen);
   const requestChatConfig = useStore((s) => s.requestChatConfig);
   const navRequest = useStore((s) => s.navRequest);
   const requestNavigate = useStore((s) => s.requestNavigate);
@@ -452,17 +506,57 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      {help && (
+        <Modal
+          title={t("components.shortcuts.title")}
+          onClose={() => setHelp(false)}
+          className="max-w-md rounded-xl bg-surface p-5 pop"
+        >
+          <h2 className="mb-4 text-2xl">{t("components.shortcuts.title")}</h2>
+          <dl className="space-y-2">
+            {[
+              ["Alt + 1–" + SCREENS.length, t("components.shortcuts.nav")],
+              ["?", t("components.shortcuts.open")],
+              ["Esc", t("components.shortcuts.close")],
+              [liveShortcut, t("settings.hotkey.live")],
+              [markMomentShortcut, t("settings.hotkey.markMoment")],
+              [brbShortcut, t("settings.hotkey.brb")],
+            ].map(
+              ([key, action]) =>
+                key && (
+                  <div
+                    key={action}
+                    className="flex items-center justify-between gap-4"
+                  >
+                    <dt>{action}</dt>
+                    <dd>
+                      <kbd className="rounded border border-border bg-surface-2 px-2 py-1 text-xs">
+                        {key}
+                      </kbd>
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+          <Button className="mt-5" onClick={() => setHelp(false)}>
+            {t("components.dialog.close")}
+          </Button>
+        </Modal>
+      )}
       <div className="flex h-full flex-col overflow-hidden border border-border-soft">
-        <TitleBar />
+        <div className="contents" inert={setupOpen}>
+          <TitleBar />
 
-        <div className="sr-only" role="status" aria-live="polite">
-          {liveLabel}
+          <div className="sr-only" role="status" aria-live="polite">
+            {liveLabel}
+          </div>
+
+          <UpdateBanner />
+
+          {/* The Live screen shows the same status in its own bar. */}
+          {screen !== "golive" && <LiveNotice />}
+          {screen !== "golive" && <LiveBar onOpen={() => navigate("golive")} />}
         </div>
-
-        <UpdateBanner />
-
-        {/* The Live screen shows the same status in its own bar. */}
-        {screen !== "golive" && <LiveBar onOpen={() => navigate("golive")} />}
 
         {!loaded ? (
           <div className="grid flex-1 place-items-center" role="status">
@@ -522,7 +616,7 @@ export default function App() {
               onPreload={preloadScreen}
             />
 
-            <main className="relative flex-1 overflow-hidden">
+            <main className="@container relative min-w-0 flex-1 overflow-hidden">
               <SoundWaves className="pointer-events-none absolute -bottom-20 -right-16 size-80 text-brass/[0.05]" />
 
               <div
@@ -559,12 +653,14 @@ export default function App() {
         )}
 
         <Toaster />
-        <Onboarding
-          onDone={(next) => {
-            if (next === "chat") requestChatConfig("canais");
-            navigate(next);
-          }}
-        />
+        <Suspense fallback={<ScreenLoading />}>
+          <Onboarding
+            onDone={(next) => {
+              if (next === "chat") requestChatConfig("canais");
+              navigate(next);
+            }}
+          />
+        </Suspense>
         <TelemetryConsentNotice />
         {loaded && <DeckPairPrompt />}
       </div>

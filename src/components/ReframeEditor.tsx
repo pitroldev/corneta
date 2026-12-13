@@ -1,3 +1,5 @@
+import { Slider } from "./Slider";
+import { useConfirm } from "../lib/useConfirm";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { bold, useI18n } from "../lib/i18n";
 import {
@@ -163,6 +165,10 @@ export function ReframeEditor({
         }
       : { ...regions.main };
 
+  const discard = useConfirm(5000, { minDelayMs: 400 });
+  const requestClose = () => {
+    if (!dirty || discard.confirm()) onClose();
+  };
   const save = () => {
     updateTarget(target.id, {
       encoding: { ...target.encoding, reframe: result() },
@@ -219,8 +225,7 @@ export function ReframeEditor({
   return (
     <Modal
       title={t("platforms.reframe.title")}
-      onClose={onClose}
-      lockOutside={dirty}
+      onClose={requestClose}
       // The 16:9 stage grows with the width, so short windows narrow the modal to keep the footer in view.
       className="max-w-3xl rounded-xl bg-surface p-6 pop [@media(max-height:640px)]:max-w-2xl [@media(max-height:640px)]:p-5"
     >
@@ -230,8 +235,8 @@ export function ReframeEditor({
           {t("platforms.reframe.titleWithTarget", { target: target.name })}
         </h3>
         <button
-          onClick={onClose}
-          className="text-ink-faint hover:text-ink"
+          onClick={requestClose}
+          className="grid size-8 place-items-center text-ink-faint hover:text-ink"
           aria-label={t("platforms.reframe.close")}
         >
           <X className="size-5" />
@@ -349,8 +354,9 @@ export function ReframeEditor({
                 ? t("platforms.reframe.zoomOf", { region: regionName(focus) })
                 : t("platforms.reframe.zoom")}
             </span>
-            <input
-              type="range"
+            <Slider
+              showValue={false}
+              formatValue={(value) => fmt.dec(1 / (floor + 1 - value)) + "×"}
               min={floor}
               max={1}
               step={0.01}
@@ -360,12 +366,16 @@ export function ReframeEditor({
                   ? t("platforms.reframe.zoomOf", { region: regionName(focus) })
                   : t("platforms.reframe.zoom")
               }
-              onChange={(e) =>
-                setRegion(focus, {
-                  zoom: Number((floor + 1 - Number(e.target.value)).toFixed(2)),
-                })
+              onPreview={(v) => {
+                if (v != null)
+                  setRegion(focus, {
+                    zoom: Number((floor + 1 - v).toFixed(2)),
+                  });
+              }}
+              onChange={(v) =>
+                setRegion(focus, { zoom: Number((floor + 1 - v).toFixed(2)) })
               }
-              className="flex-1 accent-brass"
+              className="min-w-24 flex-1"
             />
             <span className="w-9 text-right text-xs font-bold tabular-nums text-ink-muted">
               {fmt.dec(1 / zoom)}×
@@ -383,15 +393,19 @@ export function ReframeEditor({
               <span className="w-28 shrink-0 text-xs font-bold uppercase tracking-wide text-ink-faint">
                 {t("platforms.reframe.split.ratio")}
               </span>
-              <input
-                type="range"
+              <Slider
+                showValue={false}
+                suffix="%"
                 min={SPLIT_RATIO.min * 100}
                 max={SPLIT_RATIO.max * 100}
                 step={1}
                 value={Math.round(ratio * 100)}
                 aria-label={t("platforms.reframe.split.ratio")}
-                onChange={(e) => setRatio(Number(e.target.value) / 100)}
-                className="min-w-28 flex-1 accent-ok"
+                onPreview={(v) => {
+                  if (v != null) setRatio(v / 100);
+                }}
+                onChange={(v) => setRatio(v / 100)}
+                className="min-w-28 flex-1"
               />
               <span className="w-9 text-right text-xs font-bold tabular-nums text-ink-muted">
                 {fmt.num(Math.round(ratio * 100))}%
@@ -489,8 +503,18 @@ export function ReframeEditor({
           {t("platforms.reframe.capture")}
         </Button>
         <div className="flex gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            {t("platforms.reframe.cancel")}
+          <Button
+            variant={discard.armed ? "danger" : "ghost"}
+            size="sm"
+            onClick={requestClose}
+          >
+            <span role="status">
+              {t(
+                discard.armed
+                  ? "platforms.reframe.discard"
+                  : "platforms.reframe.cancel",
+              )}
+            </span>
           </Button>
           <Button variant="primary" size="sm" onClick={save}>
             <Check className="size-4" /> {t("platforms.reframe.save")}

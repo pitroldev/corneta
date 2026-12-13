@@ -13,6 +13,8 @@ function routeContext(routePath: string): {
   if (routePath.includes("/api/v1/oauth/kick/refresh")) {
     return { routeId: "kick_refresh", provider: "kick" };
   }
+  if (routePath.includes("/api/v1/oauth/kick/revoke"))
+    return { routeId: "kick_revoke", provider: "kick" };
   if (routePath.includes("/api/v1/bootstrap")) {
     return { routeId: "bootstrap", provider: "none" };
   }

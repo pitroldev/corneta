@@ -6,7 +6,8 @@ import { api } from "../../lib/api";
 import { lowestCommonDenominator } from "../../lib/estimates";
 import { useI18n, type MessageKey } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { useDraft } from "../../lib/useDraft";
+import { Slider } from "../../components/Slider";
+import { X } from "lucide-react";
 import { toast } from "../../lib/toast";
 import type { RecordDirCheck } from "../../lib/types";
 import { cn, errMsg } from "../../lib/utils";
@@ -18,9 +19,7 @@ export function RecordingSettings() {
   const config = useStore((s) => s.config!);
   const settings = config.settings;
   const setSettings = useStore((s) => s.setSettings);
-  const keepDraft = useDraft(settings.recordVideoKeepGb, (recordVideoKeepGb) =>
-    setSettings({ recordVideoKeepGb }),
-  );
+  const [keepPreview, setKeepPreview] = useState<number | null>(null);
   const [check, setCheck] = useState<RecordDirCheck | null>(null);
   // Keep rejected folders separate: check describes the active recording directory.
   const [rejected, setRejected] = useState<{
@@ -39,17 +38,52 @@ export function RecordingSettings() {
 
   const dir = settings.recordVideoDir;
 
-  const validate = useCallback(async (path: string) => {
-    try {
-      setCheck(await api.recordCheckDir(path));
-    } catch {
-      setCheck(null);
-    }
-  }, []);
+  const generation = useRef(0);
+  const accepted = useRef<{ path: string; result: RecordDirCheck } | null>(
+    null,
+  );
+  const [checking, setChecking] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const validate = useCallback(
+    async (path: string, selecting = false) => {
+      const id = ++generation.current;
+      setChecking(true);
+      setUnavailable(false);
+      setRejected(null);
+      if (!selecting) setCheck(null);
+      try {
+        const c = await api.recordCheckDir(path);
+        if (generation.current !== id || !mounted.current) return;
+        if (selecting && !c.ok) {
+          setRejected({ path, error: c.error });
+          return;
+        }
+        setCheck(c);
+        if (selecting) {
+          accepted.current = { path, result: c };
+          setSettings({ recordVideoDir: path });
+        }
+      } catch (e) {
+        if (id === generation.current && mounted.current) {
+          setUnavailable(true);
+          toast.error(errMsg(e));
+        }
+      } finally {
+        if (id === generation.current && mounted.current) setChecking(false);
+      }
+    },
+    [setSettings],
+  );
 
   useEffect(() => {
-    setRejected(null);
-    if (settings.recordVideo) void validate(dir);
+    generation.current++;
+    const recent = accepted.current;
+    accepted.current = null;
+    if (!settings.recordVideo) {
+      setChecking(false);
+      setCheck(null);
+    } else if (recent?.path === dir) setCheck(recent.result);
+    else void validate(dir);
   }, [dir, settings.recordVideo, validate]);
 
   const kbps =
@@ -78,16 +112,14 @@ export function RecordingSettings() {
   };
 
   const pick = async () => {
-    const chosen = await api.recordPickDir();
-    if (!chosen) return;
-    const c = await api.recordCheckDir(chosen);
-    if (!c.ok) {
-      // A failed write check must not replace the configured directory.
-      setRejected({ path: chosen, error: c.error });
-      return;
+    const id = generation.current;
+    try {
+      const chosen = await api.recordPickDir();
+      if (chosen && mounted.current && generation.current === id)
+        await validate(chosen, chosen !== dir);
+    } catch (e) {
+      if (mounted.current) toast.error(errMsg(e));
     }
-    setRejected(null);
-    setSettings({ recordVideoDir: chosen });
   };
 
   const dirErrorKey = (error: string | undefined): MessageKey =>
@@ -106,7 +138,7 @@ export function RecordingSettings() {
   };
 
   const freeGb = check?.freeBytes != null ? check.freeBytes / 1024 ** 3 : null;
-  const keepGb = keepDraft.value;
+  const keepGb = keepPreview ?? settings.recordVideoKeepGb;
   // Warn before the recording limit exceeds free space; retention cleanup runs afterward.
   const keepOverFree = freeGb != null && keepGb > freeGb;
 
@@ -136,7 +168,10 @@ export function RecordingSettings() {
                 {t("settings.record.dir.label")}
               </RecordGroup>
 
-              <p className="mt-2 rounded bg-surface px-2.5 py-2 font-mono text-xs break-all text-ink-muted">
+              <p
+                data-selectable
+                className="mt-2 rounded bg-surface px-2.5 py-2 font-mono text-xs break-all text-ink-muted"
+              >
                 {dir || t("settings.record.dir.default")}
               </p>
 
@@ -159,6 +194,16 @@ export function RecordingSettings() {
                 )}
               </div>
 
+              {checking && <p role="status">{t("settings.record.checking")}</p>}
+              {unavailable && (
+                <Button
+                  size="sm"
+                  variant="subtle"
+                  onClick={() => void validate(dir)}
+                >
+                  {t("settings.record.checkAgain")}
+                </Button>
+              )}
               {(rejected ||
                 (check &&
                   (check.error ||
@@ -271,17 +316,18 @@ export function RecordingSettings() {
                 <span className="text-sm font-semibold">
                   {t("settings.record.keep.label")}
                 </span>
-                <input
-                  type="range"
+                <Slider
+                  showValue={false}
+                  suffix=" GB"
                   min={5}
                   max={500}
                   step={5}
                   value={keepGb}
-                  onChange={(e) => keepDraft.change(Number(e.target.value))}
-                  onPointerUp={keepDraft.flush}
-                  onKeyUp={keepDraft.flush}
-                  onBlur={keepDraft.flush}
-                  className="h-1 min-w-40 flex-1 accent-brass"
+                  onPreview={setKeepPreview}
+                  onChange={(recordVideoKeepGb) =>
+                    setSettings({ recordVideoKeepGb })
+                  }
+                  className="min-w-40 flex-1"
                   aria-label={t("settings.record.keep.label")}
                 />
                 <span className="font-mono text-xs whitespace-nowrap">
@@ -343,8 +389,20 @@ export function RecordingSettings() {
       {preview && (
         <Modal
           title={t("settings.record.test.modal")}
+          className="max-w-xl rounded-xl bg-surface p-5 pop"
           onClose={() => setPreview(null)}
         >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-xl">{t("settings.record.test.modal")}</h2>
+            <button
+              type="button"
+              aria-label={t("components.dialog.close")}
+              className="grid size-8 place-items-center"
+              onClick={() => setPreview(null)}
+            >
+              <X className="size-5" />
+            </button>
+          </div>
           <RecordingPreview path={preview} />
           <p className="mt-2 text-xs text-ink-muted">
             {t("settings.record.test.modal.body")}

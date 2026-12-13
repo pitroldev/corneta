@@ -116,15 +116,26 @@ pub(crate) fn update_tray(app: &AppHandle, snap: &EngineSnapshot) {
         _ => Msg::WindowTitleIdle,
     }
     .now();
-    let title_changed = {
+    let quality = quality_of(snap);
+    let tooltip = tray_tooltip(snap, crate::i18n::locale());
+    let (title_changed, changed, tooltip_changed) = {
         let state = app.state::<AppState>();
         let mut eng = state.engine.lock().unwrap();
-        if eng.win_title != title {
+        let changed = (
+            eng.win_title != title,
+            eng.tray_quality != quality,
+            eng.tray_tooltip != tooltip,
+        );
+        if changed.0 {
             eng.win_title.clone_from(&title);
-            true
-        } else {
-            false
         }
+        if changed.1 {
+            quality.clone_into(&mut eng.tray_quality);
+        }
+        if changed.2 {
+            eng.tray_tooltip.clone_from(&tooltip);
+        }
+        changed
     };
     if title_changed {
         if let Some(w) = app.get_webview_window("main") {
@@ -132,19 +143,11 @@ pub(crate) fn update_tray(app: &AppHandle, snap: &EngineSnapshot) {
         }
     }
 
+    if !changed && !tooltip_changed {
+        return;
+    }
     let Some(tray) = app.tray_by_id("corneta-tray") else {
         return;
-    };
-    let quality = quality_of(snap);
-    let changed = {
-        let state = app.state::<AppState>();
-        let mut eng = state.engine.lock().unwrap();
-        if eng.tray_quality != quality {
-            eng.tray_quality = quality.to_string();
-            true
-        } else {
-            false
-        }
     };
     if changed {
         let bytes: &[u8] = match quality {
@@ -157,7 +160,9 @@ pub(crate) fn update_tray(app: &AppHandle, snap: &EngineSnapshot) {
             let _ = tray.set_icon(Some(img));
         }
     }
-    let _ = tray.set_tooltip(Some(tray_tooltip(snap, crate::i18n::locale())));
+    if tooltip_changed {
+        let _ = tray.set_tooltip(Some(tooltip));
+    }
 }
 
 #[cfg(test)]

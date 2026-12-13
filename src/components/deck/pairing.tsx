@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useStore } from "../../lib/store";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { encode } from "uqr";
 import { api } from "../../lib/api";
 import type { DeckPairTicket, DeckStatus } from "../../lib/types";
@@ -29,8 +30,10 @@ export function QrSvg({ text, label }: { text: string; label: string }) {
 }
 
 export function useDeckStatus() {
+  const enabled = useStore((s) => s.config?.settings.deckEnabled);
   const [status, setStatus] = useState<DeckStatus | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     void api.deckStatus().then((s) => {
       if (alive) setStatus(s);
@@ -40,8 +43,8 @@ export function useDeckStatus() {
       alive = false;
       unbind();
     };
-  }, []);
-  return status;
+  }, [enabled]);
+  return enabled ? status : null;
 }
 
 /** A pairing QR that counts down; `active` waits for the server to have an address first. */
@@ -50,25 +53,49 @@ export function usePairTicket(active: boolean) {
   const [error, setError] = useState<string | null>(null);
   const [left, setLeft] = useState(0);
 
+  const deadline = useRef(0);
+  const generation = useRef(0);
   const issue = useCallback(() => {
+    const id = ++generation.current;
+    setTicket(null);
     setError(null);
     api.deckPairStart().then(
       (next) => {
+        if (id !== generation.current) return;
+        deadline.current = Date.now() + next.expiresInMs;
         setTicket(next);
-        setLeft(Math.round(next.expiresInMs / 1000));
+        setLeft(Math.ceil(next.expiresInMs / 1000));
       },
-      (e: unknown) => setError(errMsg(e)),
+      (e: unknown) => {
+        if (id === generation.current) setError(errMsg(e));
+      },
     );
   }, []);
 
+  const invalidate = useCallback(() => {
+    generation.current += 1;
+  }, []);
   useEffect(() => {
     if (active) issue();
     else setTicket(null);
-  }, [active, issue]);
+    return invalidate;
+  }, [active, issue, invalidate]);
   useEffect(() => {
     if (!ticket) return;
-    const timer = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(timer);
+    const tick = () => {
+      const left = Math.max(
+        0,
+        Math.ceil((deadline.current - Date.now()) / 1000),
+      );
+      setLeft(left);
+      if (!left) clearInterval(timer);
+    };
+    const timer = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [ticket]);
 
   const expired = ticket !== null && left === 0;

@@ -61,11 +61,27 @@ export function StreamInfoCard() {
   const [listOpen, setListOpen] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const listId = useId();
+  const [applied, setApplied] = useState(() => ({
+    title: title.trim(),
+    game: game.trim(),
+  }));
+  const pending =
+    title.trim() !== applied.title || game.trim() !== applied.game;
+  useEffect(() => {
+    if (listOpen && highlight >= 0)
+      document
+        .getElementById(listId + "-" + highlight)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [highlight, listOpen, listId]);
 
   // A profile switch brings that profile's title and category into the fields.
   const [shownProfile, setShownProfile] = useState(activeProfileId);
   if (shownProfile !== activeProfileId) {
     setShownProfile(activeProfileId);
+    setApplied({
+      title: (settings.streamTitle ?? "").trim(),
+      game: (settings.streamCategory ?? "").trim(),
+    });
     setTitleLocal(settings.streamTitle ?? "");
     setGame(settings.streamCategory ?? "");
     setResults(null);
@@ -166,6 +182,8 @@ export function StreamInfoCard() {
       setResults(r);
       const okN = Object.values(r).filter((x) => x.ok).length;
       const total = Object.keys(r).length;
+      if (okN === total && total > 0)
+        setApplied({ title: title.trim(), game: game.trim() });
       if (okN === total)
         toast.success(t("golive.streamInfo.applied", { n: okN }));
       else toast.error(t("golive.streamInfo.partial", { ok: okN, total }));
@@ -186,6 +204,14 @@ export function StreamInfoCard() {
           <h3 className="text-lg">{t("golive.streamInfo.title")}</h3>
           <p className="text-xs text-ink-faint">
             {t("golive.streamInfo.subtitle")}
+            {pending && (
+              <span
+                role="status"
+                className="ml-2 inline-block text-xs font-bold text-warn"
+              >
+                {t("golive.streamInfo.pending")}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -240,7 +266,7 @@ export function StreamInfoCard() {
           })}
         </div>
       )}
-      <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] gap-2">
+      <div className="grid grid-cols-1 @min-[44rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] gap-2">
         <Input
           value={title}
           onChange={(e) => onTitle(e.target.value)}
@@ -292,7 +318,7 @@ export function StreamInfoCard() {
               id={listId}
               role="listbox"
               aria-label={t("golive.streamInfo.game.suggestions")}
-              className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-md bg-surface-2 py-1 pop"
+              className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-md border-2 border-border bg-surface-2 py-1 pop"
             >
               {suggestions.map((s, i) => (
                 <li
@@ -366,10 +392,20 @@ export function StreamInfoCard() {
                     {PLAT_LABEL[p] ?? p}
                   </span>
                   {!r.ok && (
-                    <span className="truncate text-bad">· {r.error}</span>
+                    <span
+                      role="status"
+                      className="min-w-0 break-words text-bad"
+                    >
+                      · {r.error}
+                    </span>
                   )}
                   {r.ok && r.warn && (
-                    <span className="truncate text-warn">· {r.warn}</span>
+                    <span
+                      role="status"
+                      className="min-w-0 break-words text-warn"
+                    >
+                      · {r.warn}
+                    </span>
                   )}
                 </div>
               ))}

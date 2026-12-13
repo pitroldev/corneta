@@ -92,6 +92,10 @@ fn authorize_repair(journal: &Path, id: &str, path: &Path) -> Result<(PathBuf, u
         if count as u64 > JOURNAL_LINE_LIMIT || total > session::domain::MAX_SESSION_BYTES {
             return Err(ACCESS_DENIED.into());
         }
+        if !line.windows(11).any(|w| w == b"\"recording\"") && !line.windows(2).any(|w| w == b"\\u")
+        {
+            continue;
+        }
         let Ok(record) = serde_json::from_slice::<serde_json::Value>(&line) else {
             continue;
         };

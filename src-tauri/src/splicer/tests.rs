@@ -146,7 +146,7 @@ fn audio_ts_is_drift_free() {
 #[test]
 fn each_nalu_rejects_oversized_prefix() {
     let payload = [0x00, 0x00, 0x00, 0xFF, 0x65];
-    assert!(each_nalu(&payload, 4).is_empty());
+    assert!(each_nalu(&payload, 4).next().is_none());
 }
 
 #[test]
@@ -361,7 +361,7 @@ fn e2e_splice_decodes_clean() {
 
     for t in &obs_tags[..cut] {
         emit_copy_video(
-            t,
+            t.clone(),
             &avcc,
             &mut clock,
             &mut need_epoch,
@@ -393,7 +393,7 @@ fn e2e_splice_decodes_clean() {
     );
     for t in &obs_tags[resume + 1..] {
         emit_copy_video(
-            t,
+            t.clone(),
             &avcc,
             &mut clock,
             &mut need_epoch,
@@ -627,7 +627,7 @@ fn e2e_video_slate_decodes_clean() {
     for t in &obs_tags[..cut] {
         if t.tag_type == 9 {
             emit_copy_video(
-                t,
+                t.clone(),
                 &avcc,
                 &mut clock,
                 &mut need_epoch,
@@ -672,7 +672,7 @@ fn e2e_video_slate_decodes_clean() {
     for t in &obs_tags[resume + 1..] {
         if t.tag_type == 9 {
             emit_copy_video(
-                t,
+                t.clone(),
                 &avcc,
                 &mut clock,
                 &mut need_epoch,
@@ -825,7 +825,7 @@ fn e2e_enhanced_rtmp_hevc_and_av1_splice_decodes_clean() {
         let mut ops: Vec<WriteOp> = Vec::new();
         for t in &obs_tags[..cut] {
             emit_copy_video(
-                t,
+                t.clone(),
                 &avcc,
                 &mut clock,
                 &mut need_epoch,
@@ -857,7 +857,7 @@ fn e2e_enhanced_rtmp_hevc_and_av1_splice_decodes_clean() {
         );
         for t in &obs_tags[resume + 1..] {
             emit_copy_video(
-                t,
+                t.clone(),
                 &avcc,
                 &mut clock,
                 &mut need_epoch,
@@ -1073,6 +1073,23 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
         }
     }
     assert_eq!(software_checked, 2, "libx264 and libsvtav1 both ran");
+}
+
+#[test]
+fn slate_rejects_partial_tags_after_a_valid_keyframe() {
+    let mut data = b"FLV\x01\x01\x00\x00\x00\x09\x00\x00\x00\x00".to_vec();
+    let header = seqhdr_video(&parse_avcc(&sample_avcc()).unwrap());
+    write_tag(&mut data, 9, 0, &header).unwrap();
+    write_tag(&mut data, 9, 0, &[0x17, 1, 0, 0, 0, 0, 0, 0, 2, 0x65, 1]).unwrap();
+    assert!(extract_slate_media(&data).is_some());
+    let start = data.len();
+    write_tag(&mut data, 8, 20, &[0xaf, 1, 2, 3]).unwrap();
+    for end in start + 1..data.len() {
+        assert!(
+            extract_slate_media(&data[..end]).is_none(),
+            "unexpected partial frame at {end}"
+        );
+    }
 }
 
 #[test]

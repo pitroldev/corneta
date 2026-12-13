@@ -106,6 +106,7 @@ export interface DeckAlert {
 export type DeckNotice = "ingestRestarted";
 
 export type ServerMessage =
+  | { type: "pong" }
   | ({ type: "state" } & DeckState)
   | { type: "pair-hello"; pub: string }
   | { type: "hello-ack"; pub: string }
@@ -123,6 +124,7 @@ export type ServerMessage =
   | { type: "pair-full"; message: string }
   | { type: "chat"; message: DeckChat }
   | { type: "chat-history"; messages: DeckChat[] }
+  | { type: "chat-batch"; messages: DeckChat[] }
   | { type: "chat-delete"; event: Record<string, unknown> }
   | { type: "alert"; alert: DeckAlert }
   | { type: "notice"; notice: DeckNotice }
@@ -240,7 +242,11 @@ export function matchesDelete(
   if (message.platform !== str(event.platform)) return false;
   switch (event.scope) {
     case "message":
-      return !!message.nativeId && message.nativeId === str(event.nativeId);
+      return (
+        (event.source == null || message.source === str(event.source)) &&
+        !!message.nativeId &&
+        message.nativeId === str(event.nativeId)
+      );
     case "user":
       if (message.source !== str(event.source)) return false;
       return str(event.authorId) !== undefined
@@ -251,6 +257,15 @@ export function matchesDelete(
     default:
       return false;
   }
+}
+
+export function novelChat(list: DeckChat[], batch: DeckChat[]) {
+  const known = new Set(list.map((m) => m.id));
+  return batch.filter((m) => {
+    if (known.has(m.id)) return false;
+    known.add(m.id);
+    return true;
+  });
 }
 
 export function appendChat(
@@ -324,6 +339,11 @@ export interface DeckPrefs {
     micMuted: boolean;
   };
   vibrate: boolean;
+  guardKeys: boolean;
+  twoTaps: boolean;
+  keepAwake: boolean;
+  allowVideo: boolean;
+  alarm: boolean;
   alertTime: AlertTime;
   theme: Theme;
   hand: Hand;
@@ -346,6 +366,11 @@ export const DEFAULT_PREFS: DeckPrefs = {
     micMuted: true,
   },
   vibrate: true,
+  guardKeys: true,
+  twoTaps: false,
+  keepAwake: true,
+  allowVideo: false,
+  alarm: false,
   alertTime: "normal",
   theme: "dark",
   hand: "right",
@@ -395,6 +420,11 @@ export function sanitizePrefs(raw: unknown): DeckPrefs {
       micMuted: flag(notify.micMuted, d.notify.micMuted),
     },
     vibrate: flag(value.vibrate, d.vibrate),
+    guardKeys: flag(value.guardKeys, d.guardKeys),
+    twoTaps: flag(value.twoTaps, d.twoTaps),
+    keepAwake: flag(value.keepAwake, d.keepAwake),
+    allowVideo: flag(value.allowVideo, d.allowVideo),
+    alarm: flag(value.alarm, d.alarm),
     alertTime: pick(
       value.alertTime,
       ["short", "normal", "sticky"] as const,

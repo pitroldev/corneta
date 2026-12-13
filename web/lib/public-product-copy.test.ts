@@ -124,8 +124,11 @@ describe("public product claims", () => {
     const troubleshooting = source(
       "../content/pt-BR/help/troubleshooting/obs-not-found.mdx",
     );
-    expect(native).toMatch(
-      /pub fn port\(\) -> u16 \{\s+websocket_settings\(\)/,
+    const connection = native.split("fn connection(")[1]?.split("}")[0] ?? "";
+    expect(connection.match(/websocket_settings\(\)/g)).toHaveLength(1);
+    expect(connection).toContain(".map(|s| s.port)");
+    expect(connection).toContain(
+      "password_from(settings.as_ref(), configured)",
     );
     expect(guide).toContain(
       "a Corneta lê a porta e a senha nas configurações do próprio OBS",

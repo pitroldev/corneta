@@ -545,7 +545,7 @@ pub(super) fn tag_is_enhanced_keyframe(data: &[u8], length_size: u8) -> bool {
     match &data[1..5] {
         b"hvc1" => {
             let hdr_len = if pkt_type == PKT_CODED_FRAMES { 8 } else { 5 };
-            each_nalu(&data[hdr_len..], length_size).iter().any(|n| {
+            each_nalu(&data[hdr_len..], length_size).any(|n| {
                 if n.len() < 2 {
                     return false;
                 }
@@ -570,12 +570,10 @@ fn hevc_first_vcl_type(data: &[u8], length_size: u8) -> Option<u8> {
     if data.len() <= hdr_len {
         return None;
     }
-    each_nalu(&data[hdr_len..], length_size)
-        .iter()
-        .find_map(|n| {
-            let nal_type = (*n.first()? >> 1) & 0x3F;
-            (nal_type < 32).then_some(nal_type)
-        })
+    each_nalu(&data[hdr_len..], length_size).find_map(|n| {
+        let nal_type = (*n.first()? >> 1) & 0x3F;
+        (nal_type < 32).then_some(nal_type)
+    })
 }
 
 pub(super) fn hevc_is_cra(data: &[u8], length_size: u8) -> bool {

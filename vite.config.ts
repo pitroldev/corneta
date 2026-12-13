@@ -105,6 +105,17 @@ export default defineConfig(({ command }) => ({
       ? "hidden"
       : !!process.env.TAURI_ENV_DEBUG,
     rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: "deck-icons",
+              includeDependenciesRecursively: false,
+              test: /lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-down|flame|layout-grid|mic-off|reply|clapperboard|scissors|layers|messages-square|monitor-x|mic|monitor-play|plug|plus|qr-code|settings-2|snowflake|trash|volume-x|wifi-off|wifi|zap)\.m?js$/,
+            },
+          ],
+        },
+      },
       input: {
         main: "index.html",
         chat: "chat.html",

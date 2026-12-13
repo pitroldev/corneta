@@ -56,9 +56,8 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(env.websocket_enabled, Some(true));
     assert_eq!(env.auth_required, Some(true));
     assert_eq!(obs_env::profile_video_codec(), Some(VideoCodec::H264));
-    let port = obs_env::port();
+    let (port, password) = obs_env::connection("");
     assert_eq!(port, 17455);
-    let password = obs_env::password("");
     assert!(!password.is_empty());
     #[cfg(target_os = "macos")]
     obs_env::open()?;

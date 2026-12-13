@@ -99,8 +99,8 @@ export function LoadBar({ load }: { load: number }) {
       </div>
       <div className="h-2 w-full overflow-hidden rounded-sm bg-surface">
         <m.div
-          className={cn("h-full rounded-sm", tone)}
-          animate={{ width: `${Math.max(4, pct)}%` }}
+          className={cn("h-full w-full origin-left rounded-sm", tone)}
+          animate={{ scaleX: Math.min(1, Math.max(0.04, pct / 100)) }}
           transition={{ type: "spring", stiffness: 200, damping: 26 }}
         />
       </div>

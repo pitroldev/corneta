@@ -55,7 +55,7 @@ export function sendMaxLength(
 export interface SendTargets {
   /** Sources the composer can address, in configuration order. */
   sendable: ChatSource[];
-  /** The chosen source id, or "all" when that source can no longer send. */
+  /** An unavailable choice stays selected to prevent cross-posting a draft. */
   effectiveSendTo: string;
   targets: ChatSource[];
   canSend: boolean;
@@ -78,8 +78,7 @@ export function resolveSendTargets(
   const sendable = sources.filter(
     (x) => x.enabled && x.value.trim() !== "" && canAddress(x, ready),
   );
-  const effectiveSendTo =
-    sendTo !== "all" && sendable.some((x) => x.id === sendTo) ? sendTo : "all";
+  const effectiveSendTo = sendTo;
   const targets =
     effectiveSendTo === "all"
       ? sendable

@@ -13,6 +13,21 @@ describe("toast", () => {
 
   afterEach(() => vi.useRealTimers());
 
+  it("keeps separate undo callbacks through bursts of informational messages", () => {
+    const first = vi.fn(),
+      second = vi.fn();
+    toast.action("saved", "Undo", first);
+    toast.action("saved", "Undo", second);
+    for (let i = 0; i < 8; i++) toast.info("notice " + i);
+    const stack = useToasts.getState().toasts;
+    expect(stack).toHaveLength(3);
+    stack[0].action?.onClick();
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(second).not.toHaveBeenCalled();
+    stack[1].action?.onClick();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps errors up longer than other toasts, and long errors longest", () => {
     const long = "x".repeat(61);
     toast.info("info");

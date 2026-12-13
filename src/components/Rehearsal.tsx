@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
@@ -249,6 +250,10 @@ export function RehearsalPanel({
 }) {
   const { t } = useI18n();
   const report = useStore((s) => s.rehearsal);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (report?.phase === "done") headingRef.current?.focus();
+  }, [report?.phase]);
   const rehearsing = useStore((s) => s.rehearsing);
   const cancelRehearsal = useStore((s) => s.cancelRehearsal);
   const encoder = useEncoder();
@@ -285,8 +290,11 @@ export function RehearsalPanel({
 
   if (!report || report.phase !== "done")
     return (
-      <div className="flex flex-col gap-4" aria-live="polite">
-        <ul className="overflow-hidden rounded-lg bg-surface">
+      <div className="flex flex-col gap-4">
+        <ul
+          aria-live="polite"
+          className="overflow-hidden rounded-lg bg-surface"
+        >
           {report ? (
             <>
               <SignalRow report={report} />
@@ -338,7 +346,7 @@ export function RehearsalPanel({
           )}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-2xl leading-tight">
+          <h3 ref={headingRef} tabIndex={-1} className="text-2xl leading-tight">
             {t(
               localOnly
                 ? "components.rehearsal.verdict.local.title"

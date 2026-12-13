@@ -31,6 +31,16 @@ fn file_entry(file: &Path) -> Arc<FileEntry> {
 pub struct DiskStore;
 
 impl DiskStore {
+    pub(super) fn remove_checked(&self, file: &Path) -> std::io::Result<()> {
+        let entry = file_entry(file);
+        let mut writer = entry.lock().unwrap();
+        if writer.as_ref().is_some_and(|writer| !writer.close()) {
+            return Err(std::io::ErrorKind::ResourceBusy.into());
+        }
+        *writer = None;
+        fs::remove_file(file)
+    }
+
     pub(super) fn prepare_chat(&self, file: &Path) {
         let entry = file_entry(file);
         let mut writer = entry.lock().unwrap();
@@ -108,25 +118,59 @@ impl SessionStore for DiskStore {
         Some(String::from_utf8_lossy(&buf).into_owned())
     }
 
-    fn first_line(&self, file: &Path) -> Option<String> {
-        let handle = File::open(file).ok()?;
+    fn summary(&self, file: &Path, max: u64) -> Option<super::JournalSummary> {
+        let mut handle = File::open(file).ok()?;
+        let meta = handle.metadata().ok()?;
+        let len = meta.len();
+        let modified = meta
+            .modified()
+            .ok()?
+            .duration_since(UNIX_EPOCH)
+            .ok()
+            .map(|d| d.as_millis() as u64);
         let mut first = String::new();
-        BufReader::new(handle).read_line(&mut first).ok()?;
-        Some(first)
+        BufReader::new(&mut handle)
+            .take(super::domain::MAX_SESSION_BYTES)
+            .read_line(&mut first)
+            .ok()?;
+        let tail = handle
+            .seek(SeekFrom::Start(len.saturating_sub(max)))
+            .ok()
+            .and_then(|_| {
+                let mut buf = Vec::with_capacity(len.min(max) as usize);
+                handle.take(max).read_to_end(&mut buf).ok()?;
+                Some(String::from_utf8_lossy(&buf).into_owned())
+            });
+        Some(super::JournalSummary {
+            first,
+            tail,
+            len,
+            modified,
+        })
     }
 
     fn read(&self, file: &Path) -> Option<String> {
         fs::read_to_string(file).ok()
     }
 
-    fn modified_ms(&self, file: &Path) -> Option<u64> {
-        fs::metadata(file)
-            .ok()?
-            .modified()
-            .ok()?
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .map(|d| d.as_millis() as u64)
+    fn video_files(&self, dir: &Path) -> Vec<super::domain::VideoFile> {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        entries
+            .flatten()
+            .filter_map(|entry| {
+                let path = entry.path();
+                let id = super::domain::video_id_of(&path)?;
+                let meta = entry.metadata().ok()?;
+                let len = if meta.is_symlink() {
+                    self.len(&path)
+                } else {
+                    meta.len()
+                };
+                Some(super::domain::VideoFile { path, id, len })
+            })
+            .collect()
     }
 
     fn list(&self, dir: &Path) -> Vec<PathBuf> {
@@ -142,13 +186,7 @@ impl SessionStore for DiskStore {
     }
 
     fn remove(&self, file: &Path) -> bool {
-        let entry = file_entry(file);
-        let mut writer = entry.lock().unwrap();
-        if writer.as_ref().is_some_and(|writer| !writer.close()) {
-            return false;
-        }
-        *writer = None;
-        fs::remove_file(file).is_ok()
+        self.remove_checked(file).is_ok()
     }
 }
 
@@ -411,17 +449,18 @@ impl SessionStore for MemStore {
         Some(body.get(start..).unwrap_or(&body).to_string())
     }
 
-    fn first_line(&self, file: &Path) -> Option<String> {
-        let body = self.files.lock().unwrap().get(file)?.clone();
-        Some(body.lines().next().unwrap_or_default().to_string())
+    fn summary(&self, file: &Path, max: u64) -> Option<super::JournalSummary> {
+        let body = self.read(file)?;
+        Some(super::JournalSummary {
+            first: body.lines().next()?.to_string(),
+            tail: self.tail(file, max),
+            len: self.len(file),
+            modified: self.mtimes.lock().unwrap().get(file).copied(),
+        })
     }
 
     fn read(&self, file: &Path) -> Option<String> {
         self.files.lock().unwrap().get(file).cloned()
-    }
-
-    fn modified_ms(&self, file: &Path) -> Option<u64> {
-        self.mtimes.lock().unwrap().get(file).copied()
     }
 
     fn list(&self, dir: &Path) -> Vec<PathBuf> {

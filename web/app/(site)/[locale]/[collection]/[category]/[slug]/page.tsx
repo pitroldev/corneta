@@ -1,3 +1,4 @@
+import { EditorialTelemetry } from "@/app/_components/editorial/editorial-telemetry";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +14,6 @@ import {
   EditorialChrome,
   EditorialMeta,
   EditorialRelated,
-  EditorialTelemetry,
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";

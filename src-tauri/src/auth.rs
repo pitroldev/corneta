@@ -489,29 +489,39 @@ fn own_credentials(platform: &str) -> Result<&'static dyn OwnCredentials, String
 }
 
 #[tauri::command]
-pub fn account_save_own_credentials(
+pub async fn account_save_own_credentials(
     app: AppHandle,
     platform: String,
     client_id: String,
     client_secret: String,
 ) -> Result<(), String> {
-    own_credentials(&platform)?.save(&app, client_id, client_secret)
+    tauri::async_runtime::spawn_blocking(move || {
+        own_credentials(&platform)?.save(&app, client_id, client_secret)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 // Saved credentials stay through mode switches; only this forgets them.
 #[tauri::command]
-pub fn account_clear_own_credentials(app: AppHandle, platform: String) -> Result<(), String> {
-    own_credentials(&platform)?.clear(&app)
+pub async fn account_clear_own_credentials(app: AppHandle, platform: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || own_credentials(&platform)?.clear(&app))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn account_use_official(app: AppHandle, platform: String) -> Result<(), String> {
-    own_credentials(&platform)?.use_official(&app)
+pub async fn account_use_official(app: AppHandle, platform: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || own_credentials(&platform)?.use_official(&app))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn account_use_own_credentials(app: AppHandle, platform: String) -> Result<(), String> {
-    own_credentials(&platform)?.use_saved(&app)
+pub async fn account_use_own_credentials(app: AppHandle, platform: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || own_credentials(&platform)?.use_saved(&app))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]

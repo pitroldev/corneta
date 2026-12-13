@@ -1,6 +1,20 @@
-import { type ButtonHTMLAttributes, type ReactNode, useState } from "react";
+import {
+  isValidElement,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  useState,
+} from "react";
 import * as Switch from "@radix-ui/react-switch";
-import { Check, Copy, FlaskConical, Globe, Info, Loader2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  FlaskConical,
+  Globe,
+  Info,
+  Loader2,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import { cn, readableOn } from "../lib/utils";
 import { useT } from "../lib/i18n";
 import { PLATFORMS, presetOf } from "../lib/platforms";
@@ -41,19 +55,22 @@ export function Button({
   className,
   children,
   disabled,
+  title,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
   size?: Size;
   loading?: boolean;
 }) {
-  return (
+  const button = (
     <button
+      data-on-brass={variant === "primary" ? "" : undefined}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      aria-label={isValidElement(children) ? title : undefined}
       // Keep pointer events enabled so the disabled reason remains available on hover.
       className={cn(
-        "inline-flex items-center justify-center whitespace-nowrap transition duration-75 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none",
+        "inline-flex items-center justify-center whitespace-nowrap transition-[color,background-color,border-color,transform,opacity] duration-75 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none",
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -66,6 +83,7 @@ export function Button({
       {children}
     </button>
   );
+  return title ? <Tooltip content={title}>{button}</Tooltip> : button;
 }
 
 export function Card({
@@ -163,7 +181,11 @@ export function ExperimentalBadge({
   if (interactive) {
     return (
       <Tooltip content={title}>
-        <button type="button" className={cn(cls, "cursor-help")}>
+        <button
+          type="button"
+          aria-label={spoken}
+          className={cn(cls, "cursor-help")}
+        >
           {inner}
         </button>
       </Tooltip>
@@ -342,18 +364,45 @@ export function Hint({
 export function Input({
   className,
   invalid,
+  revealable = true,
   ...rest
-}: React.ComponentProps<"input"> & { invalid?: boolean }) {
-  return (
+}: React.ComponentProps<"input"> & {
+  invalid?: boolean;
+  revealable?: boolean;
+}) {
+  const t = useT();
+  const [show, setShow] = useState(false);
+  const password = revealable && rest.type === "password";
+  const input = (
     <input
       aria-invalid={invalid || undefined}
       className={cn(
         "h-10 w-full rounded-md border-2 border-border bg-surface-2 px-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-faint focus:border-brass disabled:cursor-not-allowed disabled:opacity-50",
         invalid && "border-bad focus:border-bad",
+        password && "pr-10",
         className,
       )}
       {...rest}
+      type={password && show ? "text" : rest.type}
     />
+  );
+  if (!password) return input;
+  return (
+    <span className="relative block w-full min-w-0 flex-1">
+      {input}
+      <button
+        type="button"
+        disabled={rest.disabled}
+        aria-label={t(
+          show ? "components.password.hide" : "components.password.show",
+        )}
+        aria-pressed={show}
+        className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded text-ink-muted hover:bg-surface-3"
+        onClick={() => setShow((value) => !value)}
+      >
+        {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      </button>
+    </span>
   );
 }
 

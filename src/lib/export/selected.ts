@@ -1,4 +1,6 @@
+import { seriesCsv } from "./csv";
 import type { I18n } from "../i18n";
+import type { ClipSignal } from "../clipSuggestions";
 import { fileStamp } from "../i18n/format";
 import { analyze, type ReportAnalysis } from "../report";
 import type { SessionData } from "../types";
@@ -12,6 +14,7 @@ export async function selectedReportExport(
   i18n: I18n,
   format: DownloadFormat,
   anonymous: boolean,
+  signals?: readonly ClipSignal[],
 ) {
   const { t } = i18n;
   const report = anonymous
@@ -19,7 +22,9 @@ export async function selectedReportExport(
     : data;
   // Never reuse identifying derived text in an anonymous export.
   const analysis =
-    !anonymous && existingAnalysis ? existingAnalysis : analyze(report, t);
+    !anonymous && existingAnalysis
+      ? existingAnalysis
+      : analyze(report, t, signals);
   const base = `${t("reports.file.live")}-${fileStamp(report.meta.startedAt)}`;
   switch (format) {
     case "html":
@@ -34,7 +39,7 @@ export async function selectedReportExport(
         name: `${base}${t("reports.file.seriesSuffix")}.csv`,
         label: t("reports.download.csv.label"),
         ext: format,
-        content: (await import("./csv")).seriesCsv(report, analysis, i18n),
+        content: seriesCsv(report, analysis, i18n),
       };
     case "json":
       return {

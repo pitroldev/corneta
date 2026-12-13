@@ -12,7 +12,6 @@ import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { cn } from "@/app/_components/ui";
 
 type ImageSource = ImageProps["src"];
 
@@ -186,7 +185,9 @@ export function EditorialImage({
   };
 
   return (
-    <figure className={cn("editorial-image", className)}>
+    <figure
+      className={["editorial-image", className].filter(Boolean).join(" ")}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -229,124 +230,127 @@ export function EditorialImage({
           if (event.target === event.currentTarget) close();
         }}
       >
-        <div className="editorial-lightbox__shell">
-          <div className="editorial-lightbox__toolbar">
-            <p>{zoomLabel}</p>
-            <div className="editorial-lightbox__actions">
-              <div
-                className="editorial-lightbox__zoom-controls"
-                role="group"
-                aria-label={zoomLabel}
-              >
+        {open && (
+          <div className="editorial-lightbox__shell">
+            <div className="editorial-lightbox__toolbar">
+              <p>{zoomLabel}</p>
+              <div className="editorial-lightbox__actions">
+                <div
+                  className="editorial-lightbox__zoom-controls"
+                  role="group"
+                  aria-label={zoomLabel}
+                >
+                  <button
+                    type="button"
+                    aria-label={zoomOutLabel}
+                    aria-keyshortcuts="- 0"
+                    disabled={zoomIndex === 0}
+                    onClick={() =>
+                      setZoomIndex((current) => Math.max(0, current - 1))
+                    }
+                  >
+                    <Minus aria-hidden="true" />
+                  </button>
+                  <output aria-live="polite">
+                    {zoomIndex === 0
+                      ? zoomFitLabel
+                      : `${Math.round(zoom * 100)}%`}
+                  </output>
+                  <button
+                    type="button"
+                    aria-label={zoomInLabel}
+                    aria-keyshortcuts="+ ="
+                    disabled={zoomIndex === ZOOM_LEVELS.length - 1}
+                    onClick={() =>
+                      setZoomIndex((current) =>
+                        Math.min(ZOOM_LEVELS.length - 1, current + 1),
+                      )
+                    }
+                  >
+                    <Plus aria-hidden="true" />
+                  </button>
+                </div>
                 <button
                   type="button"
-                  aria-label={zoomOutLabel}
-                  aria-keyshortcuts="- 0"
-                  disabled={zoomIndex === 0}
-                  onClick={() =>
-                    setZoomIndex((current) => Math.max(0, current - 1))
-                  }
+                  className="editorial-lightbox__close"
+                  data-lightbox-close
+                  aria-label={zoomCloseLabel}
+                  onClick={close}
                 >
-                  <Minus aria-hidden="true" />
-                </button>
-                <output aria-live="polite">
-                  {zoomIndex === 0
-                    ? zoomFitLabel
-                    : `${Math.round(zoom * 100)}%`}
-                </output>
-                <button
-                  type="button"
-                  aria-label={zoomInLabel}
-                  aria-keyshortcuts="+ ="
-                  disabled={zoomIndex === ZOOM_LEVELS.length - 1}
-                  onClick={() =>
-                    setZoomIndex((current) =>
-                      Math.min(ZOOM_LEVELS.length - 1, current + 1),
-                    )
-                  }
-                >
-                  <Plus aria-hidden="true" />
+                  <X aria-hidden="true" />
                 </button>
               </div>
-              <button
-                type="button"
-                className="editorial-lightbox__close"
-                data-lightbox-close
-                aria-label={zoomCloseLabel}
-                onClick={close}
-              >
-                <X aria-hidden="true" />
-              </button>
             </div>
-          </div>
 
-          <div
-            ref={viewportRef}
-            className="editorial-lightbox__viewport"
-            data-zoomed={zoomIndex > 0 ? "" : undefined}
-            onPointerDown={(event) => {
-              if (
-                event.pointerType !== "mouse" ||
-                event.button !== 0 ||
-                zoomIndex === 0
-              )
-                return;
-              dragRef.current = {
-                x: event.clientX,
-                y: event.clientY,
-                left: event.currentTarget.scrollLeft,
-                top: event.currentTarget.scrollTop,
-              };
-              event.currentTarget.setPointerCapture(event.pointerId);
-              event.currentTarget.setAttribute("data-dragging", "");
-              event.preventDefault();
-            }}
-            onPointerMove={(event) => {
-              const drag = dragRef.current;
-              if (!drag) return;
-              event.currentTarget.scrollLeft =
-                drag.left - (event.clientX - drag.x);
-              event.currentTarget.scrollTop =
-                drag.top - (event.clientY - drag.y);
-            }}
-            onPointerUp={stopDragging}
-            onPointerCancel={stopDragging}
-          >
             <div
-              className={cn(
-                "editorial-lightbox__canvas",
-                zoomIndex > 0 && "is-zoomed",
-              )}
-              style={canvasStyle}
-              onClick={(event) => {
-                if (event.target === event.currentTarget) close();
+              ref={viewportRef}
+              className="editorial-lightbox__viewport"
+              data-zoomed={zoomIndex > 0 ? "" : undefined}
+              onPointerDown={(event) => {
+                if (
+                  event.pointerType !== "mouse" ||
+                  event.button !== 0 ||
+                  zoomIndex === 0
+                )
+                  return;
+                dragRef.current = {
+                  x: event.clientX,
+                  y: event.clientY,
+                  left: event.currentTarget.scrollLeft,
+                  top: event.currentTarget.scrollTop,
+                };
+                event.currentTarget.setPointerCapture(event.pointerId);
+                event.currentTarget.setAttribute("data-dragging", "");
+                event.preventDefault();
               }}
+              onPointerMove={(event) => {
+                const drag = dragRef.current;
+                if (!drag) return;
+                event.currentTarget.scrollLeft =
+                  drag.left - (event.clientX - drag.x);
+                event.currentTarget.scrollTop =
+                  drag.top - (event.clientY - drag.y);
+              }}
+              onPointerUp={stopDragging}
+              onPointerCancel={stopDragging}
             >
-              <Image
-                className="editorial-lightbox__image"
-                src={src}
-                alt={alt}
-                width={width}
-                height={height}
-                sizes="100vw"
-                quality={quality}
-                style={zoomedImageStyle}
-                draggable={false}
-                onDoubleClick={() =>
-                  setZoomIndex((current) =>
-                    current === ZOOM_LEVELS.length - 1
-                      ? INITIAL_ZOOM_INDEX
-                      : current + 1,
-                  )
+              <div
+                className={
+                  zoomIndex > 0
+                    ? "editorial-lightbox__canvas is-zoomed"
+                    : "editorial-lightbox__canvas"
                 }
-              />
+                style={canvasStyle}
+                onClick={(event) => {
+                  if (event.target === event.currentTarget) close();
+                }}
+              >
+                <Image
+                  className="editorial-lightbox__image"
+                  src={src}
+                  alt={alt}
+                  width={width}
+                  height={height}
+                  sizes="100vw"
+                  quality={quality}
+                  style={zoomedImageStyle}
+                  draggable={false}
+                  onDoubleClick={() =>
+                    setZoomIndex((current) =>
+                      current === ZOOM_LEVELS.length - 1
+                        ? INITIAL_ZOOM_INDEX
+                        : current + 1,
+                    )
+                  }
+                />
+              </div>
             </div>
-          </div>
 
-          <p id={descriptionId} className="editorial-lightbox__description">
-            {caption ?? alt}
-          </p>
-        </div>
+            <p id={descriptionId} className="editorial-lightbox__description">
+              {caption ?? alt}
+            </p>
+          </div>
+        )}
       </dialog>
 
       {caption || source || version ? (

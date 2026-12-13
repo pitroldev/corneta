@@ -48,6 +48,9 @@ import {
   TitleSheet,
   type SheetKind,
 } from "./sheets";
+import { useAlarm, useKeepAwake } from "./hardware";
+import { HoldMode } from "./ui";
+import type { DeckTarget } from "./model";
 import { useDeckPrefs } from "./prefs";
 import { buzz, platformLabel, Toasts, useToasts, type ToastKind } from "./ui";
 
@@ -127,6 +130,8 @@ export function Shell({
   const { t, tp, locale } = useI18n();
   const { state, command } = conn;
   const [prefs, setPrefs] = useDeckPrefs();
+  const wake = useKeepAwake(prefs.keepAwake, prefs.allowVideo);
+  const ring = useAlarm(prefs.alarm);
   const { form, orient } = useViewport();
   const toasts = useToasts();
   const toast = toasts.push;
@@ -134,8 +139,13 @@ export function Shell({
   prefsRef.current = prefs;
   /** Confirmations of what the phone just did, which the streamer may turn off. */
   const confirm = useCallback(
-    (kind: "marks" | "actions", tone: ToastKind, text: string) => {
-      if (prefsRef.current.notify[kind]) toast(tone, text);
+    (
+      kind: "marks" | "actions",
+      tone: ToastKind,
+      text: string,
+      undo?: () => void,
+    ) => {
+      if (prefsRef.current.notify[kind]) toast(tone, text, undo);
     },
     [toast],
   );
@@ -163,16 +173,28 @@ export function Shell({
 
   const offline = conn.link !== "open";
   const live = state.live.state === "live";
-  const ctx: KeyContext = { state, t };
-  const layout = effectiveLayout(state);
+  const ctx = useMemo<KeyContext>(() => ({ state, t }), [state, t]);
+  const mode = useMemo(
+    () => ({ twoTaps: prefs.twoTaps, guardKeys: prefs.guardKeys }),
+    [prefs.twoTaps, prefs.guardKeys],
+  );
+  const layout = useMemo(() => effectiveLayout(state), [state]);
   const tablet = form === "tablet";
   const chatVisible = !editing && (tablet ? side === "chat" : tab === "chat");
-  const unread = chatVisible ? 0 : Math.max(0, conn.chatSeq - seen);
+  const [following, setFollowing] = useState(true);
+  const [visible, setVisible] = useState(() => !document.hidden);
+  useEffect(() => {
+    const update = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  const reading = chatVisible && following && visible;
+  const unread = reading ? 0 : Math.max(0, conn.chatSeq - seen);
   const mic = state.obs.mic;
 
   useEffect(() => {
-    if (chatVisible) setSeen(conn.chatSeq);
-  }, [chatVisible, conn.chatSeq]);
+    if (reading) setSeen(conn.chatSeq);
+  }, [reading, conn.chatSeq]);
 
   const failure = useCallback(
     (e: unknown) => {
@@ -232,6 +254,10 @@ export function Shell({
           "actions",
           "info",
           muted ? t("deck.toast.micMuted") : t("deck.toast.micOpen"),
+          () =>
+            void run("mic", async () => {
+              await command("mic", { muted: !muted });
+            }),
         );
       }),
     [command, confirm, run, t],
@@ -245,23 +271,77 @@ export function Shell({
         if (!on && breakMuted.current && state.obs.mic?.muted) {
           breakMuted.current = false;
           await command("mic", { muted: false });
-          confirm("actions", "info", t("deck.toast.brbOffMic"));
+          confirm(
+            "actions",
+            "info",
+            t("deck.toast.brbOffMic"),
+            () =>
+              void run("brb", async () => {
+                await command("brb", { on: true });
+                await command("mic", { muted: true });
+                breakMuted.current = true;
+              }),
+          );
           return;
         }
         confirm(
           "actions",
           "info",
           on ? t("deck.toast.brbOn") : t("deck.toast.brbOff"),
+          () =>
+            void run("brb", async () => {
+              await command("brb", { on: !on });
+            }),
         );
       }),
     [command, confirm, run, state.live.forcedBrb, state.obs.mic?.muted, t],
   );
 
+  const [retryMessage, setRetryMessage] = useState<{
+    text: string;
+    platform: string;
+    ids: string[];
+    notice: string;
+  } | null>(null);
+  const postMessage = useCallback(
+    async (
+      text: string,
+      platform = "",
+      retryIds?: string[],
+      onAccepted?: () => void,
+    ) => {
+      const result = (await command("say", {
+        text,
+        ...(platform ? { platform } : {}),
+        ...(retryIds ? { retryIds } : {}),
+      })) as import("../lib/api/types").ChatSendResult | null;
+      onAccepted?.();
+      if (result?.failures.length) {
+        const failures = result.failures;
+        const notice = t("deck.send.partial", {
+          accepted: result.accepted.length,
+          total: result.accepted.length + failures.length,
+          channels: failures.map((f) => f.label).join(", "),
+        });
+        setRetryMessage({
+          text,
+          platform,
+          ids: failures.map((f) => f.id),
+          notice,
+        });
+        throw new Error(notice);
+      }
+      if (retryIds)
+        setRetryMessage((current) =>
+          current?.ids === retryIds ? null : current,
+        );
+    },
+    [command, t],
+  );
   const say = useCallback(
     (text: string, platform: string, after?: () => void) =>
       run("say", async () => {
-        await command("say", platform ? { text, platform } : { text });
-        after?.();
+        await postMessage(text, platform, undefined, after);
         confirm(
           "actions",
           "ok",
@@ -270,7 +350,7 @@ export function Shell({
             : t("deck.toast.sentAll"),
         );
       }),
-    [command, confirm, run, t],
+    [postMessage, confirm, run, t],
   );
 
   const pause = useCallback(
@@ -339,7 +419,7 @@ export function Shell({
           await command("mic", { muted: true });
           breakMuted.current = true;
         }
-        if (chatOk) await command("say", { text: t("deck.combo.break.chat") });
+        if (chatOk) await postMessage(t("deck.combo.break.chat"));
         await command("mark", { label: t("deck.labels.break") });
         buzz(30);
         confirm(
@@ -350,6 +430,7 @@ export function Shell({
       }),
     [
       chatOk,
+      postMessage,
       command,
       confirm,
       run,
@@ -363,7 +444,7 @@ export function Shell({
   const sayBye = useCallback(
     () =>
       run("bye", async () => {
-        if (chatOk) await command("say", { text: t("deck.combo.bye.chat") });
+        if (chatOk) await postMessage(t("deck.combo.bye.chat"));
         await command("mark", { label: t("deck.combo.bye.mark") });
         confirm(
           "actions",
@@ -371,7 +452,7 @@ export function Shell({
           chatOk ? t("deck.toast.bye") : t("deck.toast.byeNoChat"),
         );
       }),
-    [chatOk, command, confirm, run, t],
+    [chatOk, command, confirm, run, t, postMessage],
   );
 
   const goLive = useCallback(
@@ -437,12 +518,11 @@ export function Shell({
     [command, confirm, run, t],
   );
 
-  /** Runs the steps in order; one that fails does not stop the rest. */
   const runCombo = useCallback(
     (combo: DeckCombo) =>
       run(`combo:${combo.id}`, async () => {
         const errors: string[] = [];
-        for (const step of combo.steps) {
+        for (const [index, step] of combo.steps.entries()) {
           try {
             switch (step.action) {
               case "mark":
@@ -458,12 +538,7 @@ export function Shell({
                 await command("scene", { name: step.scene });
                 break;
               case "say":
-                await command(
-                  "say",
-                  step.platform
-                    ? { text: step.text, platform: step.platform }
-                    : { text: step.text },
-                );
+                await postMessage(step.text ?? "", step.platform);
                 break;
               case "pause":
                 await command("pause", {
@@ -478,6 +553,19 @@ export function Shell({
                 break;
             }
           } catch (e) {
+            if (step.required) {
+              toast(
+                "bad",
+                t("deck.combo.halted", {
+                  step: index + 1,
+                  done: index - errors.length,
+                  pending: combo.steps.length - index - 1,
+                  error:
+                    e instanceof Error ? e.message : t("deck.toast.failed"),
+                }),
+              );
+              return;
+            }
             errors.push(
               e instanceof Error && e.message
                 ? e.message
@@ -500,7 +588,7 @@ export function Shell({
           confirm("actions", "ok", t("deck.toast.combo", { name: combo.name }));
         }
       }),
-    [command, confirm, run, t, toast],
+    [command, confirm, run, t, toast, postMessage],
   );
 
   const saveCombos = useCallback(
@@ -512,32 +600,46 @@ export function Shell({
     [command, run],
   );
 
-  const onKey = (id: string) => {
-    const combo = findCombo(id, state);
-    if (combo) return runCombo(combo);
-    const platform = pausePlatform(id);
-    if (platform) return pause(platform, !platformPaused(state, platform));
-    switch (id) {
-      case "mark":
-        return mark();
-      case "brb":
-        return toggleBrb();
-      case "mic":
-        return setMic(!mic?.muted);
-      case "scene":
-        return setSheet({ kind: "scene" });
-      case "title":
-        return setSheet({ kind: "title" });
-      case "say":
-        return setSheet({ kind: "say" });
-      case "stop":
-        return stop();
-      case "break":
-        return takeBreak();
-      case "bye":
-        return sayBye();
-    }
-  };
+  const onKey = useCallback(
+    (id: string) => {
+      const combo = findCombo(id, state);
+      if (combo) return runCombo(combo);
+      const platform = pausePlatform(id);
+      if (platform) return pause(platform, !platformPaused(state, platform));
+      switch (id) {
+        case "mark":
+          return mark();
+        case "brb":
+          return toggleBrb();
+        case "mic":
+          return setMic(!mic?.muted);
+        case "scene":
+          return setSheet({ kind: "scene" });
+        case "title":
+          return setSheet({ kind: "title" });
+        case "say":
+          return setSheet({ kind: "say" });
+        case "stop":
+          return stop();
+        case "break":
+          return takeBreak();
+        case "bye":
+          return sayBye();
+      }
+    },
+    [
+      mark,
+      mic?.muted,
+      pause,
+      runCombo,
+      sayBye,
+      setMic,
+      state,
+      stop,
+      takeBreak,
+      toggleBrb,
+    ],
+  );
 
   // A new chat alert or @mention takes the event banner for a while.
   const lastEvent = useRef(conn.event?.seq ?? 0);
@@ -668,8 +770,11 @@ export function Shell({
     if (!micMutedLive) setDismissed((d) => (d.mic ? { ...d, mic: false } : d));
   }, [micMutedLive]);
   useEffect(() => {
-    if (blackOn || frozenOn || silentOn || signalLost) buzz(70);
-  }, [blackOn, frozenOn, silentOn, signalLost]);
+    if (blackOn || frozenOn || silentOn || signalLost) {
+      buzz(70);
+      ring();
+    }
+  }, [blackOn, frozenOn, silentOn, signalLost, ring]);
 
   const banners = useMemo(() => {
     const list: Banner[] = [];
@@ -800,7 +905,7 @@ export function Shell({
   };
 
   const finishEdit = () => {
-    if (!editing) return;
+    if (!editing?.layout.length) return;
     const keys = editing.layout;
     if (keys.join() === layout.join()) {
       setEditing(null);
@@ -825,6 +930,28 @@ export function Shell({
 
   const closeSheet = useCallback(() => setSheet(null), []);
 
+  const openTarget = useCallback(
+    (target: DeckTarget) => setSheet({ kind: "target", id: target.id }),
+    [],
+  );
+  const openLabels = useCallback(() => setSheet({ kind: "labels" }), []);
+  const showBlocked = useCallback((why: string) => toast("info", why), [toast]);
+  const showHint = useCallback(
+    (id: string) =>
+      toast(
+        "info",
+        id === "stop" ? t("deck.key.stop.hint") : t("deck.guard.hint"),
+      ),
+    [toast, t],
+  );
+  const flipMic = useCallback(
+    () => void setMic(!mic?.muted),
+    [mic?.muted, setMic],
+  );
+  const canReply = useCallback(
+    (platform: string) => state.chatPlatforms.includes(platform) && !offline,
+    [state.chatPlatforms, offline],
+  );
   const sessionEnded =
     state.session.endedAt !== null &&
     state.session.startedAt !== null &&
@@ -893,6 +1020,7 @@ export function Shell({
       <button
         type="button"
         className="btn btn-primary btn-sm"
+        disabled={!editing.layout.length || busy.has("layout")}
         onClick={finishEdit}
         aria-busy={busy.has("layout") || undefined}
         data-on-brass
@@ -908,99 +1036,120 @@ export function Shell({
     />
   );
 
-  const plats = editing ? null : (
-    <Plats
-      state={state}
-      onOpen={(target) => setSheet({ kind: "target", id: target.id })}
-    />
-  );
+  const plats = editing ? null : <Plats state={state} onOpen={openTarget} />;
 
   const alerts = editing ? null : (
     <Alerts items={banners} onDismiss={dismiss} />
   );
 
-  const deckContent = editing ? (
-    <EditGrid
-      layout={editing.layout}
-      ctx={ctx}
-      selected={editing.selected}
-      onPick={(i) => {
-        const { selected } = editing;
-        if (selected === null) setEditing({ ...editing, selected: i });
-        else if (selected === i) setEditing({ ...editing, selected: null });
-        else {
-          buzz(10);
-          setEditing({
-            layout: swap(editing.layout, selected, i),
-            selected: null,
-          });
-        }
-      }}
-      onRemove={(i) =>
-        setEditing({
-          layout: editing.layout.filter((_, j) => j !== i),
-          selected: null,
-        })
-      }
-      onAdd={() => setSheet({ kind: "catalog" })}
-    />
-  ) : live ? (
-    <Grid
-      layout={layout}
-      ctx={ctx}
-      busy={busy}
-      offline={offline}
-      onKey={onKey}
-      onLabels={() => setSheet({ kind: "labels" })}
-      onBlocked={(why) => toast("info", why)}
-      onTooShort={(id) =>
-        id === "stop" && toast("info", t("deck.key.stop.hint"))
-      }
-    />
-  ) : (
-    <Ready
-      state={state}
-      offline={offline}
-      busy={busy.has("start")}
-      onTitle={() => setSheet({ kind: "title" })}
-      onGoLive={goLive}
-      onBlocked={(why) => toast("info", why)}
-    />
+  const deckContent = (
+    <HoldMode.Provider value={mode}>
+      {editing ? (
+        <EditGrid
+          layout={editing.layout}
+          ctx={ctx}
+          selected={editing.selected}
+          onPick={(i) => {
+            const { selected } = editing;
+            if (selected === null) setEditing({ ...editing, selected: i });
+            else if (selected === i) setEditing({ ...editing, selected: null });
+            else {
+              buzz(10);
+              setEditing({
+                layout: swap(editing.layout, selected, i),
+                selected: null,
+              });
+            }
+          }}
+          onRemove={(i) =>
+            setEditing({
+              layout: editing.layout.filter((_, j) => j !== i),
+              selected: null,
+            })
+          }
+          onAdd={() => setSheet({ kind: "catalog" })}
+        />
+      ) : live ? (
+        <Grid
+          layout={layout}
+          ctx={ctx}
+          busy={busy}
+          offline={offline}
+          onKey={onKey}
+          onLabels={openLabels}
+          onBlocked={showBlocked}
+          onTooShort={showHint}
+        />
+      ) : (
+        <Ready
+          state={state}
+          offline={offline}
+          busy={busy.has("start")}
+          onTitle={() => setSheet({ kind: "title" })}
+          onGoLive={goLive}
+          onBlocked={showBlocked}
+        />
+      )}
+    </HoldMode.Provider>
   );
 
   const chat = (
     <Chat
+      light={prefs.theme === "light"}
       messages={conn.chat}
+      unread={unread}
+      onFollow={setFollowing}
       highlight={state.highlight}
       canHighlight={!offline}
-      onHighlight={(m) => void highlightChat(m)}
-      onClearHighlight={() => void clearHighlightChat()}
-      canReply={(platform) =>
-        state.chatPlatforms.includes(platform) && !offline
-      }
+      onHighlight={highlightChat}
+      onClearHighlight={clearHighlightChat}
+      canReply={canReply}
       onReply={openReply}
     />
   );
-  const health = (
-    <Health
-      state={state}
-      onTarget={(target) => setSheet({ kind: "target", id: target.id })}
-      onMic={() => void setMic(!mic?.muted)}
-    />
-  );
+  const health = <Health state={state} onTarget={openTarget} onMic={flipMic} />;
   const composer = (
-    <Composer
-      platforms={state.chatPlatforms}
-      draft={draft}
-      onDraft={setDraft}
-      busy={busy.has("say") || offline}
-      inputRef={inputRef}
-      onSend={() =>
-        void say(draft.text.trim(), draft.platform, () =>
-          setDraft((d) => ({ ...d, text: "" })),
-        )
-      }
-    />
+    <>
+      {retryMessage && (
+        <div className="deck-send-failure" role="status">
+          {retryMessage.notice}
+          <button
+            className="btn"
+            disabled={offline || busy.has("say")}
+            onClick={() =>
+              void run("say", () =>
+                postMessage(
+                  retryMessage.text,
+                  retryMessage.platform,
+                  retryMessage.ids,
+                ),
+              )
+            }
+          >
+            {t("deck.send.retry")}
+          </button>
+          <button
+            className="btn"
+            aria-label={t("deck.toast.close")}
+            onClick={() => setRetryMessage(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      <Composer
+        platforms={state.chatPlatforms}
+        draft={draft}
+        onDraft={setDraft}
+        busy={busy.has("say") || offline}
+        inputRef={inputRef}
+        onSend={() =>
+          void say(draft.text.trim(), draft.platform, () =>
+            setDraft((d) => (d === draft ? { ...d, text: "" } : d)),
+          )
+        }
+      />
+    </>
   );
 
   const target =
@@ -1075,6 +1224,7 @@ export function Shell({
       {sheet.kind === "how" && <HowSheet onClose={closeSheet} />}
       {sheet.kind === "prefs" && (
         <PrefsSheet
+          wake={wake}
           prefs={prefs}
           samplePlatform={state.chatPlatforms[0] ?? state.targets[0]?.platform}
           onChange={setPrefs}

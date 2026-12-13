@@ -17,6 +17,7 @@ function FragmentImage({
   if (broken) return <span>{alt}</span>;
   return (
     <img
+      decoding="async"
       src={src}
       alt={alt}
       title={alt}
@@ -42,7 +43,7 @@ function piece(
           src={f.url}
           alt={text}
           className={cn(
-            "mx-0.5 inline-block w-auto align-middle",
+            "mx-0.5 inline-block w-auto min-w-[1.4em] align-middle",
             f.giant ? "h-20" : "h-[1.4em]",
           )}
         />
@@ -56,7 +57,7 @@ function piece(
           key={key}
           src={f.url}
           alt={text}
-          className="my-0.5 inline-block max-h-28 max-w-full rounded-md align-middle"
+          className="my-0.5 inline-block h-28 max-w-full object-contain rounded-md align-middle"
         />
       ) : (
         <span key={key}>{text}</span>

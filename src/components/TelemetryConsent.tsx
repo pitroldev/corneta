@@ -75,7 +75,7 @@ export function TelemetryConsentNotice() {
     <Modal
       title={t("components.telemetry.notice.title")}
       onClose={defer}
-      className="max-w-lg overflow-hidden rounded-xl bg-surface pop"
+      className="max-w-lg rounded-xl bg-surface pop"
     >
       <div className="border-b-2 border-brass/40 bg-brass px-6 py-6 text-brass-ink">
         <div className="mb-3 grid size-12 -rotate-3 place-items-center rounded-lg bg-brass-ink text-brass pop-sm">

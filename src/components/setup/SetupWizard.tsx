@@ -192,7 +192,6 @@ export function SetupWizard({
                 >
                   {current && (
                     <m.span
-                      layoutId="setup-rail-active"
                       className="absolute inset-y-1.5 left-0 w-1 rounded-sm bg-brass-ink"
                       transition={{
                         type: "spring",

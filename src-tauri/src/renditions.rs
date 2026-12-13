@@ -83,8 +83,16 @@ pub(crate) fn plan(
     let mut encoding_config = config.clone();
     encoding_config.mode = "per-platform".into();
     for target in config.targets.iter().filter(|target| {
-        target.enabled && engine::effective_action(&config.mode, target) == "transcode"
+        target.enabled
+            && (config.settings.loudness_normalize
+                || engine::effective_action(&config.mode, target) == "transcode")
     }) {
+        encoding_config.mode = if engine::effective_action(&config.mode, target) == "copy" {
+            "passthrough"
+        } else {
+            "per-platform"
+        }
+        .into();
         let mut local = target.clone();
         local.encoding.preset = Some(engine::effective_preset(target));
         local.platform_id = "rendition".into();
@@ -129,6 +137,8 @@ pub(crate) struct Rendition {
     pub url: String,
     pub ready: Arc<AtomicBool>,
     pub failed: Arc<AtomicBool>,
+    pub changed: Arc<tokio::sync::Notify>,
+    demand_ready: Arc<tokio::sync::Notify>,
     demand: Arc<AtomicUsize>,
 }
 
@@ -140,7 +150,9 @@ impl Drop for Lease {
 }
 impl Rendition {
     pub fn acquire(&self) -> Lease {
-        self.demand.fetch_add(1, Ordering::Relaxed);
+        if self.demand.fetch_add(1, Ordering::Relaxed) == 0 {
+            self.demand_ready.notify_one();
+        }
         Lease(self.demand.clone())
     }
 }
@@ -151,11 +163,13 @@ pub(crate) fn start(
     running: &Arc<AtomicBool>,
     primary_signal: &Arc<AtomicBool>,
     vertical_signal: &Arc<AtomicBool>,
+    sources: &[crate::gpu_pipeline::SourceCache; 2],
+    group: &'static str,
 ) -> HashMap<String, Rendition> {
     let mut targets = HashMap::new();
     let generation = app.state::<AppState>().engine.lock().unwrap().start_gen;
     for (index, mut plan) in plans.into_iter().enumerate() {
-        plan.url = format!("{}_{generation}", plan.url);
+        plan.url = format!("{}_{group}_{generation}", plan.url);
         if let Some(output) = plan.args.last_mut() {
             *output = plan.url.clone();
         }
@@ -163,6 +177,8 @@ pub(crate) fn start(
             url: plan.url,
             ready: Arc::new(AtomicBool::new(false)),
             failed: Arc::new(AtomicBool::new(false)),
+            changed: Default::default(),
+            demand_ready: Default::default(),
             demand: Arc::new(AtomicUsize::new(0)),
         };
         for target in plan.targets {
@@ -170,23 +186,25 @@ pub(crate) fn start(
         }
         let app = app.clone();
         let running = running.clone();
+        let cache = sources[usize::from(plan.is_vertical)].clone();
         let signal = if plan.is_vertical {
             vertical_signal.clone()
         } else {
             primary_signal.clone()
         };
         tauri::async_runtime::spawn(async move {
-            let id = format!("__rendition_{generation}_{index}");
+            let id = format!("__rendition_{group}_{generation}_{index}");
             let mut failures = 0;
             let mut gpu_pipeline = crate::gpu_pipeline::enabled();
             while running.load(Ordering::Relaxed) && !rendition.failed.load(Ordering::Relaxed) {
                 if !signal.load(Ordering::Relaxed) || rendition.demand.load(Ordering::Relaxed) == 0
                 {
-                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    tokio::select! { _=rendition.demand_ready.notified()=>{}, _=tokio::time::sleep(Duration::from_millis(700))=>{} }
                     continue;
                 }
                 let accelerated = if gpu_pipeline {
-                    crate::gpu_pipeline::candidate_for_live(&app, &plan.args, &running).await
+                    crate::gpu_pipeline::candidate_for_live(&cache, &app, &plan.args, &running)
+                        .await
                 } else {
                     None
                 };
@@ -203,7 +221,8 @@ pub(crate) fn start(
                     .sidecar(crate::media_tools::FFMPEG)
                     .and_then(|command| command.args(args).spawn());
                 let Ok((mut events, child)) = spawned else {
-                    rendition.failed.store(true, Ordering::Relaxed);
+                    rendition.failed.store(true, Ordering::Release);
+                    rendition.changed.notify_waiters();
                     break;
                 };
                 crate::job::adopt_pid(child.pid());
@@ -221,8 +240,8 @@ pub(crate) fn start(
                     tokio::select! {
                         event = events.recv() => match event {
                             Some(CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes)) => {
-                                if progress.observe(&String::from_utf8_lossy(&bytes), Instant::now()) {
-                                    rendition.ready.store(true, Ordering::Relaxed);
+                                if progress.observe(&String::from_utf8_lossy(&bytes), Instant::now()) && !rendition.ready.swap(true,Ordering::Release) {
+                                    rendition.changed.notify_waiters();
                                 }
                             }
                             Some(CommandEvent::Terminated(_)) | None => break,
@@ -261,7 +280,8 @@ pub(crate) fn start(
                         continue;
                     }
                     if record_failure(&mut failures, &progress) {
-                        rendition.failed.store(true, Ordering::Relaxed);
+                        rendition.failed.store(true, Ordering::Release);
+                        rendition.changed.notify_waiters();
                         log::warn!("shared encoder unavailable; destinations reverting to independent conversion");
                     }
                     tokio::time::sleep(Duration::from_secs(1)).await;
@@ -365,6 +385,8 @@ mod tests {
             url: "local".into(),
             ready: Arc::new(AtomicBool::new(true)),
             failed: Arc::new(AtomicBool::new(false)),
+            changed: Default::default(),
+            demand_ready: Default::default(),
             demand: Arc::new(AtomicUsize::new(0)),
         };
         let a = rendition.acquire();

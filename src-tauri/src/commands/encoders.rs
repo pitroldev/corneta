@@ -1,9 +1,9 @@
-#[cfg(windows)]
-use super::quiet_command;
 use crate::http_client as ureq;
 use crate::i18n::Msg;
+#[cfg(target_os = "linux")]
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "linux")]
 use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_shell::ShellExt;
@@ -99,16 +99,32 @@ fn save_encoder_probe(app: &AppHandle, signature: String, available: [bool; 4]) 
 
 #[cfg(windows)]
 fn gpu_driver_signature() -> String {
-    // Hardware or driver changes invalidate the persisted probe result.
-    let script = "Get-CimInstance Win32_VideoController | Sort-Object PNPDeviceID | ForEach-Object { '{0}:{1}:{2}' -f $_.PNPDeviceID,$_.DriverVersion,$_.VideoProcessor }";
-    quiet_command("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .output()
-        .ok()
-        .filter(|output| output.status.success())
-        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
-        .filter(|signature| !signature.is_empty())
-        .unwrap_or_else(|| "gpu-desconhecida".into())
+    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
+    let root = RegKey::predef(HKEY_LOCAL_MACHINE);
+    let Ok(class) = root.open_subkey(
+        r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}",
+    ) else {
+        return "gpu-unknown".into();
+    };
+    let mut drivers = Vec::new();
+    for name in class
+        .enum_keys()
+        .flatten()
+        .filter(|s| s.len() == 4 && s.bytes().all(|b| b.is_ascii_digit()))
+    {
+        let Ok(key) = class.open_subkey(name) else {
+            continue;
+        };
+        let read = |field: &str| key.get_value::<String, _>(field).unwrap_or_default();
+        drivers.push(format!(
+            "{}:{}:{}",
+            read("MatchingDeviceId"),
+            read("DriverVersion"),
+            read("DriverDesc")
+        ));
+    }
+    drivers.sort();
+    drivers.join("|")
 }
 
 #[cfg(target_os = "linux")]
@@ -129,28 +145,26 @@ fn gpu_driver_signature() -> String {
 #[cfg(not(any(windows, target_os = "linux")))]
 fn gpu_driver_signature() -> String {
     // Include the OS version to invalidate VideoToolbox results after system updates.
-    sysinfo::System::long_os_version().unwrap_or_else(|| "sistema-desconhecido".into())
+    sysinfo::System::long_os_version().unwrap_or_else(|| "unknown-os".into())
 }
 
 async fn encoder_environment_signature(app: &AppHandle) -> String {
-    let ffmpeg_version = async {
-        match app.shell().sidecar(crate::media_tools::FFMPEG) {
-            Ok(command) => command
-                .args(["-version"])
-                .output()
-                .await
-                .ok()
-                .filter(|output| output.status.success() && !output.stdout.is_empty())
-                .map(|output| URL_SAFE_NO_PAD.encode(Sha256::digest(output.stdout)))
-                .unwrap_or_else(|| "ffmpeg-unknown".into()),
-            Err(_) => "ffmpeg-unavailable".into(),
-        }
-    };
-    let (ffmpeg, gpu) = tokio::join!(
-        ffmpeg_version,
-        tauri::async_runtime::spawn_blocking(gpu_driver_signature)
-    );
-    let gpu = gpu.unwrap_or_else(|_| "gpu-desconhecida".into());
+    let (ffmpeg, gpu) = tauri::async_runtime::spawn_blocking(|| {
+        let ffmpeg = crate::compositor::ffmpeg_path()
+            .and_then(|p| {
+                let meta = p.metadata().ok()?;
+                Some(format!(
+                    "{}:{}:{:?}",
+                    p.display(),
+                    meta.len(),
+                    meta.modified().ok()?
+                ))
+            })
+            .unwrap_or_else(|| "ffmpeg-unavailable".into());
+        (ffmpeg, gpu_driver_signature())
+    })
+    .await
+    .unwrap_or_default();
     format!(
         "{}|{}|{}|{}|{}",
         ENCODER_CACHE_SCHEMA,
@@ -161,11 +175,12 @@ async fn encoder_environment_signature(app: &AppHandle) -> String {
     )
 }
 
-async fn probe_encoder(app: AppHandle, codec: &'static str) -> bool {
-    let Ok(command) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
-        return false;
-    };
-    let result = command
+async fn probe_encoder(app: AppHandle, codec: &'static str) -> Option<bool> {
+    if (codec == "h264_videotoolbox") != cfg!(target_os = "macos") {
+        return Some(false);
+    }
+    let command = app.shell().sidecar(crate::media_tools::FFMPEG).ok()?;
+    let (mut events, child) = command
         .args([
             "-hide_banner",
             "-loglevel",
@@ -173,63 +188,108 @@ async fn probe_encoder(app: AppHandle, codec: &'static str) -> bool {
             "-f",
             "lavfi",
             "-i",
-            "color=c=black:s=1280x720:r=30",
+            "color=c=black:s=256x256:r=30",
             "-frames:v",
-            "3",
+            "1",
             "-c:v",
             codec,
             "-f",
             "null",
             "-",
         ])
-        .output()
-        .await;
-    matches!(result, Ok(ref output) if output.status.success())
+        .spawn()
+        .ok()?;
+    crate::job::adopt_pid(child.pid());
+    let mut child = ProbeChild(Some(child));
+    use tauri_plugin_shell::process::CommandEvent;
+    let exit = async {
+        while let Some(event) = events.recv().await {
+            if let CommandEvent::Terminated(status) = event {
+                return status.code;
+            }
+        }
+        None
+    };
+    match tokio::time::timeout(std::time::Duration::from_secs(4), exit).await {
+        Ok(code) => {
+            child.0.take();
+            code.map(|value| value == 0)
+        }
+        Err(_) => {
+            log::warn!("encoder probe timed out for {codec}");
+            drop(child);
+            let _ = tokio::time::timeout(std::time::Duration::from_secs(1), async {
+                while let Some(event) = events.recv().await {
+                    if matches!(event, CommandEvent::Terminated(_)) {
+                        break;
+                    }
+                }
+            })
+            .await;
+            None
+        }
+    }
+}
+
+struct ProbeChild(Option<tauri_plugin_shell::process::CommandChild>);
+impl Drop for ProbeChild {
+    fn drop(&mut self) {
+        if let Some(child) = self.0.take() {
+            let _ = child.kill();
+        }
+    }
 }
 
 // A listed codec may lack usable hardware; validate it with an actual encode.
 async fn probe_hw_encoders(app: &AppHandle) -> [bool; 4] {
     let app = app.clone();
-    *HW_PROBE
-        .get_or_init(|| async move {
-            let signature = encoder_environment_signature(&app).await;
-            let app_for_cache = app.clone();
-            let signature_for_cache = signature.clone();
-            if let Ok(Some(cached)) = tauri::async_runtime::spawn_blocking(move || {
-                cached_encoder_probe(&app_for_cache, &signature_for_cache)
-            })
-            .await
-            {
-                log::info!("hardware encoders: valid persisted cache");
-                return cached;
-            }
-
-            let (nvenc, qsv, amf, videotoolbox) = tokio::join!(
-                probe_encoder(app.clone(), HW_ENCODERS[0].2),
-                probe_encoder(app.clone(), HW_ENCODERS[1].2),
-                probe_encoder(app.clone(), HW_ENCODERS[2].2),
-                probe_encoder(app.clone(), HW_ENCODERS[3].2),
-            );
-            let available = [nvenc, qsv, amf, videotoolbox];
-            log::info!(
-                "verified hardware encoders: {}",
-                HW_ENCODERS
-                    .iter()
-                    .zip(available)
-                    .filter(|(_, works)| *works)
-                    .map(|((kind, ..), _)| *kind)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
-            let app_for_cache = app.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                save_encoder_probe(&app_for_cache, signature, available)
-            })
-            .await
-            .ok();
-            available
+    let probes = HW_PROBE.get_or_try_init(|| async move {
+        let signature = encoder_environment_signature(&app).await;
+        let app_for_cache = app.clone();
+        let signature_for_cache = signature.clone();
+        if let Ok(Some(cached)) = tauri::async_runtime::spawn_blocking(move || {
+            cached_encoder_probe(&app_for_cache, &signature_for_cache)
         })
         .await
+        {
+            log::info!("hardware encoders: valid persisted cache");
+            return Ok(cached);
+        }
+
+        let (nvenc, qsv, amf, videotoolbox) = tokio::join!(
+            probe_encoder(app.clone(), HW_ENCODERS[0].2),
+            probe_encoder(app.clone(), HW_ENCODERS[1].2),
+            probe_encoder(app.clone(), HW_ENCODERS[2].2),
+            probe_encoder(app.clone(), HW_ENCODERS[3].2),
+        );
+        let probes = [nvenc, qsv, amf, videotoolbox];
+        let available = probes.map(|value| value.unwrap_or(false));
+        if probes.iter().any(Option::is_none) {
+            return Err(available);
+        }
+        log::info!(
+            "verified hardware encoders: {}",
+            HW_ENCODERS
+                .iter()
+                .zip(available)
+                .filter(|(_, works)| *works)
+                .map(|((kind, ..), _)| *kind)
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        let app_for_cache = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            save_encoder_probe(&app_for_cache, signature, available)
+        })
+        .await
+        .ok();
+        Ok(available)
+    });
+    match tokio::time::timeout(std::time::Duration::from_secs(7), probes).await {
+        Ok(Ok(cached)) => *cached,
+        Ok(Err(partial)) => partial,
+        Err(_) => [false; 4],
+    }
 }
 
 pub(crate) async fn detect_hw_encoder(app: &AppHandle) -> Option<String> {
@@ -273,73 +333,91 @@ pub async fn detect_encoders(app: AppHandle) -> Vec<EncoderInfo> {
     out
 }
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+static UPLOAD_EPOCH: AtomicU64 = AtomicU64::new(0);
+static UPLOAD_RUNNING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) fn interrupt_upload() {
+    UPLOAD_EPOCH.fetch_add(1, Ordering::SeqCst);
+}
+
 struct UploadBody {
-    deadline: std::time::Instant,
-    sent: std::sync::Arc<std::sync::atomic::AtomicU64>,
+    deadline: Instant,
+    generation: u64,
+    measured: std::sync::Arc<AtomicU64>,
+    start: Instant,
 }
 
 impl std::io::Read for UploadBody {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if std::time::Instant::now() >= self.deadline {
+        if self.generation != UPLOAD_EPOCH.load(Ordering::SeqCst) {
+            return Err(std::io::ErrorKind::ConnectionAborted.into());
+        }
+        let now = Instant::now();
+        if now >= self.deadline {
             return Ok(0);
         }
         buf.fill(0);
-        self.sent
-            .fetch_add(buf.len() as u64, std::sync::atomic::Ordering::Relaxed);
+        if now >= self.start {
+            self.measured.fetch_add(buf.len() as u64, Ordering::Relaxed);
+        }
         Ok(buf.len())
     }
 }
 
 #[tauri::command]
-pub async fn test_upload() -> Result<f64, String> {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    use std::sync::Arc;
-    use std::time::{Duration, Instant};
-
-    tauri::async_runtime::spawn_blocking(|| {
-        // Exclude TCP slow-start from the measured interval.
-        const CONNS: usize = 6;
-        let warmup = Duration::from_millis(1200);
+pub async fn test_upload(app: AppHandle) -> Result<f64, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = UPLOAD_RUNNING
+            .try_lock()
+            .map_err(|_| Msg::UploadMeasureFailed.now())?;
+        let generation = UPLOAD_EPOCH.load(Ordering::SeqCst);
+        {
+            let state = app.state::<crate::AppState>();
+            let engine = state.engine.lock().unwrap();
+            if engine.live || engine.rehearsing {
+                return Err(Msg::UploadMeasureFailed.now());
+            }
+        }
+        let start = Instant::now() + Duration::from_millis(1200);
         let measure = Duration::from_secs(3);
-
-        let sent = Arc::new(AtomicU64::new(0));
-        let deadline = Instant::now() + warmup + measure + Duration::from_millis(500);
-
-        let handles: Vec<_> = (0..CONNS)
+        let end = start + measure;
+        let deadline = end + Duration::from_millis(500);
+        let handles: Vec<_> = (0..6)
             .map(|_| {
-                let sent = sent.clone();
                 std::thread::spawn(move || {
-                    while Instant::now() < deadline {
-                        let agent = ureq::AgentBuilder::new()
-                            .timeout_write(Duration::from_secs(20))
-                            .timeout_read(Duration::from_secs(20))
-                            .build();
+                    let agent = ureq::AgentBuilder::new()
+                        .timeout_write(Duration::from_millis(4700))
+                        .timeout_read(Duration::from_secs(1))
+                        .build();
+                    let mut accepted = 0u64;
+                    while Instant::now() < end && generation == UPLOAD_EPOCH.load(Ordering::SeqCst)
+                    {
+                        let measured = std::sync::Arc::new(AtomicU64::new(0));
                         let body = UploadBody {
-                            deadline,
-                            sent: sent.clone(),
+                            deadline: end,
+                            generation,
+                            measured: measured.clone(),
+                            start,
                         };
-                        let _ = agent.post("https://speed.cloudflare.com/__up").send(body);
+                        let response = agent
+                            .post("https://speed.cloudflare.com/__up")
+                            .timeout(deadline.saturating_duration_since(Instant::now()))
+                            .send(body);
+                        if !response.is_ok_and(|res| (200..300).contains(&res.status())) {
+                            break;
+                        }
+                        accepted += measured.load(Ordering::Relaxed);
                     }
+                    accepted
                 })
             })
             .collect();
-
-        std::thread::sleep(warmup);
-        let c0 = sent.load(Ordering::Relaxed);
-        let t0 = Instant::now();
-        std::thread::sleep(measure);
-        let c1 = sent.load(Ordering::Relaxed);
-        let secs = t0.elapsed().as_secs_f64();
-
-        for h in handles {
-            let _ = h.join();
-        }
-
-        let bytes = c1.saturating_sub(c0);
-        if bytes == 0 || secs <= 0.0 {
+        let bytes: u64 = handles.into_iter().filter_map(|h| h.join().ok()).sum();
+        if bytes == 0 || generation != UPLOAD_EPOCH.load(Ordering::SeqCst) {
             return Err(Msg::UploadMeasureFailed.now());
         }
-        let mbps = (bytes as f64 * 8.0) / secs / 1_000_000.0;
+        let mbps = bytes as f64 * 8.0 / measure.as_secs_f64() / 1_000_000.0;
         Ok((mbps * 10.0).round() / 10.0)
     })
     .await

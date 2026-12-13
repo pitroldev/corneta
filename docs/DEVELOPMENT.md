@@ -109,6 +109,8 @@ try {
     $env:PATH = "$cornetaMediaTools$([System.IO.Path]::PathSeparator)$cornetaPreviousPath"
     cargo test --manifest-path src-tauri/Cargo.toml --locked --lib splicer -- --ignored --test-threads=1
     if ($LASTEXITCODE -ne 0) { throw 'Media integration tests failed.' }
+    cargo test --manifest-path src-tauri/Cargo.toml --locked --lib paired_decoder_delivers_independent_binary_streams -- --ignored --test-threads=1
+    if ($LASTEXITCODE -ne 0) { throw 'Decoder integration test failed.' }
 } finally {
     $env:PATH = $cornetaPreviousPath
 }

@@ -31,6 +31,17 @@ export function useReportSummaries(
     );
     setSummaries(cached);
     if (!missing.length) return;
+    let pending: typeof cached = {};
+    let count = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      const batch = pending;
+      pending = {};
+      count = 0;
+      setSummaries((current) => ({ ...current, ...batch }));
+    };
     const queue = startReportSummaryQueue({
       ids: missing,
       locale,
@@ -40,13 +51,13 @@ export function useReportSummaries(
         // An estimated listing end time is not a persisted end record.
         if (result?.complete) setCachedSummary(id, result.summary);
         cache.remember(id, revisions.get(id), result?.summary ?? null);
-        setSummaries((current) => ({
-          ...current,
-          [id]: result?.summary ?? null,
-        }));
+        pending[id] = result?.summary ?? null;
+        if (++count >= 5) flush();
+        else timer ??= setTimeout(flush, 200);
       },
     });
     return () => {
+      clearTimeout(timer);
       queue.cancel();
       flushSummaryCache();
     };

@@ -51,8 +51,11 @@ export function markFeedback(
 export function announceMark(
   marks: readonly PlatformMark[],
   i18n: Pick<I18n, "t" | "locale">,
+  time = new Date(),
 ): void {
   const { success, warnings } = markFeedback(marks, i18n);
-  toast.success(success);
+  toast.success(
+    time.toLocaleTimeString(i18n.locale, { hour12: false }) + " · " + success,
+  );
   for (const warning of warnings) toast.info(warning);
 }

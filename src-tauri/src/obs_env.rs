@@ -258,12 +258,14 @@ pub(crate) fn websocket_settings() -> Option<WebSocketSettings> {
     config_dir().and_then(|dir| read_settings_from(&dir))
 }
 
-/// The port OBS's WebSocket server listens on, so a user who changed it still connects.
-pub fn port() -> u16 {
-    websocket_settings()
-        .map(|settings| settings.port)
-        .filter(|port| *port != 0)
-        .unwrap_or(DEFAULT_PORT)
+pub(crate) fn connection(configured: &str) -> (u16, String) {
+    let settings = websocket_settings();
+    let port = settings
+        .as_ref()
+        .map(|s| s.port)
+        .filter(|p| *p != 0)
+        .unwrap_or(DEFAULT_PORT);
+    (port, password_from(settings.as_ref(), configured))
 }
 
 /// OBS's settings are the source of truth for its own password; the one typed in Corneta only
@@ -274,10 +276,6 @@ pub(crate) fn password_from(settings: Option<&WebSocketSettings>, configured: &s
         Some(settings) if !settings.password.is_empty() => settings.password.clone(),
         _ => configured.to_string(),
     }
-}
-
-pub fn password(configured: &str) -> String {
-    password_from(websocket_settings().as_ref(), configured)
 }
 
 #[cfg(windows)]

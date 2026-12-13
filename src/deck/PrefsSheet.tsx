@@ -82,11 +82,13 @@ function Choice<T extends string | number>({
 
 /** What this phone shows and how big: saved on the phone, so each device can differ. */
 export function PrefsSheet({
+  wake,
   prefs,
   samplePlatform,
   onChange,
   onClose,
 }: {
+  wake: "active" | "unavailable" | "off" | "video";
   prefs: DeckPrefs;
   /** A platform from this stream, for the chat sample. */
   samplePlatform?: string;
@@ -184,11 +186,43 @@ export function PrefsSheet({
           checked={prefs.notify.micMuted}
           onChange={notify("micMuted")}
         />
+        {typeof navigator.vibrate === "function" && (
+          <Switch
+            label={t("deck.prefs.vibrate")}
+            sub={t("deck.prefs.vibrateHint")}
+            checked={prefs.vibrate}
+            onChange={(vibrate) => onChange({ ...prefs, vibrate })}
+          />
+        )}
         <Switch
-          label={t("deck.prefs.vibrate")}
-          sub={t("deck.prefs.vibrateHint")}
-          checked={prefs.vibrate}
-          onChange={(vibrate) => onChange({ ...prefs, vibrate })}
+          label={t("deck.prefs.guardKeys")}
+          sub={t("deck.prefs.guardKeysHint")}
+          checked={prefs.guardKeys}
+          onChange={(guardKeys) => onChange({ ...prefs, guardKeys })}
+        />
+        <Switch
+          label={t("deck.prefs.twoTaps")}
+          sub={t("deck.prefs.twoTapsHint")}
+          checked={prefs.twoTaps}
+          onChange={(twoTaps) => onChange({ ...prefs, twoTaps })}
+        />
+        <Switch
+          label={t("deck.prefs.keepAwake")}
+          sub={t(("deck.wake." + wake) as "deck.wake.active")}
+          checked={prefs.keepAwake}
+          onChange={(keepAwake) => onChange({ ...prefs, keepAwake })}
+        />
+        <Switch
+          label={t("deck.prefs.allowVideo")}
+          sub={t("deck.prefs.allowVideoHint")}
+          checked={prefs.allowVideo}
+          onChange={(allowVideo) => onChange({ ...prefs, allowVideo })}
+        />
+        <Switch
+          label={t("deck.prefs.alarm")}
+          sub={t("deck.prefs.alarmHint")}
+          checked={prefs.alarm}
+          onChange={(alarm) => onChange({ ...prefs, alarm })}
         />
       </div>
       <div className="group spaced-top">

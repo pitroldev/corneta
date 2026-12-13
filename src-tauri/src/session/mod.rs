@@ -24,6 +24,13 @@ pub(crate) use domain::parse_video_name;
 pub use domain::{chat_path, valid_session_id, SessionMeta};
 
 /// Storage failures must not interrupt the live stream.
+pub struct JournalSummary {
+    first: String,
+    tail: Option<String>,
+    len: u64,
+    modified: Option<u64>,
+}
+
 pub trait SessionStore {
     /// Append within this file's independent capacity limit.
     fn append(&self, file: &Path, line: &Value, cap: u64);
@@ -35,10 +42,18 @@ pub trait SessionStore {
     fn len(&self, file: &Path) -> u64;
     /// Read at most max bytes from the tail.
     fn tail(&self, file: &Path, max: u64) -> Option<String>;
-    fn first_line(&self, file: &Path) -> Option<String>;
+    fn summary(&self, file: &Path, max: u64) -> Option<JournalSummary>;
     fn read(&self, file: &Path) -> Option<String>;
-    /// Modification time in epoch milliseconds.
-    fn modified_ms(&self, file: &Path) -> Option<u64>;
+    fn video_files(&self, dir: &Path) -> Vec<domain::VideoFile> {
+        self.list(dir)
+            .into_iter()
+            .filter_map(|path| {
+                let id = domain::video_id_of(&path)?;
+                let len = self.len(&path);
+                Some(domain::VideoFile { path, len, id })
+            })
+            .collect()
+    }
     /// Return unfiltered directory entries; callers enforce filename policy.
     fn list(&self, dir: &Path) -> Vec<PathBuf>;
     /// Size of a regular, writable file, without following links. Pruning never touches links,
@@ -148,8 +163,11 @@ pub fn end_session(path: &Path) {
 
 /// Recover interrupted sessions at startup, before another session can begin.
 pub fn recover_incomplete_sessions(app: &AppHandle) {
-    let Some(dir) = sessions_dir(app) else { return };
-    recover_all(&DiskStore, &dir, now_ms());
+    app.state::<crate::AppState>().recovery.get_or_init(|| {
+        let _guard = crate::replay_commands::mutation_guard();
+        let Some(dir) = sessions_dir(app) else { return };
+        recover_all(&DiskStore, &dir, now_ms());
+    });
 }
 
 fn recover_all(store: &dyn SessionStore, dir: &Path, now: u64) {
@@ -303,10 +321,10 @@ pub fn record_chat_gap(session: &Path, from: u64) {
     );
 }
 
-pub fn record_chat_delete(session: &Path, native_id: &str) {
+pub fn record_chat_delete(session: &Path, event: &serde_json::Value) {
     DiskStore.append(
         &chat_path(session),
-        &domain::chat_delete_line(now_ms(), native_id),
+        &domain::chat_delete_line(now_ms(), event),
         MAX_CHAT_BYTES,
     );
 }
@@ -325,25 +343,45 @@ pub fn list_sessions(app: &AppHandle, video_dir: Option<&Path>) -> Vec<SessionMe
     list_in(&DiskStore, &dir, &recorded)
 }
 
+pub(crate) fn latest_session_ended_at(app: &AppHandle) -> Option<u64> {
+    let dir = sessions_dir(app)?;
+    let mut files = DiskStore.list(&dir);
+    files.retain(|path| domain::is_session_file(path));
+    files.sort_unstable();
+    files.iter().rev().find_map(|path| {
+        let info = DiskStore.summary(path, domain::TAIL_BYTES)?;
+        let meta = domain::parse_meta_line(&info.first, info.modified)?;
+        Some(
+            info.tail
+                .as_deref()
+                .and_then(|tail| domain::ended_at_from_tail(tail, meta.started_at))
+                .or(meta.ended_at)
+                .unwrap_or(meta.started_at),
+        )
+    })
+}
+
 fn list_in(store: &dyn SessionStore, dir: &Path, recorded: &[String]) -> Vec<SessionMeta> {
+    let recorded: std::collections::HashSet<_> = recorded.iter().collect();
     let mut out: Vec<SessionMeta> = store
         .list(dir)
         .into_iter()
         .filter(|p| domain::is_session_file(p))
         .filter_map(|p| {
-            let mut m = domain::parse_meta_line(&store.first_line(&p)?, store.modified_ms(&p))?;
+            let info = store.summary(&p, domain::TAIL_BYTES)?;
+            let mut m = domain::parse_meta_line(&info.first, info.modified)?;
             // Prefer a recorded end: copying files or editing markers changes mtime, not live duration.
-            if let Some(ended_at) = store
-                .tail(&p, domain::TAIL_BYTES)
+            if let Some(ended_at) = info
+                .tail
                 .as_deref()
                 .and_then(|tail| domain::ended_at_from_tail(tail, m.started_at))
             {
                 m.ended_at = Some(ended_at);
                 m.duration_sec = ended_at.saturating_sub(m.started_at) / 1000;
             }
-            m.has_video = recorded.iter().any(|id| id == &m.id);
+            m.has_video = recorded.contains(&m.id);
             m.has_chat = store.len(&chat_path(&p)) > 0;
-            m.source_revision = format!("{}:{}", store.len(&p), store.modified_ms(&p).unwrap_or(0));
+            m.source_revision = format!("{}:{}", info.len, info.modified.unwrap_or(0));
             Some(m)
         })
         .collect();
@@ -394,12 +432,22 @@ pub fn read_bytes(app: &AppHandle, id: &str, chat: bool) -> Option<Vec<u8>> {
 
 pub fn delete_session(app: &AppHandle, id: &str, video_dir: Option<&Path>) -> Result<(), String> {
     let path = session_path(app, id).ok_or_else(|| Msg::SessionInvalidId.now())?;
-    DiskStore.remove(&chat_path(&path));
     delete_recordings(app, id, video_dir)?;
-    match std::fs::remove_file(&path) {
+    remove_attachment(&chat_path(&path))?;
+    remove_attachment(&path)
+}
+
+fn remove_attachment(path: &Path) -> Result<(), String> {
+    match DiskStore.remove_checked(path) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(Msg::SessionDeleteFailed { e: &e.to_string() }.now()),
+        Err(e) => Err(Msg::SessionDeleteFailed {
+            e: &format!(
+                "{} ({e})",
+                path.file_name().unwrap_or_default().to_string_lossy()
+            ),
+        }
+        .now()),
     }
 }
 
@@ -412,13 +460,46 @@ pub fn delete_recordings(
     if !valid_session_id(id) {
         return Err(Msg::SessionInvalidId.now());
     }
+    let mut failures = Vec::new();
     for dir in video_dirs(app, video_dir) {
-        for f in video_files(&DiskStore, &dir) {
-            if f.id == id {
-                crate::replay_media::revoke_path(&f.path);
-                DiskStore.remove(&f.path);
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                failures.push(
+                    Msg::SessionDeleteFailed {
+                        e: &error.to_string(),
+                    }
+                    .now(),
+                );
+                continue;
+            }
+        };
+        for entry in entries {
+            let path = match entry {
+                Ok(entry) => entry.path(),
+                Err(error) => {
+                    failures.push(
+                        Msg::SessionDeleteFailed {
+                            e: &error.to_string(),
+                        }
+                        .now(),
+                    );
+                    continue;
+                }
+            };
+            if domain::video_id_of(&path).as_deref() != Some(id) {
+                continue;
+            }
+            if let Err(error) = remove_attachment(&path) {
+                failures.push(error);
+            } else {
+                crate::replay_media::revoke_path(&path);
             }
         }
+    }
+    if !failures.is_empty() {
+        return Err(failures.join("\n"));
     }
     Ok(())
 }
@@ -439,15 +520,7 @@ fn video_dirs(app: &AppHandle, configured: Option<&Path>) -> Vec<PathBuf> {
 }
 
 fn video_files(store: &dyn SessionStore, dir: &Path) -> Vec<domain::VideoFile> {
-    store
-        .list(dir)
-        .into_iter()
-        .filter_map(|path| {
-            let id = domain::video_id_of(&path)?;
-            let len = store.len(&path);
-            Some(domain::VideoFile { path, len, id })
-        })
-        .collect()
+    store.video_files(dir)
 }
 
 fn prunable_video_files(store: &dyn SessionStore, dir: &Path) -> Vec<domain::VideoFile> {
@@ -579,9 +652,11 @@ fn apply_video_prune_with(
         }
         log::info!("removing orphaned recording: {}", path.display());
         crate::replay_media::revoke_path(path);
-        store.remove(path);
+        if !store.remove(path) {
+            retained_orphans = retained_orphans.saturating_add(store.len(path));
+        }
     }
-    let mut total = plan.total.saturating_add(retained_orphans);
+    let mut total = plan.total;
     for (path, len) in plan.candidates {
         if total <= plan.budget {
             break;
@@ -598,7 +673,9 @@ fn apply_video_prune_with(
             total = total.saturating_sub(len);
         }
     }
-    total.saturating_sub(plan.budget)
+    total
+        .saturating_add(retained_orphans)
+        .saturating_sub(plan.budget)
 }
 
 #[cfg(test)]

@@ -60,8 +60,19 @@ enum Method {
     Delete,
 }
 
+fn shared_agent() -> &'static ureq3::Agent {
+    static AGENT: std::sync::OnceLock<ureq3::Agent> = std::sync::OnceLock::new();
+    AGENT.get_or_init(|| {
+        ureq3::Agent::new_with_config(
+            ureq3::Agent::config_builder()
+                .http_status_as_error(false)
+                .build(),
+        )
+    })
+}
+
 pub struct Request {
-    agent: Option<ureq3::Agent>,
+    agent: ureq3::Agent,
     method: Method,
     url: String,
     headers: Vec<(String, String)>,
@@ -71,7 +82,7 @@ pub struct Request {
 impl Request {
     fn new(agent: Option<ureq3::Agent>, method: Method, url: impl ToString) -> Self {
         Self {
-            agent,
+            agent: agent.unwrap_or_else(|| shared_agent().clone()),
             method,
             url: url.to_string(),
             headers: Vec::new(),
@@ -93,11 +104,11 @@ impl Request {
         for (name, value) in &self.headers {
             request = request.header(name, value);
         }
-        request
-            .config()
-            .timeout_global(self.timeout)
-            .http_status_as_error(false)
-            .build()
+        if let Some(timeout) = self.timeout {
+            request.config().timeout_global(Some(timeout)).build()
+        } else {
+            request
+        }
     }
 
     fn response(
@@ -115,38 +126,23 @@ impl Request {
     pub fn call(self) -> Result<Response, Error> {
         let result = match self.method {
             Method::Get => {
-                let request = match &self.agent {
-                    Some(agent) => agent.get(&self.url),
-                    None => ureq3::get(&self.url),
-                };
+                let request = self.agent.get(&self.url);
                 self.configure(request).call()
             }
             Method::Delete => {
-                let request = match &self.agent {
-                    Some(agent) => agent.delete(&self.url),
-                    None => ureq3::delete(&self.url),
-                };
+                let request = self.agent.delete(&self.url);
                 self.configure(request).call()
             }
             Method::Post => {
-                let request = match &self.agent {
-                    Some(agent) => agent.post(&self.url),
-                    None => ureq3::post(&self.url),
-                };
+                let request = self.agent.post(&self.url);
                 self.configure(request).send_empty()
             }
             Method::Put => {
-                let request = match &self.agent {
-                    Some(agent) => agent.put(&self.url),
-                    None => ureq3::put(&self.url),
-                };
+                let request = self.agent.put(&self.url);
                 self.configure(request).send_empty()
             }
             Method::Patch => {
-                let request = match &self.agent {
-                    Some(agent) => agent.patch(&self.url),
-                    None => ureq3::patch(&self.url),
-                };
+                let request = self.agent.patch(&self.url);
                 self.configure(request).send_empty()
             }
         };
@@ -160,38 +156,23 @@ impl Request {
     fn send_bytes(self, body: &[u8]) -> Result<Response, Error> {
         let result = match self.method {
             Method::Get => {
-                let request = match &self.agent {
-                    Some(agent) => agent.get(&self.url),
-                    None => ureq3::get(&self.url),
-                };
+                let request = self.agent.get(&self.url);
                 self.configure(request).force_send_body().send(body)
             }
             Method::Delete => {
-                let request = match &self.agent {
-                    Some(agent) => agent.delete(&self.url),
-                    None => ureq3::delete(&self.url),
-                };
+                let request = self.agent.delete(&self.url);
                 self.configure(request).force_send_body().send(body)
             }
             Method::Post => {
-                let request = match &self.agent {
-                    Some(agent) => agent.post(&self.url),
-                    None => ureq3::post(&self.url),
-                };
+                let request = self.agent.post(&self.url);
                 self.configure(request).send(body)
             }
             Method::Put => {
-                let request = match &self.agent {
-                    Some(agent) => agent.put(&self.url),
-                    None => ureq3::put(&self.url),
-                };
+                let request = self.agent.put(&self.url);
                 self.configure(request).send(body)
             }
             Method::Patch => {
-                let request = match &self.agent {
-                    Some(agent) => agent.patch(&self.url),
-                    None => ureq3::patch(&self.url),
-                };
+                let request = self.agent.patch(&self.url);
                 self.configure(request).send(body)
             }
         };
@@ -202,10 +183,7 @@ impl Request {
         let Method::Post = self.method else {
             return Err(Error::Usage("form body requires POST"));
         };
-        let request = match &self.agent {
-            Some(agent) => agent.post(&self.url),
-            None => ureq3::post(&self.url),
-        };
+        let request = self.agent.post(&self.url);
         let request = self.configure(request);
         Self::response(request.send_form(form.iter().copied()))
     }
@@ -214,10 +192,7 @@ impl Request {
         let Method::Post = self.method else {
             return Err(Error::Usage("streaming body requires POST"));
         };
-        let request = match &self.agent {
-            Some(agent) => agent.post(&self.url),
-            None => ureq3::post(&self.url),
-        };
+        let request = self.agent.post(&self.url);
         let request = self.configure(request);
         Self::response(request.send(ureq3::SendBody::from_owned_reader(body)))
     }

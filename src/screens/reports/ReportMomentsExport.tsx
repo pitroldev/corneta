@@ -4,6 +4,7 @@ import { Button } from "../../components/ui";
 import { api } from "../../lib/api";
 import {
   collectMoments,
+  type Moment,
   momentsCsv,
   momentsEdl,
   youtubeChapters,
@@ -39,7 +40,10 @@ export function ReportMomentsExport({
   const headingId = useId();
   const reasonId = useId();
   const [saving, setSaving] = useState<MomentsFile | null>(null);
-  const [clipsOpen, setClipsOpen] = useState(false);
+  // Keep selection indices stable if chat analysis finishes while the modal is open.
+  const [clipMoments, setClipMoments] = useState<readonly Moment[] | null>(
+    null,
+  );
   const timeline = useMemo(
     () => collectMoments(data, highlights, replayIndex),
     [data, highlights, replayIndex],
@@ -136,7 +140,7 @@ export function ReportMomentsExport({
             size="sm"
             variant="primary"
             title={t("reports.clips.action.hint")}
-            onClick={() => setClipsOpen(true)}
+            onClick={() => setClipMoments(timeline.moments)}
           >
             <Film className="size-4" />
             {t("reports.clips.action")}
@@ -191,12 +195,12 @@ export function ReportMomentsExport({
             : null}
         </p>
       ) : null}
-      {clipsOpen && replayIndex && replayIndex.segments.length > 0 ? (
+      {clipMoments && replayIndex && replayIndex.segments.length > 0 ? (
         <Suspense fallback={null}>
           <BatchClipsModal
-            moments={timeline.moments}
+            moments={clipMoments}
             replayIndex={replayIndex}
-            onClose={() => setClipsOpen(false)}
+            onClose={() => setClipMoments(null)}
           />
         </Suspense>
       ) : null}

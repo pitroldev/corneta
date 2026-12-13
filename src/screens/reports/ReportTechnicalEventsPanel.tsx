@@ -450,6 +450,21 @@ function WindowDistribution({
 }) {
   const { t, fmt } = useI18n();
   const duration = Math.max(1, endedAt - startedAt);
+  const ranges = useMemo(() => {
+    const spans: { tStart: number; tEnd: number }[] = [];
+    for (const window of [...group.windows].sort(
+      (a, b) => a.tStart - b.tStart,
+    )) {
+      const last = spans[spans.length - 1];
+      if (
+        last &&
+        window.tStart <= Math.max(last.tEnd, last.tStart + duration * 0.004)
+      )
+        last.tEnd = Math.max(last.tEnd, window.tEnd);
+      else spans.push({ tStart: window.tStart, tEnd: window.tEnd });
+    }
+    return spans;
+  }, [group.windows, duration]);
 
   return (
     <div className="mt-4">
@@ -460,7 +475,7 @@ function WindowDistribution({
           count: group.windows.length,
         })}
       >
-        {group.windows.map((window, index) => {
+        {ranges.map((window, index) => {
           const left = Math.max(
             0,
             Math.min(100, ((window.tStart - startedAt) / duration) * 100),

@@ -1,5 +1,6 @@
 //! Twitch login (device code), token refresh, stream key, moderation and stream info.
 
+use ring::{hmac, rand::SystemRandom};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -22,6 +23,7 @@ const TWITCH_SCOPES: &str =
 const TWITCH_OPTIONAL_SCOPES: &str =
     "channel:read:redemptions channel:read:polls channel:read:predictions channel:read:hype_train";
 
+#[derive(Clone)]
 pub struct TwitchInfo {
     pub user_id: String,
     pub login: String,
@@ -36,7 +38,49 @@ pub(crate) fn missing_twitch_scopes(granted: &[String]) -> Vec<&'static str> {
         .collect()
 }
 
+struct Validation {
+    key: hmac::Key,
+    tag: hmac::Tag,
+    until: Instant,
+    info: TwitchInfo,
+}
+
+impl Validation {
+    fn new(token: &str, info: &TwitchInfo, ttl: Duration) -> Option<Self> {
+        if ttl.is_zero() {
+            return None;
+        }
+        // Keep the token out of the cache and discard the key with this validation.
+        let key = hmac::Key::generate(hmac::HMAC_SHA256, &SystemRandom::new()).ok()?;
+        Some(Self {
+            tag: hmac::sign(&key, token.as_bytes()),
+            key,
+            until: Instant::now() + ttl,
+            info: info.clone(),
+        })
+    }
+
+    fn matches(&self, token: &str) -> bool {
+        self.until > Instant::now()
+            && hmac::verify(&self.key, token.as_bytes(), self.tag.as_ref()).is_ok()
+    }
+}
+
+static VALIDATION: Mutex<Option<Validation>> = Mutex::new(None);
+
+pub(super) fn invalidate_validation() {
+    *VALIDATION.lock().unwrap() = None;
+}
+
 pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
+    if let Some(cached) = VALIDATION
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|v| v.matches(token))
+    {
+        return Some(cached.info.clone());
+    }
     let body = ureq::get("https://id.twitch.tv/oauth2/validate")
         .set("Authorization", &format!("OAuth {token}"))
         .timeout(Duration::from_secs(8))
@@ -45,7 +89,7 @@ pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
         .into_string()
         .ok()?;
     let v: Value = serde_json::from_str(&body).ok()?;
-    Some(TwitchInfo {
+    let info = TwitchInfo {
         user_id: v.get("user_id")?.as_str()?.to_string(),
         login: v.get("login")?.as_str()?.to_lowercase(),
         scopes: v
@@ -58,7 +102,15 @@ pub fn twitch_validate(token: &str) -> Option<TwitchInfo> {
                     .collect()
             })
             .unwrap_or_default(),
-    })
+    };
+    let ttl = v["expires_in"]
+        .as_u64()
+        .unwrap_or(60)
+        .saturating_sub(5)
+        .min(120);
+    let validation = Validation::new(token, &info, Duration::from_secs(ttl));
+    *VALIDATION.lock().unwrap() = validation;
+    Some(info)
 }
 
 pub(crate) fn twitch_fetch_stream_key(
@@ -110,7 +162,10 @@ fn fetch_twitch_stream_key(
             .and_then(|body| serde_json::from_str::<Value>(&body).ok())
             .and_then(|body| twitch_stream_key_from(&body))
             .ok_or_else(|| Msg::TwitchStreamKeyFailed.now()),
-        Err(ureq::Error::Status(401, _)) => Err(Msg::TwitchStreamKeyReconnect.now()),
+        Err(ureq::Error::Status(401, _)) => {
+            invalidate_validation();
+            Err(Msg::TwitchStreamKeyReconnect.now())
+        }
         // Twitch asks clients to show this message: the account has steps left before streaming.
         Err(ureq::Error::Status(403, response)) => {
             let reason = (*response)
@@ -272,7 +327,7 @@ pub(crate) fn twitch_logout(app: &AppHandle) -> Result<SignOutOutcome, String> {
             let token = keys::get_key("twitch_oauth");
             finish_local_logout(
                 || keys::clear_keys(&["twitch_refresh", "twitch_oauth"]),
-                || {},
+                invalidate_validation,
                 || auth_event(app, "twitch", "loggedout", "", "", ""),
             )?;
             Ok(token)
@@ -333,6 +388,11 @@ fn helix(token: &str, client_id: &str, url: &str) -> Option<Value> {
         .set("Client-Id", client_id)
         .timeout(Duration::from_secs(10))
         .call()
+        .inspect_err(|err| {
+            if matches!(err, ureq::Error::Status(401, _)) {
+                invalidate_validation();
+            }
+        })
         .ok()?
         .into_string()
         .ok()?;
@@ -455,6 +515,9 @@ pub(crate) fn twitch_moderate(
                 .send_string(&b.to_string()),
             None => req.call(),
         };
+        if matches!(res, Err(ureq::Error::Status(401, _))) {
+            invalidate_validation();
+        }
         match res {
             Ok(_) => Ok(()),
             Err(ureq::Error::Status(c, r)) => Err(Msg::AuthTwitchApiError {
@@ -535,6 +598,7 @@ pub(crate) fn twitch_set_info(
     {
         Ok(_) => Ok(warn),
         Err(ureq::Error::Status(401, _)) | Err(ureq::Error::Status(403, _)) => {
+            invalidate_validation();
             Err(Msg::StreamInfoTwitchMissingScope.now())
         }
         Err(ureq::Error::Status(c, r)) => Err(Msg::AuthTwitchApiError {
@@ -570,6 +634,9 @@ pub(crate) fn twitch_mark_moment(app: &AppHandle, label: &str) -> MarkOutcome {
         Ok(_) => MarkOutcome::Marked,
         Err(ureq::Error::Status(code, _)) => {
             log::warn!("twitch: marker refused with HTTP {code}");
+            if code == 401 {
+                invalidate_validation();
+            }
             marker_outcome(code)
         }
         Err(e) => {
@@ -629,6 +696,24 @@ fn twitch_game_id(token: &str, client_id: &str, name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validation_is_bound_to_one_token_and_one_cache_lifetime() {
+        let info = TwitchInfo {
+            user_id: "42".into(),
+            login: "streamer".into(),
+            scopes: vec![],
+        };
+        let ttl = Duration::from_secs(120);
+        let mut entry = Validation::new("first", &info, ttl).unwrap();
+        assert!(entry.matches("first"));
+        assert!(!entry.matches("second"));
+        let renewed = Validation::new("first", &info, ttl).unwrap();
+        assert_ne!(entry.tag.as_ref(), renewed.tag.as_ref());
+        entry.until = Instant::now();
+        assert!(!entry.matches("first"));
+        assert!(Validation::new("first", &info, Duration::ZERO).is_none());
+    }
 
     #[test]
     fn helix_streams_confirm_only_a_live_broadcast() {

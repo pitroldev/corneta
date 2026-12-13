@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
-use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 use tungstenite::stream::MaybeTlsStream;
@@ -48,18 +47,14 @@ pub fn start_alerts(app: &AppHandle) {
     let running = {
         let st = app.state::<AppState>();
         let mut a = st.alerts.lock().unwrap();
-        a.running.store(false, Ordering::Relaxed);
+        crate::wake::stop(&a.running);
         let running = Arc::new(AtomicBool::new(true));
         a.running = running.clone();
         running
     };
 
     for src in s.alert_sources.iter().filter(|x| x.enabled) {
-        // Tokens live only in the vault under alert_<id>, never in config.
-        let token = match crate::keys::get_key(&format!("alert_{}", src.id)) {
-            Some(t) if !t.trim().is_empty() => t,
-            _ => continue,
-        };
+        let key = format!("alert_{}", src.id);
         let label = if src.name.trim().is_empty() {
             src.kind.clone()
         } else {
@@ -67,6 +62,12 @@ pub fn start_alerts(app: &AppHandle) {
         };
         let (app2, run2, kind) = (app.clone(), running.clone(), src.kind.clone());
         tauri::async_runtime::spawn_blocking(move || {
+            if !run2.load(Ordering::Relaxed) {
+                return;
+            }
+            let Some(token) = crate::keys::get_key(&key).filter(|t| !t.trim().is_empty()) else {
+                return;
+            };
             let mut backoff = Duration::from_secs(3);
             while run2.load(Ordering::Relaxed) {
                 let r = match kind.as_str() {
@@ -92,11 +93,7 @@ pub fn start_alerts(app: &AppHandle) {
 
 pub fn stop_alerts(app: &AppHandle) {
     let st = app.state::<AppState>();
-    st.alerts
-        .lock()
-        .unwrap()
-        .running
-        .store(false, Ordering::Relaxed);
+    crate::wake::stop(&st.alerts.lock().unwrap().running);
 }
 
 const BACKOFF_MAX: Duration = Duration::from_secs(60);
@@ -108,15 +105,7 @@ enum ConnResult {
 }
 
 fn reconnect_wait(running: &AtomicBool, dur: Duration) {
-    let mut left = dur;
-    while left > Duration::ZERO {
-        if !running.load(Ordering::Relaxed) {
-            return;
-        }
-        let step = left.min(Duration::from_millis(200));
-        thread::sleep(step);
-        left -= step;
-    }
+    crate::wake::wait(running, dur);
 }
 
 fn run_streamlabs(

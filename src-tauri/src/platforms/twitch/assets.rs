@@ -8,11 +8,13 @@ use crate::chat::{text_frag, ChatFragment};
 use crate::http_client as ureq;
 use crate::platforms::emotes::{fetch_global_thirdparty, fetch_twitch_channel, ThirdParty};
 
+#[derive(Clone)]
 pub(crate) struct BadgeArt {
     pub url: String,
     pub title: String,
 }
 
+#[derive(Clone)]
 struct CheerTier {
     min_bits: u64,
     url: String,
@@ -25,7 +27,7 @@ pub(crate) struct Helix {
     pub client_id: String,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub(crate) struct ChannelAssets {
     pub thirdparty: ThirdParty,
     /// "set/version" to its image and title.

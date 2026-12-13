@@ -55,8 +55,8 @@ export function peakOf(series: { values: (number | null)[] }[]): number {
 }
 
 /** Break the path when any original sample between downsampled points is missing. */
-export function buildPath(values: (number | null)[], g: PathGeometry): string {
-  let d = "";
+export function downsampleSeries(values: readonly (number | null)[]) {
+  const points: { i: number; v: number; pen: boolean }[] = [];
   let pen = false;
   let prev = -1;
   for (const i of envelopeIndices(values)) {
@@ -72,10 +72,26 @@ export function buildPath(values: (number | null)[], g: PathGeometry): string {
     if (v == null || !Number.isFinite(v)) {
       pen = false;
     } else {
-      d += `${pen ? "L" : "M"}${xAt(i, g).toFixed(1)},${yAt(v, g).toFixed(1)} `;
+      points.push({ i, v, pen });
       pen = true;
     }
     prev = i;
   }
-  return d.trim();
+  return points;
+}
+
+export function projectPath(
+  points: ReturnType<typeof downsampleSeries>,
+  g: PathGeometry,
+) {
+  return points
+    .map(
+      ({ i, v, pen }) =>
+        (pen ? "L" : "M") + xAt(i, g).toFixed(1) + "," + yAt(v, g).toFixed(1),
+    )
+    .join(" ");
+}
+
+export function buildPath(values: (number | null)[], g: PathGeometry) {
+  return projectPath(downsampleSeries(values), g);
 }

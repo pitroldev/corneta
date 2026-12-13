@@ -119,3 +119,20 @@ pub fn resolve_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
     }
     session::sessions_dir(app)
 }
+
+#[test]
+fn concurrent_checks_preserve_existing_files() {
+    let dir = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+    std::fs::create_dir(&dir).unwrap();
+    let sentinel = dir.join(".corneta-write-test");
+    std::fs::write(&sentinel, b"original").unwrap();
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| assert!(check_dir(&dir).ok));
+        }
+    });
+    assert_eq!(std::fs::read(&sentinel).unwrap(), b"original");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    std::fs::remove_file(sentinel).unwrap();
+    std::fs::remove_dir(dir).unwrap();
+}

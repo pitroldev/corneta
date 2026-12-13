@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { m } from "framer-motion";
 import {
   BarChart3,
@@ -16,13 +16,13 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { saveMarker } from "../lib/saveMarker";
 import { shortcutLabel } from "../lib/shortcuts";
-import { announceMark } from "../lib/markMoment";
 import { toast } from "../lib/toast";
-import { cn, errMsg, fmtUptime } from "../lib/utils";
+import { cn, errMsg } from "../lib/utils";
 import { useI18n, type MessageKey } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { useNow } from "../lib/useNow";
+import { LiveUptime } from "./LiveUptime";
 import { useReadiness } from "../lib/useReadiness";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { MESA_ENABLED } from "../lib/flags";
@@ -103,7 +103,7 @@ export const NAV_ORDER: Screen[] = [
 const shortcutOf = (id: Screen) =>
   shortcutLabel(`Alt+${NAV_ORDER.indexOf(id) + 1}`);
 
-export function Sidebar({
+export const Sidebar = memo(function Sidebar({
   screen,
   onNavigate,
   onPreload,
@@ -232,7 +232,7 @@ export function Sidebar({
       <LiveStatus onOpen={() => onNavigate("golive")} />
 
       <nav
-        className="mt-5 flex flex-col gap-1 [@media(max-height:680px)]:mt-3"
+        className="mt-5 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 -mx-1 [@media(max-height:680px)]:mt-3"
         aria-label={t("sidebar.aria")}
       >
         <GroupLabel>{t("sidebar.group.live")}</GroupLabel>
@@ -250,7 +250,7 @@ export function Sidebar({
       </div>
     </aside>
   );
-}
+});
 
 function GroupLabel({
   children,
@@ -278,7 +278,7 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
   const ingestLive = useStore((s) => s.snapshot.ingestLive ?? false);
   const startedAt = useStore((s) => s.snapshot.startedAt);
   const forcedBrb = useStore((s) => s.snapshot.forcedBrb ?? false);
-  const targets = useStore((s) => s.snapshot.targets);
+  const targets = useStore((s) => s.targetStates);
   const brbEnabled = useStore((s) => s.config?.settings.brbEnabled ?? false);
   const recordVideo = useStore((s) => s.config?.settings.recordVideo ?? false);
   const viewers = useStore((s) => s.viewers);
@@ -286,13 +286,21 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
   const [markBusy, setMarkBusy] = useState(false);
 
   const live = state === "live";
-  const now = useNow(live);
   const audience = live && showAudience(viewers);
-  const activeTargets = live ? Object.values(targets).slice(0, 4) : [];
+  const activeTargets = live
+    ? targets
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(["error", "signal-lost", "reconnecting"].includes(b.state)) -
+            Number(["error", "signal-lost", "reconnecting"].includes(a.state)),
+        )
+        .slice(0, 4)
+    : [];
 
   const tone =
     state === "live"
-      ? "bg-live text-white"
+      ? "bg-live text-night"
       : state === "starting"
         ? "bg-brass/15 text-brass"
         : state === "error"
@@ -330,10 +338,7 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
     if (markBusy) return;
     setMarkBusy(true);
     try {
-      const marks = await api.markMoment();
-      announceMark(marks, { t, locale });
-    } catch (error) {
-      toast.error(errMsg(error));
+      await saveMarker({ t, locale });
     } finally {
       setMarkBusy(false);
     }
@@ -342,7 +347,6 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
   if (!live) {
     return (
       <m.button
-        layout
         onClick={onOpen}
         title={t(
           state === "stopped" ? "sidebar.start.title" : "sidebar.live.title",
@@ -374,7 +378,6 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
 
   return (
     <m.div
-      layout
       transition={{ type: "spring", stiffness: 420, damping: 32 }}
       className="overflow-hidden rounded-lg border-2 border-live bg-surface pop"
     >
@@ -382,16 +385,16 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
         type="button"
         onClick={onOpen}
         title={t("sidebar.live.title")}
-        className="flex w-full flex-col gap-1 bg-live px-3 py-2 text-left text-white transition-opacity hover:opacity-95"
+        className="flex w-full flex-col gap-1 bg-live px-3 py-2 text-left text-night transition-opacity hover:opacity-95"
       >
         <span className="flex w-full items-center gap-2">
-          <span className="live-dot size-2.5 shrink-0 rounded-full bg-white" />
+          <span className="live-dot size-2.5 shrink-0 rounded-full bg-current" />
           <span className="min-w-0 flex-1 truncate font-display text-sm font-extrabold uppercase tracking-wide">
             {forcedBrb ? t("sidebar.quick.brb") : label}
           </span>
           {startedAt && (
             <span className="font-display text-sm font-extrabold tabular-nums">
-              {fmtUptime((now - startedAt) / 1000)}
+              <LiveUptime startedAt={startedAt} />
             </span>
           )}
         </span>
@@ -439,13 +442,14 @@ function LiveStatus({ onOpen }: { onOpen: () => void }) {
                   "inline-flex items-center gap-1 truncate",
                   dotCls,
                 )}
-                title={`${tg.name}: ${tg.state}`}
+                title={`${tg.name}: ${t(("golive.state." + (tg.state === "signal-lost" ? "signalLost" : tg.state)) as import("../lib/i18n").MessageKey)}`}
               >
                 <span aria-hidden>●</span>
                 <span className="max-w-16 truncate">{tg.name}</span>
               </span>
             );
           })}
+          {targets.length > 4 && <span>+{targets.length - 4}</span>}
         </div>
       )}
 

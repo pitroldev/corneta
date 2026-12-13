@@ -471,20 +471,45 @@ fn subscribe(
 ) -> Subscribed {
     let mut accepted = 0;
     let mut transient = false;
+    let mut jobs = Vec::new();
     for broadcaster_id in broadcaster_ids {
         for topic in topics_for(granted, *broadcaster_id == user_id) {
-            let body = subscription_body(topic, broadcaster_id, user_id, session_id).to_string();
-            let response =
-                crate::http_client::post("https://api.twitch.tv/helix/eventsub/subscriptions")
-                    .set("Authorization", &format!("Bearer {token}"))
-                    .set("Client-Id", client_id)
-                    .set("Content-Type", "application/json")
-                    .timeout(Duration::from_secs(8))
-                    .send_string(&body);
+            jobs.push((topic, *broadcaster_id));
+        }
+    }
+    for batch in jobs.chunks(3) {
+        let responses = std::thread::scope(|scope| {
+            let pending: Vec<_> = batch
+                .iter()
+                .map(|&(topic, broadcaster_id)| {
+                    scope.spawn(move || {
+                        let body = subscription_body(topic, broadcaster_id, user_id, session_id)
+                            .to_string();
+                        let response = crate::http_client::post(
+                            "https://api.twitch.tv/helix/eventsub/subscriptions",
+                        )
+                        .set("Authorization", &format!("Bearer {token}"))
+                        .set("Client-Id", client_id)
+                        .set("Content-Type", "application/json")
+                        .timeout(Duration::from_secs(8))
+                        .send_string(&body);
+                        (topic, response)
+                    })
+                })
+                .collect();
+            pending
+                .into_iter()
+                .map(|job| job.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        for (topic, response) in responses {
             match response {
                 // 409: this subscription already exists on the session.
                 Ok(_) | Err(crate::http_client::Error::Status(409, _)) => accepted += 1,
-                Err(crate::http_client::Error::Status(401, _)) => return Subscribed::Unauthorized,
+                Err(crate::http_client::Error::Status(401, _)) => {
+                    super::account::invalidate_validation();
+                    return Subscribed::Unauthorized;
+                }
                 // 403: the login is neither the broadcaster nor a moderator of this channel.
                 Err(crate::http_client::Error::Status(status, _)) => {
                     transient |= status == 429 || status >= 500;

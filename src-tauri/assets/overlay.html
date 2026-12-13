@@ -183,6 +183,7 @@
         const TEXT = EN
           ? {
               someone: "someone",
+              followers: (n) => n + " new followers!",
               follow: (U) => `${U} followed the channel!`,
               sub: (U) => `${U} subscribed!`,
               resub: (U) => `${U} subscribed again!`,
@@ -206,6 +207,7 @@
             }
           : {
               someone: "alguém",
+              followers: (n) => n + " novos seguidores!",
               follow: (U) => `${U} seguiu o canal!`,
               sub: (U) => `${U} assinou!`,
               resub: (U) => `${U} assinou de novo!`,
@@ -248,7 +250,11 @@
           const title = a.title ? esc(a.title) : "";
           switch (a.kind) {
             case "follow":
-              return { emoji: "🎉", head: TEXT.follow(U), accent: "green" };
+              return {
+                emoji: "🎉",
+                head: a.count > 1 ? TEXT.followers(a.count) : TEXT.follow(U),
+                accent: "green",
+              };
             case "sub":
               return { emoji: "⭐", head: TEXT.sub(U), accent: "brass" };
             case "resub":
@@ -367,11 +373,32 @@
         function enqueue(a) {
           if (!a || typeof a !== "object" || !a.kind) return;
           if (!FOLLOWS && a.kind === "follow") return;
-          queue.push(a);
+          const now = Date.now();
+          if (a.kind === "follow") {
+            const group = queue.find(
+              (item) =>
+                item.kind === "follow" &&
+                item.platform === a.platform &&
+                now - item.arrival < 15000,
+            );
+            if (group) {
+              group.count = (group.count || 1) + 1;
+              return;
+            }
+          }
+          const item = { ...a, arrival: now };
+          if (a.kind === "follow") queue.push(item);
+          else {
+            const first = queue.findIndex((item) => item.kind === "follow");
+            queue.splice(first < 0 ? queue.length : first, 0, item);
+          }
+          if (queue.length > 64) queue.pop();
           if (!showing) next();
         }
         function next() {
-          const a = queue.shift();
+          let a = queue.shift();
+          while (a?.kind === "follow" && Date.now() - a.arrival > 30000)
+            a = queue.shift();
           if (!a) {
             showing = false;
             return;

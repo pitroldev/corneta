@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublishedEditorialDocument } from "./types";
 import {
+  indexText,
   normalizeEditorialSearch,
   sanitizeEditorialSearchQuery,
   searchPublishedEditorial,
@@ -55,6 +56,43 @@ describe("editorial search", () => {
     ]);
   });
 
+  it("includes nested headings and normalized body excerpts from the public index", () => {
+    const entry = {
+      ...documents[0],
+      source: "Ajuste a iluminação do cenário.",
+      toc: [
+        {
+          id: "a",
+          title: "Setup",
+          level: 2 as const,
+          children: [
+            { id: "b", title: "Câmera", level: 3 as const, children: [] },
+          ],
+        },
+      ],
+    };
+    const indexed = { ...entry, searchText: indexText(entry) };
+    expect(searchPublishedEditorial([indexed], "camera iluminacao")).toEqual([
+      indexed,
+    ]);
+  });
+  it("indexes words after the 180th character while keeping the document budget", () => {
+    const doc = {
+      ...documents[0],
+      source: "long ".repeat(60) + "authentication",
+      toc: [],
+    };
+    const indexed = { ...doc, searchText: indexText(doc) };
+    expect(searchPublishedEditorial([indexed], "authentication")).toEqual([
+      indexed,
+    ]);
+    expect(
+      indexText({
+        ...doc,
+        source: Array.from({ length: 1600 }, (_, i) => "token" + i).join(" "),
+      }).length,
+    ).toBeLessThanOrEqual(3200);
+  });
   it("accepts only the first value and bounds query length", () => {
     expect(sanitizeEditorialSearchQuery(["  OBS  ", "upload"])).toBe("OBS");
     expect(sanitizeEditorialSearchQuery("x".repeat(200))).toHaveLength(120);

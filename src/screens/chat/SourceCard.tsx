@@ -16,10 +16,11 @@ import { cn } from "../../lib/utils";
 import { draftInputProps, useDraft } from "../../lib/useDraft";
 import { CHAT_PROVIDERS, chatProvider } from "../../platforms";
 
-const PLATFORM_OPTS = CHAT_PROVIDERS.map((p) => ({
-  value: p.id,
-  label: p.experimental ? `${p.name} · experimental` : p.name,
-}));
+const platformOptions = (experimental: string) =>
+  CHAT_PROVIDERS.map((p) => ({
+    value: p.id,
+    label: p.experimental ? `${p.name} · ${experimental}` : p.name,
+  }));
 
 export function SourceCard({
   src,
@@ -105,7 +106,7 @@ export function SourceCard({
             <Select
               className="w-36"
               value={src.platform}
-              options={PLATFORM_OPTS}
+              options={platformOptions(t("components.ui.experimental.label"))}
               aria-label={t("chat.source.platformLabel")}
               onChange={(v) =>
                 onChange({

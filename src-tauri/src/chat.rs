@@ -3,7 +3,6 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, LazyLock, Mutex, OnceLock};
-use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -245,13 +244,8 @@ pub fn drain_msg_counts() -> HashMap<String, u64> {
 
 pub(crate) static CHAT_GEN: AtomicU64 = AtomicU64::new(0);
 
-fn session_path(app: &AppHandle) -> Option<std::path::PathBuf> {
-    app.state::<AppState>()
-        .engine
-        .lock()
-        .ok()?
-        .session_path
-        .clone()
+fn session_path(app: &AppHandle) -> Option<Arc<std::path::PathBuf>> {
+    app.state::<AppState>().active_session.read().ok()?.clone()
 }
 pub(crate) fn now_ms() -> u64 {
     SystemTime::now()
@@ -314,10 +308,13 @@ pub(crate) fn rich_text_frags(t: &str) -> Vec<ChatFragment> {
 /// Only http(s) links open; anything else stays text.
 fn link_target(word: &str) -> Option<String> {
     let word = word.trim_end_matches(['.', ',', '!', '?', ')', ';', ':']);
-    let lower = word.to_ascii_lowercase();
-    let url = if lower.starts_with("https://") || lower.starts_with("http://") {
+    let starts = |prefix: &str| {
+        word.get(..prefix.len())
+            .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
+    };
+    let url = if starts("https://") || starts("http://") {
         word.to_string()
-    } else if lower.starts_with("www.") && word.len() > 4 {
+    } else if starts("www.") && word.len() > 4 {
         format!("https://{word}")
     } else {
         return None;
@@ -349,6 +346,94 @@ pub(crate) fn enrich_frags(frags: Vec<ChatFragment>) -> Vec<ChatFragment> {
         .collect()
 }
 
+enum Delivery {
+    Message(Box<ChatMessage>),
+    Delete(Value),
+    Reset,
+}
+static DELIVERY: LazyLock<mpsc::SyncSender<(AppHandle, Delivery)>> = LazyLock::new(|| {
+    let (tx, rx) = mpsc::sync_channel::<(AppHandle, Delivery)>(512);
+    std::thread::spawn(move || {
+        let mut pending = Vec::with_capacity(100);
+        while let Ok((app, mut event)) = rx.recv() {
+            let start = std::time::Instant::now();
+            loop {
+                match event {
+                    Delivery::Message(msg) => {
+                        record_recent(&msg);
+                        crate::overlay::push_chat(&app.state::<AppState>().overlay, &msg);
+                        pending.push(*msg);
+                    }
+                    Delivery::Delete(delete) => {
+                        flush_messages(&app, &mut pending);
+                        deliver_delete(&app, delete);
+                        break;
+                    }
+                    Delivery::Reset => {
+                        pending.clear();
+                        RECENT_MESSAGES.lock().unwrap().clear();
+                        let overlay = &app.state::<AppState>().overlay;
+                        crate::overlay::push_chat_event(overlay, "reset", &Value::Null);
+                        if crate::overlay::clear_highlight(overlay) {
+                            let _ = app.emit("overlay://highlight", Option::<ChatMessage>::None);
+                            crate::deck::notify_highlight_changed(&app);
+                        }
+                        crate::deck::reset_chat(&app);
+                        let _ = app.emit("chat://reset", ());
+                        break;
+                    }
+                }
+                let remaining = Duration::from_millis(50).saturating_sub(start.elapsed());
+                if pending.len() >= 100 || remaining.is_zero() {
+                    break;
+                }
+                match rx.recv_timeout(remaining) {
+                    Ok((_, next)) => event = next,
+                    Err(_) => break,
+                }
+            }
+            flush_messages(&app, &mut pending);
+        }
+    });
+    tx
+});
+pub(crate) fn recent_messages(limit: usize) -> Vec<ChatMessage> {
+    recent_tail(&RECENT_MESSAGES.lock().unwrap(), limit)
+}
+
+pub(crate) fn overlay_snapshot(
+    rx: &mut tokio::sync::broadcast::Receiver<String>,
+) -> Vec<ChatMessage> {
+    let recent = RECENT_MESSAGES.lock().unwrap();
+    // Move the cursor while history is locked so a queued message cannot undo a newer deletion.
+    *rx = rx.resubscribe();
+    recent_tail(&recent, 40)
+}
+
+fn recent_tail(recent: &VecDeque<ChatMessage>, limit: usize) -> Vec<ChatMessage> {
+    recent
+        .iter()
+        .skip(recent.len().saturating_sub(limit))
+        .cloned()
+        .collect()
+}
+
+static ALERT_HISTORY: Mutex<VecDeque<Alert>> = Mutex::new(VecDeque::new());
+
+pub(crate) fn history() -> (Vec<ChatMessage>, Vec<Alert>) {
+    let chat = recent_messages(RECENT_CHAT_CAP);
+    let alerts = ALERT_HISTORY.lock().unwrap().iter().cloned().collect();
+    (chat, alerts)
+}
+
+fn flush_messages(app: &AppHandle, batch: &mut Vec<ChatMessage>) {
+    if !batch.is_empty() {
+        let _ = app.emit("chat://messages", &*batch);
+        crate::deck::chat_messages(app, batch);
+        batch.clear();
+    }
+}
+
 pub(crate) fn emit_chat(app: &AppHandle, msg: ChatMessage) {
     if !first_native_delivery(&msg) {
         return;
@@ -375,15 +460,15 @@ pub(crate) fn emit_chat(app: &AppHandle, msg: ChatMessage) {
             );
         }
     }
-    record_recent(&msg);
-    crate::overlay::push_chat(&app.state::<AppState>().overlay, &msg);
-    crate::deck::chat_message(app, &msg);
-    let _ = app.emit("chat://message", msg);
+    let _ = DELIVERY.send((app.clone(), Delivery::Message(Box::new(msg))));
 }
 
 /// What replay needs beyond the plain text: images, badges and how the line is marked.
 fn replay_details(msg: &ChatMessage) -> Option<Value> {
     let mut extra = Map::new();
+    if let Some(author_id) = &msg.author_id {
+        extra.insert("u".into(), json!(author_id));
+    }
     if msg.fragments.iter().any(|f| f.kind != "text") {
         extra.insert(
             "f".into(),
@@ -560,15 +645,9 @@ pub(crate) fn chat_auth(app: &AppHandle, source_id: &str, login: &str, ok: bool)
         json!({ "source": source_id, "login": login, "ok": ok }),
     );
 }
-pub(crate) fn delete_message(app: &AppHandle, platform: &str, native_id: &str) {
-    // Persist moderation so replay does not resurface deleted messages by default.
-
-    if crate::session::chat_recording() {
-        if let Some(p) = session_path(app) {
-            crate::session::record_chat_delete(&p, native_id);
-        }
-    }
-    let event = json!({ "scope": "message", "platform": platform, "nativeId": native_id });
+pub(crate) fn delete_message(app: &AppHandle, platform: &str, source: &str, native_id: &str) {
+    let event =
+        json!({ "scope":"message", "platform":platform, "source":source, "nativeId":native_id });
     publish_delete(app, event);
 }
 /// Removes one author's messages: a ban, a timeout (`seconds`) or a hide.
@@ -598,6 +677,19 @@ pub(crate) fn clear_source(app: &AppHandle, platform: &str, source: &str) {
 }
 
 fn publish_delete(app: &AppHandle, event: Value) {
+    if crate::session::chat_recording() {
+        if let Some(path) = session_path(app) {
+            crate::session::record_chat_delete(&path, &event);
+        }
+    }
+    let _ = DELIVERY.send((app.clone(), Delivery::Delete(event)));
+}
+
+fn deliver_delete(app: &AppHandle, event: Value) {
+    RECENT_MESSAGES
+        .lock()
+        .unwrap()
+        .retain(|m| !crate::overlay::delete_matches_message(m, &event));
     let overlay = &app.state::<AppState>().overlay;
     crate::overlay::push_chat_event(overlay, "delete", &event);
     if crate::overlay::clear_highlight_on_delete(overlay, &event) {
@@ -718,8 +810,37 @@ pub fn emit_alert(app: &AppHandle, alert: Alert) {
     // Borrow for the overlay before emit consumes the alert, avoiding a clone.
 
     crate::overlay::push(&app.state::<AppState>().overlay, &alert);
+    {
+        let mut recent = ALERT_HISTORY.lock().unwrap();
+        if recent.len() >= 100 {
+            recent.pop_front();
+        }
+        recent.push_back(alert.clone());
+    }
     crate::deck::alert(app, &alert);
     let _ = app.emit("alert://event", alert);
+}
+
+pub(crate) fn update_history_scope(app: &AppHandle, config: &crate::config::AppConfig) {
+    let settings = &config.settings;
+    static SCOPE: Mutex<Option<String>> = Mutex::new(None);
+    let scope = serde_json::to_string(&(
+        &config.active_profile_id,
+        &settings.chat_sources,
+        &settings.alert_sources,
+    ))
+    .unwrap_or_default();
+    let mut current = SCOPE.lock().unwrap();
+    let changed = current.as_ref().is_some_and(|old| *old != scope);
+    *current = Some(scope);
+    drop(current);
+    if changed {
+        ALERT_HISTORY.lock().unwrap().clear();
+        if let Some(dedup) = NATIVE_DEDUP.get() {
+            *dedup.lock().unwrap() = NativeMessageDedup::default();
+        }
+        let _ = DELIVERY.send((app.clone(), Delivery::Reset));
+    }
 }
 
 pub fn start_chat(app: &AppHandle) {
@@ -727,11 +848,13 @@ pub fn start_chat(app: &AppHandle) {
     // Invalidate old connections before clearing queues so late setup cannot overwrite new senders.
 
     let gen = CHAT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    let settings = Arc::new(crate::config::load(app).settings);
+    let config = crate::config::load(app);
+    update_history_scope(app, &config);
+    let settings = Arc::new(config.settings);
     let running = {
         let st = app.state::<AppState>();
         let mut chat = st.chat.lock().unwrap();
-        chat.running.store(false, Ordering::Relaxed);
+        crate::wake::stop(&chat.running);
         chat.senders.lock().unwrap().clear();
         let running = Arc::new(AtomicBool::new(true));
         chat.running = running.clone();
@@ -833,21 +956,13 @@ fn contain_connection_panic(platform: &str, source: &str, attempt: impl FnOnce()
 pub fn stop_chat(app: &AppHandle) {
     let st = app.state::<AppState>();
     let chat = st.chat.lock().unwrap();
-    chat.running.store(false, Ordering::Relaxed);
+    crate::wake::stop(&chat.running);
     chat.senders.lock().unwrap().clear();
 }
 
-// Poll cancellation every 200 ms while backing off.
 pub(crate) fn reconnect_for(running: &AtomicBool, ticks: u32) {
-    for _ in 0..ticks {
-        if !running.load(Ordering::Relaxed) {
-            return;
-        }
-        thread::sleep(Duration::from_millis(200));
-    }
+    crate::wake::wait(running, Duration::from_millis(u64::from(ticks) * 200));
 }
-
-// Only 401 invalidates a token; transient errors must not disable authenticated chat.
 
 // Replace line breaks to prevent injecting additional IRC commands.
 pub(crate) fn sanitize_outgoing(s: &str) -> String {
@@ -858,13 +973,24 @@ pub(crate) fn sanitize_outgoing(s: &str) -> String {
     one_line.trim().chars().take(480).collect()
 }
 
-/// Missing or empty sources selects all send-capable channels; fail if none accepted the message.
+#[derive(Default, Serialize)]
+pub struct SendReport {
+    accepted: Vec<String>,
+    failures: Vec<SendFailure>,
+}
+#[derive(Serialize)]
+pub struct SendFailure {
+    id: String,
+    label: String,
+    error: String,
+}
+/// Outbox acceptance does not guarantee remote delivery.
 pub fn send_message(
     app: &AppHandle,
     text: &str,
     sources: Option<Vec<String>>,
     reply: Option<ReplyTo>,
-) -> Result<(), String> {
+) -> Result<SendReport, String> {
     let text = sanitize_outgoing(text);
     if text.is_empty() {
         return Err(Msg::ChatEmptyMessage.now());
@@ -883,7 +1009,7 @@ pub fn send_message(
     let targets: Vec<String> = match sources {
         // A reply belongs to the chat its message came from.
         Some(ids) if reply.is_some() => ids.into_iter().take(1).collect(),
-        Some(ids) if !ids.is_empty() => ids,
+        Some(ids) => ids,
 
         _ => {
             let mut t: Vec<String> = senders.lock().unwrap().keys().cloned().collect();
@@ -898,14 +1024,25 @@ pub fn send_message(
             t
         }
     };
-    let mut sent = 0u32;
-    let mut last_err: Option<String> = None;
+    let mut report = SendReport::default();
+    let mut visited = HashSet::new();
     let mut sent_once: HashSet<&'static str> = HashSet::new();
     for id in targets {
-        let Some(source) = cfg.settings.chat_sources.iter().find(|s| s.id == id) else {
+        if !visited.insert(id.clone()) {
             continue;
-        };
-        let Some(provider) = crate::platforms::chat_provider(&source.platform) else {
+        }
+        let Some((source, provider)) = cfg
+            .settings
+            .chat_sources
+            .iter()
+            .find(|s| s.enabled && s.id == id && !s.value.trim().is_empty())
+            .and_then(|s| crate::platforms::chat_provider(&s.platform).map(|p| (s, p)))
+        else {
+            report.failures.push(SendFailure {
+                label: id.clone(),
+                id,
+                error: Msg::ChatNoChannelSignedIn.now(),
+            });
             continue;
         };
         if provider.sends_once() && !sent_once.insert(provider.id()) {
@@ -921,15 +1058,24 @@ pub fn send_message(
             reply: reply.as_ref(),
             reply_to: reply_to.as_deref(),
         }) {
-            Some(Ok(())) => sent += 1,
-            Some(Err(e)) => last_err = Some(e),
-            None => {}
+            Some(Ok(())) => report.accepted.push(id),
+            problem => report.failures.push(SendFailure {
+                id,
+                label,
+                error: problem
+                    .and_then(Result::err)
+                    .unwrap_or_else(|| Msg::ChatNoChannelSignedIn.now()),
+            }),
         }
     }
-    if sent == 0 {
-        return Err(last_err.unwrap_or_else(|| Msg::ChatNoChannelSignedIn.now()));
+    if report.accepted.is_empty() {
+        return Err(report
+            .failures
+            .pop()
+            .map(|f| f.error)
+            .unwrap_or_else(|| Msg::ChatNoChannelSignedIn.now()));
     }
-    Ok(())
+    Ok(report)
 }
 
 // Best-effort parsing of localized currency text; it is not a financial amount parser.
@@ -1087,12 +1233,7 @@ fn run_viewers(
         crate::deck::viewers_changed(&app, &update);
         let _ = app.emit("viewers://update", update);
 
-        for _ in 0..150 {
-            if !is_current() {
-                return;
-            }
-            thread::sleep(Duration::from_millis(200));
-        }
+        crate::wake::wait_while(Duration::from_secs(30), is_current);
     }
 }
 

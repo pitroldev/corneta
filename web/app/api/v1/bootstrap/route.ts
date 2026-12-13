@@ -1,4 +1,4 @@
-import { apiJson, errorResponse } from "@/lib/server/http";
+import { errorResponse } from "@/lib/server/http";
 import { getOAuthConfig } from "@/lib/server/oauth-config";
 import { createApiTelemetryContext } from "@/lib/server/telemetry-reporter";
 
@@ -9,7 +9,7 @@ export function GET(request: Request) {
   const telemetry = createApiTelemetryContext(request, "bootstrap", "none");
   try {
     const config = getOAuthConfig();
-    return apiJson(
+    return Response.json(
       {
         schemaVersion: 1,
         providers: {
@@ -30,7 +30,13 @@ export function GET(request: Request) {
           },
         },
       },
-      telemetry,
+      {
+        headers: {
+          "Cache-Control":
+            "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
+          "X-Content-Type-Options": "nosniff",
+        },
+      },
     );
   } catch (error) {
     return errorResponse(error, telemetry);

@@ -1,8 +1,13 @@
-use super::{get_config, OBS_WS_HOST};
+use super::OBS_WS_HOST;
 use crate::chat;
 use crate::i18n::Msg;
 use crate::AppState;
 use tauri::{AppHandle, Emitter, Manager, State};
+
+#[tauri::command]
+pub fn chat_history() -> (Vec<chat::ChatMessage>, Vec<chat::Alert>) {
+    chat::history()
+}
 
 #[tauri::command]
 pub fn chat_start(app: AppHandle) {
@@ -32,7 +37,7 @@ pub async fn chat_send(
     text: String,
     sources: Option<Vec<String>>,
     reply: Option<chat::ReplyTo>,
-) -> Result<(), String> {
+) -> Result<chat::SendReport, String> {
     tauri::async_runtime::spawn_blocking(move || chat::send_message(&app, &text, sources, reply))
         .await
         .map_err(|e| e.to_string())?
@@ -71,21 +76,23 @@ pub async fn open_chat_window(app: AppHandle) -> Result<(), String> {
 /// Probe once without starting the persistent alert connection.
 #[tauri::command]
 pub async fn alert_test(app: AppHandle, source_id: String) -> Result<String, String> {
-    let cfg = get_config(app);
+    let cfg = crate::config::load(&app);
     let src = cfg
         .settings
         .alert_sources
         .into_iter()
         .find(|s| s.id == source_id)
         .ok_or_else(|| Msg::AlertSourceNotFound.now())?;
-    let token = crate::keys::get_key(&format!("alert_{}", src.id))
-        .filter(|t| !t.trim().is_empty())
-        .ok_or_else(|| Msg::AlertSourcePasteTokenFirst.now())?;
-    let kind = src.kind;
-    tauri::async_runtime::spawn_blocking(move || crate::alerts::probe_alert(&kind, &token))
-        .await
-        .map_err(|e| format!("join: {e}"))?
-        .map(|_| Msg::AlertSourceTokenOk.now())
+    tauri::async_runtime::spawn_blocking(move || {
+        let token = crate::keys::get_key(&format!("alert_{}", src.id))
+            .filter(|t| !t.trim().is_empty())
+            .ok_or_else(|| Msg::AlertSourcePasteTokenFirst.now())?;
+        let kind = src.kind;
+        crate::alerts::probe_alert(&kind, &token)
+    })
+    .await
+    .map_err(|e| format!("join: {e}"))?
+    .map(|_| Msg::AlertSourceTokenOk.now())
 }
 
 // Persisted OBS input name; changing it would create a duplicate source.
@@ -96,7 +103,7 @@ pub async fn overlay_start(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<crate::overlay::OverlayInfo, String> {
-    let port = get_config(app).settings.overlay_port as u16;
+    let port = crate::config::load(&app).settings.overlay_port as u16;
     crate::overlay::start(&state.overlay, port)
         .await
         .map_err(|error| error.message(crate::i18n::locale()))
@@ -174,12 +181,13 @@ pub fn overlay_highlight_message(
     state: State<'_, AppState>,
     message: chat::ChatMessage,
 ) -> chat::ChatMessage {
-    let dur_secs = get_config(app.clone())
+    let dur_secs = crate::config::load(&app)
         .settings
         .overlay_highlight_duration_secs;
     let duration_ms = (dur_secs > 0).then_some(dur_secs.saturating_mul(1000));
     let shown = crate::overlay::show_highlight(&state.overlay, message, duration_ms);
     let _ = app.emit("overlay://highlight", Some(&shown));
+    crate::overlay::expire_highlight(&app, duration_ms);
     crate::deck::notify_highlight_changed(&app);
     shown
 }
@@ -238,14 +246,15 @@ pub async fn overlay_obs_add_source(
     url: String,
     source_name: Option<String>,
 ) -> Result<(), String> {
-    let password = crate::obs_env::password(&get_config(app).settings.obs_password);
+    let configured = crate::config::load(&app).settings.obs_password;
     let name = source_name
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| OVERLAY_OBS_SOURCE.to_string());
     tauri::async_runtime::spawn_blocking(move || {
+        let (port, password) = crate::obs_env::connection(&configured);
         crate::obs::add_or_update_browser_source(
             OBS_WS_HOST,
-            crate::obs_env::port(),
+            port,
             &password,
             &name,
             &url,

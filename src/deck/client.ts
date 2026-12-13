@@ -26,6 +26,27 @@ export class DeckClient {
   private failures = 0;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private stopped = false;
+  private lastRxAt = 0;
+  private watchdog: ReturnType<typeof setTimeout> | undefined;
+
+  private received() {
+    this.lastRxAt = Date.now();
+    clearTimeout(this.watchdog);
+    this.watchdog = setTimeout(() => this.reconnectNow(), 24000);
+  }
+
+  private reset() {
+    clearTimeout(this.watchdog);
+    const previous = this.socket;
+    this.socket = null;
+    this.cipher = null;
+    previous?.close();
+    for (const waiting of this.pending.values()) {
+      clearTimeout(waiting.timer);
+      waiting.reject(new Error(""));
+    }
+    this.pending.clear();
+  }
 
   constructor(
     private readonly url: string,
@@ -44,10 +65,13 @@ export class DeckClient {
     const socket = new WebSocket(this.url);
     this.socket = socket;
     socket.onopen = () => {
+      if (this.socket !== socket) return;
+      this.received();
       this.failures = 0;
       this.onLink("open", 0);
     };
     socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
       const raw = String(event.data);
       let message: ServerMessage;
       if (this.cipher) {
@@ -68,6 +92,8 @@ export class DeckClient {
           return;
         }
       }
+      this.received();
+      if (message.type === "pong") return;
       if (message.type === "result") {
         const waiting = this.pending.get(message.id);
         if (!waiting) return;
@@ -81,6 +107,7 @@ export class DeckClient {
     };
     socket.onclose = () => {
       if (this.socket !== socket) return;
+      clearTimeout(this.watchdog);
       this.socket = null;
       this.cipher = null;
       this.failures += 1;
@@ -99,12 +126,24 @@ export class DeckClient {
 
   /** Try again right away, as when the phone comes back from the lock screen. */
   reconnectNow() {
-    if (this.stopped || this.socket?.readyState === WebSocket.OPEN) return;
+    if (this.stopped) return;
     if (this.retry) clearTimeout(this.retry);
     this.retry = null;
-    this.socket?.close();
-    this.socket = null;
-    this.cipher = null;
+    if (
+      this.socket?.readyState === WebSocket.OPEN &&
+      this.send({ type: "ping" })
+    ) {
+      const before = this.lastRxAt;
+      clearTimeout(this.watchdog);
+      this.watchdog = setTimeout(() => {
+        if (!this.stopped && before === this.lastRxAt) {
+          this.reset();
+          this.connect();
+        }
+      }, 2000);
+      return;
+    }
+    this.reset();
     this.connect();
   }
 
@@ -133,7 +172,9 @@ export class DeckClient {
   command(
     action: string,
     args: Record<string, unknown> = {},
-    timeoutMs = 70_000,
+    timeoutMs = ["mark", "mic", "brb", "scene", "pause"].includes(action)
+      ? 9000
+      : 70_000,
   ): Promise<unknown> {
     const id = `c${++this.seq}`;
     return new Promise((resolve, reject) => {
@@ -153,7 +194,6 @@ export class DeckClient {
     this.stopped = true;
     this.cipher = null;
     if (this.retry) clearTimeout(this.retry);
-    this.socket?.close();
-    this.socket = null;
+    this.reset();
   }
 }

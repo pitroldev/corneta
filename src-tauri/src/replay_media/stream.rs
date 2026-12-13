@@ -18,8 +18,29 @@ static NEXT_REQUEST_ID: AtomicU64 = AtomicU64::new(1);
 struct RequestGuard {
     grant: Arc<Grant>,
     id: u64,
+    spare: std::sync::Mutex<Option<Vec<u8>>>,
     _global: OwnedSemaphorePermit,
     _local: OwnedSemaphorePermit,
+}
+
+struct ReadBuffer {
+    bytes: Vec<u8>,
+    owner: std::sync::Weak<RequestGuard>,
+    used: usize,
+}
+impl AsRef<[u8]> for ReadBuffer {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes[..self.used]
+    }
+}
+impl Drop for ReadBuffer {
+    fn drop(&mut self) {
+        if let Some(owner) = self.owner.upgrade() {
+            if let Ok(mut slot) = owner.spare.lock() {
+                *slot = Some(std::mem::take(&mut self.bytes));
+            }
+        }
+    }
 }
 
 impl Drop for RequestGuard {
@@ -62,6 +83,7 @@ impl FileStream {
             guard: Arc::new(RequestGuard {
                 grant,
                 id,
+                spare: Default::default(),
                 _global: global,
                 _local: local,
             }),
@@ -97,13 +119,18 @@ impl Stream for FileStream {
                         "Replay access was released",
                     ));
                 }
-                let mut buffer = vec![0; len];
+                let mut buffer = guard
+                    .spare
+                    .lock()
+                    .unwrap()
+                    .take()
+                    .unwrap_or_else(|| vec![0; len]);
                 guard
                     .grant
                     .peak_buffered_bytes
                     .fetch_max(len as u64, Ordering::Relaxed);
                 loop {
-                    match read_at(&guard.grant.file, &mut buffer, offset) {
+                    match read_at(&guard.grant.file, &mut buffer[..len], offset) {
                         Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
                         Err(_) => {
                             return Err(io::Error::other("Replay data could not be read"));
@@ -115,15 +142,16 @@ impl Stream for FileStream {
                             ));
                         }
                         Ok(read) => {
-                            if let Ok(mut last_used) = guard.grant.last_used.lock() {
-                                *last_used = std::time::Instant::now();
-                            }
+                            guard.grant.touch();
                             guard
                                 .grant
                                 .bytes_read
                                 .fetch_add(read as u64, Ordering::Relaxed);
-                            buffer.truncate(read);
-                            return Ok(Bytes::from(buffer));
+                            return Ok(Bytes::from_owner(ReadBuffer {
+                                bytes: buffer,
+                                used: read,
+                                owner: Arc::downgrade(&guard),
+                            }));
                         }
                     }
                 }

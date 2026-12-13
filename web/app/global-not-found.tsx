@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { LocaleLink } from "./_components/locale-switch";
 import { siteUrl } from "../lib/site";
 import { BrandMark } from "./_components/brand-mark";
 import { SoundWaves } from "./_components/decor";
@@ -30,7 +30,7 @@ export default function GlobalNotFound() {
           <Shell className="flex max-w-[620px] flex-col items-start">
             <BrandMark />
             <Sticker tone="tomato" className="mt-[42px] mb-[18px]">
-              Erro 404
+              <span lang="pt-BR">Erro 404</span>
             </Sticker>
             <h1 className="text-[clamp(2.6rem,8vw,4.4rem)] leading-[0.95] tracking-[-0.035em] [&>span]:block">
               <span>This page</span>
@@ -46,16 +46,17 @@ export default function GlobalNotFound() {
                 firme. Volte para o início e tente outro caminho.
               </span>
             </p>
-            <Link className={downloadButton} href="/">
+            <LocaleLink className={downloadButton} href="/en" hrefLang="en">
               Back to home
-            </Link>
-            <Link
+            </LocaleLink>
+            <LocaleLink
+              hrefLang="pt-BR"
               lang="pt-BR"
               href="/pt-BR"
               className="mt-5 font-bold text-cream underline decoration-brass decoration-[3px] underline-offset-4"
             >
               Voltar ao início em português
-            </Link>
+            </LocaleLink>
           </Shell>
         </main>
       </body>

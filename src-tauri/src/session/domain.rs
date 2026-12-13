@@ -231,8 +231,13 @@ pub fn chat_gap_line(t: u64, from: u64) -> Value {
 }
 
 /// Replay must respect moderation deletions rather than republish removed messages.
-pub fn chat_delete_line(t: u64, native_id: &str) -> Value {
-    json!({ "t": t, "del": native_id })
+pub fn chat_delete_line(t: u64, event: &Value) -> Value {
+    let mut line = json!({"t":t,"moderation":event});
+    // Older readers only understand the native ID for individual removals.
+    if let Some(id) = event.get("nativeId") {
+        line["del"] = id.clone();
+    }
+    line
 }
 
 /// Allow ordinary sampling delays under load without reporting a clock jump.
@@ -276,6 +281,8 @@ pub fn recovery_from_tail(raw: &str) -> Recovery {
 /// Prefer the earliest valid end if an older version appended a later recovery end.
 pub fn ended_at_from_tail(raw: &str, started_at: u64) -> Option<u64> {
     raw.lines()
+        .rev()
+        .filter(|line| line.contains("\"end\"") || line.contains("\\u"))
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .filter(|value| value.get("kind").and_then(Value::as_str) == Some("end"))
         .filter_map(|value| value.get("endedAt").and_then(Value::as_u64))

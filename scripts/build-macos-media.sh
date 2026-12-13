@@ -18,11 +18,21 @@ case "$arch" in
   x86_64) triple=x86_64-apple-darwin; mtx_arch=amd64; mtx_sum=21989f4b046e4b4619d5c88835445c52bd766c7bc26199886e480d6304863211 ;;
   *) echo "Unsupported macOS architecture: $arch" >&2; exit 1 ;;
 esac
-for tool in clang cmake meson ninja pkg-config nasm; do command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }; done
-mkdir -p "$cache" "$bin" "$tools" "$work/prefix" "$work/notices/sources"
+for tool in clang cmake python3 ninja pkg-config nasm; do command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }; done
+mkdir -p "$cache" "$bin" "$tools" "$work/bin" "$work/prefix" "$work/notices/sources"
 
 # shellcheck source=scripts/unix-media-sources.sh
 source "$root/scripts/unix-media-sources.sh"
+
+# Homebrew's Meson dependency can collide with the Intel runner's Python installation.
+meson_version=1.12.1
+meson_sum=ab0a6ca09f8ef70c564c8241fb5a23957886a0b53fb58412b5e07eaf07dba743
+fetch "https://github.com/mesonbuild/meson/releases/download/$meson_version/meson-$meson_version.tar.gz" "$meson_sum"
+tar -xf "$cache/$meson_sum" -C "$work"
+ln -s "$work/meson-$meson_version/meson.py" "$work/bin/meson"
+export PATH="$work/bin:$PATH"
+meson --version
+
 prepare_media_sources
 
 export MACOSX_DEPLOYMENT_TARGET=14.0

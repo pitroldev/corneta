@@ -23,6 +23,7 @@ mod obs_env;
 mod overlay;
 mod permissions;
 mod platforms;
+mod question_voice;
 mod queue_probe;
 mod recorder;
 mod rehearsal;
@@ -40,6 +41,7 @@ mod studio;
 mod telemetry;
 mod updater;
 mod vaapi;
+mod wake;
 
 // The library test harness also needs Tauri's Common Controls v6 manifest.
 #[cfg(all(test, target_os = "windows", target_env = "msvc"))]
@@ -82,6 +84,10 @@ pub(crate) fn apply_native_language(app: &tauri::AppHandle, setting: &str) {
 }
 
 pub struct AppState {
+    pub config_cache: std::sync::RwLock<Option<config::AppConfig>>,
+    pub config_edits: Mutex<()>,
+    pub recovery: std::sync::OnceLock<()>,
+    pub active_session: std::sync::RwLock<Option<std::sync::Arc<std::path::PathBuf>>>,
     quit_dialog_open: AtomicBool,
     show_main_on_startup: AtomicBool,
     pub engine: Mutex<engine::EngineRuntime>,
@@ -321,6 +327,10 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         .manage(AppState {
+            config_cache: Default::default(),
+            config_edits: Default::default(),
+            recovery: Default::default(),
+            active_session: Default::default(),
             show_main_on_startup: AtomicBool::new(!is_login_launch(std::env::args_os())),
             quit_dialog_open: AtomicBool::new(false),
             engine: Mutex::new(engine::EngineRuntime::default()),
@@ -362,6 +372,7 @@ pub fn run() {
             commands::retry_target,
             commands::reencode_target,
             commands::set_force_brb,
+            commands::latest_session_ended_at,
             commands::list_sessions,
             commands::read_session,
             commands::read_session_chat,
@@ -387,6 +398,8 @@ pub fn run() {
             commands::cancel_clips_batch,
             commands::open_clips_export_folder,
             commands::open_external,
+            commands::chat_history,
+            question_voice::read_question,
             commands::chat_start,
             commands::chat_stop,
             commands::chat_running,
@@ -461,11 +474,11 @@ pub fn run() {
             telemetry_state.initialize(app.handle());
             telemetry::install_panic_hook(app.handle().clone());
             telemetry_state.capture_app_started(&previous_exit, startup_started.elapsed());
-            session::recover_incomplete_sessions(app.handle());
             // Collect orphaned recordings after interrupted sessions, without blocking startup on disk I/O.
             {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
+                    session::recover_incomplete_sessions(&handle);
                     remove_retired_ocr_models(&handle);
                     let cfg = config::load(&handle);
                     let dir = recorder::resolve_dir(&handle, &cfg.settings.record_video_dir);
@@ -490,11 +503,27 @@ pub fn run() {
             {
                 show_main(app.handle());
             }
-            // Entries registered by older versions lack the argument; enabling again rewrites them.
             #[cfg(not(corneta_store))]
             if config::load(app.handle()).settings.autostart {
+                #[cfg(target_os = "linux")]
                 if let Err(error) = commands::set_autostart(app.handle().clone(), true) {
                     log::warn!("autostart: could not refresh the login entry: {error}");
+                }
+                #[cfg(not(target_os = "linux"))]
+                {
+                    use tauri_plugin_autostart::ManagerExt;
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || {
+                        if matches!(handle.autolaunch().is_enabled(), Ok(false))
+                            && config::load(&handle).settings.autostart
+                        {
+                            if let Err(error) = handle.autolaunch().enable() {
+                                log::warn!(
+                                    "autostart: could not register the login entry: {error}"
+                                );
+                            }
+                        }
+                    });
                 }
             }
             // Start enabled overlays at boot so persisted OBS sources reconnect before a stream begins.

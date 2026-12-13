@@ -33,6 +33,8 @@ const labels =
         crashes: "Send crash reports",
         reports: "Reports",
         story: "Open the stream story",
+        questions: "Questions",
+        questionPanel: "Questions & audio",
         download: "Download",
         noVideo: "This stream was not recorded",
       }
@@ -42,6 +44,8 @@ const labels =
         crashes: "Enviar relatórios de falha",
         reports: "Relatórios",
         story: "Abrir a história da live",
+        questions: "Perguntas",
+        questionPanel: "Perguntas e fone",
         download: "Baixar",
         noVideo: "Esta live não foi gravada",
       };
@@ -251,7 +255,7 @@ try {
     code: "Enter",
     windowsVirtualKeyCode: 13,
   });
-  await until(`!!document.querySelector('[role="dialog"]')`);
+  await until(`!!document.activeElement?.closest('[role="dialog"]')`);
   await call("Input.dispatchKeyEvent", {
     type: "keyDown",
     key: "Escape",
@@ -283,8 +287,28 @@ try {
   await evaluate(`document.documentElement.style.fontSize = ''`);
   await captureScreenshot();
 
+  const assets = await readdir("dist/assets");
+  stage = "camera-worker";
+  const cameraWorker = assets.find((file) =>
+    /^camera\.worker-.*\.js$/.test(file),
+  );
+  assert(cameraWorker, "Built camera worker is missing");
+  const cameraResult = await evaluate(`(async () => {
+    const worker = new Worker('/assets/${cameraWorker}', { type: 'module' });
+    try {
+      const gray = new Uint8Array(160 * 90);
+      const result = await new Promise((resolve, reject) => {
+        worker.onmessage = event => resolve(event.data);
+        worker.onerror = () => reject(Error('Camera worker failed'));
+        worker.postMessage({ width: 160, height: 90, gray }, [gray.buffer]);
+      });
+      return { result, detached: gray.byteLength === 0 };
+    } finally { worker.terminate(); }
+  })()`);
+  assert.deepEqual(cameraResult, { result: { face: null }, detached: true });
+
   stage = "large-report-worker";
-  const workerFile = (await readdir("dist/assets")).find((file) =>
+  const workerFile = assets.find((file) =>
     /^report\.worker-.*\.js$/.test(file),
   );
   assert(workerFile, "Built report worker is missing");
@@ -307,8 +331,12 @@ try {
       const chat = Array.from({length:10000},(_,i)=>JSON.stringify({t:i,m:'message '+i,i:String(i),p:'twitch'}));
       chat.push(JSON.stringify({t:20000,del:'5000'}));
       const page = await run({kind:'chat',raw:chat.join('\\n'),epoch:5100});
-      const latePage = await run({kind:'chat',raw:chat.join('\\n'),epoch:9000});
-      const exported = await run({kind:'export',data:detail.data,analysis:detail.analysis,format:'json',anonymous:true,locale:'pt-BR'});
+      const latePage = await run({kind:'chatPage',epoch:9000});
+      const exported = await run({kind:'export',changes:{markers:detail.data.markers,offsetMs:detail.data.offsetMs,recordingsDeleted:false},format:'json',anonymous:true,locale:'pt-BR'});
+      if(!(exported.content instanceof Uint8Array))throw Error("Expected a transferred report");
+      JSON.parse(new TextDecoder().decode(exported.content));
+      await run({kind:"clearChat"});
+      if((await run({kind:"chatPage",epoch:5100})).total!==0)throw Error("Retained chat after clear");
       return {samples:detail.data.samples.length,detached:bytes.byteLength===0,pageSize:page.messages.length,latePageSize:latePage.messages.length,seekChangedPage:latePage.messages.some(message=>message.i==='9000')&&!page.messages.some(message=>message.i==='9000'),total:page.total,deleted:page.messages.find(message=>message.i==='5000').deleted,exportBytes:exported.content.length,analysisMs};
     } finally { worker.terminate(); }
   })()`);
@@ -320,6 +348,55 @@ try {
   assert(result.latePageSize <= 700);
   assert(result.seekChangedPage);
   assert(result.exportBytes > 0);
+  stage = "small-chat-window";
+  await call("Emulation.setDeviceMetricsOverride", {
+    width: 320,
+    height: 600,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await call("Page.navigate", { url: base + "/chat.html" });
+  await until("document.querySelectorAll('[role=tab]').length===4");
+  await until("!!document.querySelector('button[aria-expanded=false]')");
+  assert.equal(await evaluate("document.documentElement.lang"), locale);
+  await evaluate(
+    "document.querySelector('button[aria-expanded=false]').click()",
+  );
+  await until("!!document.getElementById('popout-settings')");
+  assert(
+    await evaluate(
+      "document.getElementById('popout-settings').getBoundingClientRect().height<=361 && document.documentElement.scrollWidth<=321",
+    ),
+    "Floating chat settings must fit the viewport",
+  );
+  await call("Input.dispatchKeyEvent", {
+    type: "keyDown",
+    key: "Escape",
+    code: "Escape",
+    windowsVirtualKeyCode: 27,
+  });
+  await until("!document.getElementById('popout-settings')");
+  stage = "small-chat-questions";
+  await evaluate(
+    `[...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent.trim() === ${JSON.stringify(labels.questions)}).focus()`,
+  );
+  await until(
+    `[...document.querySelectorAll('[role=tabpanel] section')].some(panel => panel.getAttribute("aria-label") === ${JSON.stringify(labels.questionPanel)} && panel.clientHeight > 0)`,
+  );
+  assert(
+    await evaluate("document.documentElement.scrollWidth<=321"),
+    "Floating chat questions must fit the viewport",
+  );
+  stage = "deck-welcome";
+  await call("Page.navigate", { url: base + "/deck.html" });
+  await until("!!document.querySelector('.deck-root h1')");
+  assert.equal(await evaluate("document.documentElement.lang"), locale);
+  assert(
+    await evaluate(
+      "!!document.querySelector('link[rel=manifest]') && document.documentElement.scrollWidth<=321",
+    ),
+    "Deck must show an installable layout without overflow",
+  );
   assert.deepEqual(errors, []);
   const summary = {
     outcome: "passed",

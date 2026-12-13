@@ -88,11 +88,9 @@ describe("GET /api/v1/bootstrap", () => {
           "schemaVersion": 1,
         },
         "headers": {
-          "cache-control": "no-store, max-age=0",
+          "cache-control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
           "content-type": "application/json",
-          "pragma": "no-cache",
           "x-content-type-options": "nosniff",
-          "x-request-id": "5b0f6d3e-8c4a-4f1e-9a2b-7c6d5e4f3a21",
         },
         "status": 200,
       }

@@ -33,7 +33,8 @@ prepare_media_sources() {
   source_archive ffmpeg https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/1a748fe2cd43e3ead22fafb1b5b7d77f153898a8 519e42c103de98a34fc07c2a52c0d6d7b25031f2bd4e42d544bc409fe9fb6477
   source_archive x264 https://codeload.github.com/mirror/x264/tar.gz/c24e06c2e184345ceb33eb20a15d1024d9fd3497 090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689
   source_archive x265 https://bitbucket.org/multicoreware/x265_git/get/b81f650e21e8aacbe6a9ad04ce14aefc05b932c0.tar.gz 540de59b5004274f70a4fe229e86c7602d49b5b1a96112fd95a9dcdb5c9f1dc9
-  source_archive svt-av1 https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v3.1.2/SVT-AV1-v3.1.2.tar.bz2 802e9bb2b14f66e8c638f54857ccb84d3536144b0ae18b9f568bbf2314d2de88
+  # SVT-AV1 4.3.1 includes the picture manager fixes for stalls while draining a GOP.
+  source_archive svt-av1 https://codeload.github.com/AOMediaCodec/SVT-AV1/tar.gz/462771f87694e959cc1d3f9addde23d7015662e3 cd4926f43bceca29c83a2910cc5ec9d796786bed599694fe6c63ef79923c7ef9
   source_archive dav1d https://code.videolan.org/videolan/dav1d/-/archive/1.5.5/dav1d-1.5.5.tar.bz2 afc5378daba30eafd11d7b4f0ec863270d7b175f38393a2e1e0ff76f3a45c8b9
 }
 

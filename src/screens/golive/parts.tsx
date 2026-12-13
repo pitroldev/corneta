@@ -27,9 +27,10 @@ export function BrbNowButton({
       <Button
         variant="subtle"
         size={size}
-        disabled
+        aria-disabled="true"
+        className="cursor-not-allowed opacity-60"
         title={t("golive.brb.armHint.title")}
-        aria-label={t("golive.brb.armHint.title")}
+        aria-description={t("golive.brb.armHint.title")}
       >
         <Pause className="size-4" /> {t("golive.brb.now")}
       </Button>
@@ -72,6 +73,7 @@ export function BrbNowButton({
 }
 
 export function OptionCheck({
+  disabled = false,
   checked,
   onToggle,
   title,
@@ -79,6 +81,7 @@ export function OptionCheck({
   className,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onToggle: () => void;
   title: string;
   desc: string;
@@ -88,6 +91,7 @@ export function OptionCheck({
     <button
       type="button"
       role="checkbox"
+      disabled={disabled}
       aria-checked={checked}
       onClick={onToggle}
       className={cn(
@@ -108,7 +112,7 @@ export function OptionCheck({
       </span>
       <span className="text-xs leading-snug">
         <strong className="text-ink">{title}</strong>
-        <span className="text-ink-faint">{desc}</span>
+        <span className="block text-ink-faint">{desc}</span>
       </span>
     </button>
   );
@@ -245,10 +249,10 @@ export function Usage({ label, value }: { label: string; value?: number }) {
       <div className="h-2 w-24 overflow-hidden rounded-sm bg-surface">
         <div
           className={cn(
-            "h-full rounded-sm transition-[width] duration-500",
+            "h-full w-full origin-left rounded-sm transition-transform duration-500",
             tone,
           )}
-          style={{ width: `${Math.min(100, pct)}%` }}
+          style={{ transform: "scaleX(" + Math.min(1, pct / 100) + ")" }}
         />
       </div>
       <span className="w-12 font-display text-sm font-bold tabular-nums">

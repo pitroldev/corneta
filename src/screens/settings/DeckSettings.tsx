@@ -38,9 +38,10 @@ function PairModal({ onClose }: { onClose: () => void }) {
 
   const copy = () => {
     if (!ticket) return;
-    void navigator.clipboard
-      .writeText(ticket.url)
-      .then(() => toast.info(t("settings.deck.pair.copied")));
+    void Promise.resolve()
+      .then(() => navigator.clipboard.writeText(ticket.url))
+      .then(() => toast.info(t("settings.deck.pair.copied")))
+      .catch(() => toast.error(t("settings.deck.pair.copyFailed")));
   };
 
   return (
@@ -220,6 +221,7 @@ export function DeckSettings() {
             </span>
             <span className="flex-1" />
             <Button
+              data-pair-device
               variant="primary"
               onClick={() => setPairing(true)}
               disabled={!running || !status?.address}

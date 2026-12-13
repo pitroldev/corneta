@@ -189,11 +189,13 @@ pub async fn run(
                         );
                         break;
                     }
-                    if domain::should_estimate_anchor(
-                        progress.anchored(),
-                        spawn_at.elapsed().as_millis(),
-                        disk::file_len(&out),
-                    ) {
+                    if !progress.anchored()
+                        && domain::should_estimate_anchor(
+                            progress.anchored(),
+                            spawn_at.elapsed().as_millis(),
+                            disk::file_len(&out),
+                        )
+                    {
                         let anchor_ms =
                             now_ms().saturating_sub(spawn_at.elapsed().as_millis() as u64);
                         let codec = source_codec(&source).await;
@@ -231,8 +233,10 @@ pub async fn run(
             let _ = std::fs::remove_file(&out);
         } else {
             session::record_rec_end(&session_path, seg, closed_with);
-            // Finalize each segment now so earlier footage remains seekable after a later crash.
-            finalize(&app, &session_path, seg, &out).await;
+            // Interrupted fragments remain playable. Replay preparation can index them on demand.
+            if matches!(outcome, AfterSegment::Stop) {
+                finalize(&app, &session_path, seg, &out).await;
+            }
         }
 
         match outcome {

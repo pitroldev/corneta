@@ -1,3 +1,4 @@
+import { MobileMenu } from "./mobile-menu";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
@@ -10,6 +11,7 @@ export interface NavItem {
 
 export interface SiteNavCopy {
   aria: string;
+  menu: string;
   items: NavItem[];
 }
 
@@ -26,9 +28,9 @@ export function SiteNav({
   locale: ReactNode;
 }) {
   return (
-    <div className="flex flex-1 items-center justify-center gap-5 max-[980px]:gap-3 max-[760px]:hidden">
+    <div className="flex flex-1 items-center justify-center gap-5 max-[1100px]:gap-3 max-[980px]:contents">
       <nav
-        className="flex items-center gap-6 max-[980px]:gap-4"
+        className="flex items-center gap-6 max-[1100px]:gap-4 max-[980px]:hidden"
         aria-label={copy.aria}
       >
         {copy.items.map((item) => (
@@ -43,8 +45,43 @@ export function SiteNav({
         ))}
       </nav>
 
-      <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border-soft" />
-      {locale}
+      <span
+        aria-hidden="true"
+        className="max-[980px]:hidden h-5 w-px shrink-0 bg-border-soft"
+      />
+      <div className="max-[980px]:col-start-2 max-[980px]:row-start-1 max-[980px]:justify-self-end">
+        {locale}
+      </div>
+      <MobileMenu>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-bold text-cream">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 18 18"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden
+          >
+            <path d="M1 3h16M1 9h16M1 15h16" />
+          </svg>
+          {copy.menu}
+        </summary>
+        <nav
+          aria-label={copy.aria}
+          className="absolute left-0 grid max-h-[65svh] w-60 overflow-auto rounded-lg border border-border-soft bg-panel p-4 shadow-lg"
+        >
+          {copy.items.map((item) => (
+            <a
+              className={LINK}
+              key={item.href}
+              href={item.href}
+              data-telemetry-cta={item.ctaId}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      </MobileMenu>
     </div>
   );
 }

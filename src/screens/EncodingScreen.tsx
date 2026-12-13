@@ -1,3 +1,6 @@
+import { scrollIntoViewRespectingMotion } from "../lib/utils";
+import { runWhenIdle } from "../lib/idle";
+import { lazy } from "react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import {
@@ -39,8 +42,16 @@ import {
   SectionTitle,
 } from "../components/ui";
 import { Select, type SelectOption } from "../components/Select";
-import { ReframeEditor } from "../components/ReframeEditor";
-import { ObsQualityGuide } from "../components/ObsQualityGuide";
+const ReframeEditor = lazy(() =>
+  import("../components/ReframeEditor").then((m) => ({
+    default: m.ReframeEditor,
+  })),
+);
+const ObsQualityGuide = lazy(() =>
+  import("../components/ObsQualityGuide").then((m) => ({
+    default: m.ObsQualityGuide,
+  })),
+);
 import { QualityModeCards, useModeEstimates } from "../components/QualityModes";
 
 const MIN_BR = 1000;
@@ -72,12 +83,12 @@ export function EncodingScreen() {
   const openTuning = () => {
     setShowAdvanced(true);
     const toggle = tuningToggleRef.current;
-    toggle?.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollIntoViewRespectingMotion(toggle, "start");
     toggle?.focus({ preventScroll: true });
   };
 
   useEffect(() => {
-    if (encoders.length === 0) void refreshEncoders();
+    if (encoders.length === 0) return runWhenIdle(() => void refreshEncoders());
   }, [encoders.length, refreshEncoders]);
 
   useEffect(() => {
@@ -369,26 +380,32 @@ export function EncodingScreen() {
           )
         ) : (
           <>
-            <div className="flex flex-wrap gap-2">
-              {encoders.map((e) => (
-                <span
-                  key={e.kind}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold",
-                    e.available
-                      ? "bg-ok/15 text-ok"
-                      : "bg-surface-2 text-ink-faint line-through",
-                  )}
-                >
-                  {e.label}
-                  {!e.available && (
-                    <span className="sr-only">
-                      {t("encoding.encoders.unavailable.sr")}
-                    </span>
-                  )}
-                </span>
-              ))}
-            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer py-1.5 font-semibold text-brass-text">
+                {t(anyHw ? "encoding.hw.ready" : "encoding.hw.none")} ·{" "}
+                {t("encoding.hw.list")}
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {encoders.map((e) => (
+                  <span
+                    key={e.kind}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold",
+                      e.available
+                        ? "bg-ok/15 text-ok"
+                        : "bg-surface-2 text-ink-faint line-through",
+                    )}
+                  >
+                    {e.label}
+                    {!e.available && (
+                      <span className="sr-only">
+                        {t("encoding.encoders.unavailable.sr")}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </details>
             {!anyHw && (
               <p className="mt-2 text-xs text-ink-faint">
                 {t("encoding.encoders.noHw")}
@@ -584,7 +601,7 @@ function PerTargetRow({ targetId }: { targetId: string }) {
 
         <div className="mt-3 min-h-52 border-t border-border-soft pt-3 sm:min-h-28">
           {action === "transcode" ? (
-            <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1fr)_13rem]">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-2 @min-[46rem]:grid-cols-[minmax(0,1fr)_13rem]">
               <div className="flex flex-col gap-1.5 text-[11px] font-semibold text-ink-faint">
                 <span className="flex items-center gap-1">
                   {t("encoding.target.quality.label")}

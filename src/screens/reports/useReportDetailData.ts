@@ -1,3 +1,4 @@
+import type { DownloadFormat } from "../../lib/export/selected";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
@@ -56,8 +57,12 @@ export function useReportDetailData(id: string, previousId: string | null) {
     [t],
   );
 
+  const chatGeneration = useRef(0);
   const clearRecordings = useCallback(() => {
+    chatGeneration.current++;
     setRecordingsDeleted(true);
+    setChat(EMPTY_CHAT);
+    void clientRef.current?.run({ kind: "clearChat" }).catch(() => {});
     setLoaded((current) =>
       !current || current === "loading"
         ? current
@@ -75,6 +80,7 @@ export function useReportDetailData(id: string, previousId: string | null) {
 
   useEffect(() => {
     let alive = true;
+    const generation = ++chatGeneration.current;
     const client = new ReportClient();
     clientRef.current = client;
     setLoaded("loading");
@@ -91,23 +97,50 @@ export function useReportDetailData(id: string, previousId: string | null) {
           locale,
         });
         if (!alive) return;
-        setLoaded(result);
-        if (!result) return;
+        if (!result) {
+          setLoaded(null);
+          return;
+        }
+        const checkChat = result.data.recordings.some(
+          (rec) => rec.endT > rec.t,
+        );
+        // Keep the rest of the report available while the worker checks the full chat.
+        setLoaded(
+          checkChat
+            ? { ...result, analysis: { ...result.analysis, highlights: [] } }
+            : result,
+        );
         if (result.data.meta.endedAt != null)
           setCachedSummary(id, result.summary);
         // Load detail first; navigation terminates pending worker work.
-        try {
-          const raw = await api.readSessionBytes(id, true);
-          if (alive && raw.byteLength > 0) {
-            const next = await client.run({
-              kind: "chat",
-              raw,
-              epoch: result.data.meta.startedAt,
-            });
-            if (alive) setChat(next);
+        if (checkChat) {
+          let highlights = result.analysis.highlights;
+          try {
+            const raw = await api.readSessionBytes(id, true);
+            if (
+              alive &&
+              generation === chatGeneration.current &&
+              raw.byteLength > 0
+            ) {
+              const next = await client.run({
+                kind: "chat",
+                raw,
+                epoch: result.data.meta.startedAt,
+              });
+              if (alive && generation === chatGeneration.current) {
+                setChat(next);
+                if (next.highlights) highlights = next.highlights;
+              }
+            }
+          } catch {
+            /* Missing chat must not prevent loading the session. */
           }
-        } catch {
-          /* Missing chat must not prevent loading the session. */
+          if (alive)
+            setLoaded((current) =>
+              current && current !== "loading"
+                ? { ...current, analysis: { ...current.analysis, highlights } }
+                : current,
+            );
         }
         if (!alive || !previousId) return;
         const cached = getCachedSummary(previousId);
@@ -123,6 +156,8 @@ export function useReportDetailData(id: string, previousId: string | null) {
             raw,
             locale,
           });
+          if (alive && next?.complete)
+            setCachedSummary(previousId, next.summary);
           if (alive) setPreviousSummary(next?.summary ?? null);
         } catch {
           /* Comparison is optional. */
@@ -151,7 +186,25 @@ export function useReportDetailData(id: string, previousId: string | null) {
     [recordings, clockJumps, offsetMs],
   );
 
+  const exportReport = useCallback(
+    async (format: DownloadFormat, anonymous: boolean) => {
+      if (!parsed || !clientRef.current) throw new Error("report_not_loaded");
+      return clientRef.current.run({
+        kind: "export",
+        locale,
+        format,
+        anonymous,
+        changes: {
+          markers: parsed.markers,
+          offsetMs: parsed.offsetMs,
+          recordingsDeleted,
+        },
+      });
+    },
+    [parsed, locale, recordingsDeleted],
+  );
   return {
+    exportReport,
     data: loaded === "loading" ? ("loading" as const) : parsed,
     parsed,
     analysis,

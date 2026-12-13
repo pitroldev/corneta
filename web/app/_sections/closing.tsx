@@ -1,3 +1,4 @@
+import { LocaleSwitch } from "../_components/locale-switch";
 import { localePath, type Locale, type T } from "@/lib/i18n";
 import Image from "next/image";
 import Link from "next/link";
@@ -293,6 +294,17 @@ export function SiteFooter({ t, locale }: { t: T; locale: Locale }) {
                   >
                     {t("closing.footer.link.help")}
                   </Link>
+                </li>
+                <li>
+                  <Link
+                    className={FOOTER_LINK}
+                    href={localePath(locale, "/search")}
+                  >
+                    {t("hero.nav.search")}
+                  </Link>
+                </li>
+                <li>
+                  <LocaleSwitch current={locale} label={t("hero.nav.lang")} />
                 </li>
               </ul>
             </div>

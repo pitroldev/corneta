@@ -181,6 +181,35 @@ pub fn ingest_path_name(config: &AppConfig) -> String {
     format!("{}/{}", config.ingest.app, config.ingest.key)
 }
 
+fn live_encoder_options(args: &mut Vec<String>, codec: &str, gop: &str) {
+    let options: &[&str] = match codec {
+        "h264_nvenc" => &[
+            "-preset",
+            "p4",
+            "-tune",
+            "ll",
+            "-rc",
+            "cbr",
+            "-forced-idr",
+            "1",
+        ],
+        "h264_qsv" => &["-preset", "veryfast", "-look_ahead", "0"],
+        "h264_amf" => &["-usage", "lowlatency", "-quality", "speed", "-rc", "cbr"],
+        "libx264" => &[
+            "-preset",
+            "veryfast",
+            "-keyint_min",
+            gop,
+            "-sc_threshold",
+            "0",
+            "-pix_fmt",
+            "yuv420p",
+        ],
+        _ => &[],
+    };
+    args.extend(options.iter().map(|s| (*s).to_string()));
+}
+
 pub fn ffmpeg_args_for_target(
     config: &AppConfig,
     t: &Target,
@@ -202,7 +231,7 @@ pub fn ffmpeg_args_for_target(
     ];
     let upload = codec.is_some_and(|codec| vaapi::add_device(&mut args, codec));
     if ingest.starts_with("rtmp://") || ingest.starts_with("rtmps://") {
-        args.extend(["-rtmp_enhanced_codecs", "hvc1,av01"].map(String::from));
+        args.extend(super::RTMP_VIDEO_INPUT_OPTIONS.map(String::from));
     }
     args.extend(["-i".into(), ingest]);
 
@@ -242,10 +271,7 @@ pub fn ffmpeg_args_for_target(
             ]
             .map(String::from),
         );
-        // x264's default preset cannot keep up with 1080p60 live on a typical streaming PC.
-        if codec == "libx264" {
-            args.extend(["-preset", "veryfast"].map(String::from));
-        }
+        live_encoder_options(&mut args, codec, &gop);
     } else {
         args.extend(["-map", "0:v", "-c:v", "copy"].map(String::from));
     }
@@ -285,6 +311,8 @@ pub fn ffmpeg_args_for_target(
             "2",
             "-b:a",
             &format!("{}k", audio_kbps),
+            "-flvflags",
+            "no_duration_filesize",
             "-f",
             "flv",
             &url,
@@ -294,7 +322,7 @@ pub fn ffmpeg_args_for_target(
     args
 }
 
-fn copy_encoded_audio(args: &mut Vec<String>) {
+pub(crate) fn copy_encoded_audio(args: &mut Vec<String>) {
     let mut index = 0;
     while index + 1 < args.len() {
         match args[index].as_str() {
@@ -383,17 +411,27 @@ pub fn program_spec(config: &AppConfig) -> ProgramSpec {
     }
 }
 
-/// Decodes live video to yuv420p on stdout; audio uses a separate decoder.
-pub fn ffmpeg_args_for_decoder(config: &AppConfig, spec: &ProgramSpec) -> Vec<String> {
-    vec![
+/// Decode video on stdout and, when the ingest advertises AAC, PCM on a dedicated pipe.
+pub fn ffmpeg_args_for_decoder(
+    config: &AppConfig,
+    spec: &ProgramSpec,
+    paired: bool,
+) -> Vec<String> {
+    let mut args = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
-        "error".into(),
+        // Descriptor 2 carries PCM in paired mode, so FFmpeg must never emit diagnostics.
+        if paired { "quiet" } else { "error" }.into(),
+        "-nostats".into(),
         // `auto` permits software fallback when hardware decoding is unavailable.
         "-hwaccel".into(),
         "auto".into(),
         "-rtmp_enhanced_codecs".into(),
         "hvc1,av01".into(),
+        "-analyzeduration".into(),
+        "500000".into(),
+        "-probesize".into(),
+        "524288".into(),
         "-i".into(),
         ingest_url(config),
         "-map".into(),
@@ -405,7 +443,21 @@ pub fn ffmpeg_args_for_decoder(config: &AppConfig, spec: &ProgramSpec) -> Vec<St
         "-pix_fmt".into(),
         "yuv420p".into(),
         "-".into(),
-    ]
+    ];
+    if paired {
+        args.extend([
+            "-map".into(),
+            "0:a:0".into(),
+            "-f".into(),
+            "s16le".into(),
+            "-ar".into(),
+            PROG_AUDIO_HZ.to_string(),
+            "-ac".into(),
+            PROG_AUDIO_CH.to_string(),
+            "pipe:2".into(),
+        ]);
+    }
+    args
 }
 
 /// Missing audio ends this decoder; the program pump supplies silence instead.
@@ -414,6 +466,10 @@ pub fn ffmpeg_args_for_audio_decoder(config: &AppConfig) -> Vec<String> {
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
+        "-analyzeduration".into(),
+        "500000".into(),
+        "-probesize".into(),
+        "524288".into(),
         "-i".into(),
         ingest_url(config),
         "-vn".into(),
@@ -566,10 +622,24 @@ pub fn ffmpeg_args_for_encoder(
     }
     args.extend(
         [
-            "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "160k", "-f", "flv",
+            "-c:a",
+            "aac",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
+            "-b:a",
+            "160k",
+            "-flvflags",
+            "no_duration_filesize",
+            "-f",
+            "flv",
         ]
         .map(String::from),
     );
+    if let Some(codec) = hw_codec {
+        live_encoder_options(&mut args, codec, &gop);
+    }
     args.push(program_url(config));
     args
 }
@@ -1004,6 +1074,35 @@ mod tests {
         let mut fields: Vec<&str> = line.split(',').collect();
         fields.sort_unstable();
         assert_eq!(fields, ["1280", "1:1", "720", "yuv420p"], "{line}");
+    }
+
+    #[test]
+    fn rtmp_copy_keeps_adaptive_probing_when_audio_precedes_the_first_keyframe() {
+        let config = cfg("passthrough", vec![tgt("custom", None)]);
+        let target = &config.targets[0];
+        for source in [
+            "rtmp://127.0.0.1/live/obs",
+            "rtmps://example.test/live/program",
+        ] {
+            for args in [
+                ffmpeg_args_for_target(&config, target, "", None, source, None),
+                ffmpeg_args_for_rendition_egress(&config, target, "", source),
+                crate::recorder::domain::record_args(source, std::path::Path::new("recording.mp4")),
+            ] {
+                let input = args.iter().position(|arg| arg == "-i").unwrap();
+                assert_eq!(args[input + 1], source);
+                let options = &args[..input];
+                assert!(options
+                    .windows(2)
+                    .any(|pair| pair == ["-rtmp_enhanced_codecs", "hvc1,av01"]));
+                assert!(
+                    !options
+                        .iter()
+                        .any(|arg| arg == "-analyzeduration" || arg == "-probesize"),
+                    "{options:?}"
+                );
+            }
+        }
     }
 
     #[test]

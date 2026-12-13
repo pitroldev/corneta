@@ -110,46 +110,66 @@ pub async fn run(
         "say" => {
             let text = text_arg(args, "text", 200).ok_or_else(|| Msg::ChatEmptyMessage.now())?;
             let platform = text_arg(args, "platform", 40);
-            let sources = match &platform {
-                Some(platform) => {
-                    let ids: Vec<String> = hub
-                        .config()
-                        .settings
-                        .chat_sources
-                        .iter()
-                        .filter(|s| s.enabled && &s.platform == platform)
-                        .map(|s| s.id.clone())
-                        .collect();
-                    if ids.is_empty() {
-                        return Err(Msg::DeckNoPlatformTarget.now());
-                    }
-                    Some(ids)
+            let sources = if let Some(values) = args.get("retryIds") {
+                let ids: Vec<String> = serde_json::from_value(values.clone())
+                    .map_err(|_| Msg::DeckNoPlatformTarget.now())?;
+                let config = hub.config();
+                if ids.is_empty()
+                    || ids.iter().any(|id| {
+                        !config.settings.chat_sources.iter().any(|s| {
+                            s.enabled
+                                && &s.id == id
+                                && platform.as_ref().is_none_or(|p| p == &s.platform)
+                        })
+                    })
+                {
+                    return Err(Msg::DeckNoPlatformTarget.now());
                 }
-                None => None,
+                Some(ids)
+            } else {
+                match &platform {
+                    Some(platform) => {
+                        let ids: Vec<String> = hub
+                            .config()
+                            .settings
+                            .chat_sources
+                            .iter()
+                            .filter(|s| s.enabled && &s.platform == platform)
+                            .map(|s| s.id.clone())
+                            .collect();
+                        if ids.is_empty() {
+                            return Err(Msg::DeckNoPlatformTarget.now());
+                        }
+                        Some(ids)
+                    }
+                    None => None,
+                }
             };
-            tauri::async_runtime::spawn_blocking(move || {
+            let report = tauri::async_runtime::spawn_blocking(move || {
                 crate::chat::send_message(&app, &text, sources, None)
             })
             .await
             .map_err(|e| e.to_string())??;
-            Ok(Value::Null)
+            Ok(json!(report))
         }
         "title" => {
             let title =
                 text_arg(args, "title", 140).ok_or_else(|| Msg::StreamInfoEmptyTitle.now())?;
             let game = text_arg(args, "game", 60);
             let (saved, saved_game) = (title.clone(), game.clone());
-            crate::commands::save_native_config(&app, move |cfg| {
+            persist(&app, move |cfg| {
                 cfg.settings.stream_title = saved;
                 // An empty game keeps the category already set on the platforms.
                 if let Some(game) = saved_game.filter(|g| !g.trim().is_empty()) {
                     cfg.settings.stream_category = game.trim().to_string();
                 }
-            })?;
+            })
+            .await?;
             let results = crate::auth::set_stream_info(app, title, game).await?;
             Ok(results)
         }
         "layout" => {
+            let combos = hub.config().settings.deck_combos;
             let mut seen = std::collections::HashSet::new();
             let keys: Vec<String> = args
                 .get("keys")
@@ -157,23 +177,18 @@ pub async fn run(
                 .ok_or_else(|| Msg::DeckUnknownAction.now())?
                 .iter()
                 .filter_map(Value::as_str)
-                .filter(|id| {
-                    super::is_layout_key(id, &hub.config().settings.deck_combos)
-                        && seen.insert(id.to_string())
-                })
+                .filter(|id| super::is_layout_key(id, &combos) && seen.insert(id.to_string()))
                 .take(super::MAX_KEYS)
                 .map(str::to_string)
                 .collect();
-            crate::commands::save_native_config(&app, move |cfg| cfg.settings.deck_layout = keys)?;
+            persist(&app, move |cfg| cfg.settings.deck_layout = keys).await?;
             Ok(Value::Null)
         }
         "combos" => {
             let combos: Vec<crate::config::DeckCombo> =
                 serde_json::from_value(args.get("combos").cloned().unwrap_or(Value::Null))
                     .map_err(|_| Msg::DeckUnknownAction.now())?;
-            crate::commands::save_native_config(&app, move |cfg| {
-                cfg.settings.deck_combos = combos
-            })?;
+            persist(&app, move |cfg| cfg.settings.deck_combos = combos).await?;
             Ok(Value::Null)
         }
         "start" => {
@@ -194,6 +209,7 @@ pub async fn run(
             let state = tauri::Manager::state::<crate::AppState>(&app);
             let shown = crate::overlay::show_highlight(&state.overlay, msg, duration_ms);
             let _ = app.emit("overlay://highlight", Some(&shown));
+            crate::overlay::expire_highlight(&app, duration_ms);
             hub.touch();
             Ok(Value::Null)
         }
@@ -209,7 +225,10 @@ pub async fn run(
         }
         // The phone forgets itself: same as removing it on the PC.
         "forget" => {
-            super::remove_device(&app, device)?;
+            let id = device.to_owned();
+            tauri::async_runtime::spawn_blocking(move || super::remove_device(&app, &id))
+                .await
+                .map_err(|e| e.to_string())??;
             Ok(Value::Null)
         }
         _ => Err(Msg::DeckUnknownAction.now()),
@@ -217,6 +236,18 @@ pub async fn run(
 }
 
 /// Closes the matching desktop request; unknown ids are ignored.
+async fn persist(
+    app: &tauri::AppHandle,
+    edit: impl FnOnce(&mut crate::config::AppConfig) + Send + 'static,
+) -> Result<(), String> {
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::commands::save_native_config(&app, edit).map(|_| ())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 pub fn desktop_done(app: &tauri::AppHandle, id: &str, outcome: Result<(), String>) {
     let Some(hub) = super::hub(app) else {
         return;

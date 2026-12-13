@@ -13,7 +13,6 @@ use std::time::{Duration, Instant};
 const PROBE_W: usize = 64;
 const PROBE_H: usize = 36;
 const LUMA_BYTES: usize = PROBE_W * PROBE_H;
-const FRAME_BYTES: usize = LUMA_BYTES * 3 / 2;
 // FFmpeg's blackdetect defaults: within 10% of the limited range above black, over 98% of the picture.
 const DARK_LUMA: u8 = 16 + 22;
 const BLACK_SHARE: f64 = 0.98;
@@ -33,11 +32,23 @@ pub fn probe_args(ingest_url: &str) -> Vec<String> {
         "error".into(),
         "-threads".into(),
         "1".into(),
+        "-discard:v".into(),
+        "nokey".into(),
         "-skip_frame".into(),
         "nokey".into(),
     ];
     if ingest_url.starts_with("rtmp://") || ingest_url.starts_with("rtmps://") {
-        args.extend(["-rtmp_enhanced_codecs", "hvc1,av01"].map(String::from));
+        args.extend(
+            [
+                "-analyzeduration",
+                "500000",
+                "-probesize",
+                "524288",
+                "-rtmp_enhanced_codecs",
+                "hvc1,av01",
+            ]
+            .map(String::from),
+        );
     }
     args.extend([
         "-i".into(),
@@ -54,7 +65,7 @@ pub fn probe_args(ingest_url: &str) -> Vec<String> {
         "-f".into(),
         "rawvideo".into(),
         "-pix_fmt".into(),
-        "yuv420p".into(),
+        "gray".into(),
         "-".into(),
     ]);
     args
@@ -219,7 +230,7 @@ pub fn run(
             std::thread::sleep(Duration::from_millis(500));
             continue;
         }
-        let (mut child, frames) = match spawn_chunks(ffmpeg, &args, FRAME_BYTES, LUMA_BYTES) {
+        let (mut child, frames) = match spawn_chunks(ffmpeg, &args, LUMA_BYTES, LUMA_BYTES) {
             Ok(probe) => probe,
             Err(e) => {
                 log::warn!("picture watch: probe could not start: {e}");

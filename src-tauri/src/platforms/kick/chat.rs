@@ -174,8 +174,7 @@ pub(crate) fn run_kick(
     let mut thirdparty = fetch_global_thirdparty();
     if channel.user_id != 0 {
         let own = fetch_7tv_user("kick", &channel.user_id.to_string());
-        thirdparty.urls.extend(own.urls);
-        thirdparty.overlay.extend(own.overlay);
+        thirdparty.extend(own);
     }
     let mut feed = KickFeed {
         source: source.to_string(),
@@ -267,7 +266,7 @@ fn dispatch(app: &AppHandle, gen: u64, source: &str, event: KickEvent) {
     match event {
         KickEvent::Message(msg) => emit_chat_gen(app, gen, msg),
         KickEvent::Alert(alert) => emit_alert(app, alert),
-        KickEvent::Delete(id) => delete_message(app, "kick", &id),
+        KickEvent::Delete(id) => delete_message(app, "kick", source, &id),
         KickEvent::DeleteUser {
             login,
             user_id,
@@ -285,8 +284,8 @@ struct KickFeed {
     source: String,
     thirdparty: ThirdParty,
     subscriber_badges: Vec<(u64, String)>,
-    /// Gift batch ID to its gifter and the gifts counted so far.
-    gifts: HashMap<String, (String, u64)>,
+    /// Gift batches can end without their final chunk on disconnect.
+    gifts: HashMap<String, (std::time::Instant, u64)>,
 }
 
 fn str_at<'a>(v: &'a Value, path: &str) -> Option<&'a str> {
@@ -424,10 +423,21 @@ impl KickFeed {
         };
         let batch = str_at(d, "/correlation_id").unwrap_or("").to_string();
         let gifted = if total > 1 && !batch.is_empty() {
+            self.gifts.retain(|_, (at, _)| at.elapsed().as_secs() < 120);
+            if self.gifts.len() >= 256 && !self.gifts.contains_key(&batch) {
+                if let Some(key) = self
+                    .gifts
+                    .iter()
+                    .min_by_key(|(_, v)| v.0)
+                    .map(|(k, _)| k.clone())
+                {
+                    self.gifts.remove(&key);
+                }
+            }
             let entry = self
                 .gifts
                 .entry(batch.clone())
-                .or_insert((gifter.clone(), 0));
+                .or_insert_with(|| (std::time::Instant::now(), 0));
             entry.1 += count;
             if index + 1 < total {
                 return None;

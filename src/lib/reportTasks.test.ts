@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createReportTaskRunner } from "./reportTasks";
 import { analyze, parseSession, withReportMarkers } from "./report";
 import { loadI18n } from "./i18n/core";
+import type { Locale } from "./i18n/locale";
 import { selectedReportExport } from "./export/selected";
 
 const exporters = vi.hoisted(() => ({
@@ -31,6 +32,47 @@ const raw = [
   .join("\n");
 
 describe("report tasks", () => {
+  it.each(["constructor", "toString", "__proto__", "es"])(
+    "rejects unsupported report locale %s before loading messages",
+    async (locale) => {
+      const run = createReportTaskRunner();
+      await expect(
+        run({ kind: "summary", raw, locale: locale as Locale }),
+      ).rejects.toThrow("Unsupported report locale");
+    },
+  );
+
+  it("exports the retained session with the latest edits and rebuilds anonymous analysis", async () => {
+    const run = createReportTaskRunner();
+    const task = {
+      kind: "export",
+      format: "json",
+      locale: "en",
+      anonymous: false,
+      changes: {
+        markers: [{ t: 2200, label: "updated" }],
+        offsetMs: 220,
+        recordingsDeleted: true,
+      },
+    } as const;
+    const changes = { ...task.changes, markers: [...task.changes.markers] };
+    await expect(run({ ...task, changes })).rejects.toThrow(
+      "report_not_loaded",
+    );
+    const detail = await run({ kind: "analyze", locale: "en", raw });
+    if (!detail) throw new Error("Missing session");
+    const result = await run({ ...task, changes });
+    expect(new TextDecoder().decode(result.content)).toBe("json");
+    expect(exporters.json.mock.lastCall?.[0]).toMatchObject({
+      offsetMs: 220,
+      markers: changes.markers,
+      recordings: [],
+    });
+    expect(detail.data.markers).toHaveLength(0);
+    const previous = exporters.json.mock.lastCall?.[1];
+    await run({ ...task, changes, anonymous: true });
+    expect(exporters.json.mock.lastCall?.[1]).not.toBe(previous);
+  });
   it("returns only the history spreadsheet row, preferring the session's own metadata", async () => {
     const cells = await createReportTaskRunner()({
       kind: "historyRow",
@@ -114,6 +156,75 @@ describe("report tasks", () => {
     },
   );
 
+  it("ranks the entire moderated chat and retains only aggregate reactions in anonymous exports", async () => {
+    const run = createReportTaskRunner();
+    const session = [
+      { kind: "meta", id: "1", startedAt: 1000, platforms: [] },
+      ...Array.from({ length: 100 }, (_, i) => ({
+        kind: "sample",
+        t: 1000 + i * 2000,
+        chat: i >= 30 && i < 35 ? 5 : 0,
+        targets: [],
+      })),
+      { kind: "end", endedAt: 201000 },
+    ]
+      .map((x) => JSON.stringify(x))
+      .join("\n");
+    const detail = await run({ kind: "analyze", raw: session, locale: "en" });
+    expect(detail?.analysis.highlights).toMatchObject([
+      { t: 69000, kind: "chat" },
+    ]);
+    const page = await run({
+      kind: "chat",
+      epoch: 1000,
+      raw: [
+        ...Array.from({ length: 1200 }, (_, i) => ({
+          t: 1000 + i * 100,
+          a: "viewer" + i,
+          m: "67",
+        })),
+        ...Array.from({ length: 5 }, (_, i) => ({
+          t: 150000 + i * 100,
+          a: "private" + i,
+          m: "wow private",
+          i: String(i),
+        })),
+        { t: 180000, del: "4" },
+      ]
+        .map((x) => JSON.stringify(x))
+        .join("\n"),
+    });
+    expect(page.messages.length).toBeLessThanOrEqual(700);
+    expect(page.messages.some((message) => message.t >= 150000)).toBe(false);
+    expect(page.highlights).toMatchObject([
+      { t: 150300, kind: "chat", reason: "4 people reacted in 10 s" },
+    ]);
+    await run({
+      kind: "export",
+      format: "json",
+      locale: "en",
+      anonymous: true,
+      changes: {
+        markers: [],
+        offsetMs: 0,
+        recordingsDeleted: false,
+      },
+    });
+    expect(exporters.json.mock.lastCall?.[1]).toMatchObject({
+      highlights: page.highlights,
+    });
+    expect(JSON.stringify(exporters.json.mock.lastCall)).not.toContain(
+      "private",
+    );
+    await run({ kind: "analyze", raw: session, locale: "en" });
+    const quiet = await run({
+      kind: "chat",
+      epoch: 1000,
+      raw: JSON.stringify({ t: 60000, a: "viewer", m: "hello" }),
+    });
+    expect(quiet.highlights).toEqual([]);
+  });
+
   it("keeps chat pages bounded and applies deletions from outside the visible interval", async () => {
     const run = createReportTaskRunner();
     const lines = Array.from({ length: 10000 }, (_, t) =>
@@ -132,5 +243,10 @@ describe("report tasks", () => {
     );
     const previous = await run({ kind: "chatPage", epoch: 0 });
     expect(previous).toMatchObject({ start: 0, total: 10000 });
+    await run({ kind: "clearChat" });
+    expect(await run({ kind: "chatPage", epoch: 5100 })).toMatchObject({
+      total: 0,
+      messages: [],
+    });
   });
 });

@@ -28,6 +28,7 @@ fn valid_id(id: &str) -> bool {
 fn step(raw: DeckComboStep) -> Option<DeckComboStep> {
     let base = DeckComboStep {
         action: raw.action.clone(),
+        required: raw.required,
         ..DeckComboStep::default()
     };
     match raw.action.as_str() {

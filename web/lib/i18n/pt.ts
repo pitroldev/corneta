@@ -198,6 +198,13 @@ export const pt = {
   "hero.nav.guides": "Guias",
   "hero.nav.help": "Ajuda",
   "hero.nav.platforms": "Plataformas",
+  "hero.nav.search": "Buscar",
+  "hero.nav.menu": "Menu",
+  "hero.video.wait": "Carregando vídeo…",
+  "hero.windows.note": "Disponível para Windows 10 e 11 (x64).",
+  "hero.windows.copy": "Copiar link para abrir no PC",
+  "hero.windows.copied": "Link copiado",
+  "hero.windows.failed": "Não foi possível copiar. Copie o endereço abaixo.",
   "hero.nav.lang": "Ver em inglês",
 
   "knowledge.guides.action": "Guias passo a passo",
@@ -303,6 +310,9 @@ export const pt = {
   "hero.video.real": "As telas são do app",
   "hero.video.label":
     "Vídeo: uma live, todas as plataformas — como a Corneta funciona",
+  "hero.video.retry": "Tentar de novo",
+  "hero.video.blocked": "O navegador bloqueou a reprodução.",
+  "hero.video.failed": "O vídeo não carregou.",
   "hero.video.play": "Ver a Corneta em ação",
   "hero.nav.features": "Recursos",
   "hero.nav.how": "Como funciona",

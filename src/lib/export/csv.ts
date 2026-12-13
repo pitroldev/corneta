@@ -1,13 +1,6 @@
 import type { SessionData, SessionMeta } from "../types";
 import type { Locale } from "../i18n/locale";
-import {
-  chatRateSeries,
-  chatRateSeriesFor,
-  cpuSeries,
-  gpuSeries,
-  memorySeries,
-  type ReportAnalysis,
-} from "../report";
+import type { ReportAnalysis } from "../report";
 import type { ReportI18n } from "./html";
 
 export type Cell = string | number | null | undefined;
@@ -58,7 +51,10 @@ export function toCsv(rows: Cell[][], locale: Locale = "pt-BR"): string {
 
 export interface HistoryRow {
   meta: SessionMeta;
-  analysis: ReportAnalysis;
+  analysis: Pick<
+    ReportAnalysis,
+    "windows" | "verdict" | "viewers" | "chat" | "alerts" | "byChannel"
+  >;
 }
 
 const isoDate = (ms: number) => {
@@ -148,18 +144,17 @@ export function seriesCsv(
       ),
   ];
 
-  const cpu = cpuSeries(d);
-  const gpu = gpuSeries(d);
-  const memory = memorySeries(d);
-  const chat = chatRateSeries(d);
-  const chatByChannel = channels.map((c) => chatRateSeriesFor(d, c.key));
-
   // Advance one pointer through the sorted audience series rather than rescanning per sample.
   const audienceChannels = channels.filter((c) => c.viewers.hasData);
   const lastKnown: (number | null)[] = audienceChannels.map(() => null);
   let vi = 0;
 
-  const body = d.samples.map((s, i) => {
+  const dialect = DIALECT[i18n.locale];
+  const lines = [toCsv([header], i18n.locale)];
+  for (const [i, s] of d.samples.entries()) {
+    const dt = i > 0 ? (s.t - d.samples[i - 1].t) / 1000 : 2;
+    const perMinute = (count?: number | null) =>
+      s.chat == null ? null : dt > 0 ? Math.round(((count ?? 0) * 60) / dt) : 0;
     while (vi < d.viewerSamples.length && d.viewerSamples[vi].t <= s.t) {
       for (const [k, c] of audienceChannels.entries()) {
         const it = d.viewerSamples[vi].items.find(
@@ -170,16 +165,16 @@ export function seriesCsv(
       }
       vi++;
     }
-    return [
+    const row = [
       Math.round((s.t - d.meta.startedAt) / 1000),
       clock(s.t),
-      cpu[i],
-      gpu[i],
-      memory[i],
+      s.cpu,
+      s.gpu,
+      s.memoryPct,
       s.obs ? Math.round(s.obs.avgRenderMs * 10) / 10 : null,
       s.obs ? Math.round(s.obs.congestion * 100) : null,
-      chat[i],
-      ...chatByChannel.map((channelSeries) => channelSeries[i]),
+      perMinute(s.chat),
+      ...channels.map((channel) => perMinute(s.chatBy?.[channel.key])),
       ...targets.flatMap((target) => {
         const sampleTarget = s.targets.find((x) => x.id === target.id);
         return [
@@ -190,7 +185,7 @@ export function seriesCsv(
       }),
       ...lastKnown,
     ];
-  });
-
-  return toCsv([header, ...body], i18n.locale);
+    lines.push(row.map((v) => cell(v, dialect)).join(dialect.sep) + "\r\n");
+  }
+  return lines.join("");
 }

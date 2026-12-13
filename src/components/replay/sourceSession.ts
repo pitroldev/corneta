@@ -22,6 +22,7 @@ export function createReplaySourceSession(
   path: string,
   publish: (state: ReplaySourceState) => void,
   detach: (preservePosition: boolean) => void,
+  waitForSubscription = false,
 ) {
   let active = true;
   let state: ReplaySourceState = { sourceError: false };
@@ -128,6 +129,7 @@ export function createReplaySourceSession(
 
   const checkStatus = async (refreshSource = false) => {
     if (preparingRequest) return;
+    clearTimeout(poll);
     const generation = ++statusGeneration;
     try {
       const status = await api.recordingReplayStatus(id, path);
@@ -145,7 +147,8 @@ export function createReplaySourceSession(
   };
 
   requestOpen();
-  void checkStatus();
+  if (waitForSubscription) poll = setTimeout(() => void checkStatus(), 1000);
+  else void checkStatus();
 
   return {
     refreshStatus(refreshSource = false) {

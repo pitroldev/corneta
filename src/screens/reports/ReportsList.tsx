@@ -1,3 +1,4 @@
+import { useRef, useEffect } from "react";
 import { memo, useState } from "react";
 import {
   AlertTriangle,
@@ -29,13 +30,26 @@ interface ReportsListProps {
 }
 
 export function ReportsList({
-  sessions,
+  sessions: allSessions,
   summaries,
   error,
   onRetry,
   onSelect,
 }: ReportsListProps) {
-  const { t, tp } = useI18n();
+  const { t, tp, fmt } = useI18n();
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLocaleLowerCase();
+  const sessions =
+    term && allSessions
+      ? allSessions.filter((s) =>
+          [
+            s.mode,
+            s.id,
+            fmt.date(s.startedAt),
+            ...s.platforms.map((p) => p.name),
+          ].some((v) => v.toLocaleLowerCase().includes(term)),
+        )
+      : allSessions;
   const archive = sessions?.slice(1) ?? [];
   const measuredAvgs = (sessions ?? [])
     .map((session) => summaries[session.id]?.avgViewers)
@@ -55,9 +69,7 @@ export function ReportsList({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {sessions && sessions.length > 0 ? (
-            <HistoryCsvButton sessions={sessions} />
-          ) : null}
+          <HistoryCsvButton sessions={sessions ?? []} />
           <Button
             variant="subtle"
             size="sm"
@@ -68,13 +80,27 @@ export function ReportsList({
         </div>
       </div>
 
+      {!!allSessions?.length && (
+        <input
+          type="search"
+          className="mb-5 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label={t("reports.list.search")}
+          placeholder={t("reports.list.search")}
+        />
+      )}
       {error ? (
         <ListError onRetry={onRetry} />
       ) : sessions === null ? (
         <ListSkeleton />
       ) : sessions.length === 0 ? (
-        <EmptyState title={t("reports.list.empty.title")}>
-          {t("reports.list.empty.body")}
+        <EmptyState
+          title={t(
+            term ? "reports.list.noMatches" : "reports.list.empty.title",
+          )}
+        >
+          {term ? null : t("reports.list.empty.body")}
         </EmptyState>
       ) : (
         <div className="space-y-8">
@@ -83,6 +109,13 @@ export function ReportsList({
             summary={summaries[sessions[0].id]}
             onSelect={onSelect}
           />
+          <p className="text-sm text-ink-muted">
+            {t("reports.history.range", {
+              count: sessions.length,
+              first: fmt.date(sessions[sessions.length - 1].startedAt),
+              last: fmt.date(sessions[0].startedAt),
+            })}
+          </p>
           <ReportsTrendsSection
             sessions={sessions}
             summaries={summaries}
@@ -168,6 +201,7 @@ const FeaturedSession = memo(function FeaturedSession({
     <section aria-labelledby="reports-latest-heading">
       <button
         type="button"
+        data-session={meta.id}
         onClick={() => onSelect(meta.id)}
         className="group relative w-full overflow-hidden rounded-xl bg-surface text-left pop transition-transform duration-150 hover:-translate-y-0.5"
       >
@@ -309,9 +343,10 @@ const SessionRow = memo(function SessionRow({
 
   return (
     <button
+      data-session={meta.id}
       onClick={() => onSelect(meta.id)}
       className={cn(
-        "group flex items-center gap-4 rounded-lg border-2 border-l-4 border-border bg-surface px-4 py-3 text-left transition-colors hover:border-brass",
+        "defer-card group flex flex-wrap items-center gap-4 rounded-lg border-2 border-l-4 border-border bg-surface px-4 py-3 text-left transition-colors hover:border-brass",
         deltaPct != null && deltaPct >= 10
           ? "border-l-ok"
           : deltaPct != null && deltaPct <= -15
@@ -408,13 +443,26 @@ function HistoryCsvButton({ sessions }: { sessions: SessionMeta[] }) {
   const { t } = i18n;
   const [busy, setBusy] = useState(false);
 
+  const [meter, setMeter] = useState({ done: 0, total: 0 });
+  const active = useRef<ReportClient | null>(null);
+  useEffect(
+    () => () => {
+      active.current?.dispose();
+      active.current = null;
+    },
+    [],
+  );
   const run = async () => {
+    if (active.current) return;
     setBusy(true);
-    const worker = new ReportClient();
+    setMeter({ done: 0, total: sessions.length });
+    const worker = (active.current = new ReportClient());
     try {
       const rows: Cell[][] = [];
       let unreadable = 0;
-      for (const meta of sessions) {
+      const snapshot = sessions.slice();
+      for (const meta of snapshot) {
+        if (active.current !== worker) return;
         try {
           const cells = await worker.run({
             kind: "historyRow",
@@ -427,7 +475,10 @@ function HistoryCsvButton({ sessions }: { sessions: SessionMeta[] }) {
         } catch {
           unreadable++;
         }
+        if (active.current === worker)
+          setMeter({ done: rows.length + unreadable, total: snapshot.length });
       }
+      if (active.current !== worker) return;
       if (!rows.length) {
         toast.error(t("reports.history.error.none"));
         return;
@@ -438,7 +489,7 @@ function HistoryCsvButton({ sessions }: { sessions: SessionMeta[] }) {
         ext: "csv",
         content: historyCsv(rows, i18n),
       });
-      if (saved)
+      if (saved && active.current === worker)
         toast.success(
           unreadable > 0
             ? t("reports.history.ok.some", {
@@ -448,22 +499,45 @@ function HistoryCsvButton({ sessions }: { sessions: SessionMeta[] }) {
             : t("reports.history.ok.all", { n: rows.length }),
         );
     } catch (error) {
-      toast.error(t("reports.history.error.save", { err: errMsg(error) }));
+      if (active.current === worker)
+        toast.error(t("reports.history.error.save", { err: errMsg(error) }));
     } finally {
       worker.dispose();
-      setBusy(false);
+      if (active.current === worker) {
+        active.current = null;
+        setBusy(false);
+      }
     }
   };
 
   return (
-    <Button
-      variant="subtle"
-      size="sm"
-      disabled={busy}
-      onClick={() => void run()}
-    >
-      <Table2 className="size-4" />
-      {busy ? t("reports.history.busy") : t("reports.history.button")}
-    </Button>
+    <>
+      <Button
+        variant="subtle"
+        size="sm"
+        disabled={!sessions.length || busy}
+        loading={busy}
+        onClick={() => void run()}
+      >
+        <Table2 className="size-4" />
+        {busy
+          ? t("reports.history.busy") + " " + meter.done + "/" + meter.total
+          : t("reports.history.selection", { count: sessions.length })}
+      </Button>
+      {busy && meter.done < meter.total && (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            active.current?.dispose();
+            active.current = null;
+            setBusy(false);
+            toast.info(t("reports.history.stopped"));
+          }}
+        >
+          {t("reports.history.stop")}
+        </Button>
+      )}
+    </>
   );
 }

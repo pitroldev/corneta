@@ -177,6 +177,7 @@ export function AlertSourceCard({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
+                  aria-label={t("chat.alertsrc.cancel")}
                   onClick={() => setEditing(false)}
                 >
                   <X className="size-4" />

@@ -121,7 +121,7 @@ describe("stable installer download redirect", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(installerUrl);
     expect(response.headers.get("cache-control")).toBe(
-      "public, max-age=0, s-maxage=300",
+      "public, max-age=0, s-maxage=300, stale-while-revalidate=600",
     );
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
     expect(await response.text()).toBe("");
@@ -129,7 +129,7 @@ describe("stable installer download redirect", () => {
       `${RELEASES_URL}/download/latest.json`,
       {
         headers: { Accept: "application/json" },
-        cache: "no-store",
+        next: { revalidate: 300 },
         signal: expect.any(AbortSignal),
       },
     );
@@ -181,7 +181,7 @@ describe("stable installer download redirect", () => {
       const download = await GET(request);
       expect(download.headers.get("location")).toBe(url);
       expect(download.headers.get("cache-control")).toBe(
-        "public, max-age=0, s-maxage=300",
+        "public, max-age=0, s-maxage=300, stale-while-revalidate=600",
       );
 
       for (const platform of [

@@ -2,7 +2,9 @@
 //! Separate bounded broadcasts keep chat traffic from crowding out alerts.
 
 use std::net::Ipv4Addr;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tauri::{Emitter, Manager};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
@@ -44,7 +46,8 @@ pub enum HighlightEvent {
 #[derive(Clone, Debug)]
 struct ActiveHighlight {
     message: ChatMessage,
-    json: String,
+    since: Instant,
+    duration_ms: Option<u32>,
 }
 
 #[derive(Default)]
@@ -54,8 +57,8 @@ pub struct OverlayServer {
     disconnect: Option<watch::Sender<bool>>, // Close existing connections.
     alerts: Option<broadcast::Sender<String>>,
     chat: Option<broadcast::Sender<String>>,
-    highlight_tx: Option<watch::Sender<Option<String>>>,
-    active_highlight: Option<ActiveHighlight>,
+    highlight_tx: Option<watch::Sender<Option<Arc<ActiveHighlight>>>>,
+    active_highlight: Option<Arc<ActiveHighlight>>,
     pub port: u16,
 }
 
@@ -72,7 +75,7 @@ pub struct OverlayInfo {
 struct Ctx {
     alerts: broadcast::Sender<String>,
     chat: broadcast::Sender<String>,
-    highlight: watch::Receiver<Option<String>>,
+    highlight: watch::Receiver<Option<Arc<ActiveHighlight>>>,
     shutdown: watch::Receiver<bool>,
 }
 
@@ -93,10 +96,14 @@ async fn highlight_page() -> Html<String> {
 }
 
 async fn ws_alerts(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_conn(socket, ctx.alerts.subscribe(), ctx.shutdown.clone()))
+    ws.on_upgrade(move |socket| {
+        handle_conn(socket, ctx.alerts.subscribe(), ctx.shutdown.clone(), false)
+    })
 }
 async fn ws_chat(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_conn(socket, ctx.chat.subscribe(), ctx.shutdown.clone()))
+    ws.on_upgrade(move |socket| {
+        handle_conn(socket, ctx.chat.subscribe(), ctx.shutdown.clone(), true)
+    })
 }
 async fn ws_highlight(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| {
@@ -106,11 +113,11 @@ async fn ws_highlight(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl Into
 
 async fn handle_highlight_conn(
     mut socket: WebSocket,
-    mut rx: watch::Receiver<Option<String>>,
+    mut rx: watch::Receiver<Option<Arc<ActiveHighlight>>>,
     mut shutdown: watch::Receiver<bool>,
 ) {
     // Late subscribers receive the active highlight immediately so OBS scene reloads stay in sync.
-    let initial = rx.borrow_and_update().clone();
+    let initial = rx.borrow_and_update().as_ref().and_then(|h| h.payload());
     if let Some(text) = initial {
         if socket.send(Message::Text(text.into())).await.is_err() {
             return;
@@ -127,7 +134,7 @@ async fn handle_highlight_conn(
                 if changed.is_err() {
                     break;
                 }
-                let next = rx.borrow_and_update().clone().unwrap_or_else(|| clear_json.clone());
+                let next = rx.borrow_and_update().as_ref().and_then(|h|h.payload()).unwrap_or_else(|| clear_json.clone());
                 if socket.send(Message::Text(next.into())).await.is_err() {
                     break;
                 }
@@ -146,7 +153,19 @@ async fn handle_conn(
     mut socket: WebSocket,
     mut rx: broadcast::Receiver<String>,
     mut shutdown: watch::Receiver<bool>,
+    chat: bool,
 ) {
+    if chat {
+        let lines = crate::chat::overlay_snapshot(&mut rx);
+        let snapshot = serde_json::json!({"event":"snapshot","data":lines});
+        if socket
+            .send(Message::Text(snapshot.to_string().into()))
+            .await
+            .is_err()
+        {
+            return;
+        }
+    }
     loop {
         tokio::select! {
             _ = shutdown.changed() => {
@@ -160,7 +179,8 @@ async fn handle_conn(
                             break;
                         }
                     }
-                    // A slow page may miss old events without losing its connection.
+                    // Missing a delete must invalidate the browser's entire view.
+                    Err(broadcast::error::RecvError::Lagged(_)) if chat => break,
                     Err(broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(broadcast::error::RecvError::Closed) => break,
                 }
@@ -201,27 +221,81 @@ pub fn show_highlight(
     message: ChatMessage,
     duration_ms: Option<u32>,
 ) -> ChatMessage {
-    let event = HighlightEvent::Show {
-        message: Box::new(message.clone()),
-        duration_ms: duration_ms.filter(|&ms| ms > 0),
-    };
-    let json = serde_json::to_string(&event).unwrap_or_default();
-    let mut s = server.lock().unwrap();
-    s.active_highlight = Some(ActiveHighlight {
+    let active = Arc::new(ActiveHighlight {
         message: message.clone(),
-        json: json.clone(),
+        since: Instant::now(),
+        duration_ms: duration_ms.filter(|ms| *ms > 0),
     });
+    let mut s = server.lock().unwrap();
+    s.active_highlight = Some(active.clone());
     if let Some(tx) = &s.highlight_tx {
-        let _ = tx.send(Some(json));
+        tx.send_replace(Some(active));
     }
     message
+}
+
+impl ActiveHighlight {
+    fn remaining(&self) -> Option<u32> {
+        self.duration_ms.map(|ms| {
+            ms.saturating_sub(self.since.elapsed().as_millis().min(u32::MAX as u128) as u32)
+        })
+    }
+    fn payload(&self) -> Option<String> {
+        let duration_ms = self.remaining();
+        if duration_ms == Some(0) {
+            return None;
+        }
+        serde_json::to_string(&HighlightEvent::Show {
+            message: Box::new(self.message.clone()),
+            duration_ms,
+        })
+        .ok()
+    }
+}
+
+pub fn expire_highlight(app: &tauri::AppHandle, duration_ms: Option<u32>) {
+    let Some(ms) = duration_ms.filter(|v| *v > 0) else {
+        return;
+    };
+    let Some(active) = app
+        .state::<crate::AppState>()
+        .overlay
+        .lock()
+        .unwrap()
+        .active_highlight
+        .as_ref()
+        .map(Arc::downgrade)
+    else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(ms.into())).await;
+        let state = app.state::<crate::AppState>();
+        {
+            let mut server = state.overlay.lock().unwrap();
+            if !server
+                .active_highlight
+                .as_ref()
+                .is_some_and(|h| active.ptr_eq(&Arc::downgrade(h)) && h.remaining() == Some(0))
+            {
+                return;
+            }
+            server.active_highlight = None;
+            if let Some(tx) = &server.highlight_tx {
+                tx.send_replace(None);
+            }
+        }
+        let _ = app.emit("overlay://highlight", Option::<ChatMessage>::None);
+        crate::deck::notify_highlight_changed(&app);
+    });
 }
 
 pub fn clear_highlight(server: &Mutex<OverlayServer>) -> bool {
     let mut s = server.lock().unwrap();
     let had = s.active_highlight.take().is_some();
     if let Some(tx) = &s.highlight_tx {
-        let _ = tx.send(None);
+        tx.send_replace(None);
     }
     had
 }
@@ -232,6 +306,7 @@ pub fn active_highlight(server: &Mutex<OverlayServer>) -> Option<ChatMessage> {
         .unwrap()
         .active_highlight
         .as_ref()
+        .filter(|h| h.remaining() != Some(0))
         .map(|h| h.message.clone())
 }
 
@@ -246,15 +321,20 @@ pub fn clear_highlight_on_delete(server: &Mutex<OverlayServer>, event: &serde_js
     }
     s.active_highlight = None;
     if let Some(tx) = &s.highlight_tx {
-        let _ = tx.send(None);
+        tx.send_replace(None);
     }
     true
 }
 
-fn delete_matches_message(msg: &ChatMessage, event: &serde_json::Value) -> bool {
+pub(crate) fn delete_matches_message(msg: &ChatMessage, event: &serde_json::Value) -> bool {
     let scope = event.get("scope").and_then(|v| v.as_str()).unwrap_or("");
     let platform = event.get("platform").and_then(|v| v.as_str()).unwrap_or("");
-    if !platform.is_empty() && msg.platform != platform {
+    if event
+        .get("source")
+        .and_then(|s| s.as_str())
+        .is_some_and(|s| s != msg.source)
+        || (!platform.is_empty() && msg.platform != platform)
+    {
         return false;
     }
     match scope {
@@ -266,8 +346,8 @@ fn delete_matches_message(msg: &ChatMessage, event: &serde_json::Value) -> bool 
         "user" => {
             let author_id = event.get("authorId").and_then(|v| v.as_str());
             if let (Some(ev_id), Some(msg_id)) = (author_id, msg.author_id.as_deref()) {
-                if !ev_id.is_empty() && ev_id == msg_id {
-                    return true;
+                if !ev_id.is_empty() {
+                    return ev_id == msg_id;
                 }
             }
             let author = event.get("author").and_then(|v| v.as_str()).unwrap_or("");
@@ -393,13 +473,8 @@ pub async fn start(server: &Mutex<OverlayServer>, port: u16) -> Result<OverlayIn
     let (kick_tx, kick_rx) = watch::channel(false);
     let (alert_tx, _alert_rx) = broadcast::channel::<String>(ALERT_BUF);
     let (chat_tx, _chat_rx) = broadcast::channel::<String>(CHAT_BUF);
-    let initial_hl = server
-        .lock()
-        .unwrap()
-        .active_highlight
-        .as_ref()
-        .map(|h| h.json.clone());
-    let (hl_tx, hl_rx) = watch::channel::<Option<String>>(initial_hl);
+    let initial_hl = server.lock().unwrap().active_highlight.clone();
+    let (hl_tx, hl_rx) = watch::channel(initial_hl);
     let ctx = Ctx {
         alerts: alert_tx.clone(),
         chat: chat_tx.clone(),
@@ -430,6 +505,7 @@ pub async fn start(server: &Mutex<OverlayServer>, port: u16) -> Result<OverlayIn
     s.disconnect = Some(kick_tx);
     s.alerts = Some(alert_tx);
     s.chat = Some(chat_tx);
+    hl_tx.send_replace(s.active_highlight.clone());
     s.highlight_tx = Some(hl_tx);
     s.port = bound;
     Ok(info_for(bound))
@@ -473,6 +549,23 @@ mod tests {
         }
         assert!(HIGHLIGHT_OVERLAY_HTML.contains("Content-Security-Policy"));
         assert!(!HIGHLIGHT_OVERLAY_HTML.contains("innerHTML"));
+    }
+
+    #[test]
+    fn a_moderated_snapshot_skips_the_lagged_stream_and_keeps_new_events() {
+        let (tx, mut rx) = broadcast::channel(CHAT_BUF);
+        tx.send("removed".to_owned()).unwrap();
+        tx.send("delete".to_owned()).unwrap();
+        for i in 0..=CHAT_BUF {
+            tx.send(i.to_string()).unwrap();
+        }
+        assert!(matches!(
+            rx.try_recv(),
+            Err(broadcast::error::TryRecvError::Lagged(_))
+        ));
+        assert!(crate::chat::overlay_snapshot(&mut rx).len() <= 40);
+        tx.send("new".to_owned()).unwrap();
+        assert_eq!(rx.try_recv().unwrap(), "new");
     }
 
     #[test]
@@ -566,4 +659,18 @@ mod tests {
             .starts_with("couldn't open the overlay"));
         assert!(info(&server).is_none());
     }
+}
+
+#[test]
+fn late_highlight_subscriptions_do_not_restart_the_clock() {
+    let mut active = ActiveHighlight {
+        message: ChatMessage::default(),
+        since: Instant::now() - Duration::from_secs(3),
+        duration_ms: Some(5000),
+    };
+    assert!(active.remaining().unwrap() <= 2000);
+    active.duration_ms = Some(1000);
+    assert!(active.payload().is_none());
+    active.duration_ms = None;
+    assert!(active.payload().is_some());
 }

@@ -21,6 +21,7 @@ export function createOauthSlice({
   | "oauthReady"
   | "oauthModes"
   | "oauthBrokerError"
+  | "loadAuthStatus"
   | "setupOauth"
   | "saveOwnOauth"
   | "clearOwnOauth"
@@ -62,6 +63,7 @@ export function createOauthSlice({
     oauthReady: {},
     oauthModes: {},
     oauthBrokerError: null,
+    loadAuthStatus,
     async setupOauth() {
       await api.setOauthConfig(OAUTH);
       await loadAuthStatus();

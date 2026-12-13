@@ -1,10 +1,10 @@
-use super::{current_operation_id, get_config, notify, now_ms, quiet_command, update_tray};
+use super::{current_operation_id, notify, now_ms, quiet_command, update_tray};
 use crate::chat;
 use crate::config::{self, AppConfig};
 use crate::engine::{self, EngineSnapshot};
 use crate::engine_policy::{
-    classify_target_line, is_current_live, parse_ingest_hostport, platform_check,
-    platform_check_due, target_error_update, TargetErrorUpdate, TargetLine,
+    is_current_live, parse_ingest_hostport, platform_check, platform_check_due,
+    target_error_update, TargetErrorUpdate, TargetLine,
 };
 use crate::i18n::Msg;
 use crate::platforms::provider::ProvisionedIngest;
@@ -524,11 +524,10 @@ pub(super) fn set_target_state(app: &AppHandle, target_id: &str, new_state: &str
 pub(super) fn update_target_metrics(
     app: &AppHandle,
     target_id: &str,
-    line: &str,
+    kind: TargetLine,
     has_signal: bool,
     brb_on: bool,
 ) {
-    let kind = classify_target_line(line);
     if kind == TargetLine::Ignore {
         return;
     }
@@ -570,6 +569,7 @@ pub(super) fn update_target_metrics(
             fps,
             bitrate_kbps,
             dropped,
+            ..
         } => {
             if was_starting {
                 snap.started_at = Some(started);
@@ -801,7 +801,7 @@ fn tcp_reach(ingest_url: &str) -> Result<String, String> {
 
 #[tauri::command]
 pub async fn test_target(app: AppHandle, target_id: String) -> Result<String, String> {
-    let cfg = get_config(app);
+    let cfg = crate::config::load(&app);
     let t = cfg
         .targets
         .into_iter()

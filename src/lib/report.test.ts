@@ -828,3 +828,59 @@ describe("parseChatSession rich replay", () => {
     expect(notice.h).toBeUndefined();
   });
 });
+
+it("keeps platform, channel and author boundaries on replay while reading legacy deletions", () => {
+  const msg = {
+    t: 1,
+    p: "twitch",
+    s: "main",
+    a: "Ágata",
+    m: "🌎",
+    i: "same",
+    u: "u1",
+  };
+  const events = [
+    msg,
+    { ...msg, p: "kick" },
+    { ...msg, s: "other" },
+    {
+      t: 2,
+      del: "same",
+      moderation: {
+        platform: "twitch",
+        source: "main",
+        scope: "message",
+        nativeId: "same",
+      },
+    },
+    { ...msg, t: 3, i: "two" },
+    { ...msg, t: 4, i: "three", u: "u2" },
+    {
+      t: 5,
+      moderation: {
+        platform: "twitch",
+        source: "main",
+        scope: "user",
+        authorId: "u1",
+        author: "Ágata",
+      },
+    },
+    { ...msg, t: 6, i: "four" },
+    { ...msg, t: 7, i: "old" },
+    { t: 8, del: "old" },
+    { t: 9, moderation: { platform: "twitch", source: "other", scope: "all" } },
+  ];
+  const raw = events.map((e) => JSON.stringify(e)).join("\r\n") + "\n{";
+  const parsed = parseChatSession(new TextEncoder().encode(raw).buffer);
+  expect(parsed).toEqual(parseChatSession(raw));
+  expect(parsed.messages.map((m) => !!m.deleted)).toEqual([
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+  ]);
+  expect(parsed.messages[0].m).toBe("🌎");
+});

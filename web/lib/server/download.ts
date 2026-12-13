@@ -58,7 +58,7 @@ async function latestManifest(): Promise<unknown> {
   try {
     const response = await fetch(MANIFEST_URL, {
       headers: { Accept: "application/json" },
-      cache: "no-store",
+      next: { revalidate: 300 },
       signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
     });
     if (!response.ok) {

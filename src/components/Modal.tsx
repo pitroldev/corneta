@@ -65,13 +65,15 @@ export function Modal({
             el.focus({ preventScroll: true });
           }}
           className={cn(
-            "fixed left-1/2 top-1/2 z-[90] max-h-[90vh] w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 overscroll-contain overflow-y-auto outline-none",
+            "fixed left-1/2 top-1/2 z-[90] max-h-[90vh] w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex flex-col overflow-visible outline-none",
             "data-[state=open]:animate-[modal-in_150ms_ease-out]",
             className,
           )}
         >
           <Dialog.Title className="sr-only">{title}</Dialog.Title>
-          {children}
+          <div className="min-h-0 overflow-y-auto overscroll-contain [border-radius:inherit]">
+            {children}
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,15 +1,18 @@
+import { indexText } from "./search";
 import { createHash } from "node:crypto";
 import { assertValidEditorialCatalog } from "./catalog";
 import type { EditorialDocument, PublishedEditorialDocument } from "./types";
 
-export const EDITORIAL_MANIFEST_VERSION = 1;
+export const EDITORIAL_MANIFEST_VERSION = 2;
 
 export function createEditorialManifest(documents: EditorialDocument[]) {
   assertValidEditorialCatalog(documents);
-  const published = documents.filter(
-    (document): document is PublishedEditorialDocument =>
-      document.frontmatter.status === "published",
-  );
+  const published = documents
+    .filter(
+      (document): document is PublishedEditorialDocument =>
+        document.frontmatter.status === "published",
+    )
+    .map((document) => ({ ...document, searchText: indexText(document) }));
   const serialized = JSON.stringify(published);
   return {
     version: EDITORIAL_MANIFEST_VERSION,

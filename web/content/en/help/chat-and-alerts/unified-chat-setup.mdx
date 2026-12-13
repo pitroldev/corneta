@@ -14,9 +14,9 @@ publishedAt: 2026-10-24
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-12
+reviewedAt: 2026-12-12
+productVersion: 0.20.0
 testedWith:
   - name: Corneta
     version: 0.6.0
@@ -32,15 +32,15 @@ sources:
   - title: Corneta chat connectors
     kind: internal
     repoPath: src-tauri/src/chat.rs
-    reviewedAt: 2026-10-19
+    reviewedAt: 2026-12-12
   - title: Corneta chat interface
     kind: internal
     repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-10-20
+    reviewedAt: 2026-12-12
   - title: Corneta chat message actions
     kind: internal
     repoPath: src/components/ChatFeed.tsx
-    reviewedAt: 2026-10-19
+    reviewedAt: 2026-12-12
 images:
   - baseName: corneta-unified-chat-en
     alt: "Chat screen connected to Twitch, YouTube and Kick with messages in the same feed."
@@ -71,9 +71,11 @@ Reading, emotes, badges and timestamps depend on the connector and on what the p
 Hover over a message to see the actions. They use your account and only show up on the platform you signed in to; if the account isn't the owner or a moderator of that channel, the platform rejects the action.
 
 - **Reply** puts the reply in the send field and sends it only to the channel the message came from. On Twitch and Kick, the reply is linked to the original message. YouTube live chat has no threaded replies, so it goes out with an `@name` mention. **Esc** cancels.
-- **Delete** removes the message on the platform.
-- **Time out 10 min** and **Ban** take effect right away, with no confirmation. Since 0.9.0, they also show up on YouTube and Kick when the message carries the sender's ID; without that ID, only **Delete** is left.
+- Open the shield icon to check the author and message. Choose **Delete**, **Time out 10 min** or **Ban**, then confirm the action. If you wait too long, select the action again.
+- On YouTube and Kick, only **Delete** is available when the message lacks a sender ID.
 - On Kick, the first timeout or ban attempt asks for one more permission. Click **Reconnect** in the notice and authorize it on the Kick page.
+
+Open **Questions & audio** in the main chat or **Questions** in the floating window to see repeated questions together. On Windows, choose **Enable audio**, select headphones that OBS is not capturing and confirm with **Enable audio**.
 
 ## If a channel doesn't connect
 

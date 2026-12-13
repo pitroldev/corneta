@@ -16,8 +16,8 @@
     {
       "article": "en/guides/multistream/horizontal-and-vertical-live.mdx",
       "source": "src/components/ReframeEditor.tsx",
-      "sourceBlob": "8e0380058e2175c4cf5d67465d33b3906a1aa113",
-      "reason": "The stage shade now keeps overlapping crops clear; nothing the guide states about the editor changed."
+      "sourceBlob": "9548d9384097d4e833ae05492dceb5e2524167e2",
+      "reason": "The framing editor still uses a captured OBS frame and separate camera and gameplay boxes. Per-clip detection does not change live output setup."
     },
     {
       "article": "en/guides/multistream/horizontal-and-vertical-live.mdx",
@@ -40,14 +40,14 @@
     {
       "article": "en/guides/multistream/one-platform-disconnected.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest routing; disconnect recovery and per-platform isolation described here did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Waiting for the first video keyframe preserves independent destination controls and the steps for recovering a single output."
     },
     {
       "article": "en/guides/multistream/one-platform-disconnected.mdx",
       "source": "src/screens/GoLiveScreen.tsx",
-      "sourceBlob": "2340822fd9bb4262d3817ceb458721a5383ae728",
-      "reason": "Visual polish and preflight/bandwidth layout refinements; disconnect handling flow and controls did not change."
+      "sourceBlob": "b7aac9e17987aac86adf53f520d93e5fdec0c166",
+      "reason": "The Live controls still pause and resume one destination independently. The triage steps for an isolated outage remain the same."
     },
     {
       "article": "en/guides/multistream/twitch-youtube-kick.mdx",
@@ -64,20 +64,20 @@
     {
       "article": "en/guides/operations/analyze-stream-drop.mdx",
       "source": "src/lib/report.ts",
-      "sourceBlob": "c9eb2137568ba13e8406256cc7b4968611a95751",
-      "reason": "Added cross-stream trend aggregation helpers; single-stream drop diagnosis logic and metrics did not change."
+      "sourceBlob": "ef5d5fe26ed4e3125a5e2f28abcc6a0071a16537",
+      "reason": "Clip ranking changes which moments are offered for export. It does not change the diagnostic charts, time references or manual marker workflow."
     },
     {
       "article": "en/guides/operations/chat-alerts-obs.mdx",
       "source": "src/screens/ChatScreen.tsx",
-      "sourceBlob": "ea2cd31e70544f26a1dbcceb7ff28b02f75141c4",
-      "reason": "Visual polish and chat highlight support; OBS alert source setup and test flow described here did not change."
+      "sourceBlob": "a6fe4a75a847346ef9ed9685e34975b4e0615efa",
+      "reason": "Overlay setup remains under Chat, Set up, Overlays. New question controls do not publish the private feed."
     },
     {
       "article": "en/guides/operations/obs-closed-during-stream.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
-      "reason": "The compositor now locates the bundled FFmpeg through the shared media tool resolver. The conditions for the BE RIGHT BACK screen and signal recovery are unchanged."
+      "sourceBlob": "0e675820d923d02204492e2683ff85420f7adea9",
+      "reason": "The compositor still waits for the first real input, switches to the configured fallback on loss of signal and resumes on return."
     },
     {
       "article": "en/guides/operations/obs-closed-during-stream.mdx",
@@ -94,14 +94,14 @@
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
-      "reason": "Accepting VA-API as an encoder for transcoding does not change the three quality modes or what video copy preserves."
+      "sourceBlob": "589804b0093a831ba6c9907461d7b2581c3b303d",
+      "reason": "The configuration and encoder changes preserve how each quality mode selects copy or transcode and when audio normalization can run."
     },
     {
       "article": "en/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; copy vs transcode behavior for standard streams did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "RTMP probing now waits for video dimensions. Mode selection, video stream copy and audio normalization rules are unchanged."
     },
     {
       "article": "en/guides/quality/dropped-frames.mdx",
@@ -112,8 +112,8 @@
     {
       "article": "en/guides/quality/live-stream-encoders.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; hardware/software encoder selection and behavior did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "Probe caching changes discovery cost. The documented encoder families, hardware prerequisites and quality mode choices still apply."
     },
     {
       "article": "en/guides/quality/multistream-low-end-pc.mdx",
@@ -142,8 +142,8 @@
     {
       "article": "en/guides/quality/twitch-youtube-kick-bitrate.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "b72ad876ada1cb3f433750b349ebd9d60ca48d73",
-      "reason": "Added bandwidth ruler polish; platform bitrate limits and preset defaults did not change."
+      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
+      "reason": "The upload estimate and quality mode controls still distinguish copied and encoded outputs. The bitrate examples and destination presets cited here are unchanged."
     },
     {
       "article": "en/guides/quality/why-stream-lags.mdx",
@@ -154,20 +154,20 @@
     {
       "article": "en/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "31f7b5f1f8d2ada6a11636fc8bf9c7fe16e45b65",
-      "reason": "The Linux regression test checks the same Secret Service round trip from an async command context. The Windows Credential Manager and macOS Keychain advice for the existing public installers is unchanged."
+      "sourceBlob": "ca29b249ca29b478486b0b6ccfe198493a7525e2",
+      "reason": "Caching vault presence and tracking deletions do not change the native key stores or expose credentials in configuration exports."
     },
     {
       "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
       "source": "src-tauri/src/overlay.rs",
-      "sourceBlob": "3c6855f23e4cef10b58cbbea269b85ddb6039993",
-      "reason": "The overlay pages now default to English and switch to the app language when served; the Browser Source setup, options and URLs in the article did not change."
+      "sourceBlob": "9796a167bc7ff92393da3e14fe5e4c7eb7138d85",
+      "reason": "The overlay scheduler and new chat controls retain the local overlay URLs, browser source controls, visibility options and test actions."
     },
     {
       "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
       "source": "src/screens/ChatScreen.tsx",
-      "sourceBlob": "fd9d5f986a5d7d98058d7f63d06c74dec0e6572f",
-      "reason": "ChatScreen.tsx only added the one-click offer of the signed-in accounts' channels to the empty chat; the overlay setup the article describes did not change."
+      "sourceBlob": "a6fe4a75a847346ef9ed9685e34975b4e0615efa",
+      "reason": "The overlay scheduler and new chat controls retain the local overlay URLs, browser source controls, visibility options and test actions."
     },
     {
       "article": "en/help/chat-and-alerts/unified-chat-setup.mdx",
@@ -190,8 +190,8 @@
     {
       "article": "en/help/getting-started/first-stream.mdx",
       "source": "src/lib/store.ts",
-      "sourceBlob": "6eb095fc33efd70fdc50f6a0c934ecd5f326efaa",
-      "reason": "Category autocomplete and profiles that restore the title, category and YouTube privacy change nothing this article states about this source."
+      "sourceBlob": "580f44425d837b54ae614e930f6b84026af39901",
+      "reason": "The store still supports the same first-stream sequence of OBS setup, destination setup, quality checks and starting the stream."
     },
     {
       "article": "en/help/getting-started/first-stream.mdx",
@@ -202,20 +202,20 @@
     {
       "article": "en/help/platforms/manage-platform.mdx",
       "source": "src/screens/PlatformsScreen.tsx",
-      "sourceBlob": "d4139c7bfd29250bf8f2d55a92035d9c9d459028",
-      "reason": "Added optional video source toggle on portrait destinations and visual polish; adding, testing, pausing and removing platforms did not change."
+      "sourceBlob": "f264c4b428d70f3bc21e52540f4df2ed289bb9ef",
+      "reason": "The destination editor retains the documented add, key storage, server test, pause, resume, removal and undo actions."
     },
     {
       "article": "en/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
-      "reason": "Accepting VA-API as an encoder does not change the auto-bitrate switch or the distinction between copied and re-encoded outputs."
+      "sourceBlob": "589804b0093a831ba6c9907461d7b2581c3b303d",
+      "reason": "The automatic bitrate setting still applies only to re-encoded outputs, with the same arming and status checks."
     },
     {
       "article": "en/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; auto-bitrate step-down and recovery behavior did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Input probing happens before output rate measurements and leaves the bitrate policy for re-encoded streams unchanged."
     },
     {
       "article": "en/help/quality/quality-modes.mdx",
@@ -226,26 +226,26 @@
     {
       "article": "en/help/quality/quality-modes.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "b72ad876ada1cb3f433750b349ebd9d60ca48d73",
-      "reason": "Added bandwidth ruler polish; quality mode names, descriptions and tradeoffs did not change."
+      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
+      "reason": "The quality screen still offers the same three modes and per-destination overrides. The changes preserve the described output behavior."
     },
     {
       "article": "en/help/quality/stream-metrics.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; live stream metrics definitions and thresholds did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Discovering the video track before opening an output preserves the meaning of bitrate and stream health indicators."
     },
     {
       "article": "en/help/quality/test-upload.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; upload speed test command and interpretation did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "The upload probe can now stop when preparation starts. The manual measurement controls, result and interpretation are unchanged."
     },
     {
       "article": "en/help/reports-and-data/export-safe-diagnostic.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; safe diagnostic export format and redaction rules did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "The native save picker and background file writer preserve the diagnostic export format, allowlisted data and excluded private fields."
     },
     {
       "article": "en/help/reports-and-data/export-safe-diagnostic.mdx",
@@ -256,74 +256,80 @@
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
-      "reason": "This change routes the initial Linux build to its own OBS configuration discovery. The documented WebSocket setup, port and password handling on the published Windows and macOS builds stay the same."
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
-      "reason": "The OBS WebSocket client now includes a Linux integration test module at compile time. The client requests and setup behavior are unchanged by this file."
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
+    },
+    {
+      "article": "en/help/streaming-software/automatic-obs-setup.mdx",
+      "source": "src/components/ObsSetup.tsx",
+      "sourceBlob": "5bc65374466105b6fb04af757b472db005c16424",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src/lib/i18n/pt.ts",
-      "sourceBlob": "d4ef915b8e72e135bd18a1e46c95b19582f5bd92",
-      "reason": "The new Portuguese strings are for Wayland keyboard shortcuts. No automatic OBS setup label or step described in the article changed."
+      "sourceBlob": "9df6a77488b7254d7fe15fe9a3d3c4e0aeb51d33",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "en/help/streaming-software/brb-screen.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
-      "reason": "The shared media tool resolver replaces the compositor local FFmpeg path lookup. Slate choices, playback and recovery are unchanged."
+      "sourceBlob": "0e675820d923d02204492e2683ff85420f7adea9",
+      "reason": "Settings search and composition scheduling preserve the existing fallback toggle, source choices, manual pause and automatic recovery."
     },
     {
       "article": "en/help/streaming-software/brb-screen.mdx",
       "source": "src/screens/SettingsScreen.tsx",
-      "sourceBlob": "a78f295b94badda5380e9d1e7b28b3330a37fc58",
-      "reason": "Settings can now show a Wayland shortcut controller. The Safety nets controls and BE RIGHT BACK setup described in the article are unchanged."
+      "sourceBlob": "0998c9e269ec462c71cc996588993ad832a65b65",
+      "reason": "Settings search and composition scheduling preserve the existing fallback toggle, source choices, manual pause and automatic recovery."
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
-      "reason": "Linux gains native and Flatpak discovery. The existing Windows and macOS settings locations, fallback port and password recovery steps in the article are unchanged."
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
-      "reason": "The macOS integration test module is now shared with Linux. The WebSocket client authentication, error categories and connection handling are unchanged by this file."
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; platform reconnection troubleshooting steps did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
     },
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
-      "reason": "VA-API setup failures now use the existing per-destination x264 fallback. The displayed GPU failure warning, recovery advice and network reconnect rules remain the same."
+      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
+      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
     },
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; platform reconnection logic did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Automatic RTMP probing preserves the 25-second opening timeout, the 15-second stall threshold and the retry controls."
     },
     {
       "article": "en/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; stream status labels and meaning did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "Parsing and status update changes preserve the documented meanings of waiting, connecting, live, paused, reconnecting and loss of input."
     },
     {
       "article": "en/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
-      "reason": "VA-API setup failures now use the existing GPU encoder recovery path. Output states, platform confirmation and ingest restart rules described here are unchanged."
+      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
+      "reason": "Parsing and status update changes preserve the documented meanings of waiting, connecting, live, paused, reconnecting and loss of input."
     },
     {
       "article": "pt-BR/guides/comparisons/multistream-tools.mdx",
@@ -340,8 +346,8 @@
     {
       "article": "pt-BR/guides/multistream/horizontal-and-vertical-live.mdx",
       "source": "src/components/ReframeEditor.tsx",
-      "sourceBlob": "8e0380058e2175c4cf5d67465d33b3906a1aa113",
-      "reason": "The stage shade now keeps overlapping crops clear; nothing the guide states about the editor changed."
+      "sourceBlob": "9548d9384097d4e833ae05492dceb5e2524167e2",
+      "reason": "The framing editor still uses a captured OBS frame and separate camera and gameplay boxes. Per-clip detection does not change live output setup."
     },
     {
       "article": "pt-BR/guides/multistream/horizontal-and-vertical-live.mdx",
@@ -370,14 +376,14 @@
     {
       "article": "pt-BR/guides/multistream/one-platform-disconnected.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest routing; disconnect recovery and per-platform isolation described here did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Waiting for the first video keyframe preserves independent destination controls and the steps for recovering a single output."
     },
     {
       "article": "pt-BR/guides/multistream/one-platform-disconnected.mdx",
       "source": "src/screens/GoLiveScreen.tsx",
-      "sourceBlob": "2340822fd9bb4262d3817ceb458721a5383ae728",
-      "reason": "Visual polish and preflight/bandwidth layout refinements; disconnect handling flow and controls did not change."
+      "sourceBlob": "b7aac9e17987aac86adf53f520d93e5fdec0c166",
+      "reason": "The Live controls still pause and resume one destination independently. The triage steps for an isolated outage remain the same."
     },
     {
       "article": "pt-BR/guides/multistream/twitch-youtube-kick.mdx",
@@ -394,20 +400,20 @@
     {
       "article": "pt-BR/guides/operations/analyze-stream-drop.mdx",
       "source": "src/lib/report.ts",
-      "sourceBlob": "c9eb2137568ba13e8406256cc7b4968611a95751",
-      "reason": "Added cross-stream trend aggregation helpers; single-stream drop diagnosis logic and metrics did not change."
+      "sourceBlob": "ef5d5fe26ed4e3125a5e2f28abcc6a0071a16537",
+      "reason": "Clip ranking changes which moments are offered for export. It does not change the diagnostic charts, time references or manual marker workflow."
     },
     {
       "article": "pt-BR/guides/operations/chat-alerts-obs.mdx",
       "source": "src/screens/ChatScreen.tsx",
-      "sourceBlob": "ea2cd31e70544f26a1dbcceb7ff28b02f75141c4",
-      "reason": "Visual polish and chat highlight support; OBS alert source setup and test flow described here did not change."
+      "sourceBlob": "a6fe4a75a847346ef9ed9685e34975b4e0615efa",
+      "reason": "Overlay setup remains under Chat, Set up, Overlays. New question controls do not publish the private feed."
     },
     {
       "article": "pt-BR/guides/operations/obs-closed-during-stream.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
-      "reason": "The compositor now locates the bundled FFmpeg through the shared media tool resolver. The conditions for the BE RIGHT BACK screen and signal recovery are unchanged."
+      "sourceBlob": "0e675820d923d02204492e2683ff85420f7adea9",
+      "reason": "The compositor still waits for the first real input, switches to the configured fallback on loss of signal and resumes on return."
     },
     {
       "article": "pt-BR/guides/operations/obs-closed-during-stream.mdx",
@@ -424,14 +430,14 @@
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
-      "reason": "Accepting VA-API as an encoder for transcoding does not change the three quality modes or what video copy preserves."
+      "sourceBlob": "589804b0093a831ba6c9907461d7b2581c3b303d",
+      "reason": "The configuration and encoder changes preserve how each quality mode selects copy or transcode and when audio normalization can run."
     },
     {
       "article": "pt-BR/guides/quality/copy-vs-transcode.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; copy vs transcode behavior for standard streams did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "RTMP probing now waits for video dimensions. Mode selection, video stream copy and audio normalization rules are unchanged."
     },
     {
       "article": "pt-BR/guides/quality/dropped-frames.mdx",
@@ -442,8 +448,8 @@
     {
       "article": "pt-BR/guides/quality/live-stream-encoders.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; hardware/software encoder selection and behavior did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "Probe caching changes discovery cost. The documented encoder families, hardware prerequisites and quality mode choices still apply."
     },
     {
       "article": "pt-BR/guides/quality/multistream-low-end-pc.mdx",
@@ -484,8 +490,8 @@
     {
       "article": "pt-BR/guides/quality/twitch-youtube-kick-bitrate.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "b72ad876ada1cb3f433750b349ebd9d60ca48d73",
-      "reason": "Added bandwidth ruler polish; platform bitrate limits and preset defaults did not change."
+      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
+      "reason": "The upload estimate and quality mode controls still distinguish copied and encoded outputs. The bitrate examples and destination presets cited here are unchanged."
     },
     {
       "article": "pt-BR/guides/quality/why-stream-lags.mdx",
@@ -496,20 +502,20 @@
     {
       "article": "pt-BR/guides/security/protect-stream-key.mdx",
       "source": "src-tauri/src/keys.rs",
-      "sourceBlob": "31f7b5f1f8d2ada6a11636fc8bf9c7fe16e45b65",
-      "reason": "The Linux regression test checks the same Secret Service round trip from an async command context. The Windows Credential Manager and macOS Keychain advice for the existing public installers is unchanged."
+      "sourceBlob": "ca29b249ca29b478486b0b6ccfe198493a7525e2",
+      "reason": "Caching vault presence and tracking deletions do not change the native key stores or expose credentials in configuration exports."
     },
     {
       "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
       "source": "src-tauri/src/overlay.rs",
-      "sourceBlob": "3c6855f23e4cef10b58cbbea269b85ddb6039993",
-      "reason": "The overlay pages now default to English and switch to the app language when served; the Browser Source setup, options and URLs in the article did not change."
+      "sourceBlob": "9796a167bc7ff92393da3e14fe5e4c7eb7138d85",
+      "reason": "The overlay scheduler and new chat controls retain the local overlay URLs, browser source controls, visibility options and test actions."
     },
     {
       "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
       "source": "src/screens/ChatScreen.tsx",
-      "sourceBlob": "fd9d5f986a5d7d98058d7f63d06c74dec0e6572f",
-      "reason": "ChatScreen.tsx only added the one-click offer of the signed-in accounts' channels to the empty chat; the overlay setup the article describes did not change."
+      "sourceBlob": "a6fe4a75a847346ef9ed9685e34975b4e0615efa",
+      "reason": "The overlay scheduler and new chat controls retain the local overlay URLs, browser source controls, visibility options and test actions."
     },
     {
       "article": "pt-BR/help/chat-and-alerts/unified-chat-setup.mdx",
@@ -532,8 +538,8 @@
     {
       "article": "pt-BR/help/getting-started/first-stream.mdx",
       "source": "src/lib/store.ts",
-      "sourceBlob": "6eb095fc33efd70fdc50f6a0c934ecd5f326efaa",
-      "reason": "Category autocomplete and profiles that restore the title, category and YouTube privacy change nothing this article states about this source."
+      "sourceBlob": "580f44425d837b54ae614e930f6b84026af39901",
+      "reason": "The store still supports the same first-stream sequence of OBS setup, destination setup, quality checks and starting the stream."
     },
     {
       "article": "pt-BR/help/getting-started/first-stream.mdx",
@@ -544,8 +550,8 @@
     {
       "article": "pt-BR/help/platforms/manage-platform.mdx",
       "source": "src/screens/PlatformsScreen.tsx",
-      "sourceBlob": "d4139c7bfd29250bf8f2d55a92035d9c9d459028",
-      "reason": "Added optional video source toggle on portrait destinations and visual polish; adding, testing, pausing and removing platforms did not change."
+      "sourceBlob": "f264c4b428d70f3bc21e52540f4df2ed289bb9ef",
+      "reason": "The destination editor retains the documented add, key storage, server test, pause, resume, removal and undo actions."
     },
     {
       "article": "pt-BR/help/platforms/streaming-keys-and-urls.mdx",
@@ -556,14 +562,14 @@
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/config.rs",
-      "sourceBlob": "e49788aba12e23a416a84fefd8fdc530b322dfd4",
-      "reason": "Accepting VA-API as an encoder does not change the auto-bitrate switch or the distinction between copied and re-encoded outputs."
+      "sourceBlob": "589804b0093a831ba6c9907461d7b2581c3b303d",
+      "reason": "The automatic bitrate setting still applies only to re-encoded outputs, with the same arming and status checks."
     },
     {
       "article": "pt-BR/help/quality/auto-bitrate.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; auto-bitrate step-down and recovery behavior did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Input probing happens before output rate measurements and leaves the bitrate policy for re-encoded streams unchanged."
     },
     {
       "article": "pt-BR/help/quality/quality-modes.mdx",
@@ -574,26 +580,26 @@
     {
       "article": "pt-BR/help/quality/quality-modes.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "b72ad876ada1cb3f433750b349ebd9d60ca48d73",
-      "reason": "Added bandwidth ruler polish; quality mode names, descriptions and tradeoffs did not change."
+      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
+      "reason": "The quality screen still offers the same three modes and per-destination overrides. The changes preserve the described output behavior."
     },
     {
       "article": "pt-BR/help/quality/stream-metrics.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; live stream metrics definitions and thresholds did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Discovering the video track before opening an output preserves the meaning of bitrate and stream health indicators."
     },
     {
       "article": "pt-BR/help/quality/test-upload.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; upload speed test command and interpretation did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "The upload probe can now stop when preparation starts. The manual measurement controls, result and interpretation are unchanged."
     },
     {
       "article": "pt-BR/help/reports-and-data/export-safe-diagnostic.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; safe diagnostic export format and redaction rules did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "The native save picker and background file writer preserve the diagnostic export format, allowlisted data and excluded private fields."
     },
     {
       "article": "pt-BR/help/reports-and-data/export-safe-diagnostic.mdx",
@@ -610,14 +616,20 @@
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
-      "reason": "This change routes the initial Linux build to its own OBS configuration discovery. The documented WebSocket setup, port and password handling on the published Windows and macOS builds stay the same."
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
-      "reason": "The OBS WebSocket client now includes a Linux integration test module at compile time. The client requests and setup behavior are unchanged by this file."
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
+    },
+    {
+      "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
+      "source": "src/components/ObsSetup.tsx",
+      "sourceBlob": "5bc65374466105b6fb04af757b472db005c16424",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
@@ -628,62 +640,62 @@
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
       "source": "src/lib/i18n/pt.ts",
-      "sourceBlob": "d4ef915b8e72e135bd18a1e46c95b19582f5bd92",
-      "reason": "The new Portuguese strings are for Wayland keyboard shortcuts. No automatic OBS setup label or step described in the article changed."
+      "sourceBlob": "9df6a77488b7254d7fe15fe9a3d3c4e0aeb51d33",
+      "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "pt-BR/help/streaming-software/brb-screen.mdx",
       "source": "src-tauri/src/compositor.rs",
-      "sourceBlob": "963972e7c64e4a248296263ea7072575db5b9d2f",
-      "reason": "The shared media tool resolver replaces the compositor local FFmpeg path lookup. Slate choices, playback and recovery are unchanged."
+      "sourceBlob": "0e675820d923d02204492e2683ff85420f7adea9",
+      "reason": "Settings search and composition scheduling preserve the existing fallback toggle, source choices, manual pause and automatic recovery."
     },
     {
       "article": "pt-BR/help/streaming-software/brb-screen.mdx",
       "source": "src/screens/SettingsScreen.tsx",
-      "sourceBlob": "a78f295b94badda5380e9d1e7b28b3330a37fc58",
-      "reason": "Settings can now show a Wayland shortcut controller. The Safety nets controls and BE RIGHT BACK setup described in the article are unchanged."
+      "sourceBlob": "0998c9e269ec462c71cc996588993ad832a65b65",
+      "reason": "Settings search and composition scheduling preserve the existing fallback toggle, source choices, manual pause and automatic recovery."
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "f5fe27596a1a92ddb0c01591e28542071e6cccaf",
-      "reason": "Linux gains native and Flatpak discovery. The existing Windows and macOS settings locations, fallback port and password recovery steps in the article are unchanged."
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
       "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "8af00739c8f1b01305f0c3f4a6582d85915217e0",
-      "reason": "The macOS integration test module is now shared with Linux. The WebSocket client authentication, error categories and connection handling are unchanged by this file."
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; platform reconnection troubleshooting steps did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
     },
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
-      "reason": "VA-API setup failures now use the existing per-destination x264 fallback. The displayed GPU failure warning, recovery advice and network reconnect rules remain the same."
+      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
+      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
     },
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine.rs",
-      "sourceBlob": "061bb3669e9f2515792782802923c113bac731db",
-      "reason": "Added optional secondary vertical ingest path routing; platform reconnection logic did not change."
+      "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
+      "reason": "Automatic RTMP probing preserves the 25-second opening timeout, the 15-second stall threshold and the retry controls."
     },
     {
       "article": "pt-BR/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/commands.rs",
-      "sourceBlob": "86194f7a3acd445c01353aba3eee4aa254fbc9b6",
-      "reason": "Module split and unrelated command wiring; stream status labels and meaning did not change."
+      "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
+      "reason": "Parsing and status update changes preserve the documented meanings of waiting, connecting, live, paused, reconnecting and loss of input."
     },
     {
       "article": "pt-BR/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "1b269b6907fa6c0ac638b7c5232118344b529451",
-      "reason": "VA-API setup failures now use the existing GPU encoder recovery path. Output states, platform confirmation and ingest restart rules described here are unchanged."
+      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
+      "reason": "Parsing and status update changes preserve the documented meanings of waiting, connecting, live, paused, reconnecting and loss of input."
     }
   ]
 }

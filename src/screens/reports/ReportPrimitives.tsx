@@ -197,7 +197,7 @@ function ChannelRow({
         ) : null}
         {channel.chat.hasData && channel.chat.total > 0 ? (
           <span className="text-xs text-ink-muted">
-            💬{" "}
+            <MessageSquare className="inline size-4" aria-hidden />{" "}
             <strong className="tabular-nums text-ink">
               {fmt.num(channel.chat.total)}
             </strong>

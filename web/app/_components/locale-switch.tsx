@@ -7,7 +7,8 @@ import {
   localePath,
   type Locale,
 } from "@/lib/i18n";
-import { GlobeIcon } from "./icons";
+import { useSearchParams } from "next/navigation";
+import type { ComponentProps } from "react";
 
 // Save the preference before navigation so the proxy cannot redirect it back.
 
@@ -17,6 +18,14 @@ function remember(locale: Locale) {
   document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=${ONE_YEAR}; samesite=lax`;
 }
 
+export function LocaleLink({
+  hrefLang,
+  ...props
+}: Omit<ComponentProps<"a">, "hrefLang" | "onClick"> & { hrefLang: Locale }) {
+  return (
+    <a {...props} hrefLang={hrefLang} onClick={() => remember(hrefLang)} />
+  );
+}
 export function LocaleSwitch({
   current,
   label,
@@ -29,11 +38,10 @@ export function LocaleSwitch({
   const other = LOCALES.find((l) => l !== current) ?? current;
 
   return (
-    <a
+    <LocaleLink
       href={localePath(other)}
       hrefLang={other}
       lang={other}
-      onClick={() => remember(other)}
       aria-label={label}
       title={label}
       // A plain join keeps tailwind-merge out of the browser bundle; these classes never conflict.
@@ -45,8 +53,30 @@ export function LocaleSwitch({
         "[@media(pointer:coarse)]:min-h-11",
       ].join(" ")}
     >
-      <GlobeIcon />
+      <svg aria-hidden="true" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <ellipse cx="12" cy="12" rx="4" ry="10" />
+        <path d="M2 12h20" />
+      </svg>
       {LOCALE_LABEL[other]}
-    </a>
+    </LocaleLink>
+  );
+}
+
+export function SearchLocaleLink(props: ComponentProps<typeof LocaleLink>) {
+  const current = useSearchParams();
+  const params = new URLSearchParams();
+  for (const name of ["q", "section"]) {
+    const value = current.get(name);
+    if (value) params.set(name, value);
+  }
+  return (
+    <LocaleLink
+      {...props}
+      href={
+        (props.href ?? "").split("?")[0] +
+        (params.size ? "?" + params.toString() : "")
+      }
+    />
   );
 }

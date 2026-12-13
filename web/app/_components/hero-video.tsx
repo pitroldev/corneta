@@ -8,12 +8,15 @@ import {
   useSyncExternalStore,
 } from "react";
 import Image from "next/image";
-import { PlayIcon } from "./icons";
 
 const noSubscription = () => () => {};
 
 export type HeroVideoCopy = {
+  waiting: string;
   play: string;
+  retry: string;
+  blocked: string;
+  failed: string;
   duration: string;
   videoLabel: string;
 };
@@ -35,7 +38,25 @@ export function HeroVideo({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const [waiting, setWaiting] = useState(false);
   const [covered, setCovered] = useState(true);
+  const [failure, setFailure] = useState<"blocked" | "failed" | null>(null);
+  const chapter = useRef<number | undefined>(undefined);
+  const cover = useRef<HTMLButtonElement>(null);
+  const recover = useCallback((reason: "blocked" | "failed") => {
+    setWaiting(false);
+    setCovered(true);
+    setFailure(reason);
+    requestAnimationFrame(() => {
+      if (
+        document.activeElement === video.current ||
+        document.activeElement === document.body
+      )
+        cover.current?.focus({ preventScroll: true });
+    });
+  }, []);
+  const seek = useRef<AbortController | null>(null);
+  useEffect(() => () => seek.current?.abort(), []);
   // False on the server and during hydration, so the no-JS markup keeps the native controls.
   const hydrated = useSyncExternalStore(
     noSubscription,
@@ -43,14 +64,51 @@ export function HeroVideo({
     () => false,
   );
 
-  const play = useCallback((at?: number) => {
-    const v = video.current;
-    if (!v) return;
-    setCovered(false);
-    // Before metadata loads this becomes the start position, so it also works on the first play.
-    if (at != null) v.currentTime = at;
-    void v.play().catch(() => {});
-  }, []);
+  const play = useCallback(
+    (at?: number) => {
+      const v = video.current;
+      if (!v) return;
+      chapter.current = at;
+      setFailure(null);
+      setCovered(false);
+      seek.current?.abort();
+      if (v.error) v.load();
+      const controller = (seek.current = new AbortController());
+      if (at != null) {
+        const apply = () => {
+          v.currentTime = Math.min(at, v.duration || at);
+        };
+        if (v.readyState >= 1) apply();
+        else
+          v.addEventListener("loadedmetadata", apply, {
+            once: true,
+            signal: controller.signal,
+          });
+      }
+      setWaiting(true);
+      requestAnimationFrame(() => {
+        if (!controller.signal.aborted) v.focus({ preventScroll: true });
+      });
+      void v.play().catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          if (
+            error instanceof DOMException &&
+            error.name === "AbortError" &&
+            !v.error
+          ) {
+            setWaiting(false);
+            return;
+          }
+          recover(
+            error instanceof DOMException && error.name === "NotAllowedError"
+              ? "blocked"
+              : "failed",
+          );
+        }
+      });
+    },
+    [recover],
+  );
 
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
@@ -93,12 +151,20 @@ export function HeroVideo({
       />
       <video
         ref={video}
+        tabIndex={0}
+        onWaiting={() => setWaiting(true)}
+        onPlaying={() => setWaiting(false)}
+        onError={() => recover("failed")}
+        onPause={() => setWaiting(false)}
         className="relative h-full w-full"
         controls={!hydrated || !covered}
         playsInline
         preload="none"
         aria-label={copy.videoLabel}
-        onPlay={() => setCovered(false)}
+        onPlay={() => {
+          setFailure(null);
+          setCovered(false);
+        }}
       >
         <source src={webm} type='video/webm; codecs="av01.0.08M.08, opus"' />
         <source src={mp4} type="video/mp4" />
@@ -110,11 +176,28 @@ export function HeroVideo({
         />
       </video>
 
+      {waiting && (
+        <span
+          className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto w-fit rounded bg-night px-4 py-2 text-cream"
+          role="status"
+        >
+          {copy.waiting}
+        </span>
+      )}
+      {failure && (
+        <span
+          role="status"
+          className="absolute inset-x-4 bottom-4 z-10 rounded-md bg-paper-raised p-2 text-center text-sm text-ink"
+        >
+          {copy[failure]}
+        </span>
+      )}
       {covered && (
         <button
           type="button"
           className="hero-video-cover group @container absolute inset-0 block cursor-pointer overflow-hidden focus-visible:outline-none"
-          onClick={() => play()}
+          ref={cover}
+          onClick={() => play(failure ? chapter.current : undefined)}
         >
           <span
             aria-hidden
@@ -124,11 +207,13 @@ export function HeroVideo({
               and, with the label, over the "Corneta" word below it (57.9%), so neither peeks out. */}
           <span className="absolute top-[44.1%] left-[47.9%] -translate-x-1/2 -translate-y-1/2">
             <span className="grid size-[max(60px,10cqw)] -rotate-6 place-items-center rounded-[14px] border-[3px] border-ink bg-brass text-brass-ink shadow-[6px_6px_0_0_var(--ink)] transition-transform duration-150 group-hover:-rotate-3 group-active:translate-x-1 group-active:translate-y-1 group-active:shadow-none group-focus-visible:outline-[4px] group-focus-visible:outline-offset-4 group-focus-visible:outline-tomato [&>svg]:ml-[8%] [&>svg]:size-[44%] [&>svg]:fill-current">
-              <PlayIcon />
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M4 3q0-2 2-1L22 11q2 1 0 2L6 22q-2 1-2-1Z" />
+              </svg>
             </span>
           </span>
           <span className="absolute top-[57.9%] left-[47.9%] -translate-x-1/2 -translate-y-1/2 rotate-[1.5deg] rounded-sm bg-paper-raised px-3 py-[max(4px,0.5cqw)] font-display text-[clamp(0.72rem,1.4cqw,1rem)] font-extrabold whitespace-nowrap text-ink shadow-[3px_3px_0_0_var(--ink)] max-[560px]:top-[calc(44.1%+52px)] max-[560px]:translate-y-0">
-            {copy.play} · {copy.duration}
+            {failure ? copy.retry : copy.play} · {copy.duration}
           </span>
         </button>
       )}

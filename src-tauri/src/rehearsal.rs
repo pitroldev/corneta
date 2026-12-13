@@ -16,7 +16,7 @@ use tauri_plugin_shell::ShellExt;
 use crate::config::{AppConfig, Settings, Target};
 use crate::engine;
 use crate::engine_policy::{
-    classify_target_line, stats_written_kb, target_error_update, TargetErrorUpdate, TargetLine,
+    classify_target_line, target_error_update, TargetErrorUpdate, TargetLine,
 };
 use crate::http_client as ureq;
 use crate::platforms::provider::{AccountProvider, PlatformIssue, ProvisionedIngest};
@@ -168,16 +168,7 @@ pub(crate) fn route_for(
 
 /// Copies OBS's signal as it is: a rehearsal checks delivery, not Corneta's encoders.
 fn copy_args(config: &AppConfig, target: &Target, key: &str) -> Vec<String> {
-    let mut passthrough = config.clone();
-    passthrough.mode = "passthrough".into();
-    engine::ffmpeg_args_for_target(
-        &passthrough,
-        target,
-        key,
-        None,
-        &engine::ingest_url(config),
-        None,
-    )
+    engine::ffmpeg_args_for_rendition_egress(config, target, key, &engine::ingest_url(config))
 }
 
 struct IngestProbe {
@@ -240,6 +231,7 @@ impl Claim<'_> {
         let state = app.state::<AppState>();
         let mut eng = state.engine.lock().unwrap();
         crate::updater::claim_start(&mut eng)?;
+        crate::commands::interrupt_upload();
         CANCEL.store(false, Ordering::SeqCst);
         eng.rehearsing = true;
         eng.start_gen = eng.start_gen.wrapping_add(1);
@@ -274,6 +266,11 @@ struct Output {
     written_kb: f64,
 }
 
+fn all_outputs_finished(outputs: &[Output]) -> bool {
+    // Local-only rehearsals still need time to measure bitrate and capture a preview.
+    !outputs.is_empty() && outputs.iter().all(|output| output.child.is_none())
+}
+
 fn emit(app: &AppHandle, report: &RehearsalReport) {
     let _ = app.emit("rehearsal://progress", report);
 }
@@ -287,17 +284,12 @@ async fn set_obs_stream(config: &AppConfig, start: bool) -> bool {
     {
         return false;
     }
-    let password = crate::obs_env::password(&config.settings.obs_password);
+    let configured = config.settings.obs_password.clone();
     let url = engine::ingest_url(config);
     tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::set_rehearsal_stream(
-            crate::commands::OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password,
-            &url,
-            start,
-        )
-        .unwrap_or(false)
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::set_rehearsal_stream(crate::commands::OBS_WS_HOST, port, &password, &url, start)
+            .unwrap_or(false)
     })
     .await
     .unwrap_or(false)
@@ -336,7 +328,7 @@ fn private_provider(
 /// Runs the rehearsal to the end, or until it is cancelled, and always leaves everything stopped.
 pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
     let claim = Claim::take(&app)?;
-    let config = crate::commands::get_config(app.clone());
+    let config = crate::config::load(&app);
     let enabled: Vec<&Target> = config
         .targets
         .iter()
@@ -517,22 +509,24 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                 .map(|probe| probe.bytes)
         };
         let mut verdict_asked = false;
+        let mut thumbnail = None;
         while send_started.elapsed() < SEND_FOR && !stopped(&claim) {
             for output in &mut outputs {
                 while let Ok(event) = output.events.try_recv() {
                     let entry = &mut report.targets[output.index];
                     match event {
                         CommandEvent::Stderr(bytes) | CommandEvent::Stdout(bytes) => {
-                            let text = String::from_utf8_lossy(&bytes).to_string();
+                            let text = String::from_utf8_lossy(&bytes);
                             for line in text.split(['\r', '\n']).filter(|line| !line.is_empty()) {
                                 match classify_target_line(line) {
-                                    TargetLine::Stats { .. } => {
-                                        if let Some(kb) = stats_written_kb(line) {
-                                            if kb > output.written_kb {
-                                                output.written_kb = kb;
-                                                if entry.outcome == RehearsalOutcome::Pending {
-                                                    entry.outcome = RehearsalOutcome::Received;
-                                                }
+                                    TargetLine::Stats {
+                                        written_kb: Some(kb),
+                                        ..
+                                    } => {
+                                        if kb > output.written_kb {
+                                            output.written_kb = kb;
+                                            if entry.outcome == RehearsalOutcome::Pending {
+                                                entry.outcome = RehearsalOutcome::Received;
                                             }
                                         }
                                     }
@@ -570,8 +564,15 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                     }
                 }
             }
+            if all_outputs_finished(&outputs) {
+                break;
+            }
             if !verdict_asked && send_started.elapsed() >= VERDICT_AFTER {
                 verdict_asked = true;
+                let (handle, cfg) = (app.clone(), config.clone());
+                thumbnail = Some(tauri::async_runtime::spawn(async move {
+                    grab_frame(&handle, &cfg).await
+                }));
                 if let (Some((provider, target_id, _)), Some(ingest)) = (&private, &private_open) {
                     let (app2, key) = (app.clone(), ingest.key.clone());
                     let provider: &'static dyn AccountProvider = *provider;
@@ -625,7 +626,9 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
             report.has_audio |= last.has_audio;
         }
         if !stopped(&claim) {
-            report.thumbnail = grab_frame(&app, &config).await;
+            if let Some(task) = thumbnail {
+                report.thumbnail = task.await.ok().flatten();
+            }
         }
     }
 
@@ -779,6 +782,20 @@ mod tests {
         let args = copy_args(&config, &own, "abc");
         let video = args.windows(2).find(|pair| pair[0] == "-c:v").unwrap();
         assert_eq!(video[1], "copy");
+    }
+
+    #[test]
+    fn local_only_rehearsals_keep_sampling_but_terminated_outputs_stop_early() {
+        assert!(!all_outputs_finished(&[]));
+
+        let (_, events) = tauri::async_runtime::channel(1);
+        let terminated = Output {
+            index: 0,
+            events,
+            child: None,
+            written_kb: 0.0,
+        };
+        assert!(all_outputs_finished(&[terminated]));
     }
 
     #[test]

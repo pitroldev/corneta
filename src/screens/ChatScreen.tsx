@@ -1,3 +1,4 @@
+import { useChatStore } from "../lib/store/chat";
 import * as RTabs from "@radix-ui/react-tabs";
 import { useConfirm } from "../lib/useConfirm";
 import {
@@ -9,45 +10,40 @@ import {
   LogIn,
   MapPin,
   PictureInPicture2,
-  Reply,
   Plus,
   RefreshCw,
-  Send,
   Settings2,
   Smile,
   Trash2,
   TriangleAlert,
   Tv2,
   Wifi,
-  WifiOff,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type ChatView } from "../components/ChatFeed";
 import { AudienceDetails } from "../components/AudienceDetails";
 import { LegalLink } from "../components/legal";
 import { Modal } from "../components/Modal";
-import { Select } from "../components/Select";
+import { ChatComposer } from "./chat/ChatComposer";
+import { DisconnectChat } from "./chat/DisconnectChat";
+import { QuestionsPanel } from "./chat/QuestionsPanel";
+import { useQuestions } from "./chat/questionSession";
+import { MessagesSquare, Headphones } from "lucide-react";
 import { Slider } from "../components/Slider";
 import { Tooltip } from "../components/Tooltip";
 import {
   Button,
   Card,
   ExperimentalBadge,
-  Input,
   PlatformGlyph,
   SectionTitle,
 } from "../components/ui";
 import { api, IS_TAURI, type AccountChatChannel } from "../lib/api";
-import { announceMark } from "../lib/markMoment";
+import { saveMarker } from "../lib/saveMarker";
 import { sameChatChannel } from "../lib/chatChannel";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
-import {
-  resolveSendTargets,
-  sendMaxLength,
-  sendStatusLine,
-  srcLabel,
-} from "../lib/chatSend";
+import { useChatActions } from "./chat/useChatActions";
 import { bold, useI18n } from "../lib/i18n";
 import { legalUrl } from "../lib/legal";
 import { useStore } from "../lib/store";
@@ -55,7 +51,6 @@ import { toast } from "../lib/toast";
 import type {
   AlertSource,
   AlertSourceKind,
-  ChatMessage,
   ChatPlatform,
   ChatSource,
 } from "../lib/types";
@@ -78,10 +73,8 @@ import { chatSideKey } from "../lib/store/types";
 import {
   ACCOUNT_PLATFORMS,
   ACCOUNT_PROVIDERS,
-  type AccountPlatform,
   CHAT_PLATFORMS,
   CHAT_PROVIDERS,
-  accountProvider,
   chatProvider,
 } from "../platforms";
 import { ACCOUNT_UI, CHAT_UI } from "../platforms/ui";
@@ -99,7 +92,7 @@ export function ChatScreen() {
   const statuses = useStore((s) => s.chatStatuses);
   const chatSide = useStore((s) => s.chatSide);
   const connectChat = useStore((s) => s.connectChat);
-  const disconnectChat = useStore((s) => s.disconnectChat);
+
   const clearChat = useStore((s) => s.clearChat);
   const clearAlerts = useStore((s) => s.clearAlerts);
   const viewers = useStore((s) => s.viewers);
@@ -107,12 +100,8 @@ export function ChatScreen() {
   const [marking, setMarking] = useState(false);
   const setAlertToken = useStore((s) => s.setAlertToken);
   const alertStatuses = useStore((s) => s.alertStatuses);
-  const chatAuth = useStore((s) => s.chatAuth);
-  const sendChat = useStore((s) => s.sendChat);
   const chatLogin = useStore((s) => s.chatLogin);
-  const accountLogin = useStore((s) => s.accountLogin);
   const oauthBrokerError = useStore((s) => s.oauthBrokerError);
-  const moderate = useStore((s) => s.moderate);
   const chatConfigRequest = useStore((s) => s.chatConfigRequest);
   const requestChatConfig = useStore((s) => s.requestChatConfig);
 
@@ -120,16 +109,28 @@ export function ChatScreen() {
   const [configTab, setConfigTab] = useState<ConfigTab>("canais");
   const [adding, setAdding] = useState(false);
   const [addingAlert, setAddingAlert] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sendTo, setSendTo] = useState("all");
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const composerRef = useRef<HTMLInputElement>(null);
+  const {
+    connectLabel,
+    modLevel,
+    onModerate,
+    canReply,
+    startReply,
+    mentionHandles,
+    replyTo,
+    setReplyTo,
+    composerRef,
+    sendableSources,
+  } = useChatActions();
   const [connecting, setConnecting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const clearChatStep = useConfirm();
   const clearAlertsStep = useConfirm();
   const [alertPulse, setAlertPulse] = useState(false);
+  useEffect(() => {
+    if (!alertPulse) return;
+    const timer = setTimeout(() => setAlertPulse(false), 3000);
+    return () => clearTimeout(timer);
+  }, [alertPulse]);
   const [filter, setFilter] = useState<Record<ChatPlatform, boolean>>(
     () =>
       Object.fromEntries(CHAT_PLATFORMS.map((p) => [p, true])) as Record<
@@ -146,7 +147,10 @@ export function ChatScreen() {
     }
   }, [chatConfigRequest, requestChatConfig]);
 
-  const showAlerts = config?.settings.chatShowAlertsPanel ?? false;
+  const [questionsOpen, setQuestionsOpen] = useState(false);
+  const listening = useQuestions((s) => s.listening.enabled);
+  const showAlerts =
+    !questionsOpen && (config?.settings.chatShowAlertsPanel ?? false);
   // Do not auto-open on new alerts: reflow would interrupt reading during a live stream.
   // Watch the store directly so each alert does not re-render this whole screen.
   const showAlertsRef = useRef(showAlerts);
@@ -155,7 +159,7 @@ export function ChatScreen() {
   }, [showAlerts]);
   useEffect(
     () =>
-      useStore.subscribe((state, previous) => {
+      useChatStore.subscribe((state, previous) => {
         if (
           state.alertsReceived > previous.alertsReceived &&
           !showAlertsRef.current
@@ -193,20 +197,6 @@ export function ChatScreen() {
       cancelled = true;
     };
   }, [needsAccountChannels, loginStates]);
-  const mentionHandles = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of ACCOUNT_PLATFORMS) {
-      const login = chatLogin[p].login?.trim().toLowerCase();
-      if (login) set.add(login);
-    }
-    for (const src of config?.settings.chatSources ?? []) {
-      if (!src.enabled) continue;
-      const clean = src.value.trim().replace(/^@/, "").toLowerCase();
-      if (clean && !clean.includes("/")) set.add(clean);
-    }
-    return [...set];
-  }, [chatLogin, config?.settings.chatSources]);
-
   if (!config) return null;
   const s = config.settings;
   const sources = s.chatSources ?? [];
@@ -317,15 +307,6 @@ export function ChatScreen() {
     }
   };
 
-  const sendReady = Object.fromEntries(
-    ACCOUNT_PLATFORMS.map((p) => [p, chatLogin[p].state === "connected"]),
-  ) as Record<AccountPlatform, boolean>;
-  const {
-    sendable: sendableSources,
-    effectiveSendTo,
-    targets: sendTargets,
-    canSend,
-  } = resolveSendTargets(sources, sendTo, sendReady, chatAuth);
   // Accounts whose login matters here: the user has a chat channel on that platform.
   const accountsWithChannel = ACCOUNT_PROVIDERS.filter((account) =>
     sources.some((x) => chatProvider(x.platform)?.account === account.id),
@@ -333,35 +314,6 @@ export function ChatScreen() {
   const canLoginSomewhere = accountsWithChannel.some(
     (account) => ACCOUNT_UI[account.id].setupAvailable,
   );
-
-  const sourceForMessage = (m: ChatMessage) =>
-    sources.find((x) => x.platform === m.platform && srcLabel(x) === m.source);
-  const replySource = replyTo ? sourceForMessage(replyTo) : undefined;
-  const doSend = async () => {
-    const text = draft.trim();
-    if (!text || sending || !canSend) return;
-    setSending(true);
-    try {
-      if (replyTo && replySource) {
-        await sendChat(text, [replySource.id], {
-          nativeId: replyTo.nativeId,
-          author: replyTo.author,
-        });
-        setReplyTo(null);
-      } else {
-        await sendChat(
-          text,
-          sendTargets.map((x) => x.id),
-        );
-      }
-      setDraft("");
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setSending(false);
-    }
-  };
-  const sendStatus = sendStatusLine(sendTargets, chatAuth, sendReady, t);
 
   const doConnect = async () => {
     if (IS_TAURI && !configured) {
@@ -416,72 +368,6 @@ export function ChatScreen() {
     }
   };
 
-  const isOwnMessage = (m: ChatMessage) => {
-    const author = m.author.toLowerCase();
-    return (
-      m.own ||
-      CHAT_PROVIDERS.some(
-        (p) =>
-          p.echoesOwnMessages &&
-          p.account &&
-          chatLogin[p.account].login?.toLowerCase() === author,
-      )
-    );
-  };
-  const modLevel = (m: ChatMessage): "full" | "delete" | "none" => {
-    const src = sourceForMessage(m);
-    if (!src || isOwnMessage(m)) return "none";
-    const provider = chatProvider(src.platform);
-    if (!provider?.account || !sendReady[provider.account]) return "none";
-    // Timeouts and bans need the sender's ID, which older feed modes may not carry.
-    return provider.bansNeedAuthorId && !m.authorId ? "delete" : "full";
-  };
-  const canReply = (m: ChatMessage) => {
-    const src = sourceForMessage(m);
-    if (!src || m.deleted || isOwnMessage(m)) return false;
-    if (!sendableSources.some((x) => x.id === src.id)) return false;
-    return !chatProvider(src.platform)?.repliesNeedNativeId || !!m.nativeId;
-  };
-  const startReply = (m: ChatMessage) => {
-    setReplyTo(m);
-    requestAnimationFrame(() => composerRef.current?.focus());
-  };
-  const onModerate = (m: ChatMessage, action: string) => {
-    const src = sourceForMessage(m);
-    if (!src) return;
-    const account = chatProvider(src.platform)?.account;
-    const spec = account && accountProvider(account);
-    if (
-      account &&
-      spec?.banScope &&
-      spec.banScopeNotice &&
-      action !== "delete" &&
-      chatLogin[account].missingScopes?.includes(spec.banScope)
-    ) {
-      toast.action(
-        t(spec.banScopeNotice),
-        t("chat.loginrow.reconnect"),
-        () => void accountLogin(account, { moderation: true }),
-      );
-      return;
-    }
-    void moderate(src.id, action, {
-      nativeId: m.nativeId,
-      author: m.author,
-      authorId: m.authorId,
-    }).then(
-      () =>
-        toast.success(
-          action === "delete"
-            ? t("chat.mod.deleted")
-            : action === "ban"
-              ? t("chat.mod.banned")
-              : t("chat.mod.timeout"),
-        ),
-      (e) => toast.error(errMsg(e)),
-    );
-  };
-
   const [privacyBefore, privacyAfter] = splitAt(
     t("chat.account.privacy.text"),
     "{link}",
@@ -510,13 +396,7 @@ export function ChatScreen() {
               </Button>
             )}
             {connected ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void disconnectChat()}
-              >
-                <WifiOff className="size-4" /> {t("chat.action.disconnect")}
-              </Button>
+              <DisconnectChat />
             ) : (
               <Button
                 variant="primary"
@@ -529,8 +409,7 @@ export function ChatScreen() {
                     : undefined
                 }
               >
-                {!connecting && <Wifi className="size-4" />}{" "}
-                {t("chat.action.connect")}
+                {!connecting && <Wifi className="size-4" />} {connectLabel}
               </Button>
             )}
           </div>
@@ -605,7 +484,14 @@ export function ChatScreen() {
             {showAudience(viewers) && (s.chatShowViewers ?? true) && (
               <button
                 type="button"
-                onClick={() => setSettings({ chatShowViewers: false })}
+                onClick={() => {
+                  setSettings({ chatShowViewers: false });
+                  toast.action(
+                    t("chat.viewers.hidden"),
+                    t("chat.viewers.undo"),
+                    () => setSettings({ chatShowViewers: true }),
+                  );
+                }}
                 className="flex items-center gap-1.5 text-sm font-bold text-ink-muted transition-colors hover:text-ink"
                 title={
                   audienceTooltip(viewers.items, { t, fmt }) +
@@ -983,6 +869,11 @@ export function ChatScreen() {
       )}
 
       <div className="mb-2 flex flex-wrap items-center gap-2">
+        {showFilters && (
+          <span className="text-xs font-bold text-ink-muted">
+            {t("chat.feed.see")}
+          </span>
+        )}
         {showFilters &&
           feedPlatforms.map((p) => {
             const platStatuses = Object.values(statuses).filter(
@@ -1029,11 +920,7 @@ export function ChatScreen() {
             onClick={() => {
               if (marking) return;
               setMarking(true);
-              void api
-                .markMoment()
-                .then((marks) => announceMark(marks, { t, locale }))
-                .catch((error: unknown) => toast.error(errMsg(error)))
-                .finally(() => setMarking(false));
+              void saveMarker({ t, locale }).finally(() => setMarking(false));
             }}
           >
             {!marking && <MapPin className="size-3.5 text-brass" />}{" "}
@@ -1041,11 +928,30 @@ export function ChatScreen() {
           </Button>
         )}
         <Button
+          className="ml-auto"
+          variant={questionsOpen ? "primary" : "ghost"}
+          size="sm"
+          aria-expanded={questionsOpen}
+          onClick={() => setQuestionsOpen(!questionsOpen)}
+        >
+          {listening ? (
+            <Headphones className="size-4" />
+          ) : (
+            <MessagesSquare className="size-4" />
+          )}
+          {t("questions.title")}
+          {listening && (
+            <span className="sr-only">{t("questions.active")}</span>
+          )}
+        </Button>
+        <Button
           variant={showAlerts ? "primary" : "ghost"}
           size="sm"
-          className={cn("ml-auto", alertPulse && "animate-pulse text-brass")}
+          aria-expanded={showAlerts}
+          className={cn(alertPulse && "animate-pulse text-brass")}
           onClick={() => {
             setAlertPulse(false);
+            setQuestionsOpen(false);
             setSettings({ chatShowAlertsPanel: !showAlerts });
           }}
           title={alertPulse ? t("chat.alerts.newPulse") : undefined}
@@ -1072,9 +978,22 @@ export function ChatScreen() {
         </Button>
       </div>
 
-      <div className="flex gap-3">
-        <Card className="flex h-[54vh] flex-1 flex-col overflow-hidden p-0">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 gap-3",
+          questionsOpen
+            ? "flex-col-reverse @min-[46rem]:flex-row"
+            : "flex-col @min-[60rem]:flex-row",
+        )}
+      >
+        <Card
+          className={cn(
+            "flex h-[clamp(20rem,55vh,52rem)] min-h-0 min-w-0 flex-col overflow-hidden p-0",
+            questionsOpen ? "@min-[46rem]:flex-1" : "@min-[60rem]:flex-1",
+          )}
+        >
           <LiveChatFeed
+            searchable
             platformFilter={platformFilter}
             view={view}
             connected={connected}
@@ -1134,8 +1053,7 @@ export function ChatScreen() {
                   loading={connecting}
                   onClick={() => void doConnect()}
                 >
-                  {!connecting && <Wifi className="size-4" />}{" "}
-                  {t("chat.action.connect")}
+                  {!connecting && <Wifi className="size-4" />} {connectLabel}
                 </Button>
               ) : (
                 <Button
@@ -1152,8 +1070,16 @@ export function ChatScreen() {
             }
           />
         </Card>
+        {questionsOpen && (
+          <div className="grid h-[clamp(20rem,55vh,52rem)] min-w-0 shrink-0 grid-rows-[minmax(0,1fr)] @min-[46rem]:w-[45%] @min-[60rem]:w-[24rem]">
+            <QuestionsPanel
+              filter={platformFilter}
+              onClose={() => setQuestionsOpen(false)}
+            />
+          </div>
+        )}
         {showAlerts && (
-          <Card className="flex h-[54vh] w-72 shrink-0 flex-col overflow-hidden p-0">
+          <Card className="flex h-64 min-w-0 shrink-0 @min-[60rem]:h-[clamp(20rem,55vh,52rem)] @min-[60rem]:w-72 flex-col overflow-hidden p-0">
             <div className="flex items-center justify-between border-b-2 border-border-soft px-3 py-2">
               <span className="flex items-center gap-1.5 font-display text-sm font-extrabold">
                 <Bell className="size-4 text-brass" /> {t("chat.alerts.button")}
@@ -1216,77 +1142,12 @@ export function ChatScreen() {
         )}
       </div>
 
-      {IS_TAURI && sendableSources.length > 0 && (
-        <div className="mt-3">
-          {replyTo && replySource && (
-            <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-0.5 text-xs text-ink-muted">
-              <Reply className="size-3.5 shrink-0 text-brass" />
-              <span className="truncate">
-                {t("chat.reply.to", {
-                  author: replyTo.author,
-                  source: srcLabel(replySource),
-                })}
-              </span>
-              <button
-                type="button"
-                onClick={() => setReplyTo(null)}
-                title={t("chat.reply.cancel")}
-                aria-label={t("chat.reply.cancel")}
-                className="grid size-5 shrink-0 place-items-center rounded text-ink-faint hover:text-ink"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            {sendableSources.length > 1 && (
-              <Select
-                className="w-40 shrink-0"
-                aria-label={t("chat.send.target.aria")}
-                disabled={!!replySource}
-                value={replySource?.id ?? effectiveSendTo}
-                options={[
-                  { value: "all", label: t("chat.send.target.all") },
-                  ...sendableSources.map((x) => ({
-                    value: x.id,
-                    label: srcLabel(x),
-                  })),
-                ]}
-                onChange={setSendTo}
-              />
-            )}
-            <Input
-              ref={composerRef}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  void doSend();
-                } else if (e.key === "Escape" && replyTo) {
-                  e.preventDefault();
-                  setReplyTo(null);
-                }
-              }}
-              placeholder={t("chat.send.placeholder")}
-              aria-label={t("chat.send.placeholder")}
-              maxLength={sendMaxLength(sendTargets)}
-              className="flex-1"
-            />
-            <Button
-              variant="primary"
-              loading={sending}
-              disabled={!draft.trim() || sending || !canSend}
-              onClick={doSend}
-              title={!canSend ? sendStatus : undefined}
-            >
-              {!sending && <Send className="size-4" />} {t("chat.send.button")}
-            </Button>
-          </div>
-          <div className="mt-1 px-0.5 text-[11px] text-ink-faint">
-            {sendStatus}
-          </div>
-        </div>
+      {IS_TAURI && (
+        <ChatComposer
+          replyTo={replyTo}
+          onReply={setReplyTo}
+          inputRef={composerRef}
+        />
       )}
 
       {IS_TAURI && sendableSources.length === 0 && canLoginSomewhere && (

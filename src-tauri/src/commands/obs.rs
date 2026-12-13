@@ -1,4 +1,4 @@
-use super::{capture_native_error, get_config, OBS_WS_HOST};
+use super::{capture_native_error, OBS_WS_HOST};
 use crate::config::AppConfig;
 use crate::engine;
 use crate::AppState;
@@ -14,8 +14,10 @@ pub async fn obs_environment() -> crate::obs_env::ObsEnvironment {
 }
 
 #[tauri::command]
-pub fn open_obs() -> Result<(), String> {
-    crate::obs_env::open()
+pub async fn open_obs() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(crate::obs_env::open)
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 const OBS_VIDEO_BACKUP: &str = "obs-video-backup.json";
@@ -41,63 +43,55 @@ pub struct ObsVideoCheck {
 
 #[tauri::command]
 pub async fn obs_video_check(app: AppHandle) -> Result<ObsVideoCheck, crate::obs::ObsFailure> {
-    let config = get_config(app.clone());
-    let limits = engine::strictest_copy_limits(&config);
-    let backup = obs_video_backup(&app)?;
-    let password = crate::obs_env::password(&config.settings.obs_password);
-    let current = tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::read_video(OBS_WS_HOST, crate::obs_env::port(), &password)
+    run_video_task(app, |config, backup, port, password| {
+        let limits = engine::strictest_copy_limits(config);
+        let current = crate::obs::read_video(OBS_WS_HOST, port, password)?;
+        Ok(ObsVideoCheck {
+            proposal: limits.and_then(|limits| crate::obs::fit_video(&current, &limits)),
+            current,
+            limit_kbps: limits.map(|limits| limits.max_kbps),
+            can_undo: backup.is_file(),
+        })
+    })
+    .await
+}
+
+async fn run_video_task<T: Send + 'static>(
+    app: AppHandle,
+    task: impl FnOnce(&AppConfig, &std::path::Path, u16, &str) -> Result<T, crate::obs::ObsFailure>
+        + Send
+        + 'static,
+) -> Result<T, crate::obs::ObsFailure> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = crate::config::load(&app);
+        let backup = obs_video_backup(&app)?;
+        let (port, password) = crate::obs_env::connection(&config.settings.obs_password);
+        task(&config, &backup, port, &password)
     })
     .await
     .map_err(|e| crate::obs::ObsFailure::exchange(format!("join: {e}")))?
-    .map_err(crate::obs::ObsFailure::from)?;
-    Ok(ObsVideoCheck {
-        proposal: limits.and_then(|limits| crate::obs::fit_video(&current, &limits)),
-        current,
-        limit_kbps: limits.map(|limits| limits.max_kbps),
-        can_undo: backup.is_file(),
-    })
 }
 
 #[tauri::command]
 pub async fn obs_video_apply(
     app: AppHandle,
 ) -> Result<crate::obs::ObsVideo, crate::obs::ObsFailure> {
-    let config = get_config(app.clone());
-    let backup = obs_video_backup(&app)?;
-    let password = crate::obs_env::password(&config.settings.obs_password);
-    let Some(limits) = engine::strictest_copy_limits(&config) else {
-        return tauri::async_runtime::spawn_blocking(move || {
-            crate::obs::read_video(OBS_WS_HOST, crate::obs_env::port(), &password)
-        })
-        .await
-        .map_err(|e| crate::obs::ObsFailure::exchange(format!("join: {e}")))?
-        .map_err(crate::obs::ObsFailure::from);
-    };
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::apply_fit(
-            OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password,
-            &limits,
-            &backup,
-        )
+    run_video_task(app, |config, backup, port, password| {
+        let result = match engine::strictest_copy_limits(config) {
+            Some(limits) => crate::obs::apply_fit(OBS_WS_HOST, port, password, &limits, backup),
+            None => crate::obs::read_video(OBS_WS_HOST, port, password),
+        };
+        result.map_err(Into::into)
     })
     .await
-    .map_err(|e| crate::obs::ObsFailure::exchange(format!("join: {e}")))?
-    .map_err(crate::obs::ObsFailure::from)
 }
 
 #[tauri::command]
 pub async fn obs_video_undo(app: AppHandle) -> Result<(), crate::obs::ObsFailure> {
-    let backup = obs_video_backup(&app)?;
-    let password = crate::obs_env::password(&get_config(app).settings.obs_password);
-    tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::undo_fit(OBS_WS_HOST, crate::obs_env::port(), &password, &backup)
+    run_video_task(app, |_, backup, port, password| {
+        crate::obs::undo_fit(OBS_WS_HOST, port, password, backup).map_err(Into::into)
     })
     .await
-    .map_err(|e| crate::obs::ObsFailure::exchange(format!("join: {e}")))?
-    .map_err(crate::obs::ObsFailure::from)
 }
 
 /// Smart reads what OBS sends before planning outputs; when WebSocket is off, local profile codec still routes legacy platforms.
@@ -105,14 +99,18 @@ pub(super) async fn pin_smart_choices(config: &mut AppConfig) {
     if config.mode != "hybrid" {
         return;
     }
-    let password = crate::obs_env::password(&config.settings.obs_password);
+    let configured = config.settings.obs_password.clone();
     let read = tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::read_video(OBS_WS_HOST, crate::obs_env::port(), &password)
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::read_video(OBS_WS_HOST, port, &password)
     });
     // A hung OBS must not hold the live back.
     let signal = match tokio::time::timeout(std::time::Duration::from_secs(2), read).await {
         Ok(Ok(Ok(video))) => Some(video.signal()),
-        _ => crate::obs_env::profile_video_codec()
+        _ => tauri::async_runtime::spawn_blocking(crate::obs_env::profile_video_codec)
+            .await
+            .ok()
+            .flatten()
             .filter(|codec| *codec != crate::platforms::VideoCodec::H264)
             .map(|video_codec| engine::SourceSignal {
                 width: 1920,
@@ -139,22 +137,17 @@ pub(super) async fn pin_smart_choices(config: &mut AppConfig) {
 
 #[tauri::command]
 pub async fn obs_autoconfigure(app: AppHandle) -> Result<(), crate::obs::ObsFailure> {
-    let cfg = get_config(app);
+    let cfg = crate::config::load(&app);
     // OBS expects the stream key separately from the server URL.
     let server = format!(
         "{}://{}:{}/{}",
         cfg.ingest.protocol, cfg.ingest.host, cfg.ingest.port, cfg.ingest.app
     );
     let key = cfg.ingest.key.clone();
-    let password = crate::obs_env::password(&cfg.settings.obs_password);
+    let configured = cfg.settings.obs_password.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::autoconfigure(
-            OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password,
-            &server,
-            &key,
-        )
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::autoconfigure(OBS_WS_HOST, port, &password, &server, &key)
     })
     .await
     .map_err(|e| crate::obs::ObsFailure::exchange(format!("join: {e}")))?
@@ -163,9 +156,10 @@ pub async fn obs_autoconfigure(app: AppHandle) -> Result<(), crate::obs::ObsFail
 
 #[tauri::command]
 pub async fn obs_set_stream(app: AppHandle, start: bool) -> Result<(), String> {
-    let password = crate::obs_env::password(&get_config(app.clone()).settings.obs_password);
+    let configured = crate::config::load(&app).settings.obs_password;
     let result = tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::set_stream(OBS_WS_HOST, crate::obs_env::port(), &password, start)
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::set_stream(OBS_WS_HOST, port, &password, start)
     })
     .await;
     match result {
@@ -208,14 +202,15 @@ pub async fn obs_set_stream(app: AppHandle, start: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn obs_check(app: AppHandle) -> Result<crate::obs::ObsCheck, String> {
-    let cfg = get_config(app.clone());
+    let cfg = crate::config::load(&app);
     let server = format!(
         "{}://{}:{}/{}",
         cfg.ingest.protocol, cfg.ingest.host, cfg.ingest.port, cfg.ingest.app
     );
-    let password = crate::obs_env::password(&cfg.settings.obs_password);
+    let configured = cfg.settings.obs_password.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::check(OBS_WS_HOST, crate::obs_env::port(), &password, &server)
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::check(OBS_WS_HOST, port, &password, &server)
     })
     .await;
     let check = match result {
@@ -257,11 +252,12 @@ pub async fn mesa_obs_add_source(
     width: u32,
     height: u32,
 ) -> Result<(), String> {
-    let password = crate::obs_env::password(&get_config(app).settings.obs_password);
+    let configured = crate::config::load(&app).settings.obs_password;
     tauri::async_runtime::spawn_blocking(move || {
+        let (port, password) = crate::obs_env::connection(&configured);
         crate::obs::add_or_update_browser_source(
             OBS_WS_HOST,
-            crate::obs_env::port(),
+            port,
             &password,
             MESA_OBS_SOURCE,
             &url,
@@ -275,14 +271,10 @@ pub async fn mesa_obs_add_source(
 
 #[tauri::command]
 pub async fn mesa_obs_remove_source(app: AppHandle) -> Result<(), String> {
-    let password = crate::obs_env::password(&get_config(app).settings.obs_password);
+    let configured = crate::config::load(&app).settings.obs_password;
     tauri::async_runtime::spawn_blocking(move || {
-        crate::obs::remove_input(
-            OBS_WS_HOST,
-            crate::obs_env::port(),
-            &password,
-            MESA_OBS_SOURCE,
-        )
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::remove_input(OBS_WS_HOST, port, &password, MESA_OBS_SOURCE)
     })
     .await
     .map_err(|e| format!("join: {e}"))?

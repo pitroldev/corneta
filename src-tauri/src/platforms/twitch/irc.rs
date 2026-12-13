@@ -12,7 +12,7 @@ use crate::i18n::Msg;
 use crate::platforms::emotes::apply_thirdparty;
 
 pub(crate) struct IrcLine<'a> {
-    tags: HashMap<&'a str, String>,
+    tags: HashMap<&'a str, std::borrow::Cow<'a, str>>,
     pub nick: &'a str,
     pub command: &'a str,
     pub trailing: Option<&'a str>,
@@ -23,13 +23,16 @@ impl IrcLine<'_> {
     pub fn tag(&self, key: &str) -> Option<&str> {
         self.tags
             .get(key)
-            .map(String::as_str)
+            .map(AsRef::as_ref)
             .filter(|v| !v.is_empty())
     }
 }
 
 /// IRCv3 tag values escape spaces, semicolons and backslashes.
-fn unescape_tag(value: &str) -> String {
+fn unescape_tag(value: &str) -> std::borrow::Cow<'_, str> {
+    if !value.contains('\\') {
+        return value.into();
+    }
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars();
     while let Some(c) = chars.next() {
@@ -47,7 +50,7 @@ fn unescape_tag(value: &str) -> String {
             None => {}
         }
     }
-    out
+    out.into()
 }
 
 pub(crate) fn parse_line(line: &str) -> Option<IrcLine<'_>> {
@@ -94,10 +97,19 @@ pub(crate) enum TwitchEvent {
     Modes(Value),
 }
 
+#[cfg(test)]
 pub(crate) fn line_events(line: &str, source: &str, assets: &ChannelAssets) -> Vec<TwitchEvent> {
     let Some(irc) = parse_line(line) else {
         return Vec::new();
     };
+    parsed_events(irc, source, assets)
+}
+
+pub(crate) fn parsed_events(
+    irc: IrcLine<'_>,
+    source: &str,
+    assets: &ChannelAssets,
+) -> Vec<TwitchEvent> {
     let mut events = Vec::new();
     match irc.command {
         "PRIVMSG" => {
@@ -152,12 +164,13 @@ fn author_name(irc: &IrcLine) -> String {
 }
 
 /// The channel's numeric ID, which ROOMSTATE carries right after joining.
+#[cfg(test)]
 pub(crate) fn room_id(line: &str) -> Option<String> {
     parse_line(line)?.tag("room-id").map(String::from)
 }
 
 pub(crate) fn is_ping(line: &str) -> bool {
-    parse_line(line).is_some_and(|irc| irc.command == "PING")
+    line == "PING" || line.starts_with("PING ")
 }
 
 /// Shared chat: the message was sent in another channel of the session.

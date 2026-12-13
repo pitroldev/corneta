@@ -39,14 +39,18 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
 
 #[cfg(all(not(corneta_store), not(target_os = "linux")))]
 #[tauri::command]
-pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
-    use tauri_plugin_autostart::ManagerExt;
-    let m = app.autolaunch();
-    if enabled {
-        m.enable().map_err(|e| e.to_string())
-    } else {
-        m.disable().map_err(|e| e.to_string())
-    }
+pub async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri_plugin_autostart::ManagerExt;
+        let m = app.autolaunch();
+        if enabled {
+            m.enable().map_err(|e| e.to_string())
+        } else {
+            m.disable().map_err(|e| e.to_string())
+        }
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[cfg(corneta_store)]
@@ -78,20 +82,29 @@ pub async fn set_autostart(enabled: bool) -> Result<(), String> {
 
 // Enforce HTTPS here rather than exposing unrestricted shell URLs to webviews.
 #[tauri::command]
-pub fn open_external(app: AppHandle, url: String) -> Result<(), String> {
-    if url.len() > 2_048 || !url.starts_with("https://") || url.chars().any(char::is_whitespace) {
-        return Err(Msg::OpenExternalRefused.now());
-    }
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| Msg::OpenExternalFailed { e: &e.to_string() }.now())
+pub async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if url.len() > 2_048 || !url.starts_with("https://") || url.chars().any(char::is_whitespace)
+        {
+            return Err(Msg::OpenExternalRefused.now());
+        }
+        app.opener()
+            .open_url(url, None::<&str>)
+            .map_err(|e| Msg::OpenExternalFailed { e: &e.to_string() }.now())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn open_logs_dir(app: AppHandle) -> Result<(), String> {
-    let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    open_folder(&app, &dir)
+pub async fn open_logs_dir(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        open_folder(&app, &dir)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 pub(super) fn open_folder(app: &AppHandle, dir: &std::path::Path) -> Result<(), String> {
@@ -149,7 +162,10 @@ pub async fn export_diagnostics(
         let _ = telemetry_state.capture("diagnostics_exported", properties);
         return Ok(false);
     };
-    if let Err(error) = std::fs::write(path, report) {
+    if let Err(error) = tauri::async_runtime::spawn_blocking(move || std::fs::write(path, report))
+        .await
+        .map_err(|_| "File writer failed".to_owned())?
+    {
         let mut properties = serde_json::Map::new();
         properties.insert("outcome".into(), serde_json::Value::String("failed".into()));
         let _ = telemetry_state.capture("diagnostics_exported", properties);
@@ -206,18 +222,28 @@ pub fn deck_status(app: AppHandle) -> crate::deck::DeckStatus {
 }
 
 #[tauri::command]
-pub fn deck_pair_start(app: AppHandle) -> Result<crate::deck::PairTicket, String> {
-    crate::deck::pair_start(&app)
+pub async fn deck_pair_start(app: AppHandle) -> Result<crate::deck::PairTicket, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::deck::pair_start(&app))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn deck_pair_answer(app: AppHandle, request_id: String, allow: bool) -> Result<(), String> {
-    crate::deck::pair_answer(&app, &request_id, allow)
+pub async fn deck_pair_answer(
+    app: AppHandle,
+    request_id: String,
+    allow: bool,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::deck::pair_answer(&app, &request_id, allow))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn deck_device_remove(app: AppHandle, id: String) -> Result<(), String> {
-    crate::deck::remove_device(&app, &id)
+pub async fn deck_device_remove(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::deck::remove_device(&app, &id))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// The main window reports how a start or stop asked by the phone went.

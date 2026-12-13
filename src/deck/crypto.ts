@@ -1,11 +1,6 @@
-/**
- * Application-layer session encryption for the LAN phone deck.
- *
- * Plain HTTP LAN origins (`http://192.168.x.x`) do not expose `crypto.subtle`,
- * so this module implements RFC 7748 (X25519), RFC 5869 (HKDF-SHA256), and
- * RFC 8439 (ChaCha20-Poly1305) in pure TypeScript using only
- * `crypto.getRandomValues`.
- */
+import { chacha20poly1305 } from "@noble/ciphers/chacha.js";
+
+// LAN origins without Web Crypto still provide getRandomValues.
 
 const TEXT_ENC = new TextEncoder();
 const TEXT_DEC = new TextDecoder();
@@ -17,9 +12,8 @@ const MAX_SAFE_SEQ = Number.MAX_SAFE_INTEGER;
 
 export function encodeB64Url(bytes: Uint8Array): string {
   let bin = "";
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]!);
-  }
+  for (let i = 0; i < bytes.length; i += 8192)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
@@ -298,134 +292,13 @@ export function x25519SharedSecret(
 
 // --- ChaCha20-Poly1305 (RFC 8439) ---
 
-const rotl32 = (x: number, n: number) => ((x << n) | (x >>> (32 - n))) >>> 0;
-
-function quarterRound(
-  s: Uint32Array,
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-) {
-  s[a] = (s[a]! + s[b]!) >>> 0;
-  s[d] = rotl32(s[d]! ^ s[a]!, 16);
-  s[c] = (s[c]! + s[d]!) >>> 0;
-  s[b] = rotl32(s[b]! ^ s[c]!, 12);
-  s[a] = (s[a]! + s[b]!) >>> 0;
-  s[d] = rotl32(s[d]! ^ s[a]!, 8);
-  s[c] = (s[c]! + s[d]!) >>> 0;
-  s[b] = rotl32(s[b]! ^ s[c]!, 7);
-}
-
-function chacha20Block(
-  key: Uint8Array,
-  counter: number,
-  nonce: Uint8Array,
-): Uint8Array {
-  const kv = new DataView(key.buffer, key.byteOffset, key.byteLength);
-  const nv = new DataView(nonce.buffer, nonce.byteOffset, nonce.byteLength);
-  const init = new Uint32Array(16);
-  init[0] = 0x61707865;
-  init[1] = 0x3320646e;
-  init[2] = 0x79622d32;
-  init[3] = 0x6b206574;
-  for (let i = 0; i < 8; i++) init[4 + i] = kv.getUint32(i * 4, true);
-  init[12] = counter >>> 0;
-  init[13] = nv.getUint32(0, true);
-  init[14] = nv.getUint32(4, true);
-  init[15] = nv.getUint32(8, true);
-
-  const w = new Uint32Array(init);
-  for (let i = 0; i < 10; i++) {
-    quarterRound(w, 0, 4, 8, 12);
-    quarterRound(w, 1, 5, 9, 13);
-    quarterRound(w, 2, 6, 10, 14);
-    quarterRound(w, 3, 7, 11, 15);
-    quarterRound(w, 0, 5, 10, 15);
-    quarterRound(w, 1, 6, 11, 12);
-    quarterRound(w, 2, 7, 8, 13);
-    quarterRound(w, 3, 4, 9, 14);
-  }
-
-  const out = new Uint8Array(64);
-  const ov = new DataView(out.buffer);
-  for (let i = 0; i < 16; i++) {
-    ov.setUint32(i * 4, (w[i]! + init[i]!) >>> 0, true);
-  }
-  return out;
-}
-
-function chacha20Xor(
-  key: Uint8Array,
-  counter: number,
-  nonce: Uint8Array,
-  input: Uint8Array,
-): Uint8Array {
-  const out = new Uint8Array(input.length);
-  let blk = counter;
-  for (let off = 0; off < input.length; off += 64) {
-    const ks = chacha20Block(key, blk++, nonce);
-    const len = Math.min(64, input.length - off);
-    for (let i = 0; i < len; i++) {
-      out[off + i] = input[off + i]! ^ ks[i]!;
-    }
-  }
-  return out;
-}
-
-const P1305 = (1n << 130n) - 5n;
-const MASK128 = (1n << 128n) - 1n;
-
-function poly1305Mac(otk: Uint8Array, msg: Uint8Array): Uint8Array {
-  const rBytes = new Uint8Array(otk.subarray(0, 16));
-  rBytes[3] = rBytes[3]! & 15;
-  rBytes[7] = rBytes[7]! & 15;
-  rBytes[11] = rBytes[11]! & 15;
-  rBytes[15] = rBytes[15]! & 15;
-  rBytes[4] = rBytes[4]! & 252;
-  rBytes[8] = rBytes[8]! & 252;
-  rBytes[12] = rBytes[12]! & 252;
-  const r = bytesToBigIntLE(rBytes);
-  const s = bytesToBigIntLE(otk.subarray(16, 32));
-
-  let acc = 0n;
-  for (let off = 0; off < msg.length; off += 16) {
-    const chunk = msg.subarray(off, Math.min(off + 16, msg.length));
-    const n = bytesToBigIntLE(chunk) | (1n << BigInt(chunk.length * 8));
-    acc = ((acc + n) * r) % P1305;
-  }
-  acc = (acc + s) & MASK128;
-  return bigIntToBytesLE(acc, 16);
-}
-
-function buildPolyInput(aad: Uint8Array, ct: Uint8Array): Uint8Array {
-  const aadPad = (16 - (aad.length % 16)) % 16;
-  const ctPad = (16 - (ct.length % 16)) % 16;
-  const buf = new Uint8Array(aad.length + aadPad + ct.length + ctPad + 16);
-  buf.set(aad, 0);
-  buf.set(ct, aad.length + aadPad);
-  const view = new DataView(buf.buffer);
-  const lenOff = aad.length + aadPad + ct.length + ctPad;
-  view.setUint32(lenOff, aad.length >>> 0, true);
-  view.setUint32(lenOff + 4, Math.floor(aad.length / 0x100000000), true);
-  view.setUint32(lenOff + 8, ct.length >>> 0, true);
-  view.setUint32(lenOff + 12, Math.floor(ct.length / 0x100000000), true);
-  return buf;
-}
-
 export function chacha20Poly1305Seal(
   key: Uint8Array,
   nonce: Uint8Array,
   plaintext: Uint8Array,
   aad: Uint8Array,
 ): Uint8Array {
-  const otk = chacha20Block(key, 0, nonce).subarray(0, 32);
-  const ct = chacha20Xor(key, 1, nonce, plaintext);
-  const tag = poly1305Mac(otk, buildPolyInput(aad, ct));
-  const out = new Uint8Array(ct.length + 16);
-  out.set(ct, 0);
-  out.set(tag, ct.length);
-  return out;
+  return chacha20poly1305(key, nonce, aad).encrypt(plaintext);
 }
 
 export function chacha20Poly1305Open(
@@ -434,22 +307,13 @@ export function chacha20Poly1305Open(
   ctWithTag: Uint8Array,
   aad: Uint8Array,
 ): Uint8Array {
-  if (ctWithTag.length < 16) {
-    throw new Error("Ciphertext too short");
-  }
-  const ct = ctWithTag.subarray(0, ctWithTag.length - 16);
-  const tag = ctWithTag.subarray(ctWithTag.length - 16);
-  const otk = chacha20Block(key, 0, nonce).subarray(0, 32);
-  const expected = poly1305Mac(otk, buildPolyInput(aad, ct));
-  let diff = 0;
-  for (let i = 0; i < 16; i++) diff |= tag[i]! ^ expected[i]!;
-  if (diff !== 0) {
+  if (ctWithTag.length < 16) throw new Error("Ciphertext too short");
+  try {
+    return chacha20poly1305(key, nonce, aad).decrypt(ctWithTag);
+  } catch {
     throw new Error("Authentication failed");
   }
-  return chacha20Xor(key, 1, nonce, ct);
 }
-
-// --- Deck Session Protocol ---
 
 export function deriveDirectionKeys(
   shared: Uint8Array,

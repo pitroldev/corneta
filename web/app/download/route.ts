@@ -20,7 +20,7 @@ export async function GET(request?: Request) {
     headers: {
       Location: installerUrl ?? RELEASES_URL,
       "Cache-Control": installerUrl
-        ? "public, max-age=0, s-maxage=300"
+        ? "public, max-age=0, s-maxage=300, stale-while-revalidate=600"
         : "no-store",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex",

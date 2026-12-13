@@ -1,12 +1,15 @@
+import { hydratePopout, useChatStore } from "./store/chat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultConfig } from "./factory";
-import type { AppConfig, ChatMessage } from "./types";
+import type { Alert, AppConfig, ChatMessage } from "./types";
 
 const mocks = vi.hoisted(() => ({
   saveConfig: vi.fn(),
   clearKey: vi.fn(),
   accountLogout: vi.fn(),
   subscribeChat: vi.fn(),
+  subscribeAlerts: vi.fn(),
+  chatHistory: vi.fn(),
   subscribeChatSide: vi.fn(),
   subscribeHighlight: vi.fn(),
   overlayActiveHighlight: vi.fn(),
@@ -28,6 +31,7 @@ import { useStore } from "./store";
 describe("store slices preserve shared contracts", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    useChatStore.setState(useChatStore.getInitialState(), true);
     mocks.subscribeChatSide.mockReturnValue(() => {});
     mocks.subscribeHighlight.mockReturnValue(() => {});
     mocks.overlayActiveHighlight.mockResolvedValue(null);
@@ -122,6 +126,50 @@ describe("store slices preserve shared contracts", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
+  it("preserves pending moderation and deduplicates the popout history", async () => {
+    vi.useFakeTimers();
+    const message = {
+      id: "one",
+      platform: "twitch",
+      source: "channel",
+      nativeId: "1",
+    } as ChatMessage;
+    const alert = { id: "first" } as Alert;
+    let remove!: (deletion: unknown) => void;
+    let receive!: (alert: Alert) => void;
+    mocks.subscribeChat.mockImplementation((_message, _status, onDelete) => {
+      remove = onDelete;
+      return () => {};
+    });
+    mocks.subscribeAlerts.mockImplementation((callback) => {
+      receive = callback;
+      return () => {};
+    });
+    mocks.chatHistory.mockResolvedValue([[message], [alert]]);
+    const unbind = useStore.getState().bindChat();
+    const stop = useStore.getState().bindAlerts();
+    const cancel = hydratePopout();
+    remove({
+      scope: "message",
+      platform: "twitch",
+      source: "channel",
+      nativeId: "1",
+    });
+    const second = { id: "second" } as Alert;
+    receive(alert);
+    receive(second);
+    receive(second);
+    await vi.runAllTimersAsync();
+    expect(useChatStore.getState().chatMessages).toEqual([
+      { ...message, deleted: true },
+    ]);
+    expect(useChatStore.getState().alerts).toEqual([alert, second]);
+    expect(useChatStore.getState().alertsReceived).toBe(2);
+    cancel();
+    stop();
+    unbind();
+  });
+
   it("clearing chat cancels pending batches in the extracted slice", () => {
     vi.useFakeTimers();
     let receive!: (message: ChatMessage) => void;
@@ -140,7 +188,7 @@ describe("store slices preserve shared contracts", () => {
     } as ChatMessage);
     useStore.getState().clearChat();
     vi.runAllTimers();
-    expect(useStore.getState().chatMessages).toEqual([]);
+    expect(useChatStore.getState().chatMessages).toEqual([]);
     receive({
       id: "2",
       nativeId: "2",
@@ -150,7 +198,7 @@ describe("store slices preserve shared contracts", () => {
     } as ChatMessage);
     vi.runAllTimers();
     expect(
-      useStore.getState().chatMessages.map((message) => message.id),
+      useChatStore.getState().chatMessages.map((message) => message.id),
     ).toEqual(["2"]);
     stop();
     expect(unsubscribe).toHaveBeenCalledOnce();

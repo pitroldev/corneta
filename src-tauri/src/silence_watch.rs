@@ -28,7 +28,17 @@ pub fn probe_args(ingest_url: &str) -> Vec<String> {
         "1".into(),
     ];
     if ingest_url.starts_with("rtmp://") || ingest_url.starts_with("rtmps://") {
-        args.extend(["-rtmp_enhanced_codecs", "hvc1,av01"].map(String::from));
+        args.extend(
+            [
+                "-analyzeduration",
+                "500000",
+                "-probesize",
+                "524288",
+                "-rtmp_enhanced_codecs",
+                "hvc1,av01",
+            ]
+            .map(String::from),
+        );
     }
     args.extend(
         [

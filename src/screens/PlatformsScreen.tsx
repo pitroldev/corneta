@@ -1,6 +1,9 @@
+import { scrollIntoViewRespectingMotion } from "../lib/utils";
+import { EMPTY_TARGETS } from "../lib/store";
+import { lazy } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "../lib/useConfirm";
-import { AnimatePresence, Reorder, m, useDragControls } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { Modal } from "../components/Modal";
 import {
@@ -53,7 +56,11 @@ import {
   SectionTitle,
   Toggle,
 } from "../components/ui";
-import { ReframeEditor } from "../components/ReframeEditor";
+const ReframeEditor = lazy(() =>
+  import("../components/ReframeEditor").then((m) => ({
+    default: m.ReframeEditor,
+  })),
+);
 import { KeyField, QuickConnect } from "../components/platforms/TargetConnect";
 import { Mascot } from "../components/decor";
 
@@ -61,11 +68,78 @@ export function PlatformsScreen() {
   const { t, tp } = useI18n();
   const config = useStore((s) => s.config);
   const addTarget = useStore((s) => s.addTarget);
+  const [order, setOrder] = useState<Target[] | null>(null);
+  const pendingOrder = useRef<Target[] | null>(null);
   const reorderTargets = useStore((s) => s.reorderTargets);
+  const finishDrag = () => {
+    const pending = pendingOrder.current;
+    pendingOrder.current = null;
+    setOrder(null);
+    if (!pending) return;
+    const current = useStore.getState().config?.targets;
+    if (!current) return;
+    const rank = new Map(pending.map((t, i) => [t.id, i]));
+    reorderTargets(
+      [...current].sort(
+        (a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity),
+      ),
+    );
+  };
+  const drag = (e: React.PointerEvent<HTMLButtonElement>, target: Target) => {
+    if (!e.isPrimary || e.button !== 0 || !config) return;
+    const handle = e.currentTarget;
+    const group = handle.closest("ul");
+    if (!group) return;
+    group.setPointerCapture(e.pointerId);
+    const start = config.targets;
+    const centers = Array.from(group.children, (row) => {
+      const rect = row.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    const index = start.indexOf(target);
+    let last = index;
+    group.onpointermove = (event) => {
+      if (event.pointerId !== e.pointerId) return;
+      const next = centers.reduce(
+        (best, y, i) =>
+          Math.abs(y - event.clientY) < Math.abs(centers[best] - event.clientY)
+            ? i
+            : best,
+        index,
+      );
+      if (next === last) return;
+      last = next;
+      const updated = start.slice();
+      updated.splice(index, 1);
+      updated.splice(next, 0, target);
+      pendingOrder.current = updated;
+      setOrder(updated);
+    };
+    const end = (event: PointerEvent) => {
+      if (event.pointerId !== e.pointerId) return;
+      group.onpointermove =
+        group.onpointerup =
+        group.onpointercancel =
+        group.onlostpointercapture =
+          null;
+      if (event.type !== "pointerup" || last === index)
+        pendingOrder.current = null;
+      finishDrag();
+    };
+    group.onpointerup =
+      group.onpointercancel =
+      group.onlostpointercapture =
+        end;
+  };
   const r = useReadiness();
   const [picking, setPicking] = useState(false);
   const [reframeTarget, setReframeTarget] = useState<Target | null>(null);
-  const [justAddedId, setJustAddedId] = useState<string | null>(null);
+  const [justAddedId, setJustAddedId] = useState<string | null>(
+    () => useStore.getState().targetFocus ?? null,
+  );
+  useEffect(() => {
+    useStore.setState({ targetFocus: null });
+  }, []);
 
   if (!config) return null;
 
@@ -98,14 +172,10 @@ export function PlatformsScreen() {
       {config.targets.length === 0 ? (
         <EmptyState onAdd={() => setPicking(true)} />
       ) : (
-        <Reorder.Group
-          axis="y"
-          values={config.targets}
-          onReorder={reorderTargets}
-          className="flex list-none flex-col gap-2.5"
-        >
-          {config.targets.map((tg) => (
+        <ul className="flex list-none flex-col gap-2.5">
+          {(order ?? config.targets).map((tg) => (
             <TargetRow
+              onSort={drag}
               key={tg.id}
               target={tg}
               onReframe={() => setReframeTarget(tg)}
@@ -113,7 +183,7 @@ export function PlatformsScreen() {
               onSpotlightDone={() => setJustAddedId(null)}
             />
           ))}
-        </Reorder.Group>
+        </ul>
       )}
 
       {config.targets.length > 1 && (
@@ -269,19 +339,27 @@ function ProfileNameInput({
 }) {
   const t = useT();
   const renameProfile = useStore((s) => s.renameProfile);
-  // Leaving the field unmounts it, which commits the pending name.
-  const draft = useDraft(profile.name, (name) =>
-    renameProfile(profile.id, name),
-  );
+  const [name, setName] = useState(profile.name);
+  const cancelled = useRef(false);
+  const finish = () => {
+    if (!cancelled.current && name !== profile.name)
+      renameProfile(profile.id, name);
+    cancelled.current = true;
+    onDone();
+  };
   return (
     <input
       // eslint-disable-next-line jsx-a11y/no-autofocus -- Renaming replaces the activated button and preserves keyboard flow.
       autoFocus
-      value={draft.value}
-      onChange={(e) => draft.change(e.target.value)}
-      onBlur={onDone}
+      value={name}
+      onChange={(e) => setName(e.target.value)}
+      onBlur={finish}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === "Escape") onDone();
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Escape") {
+          cancelled.current = true;
+          onDone();
+        } else if (e.key === "Enter") finish();
       }}
       aria-label={t("platforms.profile.nameAria")}
       className="h-8 min-w-0 max-w-[12rem] rounded-md border-2 border-brass bg-surface px-2.5 font-display text-sm font-bold text-ink outline-none [field-sizing:content]"
@@ -310,12 +388,17 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 type RowTone = "ok" | "warn" | "bad" | "neutral";
 
 function TargetRow({
+  onSort,
   target,
   onReframe,
   justAdded,
   onSpotlightDone,
 }: {
   target: Target;
+  onSort: (
+    event: React.PointerEvent<HTMLButtonElement>,
+    target: Target,
+  ) => void;
   onReframe: () => void;
   justAdded?: boolean;
   onSpotlightDone?: () => void;
@@ -330,7 +413,6 @@ function TargetRow({
   const undoRemoveTarget = useStore((s) => s.undoRemoveTarget);
   const r = useReadiness();
   const ctx = useReadinessContext();
-  const controls = useDragControls();
   const preset = PLATFORMS[target.platformId];
   const userServer = !!preset.userServer;
   // Incomplete presets require a user-provided ingest URL; regional ingests stay editable.
@@ -429,12 +511,12 @@ function TargetRow({
     obsCodec && obsCodec !== "h264" && acceptsCodec(target.platformId, obsCodec)
       ? obsCodec.toUpperCase()
       : null;
-  const [open, setOpen] = useState(() => !urlOk);
+  const [open, setOpen] = useState(() => justAdded || !urlOk);
 
   const itemRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
     if (!justAdded) return;
-    itemRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollIntoViewRespectingMotion(itemRef.current, "center");
     onSpotlightDone?.();
   }, [justAdded, onSpotlightDone]);
 
@@ -459,13 +541,7 @@ function TargetRow({
   };
 
   return (
-    <Reorder.Item
-      ref={itemRef}
-      value={target}
-      dragListener={false}
-      dragControls={controls}
-      layout="position"
-    >
+    <li ref={itemRef}>
       <Card
         className={cn(
           "group/row border-2 p-4 transition-colors duration-300",
@@ -478,9 +554,9 @@ function TargetRow({
         )}
       >
         <Collapsible.Root open={open} onOpenChange={setOpen}>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <button
-              onPointerDown={(e) => controls.start(e)}
+              onPointerDown={(e) => onSort(e, target)}
               onKeyDown={(e) => {
                 if (e.key === "ArrowUp") {
                   e.preventDefault();
@@ -510,7 +586,7 @@ function TargetRow({
                 <input
                   {...draftInputProps(nameDraft)}
                   aria-label={t("platforms.target.nameAria")}
-                  className="min-w-0 max-w-full rounded-md border border-transparent bg-transparent px-1 font-display text-lg font-bold leading-tight text-ink outline-none [field-sizing:content] hover:border-border focus:border-brass focus:bg-surface-2"
+                  className="min-w-[6ch] max-w-full rounded-md border border-transparent bg-transparent px-1 font-display text-lg font-bold leading-tight text-ink outline-none [field-sizing:content] hover:border-border focus:border-brass focus:bg-surface-2"
                 />
                 {userServer && (
                   <Badge color={preset.color}>
@@ -812,7 +888,7 @@ function TargetRow({
           </Collapsible.Content>
         </Collapsible.Root>
       </Card>
-    </Reorder.Item>
+    </li>
   );
 }
 
@@ -824,7 +900,7 @@ function PlatformPicker({
   onClose: () => void;
 }) {
   const t = useT();
-  const targets = useStore((s) => s.config?.targets ?? []);
+  const targets = useStore((s) => s.config?.targets ?? EMPTY_TARGETS);
   const countOf = (id: PlatformId) =>
     targets.filter((tg) => tg.platformId === id).length;
   const main = PLATFORM_LIST.filter((p) => !p.experimental);

@@ -70,9 +70,7 @@ describe("resolveSendTargets", () => {
     ];
     const result = resolveSendTargets(sources, "all", all, {});
     expect(result.targets.map((x) => x.id)).toEqual(["on"]);
-    expect(resolveSendTargets(sources, "off", all, {}).effectiveSendTo).toBe(
-      "all",
-    );
+    expect(resolveSendTargets(sources, "off", all, {}).targets).toEqual([]);
   });
 
   it("sends to one chosen source or to every sendable source in order", () => {
@@ -85,13 +83,13 @@ describe("resolveSendTargets", () => {
     );
   });
 
-  it("widens an unknown or unready choice to all and keeps mixed readiness sendable", () => {
+  it("preserves an unavailable choice while explicit all still accepts mixed readiness", () => {
     const sources = [source("y", "youtube"), source("k", "kick")];
     const ready = { ...none, youtube: true };
     const result = resolveSendTargets(sources, "k", ready, {});
-    expect(result.effectiveSendTo).toBe("all");
-    expect(result.targets.map((x) => x.id)).toEqual(["y"]);
-    expect(result.canSend).toBe(true);
+    expect(result.effectiveSendTo).toBe("k");
+    expect(result.targets).toEqual([]);
+    expect(result.canSend).toBe(false);
     const mixed = resolveSendTargets(
       [source("t", "twitch", { hasSendToken: true }), source("y", "youtube")],
       "all",

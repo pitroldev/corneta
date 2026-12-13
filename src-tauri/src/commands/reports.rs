@@ -15,6 +15,17 @@ fn recording_dir(app: &AppHandle) -> Option<std::path::PathBuf> {
 }
 
 #[tauri::command]
+pub async fn latest_session_ended_at(app: AppHandle) -> Option<u64> {
+    tauri::async_runtime::spawn_blocking(move || {
+        session::recover_incomplete_sessions(&app);
+        session::latest_session_ended_at(&app)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+#[tauri::command]
 pub async fn list_sessions(app: AppHandle) -> Vec<session::SessionMeta> {
     let Ok(permit) = REPORT_READS.acquire().await else {
         return vec![];
@@ -22,6 +33,7 @@ pub async fn list_sessions(app: AppHandle) -> Vec<session::SessionMeta> {
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
         let dir = recording_dir(&app);
+        session::recover_incomplete_sessions(&app);
         session::list_sessions(&app, dir.as_deref())
     })
     .await
@@ -79,25 +91,33 @@ pub async fn read_session_bytes(
 }
 
 #[tauri::command]
-pub fn delete_session(app: AppHandle, id: String) -> Result<(), String> {
-    let _mutation = crate::replay_commands::mutation_guard();
-    if recorder::preparing_session(&id) {
-        return Err(Msg::RecordingPreparationBusy.now());
-    }
-    let dir = recording_dir(&app);
-    session::delete_session(&app, &id, dir.as_deref())
+pub async fn delete_session(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _mutation = crate::replay_commands::mutation_guard();
+        if recorder::preparing_session(&id) {
+            return Err(Msg::RecordingPreparationBusy.now());
+        }
+        let dir = recording_dir(&app);
+        session::delete_session(&app, &id, dir.as_deref())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 // A real write probe is required; permission attributes alone are unreliable on Windows.
 #[tauri::command]
-pub fn record_check_dir(app: AppHandle, dir: String) -> recorder::DirCheck {
-    let dir = config::media_directory(&dir);
-    let path = if dir.is_empty() {
-        session::sessions_dir(&app).unwrap_or_default()
-    } else {
-        std::path::PathBuf::from(dir)
-    };
-    recorder::check_dir(&path)
+pub async fn record_check_dir(app: AppHandle, dir: String) -> Result<recorder::DirCheck, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = config::media_directory(&dir);
+        let path = if dir.is_empty() {
+            session::sessions_dir(&app).unwrap_or_default()
+        } else {
+            std::path::PathBuf::from(dir)
+        };
+        recorder::check_dir(&path)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())
 }
 
 /// None means the folder picker was cancelled or could not return a path.
@@ -149,51 +169,74 @@ pub fn record_retry(app: AppHandle, state: State<AppState>) -> Result<(), String
 
 #[tauri::command]
 pub async fn record_test(app: AppHandle, dir: String) -> Result<String, String> {
-    let dir = config::media_directory(&dir);
-    let path = if dir.is_empty() {
-        session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?
-    } else {
-        std::path::PathBuf::from(dir)
-    };
-    let check = recorder::check_dir(&path);
-    if !check.ok {
-        return Err(Msg::RecordDirUnusable.now());
-    }
+    let handle = app.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        let dir = config::media_directory(&dir);
+        let path = if dir.is_empty() {
+            session::sessions_dir(&handle).ok_or_else(|| Msg::SessionDirUnavailable.now())?
+        } else {
+            std::path::PathBuf::from(dir)
+        };
+        let check = recorder::check_dir(&path);
+        if !check.ok {
+            return Err(Msg::RecordDirUnusable.now());
+        }
+        Ok::<_, String>(path)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())??;
     recorder::test_record(&app, &path).await
 }
 
 /// Persist the manual replay offset in milliseconds, bounded to +/-30 seconds.
 #[tauri::command]
-pub fn set_session_offset(app: AppHandle, id: String, ms: i64) -> Result<(), String> {
-    if !session::valid_session_id(&id) {
-        return Err(Msg::SessionInvalidId.now());
-    }
-    let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    session::record_offset(&dir.join(format!("{id}.ndjson")), ms.clamp(-30_000, 30_000));
-    Ok(())
+pub async fn set_session_offset(app: AppHandle, id: String, ms: i64) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !session::valid_session_id(&id) {
+            return Err(Msg::SessionInvalidId.now());
+        }
+        let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+        session::record_offset(&dir.join(format!("{id}.ndjson")), ms.clamp(-30_000, 30_000));
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// Delete recordings only; preserve the report and chat.
 #[tauri::command]
-pub fn delete_session_recordings(app: AppHandle, id: String) -> Result<(), String> {
-    let _mutation = crate::replay_commands::mutation_guard();
-    if recorder::preparing_session(&id) {
-        return Err(Msg::RecordingPreparationBusy.now());
-    }
-    let dir = recording_dir(&app);
-    session::delete_recordings(&app, &id, dir.as_deref())
+pub async fn delete_session_recordings(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _mutation = crate::replay_commands::mutation_guard();
+        if recorder::preparing_session(&id) {
+            return Err(Msg::RecordingPreparationBusy.now());
+        }
+        let dir = recording_dir(&app);
+        session::delete_recordings(&app, &id, dir.as_deref())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// t is the replayed timestamp, not the wall-clock time when the marker is created.
 #[tauri::command]
-pub fn add_session_marker(app: AppHandle, id: String, t: u64, label: String) -> Result<(), String> {
-    if !session::valid_session_id(&id) {
-        return Err(Msg::SessionInvalidId.now());
-    }
-    let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    let clean: String = label.trim().chars().take(80).collect();
-    session::record_marker_at(&dir.join(format!("{id}.ndjson")), t, &clean);
-    Ok(())
+pub async fn add_session_marker(
+    app: AppHandle,
+    id: String,
+    t: u64,
+    label: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !session::valid_session_id(&id) {
+            return Err(Msg::SessionInvalidId.now());
+        }
+        let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+        let clean: String = label.trim().chars().take(80).collect();
+        session::record_marker_at(&dir.join(format!("{id}.ndjson")), t, &clean);
+        Ok(())
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 /// Copy the recorded bitstream without re-encoding; None means the save dialog was cancelled.
@@ -210,7 +253,12 @@ pub async fn export_clip(
         .file_name()
         .and_then(|n| n.to_str())
         .is_some_and(|n| session::parse_video_name(n).is_some());
-    if !named || !src.is_file() || end_ms <= start_ms {
+    if !named
+        || end_ms <= start_ms
+        || !tokio::fs::metadata(&src)
+            .await
+            .is_ok_and(|meta| meta.is_file())
+    {
         return Err(Msg::SessionNotFound.now());
     }
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -281,24 +329,36 @@ pub fn cancel_clips_batch() {
 }
 
 #[tauri::command]
-pub fn open_clips_export_folder(app: AppHandle) -> Result<(), String> {
-    let dir = crate::clips::last_export_dir().ok_or_else(|| Msg::ClipsNoFolder.now())?;
-    if !dir.is_dir() {
-        return Err(Msg::ClipsInvalidDir.now());
-    }
-    super::desktop::open_folder(&app, &dir)
+pub async fn open_clips_export_folder(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = crate::clips::last_export_dir().ok_or_else(|| Msg::ClipsNoFolder.now())?;
+        if !dir.is_dir() {
+            return Err(Msg::ClipsInvalidDir.now());
+        }
+        super::desktop::open_folder(&app, &dir)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn open_recording_folder(app: AppHandle) -> Result<(), String> {
-    let dir = recording_dir(&app).ok_or_else(|| Msg::RecordingFolderUnavailable.now())?;
-    super::desktop::open_folder(&app, &dir)
+pub async fn open_recording_folder(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = recording_dir(&app).ok_or_else(|| Msg::RecordingFolderUnavailable.now())?;
+        super::desktop::open_folder(&app, &dir)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]
-pub fn open_sessions_dir(app: AppHandle) -> Result<(), String> {
-    let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
-    super::desktop::open_folder(&app, &dir)
+pub async fn open_sessions_dir(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dir = session::sessions_dir(&app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+        super::desktop::open_folder(&app, &dir)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[derive(Serialize)]
@@ -379,14 +439,33 @@ pub async fn mark_moment(
 #[tauri::command]
 pub async fn save_text_file(
     app: AppHandle,
-    name: String,
-    label: String,
-    ext: String,
-    content: String,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<bool, String> {
+    use base64::Engine as _;
+    #[derive(serde::Deserialize)]
+    struct FileMeta {
+        name: String,
+        label: String,
+        ext: String,
+    }
+    let header = request
+        .headers()
+        .get("x-corneta-file")
+        .ok_or("Missing file metadata")?;
+    let meta = base64::engine::general_purpose::STANDARD
+        .decode(header.as_bytes())
+        .map_err(|e| e.to_string())?;
+    let FileMeta { name, label, ext } = serde_json::from_slice(&meta).map_err(|e| e.to_string())?;
+    let tauri::ipc::InvokeBody::Raw(content) = request.body() else {
+        return Err("Expected file bytes".to_owned());
+    };
+    let content = content.clone();
     let Some(path) = super::choose_save_path(&app, &name, &label, &ext).await? else {
         return Ok(false);
     };
-    std::fs::write(path, content).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || std::fs::write(path, content))
+        .await
+        .map_err(|_| "File writer failed".to_owned())?
+        .map_err(|e| e.to_string())?;
     Ok(true)
 }

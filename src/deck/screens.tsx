@@ -336,6 +336,7 @@ export function NotFound({
       </Badge>
       <h1 className="h2">{t("deck.notfound.title")}</h1>
       <p>{t("deck.notfound.lede")}</p>
+      <p>{t("deck.notfound.ip")}</p>
       <Checks
         items={[
           {

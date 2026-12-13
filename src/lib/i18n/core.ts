@@ -1,25 +1,44 @@
 import type { I18n } from "./index";
 import { makeFmt } from "./format";
-import { interpolate, pluralSuffix, type Locale } from "./locale";
+import { interpolate, isLocale, pluralSuffix, type Locale } from "./locale";
 import type { Dict, MessageKey } from "./pt";
 
-export function buildI18n(locale: Locale, dict: Dict): I18n {
-  const t: I18n["t"] = (key, vars) => interpolate(dict[key], vars);
+export function buildI18n(locale: Locale, dict: Dict, fallback?: I18n): I18n {
+  const t: I18n["t"] = (key, vars) =>
+    dict[key] === undefined && fallback
+      ? fallback.t(key, vars)
+      : interpolate(dict[key], vars);
   return {
     locale,
     t,
     tp: (key, count, vars) =>
-      interpolate(
-        dict[`${key}.${pluralSuffix(count)}` as MessageKey] ??
-          dict[key as MessageKey],
-        { count, ...vars },
-      ),
+      fallback && !(key in dict) && !(key + "." + pluralSuffix(count) in dict)
+        ? fallback.tp(key, count, vars)
+        : interpolate(
+            dict[`${key}.${pluralSuffix(count)}` as MessageKey] ??
+              dict[key as MessageKey],
+            { count, ...vars },
+          ),
     fmt: makeFmt(locale),
   };
 }
 
-export async function loadI18n(locale: Locale): Promise<I18n> {
-  const dict =
-    locale === "en" ? (await import("./en")).en : (await import("./pt")).pt;
-  return buildI18n(locale, dict);
+async function loadReportMessages(locale: Locale) {
+  const [part, common] = await (locale === "en"
+    ? Promise.all([import("./reports-en"), import("./shared-en")])
+    : Promise.all([import("./reports-pt"), import("./shared-pt")]));
+  return buildI18n(locale, { ...part.reports, ...common.shared } as Dict);
+}
+
+const cache = new Map<Locale, Promise<I18n>>();
+export function loadI18n(locale: Locale) {
+  if (!isLocale(locale))
+    return Promise.reject(new Error("Unsupported report locale"));
+  let result = cache.get(locale);
+  if (!result) {
+    result = loadReportMessages(locale);
+    cache.set(locale, result);
+    void result.catch(() => cache.delete(locale));
+  }
+  return result;
 }
