@@ -668,7 +668,8 @@ async fn start_engine_inner(
     });
 
     let run_sig = running.clone();
-    let (updates, feed_changes) = tokio::sync::watch::channel([false; 2]);
+    let (updates, feed_changes) =
+        tokio::sync::watch::channel([crate::engine_policy::Feed::default(); 2]);
     let sources = [
         crate::gpu_pipeline::SourceCache::default(),
         crate::gpu_pipeline::SourceCache::default(),
@@ -771,7 +772,7 @@ async fn start_engine_inner(
             if (if brb_for_codec { was_prog } else { was_live }) && !source_ready {
                 observed_sources[0].invalidate();
             }
-            updates.send_replace([primary.aac, vertical.aac]);
+            updates.send_replace([primary, vertical]);
             set_ingest_live(&app_sig, live, vertical_live);
             crate::wake::wait(&run_sig, std::time::Duration::from_millis(700));
         }
@@ -1117,8 +1118,16 @@ async fn start_engine_inner(
                     auto_codec = detect_hw_encoder(&app_t).await;
                 }
                 let transcoding = is_transcode || reencoding;
+                let feed = changes.borrow()[usize::from(is_vertical_feed)];
                 let mut args = if let Some(shared) = shared {
-                    engine::ffmpeg_args_for_rendition_egress(&cfg, &target, &key, &shared.url)
+                    let codec = if transcoding {
+                        Some(crate::platforms::VideoCodec::H264)
+                    } else {
+                        feed.codec
+                    };
+                    engine::ffmpeg_args_for_relay(&target, &key, &shared.url, codec)
+                } else if !transcoding && !cfg.settings.loudness_normalize && feed.aac {
+                    engine::ffmpeg_args_for_relay(&target, &key, &out_source, feed.codec)
                 } else {
                     engine::ffmpeg_args_for_target(
                         if reencoding { &reencode_cfg } else { &cfg },
@@ -1133,13 +1142,6 @@ async fn start_engine_inner(
                         auto_codec.as_deref(),
                     )
                 };
-                if !transcoding
-                    && shared.is_none()
-                    && !cfg.settings.loudness_normalize
-                    && changes.borrow()[usize::from(is_vertical_feed)]
-                {
-                    engine::copy_encoded_audio(&mut args);
-                }
                 let accelerated = if gpu_pipeline {
                     crate::gpu_pipeline::candidate_for_live(&source_cache, &app_t, &args, &run_flag)
                         .await

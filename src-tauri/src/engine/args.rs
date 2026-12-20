@@ -1,5 +1,6 @@
 use super::hybrid::{effective_action, effective_preset, strictest_copy_limits};
 use crate::config::{AppConfig, CropBox, InputFeed, Reframe, Target};
+use crate::platforms::VideoCodec;
 use crate::vaapi;
 
 /// `auto_codec` must pass a real encode probe; `-encoders` does not prove hardware availability.
@@ -210,6 +211,23 @@ fn live_encoder_options(args: &mut Vec<String>, codec: &str, gop: &str) {
     args.extend(options.iter().map(|s| (*s).to_string()));
 }
 
+fn target_options() -> Vec<String> {
+    ["-hide_banner", "-loglevel", "warning", "-stats"]
+        .map(String::from)
+        .into()
+}
+
+fn add_input(args: &mut Vec<String>, source: &str, copied_video: Option<VideoCodec>) {
+    if source.starts_with("rtmp://") || source.starts_with("rtmps://") {
+        args.extend(super::RTMP_VIDEO_INPUT_OPTIONS.map(String::from));
+        if copied_video == Some(VideoCodec::H264) {
+            // Limit only the frame rate estimate. AAC can precede video by a full GOP.
+            args.extend(["-fpsprobesize".into(), "2".into()]);
+        }
+    }
+    args.extend(["-i".into(), source.into()]);
+}
+
 pub fn ffmpeg_args_for_target(
     config: &AppConfig,
     t: &Target,
@@ -218,22 +236,11 @@ pub fn ffmpeg_args_for_target(
     source_url: &str,
     auto_codec: Option<&str>,
 ) -> Vec<String> {
-    let ingest = source_url.to_string();
-    let url = output_url(t, key);
     let transcode = effective_action(&config.mode, t) != "copy";
     let codec = transcode.then(|| ffmpeg_video_codec(&t.encoding.encoder, auto_codec));
-
-    let mut args: Vec<String> = vec![
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "warning".into(),
-        "-stats".into(),
-    ];
+    let mut args = target_options();
     let upload = codec.is_some_and(|codec| vaapi::add_device(&mut args, codec));
-    if ingest.starts_with("rtmp://") || ingest.starts_with("rtmps://") {
-        args.extend(super::RTMP_VIDEO_INPUT_OPTIONS.map(String::from));
-    }
-    args.extend(["-i".into(), ingest]);
+    add_input(&mut args, source_url, None);
 
     if let Some(codec) = codec {
         let p = effective_preset(t);
@@ -287,7 +294,27 @@ pub fn ffmpeg_args_for_target(
             config.settings.loudness_target_lufs
         ));
     }
+    publisher_args(args, t, key, Some(audio_kbps))
+}
 
+pub(crate) fn ffmpeg_args_for_relay(
+    target: &Target,
+    key: &str,
+    source: &str,
+    codec: Option<VideoCodec>,
+) -> Vec<String> {
+    let mut args = target_options();
+    add_input(&mut args, source, codec);
+    args.extend(["-map", "0:v", "-c:v", "copy", "-map", "0:a?"].map(String::from));
+    publisher_args(args, target, key, None)
+}
+
+fn publisher_args(
+    mut args: Vec<String>,
+    t: &Target,
+    key: &str,
+    audio_kbps: Option<u32>,
+) -> Vec<String> {
     if crate::platforms::needs_publisher_compat(&t.platform_id) {
         args.extend(
             [
@@ -301,55 +328,25 @@ pub fn ffmpeg_args_for_target(
             .map(String::from),
         );
     }
-    args.extend(
-        [
-            "-c:a",
-            "aac",
-            "-ar",
-            "48000",
-            "-ac",
-            "2",
-            "-b:a",
-            &format!("{}k", audio_kbps),
-            "-flvflags",
-            "no_duration_filesize",
-            "-f",
-            "flv",
-            &url,
-        ]
-        .map(String::from),
-    );
-    args
-}
-
-pub(crate) fn copy_encoded_audio(args: &mut Vec<String>) {
-    let mut index = 0;
-    while index + 1 < args.len() {
-        match args[index].as_str() {
-            "-ar" | "-ac" | "-b:a" | "-af" => {
-                args.drain(index..index + 2);
-            }
-            "-c:a" => {
-                args[index + 1] = "copy".into();
-                index += 2;
-            }
-            _ => index += 1,
-        }
+    if let Some(kbps) = audio_kbps {
+        args.extend(
+            [
+                "-c:a",
+                "aac",
+                "-ar",
+                "48000",
+                "-ac",
+                "2",
+                "-b:a",
+                &format!("{kbps}k"),
+            ]
+            .map(String::from),
+        );
+    } else {
+        args.extend(["-c:a".into(), "copy".into()]);
     }
-}
-
-/// Renditions already satisfy the target codec contract; preserve only destination-specific transport.
-pub(crate) fn ffmpeg_args_for_rendition_egress(
-    config: &AppConfig,
-    target: &Target,
-    key: &str,
-    source: &str,
-) -> Vec<String> {
-    let mut config = config.clone();
-    config.mode = "passthrough".into();
-    config.settings.loudness_normalize = false;
-    let mut args = ffmpeg_args_for_target(&config, target, key, None, source, None);
-    copy_encoded_audio(&mut args);
+    args.extend(["-flvflags", "no_duration_filesize", "-f", "flv"].map(String::from));
+    args.push(output_url(t, key));
     args
 }
 
@@ -813,15 +810,13 @@ mod tests {
     }
 
     #[test]
-    fn rendition_egress_copies_both_tracks_but_preserves_custom_handshake() {
+    fn relay_copies_both_tracks_but_preserves_custom_handshake() {
         let target = tgt("custom", None);
-        let mut config = cfg("per-platform", vec![target.clone()]);
-        config.settings.loudness_normalize = true;
-        let args = ffmpeg_args_for_rendition_egress(
-            &config,
+        let args = ffmpeg_args_for_relay(
             &target,
             "secret-key",
             "rtmp://127.0.0.1/live/rendition",
+            Some(VideoCodec::H264),
         );
         for flag in ["-c:v", "-c:a"] {
             assert!(args.windows(2).any(|pair| pair == [flag, "copy"]));
@@ -1086,7 +1081,8 @@ mod tests {
         ] {
             for args in [
                 ffmpeg_args_for_target(&config, target, "", None, source, None),
-                ffmpeg_args_for_rendition_egress(&config, target, "", source),
+                ffmpeg_args_for_relay(target, "", source, None),
+                ffmpeg_args_for_relay(target, "", source, Some(VideoCodec::H264)),
                 crate::recorder::domain::record_args(source, std::path::Path::new("recording.mp4")),
             ] {
                 let input = args.iter().position(|arg| arg == "-i").unwrap();
@@ -1103,6 +1099,96 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn only_known_h264_rtmp_relays_shorten_the_frame_rate_probe() {
+        let target = tgt("twitch", None);
+        for source in ["rtmp://127.0.0.1/live/obs", "rtmps://example.test/live/obs"] {
+            let baseline = ffmpeg_args_for_relay(&target, "key", source, None);
+            assert!(!baseline.iter().any(|flag| flag == "-fpsprobesize"));
+            for codec in [VideoCodec::Hevc, VideoCodec::Av1] {
+                assert_eq!(
+                    ffmpeg_args_for_relay(&target, "key", source, Some(codec)),
+                    baseline
+                );
+            }
+            let mut h264 = ffmpeg_args_for_relay(&target, "key", source, Some(VideoCodec::H264));
+            let pos = h264
+                .windows(2)
+                .position(|pair| pair == ["-fpsprobesize", "2"])
+                .unwrap();
+            assert!(pos < h264.iter().position(|arg| arg == "-i").unwrap());
+            h264.drain(pos..pos + 2);
+            assert_eq!(h264, baseline);
+
+            let cfg = cfg("per-platform", vec![target.clone()]);
+            let encoded = ffmpeg_args_for_target(&cfg, &target, "key", None, source, None);
+            assert!(!encoded.iter().any(|arg| arg == "-fpsprobesize"));
+        }
+        let local = ffmpeg_args_for_relay(&target, "key", "input.flv", Some(VideoCodec::H264));
+        assert!(!local.iter().any(|arg| arg == "-fpsprobesize"));
+    }
+
+    #[test]
+    #[ignore = "requires verified FFmpeg on PATH in a disposable contributor checkout"]
+    fn shortened_probe_preserves_an_audio_first_h264_relay() {
+        use std::process::Command;
+
+        let dir = tempfile::tempdir().unwrap();
+        let input = dir.path().join("audio-first.flv");
+        let generated = Command::new("ffmpeg")
+            .args([
+                "-v",
+                "error",
+                "-nostdin",
+                "-itsoffset",
+                "1.4",
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=320x180:rate=30:duration=2.4",
+            ])
+            .args(["-f", "lavfi", "-i", "sine=sample_rate=48000:duration=4"])
+            .args([
+                "-c:v", "libx264", "-threads", "2", "-bf", "2", "-c:a", "aac", "-ac", "2",
+            ])
+            .args(["-flvflags", "no_metadata+no_duration_filesize", "-f", "flv"])
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert!(
+            generated.status.success(),
+            "Fixture failed: {}",
+            String::from_utf8_lossy(&generated.stderr)
+        );
+
+        let relay = |codec| {
+            let mut args =
+                ffmpeg_args_for_relay(&tgt("twitch", None), "", "rtmp://127.0.0.1/live/obs", codec);
+            // Replay the same FLV locally without relying on network or keyframe timing.
+            let transport = args
+                .iter()
+                .position(|v| v == "-rtmp_enhanced_codecs")
+                .unwrap();
+            args.splice(transport..transport + 2, ["-f".into(), "flv".into()]);
+            let src = args.iter().position(|v| v == "-i").unwrap() + 1;
+            args[src] = input.to_string_lossy().into_owned();
+            *args.last_mut().unwrap() = "pipe:1".into();
+            let output = Command::new("ffmpeg").args(args).output().unwrap();
+            assert!(
+                output.status.success(),
+                "Relay failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            output.stdout
+        };
+        let reference = relay(None);
+        assert!(reference.starts_with(b"FLV\x01\x05"));
+        assert!(
+            relay(Some(VideoCodec::H264)) == reference,
+            "Frame rate probing changed the FLV output"
+        );
     }
 
     #[test]

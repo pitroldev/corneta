@@ -33,6 +33,24 @@ Record the CPU/GPU model, RAM, Windows, driver, Node/Rust/WebView2/OBS, power pl
 
 For a comparison, use at least three equivalent runs. A reproducible p95 regression above 20% deserves investigation, even below the absolute ceiling; that percentage is a review criterion, not an automatic failure on a shared runner. For memory, evaluate the slope after warm-up and the retention limits, not just the memory allocated at the end.
 
+## GPU detection on portrait outputs
+
+A local RTMP probe maps the first video track. If audio starts first, FFmpeg can report its codec without dimensions. Keep that codec until the decoded frame supplies its size. The stream mapping line alone does not establish the decoded size, especially for AV1. If the probe cannot resolve a supported input, retain the existing fallback.
+
+Test a cold source cache with direct H.264 and AAC input, standby disabled and a portrait NVENC destination using a single crop. Connect at several points between keyframes. Compare the publisher's process CPU time over the same interval and verify the receiver's frame cadence, dimensions, audio and drop counters. Include a control in which both runs detect the GPU immediately. The standby splicer can already seed video dimensions, and an unchanged GPU decision should not produce this CPU saving. Also compare decoded output, since scaling on the GPU can change pixels. Report live CPU costs separately from offline processing time.
+
+## Live relay startup
+
+When both tracks can be copied and the video is known to be H.264, live RTMP and RTMPS relays use `-fpsprobesize 2` to shorten FFmpeg's frame rate estimate. This also applies to the outgoing copy of a shared H.264 rendition. Keep the normal byte and time limits for stream discovery. Audio can arrive more than a second before the first video keyframe. Shortening the whole probe can leave the relay without video.
+
+In a disposable contributor checkout with the verified FFmpeg on PATH, run the audio-first regression test from the repository root.
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib shortened_probe_preserves_an_audio_first_h264_relay -- --ignored
+```
+
+For timing, feed the same synthetic 1080p30 and 1080p60 signal to both versions through local MediaMTX. Alternate launch order and use separate loopback receivers. Measure source launch to first decoded frame separately from the time spent probing after the first video packet. Compare audio, video, timestamps and advertised frame rate. Include direct and standby routes. Repeat with late audio, video without audio and non-H.264 inputs. Probe time alone cannot establish a change in sustained CPU use or throughput.
+
 ## Chat benchmark
 
 Run `pnpm benchmark:chat` in a disposable contributor checkout. It reports p50 and p95 in Node for two synthetic workloads.

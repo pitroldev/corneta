@@ -459,9 +459,13 @@ fn strip_parenthesized(input: &str) -> String {
 }
 
 pub(crate) fn parse_source_video(stderr: &str) -> Option<SourceVideo> {
-    let mut found: Option<SourceVideo> = None;
+    let mut source_codec = None;
+    let mut size = None;
     for line in stderr.lines() {
-        let Some((_, rest)) = line.split_once("Video: ") else {
+        let Some(stream) = line.trim_start().strip_prefix("Stream #0:") else {
+            continue;
+        };
+        let Some((_, rest)) = stream.split_once(": Video: ") else {
             continue;
         };
         let cleaned = strip_parenthesized(rest);
@@ -472,7 +476,15 @@ pub(crate) fn parse_source_video(stderr: &str) -> Option<SourceVideo> {
             .next()?
             .trim()
             .to_ascii_lowercase();
-        if codec.is_empty() {
+        // The probe maps 0:v:0. Audio may arrive before its first keyframe, leaving the
+        // input header without a size until FFmpeg describes the decoded output.
+        if codec == "wrapped_avframe" {
+            if source_codec.is_none() {
+                continue;
+            }
+        } else if source_codec.is_none() {
+            source_codec = Some(codec);
+        } else {
             continue;
         }
         for field in fields {
@@ -486,23 +498,17 @@ pub(crate) fn parse_source_video(stderr: &str) -> Option<SourceVideo> {
                 continue;
             };
             if width >= 16 && height >= 16 && token == format!("{width}x{height}") {
-                if codec == "wrapped_avframe" {
-                    if let Some(prev) = &mut found {
-                        prev.width = width;
-                        prev.height = height;
-                    }
-                } else if found.is_none() {
-                    found = Some(SourceVideo {
-                        codec: codec.clone(),
-                        width,
-                        height,
-                    });
-                }
+                size = Some((width, height));
                 break;
             }
         }
     }
-    found
+    let (width, height) = size?;
+    Some(SourceVideo {
+        codec: source_codec?,
+        width,
+        height,
+    })
 }
 
 fn observe_probe(output: &mut String, bytes: &[u8]) -> Option<SourceVideo> {
@@ -513,7 +519,7 @@ fn observe_probe(output: &mut String, bytes: &[u8]) -> Option<SourceVideo> {
     output.push('\n');
     let video = parse_source_video(output)?;
     // Some AV1 streams report a different coded size before the first decoded frame.
-    (!video.codec.eq_ignore_ascii_case("av1") || output.contains("wrapped_avframe"))
+    (!video.codec.eq_ignore_ascii_case("av1") || output.contains("Video: wrapped_avframe,"))
         .then_some(video)
 }
 
@@ -760,6 +766,32 @@ mod tests {
     }
 
     #[test]
+    fn audio_first_probe_recovers_dimensions_without_changing_the_source_codec() {
+        let mut log = String::new();
+        let header = b"  Stream #0:0: Video: h264, none, 1k tbr, 1k tbn";
+        assert!(observe_probe(&mut log, header).is_none());
+        assert!(observe_probe(&mut log, b"  Stream #0:1: Audio: aac, 48000 Hz").is_none());
+        let decoded = b"  Stream #0:0: Video: wrapped_avframe, yuv420p(progressive), 1920x1080";
+        let source = observe_probe(&mut log, decoded).unwrap();
+        assert_eq!(source, h264_1080p());
+        let candidate = candidate_for(
+            &args("h264_nvenc", "crop=600:1080,scale=540:960"),
+            Some(&source),
+            false,
+        )
+        .unwrap();
+        assert!(candidate.windows(2).any(|p| p == ["-c:v", "h264_cuvid"]));
+
+        log.clear();
+        let warning = b"Could not find codec parameters for stream 0 (Video: h264, none)";
+        assert!(observe_probe(&mut log, warning).is_none());
+        assert!(observe_probe(&mut log, decoded).is_none());
+        log.clear();
+        assert!(observe_probe(&mut log, header).is_none());
+        assert!(observe_probe(&mut log, b"  Stream #0:1: Video: hevc, 640x480").is_none());
+    }
+
+    #[test]
     fn probe_returns_early_video_and_waits_for_decoded_av1_size() {
         let mut log = String::new();
         let video =
@@ -775,6 +807,11 @@ mod tests {
         assert!(
             observe_probe(&mut log, b"  Stream #0:0: Video: av1, yuv420p, 1920x1080").is_none()
         );
+        assert!(observe_probe(
+            &mut log,
+            b"  Stream #0:0 -> #0:0 (av1 (libdav1d) -> wrapped_avframe (native))",
+        )
+        .is_none());
         let video = observe_probe(
             &mut log,
             b"  Stream #0:0: Video: wrapped_avframe, yuv420p, 1280x720",

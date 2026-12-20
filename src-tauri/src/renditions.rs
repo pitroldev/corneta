@@ -508,7 +508,12 @@ mod tests {
                 .join(format!("{name}.flv"))
                 .to_string_lossy()
                 .into_owned();
-            let mut args = engine::ffmpeg_args_for_rendition_egress(&config, &first, "", &encoded);
+            let mut args = engine::ffmpeg_args_for_relay(
+                &first,
+                "",
+                &encoded,
+                Some(crate::platforms::VideoCodec::H264),
+            );
             *args.last_mut().unwrap() = output.clone();
             run(&args);
             assert_eq!(decoded_hashes(&output, "0:v"), video);

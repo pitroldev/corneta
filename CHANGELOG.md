@@ -10,6 +10,8 @@ in English and Portuguese, with the installers.
 
 ### Changed
 
+- Portrait streams can keep using GPU cropping and scaling when the input video dimensions arrive after the audio.
+- H.264 live relays that copy video and audio start forwarding video sooner, including after a reconnect.
 - Exporting report history reuses completed summaries for unchanged sessions and reads the remaining reports individually.
 - Live question grouping reuses unchanged messages, and replay chat loads faster when there are moderation events.
 - Replays can start while recordings finish preparing. Compatible fragmented MP4s open faster using an in-memory seek index.

@@ -168,7 +168,7 @@ pub(crate) fn route_for(
 
 /// Copies OBS's signal as it is: a rehearsal checks delivery, not Corneta's encoders.
 fn copy_args(config: &AppConfig, target: &Target, key: &str) -> Vec<String> {
-    engine::ffmpeg_args_for_rendition_egress(config, target, key, &engine::ingest_url(config))
+    engine::ffmpeg_args_for_relay(target, key, &engine::ingest_url(config), None)
 }
 
 struct IngestProbe {
