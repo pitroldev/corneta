@@ -8,6 +8,19 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Changed
+
+- Exporting report history reuses completed summaries for unchanged sessions and reads the remaining reports individually.
+- Live question grouping reuses unchanged messages, and replay chat loads faster when there are moderation events.
+- Replays can start while recordings finish preparing. Compatible fragmented MP4s open faster using an in-memory seek index.
+- Automatic replay preparation reads compatible recordings in file order and reserves space for the final index to avoid a second copy.
+
+### Fixed
+
+- Replays keep playing when preparation finishes and follow the last of several rapid seeks.
+- Standby screens preserve the audio timeline when input audio is late and avoid replaying long gaps in a single burst.
+- Video-only streams using standby screens skip the eight-second wait for audio and keep the video flowing with a silent audio track.
+
 ## [0.20.0] - 2026-12-12
 
 ### Added

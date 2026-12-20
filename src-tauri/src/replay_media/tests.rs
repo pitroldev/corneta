@@ -609,3 +609,328 @@ async fn releasing_a_completed_grant_does_not_abort_a_reused_connection() {
     drained(&second_grant).await;
     drop(response);
 }
+
+fn fragmented_recording(count: u32, indexed: bool) -> Vec<u8> {
+    fn atom(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        [
+            ((body.len() + 8) as u32).to_be_bytes().as_slice(),
+            kind,
+            body,
+        ]
+        .concat()
+    }
+    fn words(values: &[u32]) -> Vec<u8> {
+        values.iter().flat_map(|n| n.to_be_bytes()).collect()
+    }
+    fn fragment(time: u32) -> Vec<u8> {
+        let tfhd = atom(b"tfhd", &words(&[0x020038, 1, 1000, 4, 0x02000000]));
+        let tfdt = atom(b"tfdt", &words(&[0x01000000, 0, time]));
+        let trun = atom(b"trun", &words(&[1, 1, 108]));
+        let traf = atom(b"traf", &[tfhd, tfdt, trun].concat());
+        let moof = atom(
+            b"moof",
+            &[atom(b"mfhd", &words(&[0, time / 1000 + 1])), traf].concat(),
+        );
+        assert_eq!(moof.len() + 8, 108);
+        [moof, atom(b"mdat", &time.to_be_bytes())].concat()
+    }
+    let tkhd = atom(b"tkhd", &words(&[3, 0, 0, 1]));
+    let mdhd = atom(b"mdhd", &words(&[0, 0, 0, 1000]));
+    let trak = atom(b"trak", &[tkhd, atom(b"mdia", &mdhd)].concat());
+    let moov = atom(
+        b"moov",
+        &[atom(b"mvhd", &[]), trak, atom(b"mvex", &[])].concat(),
+    );
+    let mut bytes = [atom(b"ftyp", b"iso5"), moov].concat();
+    let mut table = words(&[1 << 24, 1, 0, count]);
+    for i in 0..count {
+        table.extend((u64::from(i) * 1000).to_be_bytes());
+        table.extend((bytes.len() as u64).to_be_bytes());
+        table.extend([1, 1, 1]);
+        bytes.extend(fragment(i * 1000));
+    }
+    if indexed {
+        let tfra = atom(b"tfra", &table);
+        let mfro = atom(b"mfro", &words(&[0, 24 + tfra.len() as u32]));
+        bytes.extend(atom(b"mfra", &[tfra, mfro].concat()));
+    }
+    bytes
+}
+
+#[test]
+fn a_closed_recording_uses_the_seek_table_instead_of_reading_each_fragment() {
+    use std::io::{Cursor, Read};
+
+    struct Measured(Cursor<Vec<u8>>, usize);
+    impl Read for Measured {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            self.1 += 1;
+            Read::read(&mut self.0, buffer)
+        }
+    }
+    impl Seek for Measured {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.0.seek(position)
+        }
+    }
+
+    let mut source = Measured(Cursor::new(fragmented_recording(896, true)), 0);
+    let length = source.0.get_ref().len() as u64;
+    let indexed = fragment_index::build(&mut source, length).unwrap();
+    assert!(source.1 <= 5, "Read {} times for 896 fragments", source.1);
+    let raw = fragmented_recording(896, false);
+    let scanned = fragment_index::build(&mut Cursor::new(&raw), raw.len() as u64).unwrap();
+    let mut unclosed = Measured(Cursor::new(raw), 0);
+    let length = unclosed.0.get_ref().len() as u64;
+    assert_eq!(sequential_remux_seconds(&mut unclosed, length), None);
+    assert!(unclosed.1 <= 3, "Remux must not scan an interrupted file");
+    assert_eq!(indexed.prefix, scanned.prefix);
+    assert_eq!(indexed.length, scanned.length);
+}
+
+#[test]
+fn inconsistent_seek_tables_cannot_override_the_fragment_boundaries() {
+    let bytes = fragmented_recording(5, true);
+    let table = bytes.windows(4).rposition(|w| w == b"tfra").unwrap() + 4;
+    let rows = table + 16;
+    for (offset, value) in [
+        (table, 0),
+        (table + 4, 2),
+        (table + 8, 1),
+        (table + 12, u32::MAX),
+        (rows + 4, 23),
+        (rows + 12, 0),
+        (rows + 19 + 4, 999),
+        (rows + 19 + 12, 1),
+        (rows + 38 + 4, 1000),
+        (rows + 38 + 12, 0),
+        (rows + 38 + 15, 0),
+        (rows + 76 + 4, 4001),
+        (rows + 76 + 12, u32::MAX),
+        (bytes.len() - 4, u32::MAX),
+    ] {
+        let mut invalid = bytes.clone();
+        invalid[offset..offset + 4].copy_from_slice(&value.to_be_bytes());
+        assert!(
+            fragment_index::build(&mut std::io::Cursor::new(&invalid), invalid.len() as u64)
+                .is_none(),
+            "Accepted corrupt table at offset {offset}"
+        );
+    }
+}
+
+#[test]
+fn unsafe_fragment_layouts_fall_back_to_the_original_recording() {
+    let original = fragmented_recording(2, true);
+    let build =
+        |data: &[u8]| fragment_index::build(&mut std::io::Cursor::new(data), data.len() as u64);
+    let complete = fragmented_recording(2, false);
+    assert!(
+        build(&complete).is_some(),
+        "Complete fragments survive an absent trailer"
+    );
+    for length in 0..complete.len() {
+        assert!(
+            build(&original[..length]).is_none(),
+            "Partial fragment at {length}"
+        );
+    }
+    for (kind, offset, value) in [
+        (b"tfhd", 4, 0x38),
+        (b"tfhd", 8, 42),
+        (b"tfhd", 12, 0),
+        (b"tfhd", 16, u32::MAX),
+        (b"tfhd", 20, 0x01010000),
+        (b"trun", 4, 0x200),
+        (b"trun", 8, u32::MAX),
+        (b"trun", 12, 8),
+        (b"tfdt", 12, 5555),
+        (b"mdhd", 16, 0),
+    ] {
+        let mut data = original.clone();
+        let position = data.windows(4).rposition(|v| v == kind).unwrap() + offset;
+        data[position..position + 4].copy_from_slice(&u32::to_be_bytes(value));
+        assert!(
+            build(&data).is_none(),
+            "Unsupported {kind:?} field at {offset}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn indexed_ranges_span_the_synthetic_prefix_and_original_fragment_data() {
+    let original = fragmented_recording(2, true);
+    let fixture = Fixture::new(0);
+    std::fs::write(&fixture.0, &original).unwrap();
+    let server = Server::start().await.unwrap();
+    let url = server.grant(fixture.0.clone()).await.unwrap();
+    let path = route(&server, &url);
+    let first = original.windows(4).position(|w| w == b"moof").unwrap() - 4;
+    let mut expected = original[..first].to_vec();
+    for word in [
+        64,
+        u32::from_be_bytes(*b"sidx"),
+        1 << 24,
+        1,
+        1000,
+        0,
+        0,
+        0,
+        0,
+        2,
+        112,
+        1000,
+        1 << 31,
+        112,
+        1000,
+        1 << 31,
+    ] {
+        expected.extend(word.to_be_bytes());
+    }
+    expected.extend(&fragmented_recording(2, false)[first..]);
+    let head = request(&server, &path, "HEAD", "").await;
+    assert_eq!(head.headers["content-length"], expected.len().to_string());
+    for (start, end) in [
+        (0, expected.len()),
+        (first + 1, first + 22),
+        (first + 60, first + 72),
+        (first + 64, first + 70),
+        (expected.len() - 4, expected.len()),
+    ] {
+        let mut response = request(
+            &server,
+            &path,
+            "GET",
+            &format!("Range: bytes={start}-{}\r\n", end - 1),
+        )
+        .await;
+        assert_eq!(response.status, 206);
+        assert_eq!(
+            response.headers["content-range"],
+            format!("bytes {start}-{}/{}", end - 1, expected.len())
+        );
+        let mut data = Vec::new();
+        response.body.read_to_end(&mut data).await.unwrap();
+        assert_eq!(data, &expected[start..end]);
+    }
+    assert_eq!(std::fs::read(&fixture.0).unwrap(), original);
+    server.release(&url);
+}
+
+#[test]
+#[ignore = "requires verified ffmpeg in a disposable contributor checkout"]
+fn virtual_seek_index_matches_ffmpeg_for_video_and_stereo_aac() {
+    let directory = tempfile::tempdir().unwrap();
+    let ffmpeg = |args: &[&str]| {
+        let mut program = std::process::Command::new("ffmpeg");
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            program.creation_flags(0x08000000);
+        }
+        let output = program
+            .current_dir(directory.path())
+            .args(["-hide_banner", "-nostdin", "-loglevel", "error", "-y"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "Media fixture failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    for (rate, key_interval, b_frames) in [
+        ("30", "60", "2"),
+        ("30", "60", "3"),
+        ("60000/1001", "120", "2"),
+        ("60", "240", "3"),
+        ("30", "180", "2"),
+    ] {
+        ffmpeg(&[
+            "-f",
+            "lavfi",
+            "-i",
+            &format!("testsrc2=s=320x180:r={rate}:d=9.25"),
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=sample_rate=48000:duration=9.25",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-bf",
+            b_frames,
+            "-g",
+            key_interval,
+            "-sc_threshold",
+            "0",
+            "-c:a",
+            "aac",
+            "-ac",
+            "2",
+            "source.flv",
+        ]);
+        for audio in ["-an", "-sn"] {
+            let original = directory.path().join("original.mp4");
+            for (name, flags) in [
+                (
+                    "original.mp4",
+                    "+frag_keyframe+empty_moov+default_base_moof",
+                ),
+                (
+                    "expected.mp4",
+                    "+frag_keyframe+empty_moov+default_base_moof+global_sidx+skip_trailer",
+                ),
+            ] {
+                ffmpeg(&[
+                    "-i",
+                    "source.flv",
+                    audio,
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    flags,
+                    name,
+                ]);
+            }
+            let bytes = std::fs::read(original).unwrap();
+            let index =
+                fragment_index::build(&mut std::io::Cursor::new(&bytes), bytes.len() as u64)
+                    .expect("Expected an index for the recorder's fragmented layout");
+            let seconds =
+                sequential_remux_seconds(&mut std::io::Cursor::new(&bytes), bytes.len() as u64);
+            assert_eq!(
+                seconds,
+                (audio == "-sn" && key_interval != "180").then_some(10),
+                "Sequential remux eligibility at {rate} fps, GOP {key_interval}, {audio}"
+            );
+            let mut view = index.prefix.to_vec();
+            view.extend(
+                &bytes[view.len() - index.inserted as usize
+                    ..(index.length - index.inserted) as usize],
+            );
+            let reference = std::fs::read(directory.path().join("expected.mp4")).unwrap();
+            assert_eq!(view.len(), reference.len());
+            assert_eq!(
+            view.iter().zip(reference).position(|(a, b)| *a != b),
+            None,
+            "Virtual view differs from FFmpeg for {rate} fps, GOP {key_interval}, {b_frames} B-frames, {audio}"
+        );
+            if audio == "-sn" {
+                let second = bytes.windows(4).rposition(|b| b == b"tfra").unwrap();
+                let mut mismatched = bytes;
+                // Keep the table monotonic while moving the audio track's final fragment by one byte.
+                let table_bytes =
+                    u32::from_be_bytes(mismatched[second - 4..second].try_into().unwrap());
+                mismatched[second + table_bytes as usize - 8] ^= 1;
+                assert!(fragment_index::build(
+                    &mut std::io::Cursor::new(&mismatched),
+                    mismatched.len() as u64
+                )
+                .is_none());
+            }
+        }
+    }
+}

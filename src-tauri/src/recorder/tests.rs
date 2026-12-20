@@ -107,9 +107,27 @@ fn recording_uses_stream_copy_and_fragmented_mp4() {
 
 #[test]
 fn remux_builds_an_index_without_reencoding() {
-    let a = domain::remux_args(Path::new("a.mp4"), Path::new("b.mp4")).join(" ");
+    let a = domain::remux_args(Path::new("a.mp4"), Path::new("b.mp4"), None).join(" ");
     assert!(a.contains("-c copy"));
     assert!(a.contains("+faststart"));
+    assert!(!a.contains("-interleaved_read"));
+    assert!(!a.contains("-moov_size"));
+}
+
+#[test]
+fn automatic_preparation_reserves_bounded_header_space_from_recorded_time() {
+    assert_eq!(domain::index_reservation(0, GB), None);
+    let bytes = domain::index_reservation(1800, GB).unwrap();
+    assert_eq!(bytes, (64 + 1800 * 3) * 1024);
+    let args = domain::remux_args(Path::new("a.mp4"), Path::new("b.mp4"), Some(bytes));
+    assert!(args
+        .windows(2)
+        .any(|p| p[0] == "-moov_size" && p[1] == bytes.to_string()));
+    assert!(args.join(" ").contains("-interleaved_read 0 -i a.mp4"));
+    assert!(!args.iter().any(|v| v == "+faststart"));
+    assert_eq!(domain::index_reservation(1800, 64 * 1024 * 1024), None);
+    assert_eq!(domain::index_reservation(16 * 60 * 60, 100 * GB), None);
+    assert_eq!(domain::index_reservation(u64::MAX, u64::MAX), None);
 }
 
 #[test]

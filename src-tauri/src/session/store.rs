@@ -3,7 +3,6 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
-use std::time::UNIX_EPOCH;
 
 use serde_json::Value;
 
@@ -26,6 +25,51 @@ fn file_entry(file: &Path) -> Arc<FileEntry> {
     let entry = Arc::new(Mutex::new(None));
     files.insert(file.to_path_buf(), Arc::downgrade(&entry));
     entry
+}
+
+// Copying a journal can preserve both its length and last write time.
+pub(super) fn source_revision(file: &File, meta: &fs::Metadata) -> Option<String> {
+    let written = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let changed = change_time(file, meta)?;
+    Some(format!("{}:{}:{changed}", meta.len(), written.as_nanos()))
+}
+
+#[cfg(windows)]
+fn change_time(file: &File, _: &fs::Metadata) -> Option<i64> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{
+        FileBasicInfo, GetFileInformationByHandleEx, FILE_BASIC_INFO,
+    };
+
+    let mut info = FILE_BASIC_INFO::default();
+    // SAFETY: The file outlives the call and the buffer matches FileBasicInfo.
+    unsafe {
+        GetFileInformationByHandleEx(
+            HANDLE(file.as_raw_handle()),
+            FileBasicInfo,
+            std::ptr::from_mut(&mut info).cast(),
+            std::mem::size_of_val(&info) as u32,
+        )
+    }
+    .ok()?;
+    (info.ChangeTime != 0).then_some(info.ChangeTime)
+}
+
+#[cfg(unix)]
+fn change_time(_: &File, meta: &fs::Metadata) -> Option<i128> {
+    use std::os::unix::fs::MetadataExt;
+    let changed = i128::from(meta.ctime()) * 1_000_000_000 + i128::from(meta.ctime_nsec());
+    (changed != 0).then_some(changed)
+}
+
+#[cfg(not(any(windows, unix)))]
+fn change_time(_: &File, _: &fs::Metadata) -> Option<i64> {
+    None
 }
 
 pub struct DiskStore;
@@ -122,12 +166,9 @@ impl SessionStore for DiskStore {
         let mut handle = File::open(file).ok()?;
         let meta = handle.metadata().ok()?;
         let len = meta.len();
-        let modified = meta
-            .modified()
-            .ok()?
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .map(|d| d.as_millis() as u64);
+        let modified = super::modified_ms(meta.modified().ok()?);
+        let revision = source_revision(&handle, &meta)
+            .unwrap_or_else(|| format!("{len}:{}", modified.unwrap_or(0)));
         let mut first = String::new();
         BufReader::new(&mut handle)
             .take(super::domain::MAX_SESSION_BYTES)
@@ -144,7 +185,7 @@ impl SessionStore for DiskStore {
         Some(super::JournalSummary {
             first,
             tail,
-            len,
+            revision,
             modified,
         })
     }
@@ -451,11 +492,12 @@ impl SessionStore for MemStore {
 
     fn summary(&self, file: &Path, max: u64) -> Option<super::JournalSummary> {
         let body = self.read(file)?;
+        let modified = self.mtimes.lock().unwrap().get(file).copied();
         Some(super::JournalSummary {
             first: body.lines().next()?.to_string(),
             tail: self.tail(file, max),
-            len: self.len(file),
-            modified: self.mtimes.lock().unwrap().get(file).copied(),
+            revision: format!("{}:{}", body.len(), modified.unwrap_or(0)),
+            modified,
         })
     }
 

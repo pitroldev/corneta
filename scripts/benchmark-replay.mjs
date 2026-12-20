@@ -120,7 +120,8 @@ try {
   native = await startNative(nativeExecutable);
   const fixtures = [];
   stage = "synthetic-media";
-  for (const layout of ["finalized", "fragmented"]) {
+  for (const layout of ["finalized", "fragmented", "fragmented-aac"]) {
+    const withAudio = layout === "fragmented-aac";
     const path = join(temporary, `${layout}.mp4`);
     await run(
       ffmpeg,
@@ -132,9 +133,10 @@ try {
         "lavfi",
         "-i",
         "testsrc2=size=640x360:rate=30",
+        ...(withAudio ? ["-f", "lavfi", "-i", "sine=sample_rate=48000"] : []),
         "-t",
         "3",
-        "-an",
+        ...(withAudio ? ["-c:a", "aac", "-ac", "2"] : ["-an"]),
         "-c:v",
         "libx264",
         "-preset",
@@ -154,8 +156,17 @@ try {
       ],
       30_000,
     );
-    const { url } = await native.call({ op: "open", path });
-    fixtures.push({ layout, url });
+    const opened = performance.now();
+    const { url, indexed } = await native.call({ op: "open", path });
+    const openMs = performance.now() - opened;
+    assert.equal(indexed, layout !== "finalized", "Unexpected playback index");
+    const { sequentialSeconds } = await native.call({ op: "inspect", path });
+    assert.equal(
+      sequentialSeconds != null,
+      withAudio,
+      "Unexpected layout eligibility for sequential remuxing",
+    );
+    fixtures.push({ layout, url, indexed, openMs, sequentialSeconds });
   }
 
   stage = "browser-start";
@@ -270,6 +281,9 @@ try {
     );
     samples.push({
       layout: fixture.layout,
+      indexed: fixture.indexed,
+      sequentialSeconds: fixture.sequentialSeconds,
+      openMs: fixture.openMs,
       ...playback,
       nativeProcessMemoryBeforeBytes: baseline.nativeProcessMemoryBytes,
       reads,
@@ -292,7 +306,7 @@ try {
       node: process.version,
     },
     scenario:
-      "Synthetic 3-second H.264 clips through the actual native replay server",
+      "Synthetic 3-second H.264 clips with and without AAC through the native replay server",
     limitations: [
       "This is not a long-recording or HDD benchmark",
       "Headless Chromium is not the complete Corneta WebView2 UI",

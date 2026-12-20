@@ -74,9 +74,15 @@ fn fingerprint(path: &Path) -> Result<Fingerprint, ReplayPreparation> {
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Preparation {
+    Exclusive,
+    Background,
+}
+
 #[derive(Default)]
 struct Registry {
-    active: Option<PathBuf>,
+    active: Option<(PathBuf, Preparation)>,
     cache: HashMap<PathBuf, (Fingerprint, ReplayPreparation)>,
 }
 
@@ -88,15 +94,21 @@ impl Registry {
         self.cache.insert(path, (version, status));
     }
 
-    fn claim(&mut self, path: &Path) -> Result<(), ReplayPreparation> {
-        if let Some(active) = &self.active {
-            return Err(if active == path {
-                ReplayPreparation::new("preparing", None)
-            } else {
-                ReplayPreparation::unprepared("busy")
-            });
+    fn pending(&self, path: &Path) -> Option<ReplayPreparation> {
+        let (active, mode) = self.active.as_ref()?;
+        (active == path).then(|| {
+            let reason = (*mode == Preparation::Background).then_some("background");
+            ReplayPreparation::new("preparing", reason)
+        })
+    }
+
+    fn claim(&mut self, path: &Path, mode: Preparation) -> Result<(), ReplayPreparation> {
+        if self.active.is_some() {
+            return Err(self
+                .pending(path)
+                .unwrap_or_else(|| ReplayPreparation::unprepared("busy")));
         }
-        self.active = Some(path.to_path_buf());
+        self.active = Some((path.to_path_buf(), mode));
         Ok(())
     }
 }
@@ -110,14 +122,13 @@ fn path_key(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
-pub fn is_preparing(path: &Path) -> bool {
-    let key = path_key(path);
+pub(crate) fn active_preparation(canonical: &Path) -> Option<Preparation> {
     registry()
         .lock()
         .unwrap_or_else(|error| error.into_inner())
         .active
         .as_ref()
-        == Some(&key)
+        .and_then(|(path, mode)| (path == canonical).then_some(*mode))
 }
 
 pub fn preparing_session(id: &str) -> bool {
@@ -126,7 +137,7 @@ pub fn preparing_session(id: &str) -> bool {
         .unwrap_or_else(|error| error.into_inner())
         .active
         .as_ref()
-        .is_some_and(|path| {
+        .is_some_and(|(path, _)| {
             path.file_name()
                 .and_then(|name| name.to_str())
                 .and_then(session::parse_video_name)
@@ -154,8 +165,8 @@ pub fn replay_status(path: &Path) -> ReplayPreparation {
     };
     {
         let state = registry().lock().unwrap_or_else(|error| error.into_inner());
-        if state.active.as_ref() == Some(&key) {
-            return ReplayPreparation::new("preparing", None);
+        if let Some(pending) = state.pending(&key) {
+            return pending;
         }
         if let Some((cached_version, cached)) = state.cache.get(&key) {
             if cached_version == &version {
@@ -191,6 +202,7 @@ fn space_budget(bytes: u64, available: Option<u64>) -> Result<u64, ReplayPrepara
 struct Reservation {
     path: PathBuf,
     version: Fingerprint,
+    index_bytes: Option<u32>,
     finished: bool,
     notification: Option<(AppHandle, String)>,
 }
@@ -242,7 +254,7 @@ impl Drop for Reservation {
     }
 }
 
-fn reserve(path: &Path) -> Result<Reservation, ReplayPreparation> {
+fn reserve(path: &Path, mode: Preparation) -> Result<Reservation, ReplayPreparation> {
     let path = path_key(path);
     let current = replay_status(&path);
     if current.state == "ready" || current.state == "missing" || current.state == "preparing" {
@@ -252,10 +264,11 @@ fn reserve(path: &Path) -> Result<Reservation, ReplayPreparation> {
     registry()
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .claim(&path)?;
+        .claim(&path, mode)?;
     Ok(Reservation {
         path,
         version,
+        index_bytes: None,
         finished: false,
         notification: None,
     })
@@ -343,63 +356,109 @@ async fn remux(
     let Some(directory) = source.parent() else {
         return ReplayPreparation::failed("invalidFile");
     };
-    if let Err(status) = space_budget(reservation.version.bytes, disk::free_bytes(directory)) {
-        return status;
+    let started = Instant::now();
+    let mut index_bytes = reservation.index_bytes;
+    loop {
+        if !source_unchanged(source, &reservation.version) {
+            return ReplayPreparation::failed("sourceChanged");
+        }
+        if let Err(status) = space_budget(reservation.version.bytes, disk::free_bytes(directory)) {
+            return status;
+        }
+        let temporary = match TemporaryFile::new(source) {
+            Ok(temporary) => temporary,
+            Err(status) => return status,
+        };
+        match write_mp4(
+            app,
+            reservation,
+            &temporary.0,
+            index_bytes,
+            stop_on_live,
+            started,
+        )
+        .await
+        {
+            Ok(RemuxResult::Complete) => {
+                return commit_output(source, &reservation.version, &temporary.0)
+            }
+            // A high packet rate can exceed the estimate. Drop the incomplete file before retrying.
+            Ok(RemuxResult::RetryFastStart) => index_bytes = None,
+            Err(status) => return status,
+        }
     }
-    let temporary = match TemporaryFile::new(source) {
-        Ok(temporary) => temporary,
-        Err(status) => return status,
-    };
+}
+
+enum RemuxResult {
+    Complete,
+    RetryFastStart,
+}
+
+async fn write_mp4(
+    app: &AppHandle,
+    reservation: &Reservation,
+    output: &Path,
+    index_bytes: Option<u32>,
+    stop_on_live: bool,
+    started: Instant,
+) -> Result<RemuxResult, ReplayPreparation> {
+    let source = &reservation.path;
+    let directory = output
+        .parent()
+        .ok_or_else(|| ReplayPreparation::failed("invalidFile"))?;
     let spawned = app
         .shell()
         .sidecar(crate::media_tools::FFMPEG)
         .and_then(|command| {
             command
-                .args(domain::remux_args(source, &temporary.0))
+                .args(domain::remux_args(source, output, index_bytes))
                 .spawn()
         });
     let Ok((mut events, child)) = spawned else {
-        return ReplayPreparation::failed("failed");
+        return Err(ReplayPreparation::failed("failed"));
     };
     crate::job::adopt_pid(child.pid());
     let mut child = PreparationChild(Some(child));
     let mut checks = tokio::time::interval(Duration::from_millis(500));
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-    let started = Instant::now();
+    let mut index_too_small = false;
     let mut disk_checked = Instant::now();
     loop {
         tokio::select! {
             event = events.recv() => match event {
+                Some(CommandEvent::Stderr(line)) if index_bytes.is_some() => {
+                    index_too_small |= String::from_utf8_lossy(&line).contains("reserved_moov_size is too small");
+                }
                 Some(CommandEvent::Terminated(exit)) => {
                     child.0.take();
-                    if exit.code != Some(0) {
-                        return ReplayPreparation::failed("failed");
-                    }
-                    break;
+                    return match exit.code {
+                        Some(0) => Ok(RemuxResult::Complete),
+                        Some(_) if index_too_small => Ok(RemuxResult::RetryFastStart),
+                        _ => Err(ReplayPreparation::failed("failed")),
+                    };
                 }
-                Some(CommandEvent::Error(_)) | None => return ReplayPreparation::failed("failed"),
+                Some(CommandEvent::Error(_)) | None => return Err(ReplayPreparation::failed("failed")),
                 Some(_) => {}
             },
             _ = checks.tick() => {
                 if stop_on_live && app.state::<AppState>().engine.lock().unwrap().live {
-                    return ReplayPreparation::failed("interrupted");
+                    return Err(ReplayPreparation::failed("interrupted"));
                 }
                 if started.elapsed() > MAX_PREPARATION_TIME {
-                    return ReplayPreparation::failed("interrupted");
+                    return Err(ReplayPreparation::failed("interrupted"));
                 }
                 if disk_checked.elapsed() >= Duration::from_secs(2) {
                     if !source_unchanged(source, &reservation.version) {
-                        return ReplayPreparation::failed("sourceChanged");
+                        return Err(ReplayPreparation::failed("sourceChanged"));
                     }
                     if domain::hit_floor(disk::free_bytes(directory)) {
-                        return ReplayPreparation::failed("insufficientSpace");
+                        return Err(ReplayPreparation::failed("insufficientSpace"));
                     }
                     disk_checked = Instant::now();
                 }
             }
         }
     }
-    commit_output(source, &reservation.version, &temporary.0)
 }
 
 async fn run_preparation(
@@ -428,10 +487,11 @@ pub fn prepare_replay(
     path: PathBuf,
     activity: EngineActivityGuard,
 ) -> ReplayPreparation {
-    let mut reservation = match reserve(&path) {
+    let mut reservation = match reserve(&path, Preparation::Exclusive) {
         Ok(reservation) => reservation,
         Err(status) => return status,
     };
+    crate::replay_media::revoke_path(&path);
     reservation.announce(&app, &session_path);
     tauri::async_runtime::spawn(async move {
         let _activity = activity;
@@ -440,13 +500,24 @@ pub fn prepare_replay(
     ReplayPreparation::new("preparing", None)
 }
 
+fn reserve_automatic(source: &Path) -> Result<Reservation, ReplayPreparation> {
+    let mut reservation = {
+        let _mutation = crate::replay_commands::mutation_guard();
+        // Only automatic preparation reads a closed recording without revoking the player's grant.
+        reserve(source, Preparation::Background)?
+    };
+    let bytes = reservation.version.bytes;
+    reservation.index_bytes = File::open(&reservation.path)
+        .ok()
+        .and_then(|mut file| crate::replay_media::sequential_remux_seconds(&mut file, bytes))
+        .and_then(|seconds| domain::index_reservation(seconds, bytes));
+    Ok(reservation)
+}
+
 pub(super) async fn finalize(app: &AppHandle, session_path: &Path, seg: u32, path: &Path) {
     let source = path.to_path_buf();
-    let reservation = tauri::async_runtime::spawn_blocking(move || {
-        let _mutation = crate::replay_commands::mutation_guard();
-        reserve(&source)
-    })
-    .await;
+    let reservation =
+        tauri::async_runtime::spawn_blocking(move || reserve_automatic(&source)).await;
     if let Ok(Ok(mut reservation)) = reservation {
         reservation.announce(app, session_path);
         run_preparation(app, session_path, seg, reservation, false).await;
@@ -581,14 +652,38 @@ mod tests {
     fn preparation_claims_are_serialized_and_duplicate_clicks_do_not_queue_jobs() {
         let mut jobs = Registry::default();
         let first = Path::new("first.mp4");
-        assert_eq!(jobs.claim(first), Ok(()));
-        assert_eq!(jobs.claim(first).unwrap_err().state, "preparing");
+        assert_eq!(jobs.claim(first, Preparation::Exclusive), Ok(()));
         assert_eq!(
-            jobs.claim(Path::new("second.mp4")).unwrap_err().reason,
+            jobs.claim(first, Preparation::Exclusive).unwrap_err().state,
+            "preparing"
+        );
+        assert_eq!(
+            jobs.claim(Path::new("second.mp4"), Preparation::Exclusive)
+                .unwrap_err()
+                .reason,
             Some("busy")
         );
         jobs.active = None;
-        assert_eq!(jobs.claim(Path::new("second.mp4")), Ok(()));
+        assert_eq!(
+            jobs.claim(Path::new("second.mp4"), Preparation::Exclusive),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn background_preparation_allows_preview_but_retains_the_mutation_reservation() {
+        let mut jobs = Registry::default();
+        let path = Path::new("closed.mp4");
+        jobs.claim(path, Preparation::Background).unwrap();
+        assert_eq!(jobs.pending(path).unwrap().reason, Some("background"));
+        assert!(jobs.pending(Path::new("other.mp4")).is_none());
+        assert_eq!(
+            jobs.claim(path, Preparation::Exclusive).unwrap_err().state,
+            "preparing"
+        );
+        jobs.active = None;
+        jobs.claim(path, Preparation::Exclusive).unwrap();
+        assert_eq!(jobs.pending(path).unwrap().reason, None);
     }
 
     #[test]
@@ -713,7 +808,7 @@ mod tests {
                 "-v".into(),
                 "error".into(),
                 "-show_entries".into(),
-                "format=duration:stream=codec_name,codec_type:packet=stream_index,data_hash,pos,size".into(),
+                "format=duration:stream=codec_name,codec_type:packet=stream_index,data_hash,pos,size,pts,dts".into(),
                 "-show_packets".into(),
                 "-show_data_hash".into(),
                 "sha256".into(),
@@ -770,7 +865,7 @@ mod tests {
             std::fs::write(&interrupted, &bytes[..cut]).unwrap();
             assert_eq!(replay_status(&interrupted).reason, Some("fragmented"));
             let version = fingerprint(&interrupted).unwrap();
-            media_command("ffmpeg", &domain::remux_args(&interrupted, &prepared));
+            media_command("ffmpeg", &domain::remux_args(&interrupted, &prepared, None));
             assert_eq!(
                 commit_output(&interrupted, &version, &prepared).state,
                 "ready"
@@ -822,14 +917,38 @@ mod tests {
         );
         assert_eq!(replay_status(&recording).reason, Some("fragmented"));
         let before = media_probe(&recording);
+        let reference = fixture.0.join("faststart.mp4");
+        media_command("ffmpeg", &domain::remux_args(&recording, &reference, None));
         let version = fingerprint(&recording).unwrap();
-        media_command("ffmpeg", &domain::remux_args(&recording, &prepared));
+        media_command(
+            "ffmpeg",
+            &domain::remux_args(&recording, &prepared, Some(64 * 1024)),
+        );
         assert_eq!(
             commit_output(&recording, &version, &prepared).state,
             "ready"
         );
         assert_eq!(replay_status(&recording).state, "ready");
         let after = media_probe(&recording);
+        let timing = |probe: &serde_json::Value| {
+            probe["packets"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| {
+                    (
+                        p["stream_index"].as_u64().unwrap(),
+                        p["pts"].as_i64().unwrap(),
+                        p["dts"].as_i64().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            timing(&after),
+            timing(&media_probe(&reference)),
+            "sequential input must preserve packet order and timestamps"
+        );
         assert_eq!(
             before["streams"], after["streams"],
             "copy-only preparation must retain the video and audio codecs"

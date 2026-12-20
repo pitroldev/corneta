@@ -24,6 +24,24 @@ export class ReportLibraryCache {
     return summaries;
   }
 
+  async historySnapshot(
+    sessions: readonly SessionRevision[],
+    check: (ids: string[]) => Promise<Record<string, string>>,
+  ): Promise<Record<string, SessionSummary | null>> {
+    const summaries = this.snapshot(sessions);
+    const ids = sessions
+      .filter((s) => s.sourceRevision && summaries[s.id]?.history)
+      .map((s) => s.id);
+    if (!ids.length) return {};
+    // A failed or partial revision check must fall back to the journal.
+    const current: Record<string, string> = await check(ids).catch(() => ({}));
+    for (const { id, sourceRevision } of sessions) {
+      if (!sourceRevision || current[id] !== sourceRevision)
+        delete summaries[id];
+    }
+    return summaries;
+  }
+
   prepare(
     sessions: readonly SessionRevision[],
     persisted: (id: string) => SessionSummary | null,

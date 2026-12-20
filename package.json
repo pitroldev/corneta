@@ -54,6 +54,7 @@
     "web:check": "pnpm --dir web check",
     "bump": "node scripts/bump.mjs",
     "benchmark:reports": "node web/node_modules/tsx/dist/cli.mjs scripts/benchmark-reports.ts",
+    "benchmark:chat": "node web/node_modules/tsx/dist/cli.mjs scripts/benchmark-chat.ts",
     "benchmark:telemetry": "node scripts/benchmark-telemetry.mjs",
     "benchmark:replay": "node scripts/benchmark-replay.mjs",
     "docs:check": "node scripts/check-doc-links.mjs",

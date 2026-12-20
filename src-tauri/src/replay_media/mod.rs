@@ -1,6 +1,9 @@
 mod connection;
+mod fragment_index;
 mod range;
 mod stream;
+
+pub(crate) use fragment_index::sequential_remux_seconds;
 
 use std::collections::HashMap;
 use std::fs::File;
@@ -41,6 +44,7 @@ pub struct ReplayReadStats {
 struct Grant {
     path: PathBuf,
     file: File,
+    index: Option<fragment_index::FragmentIndex>,
     file_bytes: u64,
     last_used: AtomicU64,
     revoked: AtomicBool,
@@ -148,17 +152,20 @@ impl Server {
         let grant = tokio::task::spawn_blocking(move || {
             let path = std::fs::canonicalize(path)
                 .map_err(|_| "Replay file location could not be resolved")?;
-            let file = File::open(&path).map_err(|_| "Replay file could not be opened")?;
+            let mut file = File::open(&path).map_err(|_| "Replay file could not be opened")?;
             let metadata = file
                 .metadata()
                 .map_err(|_| "Replay file metadata is unavailable")?;
             if !metadata.is_file() {
                 return Err("Replay source is not a regular file");
             }
+            let index = fragment_index::build(&mut file, metadata.len());
+            let file_bytes = index.as_ref().map_or(metadata.len(), |index| index.length);
             Ok(Arc::new(Grant {
                 path,
                 file,
-                file_bytes: metadata.len(),
+                index,
+                file_bytes,
                 last_used: AtomicU64::new(elapsed_ms()),
                 revoked: AtomicBool::new(false),
                 bytes_read: AtomicU64::new(0),
@@ -247,6 +254,13 @@ pub fn release(url: &str) {
     if let Some(server) = SERVER.get() {
         server.release(url);
     }
+}
+
+pub fn has_fragment_index(url: &str) -> bool {
+    SERVER
+        .get()
+        .and_then(|server| server.find(server.token(url)?))
+        .is_some_and(|grant| grant.index.is_some())
 }
 
 pub fn stats(url: &str) -> Result<ReplayReadStats, String> {

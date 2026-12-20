@@ -5,9 +5,10 @@ use super::flv::{
     read_cts, read_flv_header, read_tag, tag_is_audio_seqhdr, tag_is_video_coded_frame,
     tag_is_video_seqhdr, write_ops, write_preamble, write_tag, FlvTag, WriteOp,
 };
-use super::pump::{emit_copy_video, emit_resume_idr, should_reopen_input, Clock};
+use super::pump::{emit_copy_video, emit_resume_idr, should_reopen_input, silent_asc, Clock};
 use super::slate::{
-    encode_slate, extract_slate_media, slate_encoder_candidates, ENCODER_STALL_TIMEOUT, SLATE_FPS,
+    build_silence, encode_slate, extract_slate_media, slate_encoder_candidates,
+    ENCODER_STALL_TIMEOUT, SLATE_FPS,
 };
 use std::{sync::atomic::AtomicBool, time::Duration};
 
@@ -35,12 +36,12 @@ const HEVC_SEQHDR: [u8; 132] = [
     0xAD, 0xF0, 0x33, 0x24,
 ];
 
-const AV1_SEQHDR: [u8; 22] = [
+pub(super) const AV1_SEQHDR: [u8; 22] = [
     0x90, 0x61, 0x76, 0x30, 0x31, 0x81, 0x08, 0x0C, 0x00, 0x0A, 0x0B, 0x00, 0x00, 0x00, 0x42, 0xAB,
     0xBF, 0xC3, 0x70, 0x08, 0x66, 0x01,
 ];
 
-fn sample_avcc() -> Vec<u8> {
+pub(super) fn sample_avcc() -> Vec<u8> {
     let sps = [
         0x67, 0x42, 0xc0, 0x1f, 0xda, 0x01, 0x40, 0x16, 0xe8, 0x06, 0xd0, 0xa1, 0x35,
     ];
@@ -52,6 +53,27 @@ fn sample_avcc() -> Vec<u8> {
     v.extend_from_slice(&(pps.len() as u16).to_be_bytes());
     v.extend_from_slice(&pps);
     v
+}
+
+#[test]
+fn only_explicit_video_only_headers_skip_audio_detection() {
+    let mut buf = Vec::new();
+    write_preamble(&mut buf).unwrap();
+    for (version, flags, video_only) in [
+        (1, 5, false),
+        (1, 1, true),
+        (1, 0, false),
+        (1, 3, false),
+        (2, 1, false),
+    ] {
+        buf[3] = version;
+        buf[4] = flags;
+        assert_eq!(
+            read_flv_header(&mut &buf[..]).unwrap().video_only,
+            video_only
+        );
+    }
+    assert!(read_flv_header(&mut &buf[..12]).is_err());
 }
 
 #[test]
@@ -144,6 +166,48 @@ fn audio_ts_is_drift_free() {
 }
 
 #[test]
+fn standby_preserves_aac_timestamps_across_the_video_hold_threshold() {
+    for sr in [7_350, 8_000, 32_000, 44_100, 48_000, 96_000] {
+        for delay in [599, 600, 601, 1_500, 5_000] {
+            let mut clock = Clock::new(sr, 30);
+            clock.a_idx = 117;
+            let first = clock.a_idx;
+            clock.out_dts = clock.audio_ts() + delay;
+            let mut ops = Vec::new();
+            clock.fill_audio(&mut ops, || build_silence(2));
+            for (i, op) in ops.iter().enumerate() {
+                let expected = (first + i as u64) * 1_024_000 / u64::from(sr);
+                assert_eq!(op.ts, expected as u32, "{sr} Hz, {delay} ms lag");
+            }
+            assert!(ops.last().unwrap().ts < clock.out_dts);
+            assert!(clock.audio_ts() >= clock.out_dts);
+        }
+    }
+}
+
+#[test]
+fn silence_follows_video_without_backfilling_a_long_gap() {
+    for sr in [44_100, 48_000, 96_000] {
+        let mut clock = Clock::new(sr, 30);
+        let mut ops = Vec::new();
+        for i in 1..=300 {
+            clock.out_dts = i * 1000 / 30;
+            clock.fill_audio(&mut ops, || build_silence(2));
+        }
+        assert_eq!(ops.len(), (10 * sr).div_ceil(1024) as usize);
+        assert!(ops.windows(2).all(|w| w[0].ts < w[1].ts));
+
+        ops.clear();
+        clock.out_dts = 3_600_033;
+        clock.fill_audio(&mut ops, || build_silence(2));
+        assert!((1..=4).contains(&ops.len()));
+        assert!(ops[0].ts >= 3_600_000);
+        assert!(clock.audio_ts() >= clock.out_dts);
+        clock.fill_audio(&mut ops, || panic!("audio already covers this frame"));
+    }
+}
+
+#[test]
 fn each_nalu_rejects_oversized_prefix() {
     let payload = [0x00, 0x00, 0x00, 0xFF, 0x65];
     assert!(each_nalu(&payload, 4).next().is_none());
@@ -221,7 +285,7 @@ fn enhanced_rtmp_hevc_and_av1_headers_and_keyframes_parse() {
 
 use std::process::Command as PCommand;
 
-fn ff(args: &[&str]) -> bool {
+pub(super) fn ff(args: &[&str]) -> bool {
     PCommand::new("ffmpeg")
         .args(args)
         .output()
@@ -338,6 +402,7 @@ fn e2e_splice_decodes_clean() {
     ]));
 
     let obs_flv = std::fs::read(&obs).unwrap();
+    assert!(read_flv_header(&mut &obs_flv[..]).unwrap().video_only);
     let (avcc, obs_tags) = read_video_tags(&obs_flv);
     let (slate_frames, _) =
         extract_slate_media(&std::fs::read(&slate_flv).unwrap()).expect("slate frames");
@@ -354,7 +419,9 @@ fn e2e_splice_decodes_clean() {
     );
     let cut = idrs[1];
 
-    let mut clock = Clock::new(48000, 30);
+    let asc = silent_asc();
+    let mut clock = Clock::new(asc.sample_rate, 30);
+    let silence = || build_silence(asc.channels);
     let mut need_epoch = true;
     let mut v_epoch = 0i64;
     let mut ops: Vec<WriteOp> = Vec::new();
@@ -368,6 +435,7 @@ fn e2e_splice_decodes_clean() {
             &mut v_epoch,
             &mut ops,
         );
+        clock.fill_audio(&mut ops, silence);
     }
     let slate_base = clock.out_dts;
     for i in 0..60u32 {
@@ -380,6 +448,7 @@ fn e2e_splice_decodes_clean() {
             ts: dts,
             data: f.data.clone(),
         });
+        clock.fill_audio(&mut ops, silence);
     }
     let resume = idrs.iter().copied().find(|&i| i > cut).unwrap_or(cut);
     need_epoch = true;
@@ -400,11 +469,13 @@ fn e2e_splice_decodes_clean() {
             &mut v_epoch,
             &mut ops,
         );
+        clock.fill_audio(&mut ops, silence);
     }
 
     let mut buf = Vec::new();
     write_preamble(&mut buf).unwrap();
     write_tag(&mut buf, 9, 0, &seqhdr_video(&avcc)).unwrap();
+    write_tag(&mut buf, 8, 0, &asc.bytes).unwrap();
     assert!(write_ops(&mut buf, &ops));
     std::fs::write(&out, &buf).unwrap();
 
@@ -449,27 +520,26 @@ fn e2e_splice_decodes_clean() {
         .expect("run ffmpeg decoding");
     let stderr = String::from_utf8_lossy(&decode.stderr);
     assert!(
-        stderr.trim().is_empty(),
-        "spliced output produced an H.264 decoding error:\n{stderr}"
+        decode.status.success() && stderr.trim().is_empty(),
+        "spliced output produced an H.264 or AAC decoding error:\n{stderr}"
     );
+    assert!(String::from_utf8_lossy(&decode.stdout).contains("#media_type 1: audio"));
 }
 
-fn read_flv_all(flv: &[u8]) -> (AvcC, Vec<u8>, Vec<FlvTag>) {
+pub(super) fn read_flv_all(flv: &[u8]) -> (AvcC, Vec<u8>, Vec<FlvTag>) {
     let mut r = flv;
     read_flv_header(&mut r).expect("FLV header");
-    let (mut avcc, mut asc, mut vtags) = (None, None, Vec::new());
+    let (mut avcc, mut asc, mut tags) = (None, None, Vec::new());
     while let Ok(Some(t)) = read_tag(&mut r) {
-        if t.tag_type == 9 {
-            if tag_is_video_seqhdr(&t.data) {
-                avcc = parse_avcc(&t.data[5..]);
-            } else {
-                vtags.push(t);
-            }
+        if t.tag_type == 9 && tag_is_video_seqhdr(&t.data) {
+            avcc = parse_avcc(&t.data[5..]);
         } else if t.tag_type == 8 && tag_is_audio_seqhdr(&t.data) {
-            asc = Some(t.data.clone());
+            asc = Some(t.data);
+        } else if t.tag_type == 8 || (t.tag_type == 9 && tag_is_video_coded_frame(&t.data)) {
+            tags.push(t);
         }
     }
-    (avcc.expect("avcC"), asc.expect("ASC"), vtags)
+    (avcc.expect("avcC"), asc.expect("ASC"), tags)
 }
 
 #[test]
@@ -615,7 +685,7 @@ fn e2e_video_slate_decodes_clean() {
     let idrs: Vec<usize> = obs_tags
         .iter()
         .enumerate()
-        .filter(|(_, t)| tag_is_idr(&t.data, avcc.length_size))
+        .filter(|(_, t)| t.tag_type == 9 && tag_is_idr(&t.data, avcc.length_size))
         .map(|(i, _)| i)
         .collect();
     assert!(idrs.len() >= 2);
@@ -624,6 +694,7 @@ fn e2e_video_slate_decodes_clean() {
     let mut clock = Clock::new(48000, 30);
     let (mut need_epoch, mut v_epoch) = (true, 0i64);
     let mut ops: Vec<WriteOp> = Vec::new();
+    let drop_audio_at = obs_tags[cut].ts - 750;
     for t in &obs_tags[..cut] {
         if t.tag_type == 9 {
             emit_copy_video(
@@ -634,9 +705,14 @@ fn e2e_video_slate_decodes_clean() {
                 &mut v_epoch,
                 &mut ops,
             );
+        } else if t.ts < drop_audio_at {
+            clock.push_audio(&mut ops, t.data.clone().into());
         }
     }
     let slate_base = clock.out_dts;
+    assert!(clock.audio_ts() > 0 && clock.audio_ts() + 600 < slate_base);
+    clock.fill_audio(&mut ops, || build_silence(2));
+    let slate_start = ops.len();
     let (mut si, mut ai) = (0usize, 0usize);
     for i in 0..90u32 {
         let dts =
@@ -649,16 +725,18 @@ fn e2e_video_slate_decodes_clean() {
             data: slate_frames[si % slate_frames.len()].data.clone(),
         });
         si += 1;
-        while clock.audio_ts() < dts {
-            ops.push(WriteOp {
-                tag_type: 8,
-                ts: clock.audio_ts(),
-                data: slate_audio[ai % slate_audio.len()].clone(),
-            });
+        clock.fill_audio(&mut ops, || {
+            let audio = slate_audio[ai % slate_audio.len()].clone();
             ai += 1;
-            clock.a_idx += 1;
-        }
+            audio
+        });
     }
+    let first_audio = ops[slate_start..]
+        .iter()
+        .find(|op| op.tag_type == 8)
+        .unwrap();
+    assert_eq!(first_audio.data, slate_audio[0]);
+    assert!((slate_base..slate_base + 22).contains(&first_audio.ts));
     let resume = idrs.iter().copied().find(|&i| i > cut).unwrap_or(cut);
     need_epoch = true;
     emit_resume_idr(
@@ -679,9 +757,15 @@ fn e2e_video_slate_decodes_clean() {
                 &mut v_epoch,
                 &mut ops,
             );
+        } else {
+            clock.push_audio(&mut ops, t.data.clone().into());
         }
     }
 
+    for (i, op) in ops.iter().filter(|op| op.tag_type == 8).enumerate() {
+        assert_eq!(op.ts, (i as u64 * 1_024_000 / 48_000) as u32);
+    }
+    assert!(clock.audio_ts().abs_diff(clock.out_dts) < 200);
     let mut buf = Vec::new();
     write_preamble(&mut buf).unwrap();
     write_tag(&mut buf, 9, 0, &seqhdr_video(&avcc)).unwrap();
@@ -706,7 +790,7 @@ fn e2e_video_slate_decodes_clean() {
         .expect("run ffmpeg decoding");
     let stderr = String::from_utf8_lossy(&decode.stderr);
     assert!(
-        stderr.trim().is_empty(),
+        decode.status.success() && stderr.trim().is_empty(),
         "video slate produced a decoding error:\n{stderr}"
     );
 

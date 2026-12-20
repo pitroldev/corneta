@@ -181,14 +181,18 @@ export function ReplayPlayer({
     () => {
       const video = videoRef.current;
       if (video && video.readyState >= 1 && video.getAttribute("src")) {
-        pendingSeek.current = { sec: video.currentTime, play: !video.paused };
+        pendingSeek.current ??= {
+          sec: seeker.position(video),
+          play: !video.paused,
+        };
       }
     },
   );
   const src = source.url;
   const mediaState = codecUnsupported
     ? "unsupported"
-    : source.status?.state === "preparing"
+    : source.status?.state === "preparing" &&
+        (source.status.reason !== "background" || !src || failedUrl === src)
       ? "preparing"
       : source.status?.state === "missing"
         ? "missing"
@@ -218,27 +222,18 @@ export function ReplayPlayer({
       setGlobalMs(clamped);
       emitPlayhead(clamped);
       const v = videoRef.current;
-      if (
-        p.index !== segIndex ||
-        !v ||
-        v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
-      ) {
+      if (p.index !== segIndex || !v || !seeker.seek(v, p.localSec)) {
         if (p.index !== segIndex) setSegIndex(p.index);
         else if (v) v.preload = "auto";
         pendingSeek.current = { sec: p.localSec, play: keepPlaying };
       } else {
         pendingSeek.current = null;
-        seeker.seek(v, p.localSec);
       }
     },
     [emitPlayhead, playing, seeker, segIndex, tuned, setGlobalMs],
   );
 
   const renewRecording = (prepare: boolean) => {
-    const video = videoRef.current;
-    if (video && video.readyState >= 1) {
-      pendingSeek.current = { sec: video.currentTime, play: !video.paused };
-    }
     setPreviewSource(undefined);
     setHoverMs(null);
     if (prepare) void source.prepare();
@@ -346,8 +341,8 @@ export function ReplayPlayer({
 
   const onTimeUpdate = () => {
     const v = videoRef.current;
-    if (!v || !tuned.segments.length) return;
-    const g = tuned.starts[segIndex] + v.currentTime * 1000;
+    if (!v || pendingSeek.current || !tuned.segments.length) return;
+    const g = tuned.starts[segIndex] + seeker.position(v) * 1000;
     setGlobalMs(g);
     emitPlayhead(g);
   };
@@ -365,13 +360,11 @@ export function ReplayPlayer({
     const v = videoRef.current;
     const want = pendingSeek.current;
     if (!want || !v || !src || v.getAttribute("src") !== src) return;
-    // WKWebView can finish a metadata-only seek without reaching the requested frame.
-    if (v.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+    if (!seeker.seek(v, want.sec)) {
       v.preload = "auto";
       return;
     }
     pendingSeek.current = null;
-    seeker.seek(v, want.sec);
     if (want.play) void v.play().catch(() => setPlaying(false));
   };
 
@@ -587,6 +580,7 @@ export function ReplayPlayer({
                     onEnded={onEnded}
                     onLoadedMetadata={onLoadedMetadata}
                     onLoadedData={applyPendingSeek}
+                    onCanPlay={applyPendingSeek}
                     onSeeked={(e) => seeker.settled(e.currentTarget)}
                     onError={() => {
                       if (src && videoRef.current?.getAttribute("src") === src)
@@ -1068,10 +1062,10 @@ function ReplayScrubBar({
         const step = e.shiftKey ? 60_000 : 10_000;
         if (e.key === "ArrowLeft") {
           e.preventDefault();
-          seekGlobal(globalMs - step);
+          seekGlobal((source.getSnapshot() ?? 0) - step);
         } else if (e.key === "ArrowRight") {
           e.preventDefault();
-          seekGlobal(globalMs + step);
+          seekGlobal((source.getSnapshot() ?? 0) + step);
         } else if (e.key === "Home") {
           e.preventDefault();
           seekGlobal(0);

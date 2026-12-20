@@ -11,9 +11,14 @@ import {
   Table2,
 } from "lucide-react";
 import { api } from "../../lib/api";
-import { historyCsv, type Cell } from "../../lib/export/csv";
+import {
+  cachedHistoryCells,
+  historyCsv,
+  type Cell,
+} from "../../lib/export/csv";
 import { fileStamp, useI18n } from "../../lib/i18n";
 import { ReportClient } from "../../lib/reportClient";
+import type { ReportLibraryCache } from "../../lib/reportLibraryCache";
 import { toast } from "../../lib/toast";
 import type { SessionMeta, SessionSummary } from "../../lib/types";
 import { cn, errMsg } from "../../lib/utils";
@@ -22,6 +27,7 @@ import { ReportsTrendsSection } from "./ReportsTrendsSection";
 
 /** Summary states: absent means pending, null means unreadable, otherwise loaded. */
 interface ReportsListProps {
+  cache: ReportLibraryCache;
   sessions: SessionMeta[] | null;
   summaries: Record<string, SessionSummary | null>;
   error: boolean;
@@ -30,6 +36,7 @@ interface ReportsListProps {
 }
 
 export function ReportsList({
+  cache,
   sessions: allSessions,
   summaries,
   error,
@@ -69,7 +76,7 @@ export function ReportsList({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <HistoryCsvButton sessions={sessions ?? []} />
+          <HistoryCsvButton sessions={sessions ?? []} cache={cache} />
           <Button
             variant="subtle"
             size="sm"
@@ -437,8 +444,13 @@ const SessionRow = memo(function SessionRow({
   );
 });
 
-/** Analyze one session at a time in the report worker, keeping the UI responsive and memory bounded. */
-function HistoryCsvButton({ sessions }: { sessions: SessionMeta[] }) {
+function HistoryCsvButton({
+  sessions,
+  cache,
+}: {
+  sessions: SessionMeta[];
+  cache: ReportLibraryCache;
+}) {
   const i18n = useI18n();
   const { t } = i18n;
   const [busy, setBusy] = useState(false);
@@ -461,15 +473,23 @@ function HistoryCsvButton({ sessions }: { sessions: SessionMeta[] }) {
       const rows: Cell[][] = [];
       let unreadable = 0;
       const snapshot = sessions.slice();
+      const summaries = await cache.historySnapshot(snapshot, (ids) =>
+        api.sessionRevisions(ids),
+      );
       for (const meta of snapshot) {
         if (active.current !== worker) return;
         try {
-          const cells = await worker.run({
-            kind: "historyRow",
-            raw: await api.readSessionBytes(meta.id),
-            locale: i18n.locale,
-            meta,
-          });
+          let cells = cachedHistoryCells(meta, summaries[meta.id], t);
+          if (!cells) {
+            const raw = await api.readSessionBytes(meta.id);
+            if (active.current !== worker) return;
+            cells = await worker.run({
+              kind: "historyRow",
+              raw,
+              locale: i18n.locale,
+              meta,
+            });
+          }
           if (cells) rows.push(cells);
           else unreadable++;
         } catch {

@@ -3,6 +3,7 @@ import { CHAT_PLATFORMS } from "../platforms";
 import { pluralSuffix } from "./i18n/locale";
 import { activityPeaks, type ClipSignal } from "./clipSuggestions";
 import { sampleIndexAt } from "./replay";
+import { historyTotals, historyTitles, summaryMetrics } from "./reportHistory";
 import type {
   AlertKind,
   ChatBadge,
@@ -441,6 +442,15 @@ export function parseSession(
   };
 }
 
+// Each cutoff is a message count in journal order. Wall clocks can jump during a session.
+interface RemovalCutoffs {
+  all?: number;
+  message?: Map<string, number>;
+  user?: Map<string, number>;
+  author?: Map<string, number>;
+  fallback?: Map<string, number>;
+}
+
 /** Apply moderation deletions while parsing chat so consumers cannot accidentally expose deleted messages. */
 export function parseChatSession(ndjson: string | ArrayBuffer): {
   messages: ReplayChatMessage[];
@@ -449,14 +459,8 @@ export function parseChatSession(ndjson: string | ArrayBuffer): {
   const messages: ReplayChatMessage[] = [];
   const gaps: ReplayChatGap[] = [];
   const deleted = new Set<string>();
-  const removals = new Map<string, number>();
+  const removals = new Map<string, Map<string, RemovalCutoffs>>();
   const authorIds: (string | undefined)[] = [];
-  const key = (
-    platform: unknown,
-    source: unknown,
-    scope: string,
-    value: unknown = "",
-  ) => JSON.stringify([platform, source, scope, value]);
   for (const line of journalLines(ndjson)) {
     const raw = line.trim();
     if (!raw) continue;
@@ -471,17 +475,32 @@ export function parseChatSession(ndjson: string | ArrayBuffer): {
     if (o.unavailable === true) return { messages: [], gaps: [] };
     if (o.moderation && typeof o.moderation === "object") {
       const d = o.moderation as RawLine;
-      const tag = (scope: string, value?: unknown) =>
-        removals.set(key(d.platform, d.source, scope, value), messages.length);
-      if (d.scope === "message" && d.nativeId) tag("message", d.nativeId);
-      if (d.scope === "all") tag("all");
+      if (typeof d.platform !== "string" || typeof d.source !== "string")
+        continue;
+      let channels = removals.get(d.platform);
+      if (!channels) {
+        channels = new Map();
+        removals.set(d.platform, channels);
+      }
+      let cutoffs = channels.get(d.source);
+      if (!cutoffs) {
+        cutoffs = {};
+        channels.set(d.source, cutoffs);
+      }
+      const count = messages.length;
+      if (d.scope === "message" && typeof d.nativeId === "string" && d.nativeId)
+        (cutoffs.message ??= new Map()).set(d.nativeId, count);
+      if (d.scope === "all") cutoffs.all = count;
       if (d.scope === "user") {
-        if (d.authorId) tag("user", d.authorId);
-        if (d.author)
-          tag(
-            d.authorId ? "fallback" : "author",
+        if (typeof d.authorId === "string" && d.authorId)
+          (cutoffs.user ??= new Map()).set(d.authorId, count);
+        if (d.author) {
+          const scope = d.authorId ? "fallback" : "author";
+          (cutoffs[scope] ??= new Map()).set(
             String(d.author).toLowerCase(),
+            count,
           );
+        }
       }
     } else if (o.del != null) {
       deleted.add(String(o.del));
@@ -520,22 +539,27 @@ export function parseChatSession(ndjson: string | ArrayBuffer): {
       });
     }
   }
-  messages.forEach((m, index) => {
-    if (m.i && deleted.has(m.i)) m.deleted = true;
-    if (!removals.size) return;
-    const applied = (scope: string, value?: unknown) =>
-      index < (removals.get(key(m.p, m.s, scope, value)) ?? 0);
-    const author = authorIds[index];
-    if (
-      applied("all") ||
-      (m.i && applied("message", m.i)) ||
-      applied("author", m.a.toLowerCase()) ||
-      (author
-        ? applied("user", author)
-        : applied("fallback", m.a.toLowerCase()))
-    )
-      m.deleted = true;
-  });
+  if (deleted.size || removals.size) {
+    for (let index = 0; index < messages.length; index++) {
+      const m = messages[index];
+      if (deleted.size && m.i && deleted.has(m.i)) {
+        m.deleted = true;
+        continue;
+      }
+      const cutoffs = removals.get(m.p)?.get(m.s);
+      if (!cutoffs) continue;
+      const author = authorIds[index];
+      if (
+        index < (cutoffs.all ?? 0) ||
+        (m.i && index < (cutoffs.message?.get(m.i) ?? 0)) ||
+        index < (cutoffs.author?.get(m.a.toLowerCase()) ?? 0) ||
+        (author
+          ? index < (cutoffs.user?.get(author) ?? 0)
+          : index < (cutoffs.fallback?.get(m.a.toLowerCase()) ?? 0))
+      )
+        m.deleted = true;
+    }
+  }
   messages.sort((a, b) => a.t - b.t);
   return { messages, gaps };
 }
@@ -726,6 +750,7 @@ export interface ReportAnalysis {
   events: ReportEvent[];
   windows: ProblemWindow[];
   verdict: { tone: "ok" | "warn" | "bad"; title: string; detail: string };
+  historyTitle?: keyof typeof historyTitles;
   avgCpu: number | null;
   maxCpu: number | null;
   avgGpu: number | null;
@@ -1603,11 +1628,15 @@ function aggregates(data: SessionData) {
 function buildVerdict(
   windows: ProblemWindow[],
   t: Translate,
-): ReportAnalysis["verdict"] {
+): ReportAnalysis["verdict"] & Pick<ReportAnalysis, "historyTitle"> {
+  const heading = (historyTitle: keyof typeof historyTitles) => ({
+    historyTitle,
+    title: t(historyTitles[historyTitle]),
+  });
   if (!windows.length)
     return {
       tone: "ok",
-      title: t("analysis.verdict.clean.title"),
+      ...heading("clean"),
       detail: t("analysis.verdict.clean.detail"),
     };
   const count = (k: ProblemWindow["causeKind"]) =>
@@ -1659,7 +1688,7 @@ function buildVerdict(
   if (sig)
     return {
       tone: "bad",
-      title: t("analysis.verdict.signal.title"),
+      ...heading("signal"),
       detail: t("analysis.verdict.signal.detail", {
         n: sig,
         stretch: stretch(sig),
@@ -1680,11 +1709,7 @@ function buildVerdict(
   if (enc)
     return {
       tone: brief ? "warn" : "bad",
-      title: t(
-        brief
-          ? "analysis.verdict.encoding.title.brief"
-          : "analysis.verdict.encoding.title",
-      ),
+      ...heading(brief ? "encodingBrief" : "encoding"),
       detail: t("analysis.verdict.encoding.detail", {
         n: enc,
         stretch: stretch(enc),
@@ -1694,7 +1719,7 @@ function buildVerdict(
   if (render)
     return {
       tone: "warn",
-      title: t("analysis.verdict.render.title"),
+      ...heading("render"),
       detail: t("analysis.verdict.render.detail", {
         n: render,
         stretch: stretch(render),
@@ -1704,7 +1729,7 @@ function buildVerdict(
   if (local)
     return {
       tone: brief ? "warn" : "bad",
-      title: t("analysis.verdict.local.title"),
+      ...heading("local"),
       detail: t("analysis.verdict.local.detail", {
         n: local,
         stretch: stretch(local),
@@ -1714,11 +1739,7 @@ function buildVerdict(
   if (net)
     return {
       tone: brief ? "warn" : "bad",
-      title: t(
-        brief
-          ? "analysis.verdict.network.title.brief"
-          : "analysis.verdict.network.title",
-      ),
+      ...heading(brief ? "networkBrief" : "network"),
       detail: t("analysis.verdict.network.detail", {
         n: net,
         stretch: stretch(net),
@@ -1728,7 +1749,7 @@ function buildVerdict(
   if (plat)
     return {
       tone: "warn",
-      title: t("analysis.verdict.platform.title"),
+      ...heading("platform"),
       detail: t("analysis.verdict.platform.detail", {
         n: plat,
         stretch: stretch(plat),
@@ -2166,9 +2187,11 @@ export function analyzeSummary(data: SessionData, t: Translate) {
     ctxs,
     t,
   );
+  const { historyTitle, ...verdict } = buildVerdict(windows, t);
   return {
     windows,
-    verdict: buildVerdict(windows, t),
+    verdict,
+    historyTitle,
     viewers: viewerStats(data),
     chat: chatStats(data),
   };
@@ -2229,21 +2252,47 @@ function peakViewersByPlatform(
   return undefined;
 }
 
+function summaryFollowers(data: SessionData): number | null {
+  const follows = data.alertEvents.filter((e) => e.kind === "follow");
+  if (!data.followerSamples.length && !follows.length) return null;
+  // Only legacy follows need viewers and chat to infer a unique channel.
+  if (follows.some((e) => e.source == null && isChatPlatform(e.platform)))
+    return channelBreakdown(data).followersGained;
+  return channelBreakdown({
+    ...data,
+    samples: [],
+    viewerSamples: [],
+    alertEvents: follows,
+  }).followersGained;
+}
+
 export function summarize(
   data: SessionData,
-  a: Pick<ReportAnalysis, "windows" | "verdict" | "viewers" | "chat">,
+  a: Pick<
+    ReportAnalysis,
+    "windows" | "verdict" | "viewers" | "chat" | "historyTitle"
+  > &
+    Partial<Pick<ReportAnalysis, "alerts" | "byChannel">>,
 ): SessionSummary {
   const peakByPlatform = a.viewers.hasData
     ? peakViewersByPlatform(data, a.viewers.peak)
     : undefined;
-  return {
+  const summary: SessionSummary = {
     hasData: data.samples.length > 1 || a.viewers.hasData,
-    peakViewers: a.viewers.hasData ? a.viewers.peak : null,
-    avgViewers: a.viewers.hasData ? a.viewers.avg : null,
-    chatTotal: a.chat.hasData ? a.chat.total : null,
-    problemWindows: a.windows.length,
+    ...summaryMetrics(a),
     verdictTone: a.verdict.tone,
     markersCount: data.markers.length,
     ...(peakByPlatform ? { peakByPlatform } : {}),
   };
+  if (data.meta.endedAt != null && a.historyTitle) {
+    summary.history = {
+      ...historyTotals(
+        a.alerts ?? alertStats(data),
+        a.byChannel ? a.byChannel.followersGained : summaryFollowers(data),
+      ),
+      durationSec: data.meta.durationSec,
+      verdict: a.historyTitle,
+    };
+  }
+  return summary;
 }

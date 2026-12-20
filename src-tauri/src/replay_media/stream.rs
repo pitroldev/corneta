@@ -110,7 +110,23 @@ impl Stream for FileStream {
         }
         if self.pending.is_none() {
             let guard = self.guard.clone();
-            let offset = self.offset;
+            let mut offset = self.offset;
+            if let Some(index) = &self.guard.grant.index {
+                if offset < index.prefix.len() as u64 {
+                    let end = (offset + self.remaining.min(READ_BUFFER_BYTES as u64))
+                        .min(index.prefix.len() as u64);
+                    let data = index.prefix.slice(offset as usize..end as usize);
+                    guard.grant.touch();
+                    guard
+                        .grant
+                        .bytes_read
+                        .fetch_add(end - offset, Ordering::Relaxed);
+                    self.offset = end;
+                    self.remaining -= end - offset;
+                    return Poll::Ready(Some(Ok(data)));
+                }
+                offset -= index.inserted;
+            }
             let len = self.remaining.min(READ_BUFFER_BYTES as u64) as usize;
             self.pending = Some(tokio::task::spawn_blocking(move || {
                 if guard.grant.revoked.load(Ordering::Acquire) {

@@ -24,8 +24,16 @@ function fixture(status: RecordingReplayStatus = { state: "ready" }) {
   };
   const publish = vi.fn<(state: ReplaySourceState) => void>();
   const detach = vi.fn();
-  const start = () =>
-    createReplaySourceSession(api, "123", "recording.mp4", publish, detach);
+  const start = (isPlaying?: (url: string) => boolean) =>
+    createReplaySourceSession(
+      api,
+      "123",
+      "recording.mp4",
+      publish,
+      detach,
+      false,
+      isPlaying,
+    );
   return { api, publish, detach, start };
 }
 
@@ -105,6 +113,165 @@ describe("replay source capabilities", () => {
     );
     await vi.advanceTimersByTimeAsync(60_000);
     expect(f.api.recordingReplayStatus).toHaveBeenCalledTimes(2);
+    session.dispose();
+  });
+
+  it("plays the closed recording while the automatic remux runs and switches to its replacement", async () => {
+    vi.useFakeTimers();
+    const f = fixture({ state: "preparing", reason: "background" });
+    f.api.recordVideoUrl
+      .mockResolvedValueOnce("original")
+      .mockResolvedValue("prepared");
+    const session = f.start();
+    await settle();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: "original" }),
+    );
+    expect(f.detach).not.toHaveBeenCalled();
+    expect(f.api.releaseRecordVideo).not.toHaveBeenCalled();
+    await session.prepare();
+    expect(f.api.prepareRecordingReplay).not.toHaveBeenCalled();
+    f.api.recordingReplayStatus.mockResolvedValue({ state: "ready" });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(f.detach).toHaveBeenCalledWith(true);
+    expect(f.api.releaseRecordVideo).toHaveBeenCalledExactlyOnceWith(
+      "original",
+    );
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: "prepared" }),
+    );
+    session.dispose();
+  });
+
+  it("defers a successful replacement during playback until a pause or seek", async () => {
+    const f = fixture({ state: "preparing", reason: "background" });
+    f.api.recordVideoUrl
+      .mockResolvedValueOnce("original")
+      .mockResolvedValue("prepared");
+    const session = f.start((url) => url === "original");
+    await settle();
+    session.switchToPrepared();
+    f.api.recordingReplayStatus.mockResolvedValue({ state: "ready" });
+    for (const refresh of [true, false, true]) {
+      session.refreshStatus(refresh);
+      await settle();
+    }
+    expect(f.detach).not.toHaveBeenCalled();
+    expect(f.api.recordVideoUrl).toHaveBeenCalledOnce();
+    expect(f.api.releaseRecordVideo).not.toHaveBeenCalled();
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: { state: "ready" }, url: "original" }),
+    );
+    session.switchToPrepared();
+    session.switchToPrepared();
+    await settle();
+    expect(f.api.releaseRecordVideo).toHaveBeenCalledExactlyOnceWith(
+      "original",
+    );
+    expect(f.detach).toHaveBeenCalledExactlyOnceWith(true);
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: "prepared" }),
+    );
+    session.dispose();
+    expect(f.api.releaseRecordVideo).toHaveBeenLastCalledWith("prepared");
+  });
+
+  it.each(["dispose", "missing", "exclusive"] as const)(
+    "releases a playing preview without opening another file on %s",
+    async (reason) => {
+      const f = fixture({ state: "preparing", reason: "background" });
+      const session = f.start(() => true);
+      await settle();
+      f.api.recordingReplayStatus.mockResolvedValue({ state: "ready" });
+      session.refreshStatus(true);
+      await settle();
+      expect(f.detach).not.toHaveBeenCalled();
+      if (reason === "dispose") session.dispose();
+      else {
+        f.api.recordingReplayStatus.mockResolvedValue({
+          state: reason === "missing" ? "missing" : "preparing",
+        });
+        session.refreshStatus(true);
+        await settle();
+      }
+      session.switchToPrepared();
+      await settle();
+      expect(f.api.recordVideoUrl).toHaveBeenCalledOnce();
+      expect(f.api.releaseRecordVideo).toHaveBeenCalledOnce();
+      if (reason !== "dispose") session.dispose();
+    },
+  );
+
+  it("keeps an open preview when preparation cannot replace the recording", async () => {
+    const f = fixture({ state: "preparing", reason: "background" });
+    const session = f.start();
+    await settle();
+    f.api.recordingReplayStatus.mockResolvedValue({
+      state: "failed",
+      reason: "insufficientSpace",
+    });
+    session.refreshStatus(true);
+    await settle();
+    expect(f.detach).not.toHaveBeenCalled();
+    expect(f.api.releaseRecordVideo).not.toHaveBeenCalled();
+    expect(f.api.recordVideoUrl).toHaveBeenCalledOnce();
+    session.dispose();
+  });
+
+  it("releases the preview if a different recording replaced the source during preparation", async () => {
+    const f = fixture({ state: "preparing", reason: "background" });
+    const session = f.start();
+    await settle();
+    f.api.recordVideoUrl.mockResolvedValue("replacement");
+    f.api.recordingReplayStatus.mockResolvedValue({
+      state: "failed",
+      reason: "sourceChanged",
+    });
+    session.refreshStatus(true);
+    await settle();
+    expect(f.api.releaseRecordVideo).toHaveBeenCalledExactlyOnceWith(
+      "http://127.0.0.1:9000/capability",
+    );
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: "replacement" }),
+    );
+    session.dispose();
+  });
+
+  it("opens the prepared file when an automatic preview was unavailable", async () => {
+    const f = fixture({ state: "preparing", reason: "background" });
+    f.api.recordVideoUrl
+      .mockRejectedValueOnce(new Error("Preview unavailable"))
+      .mockResolvedValue("prepared");
+    const session = f.start();
+    await settle();
+    f.api.recordingReplayStatus.mockResolvedValue({ state: "ready" });
+    session.refreshStatus();
+    await settle();
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: "prepared", sourceError: false }),
+    );
+    session.dispose();
+  });
+
+  it("discards a late preview if preparation finishes before the first frame", async () => {
+    const f = fixture({ state: "preparing", reason: "background" });
+    const preview = deferred<string>();
+    f.api.recordVideoUrl
+      .mockReturnValueOnce(preview.promise)
+      .mockResolvedValue("prepared");
+    const session = f.start();
+    await settle();
+    f.api.recordingReplayStatus.mockResolvedValue({ state: "ready" });
+    session.refreshStatus(true);
+    await settle();
+    preview.resolve("late");
+    await settle();
+    expect(f.api.releaseRecordVideo).toHaveBeenCalledExactlyOnceWith("late");
+    expect(f.publish).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: "prepared" }),
+    );
     session.dispose();
   });
 

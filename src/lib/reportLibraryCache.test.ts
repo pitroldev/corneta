@@ -17,6 +17,42 @@ const sessions = Array.from({ length: 220 }, (_, index) => ({
 }));
 
 describe("route-scoped report library cache", () => {
+  it("verifies just the selected completed reports together and rejects stale or missing revisions", async () => {
+    const cache = new ReportLibraryCache();
+    const complete: SessionSummary = {
+      ...summary,
+      history: {
+        durationSec: 70,
+        followersGained: null,
+        bits: 2,
+        subs: 0,
+        raids: 0,
+        raidViewers: 0,
+        verdict: "clean",
+      },
+    };
+    const selected = [...sessions.slice(0, 4), { id: "4" }];
+    cache.prepare([...selected, sessions[5]], (id) =>
+      id === "3" ? summary : complete,
+    );
+    const check = vi.fn(async () => ({ "0": "v1", "1": "v2" }));
+    expect(await cache.historySnapshot(selected, check)).toEqual({
+      "0": complete,
+    });
+    expect(check).toHaveBeenCalledExactlyOnceWith(["0", "1", "2"]);
+    expect(
+      await cache.historySnapshot(selected, async () => {
+        throw new Error("unavailable");
+      }),
+    ).toEqual({});
+    expect(cache.snapshot(selected)["1"]).toBe(complete);
+    await cache.historySnapshot(
+      [{ id: "0", sourceRevision: "v2" }, selected[3], selected[4]],
+      check,
+    );
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
   it("retains every result beyond the persistent cache limit, including null and incomplete reports", () => {
     const cache = new ReportLibraryCache();
     const persisted = vi.fn((id: string) => (Number(id) < 50 ? summary : null));

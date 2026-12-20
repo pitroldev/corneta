@@ -3,6 +3,7 @@ import {
   groupQuestions,
   questionKey,
   questionOf,
+  questionWindow,
   isMember,
 } from "./chatQuestions";
 import type { ChatMessage } from "./types";
@@ -62,6 +63,21 @@ it("counts messages separately from authors and honors split and moderation", ()
       make("6", undefined, { badges: [{ kind: "subscriber", label: "SUB" }] }),
     ),
   ).toBe(true);
+});
+it("reuses retained questions while honoring replacements, moderation and expiry", () => {
+  const first = make("a");
+  const other = make("b", "Nice round");
+  const [original] = group([first, other]);
+  const replacement = make("b", "When is the next round?");
+  const updated = group([first, replacement]);
+  expect(updated).toHaveLength(2);
+  expect(updated.flatMap((g) => g.items)).toContain(original.items[0]);
+  expect(questionOf(first)).not.toBe(original.items[0]);
+  expect(group([{ ...first, deleted: true }, other])).toEqual([]);
+  const later = first.ts + questionWindow + 1;
+  expect(groupQuestions([first], later, null, new Set(), new Set())).toEqual(
+    [],
+  );
 });
 it("does not read deleted, outgoing, system, link-only or oversized messages", () => {
   for (const m of [

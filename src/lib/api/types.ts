@@ -120,6 +120,7 @@ export interface CornetaApi {
   /** Translation is used only for browser demo fixtures. */
   latestSessionEndedAt(t: I18n["t"]): Promise<number | null>;
   listSessions(t: I18n["t"]): Promise<SessionMeta[]>;
+  sessionRevisions(ids: string[]): Promise<Record<string, string>>;
   readSession(id: string): Promise<string>;
   readSessionBytes(id: string, chat?: boolean): Promise<ArrayBuffer>;
   /** Recorded chat NDJSON; empty when chat was not recorded. */

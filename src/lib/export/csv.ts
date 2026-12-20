@@ -1,6 +1,7 @@
-import type { SessionData, SessionMeta } from "../types";
+import type { SessionData, SessionMeta, SessionSummary } from "../types";
 import type { Locale } from "../i18n/locale";
 import type { ReportAnalysis } from "../report";
+import { historyTotals, historyTitles, summaryMetrics } from "../reportHistory";
 import type { ReportI18n } from "./html";
 
 export type Cell = string | number | null | undefined;
@@ -88,23 +89,77 @@ const HISTORY_HEADER = [
 
 /** One spreadsheet row per session, so the history export never holds every analysis at once. */
 export function historyCells({ meta, analysis: a }: HistoryRow): Cell[] {
+  return historyMetricCells(
+    meta,
+    summaryMetrics(a),
+    historyTotals(a.alerts, a.byChannel.followersGained),
+    a.verdict.title,
+  );
+}
+
+function historyMetricCells(
+  meta: SessionMeta,
+  summary: ReturnType<typeof summaryMetrics>,
+  totals: ReturnType<typeof historyTotals>,
+  title: string,
+): Cell[] {
   return [
     isoDate(meta.startedAt),
     clock(meta.startedAt),
     Math.round(meta.durationSec / 60),
     meta.platforms.map((p) => p.name).join(", "),
     meta.mode,
-    a.viewers.hasData ? a.viewers.peak : null,
-    a.viewers.hasData ? a.viewers.avg : null,
-    a.byChannel.followersGained,
-    a.chat.hasData ? a.chat.total : null,
-    a.alerts.subs,
-    Math.round(a.alerts.bits),
-    a.alerts.raids,
-    a.alerts.raidViewers,
-    a.windows.length,
-    a.verdict.title,
+    summary.peakViewers,
+    summary.avgViewers,
+    totals.followersGained,
+    summary.chatTotal,
+    totals.subs,
+    Math.round(totals.bits),
+    totals.raids,
+    totals.raidViewers,
+    summary.problemWindows,
+    title,
   ];
+}
+
+export function cachedHistoryCells(
+  meta: SessionMeta,
+  summary: SessionSummary | null | undefined,
+  t: ReportI18n["t"],
+): Cell[] | null {
+  const history = summary?.history;
+  if (!meta.sourceRevision || !summary || !history) return null;
+  if (
+    !Array.isArray(meta.platforms) ||
+    meta.platforms.some((p) => typeof p?.name !== "string") ||
+    typeof history.verdict !== "string" ||
+    !Object.prototype.hasOwnProperty.call(historyTitles, history.verdict) ||
+    ![
+      history.durationSec,
+      history.subs,
+      history.bits,
+      history.raids,
+      history.raidViewers,
+      summary.problemWindows,
+    ].every(Number.isFinite) ||
+    ![
+      summary.peakViewers,
+      summary.avgViewers,
+      summary.chatTotal,
+      history.followersGained,
+    ].every((n) => n === null || Number.isFinite(n))
+  )
+    return null;
+  return historyMetricCells(
+    {
+      ...meta,
+      durationSec: history.durationSec,
+      mode: meta.mode || "per-platform",
+    },
+    summary,
+    history,
+    t(historyTitles[history.verdict]),
+  );
 }
 
 export function historyCsv(body: Cell[][], i18n: ReportI18n): string {

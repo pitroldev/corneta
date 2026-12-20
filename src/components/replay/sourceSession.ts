@@ -23,6 +23,7 @@ export function createReplaySourceSession(
   publish: (state: ReplaySourceState) => void,
   detach: (preservePosition: boolean) => void,
   waitForSubscription = false,
+  isPlaying: (url: string) => boolean = () => false,
 ) {
   let active = true;
   let state: ReplaySourceState = { sourceError: false };
@@ -32,6 +33,7 @@ export function createReplaySourceSession(
   let pollErrors = 0;
   const openings = new Set<Promise<void>>();
   let preparingRequest = false;
+  let deferredReplacement = false;
   let openingTimeout: ReturnType<typeof setTimeout> | undefined;
 
   const update = (patch: Partial<ReplaySourceState>) => {
@@ -45,6 +47,7 @@ export function createReplaySourceSession(
     preservePosition = true,
     waitForPending = false,
   ) => {
+    deferredReplacement = false;
     sourceGeneration++;
     clearTimeout(openingTimeout);
     const pendingOpenings = waitForPending ? [...openings] : [];
@@ -94,36 +97,67 @@ export function createReplaySourceSession(
     void opening.finally(() => openings.delete(opening));
   };
 
+  const replaceSource = () => {
+    const cleared = clearSource();
+    const generation = sourceGeneration;
+    void cleared.then(() => {
+      if (
+        active &&
+        generation === sourceGeneration &&
+        state.status?.state !== "preparing" &&
+        state.status?.state !== "missing"
+      )
+        requestOpen();
+    });
+  };
+
   const acceptStatus = (
     status: RecordingReplayStatus,
     refreshSource = false,
   ) => {
     const wasPreparing = state.status?.state === "preparing";
+    const wasPreview = wasPreparing && state.status?.reason === "background";
     const becamePrepared =
       status.state === "ready" &&
       (state.status?.state === "unprepared" ||
         state.status?.state === "failed");
     update({ status });
     clearTimeout(poll);
+    if (status.state !== "ready") deferredReplacement = false;
     if (status.state === "preparing") {
-      if (!wasPreparing) void clearSource();
+      if (status.reason === "background") {
+        if (wasPreparing && !wasPreview) requestOpen();
+      } else if (!wasPreparing || wasPreview) {
+        void clearSource();
+      }
       poll = setTimeout(() => void checkStatus(), 2000);
     } else if (status.state === "missing") {
       void clearSource(false);
-    } else if (wasPreparing) {
+    } else if (
+      wasPreview &&
+      state.url &&
+      status.state === "failed" &&
+      status.reason !== "sourceChanged"
+    ) {
+      // Keep an open preview only while the original file is still in place.
+      return;
+    } else if (wasPreparing && !wasPreview) {
       requestOpen();
-    } else if (refreshSource || becamePrepared) {
-      const cleared = clearSource();
-      const generation = sourceGeneration;
-      void cleared.then(() => {
-        if (
-          active &&
-          generation === sourceGeneration &&
-          state.status?.state !== "preparing" &&
-          state.status?.state !== "missing"
-        )
-          requestOpen();
-      });
+    } else if (
+      (wasPreview || deferredReplacement) &&
+      status.state === "ready" &&
+      state.url &&
+      isPlaying(state.url)
+    ) {
+      // The open file remains readable across replacement. Switch at the next pause or seek.
+      deferredReplacement = true;
+    } else if (
+      refreshSource ||
+      becamePrepared ||
+      wasPreview ||
+      deferredReplacement
+    ) {
+      replaceSource();
     }
   };
 
@@ -151,6 +185,9 @@ export function createReplaySourceSession(
   else void checkStatus();
 
   return {
+    switchToPrepared() {
+      if (active && deferredReplacement) replaceSource();
+    },
     refreshStatus(refreshSource = false) {
       if (active) void checkStatus(refreshSource);
     },

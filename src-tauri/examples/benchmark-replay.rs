@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 #[serde(tag = "op", rename_all = "camelCase")]
 enum Command {
     Open { path: PathBuf },
+    Inspect { path: PathBuf },
     Stats { url: String },
     Release { url: String },
     Revoke { path: PathBuf },
@@ -39,9 +40,16 @@ async fn main() {
         }
         let command = serde_json::from_str::<Command>(&line);
         let result: Result<Value, String> = match command {
-            Ok(Command::Open { path }) => replay_media::open(path)
-                .await
-                .map(|url| json!({ "url": url })),
+            Ok(Command::Open { path }) => replay_media::open(path).await.map(
+                |url| json!({ "indexed": replay_media::has_fragment_index(&url), "url": url }),
+            ),
+            Ok(Command::Inspect { path }) => std::fs::File::open(path)
+                .and_then(|mut file| {
+                    let bytes = file.metadata()?.len();
+                    let seconds = replay_media::sequential_remux_seconds(&mut file, bytes);
+                    Ok(json!({ "sequentialSeconds": seconds }))
+                })
+                .map_err(|_| "Could not inspect replay fixture".to_owned()),
             Ok(Command::Stats { url }) => replay_media::stats(&url).map(|stats| {
                 let mut value = json!(stats);
                 let memory = sysinfo::get_current_pid().ok().and_then(|pid| {

@@ -144,6 +144,10 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<SessionMeta[]>("list_sessions");
     },
+    async sessionRevisions(ids) {
+      const { invoke } = await core();
+      return invoke<Record<string, string>>("session_revisions", { ids });
+    },
     async readSession(id) {
       const { invoke } = await core();
       return invoke<string>("read_session", { id });

@@ -40,6 +40,22 @@ pub async fn list_sessions(app: AppHandle) -> Vec<session::SessionMeta> {
     .unwrap_or_default()
 }
 
+#[tauri::command]
+pub async fn session_revisions(
+    app: AppHandle,
+    ids: Vec<String>,
+) -> std::collections::HashMap<String, String> {
+    let Ok(permit) = REPORT_READS.acquire().await else {
+        return Default::default();
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        session::session_revisions(&app, ids)
+    })
+    .await
+    .unwrap_or_default()
+}
+
 static REPORT_READS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
 
 #[tauri::command]

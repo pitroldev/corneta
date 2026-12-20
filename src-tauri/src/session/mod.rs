@@ -27,8 +27,12 @@ pub use domain::{chat_path, valid_session_id, SessionMeta};
 pub struct JournalSummary {
     first: String,
     tail: Option<String>,
-    len: u64,
+    revision: String,
     modified: Option<u64>,
+}
+
+fn modified_ms(time: SystemTime) -> Option<u64> {
+    Some(time.duration_since(UNIX_EPOCH).ok()?.as_millis() as u64)
 }
 
 pub trait SessionStore {
@@ -381,7 +385,7 @@ fn list_in(store: &dyn SessionStore, dir: &Path, recorded: &[String]) -> Vec<Ses
             }
             m.has_video = recorded.contains(&m.id);
             m.has_chat = store.len(&chat_path(&p)) > 0;
-            m.source_revision = format!("{}:{}", info.len, info.modified.unwrap_or(0));
+            m.source_revision = info.revision;
             Some(m)
         })
         .collect();
@@ -404,6 +408,29 @@ pub fn read_chat(app: &AppHandle, id: &str) -> Option<String> {
         return None;
     }
     DiskStore.read(&path)
+}
+
+pub fn session_revisions(app: &AppHandle, ids: Vec<String>) -> HashMap<String, String> {
+    let Some(dir) = sessions_dir(app) else {
+        return HashMap::new();
+    };
+    revisions_in(&dir, ids)
+}
+
+fn revisions_in(dir: &Path, ids: Vec<String>) -> HashMap<String, String> {
+    ids.into_iter()
+        // Pruning runs before the newest session is created. Extra files use the normal reader.
+        .take(domain::KEEP + 1)
+        .filter(|id| valid_session_id(id))
+        .filter_map(|id| {
+            let file = std::fs::File::open(dir.join(domain::session_file_name(&id))).ok()?;
+            let meta = file.metadata().ok()?;
+            if !meta.is_file() || !(1..=MAX_SESSION_BYTES).contains(&meta.len()) {
+                return None;
+            }
+            Some((id, store::source_revision(&file, &meta)?))
+        })
+        .collect()
 }
 
 /// Binary IPC avoids JSON escaping and caps the read itself against concurrent file growth.

@@ -934,6 +934,9 @@ export function mockApi(): CornetaApi {
       out.sort((a, b) => b.startedAt - a.startedAt);
       return out;
     },
+    async sessionRevisions() {
+      return {};
+    },
     async readSession(id) {
       return loadSessions()[id] ?? "";
     },

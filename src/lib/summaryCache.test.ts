@@ -87,24 +87,27 @@ describe("summaryCache", () => {
     expect(getCachedSummary("s1")).toBeNull();
   });
 
-  it("invalidates pre-trends summaries even when the source revision matches", () => {
-    const session = { id: "s1", sourceRevision: "1024:123" } as SessionMeta;
-    localStorage.setItem(
-      "corneta.session-summaries",
-      JSON.stringify({
-        version: 5,
+  it.each([5, 6])(
+    "rebuilds version %i summaries missing history metrics even when the revision matches",
+    (version) => {
+      const session = { id: "s1", sourceRevision: "1024:123" } as SessionMeta;
+      localStorage.setItem(
+        "corneta.session-summaries",
+        JSON.stringify({
+          version,
+          entries: { s1: { summary: fake, revision: session.sourceRevision } },
+        }),
+      );
+      reconcileSummaryCache([session]);
+      expect(getCachedSummary("s1")).toBeNull();
+      setCachedSummary("s1", fake);
+      flushSummaryCache();
+      expect(
+        JSON.parse(localStorage.getItem("corneta.session-summaries")!),
+      ).toMatchObject({
+        version: 7,
         entries: { s1: { summary: fake, revision: session.sourceRevision } },
-      }),
-    );
-    reconcileSummaryCache([session]);
-    expect(getCachedSummary("s1")).toBeNull();
-    setCachedSummary("s1", fake);
-    flushSummaryCache();
-    expect(
-      JSON.parse(localStorage.getItem("corneta.session-summaries")!),
-    ).toMatchObject({
-      version: 6,
-      entries: { s1: { summary: fake, revision: session.sourceRevision } },
-    });
-  });
+      });
+    },
+  );
 });

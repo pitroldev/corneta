@@ -10,11 +10,9 @@ import type { ComponentProps } from "react";
 function ReportLibrary({
   cache,
   ...props
-}: Omit<ComponentProps<typeof ReportsList>, "summaries"> & {
-  cache: ReportLibraryCache;
-}) {
+}: Omit<ComponentProps<typeof ReportsList>, "summaries">) {
   const summaries = useReportSummaries(props.sessions, cache);
-  return <ReportsList {...props} summaries={summaries} />;
+  return <ReportsList {...props} summaries={summaries} cache={cache} />;
 }
 
 export function ReportsScreen() {

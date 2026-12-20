@@ -139,6 +139,9 @@ export function isMember(m: ChatMessage) {
   );
 }
 
+// Chat batches replace changed messages. Playback needs fresh Question identities.
+const questionByMessage = new WeakMap<ChatMessage, Question | null>();
+
 export function groupQuestions(
   messages: ChatMessage[],
   now: number,
@@ -150,11 +153,16 @@ export function groupQuestions(
   for (const message of messages) {
     if (
       (filter && !filter[message.platform]) ||
-      removed.has(message.id) ||
+      message.deleted ||
+      (removed.size > 0 && removed.has(message.id)) ||
       now - message.ts > questionWindow
     )
       continue;
-    const item = questionOf(message);
+    let item = questionByMessage.get(message);
+    if (item === undefined) {
+      item = questionOf(message);
+      questionByMessage.set(message, item);
+    }
     if (!item) continue;
     const key = split.has(message.id) ? "#" + message.id : item.key;
     let group = groups.get(key);

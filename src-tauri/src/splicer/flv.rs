@@ -52,7 +52,11 @@ pub(super) fn write_ops<W: Write>(w: &mut W, ops: &[WriteOp]) -> bool {
     ops.is_empty() || w.flush().is_ok()
 }
 
-pub(super) fn read_flv_header(r: &mut impl Read) -> std::io::Result<()> {
+pub(super) struct FlvHeader {
+    pub video_only: bool,
+}
+
+pub(super) fn read_flv_header(r: &mut impl Read) -> std::io::Result<FlvHeader> {
     let mut h = [0u8; 9];
     r.read_exact(&mut h)?;
     if &h[0..3] != b"FLV" {
@@ -62,7 +66,11 @@ pub(super) fn read_flv_header(r: &mut impl Read) -> std::io::Result<()> {
         ));
     }
     let mut skip = [0u8; 4];
-    r.read_exact(&mut skip)
+    r.read_exact(&mut skip)?;
+    // Only trust an explicit FLV v1 video-only declaration from the remuxer.
+    Ok(FlvHeader {
+        video_only: h[3] == 1 && h[4] == 0x01,
+    })
 }
 
 pub(super) fn read_tag(r: &mut impl Read) -> std::io::Result<Option<FlvTag>> {

@@ -859,4 +859,5 @@ export interface SessionSummary {
   markersCount?: number;
   /** Per-platform viewer counts at the session's peak sample, excluding embedded external counters. */
   peakByPlatform?: Record<string, number>;
+  history?: import("./reportHistory").SessionHistory;
 }

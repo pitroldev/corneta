@@ -60,24 +60,38 @@ pub fn record_args(source: &str, out: &Path) -> Vec<String> {
     args
 }
 
+pub(super) fn index_reservation(seconds: u64, file_bytes: u64) -> Option<u32> {
+    // The sample tables grow with packet count. Limit padding on low-bitrate recordings.
+    let bytes = (64 * 1024_u64).checked_add(seconds.checked_mul(3 * 1024)?)?;
+    (seconds > 0 && bytes <= file_bytes / 100 && bytes <= 128 * 1024 * 1024).then_some(bytes as u32)
+}
+
 /// Build a seekable MP4 index without re-encoding.
-pub fn remux_args(src: &Path, dst: &Path) -> Vec<String> {
-    vec![
+pub fn remux_args(src: &Path, dst: &Path, index_bytes: Option<u32>) -> Vec<String> {
+    let mut args = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
         // An interrupted MP4 may end mid-packet even though its fragment header is complete.
         "-fflags".into(),
         "+discardcorrupt".into(),
+    ];
+    if index_bytes.is_some() {
+        // Each recording fragment groups packets by track. The output muxer interleaves them.
+        args.extend(["-interleaved_read".into(), "0".into()]);
+    }
+    args.extend([
         "-i".into(),
         src.to_string_lossy().to_string(),
         "-c".into(),
         "copy".into(),
-        "-movflags".into(),
-        "+faststart".into(),
-        "-y".into(),
-        dst.to_string_lossy().to_string(),
-    ]
+    ]);
+    args.extend(match index_bytes {
+        Some(bytes) => ["-moov_size".into(), bytes.to_string()],
+        None => ["-movflags".into(), "+faststart".into()],
+    });
+    args.extend(["-y".into(), dst.to_string_lossy().to_string()]);
+    args
 }
 
 /// Synthetic input lets the user check recording and playback before starting OBS.

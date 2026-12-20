@@ -120,14 +120,25 @@ pub async fn record_video_url(webview: Webview, path: String) -> Result<String, 
         let canonical = path
             .canonicalize()
             .map_err(|_| "Replay file could not be opened")?;
-        if recorder::is_preparing(&canonical) {
+        if recorder::active_preparation(&canonical) == Some(recorder::Preparation::Exclusive) {
             return Err("Recording preparation is in progress.");
         }
         Ok(canonical)
     })
     .await
     .map_err(|_| "Replay file could not be opened")??;
-    replay_media::open(path).await
+    let url = replay_media::open(path.clone()).await?;
+    // A repair may have started while the file was opening. Only indexed previews may share the disk with a remux.
+    match recorder::active_preparation(&path) {
+        None => Ok(url),
+        Some(recorder::Preparation::Background) if replay_media::has_fragment_index(&url) => {
+            Ok(url)
+        }
+        Some(_) => {
+            replay_media::release(&url);
+            Err("Recording preparation is in progress.".into())
+        }
+    }
 }
 
 #[tauri::command]
@@ -218,7 +229,6 @@ pub async fn prepare_recording_replay(
             }
             engine.begin_pending_activity()
         };
-        replay_media::revoke_path(&path);
         Ok(recorder::prepare_replay(
             app, journal, segment, path, activity,
         ))

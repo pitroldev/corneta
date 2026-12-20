@@ -4,6 +4,8 @@ import { analyze, parseSession, withReportMarkers } from "./report";
 import { loadI18n } from "./i18n/core";
 import type { Locale } from "./i18n/locale";
 import { selectedReportExport } from "./export/selected";
+import { cachedHistoryCells, historyCsv } from "./export/csv";
+import type { SessionSummary } from "./types";
 
 const exporters = vi.hoisted(() => ({
   html: vi.fn((_data: unknown, _analysis: unknown) => "html"),
@@ -109,6 +111,112 @@ describe("report tasks", () => {
     ).resolves.toBeNull();
   });
 
+  it.each(["en", "pt-BR"] as const)(
+    "reuses completed numeric totals without freezing the export locale in %s",
+    async (locale) => {
+      const run = createReportTaskRunner();
+      const meta = {
+        id: "1000",
+        startedAt: 1000,
+        durationSec: 29,
+        sourceRevision: "222:333",
+        mode: "hybrid" as const,
+        platforms: [{ id: "t1", platformId: "twitch", name: '=test, "a";' }],
+      };
+      const channel = { platform: "twitch", source: "fixture" };
+      const input = [
+        { kind: "meta", ...meta },
+        { kind: "sample", t: 2000, chat: 2, targets: [] },
+        { kind: "sample", t: 3000, chat: 3, targets: [] },
+        {
+          kind: "viewers",
+          t: 2000,
+          total: 8,
+          items: [{ ...channel, viewers: 8 }],
+        },
+        {
+          kind: "viewers",
+          t: 3000,
+          total: 12,
+          items: [{ ...channel, viewers: 12 }],
+        },
+        { kind: "followers", t: 2000, items: [{ ...channel, total: 5 }] },
+        { kind: "followers", t: 3000, items: [{ ...channel, total: 4 }] },
+        ...["sub", "bits", "raid"].map((alertKind, i) => ({
+          kind: "alert",
+          ...channel,
+          alertKind,
+          t: 4000 + i,
+          user: "private-user",
+          amount: [1, 20.75, 7][i],
+        })),
+        { kind: "end", endedAt: 30_600 },
+      ]
+        .map((v) => JSON.stringify(v))
+        .join("\n");
+      const result = await run({
+        kind: "summary",
+        raw: input,
+        locale: locale === "en" ? "pt-BR" : "en",
+      });
+      const persisted = JSON.stringify(result!.summary);
+      expect(persisted).not.toContain("private-user");
+      expect(persisted).not.toContain("fixture");
+      const summary = JSON.parse(persisted) as SessionSummary;
+      const i18n = await loadI18n(locale);
+      const cached = cachedHistoryCells(meta, summary, i18n.t);
+      const original = await run({
+        kind: "historyRow",
+        raw: input,
+        meta,
+        locale,
+      });
+      expect(cached?.slice(2, 14)).toEqual([
+        1,
+        meta.platforms[0].name,
+        "hybrid",
+        12,
+        10,
+        -1,
+        5,
+        1,
+        21,
+        1,
+        7,
+        0,
+      ]);
+      expect(historyCsv([cached!], i18n)).toEqual(
+        historyCsv([original!], i18n),
+      );
+      expect(
+        cachedHistoryCells(
+          { ...meta, sourceRevision: undefined },
+          summary,
+          i18n.t,
+        ),
+      ).toBeNull();
+      expect(
+        cachedHistoryCells(meta, { ...summary, history: undefined }, i18n.t),
+      ).toBeNull();
+      expect(
+        cachedHistoryCells(meta, { ...summary, chatTotal: NaN }, i18n.t),
+      ).toBeNull();
+      expect(
+        cachedHistoryCells(
+          meta,
+          {
+            ...summary,
+            history: {
+              ...summary.history!,
+              verdict: "constructor",
+            } as unknown as SessionSummary["history"],
+          },
+          i18n.t,
+        ),
+      ).toBeNull();
+    },
+  );
+
   it("uses the same analysis for the detail and its summary, including binary input", async () => {
     const run = createReportTaskRunner();
     const detail = await run({
@@ -129,6 +237,7 @@ describe("report tasks", () => {
       locale: "pt-BR",
     });
     expect(result).toMatchObject({ complete: false });
+    expect(result?.summary.history).toBeUndefined();
   });
 
   it("updates markers without recomputing resource diagnosis", async () => {

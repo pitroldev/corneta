@@ -302,6 +302,71 @@ fn recovery_skips_empty_or_oversized_files() {
 }
 
 #[test]
+fn checked_revisions_match_the_list_and_skip_missing_or_oversized_reports() {
+    use super::{list_in, revisions_in, DiskStore};
+    use std::fs;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("1000.ndjson");
+    fs::write(&path, r#"{"kind":"meta","id":"1000","startedAt":1000}"#).unwrap();
+    let listed = list_in(&DiskStore, dir.path(), &[]);
+    fs::File::create(dir.path().join("2000.ndjson"))
+        .unwrap()
+        .set_len(domain::MAX_SESSION_BYTES + 1)
+        .unwrap();
+    let current = || {
+        revisions_in(
+            dir.path(),
+            vec![
+                "1000".into(),
+                "2000".into(),
+                "../config".into(),
+                "missing".into(),
+            ],
+        )
+    };
+    assert_eq!(
+        current(),
+        HashMap::from([("1000".into(), listed[0].source_revision.clone())])
+    );
+    let file = fs::File::options().write(true).open(&path).unwrap();
+    file.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000))
+        .unwrap();
+    drop(file);
+    assert_ne!(current()["1000"], listed[0].source_revision);
+    fs::remove_file(&path).unwrap();
+    assert!(current().is_empty());
+}
+
+#[test]
+fn journal_rewrite_invalidates_history_even_when_length_and_mtime_match() {
+    use super::{list_in, revisions_in, DiskStore};
+    use std::fs;
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("1000.ndjson");
+    let write = |start| {
+        let body = format!(r#"{{"kind":"meta","id":"1000","startedAt":{start}}}"#);
+        fs::write(&path, body).unwrap();
+        let file = fs::File::options().write(true).open(&path).unwrap();
+        file.set_modified(UNIX_EPOCH + Duration::from_secs(1_700_000_000))
+            .unwrap();
+    };
+    write(1000);
+    let original = &list_in(&DiskStore, dir.path(), &[])[0].source_revision;
+    // The filesystem may assign the same change time to writes in the same clock tick.
+    std::thread::sleep(Duration::from_millis(32));
+    write(1001);
+    let current = revisions_in(dir.path(), vec!["1000".into()]);
+    assert_ne!(current.get("1000"), Some(original));
+    assert_eq!(
+        current["1000"],
+        list_in(&DiskStore, dir.path(), &[])[0].source_revision
+    );
+}
+
+#[test]
 fn metadata_estimates_duration_from_mtime() {
     let line = r#"{"kind":"meta","id":"1000","startedAt":1000,"mode":"multi","platforms":[]}"#;
     let meta = domain::parse_meta_line(line, Some(61_000)).expect("valid metadata");

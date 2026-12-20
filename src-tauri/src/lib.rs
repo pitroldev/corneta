@@ -374,6 +374,7 @@ pub fn run() {
             commands::set_force_brb,
             commands::latest_session_ended_at,
             commands::list_sessions,
+            commands::session_revisions,
             commands::read_session,
             commands::read_session_chat,
             commands::read_session_bytes,

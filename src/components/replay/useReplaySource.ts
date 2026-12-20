@@ -65,8 +65,22 @@ export function useReplaySource(
       (next) => setSource({ key, ...next }),
       detach,
       true,
+      (url) =>
+        mountedVideo?.currentSrc === url &&
+        !mountedVideo.paused &&
+        !mountedVideo.seeking &&
+        !mountedVideo.ended &&
+        !mountedVideo.error &&
+        mountedVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
     );
     controller.current = session;
+    const boundaries = ["pause", "seeking", "waiting", "error", "ended"];
+    const switchToPrepared = (event: Event) => {
+      if (event.type !== "pause" || !mountedVideo?.ended)
+        session.switchToPrepared();
+    };
+    for (const event of boundaries)
+      mountedVideo?.addEventListener(event, switchToPrepared);
     const unsubscribe = api.subscribeRecordingReplay(
       (event) => {
         if (event.id === id) session.refreshStatus(true);
@@ -75,6 +89,8 @@ export function useReplaySource(
     );
     return () => {
       unsubscribe();
+      for (const event of boundaries)
+        mountedVideo?.removeEventListener(event, switchToPrepared);
       session.dispose();
       if (controller.current === session) controller.current = null;
     };

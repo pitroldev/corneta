@@ -33,6 +33,35 @@ Record the CPU/GPU model, RAM, Windows, driver, Node/Rust/WebView2/OBS, power pl
 
 For a comparison, use at least three equivalent runs. A reproducible p95 regression above 20% deserves investigation, even below the absolute ceiling; that percentage is a review criterion, not an automatic failure on a shared runner. For memory, evaluate the slope after warm-up and the retention limits, not just the memory allocated at the end.
 
+## Chat benchmark
+
+Run `pnpm benchmark:chat` in a disposable contributor checkout. It reports p50 and p95 in Node for two synthetic workloads.
+
+- Live question grouping retains 400 messages with 10% questions and replaces three messages per refresh. It measures 3,000 refreshes after 1,000 warm-ups, including the array slice.
+- Replay parses 100,000 messages from a UTF-8 buffer with and without a user removal at the end. Each case measures 25 parses after five warm-ups, including moderation and sorting.
+
+Compare at least three runs per revision on the same machine. These timings exclude fixture generation, IPC, rendering, video and streaming.
+
+## Replay startup
+
+Run `pnpm benchmark:replay` in the disposable contributor checkout after preparing the verified media tools. The short clips check first-frame delivery through the native HTTP server. To exercise index creation, run the ignored media comparison as well.
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib virtual_seek_index_matches_ffmpeg -- --ignored --test-threads=1
+```
+
+The player can build a temporary MP4 segment index during automatic preparation and for compatible unprepared recordings. For a finished file it reads the MP4 random-access table (`mfra`), checks that the tracks agree on fragment offsets and inspects the first and last fragments. It uses the table for intermediate boundaries. This keeps the read count independent of the number of fragments. A recording without a footer uses a bounded scan of the fragment headers. The player never edits the file.
+
+The index supports up to two tracks and 16,384 fragments. Building it uses an 8 KiB header buffer and at most 609 KiB of temporary table data. The retained index occupies less than 393 KiB per open grant, separate from the 64 KiB per-request read buffer. The time budget between fragments grows by 1 ms per 4 MiB of file size, with a 250 ms minimum and a 1 second maximum. A single disk read may outlast the budget. If the layout is unsupported, the table checks fail or indexing times out, the player waits for any active preparation and otherwise uses the original bytes.
+
+During automatic preparation, the recorder checks the same fragment table for a complete two-track recording. It reads packets in file order when each fragment fits within 4 MB and 4.5 seconds on both tracks. Larger video runs can hide the first audio packet during FFmpeg's initial probe and shift playback timestamps. Manual repair, incomplete tables and unsupported layouts keep the normal FFmpeg read order and `+faststart`.
+
+For eligible recordings, the recorder reserves 64 KiB plus 3 KiB per second of media for the final MP4 index. It uses this path only when the reservation fits within 1% of the original file and 128 MiB. This avoids moving the media a second time. Unused space remains as padding. If FFmpeg reports that the index does not fit, the recorder discards the temporary output, rechecks the original and free space, and retries once with `+faststart`. Both attempts share the preparation deadline.
+
+A playing preview keeps its open file until the next pause, seek, stall, playback error, end of the segment or navigation away. The original can continue to occupy disk space until that point. Verify that a sequence of rapid seeks reaches the last requested position during playback and while paused. Test continuous playback across preparation, the transition to the next segment and release of the old playback URL.
+
+For long recordings, measure from requesting the playback source through the first displayed frame. Include index creation and count HTTP requests. Measure subsequent seeks and completion of the background remux separately. Confirm the player restores the position on the prepared file and manual preparation still releases the original. Include a slow drive and a cold file cache before making a cross-machine performance claim.
+
 ## Isolated telemetry benchmark
 
 In a disposable clone, with dependencies installed and no real `.env` files, run:

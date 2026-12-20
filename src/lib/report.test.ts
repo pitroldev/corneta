@@ -1,11 +1,13 @@
 import { describe, it, expect } from "vitest";
 import {
   analyze,
+  analyzeSummary,
   chatRateSeriesFor,
   hasChat,
   hasObs,
   parseChatSession,
   parseSession,
+  summarize,
   timeAxis,
   viewerSeriesFor,
 } from "./report";
@@ -272,6 +274,9 @@ describe("problem windows", () => {
     expect(analysis.windows[0].confidence).toBe("high");
     expect(analysis.windows[0].contributingApp).toBe("MeuJogo");
     expect(analysis.windows[0].cause).toContain("MeuJogo");
+    const summary = summarize(session, analysis);
+    expect(summary.history).toBeUndefined();
+    expect(JSON.stringify(summary)).not.toContain("MeuJogo");
     expect(analysis.windows[0].signals.join(" ")).toContain("placa de vídeo");
     const [resourcePressure, observedImpact, affectedScope] =
       analysis.windows[0].signals;
@@ -670,6 +675,35 @@ describe("byChannel", () => {
     expect(twoChannels.channels.every((c) => c.alerts.total === 0)).toBe(true);
   });
 
+  it("keeps legacy follow attribution consistent between the library and full reports", () => {
+    const follow = {
+      kind: "alert",
+      platform: "twitch",
+      t: 3000,
+      alertKind: "follow",
+    };
+    const single = viewers(1000, [{ ...seg, viewers: 100 }]);
+    for (const body of [
+      [single, follow],
+      [
+        single,
+        { kind: "sample", t: 2000, chat: 1, chatBy: { "twitch:Other": 1 } },
+        follow,
+      ],
+      [
+        { ...follow, source: "Channel" },
+        { ...follow, platform: "streamlabs" },
+      ],
+      [{ kind: "followers", t: 1000, items: [{ ...seg, total: 900 }] }],
+    ]) {
+      const data = sessionData(body);
+      const library = summarize(data, analyzeSummary(data, t));
+      expect(library.history?.followersGained).toBe(
+        analyze(data, t).byChannel.followersGained,
+      );
+    }
+  });
+
   it("computes follower gains from the first and last counter samples", () => {
     const d = sessionData([
       viewers(1000, [{ platform: "twitch", source: "Canal A", viewers: 100 }]),
@@ -786,6 +820,47 @@ describe("byChannel", () => {
 });
 
 describe("parseChatSession rich replay", () => {
+  it("applies bans in journal order and uses display names only when an ID is missing", () => {
+    const channel = { platform: "twitch", source: "main" };
+    const message = { p: "twitch", s: "main", a: "Ágata", m: "hello" };
+    const ban = { ...channel, scope: "user", author: "ÁGATA", authorId: "x" };
+    const { messages } = parseChatSession(
+      nd([
+        { ...message, t: 30 },
+        { ...message, t: 31, u: "x", a: "renamed" },
+        { ...message, t: 32, u: "y" },
+        { t: 33, moderation: ban },
+        { ...message, t: 10, u: "x" },
+        { ...message, t: 11, u: "y", a: "Max" },
+        { t: 12, moderation: { ...channel, scope: "user", author: "max" } },
+        { ...message, t: 13, a: "Max" },
+      ]),
+    );
+    expect(messages.filter((m) => m.deleted).map((m) => m.t)).toEqual([
+      11, 30, 31,
+    ]);
+  });
+
+  it("keeps the latest channel clear separate from other channels and later messages", () => {
+    const message = { p: "twitch", s: "side:main", m: "hello" };
+    const moderation = {
+      platform: "twitch",
+      source: "side:main",
+      scope: "all",
+    };
+    const { messages } = parseChatSession(
+      nd([
+        { ...message, t: 1 },
+        { t: 2, moderation },
+        { ...message, t: 3 },
+        { ...message, t: 4, p: "twitch:side", s: "main" },
+        { t: 5, moderation },
+        { ...message, t: 6 },
+      ]),
+    );
+    expect(messages.filter((m) => m.deleted).map((m) => m.t)).toEqual([1, 3]);
+  });
+
   it("keeps emotes, badges and marks while dropping unsafe values", () => {
     const { messages } = parseChatSession(
       nd([

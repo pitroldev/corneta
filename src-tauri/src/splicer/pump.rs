@@ -1,9 +1,9 @@
 use std::collections::VecDeque;
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -34,6 +34,9 @@ const INPUT_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 const SETUP_DEADLINE_MS: u64 = 8_000;
 /// Bound catch-up bursts after a delayed pump iteration.
 const SLATE_CATCHUP_CAP: u32 = 3;
+// Keep late audio contiguous for at least five seconds even at 96 kHz.
+const MAX_AUDIO_CATCHUP_FRAMES: u64 = 512;
+const AAC_SAMPLES_PER_FRAME: u64 = 1024;
 
 fn capture_splicer_error(app: &AppHandle, code: &str) {
     let state = app.state::<AppState>();
@@ -93,28 +96,42 @@ fn spawn_output(ffmpeg: &Path, program_url: &str) -> std::io::Result<Child> {
         .inspect(crate::job::adopt)
 }
 
-fn spawn_reader(
-    child: &mut Child,
-    gen: u64,
-) -> (Receiver<(u64, FlvTag)>, std::thread::JoinHandle<()>) {
+struct InputTag {
+    tag: FlvTag,
+    video_only: bool,
+}
+
+type InputReceiver = Receiver<(u64, InputTag)>;
+
+fn spawn_reader(child: &mut Child, gen: u64) -> (InputReceiver, std::thread::JoinHandle<()>) {
     let stdout = child
         .stdout
         .take()
         .expect("input ffmpeg has no stdout pipe");
-    let (tx, rx) = std::sync::mpsc::sync_channel::<(u64, FlvTag)>(256);
+    spawn_tag_reader(stdout, gen)
+}
+
+fn spawn_tag_reader(
+    source: impl Read + Send + 'static,
+    gen: u64,
+) -> (InputReceiver, std::thread::JoinHandle<()>) {
+    let (tx, rx) = std::sync::mpsc::sync_channel(256);
     let handle = std::thread::spawn(move || {
-        let mut r = BufReader::with_capacity(1 << 16, stdout);
-        if read_flv_header(&mut r).is_err() {
+        let mut r = BufReader::with_capacity(1 << 16, source);
+        let Ok(header) = read_flv_header(&mut r) else {
             return;
-        }
-        loop {
-            match read_tag(&mut r) {
-                Ok(Some(tag)) => {
-                    if tx.send((gen, tag)).is_err() {
-                        return;
-                    }
+        };
+        let mut video_only = header.video_only;
+        while let Ok(Some(tag)) = read_tag(&mut r) {
+            if video_only && tag.tag_type == 8 {
+                // Never forward undeclared audio until we can check it against the published ASC.
+                if !tag_is_audio_seqhdr(&tag.data) || parse_asc(&tag.data).is_none() {
+                    continue;
                 }
-                Ok(None) | Err(_) => return,
+                video_only = false;
+            }
+            if tx.send((gen, InputTag { tag, video_only })).is_err() {
+                return;
             }
         }
     });
@@ -122,7 +139,7 @@ fn spawn_reader(
 }
 
 /// Drain queued tags before joining: killing the child cannot wake a reader blocked in send.
-fn drain_and_join(rx: &Receiver<(u64, FlvTag)>, reader: Option<std::thread::JoinHandle<()>>) {
+fn drain_and_join(rx: &InputReceiver, reader: Option<std::thread::JoinHandle<()>>) {
     let Some(r) = reader else { return };
     while rx.recv().is_ok() {}
     let _ = r.join();
@@ -138,7 +155,7 @@ enum State {
 pub(super) struct Clock {
     pub out_dts: u32,     // Last emitted video DTS.
     pub out_pts_hwm: u32, // Video PTS high-water mark, including OBS B-frame offsets.
-    pub a_idx: u64,       // Total emitted audio frames, including silence.
+    pub a_idx: u64,       // Next AAC frame on the output timeline.
     pub sr: u32,
     pub frame_dt: u32, // Typical video DTS interval in milliseconds, used to bridge segments.
     pub started: bool,
@@ -150,7 +167,7 @@ impl Clock {
             out_dts: 0,
             out_pts_hwm: 0,
             a_idx: 0,
-            sr: sr.max(8000),
+            sr: sr.max(7_350),
             frame_dt: (1000 / fps.clamp(1, 240)).max(1),
             started: false,
         }
@@ -158,7 +175,35 @@ impl Clock {
 
     /// Derive audio timestamps from frame count to avoid accumulated rounding drift.
     pub(super) fn audio_ts(&self) -> u32 {
-        ((self.a_idx.wrapping_mul(1024).wrapping_mul(1000)) / self.sr as u64) as u32
+        (self.a_idx.wrapping_mul(AAC_SAMPLES_PER_FRAME * 1000) / u64::from(self.sr)) as u32
+    }
+
+    pub(super) fn push_audio(&mut self, ops: &mut Vec<WriteOp>, data: bytes::Bytes) {
+        ops.push(WriteOp {
+            tag_type: 8,
+            ts: self.audio_ts(),
+            data,
+        });
+        self.a_idx += 1;
+    }
+
+    pub(super) fn fill_audio(
+        &mut self,
+        ops: &mut Vec<WriteOp>,
+        mut next: impl FnMut() -> bytes::Bytes,
+    ) {
+        let lag = self.out_dts.wrapping_sub(self.audio_ts()) as i32;
+        if lag <= 0 {
+            return;
+        }
+        let frames_for = |ms: u64| (ms * u64::from(self.sr)).div_ceil(AAC_SAMPLES_PER_FRAME * 1000);
+        if frames_for(lag as u64) > MAX_AUDIO_CATCHUP_FRAMES {
+            // A missing track can leave hours of history. Resume at the current slate frame.
+            self.a_idx += frames_for(lag as u64 - u64::from(1000 / SLATE_FPS));
+        }
+        while self.out_dts.wrapping_sub(self.audio_ts()) as i32 > 0 {
+            self.push_audio(ops, next());
+        }
     }
 }
 
@@ -202,6 +247,74 @@ pub async fn run(
     }
 }
 
+pub(super) fn silent_asc() -> Asc {
+    Asc {
+        bytes: vec![0xAF, 0x00, 0x11, 0x90, 0x56, 0xE5, 0x00],
+        sample_rate: 48000,
+        channels: 2,
+        object_type: 2,
+    }
+}
+
+fn read_headers(
+    rx: &InputReceiver,
+    running: &AtomicBool,
+    pending: &mut VecDeque<InputTag>,
+) -> Result<(AvcC, Asc), &'static str> {
+    let mut avcc: Option<AvcC> = None;
+    let mut asc = None;
+    let mut saw_av1_keyframe = false;
+    let mut video_only = false;
+    let deadline = Instant::now() + Duration::from_millis(SETUP_DEADLINE_MS);
+    while running.load(Ordering::Relaxed) {
+        let expired = Instant::now() >= deadline;
+        if video_only || asc.is_some() || expired {
+            // MediaMTX can send a placeholder av1C until the first keyframe.
+            if let Some(video) =
+                avcc.take_if(|a| a.codec() != crate::platforms::VideoCodec::Av1 || saw_av1_keyframe)
+            {
+                return Ok((video, asc.unwrap_or_else(silent_asc)));
+            }
+        }
+        if expired {
+            return Err("no usable OBS video header before the setup deadline");
+        }
+        let input = match rx.recv_timeout(Duration::from_millis(20)) {
+            Ok((_, input)) => input,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => {
+                return Err("OBS disconnected before its sequence header");
+            }
+        };
+        video_only = input.video_only;
+        let tag = &input.tag;
+        if tag.tag_type == 9 && tag_is_video_seqhdr(&tag.data) {
+            avcc = Some(parse_video_seqhdr(&tag.data).ok_or("unreadable video sequence header")?);
+        } else if tag.tag_type == 8 && tag_is_audio_seqhdr(&tag.data) {
+            asc = Some(parse_asc(&tag.data).ok_or("unreadable ASC")?);
+        } else if tag.tag_type == 9 || tag.tag_type == 8 {
+            if tag.tag_type == 9
+                && !saw_av1_keyframe
+                && avcc
+                    .as_ref()
+                    .is_some_and(|a| a.codec() == crate::platforms::VideoCodec::Av1)
+                && tag_is_idr(&tag.data, 4)
+            {
+                if let Some(real_avcc) = super::enhanced_flv::parse_av1_keyframe_seqhdr(&tag.data) {
+                    avcc = Some(real_avcc);
+                }
+                saw_av1_keyframe = true;
+                // Discard everything before the first usable keyframe, even if the queue filled.
+                pending.clear();
+            }
+            if pending.len() < 512 {
+                pending.push_back(input);
+            }
+        }
+    }
+    Err("setup cancelled")
+}
+
 fn setup_and_pump(
     app: &AppHandle,
     running: &Arc<AtomicBool>,
@@ -234,101 +347,16 @@ fn setup_and_pump(
         }
     };
     let (mut rx, reader) = spawn_reader(&mut in_child, gen);
-
-    let mut avcc: Option<AvcC> = None;
-    let mut asc: Option<Asc> = None;
-    let mut saw_av1_keyframe = false;
-    let mut pending: VecDeque<FlvTag> = VecDeque::new();
-    let deadline = Instant::now() + Duration::from_millis(SETUP_DEADLINE_MS);
-    while avcc.is_none()
-        || asc.is_none()
-        || (avcc
-            .as_ref()
-            .is_some_and(|a| a.codec() == crate::platforms::VideoCodec::Av1)
-            && !saw_av1_keyframe)
-    {
-        if !running.load(Ordering::Relaxed) {
+    let mut pending = VecDeque::new();
+    let (avcc, asc) = match read_headers(&rx, running, &mut pending) {
+        Ok(headers) => headers,
+        Err(_) if !running.load(Ordering::Relaxed) => {
             kill(&mut in_child);
             drain_and_join(&rx, Some(reader));
             return SetupOutcome::Done;
         }
-        if Instant::now() > deadline {
-            // AV1 needs a keyframe: the connect-time av1C from MediaMTX is a placeholder.
-            let video_ready = avcc.as_ref().is_some_and(|a| {
-                a.codec() != crate::platforms::VideoCodec::Av1 || saw_av1_keyframe
-            });
-            // Synthesize a 48 kHz stereo ASC when the destination still needs an audio track.
-            if video_ready && asc.is_none() {
-                asc = Some(Asc {
-                    bytes: vec![0xAF, 0x00, 0x11, 0x90, 0x56, 0xE5, 0x00],
-                    sample_rate: 48000,
-                    channels: 2,
-                    object_type: 2,
-                });
-                break;
-            }
-            log::warn!(
-                "splicer: no usable OBS video header within {SETUP_DEADLINE_MS}ms; falling back"
-            );
-            kill(&mut in_child);
-            drain_and_join(&rx, Some(reader));
-            return SetupOutcome::Fallback(Box::new(opts));
-        }
-        match rx.try_recv() {
-            Ok((_, tag)) => {
-                if tag.tag_type == 9 && tag_is_video_seqhdr(&tag.data) {
-                    avcc = parse_video_seqhdr(&tag.data);
-                    if avcc.is_none() {
-                        return fail_setup(
-                            &mut in_child,
-                            &rx,
-                            reader,
-                            opts,
-                            "unreadable video sequence header",
-                        );
-                    }
-                } else if tag.tag_type == 8 && tag_is_audio_seqhdr(&tag.data) {
-                    asc = parse_asc(&tag.data);
-                    if asc.is_none() {
-                        return fail_setup(&mut in_child, &rx, reader, opts, "unreadable ASC");
-                    }
-                } else if tag.tag_type == 9 || tag.tag_type == 8 {
-                    // Detect the AV1 keyframe even when `pending` is full.
-                    if tag.tag_type == 9
-                        && !saw_av1_keyframe
-                        && avcc
-                            .as_ref()
-                            .is_some_and(|a| a.codec() == crate::platforms::VideoCodec::Av1)
-                        && tag_is_idr(&tag.data, 4)
-                    {
-                        if let Some(real_avcc) =
-                            super::enhanced_flv::parse_av1_keyframe_seqhdr(&tag.data)
-                        {
-                            avcc = Some(real_avcc);
-                        }
-                        saw_av1_keyframe = true;
-                        // The slate ignores tags before the first keyframe, so they need no replay.
-                        pending.clear();
-                    }
-                    if pending.len() < 512 {
-                        pending.push_back(tag);
-                    }
-                }
-            }
-            Err(TryRecvError::Empty) => std::thread::sleep(Duration::from_millis(20)),
-            Err(TryRecvError::Disconnected) => {
-                return fail_setup(
-                    &mut in_child,
-                    &rx,
-                    reader,
-                    opts,
-                    "OBS disconnected before its sequence header",
-                );
-            }
-        }
-    }
-    let avcc = avcc.unwrap();
-    let asc = asc.unwrap();
+        Err(why) => return fail_setup(&mut in_child, &rx, reader, opts, why),
+    };
     // Without the in-band header the real AV1 size is unknown and the slate would not match.
     if super::enhanced_flv::is_mediamtx_synthetic_av1(&avcc) {
         return fail_setup(
@@ -581,6 +609,8 @@ fn setup_and_pump(
         }
         if showing_slate {
             if slate_epoch.is_none() {
+                // Delayed input audio must not consume the beginning of the slate soundtrack.
+                clock.fill_audio(&mut ops, || silence.clone());
                 slate_epoch = Some(Instant::now());
                 slate_base_dts = clock.out_dts;
                 slate_n = 0;
@@ -609,21 +639,15 @@ fn setup_and_pump(
                     ts: dts,
                     data: frame.data.clone(),
                 });
-                while clock.audio_ts() < dts {
-                    let audio = if slate_audio.is_empty() {
+                clock.fill_audio(&mut ops, || {
+                    if slate_audio.is_empty() {
                         silence.clone()
                     } else {
                         let a = slate_audio[slate_a_i % slate_audio.len()].clone();
                         slate_a_i += 1;
                         a
-                    };
-                    ops.push(WriteOp {
-                        tag_type: 8,
-                        ts: clock.audio_ts(),
-                        data: audio,
-                    });
-                    clock.a_idx += 1;
-                }
+                    }
+                });
                 emitted += 1;
                 let _ = frame.keyframe;
             }
@@ -730,7 +754,7 @@ pub(super) fn should_reopen_input(
 
 #[allow(clippy::too_many_arguments)]
 fn handle_input_tag(
-    tag: FlvTag,
+    input: InputTag,
     forced: bool,
     avcc: &AvcC,
     asc: &Asc,
@@ -744,6 +768,11 @@ fn handle_input_tag(
     skip_rasl: &mut bool,
     ops: &mut Vec<WriteOp>,
 ) {
+    let InputTag { tag, video_only } = input;
+    if video_only {
+        // A previous reader's incompatible AAC cannot block silence in the published format.
+        *audio_ok = true;
+    }
     let coded_video = tag.tag_type == 9 && tag_is_video_coded_frame(&tag.data);
     if coded_video {
         // Manual standby and incompatible streams can still have a healthy input reader.
@@ -859,18 +888,13 @@ fn handle_input_tag(
                         *last_video_at = Instant::now();
                     }
                 }
-                8 => {
-                    let ts = clock.audio_ts();
-                    ops.push(WriteOp {
-                        tag_type: 8,
-                        ts,
-                        data: tag.data.into(),
-                    });
-                    clock.a_idx += 1;
-                }
+                8 => clock.push_audio(ops, tag.data.into()),
                 _ => {}
             }
         }
+    }
+    if video_only && coded_video && *state == State::Copy {
+        clock.fill_audio(ops, || build_silence(asc.channels));
     }
 }
 
@@ -938,7 +962,7 @@ pub(super) fn emit_resume_idr(
 
 fn fail_setup(
     in_child: &mut Child,
-    rx: &Receiver<(u64, FlvTag)>,
+    rx: &InputReceiver,
     reader: std::thread::JoinHandle<()>,
     opts: CompositorOpts,
     why: &str,
@@ -1001,4 +1025,235 @@ fn spawn_output_watchdog(
             child.stop();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::avc::parse_avcc;
+    use super::super::tests::{sample_avcc, AV1_SEQHDR};
+    use super::*;
+
+    const INTER_FRAME: &[u8] = &[0x27, 1, 0, 0, 0, 0, 0, 0, 2, 0x41, 0x80];
+    const IDR: &[u8] = &[0x17, 1, 0, 0, 0, 0, 0, 0, 3, 0x65, 0x88, 0x84];
+
+    fn read_fixture(
+        video_only: bool,
+        tags: &[(u8, &[u8])],
+    ) -> (InputReceiver, std::thread::JoinHandle<()>) {
+        let mut bytes = Vec::new();
+        write_preamble(&mut bytes).unwrap();
+        if video_only {
+            bytes[4] = 1;
+        }
+        for &(ty, data) in tags {
+            write_tag(&mut bytes, ty, 0, data).unwrap();
+        }
+        spawn_tag_reader(std::io::Cursor::new(bytes), 0)
+    }
+
+    #[test]
+    fn setup_skips_only_absent_audio_and_preserves_the_av1_keyframe_gate() {
+        let headers = |video_only, tags: &[(u8, &[u8])]| {
+            let (rx, reader) = read_fixture(video_only, tags);
+            let result = read_headers(&rx, &AtomicBool::new(true), &mut VecDeque::new());
+            drain_and_join(&rx, Some(reader));
+            result
+        };
+        let video = seqhdr_video(&parse_avcc(&sample_avcc()).unwrap());
+        let (_, silent) = headers(true, &[(9, &video)]).unwrap();
+        assert_eq!((silent.sample_rate, silent.channels), (48000, 2));
+        assert!(headers(false, &[(9, &video)]).is_err());
+        let (_, real) = headers(
+            false,
+            &[(9, &video), (9, INTER_FRAME), (8, &[0xAF, 0, 0x12, 0x08])],
+        )
+        .unwrap();
+        assert_eq!((real.sample_rate, real.channels), (44100, 1));
+        assert!(headers(true, &[(9, &AV1_SEQHDR)]).is_err());
+    }
+
+    #[test]
+    fn undeclared_audio_needs_a_valid_header_before_replacing_silence() {
+        let asc = silent_asc();
+        let audio = build_silence(2);
+        let (rx, reader) = read_fixture(
+            true,
+            &[
+                (8, &audio),
+                (8, &[0xAF, 0]),
+                (9, INTER_FRAME),
+                (8, &asc.bytes),
+                (8, &audio),
+                (9, INTER_FRAME),
+            ],
+        );
+        let tags: Vec<_> = rx
+            .into_iter()
+            .map(|(_, t)| (t.tag.tag_type, t.video_only))
+            .collect();
+        reader.join().unwrap();
+        assert_eq!(tags, [(9, true), (8, false), (8, false), (9, false)]);
+    }
+
+    fn collect_input(
+        tags: impl Iterator<Item = InputTag>,
+        avcc: &AvcC,
+        asc: &Asc,
+        mut state: State,
+        mut audio_ok: bool,
+    ) -> (Clock, Vec<WriteOp>) {
+        let mut clock = Clock::new(asc.sample_rate, 30);
+        clock.started = state == State::HoldIncompat;
+        let mut video_ok = true;
+        let (mut need_epoch, mut epoch) = (true, 0);
+        let mut last_video_at = Instant::now();
+        let mut skip_rasl = false;
+        let mut ops = Vec::new();
+        for tag in tags {
+            handle_input_tag(
+                tag,
+                false,
+                avcc,
+                asc,
+                &mut video_ok,
+                &mut audio_ok,
+                &mut state,
+                &mut clock,
+                &mut need_epoch,
+                &mut epoch,
+                &mut last_video_at,
+                &mut skip_rasl,
+                &mut ops,
+            );
+        }
+        assert_eq!(state, State::Copy);
+        (clock, ops)
+    }
+
+    #[test]
+    #[ignore = "requires verified FFmpeg in the disposable Contributor checkout"]
+    fn video_only_input_switches_from_silence_to_late_aac_without_losing_sync() {
+        use super::super::tests::{ff, read_flv_all};
+
+        let dir = tempfile::tempdir().unwrap();
+        let source = dir.path().join("source.flv");
+        let output = dir.path().join("program.flv");
+        let sound = dir.path().join("program.pcm");
+        assert!(ff(&[
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=320x180:rate=30",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:sample_rate=48000",
+            "-t",
+            "2",
+            "-c:v",
+            "libx264",
+            "-g",
+            "30",
+            "-bf",
+            "0",
+            "-c:a",
+            "aac",
+            "-ac",
+            "2",
+            source.to_str().unwrap(),
+        ]));
+        let (video, audio, tags) = read_flv_all(&std::fs::read(source).unwrap());
+        let mut input = Vec::new();
+        write_preamble(&mut input).unwrap();
+        input[4] = 1;
+        write_tag(&mut input, 9, 0, &seqhdr_video(&video)).unwrap();
+        let mut announced = false;
+        for tag in tags {
+            if tag.tag_type == 8 && !announced {
+                if tag.ts < 1000 {
+                    continue;
+                }
+                write_tag(&mut input, 8, tag.ts, &audio).unwrap();
+                announced = true;
+            }
+            write_tag(&mut input, tag.tag_type, tag.ts, &tag.data).unwrap();
+        }
+        let (rx, reader) = spawn_tag_reader(std::io::Cursor::new(input), 0);
+        let mut pending = VecDeque::new();
+        let (avcc, asc) = read_headers(&rx, &AtomicBool::new(true), &mut pending).unwrap();
+        let tags = pending
+            .into_iter()
+            .chain(rx.into_iter().map(|(_, tag)| tag));
+        let (clock, ops) = collect_input(tags, &avcc, &asc, State::Slate, true);
+        reader.join().unwrap();
+        assert_eq!(ops.iter().filter(|op| op.tag_type == 9).count(), 60);
+        for (i, frame) in ops.iter().filter(|op| op.tag_type == 8).enumerate() {
+            assert_eq!(frame.ts, (i as u32 * 1024 * 1000) / 48_000);
+        }
+        assert!(clock.audio_ts().abs_diff(clock.out_dts) < 60);
+        let mut flv = Vec::new();
+        write_preamble(&mut flv).unwrap();
+        write_tag(&mut flv, 9, 0, &seqhdr_video(&avcc)).unwrap();
+        write_tag(&mut flv, 8, 0, &asc.bytes).unwrap();
+        assert!(write_ops(&mut flv, &ops));
+        std::fs::write(&output, flv).unwrap();
+        assert!(ff(&[
+            "-xerror",
+            "-i",
+            output.to_str().unwrap(),
+            "-map",
+            "0:v:0",
+            "-f",
+            "null",
+            "-",
+            "-map",
+            "0:a:0",
+            "-ac",
+            "1",
+            "-f",
+            "s16le",
+            sound.to_str().unwrap(),
+        ]));
+        let pcm = std::fs::read(sound).unwrap();
+        let second = 48_000 * 2;
+        assert!(pcm[..second * 9 / 10].iter().all(|&b| b == 0));
+        assert!(pcm[second * 11 / 10..].iter().any(|&b| b != 0));
+    }
+
+    #[test]
+    fn video_only_reconnect_recovers_from_an_audio_mismatch_at_the_next_idr() {
+        let avcc = parse_avcc(&sample_avcc()).unwrap();
+        let asc = parse_asc(&[0xAF, 0, 0x12, 0x08]).unwrap();
+        let (rx, reader) = read_fixture(
+            true,
+            &[
+                (9, &seqhdr_video(&avcc)),
+                (9, INTER_FRAME),
+                (9, IDR),
+                (8, &silent_asc().bytes),
+                (8, &build_silence(2)),
+                (9, IDR),
+                (8, &asc.bytes),
+                (9, INTER_FRAME),
+                (9, IDR),
+                (8, &build_silence(1)),
+            ],
+        );
+        let (_, ops) = collect_input(
+            rx.into_iter().map(|(_, tag)| tag),
+            &avcc,
+            &asc,
+            State::HoldIncompat,
+            false,
+        );
+        reader.join().unwrap();
+        let video: Vec<_> = ops.iter().filter(|op| op.tag_type == 9).collect();
+        assert_eq!(video.len(), 2);
+        assert!(video
+            .iter()
+            .all(|op| tag_is_idr(&op.data, avcc.length_size)));
+        let audio: Vec<_> = ops.iter().filter(|op| op.tag_type == 8).collect();
+        assert_eq!(audio.len(), 3);
+        assert!(audio.iter().all(|op| op.data == build_silence(1)));
+    }
 }
