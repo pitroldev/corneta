@@ -175,14 +175,11 @@ export function createChatSlice({
         }
         queue.push(event);
         if (queue.length >= 128) flush();
-        else if (!timer && frame == null) {
+        else if (!timer) {
           if (typeof requestAnimationFrame === "function" && !document.hidden)
             frame = requestAnimationFrame(flush);
-          else
-            timer = setTimeout(
-              flush,
-              typeof document === "undefined" ? 16 : 100,
-            );
+          // Also covers a window that hides before its next frame.
+          timer = setTimeout(flush, typeof document === "undefined" ? 16 : 100);
         }
       };
       const unsubscribe = api.subscribeChat(

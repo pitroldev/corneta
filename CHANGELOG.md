@@ -8,6 +8,14 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Changed
+
+- Lives keep going when a game or a shader compilation uses the whole CPU, instead of falling behind or switching to the pause screen. While you are live, Corneta and the programs that carry the stream run one priority step above normal.
+- Going live is quicker. Corneta is ready for OBS about two seconds sooner, and the first picture reaches your destinations about four seconds sooner after that, or up to six for vertical and shared versions. The picture also returns about a second sooner after the pause screen.
+- Converted versions keep picture and sound closer together at 30 fps.
+- Vertical versions with a separate camera area use less CPU on NVIDIA cards.
+- Corneta stops drawing its window while it is minimized or in the tray, and rests its animations while you use another program.
+
 ## [0.20.1] - 2026-12-20
 
 ### Changed

@@ -178,7 +178,7 @@ function BitrateMeter({
           <span
             key={i}
             className={cn(
-              "w-1 h-full origin-bottom rounded-[1px] transition-transform",
+              "live-meter w-1 h-full origin-bottom rounded-[1px] transition-transform",
               tone,
             )}
             style={{ transform: "scaleY(" + pct / 100 + ")" }}

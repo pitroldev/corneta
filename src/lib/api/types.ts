@@ -185,6 +185,8 @@ export interface CornetaApi {
   chatStop(): Promise<void>;
   chatHistory(): Promise<[ChatMessage[], Alert[]]>;
   readQuestion(text: string, locale: string): Promise<ArrayBuffer>;
+  /** Lets the main page start sounds while its window is out of sight. */
+  setQuestionListening(on: boolean): Promise<void>;
   chatRunning(): Promise<boolean>;
   /** Chat connection state is shared across webviews. */
   subscribeChatRunning(cb: (running: boolean) => void): () => void;

@@ -27,10 +27,14 @@ export const useQuestions = create<Session>(() => ({
 let language = "pt-BR";
 let unsubscribe: (() => void) | undefined;
 let owned: string | undefined;
+const announce = (on: boolean) =>
+  void api.setQuestionListening(on).catch(() => {});
 const player = new QuestionPlayer({
   read: (text) => api.readQuestion(text, language),
   create: () => new Audio(),
   changed: (listening) => {
+    if (listening.enabled !== useQuestions.getState().listening.enabled)
+      announce(listening.enabled);
     useQuestions.setState({ listening });
     maintenance();
   },
@@ -246,6 +250,8 @@ export function bindQuestionSession(surface: Surface) {
     else apply(data, "chat");
   };
   publish();
+  // A reloaded page starts with the reader off, whatever the previous one had asked for.
+  announce(player.state.enabled);
   return () => {
     off();
     channel.close();

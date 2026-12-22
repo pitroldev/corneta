@@ -21,6 +21,7 @@ use super::slate::{
 use crate::compositor::{CompositorOpts, Slate};
 use crate::engine;
 use crate::engine_policy::RestartBudget;
+use crate::platforms::VideoCodec;
 use crate::telemetry::AppError;
 use crate::AppState;
 
@@ -37,6 +38,11 @@ const SLATE_CATCHUP_CAP: u32 = 3;
 // Keep late audio contiguous for at least five seconds even at 96 kHz.
 const MAX_AUDIO_CATCHUP_FRAMES: u64 = 512;
 const AAC_SAMPLES_PER_FRAME: u64 = 1024;
+/// MediaMTX lists a path only after two seconds of media timestamps.
+const PATH_ANALYSIS_MS: u32 = 2_000;
+/// Destinations start together: after a pause this long, nobody else is about to connect.
+const CONNECT_SETTLE: Duration = Duration::from_millis(200);
+const CONNECT_DEADLINE: Duration = Duration::from_millis(1_500);
 
 fn capture_splicer_error(app: &AppHandle, code: &str) {
     let state = app.state::<AppState>();
@@ -49,10 +55,23 @@ fn capture_splicer_error(app: &AppHandle, code: &str) {
     );
 }
 
-fn spawn_input(ffmpeg: &Path, ingest: &str) -> std::io::Result<Child> {
+/// FLV carries the timestamps, so copied H.264 does not need the frame rate estimate that would
+/// otherwise hold back the first 40 frames.
+fn short_probe(
+    codec: Option<VideoCodec>,
+    frames: &'static str,
+) -> impl Iterator<Item = &'static str> {
+    (codec == Some(VideoCodec::H264))
+        .then_some(["-fpsprobesize", frames])
+        .into_iter()
+        .flatten()
+}
+
+fn spawn_input(ffmpeg: &Path, ingest: &str, codec: Option<VideoCodec>) -> std::io::Result<Child> {
     base_cmd(ffmpeg)
         .args(["-hide_banner", "-loglevel", "error", "-fflags", "+genpts"])
         .args(engine::RTMP_VIDEO_INPUT_OPTIONS)
+        .args(short_probe(codec, "2"))
         .args([
             "-i",
             ingest,
@@ -68,15 +87,15 @@ fn spawn_input(ffmpeg: &Path, ingest: &str) -> std::io::Result<Child> {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .inspect(crate::job::adopt)
+        .inspect(crate::job::adopt_live)
 }
 
-fn spawn_output(ffmpeg: &Path, program_url: &str) -> std::io::Result<Child> {
+fn spawn_output(ffmpeg: &Path, program_url: &str, codec: VideoCodec) -> std::io::Result<Child> {
     base_cmd(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error"])
+        // `open_program` has only one keyframe to repeat.
+        .args(short_probe(Some(codec), "0"))
         .args([
-            "-hide_banner",
-            "-loglevel",
-            "error",
             "-f",
             "flv",
             "-i",
@@ -93,7 +112,7 @@ fn spawn_output(ffmpeg: &Path, program_url: &str) -> std::io::Result<Child> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .inspect(crate::job::adopt)
+        .inspect(crate::job::adopt_live)
 }
 
 struct InputTag {
@@ -138,6 +157,88 @@ fn spawn_tag_reader(
     (rx, handle)
 }
 
+/// Queues input up to its first keyframe and returns that frame.
+fn first_keyframe(
+    rx: &InputReceiver,
+    pending: &mut VecDeque<InputTag>,
+    nal_length_size: u8,
+) -> Option<FlvTag> {
+    let is_keyframe =
+        |input: &InputTag| input.tag.tag_type == 9 && tag_is_idr(&input.tag.data, nal_length_size);
+    if let Some(input) = pending.iter().find(|input| is_keyframe(input)) {
+        return Some(input.tag.clone());
+    }
+    let deadline = Instant::now() + Duration::from_millis(500);
+    loop {
+        let (_, input) = rx
+            .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+            .ok()?;
+        let keyframe = is_keyframe(&input).then(|| input.tag.clone());
+        pending.push_back(input);
+        if keyframe.is_some() {
+            return keyframe;
+        }
+    }
+}
+
+/// Publishes `_program` at once by repeating the keyframe past MediaMTX's analysis window. Nobody
+/// can read the path before it is listed, so no destination receives these frames.
+fn open_program(
+    out: &mut impl Write,
+    keyframe: &FlvTag,
+    avcc: &AvcC,
+    silence: &bytes::Bytes,
+    clock: &mut Clock,
+) -> bool {
+    let mut video = avcc.decorate_keyframe(&keyframe.data);
+    // FFmpeg waits for a third frame when this one is shown late and the parameter sets do not say
+    // how many frames can be reordered, as in H.264 from OBS's NVENC encoder.
+    video[2..5].fill(0);
+    let video = bytes::Bytes::from(video);
+    let mut ops = Vec::with_capacity(4);
+    for start_ms in [0, PATH_ANALYSIS_MS] {
+        clock.skip_to(start_ms);
+        ops.push(WriteOp {
+            tag_type: 9,
+            ts: clock.audio_ts(),
+            data: video.clone(),
+        });
+        clock.push_audio(&mut ops, silence.clone());
+    }
+    clock.resume_at_next_audio_frame();
+    write_ops(out, &ops)
+}
+
+/// A destination that connects between keyframes waits for the next one, often two seconds later,
+/// so input stays queued while they connect to the new path.
+fn hold_until_connected(
+    rx: &InputReceiver,
+    pending: &mut VecDeque<InputTag>,
+    waiting: impl Fn() -> bool,
+    readers: impl Fn() -> usize,
+) {
+    let start = Instant::now();
+    let mut connected = (0, start);
+    let mut next_check = start;
+    while waiting() && start.elapsed() < CONNECT_DEADLINE {
+        match rx.recv_timeout(Duration::from_millis(20)) {
+            Ok((_, input)) => pending.push_back(input),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return,
+        }
+        if Instant::now() < next_check {
+            continue;
+        }
+        let count = readers();
+        if count != connected.0 {
+            connected = (count, Instant::now());
+        } else if count > 0 && connected.1.elapsed() >= CONNECT_SETTLE {
+            return;
+        }
+        next_check = Instant::now() + Duration::from_millis(30);
+    }
+}
+
 /// Drain queued tags before joining: killing the child cannot wake a reader blocked in send.
 fn drain_and_join(rx: &InputReceiver, reader: Option<std::thread::JoinHandle<()>>) {
     let Some(r) = reader else { return };
@@ -176,6 +277,17 @@ impl Clock {
     /// Derive audio timestamps from frame count to avoid accumulated rounding drift.
     pub(super) fn audio_ts(&self) -> u32 {
         (self.a_idx.wrapping_mul(AAC_SAMPLES_PER_FRAME * 1000) / u64::from(self.sr)) as u32
+    }
+
+    /// Moves an unpublished timeline to the first audio frame at or after `ms`.
+    fn skip_to(&mut self, ms: u32) {
+        self.a_idx = (u64::from(ms) * u64::from(self.sr)).div_ceil(AAC_SAMPLES_PER_FRAME * 1000);
+    }
+
+    /// The next video frame starts together with the next audio frame.
+    fn resume_at_next_audio_frame(&mut self) {
+        self.out_dts = self.audio_ts().saturating_sub(self.frame_dt);
+        self.started = true;
     }
 
     pub(super) fn push_audio(&mut self, ops: &mut Vec<WriteOp>, data: bytes::Bytes) {
@@ -335,11 +447,14 @@ fn setup_and_pump(
         if !running.load(Ordering::Relaxed) {
             return SetupOutcome::Done;
         }
-        std::thread::sleep(Duration::from_millis(300));
+        crate::wake::wait_while(Duration::from_millis(300), || {
+            running.load(Ordering::Relaxed) && !has_signal.load(Ordering::Acquire)
+        });
     }
 
     let mut gen: u64 = 0;
-    let mut in_child = match spawn_input(&ffmpeg, &ingest) {
+    let codec = crate::commands::mediamtx_source_codec(&ingest);
+    let mut in_child = match spawn_input(&ffmpeg, &ingest, codec) {
         Ok(c) => c,
         Err(e) => {
             log::error!("splicer: input ffmpeg could not start: {e}");
@@ -446,7 +561,7 @@ fn setup_and_pump(
         };
     let silence = build_silence(asc.channels);
 
-    let mut out_child = match spawn_output(&ffmpeg, &program) {
+    let mut out_child = match spawn_output(&ffmpeg, &program, avcc.codec()) {
         Ok(c) => c,
         Err(e) => {
             log::error!("splicer: output ffmpeg could not start: {e}");
@@ -469,10 +584,18 @@ fn setup_and_pump(
     let mut gen_done = Arc::new(AtomicBool::new(false));
     spawn_output_watchdog(running.clone(), gen_done.clone(), out_child.clone());
 
+    let mut clock = Clock::new(asc.sample_rate, opts.spec.fps.max(SLATE_FPS));
+    // HEVC and AV1 need FFmpeg's longer probe, which a single keyframe cannot satisfy.
+    let keyframe = (avcc.codec() == VideoCodec::H264)
+        .then(|| first_keyframe(&rx, &mut pending, avcc.length_size))
+        .flatten();
     if write_preamble(&mut out_stdin).is_err()
         || write_tag(&mut out_stdin, 9, 0, &seqhdr_video(&avcc)).is_err()
         || write_tag(&mut out_stdin, 8, 0, &asc.bytes).is_err()
         || out_stdin.flush().is_err()
+        || keyframe.as_ref().is_some_and(|keyframe| {
+            !open_program(&mut out_stdin, keyframe, &avcc, &silence, &mut clock)
+        })
     {
         gen_done.store(true, Ordering::Relaxed);
         out_child.stop();
@@ -501,7 +624,18 @@ fn setup_and_pump(
 
     // No fallback after publication: incompatible input must remain on the slate.
     let mut reader = Some(reader);
-    let mut clock = Clock::new(asc.sample_rate, opts.spec.fps.max(SLATE_FPS));
+    if keyframe.is_some() {
+        let (ingest, program) = (
+            engine::ingest_path_name(&cfg),
+            engine::program_path_name(&cfg),
+        );
+        hold_until_connected(
+            &rx,
+            &mut pending,
+            || running.load(Ordering::Relaxed) && !opts.force_slate.load(Ordering::Relaxed),
+            || crate::commands::mediamtx_paths_full(&ingest, &program, None)[1].readers,
+        );
+    }
     let mut state = State::Slate;
     let mut slate_i = 0usize;
     let mut slate_a_i = 0usize;
@@ -699,7 +833,7 @@ fn setup_and_pump(
             last_respawn = Instant::now();
             kill(&mut in_child);
             drain_and_join(&rx, reader.take());
-            match spawn_input(&ffmpeg, &ingest) {
+            match spawn_input(&ffmpeg, &ingest, Some(avcc.codec())) {
                 Ok(mut c) => {
                     gen += 1;
                     let (nrx, nreader) = spawn_reader(&mut c, gen);
@@ -986,7 +1120,7 @@ fn restart_publisher(
     std::process::ChildStdin,
     Arc<AtomicBool>,
 )> {
-    let mut child = match spawn_output(ffmpeg, program) {
+    let mut child = match spawn_output(ffmpeg, program, avcc.codec()) {
         Ok(child) => child,
         Err(e) => {
             log::warn!("splicer: publisher restart failed: {e}");
@@ -1218,6 +1352,188 @@ mod tests {
         let second = 48_000 * 2;
         assert!(pcm[..second * 9 / 10].iter().all(|&b| b == 0));
         assert!(pcm[second * 11 / 10..].iter().any(|&b| b != 0));
+    }
+
+    #[test]
+    fn only_h264_skips_the_frame_rate_estimate() {
+        let args = |codec| short_probe(codec, "2").collect::<Vec<_>>();
+        assert_eq!(args(Some(VideoCodec::H264)), ["-fpsprobesize", "2"]);
+        for codec in [Some(VideoCodec::Hevc), Some(VideoCodec::Av1), None] {
+            assert!(args(codec).is_empty(), "{codec:?}");
+        }
+    }
+
+    #[test]
+    fn finding_the_first_keyframe_keeps_every_tag_queued() {
+        let nal_length_size = parse_avcc(&sample_avcc()).unwrap().length_size;
+        let silence = build_silence(2);
+        let (rx, reader) = read_fixture(
+            false,
+            &[(8, &silence), (9, INTER_FRAME), (9, IDR), (9, INTER_FRAME)],
+        );
+        let mut pending = VecDeque::new();
+        let mut find = || {
+            let keyframe = first_keyframe(&rx, &mut pending, nal_length_size);
+            (keyframe.map(|tag| tag.data), pending.len())
+        };
+        assert_eq!(find(), (Some(IDR.to_vec()), 3));
+        assert_eq!(find(), (Some(IDR.to_vec()), 3), "a queued one is enough");
+        drain_and_join(&rx, Some(reader));
+
+        let (rx, reader) = read_fixture(false, &[(9, INTER_FRAME), (8, &silence)]);
+        let mut pending = VecDeque::new();
+        assert!(first_keyframe(&rx, &mut pending, nal_length_size).is_none());
+        assert_eq!(pending.len(), 2);
+        drain_and_join(&rx, Some(reader));
+    }
+
+    fn read_tags(mut flv: &[u8]) -> Vec<FlvTag> {
+        std::iter::from_fn(|| read_tag(&mut flv).unwrap()).collect()
+    }
+
+    #[test]
+    fn the_program_opens_past_the_analysis_window_and_continues_on_the_same_clock() {
+        let avcc = parse_avcc(&sample_avcc()).unwrap();
+        let mut keyframe = FlvTag {
+            tag_type: 9,
+            ts: 7_000,
+            data: IDR.to_vec(),
+        };
+        keyframe.data[4] = 66;
+        for sample_rate in [44_100, 48_000] {
+            let mut clock = Clock::new(sample_rate, 30);
+            let mut out = Vec::new();
+            let silence = build_silence(2);
+            assert!(open_program(
+                &mut out, &keyframe, &avcc, &silence, &mut clock
+            ));
+            let tags = read_tags(&out);
+            let kinds: Vec<_> = tags.iter().map(|tag| tag.tag_type).collect();
+            assert_eq!(kinds, [9, 8, 9, 8]);
+            assert_eq!((tags[0].ts, tags[1].ts), (0, 0));
+            assert_eq!(tags[2].ts, tags[3].ts);
+            assert!((PATH_ANALYSIS_MS..PATH_ANALYSIS_MS + 24).contains(&tags[2].ts));
+            for video in [&tags[0].data, &tags[2].data] {
+                assert!(tag_is_idr(video, avcc.length_size));
+                assert_eq!(read_cts(video), 0);
+            }
+            // Whatever comes next, OBS or the pause screen, starts both tracks together.
+            assert!(clock.started);
+            assert_eq!(clock.out_dts + clock.frame_dt, clock.audio_ts());
+            assert!((21..=24).contains(&(clock.audio_ts() - tags[3].ts)));
+        }
+    }
+
+    #[test]
+    fn input_waits_until_the_destinations_have_connected() {
+        let (tx, rx) = std::sync::mpsc::sync_channel(8);
+        for ts in 1..=3 {
+            let tag = FlvTag {
+                tag_type: 9,
+                ts,
+                data: INTER_FRAME.to_vec(),
+            };
+            let video_only = false;
+            tx.send((0, InputTag { tag, video_only })).unwrap();
+        }
+        let mut pending = VecDeque::new();
+        let checks = std::cell::Cell::new(0);
+        let start = Instant::now();
+        hold_until_connected(
+            &rx,
+            &mut pending,
+            || true,
+            || {
+                checks.set(checks.get() + 1);
+                usize::from(checks.get() > 1) + usize::from(checks.get() > 3)
+            },
+        );
+        assert!((CONNECT_SETTLE..CONNECT_DEADLINE).contains(&start.elapsed()));
+        assert!(checks.get() > 4, "the second destination counts too");
+        let queued: Vec<_> = pending.iter().map(|input| input.tag.ts).collect();
+        assert_eq!(queued, [1, 2, 3]);
+
+        let start = Instant::now();
+        hold_until_connected(&rx, &mut pending, || false, || 0);
+        assert!(
+            start.elapsed() < CONNECT_SETTLE,
+            "a stopped live waits for nobody"
+        );
+        hold_until_connected(&rx, &mut pending, || true, || 0);
+        assert!(start.elapsed() >= CONNECT_DEADLINE);
+        drop(tx);
+    }
+
+    #[test]
+    #[ignore = "requires verified FFmpeg in the disposable Contributor checkout"]
+    fn the_publisher_forwards_the_opening_frames_without_waiting_for_more_input() {
+        use super::super::tests::{ff, read_flv_all};
+
+        // Parameter sets that announce reordered frames, and ones that do not.
+        for b_frames in ["2", "0"] {
+            let dir = tempfile::tempdir().unwrap();
+            let source = dir.path().join("source.flv");
+            assert!(ff(&[
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=320x180:rate=30:duration=0.5",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=sample_rate=48000:duration=0.5",
+                "-c:v",
+                "libx264",
+                "-bf",
+                b_frames,
+                "-c:a",
+                "aac",
+                "-ac",
+                "2",
+                source.to_str().unwrap(),
+            ]));
+            let (avcc, asc, tags) = read_flv_all(&std::fs::read(source).unwrap());
+            let mut keyframe = tags
+                .into_iter()
+                .find(|tag| tag.tag_type == 9 && tag_is_idr(&tag.data, avcc.length_size))
+                .unwrap();
+            keyframe.data[4] = 66;
+
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let (tx, received) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let mut socket = BufReader::new(listener.accept().unwrap().0);
+                read_flv_header(&mut socket).unwrap();
+                while let Ok(Some(tag)) = read_tag(&mut socket) {
+                    if tag_is_video_coded_frame(&tag.data) && tag.tag_type == 9 {
+                        let _ = tx.send(tag.ts);
+                    }
+                }
+            });
+            let mut publisher = spawn_output(
+                Path::new("ffmpeg"),
+                &format!("tcp://{address}"),
+                VideoCodec::H264,
+            )
+            .unwrap();
+            let mut stdin = publisher.stdin.take().unwrap();
+            write_preamble(&mut stdin).unwrap();
+            write_tag(&mut stdin, 9, 0, &seqhdr_video(&avcc)).unwrap();
+            write_tag(&mut stdin, 8, 0, &asc).unwrap();
+            let mut clock = Clock::new(48_000, 30);
+            let opened = open_program(&mut stdin, &keyframe, &avcc, &build_silence(2), &mut clock);
+            let next = || received.recv_timeout(Duration::from_secs(10));
+            let times = (next(), next());
+            kill(&mut publisher);
+            assert!(opened);
+            let (Ok(first), Ok(second)) = times else {
+                panic!(
+                    "the publisher held the opening frames back: {b_frames} B-frames, {times:?}"
+                );
+            };
+            assert!(second - first >= PATH_ANALYSIS_MS, "{first} {second}");
+        }
     }
 
     #[test]

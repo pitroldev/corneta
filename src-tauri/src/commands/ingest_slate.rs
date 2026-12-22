@@ -77,7 +77,7 @@ pub(crate) async fn start_rehearsal_ingest(
         .args([yml.to_string_lossy().to_string()])
         .spawn()
         .map_err(|_| Msg::EngineMediamtxNoStart.now())?;
-    crate::job::adopt_pid(child.pid());
+    crate::job::adopt_live_pid(child.pid());
     if let Err(failure) = wait_mediamtx_ready(
         &mut events,
         ingest_port,
@@ -178,6 +178,13 @@ pub(super) fn log_mediamtx_line(raw: &str) {
 
 /// MediaMTX serves its API only after binding every listener, so an answer means OBS can connect.
 pub(super) fn mediamtx_api_answers() -> bool {
+    // Windows keeps retrying a closed port for two seconds; an open loopback port accepts at once.
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], engine::MEDIAMTX_API_PORT));
+    let accepts =
+        std::net::TcpStream::connect_timeout(&address, std::time::Duration::from_millis(50));
+    if accepts.is_err() {
+        return false;
+    }
     let url = format!(
         "http://127.0.0.1:{}/v3/paths/list",
         engine::MEDIAMTX_API_PORT
@@ -204,7 +211,7 @@ pub(super) async fn wait_mediamtx_ready(
     answers: fn() -> bool,
 ) -> Result<(), EngineFailure> {
     let deadline = tokio::time::Instant::now() + timeout;
-    let mut probe = tokio::time::interval(std::time::Duration::from_millis(150));
+    let mut probe = tokio::time::interval(std::time::Duration::from_millis(50));
     loop {
         tokio::select! {
             event = events.recv() => match event {

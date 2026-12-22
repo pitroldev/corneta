@@ -36,7 +36,7 @@ Next.js site/API: setup/OAuth/manifests, not live transport
 
 `AppState` holds the runtimes; `EngineRuntime` owns the MediaMTX/FFmpeg handles, the snapshot, the flags and the start generation. A session is claimed under the lock before the slow work; the generation stops a cancelled setup from installing processes from an old attempt. Do not replace this with a visual “starting” state.
 
-Supervisors watch the running/paused/terminal-error flags. The shutdown path is the single place that ends the process trees, including the recorder. Closing to the tray does not stop the live. Recording/disk errors must not escalate the whole stream into an error: the priority is the stream, the report, the recorded chat and the video, in that order.
+Supervisors watch the running/paused/terminal-error flags. The shutdown path is the single place that ends the process trees, including the recorder. On Windows, [job.rs](../src-tauri/src/job.rs) also ends them if Corneta crashes and sets the priority of the ones that carry the stream. Closing to the tray does not stop the live. Recording/disk errors must not escalate the whole stream into an error: the priority is the stream, the report, the recorded chat and the video, in that order.
 
 When reviewing async code, check lock duration, cancellation after every slow operation, queue limits, waiting on child processes and who owns the handle. Do not hold a `Mutex` across slow network/disk work without a demonstrated need; do not introduce an ownerless task that outlives shutdown.
 
@@ -44,7 +44,7 @@ When reviewing async code, check lock duration, cancellation after every slow op
 
 The current session uses schema 4, with reports capped at 32 MiB and chat at 16 MiB, and an official retention of 50 sessions. Listing reads bounded tails; video is a separate file. The Contributor profile does not prune external recording directories. The constants and tests in `session/domain.rs` are the executable reference; do not raise the limits just to hide a load case.
 
-The frontend loads screens/modules on demand. The worker moves heavy parsing/analysis off the interaction path; replay keeps the clock, segments and chat pagination separate. A marker must not invalidate the whole page or recreate the player. Preserve transferable buffers, bounded lists and narrow state subscriptions.
+The frontend loads screens/modules on demand. The worker moves heavy parsing/analysis off the interaction path; replay keeps the clock, segments and chat pagination separate. A marker must not invalidate the whole page or recreate the player. On Windows, [page_visibility.rs](../src-tauri/src/page_visibility.rs) stops WebView2 from drawing a window that nobody can see. Preserve transferable buffers, bounded lists and narrow state subscriptions.
 
 ### Platforms
 

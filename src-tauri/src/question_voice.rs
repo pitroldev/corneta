@@ -49,6 +49,14 @@ fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
     Ok(wav)
 }
 
+/// The main page plays the questions, also while its window is minimized or in the tray.
+#[tauri::command]
+pub fn set_question_listening(window: tauri::WebviewWindow, on: bool) {
+    if window.label() == "main" {
+        crate::page_visibility::keep_visible(&window, on);
+    }
+}
+
 #[tauri::command]
 pub async fn read_question(
     window: tauri::Window,

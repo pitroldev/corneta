@@ -335,6 +335,10 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<ArrayBuffer>("read_question", { text, locale });
     },
+    async setQuestionListening(on) {
+      const { invoke } = await core();
+      await invoke("set_question_listening", { on });
+    },
     async chatHistory() {
       const { invoke } = await core();
       return invoke<[ChatMessage[], Alert[]]>("chat_history");

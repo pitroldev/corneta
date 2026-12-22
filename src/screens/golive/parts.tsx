@@ -249,7 +249,7 @@ export function Usage({ label, value }: { label: string; value?: number }) {
       <div className="h-2 w-24 overflow-hidden rounded-sm bg-surface">
         <div
           className={cn(
-            "h-full w-full origin-left rounded-sm transition-transform duration-500",
+            "live-meter h-full w-full origin-left rounded-sm transition-transform duration-500",
             tone,
           )}
           style={{ transform: "scaleX(" + Math.min(1, pct / 100) + ")" }}

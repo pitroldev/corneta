@@ -40,7 +40,10 @@ describe("store slices preserve shared contracts", () => {
       true,
     );
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   it.each(["twitch", "youtube", "kick"] as const)(
     "keeps %s connected when local credential deletion fails",
@@ -168,6 +171,30 @@ describe("store slices preserve shared contracts", () => {
     cancel();
     stop();
     unbind();
+  });
+
+  it("delivers chat when the window hides before its next frame", () => {
+    vi.useFakeTimers();
+    const cancelFrame = vi.fn();
+    vi.stubGlobal("document", { hidden: false });
+    vi.stubGlobal("requestAnimationFrame", () => 7);
+    vi.stubGlobal("cancelAnimationFrame", cancelFrame);
+    let receive!: (message: ChatMessage) => void;
+    mocks.subscribeChat.mockImplementation((callback) => {
+      receive = callback;
+      return () => {};
+    });
+    const stop = useStore.getState().bindChat();
+    receive({ id: "1", platform: "twitch" } as ChatMessage);
+    receive({ id: "2", platform: "twitch" } as ChatMessage);
+    expect(useChatStore.getState().chatMessages).toEqual([]);
+    vi.runAllTimers();
+    expect(useChatStore.getState().chatMessages.map((m) => m.id)).toEqual([
+      "1",
+      "2",
+    ]);
+    expect(cancelFrame).toHaveBeenCalledExactlyOnceWith(7);
+    stop();
   });
 
   it("clearing chat cancels pending batches in the extracted slice", () => {

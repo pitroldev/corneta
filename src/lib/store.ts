@@ -677,17 +677,20 @@ export const useStore = create<State>((set, get) => {
         throw error;
       }
       const liveSettings = get().config?.settings;
-      const obsState = get().obs;
       // Only OBS can be started for the user, and one pasted by hand that the WebSocket cannot
-      // reach would only report a failure on every live.
-      const userStarts =
-        !liveSettings ||
-        encoderApp(liveSettings, get().obsEnv) !== "obs" ||
-        (liveSettings.obsManual &&
-          obsState !== null &&
-          obsState !== "loading" &&
-          !obsState.reachable);
-      if (liveSettings?.autoStartObs && !userStarts) {
+      // reach would only report a failure on every live. The last answer can be old: the go-live
+      // screen repeats the check only while it is visible.
+      const reachable = async () =>
+        !liveSettings?.obsManual ||
+        (await get()
+          .checkObs()
+          .then((result) => result.reachable)
+          .catch(() => false));
+      if (
+        liveSettings?.autoStartObs &&
+        encoderApp(liveSettings, get().obsEnv) === "obs" &&
+        (await reachable())
+      ) {
         try {
           await api.obsSetStream(true);
           return "obs-ok";

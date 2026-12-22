@@ -58,6 +58,22 @@ struct ResolvedCrop {
     bottom: u32,
 }
 
+impl SourceVideo {
+    /// The size MediaMTX reads from the parameter sets. A probe would first wait for a keyframe.
+    /// AV1 keeps the probe because its header can disagree with the decoded size.
+    pub fn from_feed(feed: &crate::engine_policy::Feed) -> Option<Self> {
+        let codec = feed
+            .codec
+            .filter(|codec| feed.ready && *codec != crate::platforms::VideoCodec::Av1)?;
+        let (width, height) = feed.size?;
+        Some(Self {
+            codec: codec.as_str().into(),
+            width,
+            height,
+        })
+    }
+}
+
 /// `0` turns the pipeline off, as a support escape hatch.
 pub(crate) fn enabled() -> bool {
     std::env::var(SWITCH).map_or(true, |value| value != "0")
@@ -75,7 +91,10 @@ impl SourceCache {
     }
 
     pub fn seed(&self, video: SourceVideo) {
-        *self.0.lock().unwrap() = std::sync::Arc::new(tokio::sync::OnceCell::new_with(Some(video)));
+        let mut cell = self.0.lock().unwrap();
+        if cell.get() != Some(&video) {
+            *cell = std::sync::Arc::new(tokio::sync::OnceCell::new_with(Some(video)));
+        }
     }
 }
 
@@ -249,12 +268,35 @@ fn input_index(args: &[String]) -> Option<usize> {
     args.iter().position(|arg| arg == "-i")
 }
 
+/// Separates the frame picker that leads every live conversion. It reads timestamps alone, so it
+/// runs unchanged on frames that never leave the GPU.
+fn split_picker(vf: &str) -> (&str, &str) {
+    let end = if vf.starts_with("select=") {
+        // Commas inside the expression are escaped.
+        vf.match_indices(',')
+            .find(|(at, _)| !vf[..*at].ends_with('\\'))
+            .map_or(vf.len(), |(at, _)| at + 1)
+    } else {
+        0
+    };
+    vf.split_at(end)
+}
+
+/// Swaps the picture filter and keeps the picker in front of it. An empty chain drops `-vf`.
+fn replace_filter(args: &mut Vec<String>, index: usize, picker: &str, filter: &str) {
+    let chain = format!("{picker}{filter}");
+    match chain.trim_end_matches(',') {
+        "" => drop(args.drain(index..index + 2)),
+        chain => args[index + 1] = chain.into(),
+    }
+}
+
 fn input_url(args: &[String]) -> Option<&str> {
     let idx = input_index(args)?;
     args.get(idx + 1).map(String::as_str)
 }
 
-fn inspect_args(args: &[String]) -> Option<(usize, usize, &str, FilterShape)> {
+fn inspect_args(args: &[String]) -> Option<(usize, usize, &str, &str, FilterShape)> {
     if args
         .iter()
         .any(|arg| matches!(arg.as_str(), "-hwaccel" | "-filter_complex" | "-lavfi"))
@@ -273,12 +315,13 @@ fn inspect_args(args: &[String]) -> Option<(usize, usize, &str, FilterShape)> {
         .as_str();
     let filter_rel = after_input.iter().position(|arg| arg == "-vf")?;
     let filter_index = input + 2 + filter_rel;
-    let shape = parse_filter_shape(args.get(filter_index + 1)?)?;
-    Some((input, filter_index, codec, shape))
+    let (picker, picture) = split_picker(args.get(filter_index + 1)?);
+    let shape = parse_filter_shape(picture)?;
+    Some((input, filter_index, codec, picker, shape))
 }
 
 fn needs_source_video_for(args: &[String], unmeasured: bool) -> bool {
-    let Some((_, _, codec, shape)) = inspect_args(args) else {
+    let Some((_, _, codec, _, shape)) = inspect_args(args) else {
         return false;
     };
     matches!(
@@ -313,21 +356,28 @@ fn candidate_for(
 ) -> Option<Vec<String>> {
     if args.windows(2).any(|w| {
         w[0] == "-vf"
-            && w[1].starts_with("split=2[cam][main];[cam]crop=")
+            && split_picker(&w[1])
+                .1
+                .starts_with("split=2[cam][main];[cam]crop=")
             && w[1].ends_with("[top][bottom]vstack=inputs=2")
     }) && crate::engine_policy::video_codec(args) == Some("h264_nvenc")
         && !args.iter().any(|a| a == "-hwaccel")
     {
-        // Split layouts still need CPU filters. Keep only decode on the GPU.
+        // Composing with CUDA falls to half of real time while a game saturates the GPU, so only decode
+        // stays there. cuvid copies the same frames out and keeps up under loads that slow `-hwaccel`.
         let input = input_index(args)?;
+        let decoder = source
+            .filter(|video| video.width.max(video.height) <= MAX_HW_DIMENSION)
+            .and_then(|video| cuvid_decoder_for(&video.codec));
+        let decode = match decoder {
+            Some(decoder) => vec!["-c:v", decoder],
+            None => vec!["-hwaccel", "cuda", "-hwaccel_output_format", "nv12"],
+        };
         let mut result = args.to_vec();
-        result.splice(
-            input..input,
-            ["-hwaccel", "cuda", "-hwaccel_output_format", "nv12"].map(String::from),
-        );
+        result.splice(input..input, decode.into_iter().map(String::from));
         return Some(result);
     }
-    let (input, filter_index, codec, shape) = inspect_args(args)?;
+    let (input, filter_index, codec, picker, shape) = inspect_args(args)?;
     if let Some(src) = source {
         if codec == "h264_nvenc" {
             if !is_cuda_supported_source(&src.codec) {
@@ -340,11 +390,12 @@ fn candidate_for(
     let mut result = args.to_vec();
     match (codec, shape) {
         ("h264_nvenc", FilterShape::Scale { width, height }) => {
-            if source.is_some_and(|s| (s.width, s.height) == (width, height)) {
-                result.drain(filter_index..filter_index + 2);
+            let filter = if source.is_some_and(|s| (s.width, s.height) == (width, height)) {
+                String::new()
             } else {
-                result[filter_index + 1] = format!("scale_cuda=w={width}:h={height}:format=nv12");
-            }
+                format!("scale_cuda=w={width}:h={height}:format=nv12")
+            };
+            replace_filter(&mut result, filter_index, picker, &filter);
             result.splice(
                 input..input,
                 ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"].map(String::from),
@@ -363,7 +414,7 @@ fn candidate_for(
             let src = source?;
             let resolved = crop.resolve(src.width, src.height)?;
             if let Some(decoder) = cuvid_decoder_for(&src.codec) {
-                result.drain(filter_index..filter_index + 2);
+                replace_filter(&mut result, filter_index, picker, "");
                 let mut prefix = vec![
                     "-hwaccel".to_string(),
                     "cuda".to_string(),
@@ -389,10 +440,11 @@ fn candidate_for(
                 Some(result)
             } else if src.codec.eq_ignore_ascii_case("av1") {
                 // av1_cuvid faults on pre-keyframe RTMP packets; native NVDEC hwaccel + crop + scale_cuda avoids cuvid.
-                result[filter_index + 1] = format!(
+                let filter = format!(
                     "crop={}:{}:{}:{},hwupload_cuda,scale_cuda=w={width}:h={height}:format=nv12",
                     resolved.cw, resolved.ch, resolved.left, resolved.top
                 );
+                replace_filter(&mut result, filter_index, picker, &filter);
                 result.splice(input..input, ["-hwaccel", "cuda"].map(String::from));
                 Some(result)
             } else {
@@ -400,7 +452,8 @@ fn candidate_for(
             }
         }
         ("h264_qsv", FilterShape::Scale { width, height }) if unmeasured => {
-            result[filter_index + 1] = format!("scale_qsv=w={width}:h={height}:format=nv12");
+            let filter = format!("scale_qsv=w={width}:h={height}:format=nv12");
+            replace_filter(&mut result, filter_index, picker, &filter);
             result.splice(
                 input..input,
                 ["-hwaccel", "qsv", "-hwaccel_output_format", "qsv"].map(String::from),
@@ -417,10 +470,11 @@ fn candidate_for(
         ) if unmeasured => {
             let src = source?;
             let r = crop.resolve(src.width, src.height)?;
-            result[filter_index + 1] = format!(
+            let filter = format!(
                 "vpp_qsv=cw={}:ch={}:cx={}:cy={}:w={width}:h={height}:format=nv12",
                 r.cw, r.ch, r.left, r.top
             );
+            replace_filter(&mut result, filter_index, picker, &filter);
             result.splice(
                 input..input,
                 ["-hwaccel", "qsv", "-hwaccel_output_format", "qsv"].map(String::from),
@@ -433,7 +487,7 @@ fn candidate_for(
             if src.width != width || src.height != height {
                 return None;
             }
-            result.drain(filter_index..filter_index + 2);
+            replace_filter(&mut result, filter_index, picker, "");
             result.splice(
                 input..input,
                 ["-hwaccel", "d3d11va", "-hwaccel_output_format", "d3d11"].map(String::from),
@@ -554,7 +608,7 @@ async fn probe_source_video(
         "-".into(),
     ]);
     let (mut events, child) = command.args(args).spawn().ok()?;
-    crate::job::adopt_pid(child.pid());
+    crate::job::adopt_live_pid(child.pid());
 
     let mut output = String::new();
     let deadline = tokio::time::Instant::now() + PROBE_TIMEOUT;
@@ -636,14 +690,138 @@ mod tests {
     }
 
     #[test]
-    fn split_portrait_keeps_cpu_filters_with_cuda_decode() {
+    fn split_portrait_keeps_cpu_filters_and_decodes_on_the_gpu() {
         let split = "split=2[cam][main];[cam]crop=min(ih*0.3000\\,iw/1.6071)*1.6071:min(ih*0.3000\\,iw/1.6071):(iw-min(ih*0.3000\\,iw/1.6071)*1.6071)*1.0000:(ih-min(ih*0.3000\\,iw/1.6071))*1.0000,scale=720:448,setsar=1[top];[main]crop=min(ih*1.0000\\,iw/0.8654)*0.8654:min(ih*1.0000\\,iw/0.8654):(iw-min(ih*1.0000\\,iw/0.8654)*0.8654)*0.5000:(ih-min(ih*1.0000\\,iw/0.8654))*0.5000,scale=720:832,setsar=1[bottom];[top][bottom]vstack=inputs=2";
+        let split = format!("{},{split}", crate::engine::pick_frames(30));
+        let sized = |codec: &str, width, height| SourceVideo {
+            codec: codec.into(),
+            width,
+            height,
+        };
+        let original = args("h264_nvenc", &split);
+        for (source, decode) in [
+            (Some(h264_1080p()), &["-c:v", "h264_cuvid"][..]),
+            (Some(sized("hevc", 3840, 2160)), &["-c:v", "hevc_cuvid"]),
+            (Some(sized("av1", 1920, 1080)), &SHARED_DECODE),
+            (Some(sized("h264", 5120, 1440)), &SHARED_DECODE),
+            (None, &SHARED_DECODE),
+        ] {
+            let mut nvenc = candidate_for(&original, source.as_ref(), false).unwrap();
+            let input = input_index(&nvenc).unwrap();
+            assert_eq!(&nvenc[..input], decode, "{source:?}");
+            nvenc.drain(..input);
+            assert_eq!(nvenc, original, "only the decoder changes");
+        }
+        assert!(candidate_for(&args("h264_qsv", &split), Some(&h264_1080p()), true).is_none());
+        assert!(!needs_source_video_for(&original, true));
+    }
+
+    const SHARED_DECODE: [&str; 4] = ["-hwaccel", "cuda", "-hwaccel_output_format", "nv12"];
+
+    #[test]
+    fn frames_are_picked_before_every_gpu_filter() {
         let src = h264_1080p();
-        let nv = candidate_for(&args("h264_nvenc", split), Some(&src), true).unwrap();
-        assert!(nv.windows(2).any(|w| w == ["-hwaccel", "cuda"]));
-        assert!(nv.contains(&split.to_owned()));
-        assert!(candidate_for(&args("h264_qsv", split), Some(&src), true).is_none());
-        assert!(!needs_source_video_for(&args("h264_nvenc", split), true));
+        let picker = crate::engine::pick_frames(30);
+        let crop = "crop=608:1080:656:0,scale=720:1280";
+        for (codec, filter, on_gpu) in [
+            (
+                "h264_nvenc",
+                "scale=1280:720",
+                "scale_cuda=w=1280:h=720:format=nv12",
+            ),
+            ("h264_nvenc", "scale=1920:1080", ""),
+            ("h264_nvenc", crop, ""),
+            (
+                "h264_qsv",
+                "scale=1280:720",
+                "scale_qsv=w=1280:h=720:format=nv12",
+            ),
+            (
+                "h264_qsv",
+                crop,
+                "vpp_qsv=cw=608:ch=1080:cx=656:cy=0:w=720:h=1280:format=nv12",
+            ),
+            ("h264_amf", "scale=1920:1080", ""),
+        ] {
+            let picked = args(codec, &format!("{picker},{filter}"));
+            let result = candidate_for(&picked, Some(&src), true).unwrap();
+            let vf = result.iter().position(|arg| arg == "-vf").unwrap();
+            let chain = [picker.as_str(), on_gpu].join(",");
+            assert_eq!(
+                result[vf + 1],
+                chain.trim_end_matches(','),
+                "{codec} {filter}"
+            );
+
+            let mut plain = candidate_for(&args(codec, filter), Some(&src), true).unwrap();
+            if on_gpu.is_empty() {
+                plain.splice(vf..vf, ["-vf".into(), picker.clone()]);
+            } else {
+                plain[vf + 1] = result[vf + 1].clone();
+            }
+            assert_eq!(result, plain, "the picker changes nothing else");
+        }
+    }
+
+    #[test]
+    fn only_a_leading_picker_is_separated_from_the_picture_filter() {
+        for (vf, parts) in [
+            (
+                "select=if(gt(t\\,1)\\,1),scale=2:2",
+                ("select=if(gt(t\\,1)\\,1),", "scale=2:2"),
+            ),
+            ("select=gt(t\\,1)", ("select=gt(t\\,1)", "")),
+            ("scale=2:2", ("", "scale=2:2")),
+            ("scale=2:2,select=1", ("", "scale=2:2,select=1")),
+        ] {
+            assert_eq!(split_picker(vf), parts);
+        }
+    }
+
+    #[test]
+    fn the_ingest_feed_replaces_the_probe_when_it_knows_the_picture() {
+        use crate::{engine_policy::Feed, platforms::VideoCodec};
+        let feed = |ready, codec, size| Feed {
+            ready,
+            codec,
+            size,
+            ..Default::default()
+        };
+        let full_hd = Some((1920, 1080));
+        assert_eq!(
+            SourceVideo::from_feed(&feed(true, Some(VideoCodec::H264), full_hd)),
+            Some(h264_1080p())
+        );
+        let hevc = SourceVideo::from_feed(&feed(true, Some(VideoCodec::Hevc), full_hd)).unwrap();
+        assert_eq!(cuvid_decoder_for(&hevc.codec), Some("hevc_cuvid"));
+        for unknown in [
+            feed(false, Some(VideoCodec::H264), full_hd),
+            feed(true, None, full_hd),
+            feed(true, Some(VideoCodec::H264), None),
+            feed(true, Some(VideoCodec::Av1), full_hd),
+        ] {
+            assert_eq!(SourceVideo::from_feed(&unknown), None, "{unknown:?}");
+        }
+    }
+
+    #[test]
+    fn a_cache_seeded_on_every_poll_is_replaced_only_by_another_picture() {
+        let cache = SourceCache::default();
+        let cell = || cache.0.lock().unwrap().clone();
+        cache.seed(h264_1080p());
+        let first = cell();
+        cache.seed(h264_1080p());
+        assert!(std::sync::Arc::ptr_eq(&first, &cell()));
+        let resized = SourceVideo {
+            width: 1280,
+            height: 720,
+            ..h264_1080p()
+        };
+        cache.seed(resized.clone());
+        assert_eq!(cell().get(), Some(&resized));
+        assert_eq!(first.get(), Some(&h264_1080p()));
+        cache.invalidate();
+        assert_eq!(cell().get(), None);
     }
 
     #[test]

@@ -1271,6 +1271,7 @@ export function mockApi(): CornetaApi {
     async readQuestion() {
       throw new Error("Local speech requires the desktop app.");
     },
+    async setQuestionListening() {},
     async chatHistory() {
       return [[], []];
     },

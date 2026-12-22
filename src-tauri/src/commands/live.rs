@@ -16,8 +16,9 @@ use crate::chat;
 use crate::engine::{self, EngineSnapshot};
 use crate::engine_policy::{
     brb_slate_is_video, classify_target_line, hardware_encoder_failed, is_current_live,
-    is_hardware_video_codec, is_loopback_host, mediamtx_port_conflict, safe_ffmpeg_diagnostic,
-    video_codec, ProgressWatch, RestartBudget, TargetLine,
+    is_hardware_video_codec, is_loopback_host, mediamtx_paths_changed, mediamtx_port_conflict,
+    mediamtx_published_path, safe_ffmpeg_diagnostic, video_codec, FlowWatch, ProgressWatch,
+    RestartBudget, TargetLine,
 };
 use crate::i18n::Msg;
 use crate::keys;
@@ -95,7 +96,7 @@ fn restart_mediamtx(
         .args([yml.to_string_lossy().to_string()])
         .spawn()
         .map_err(|e| e.to_string())?;
-    crate::job::adopt_pid(child.pid());
+    crate::job::adopt_live_pid(child.pid());
     let state = app.state::<AppState>();
     let mut engine = state.engine.lock().unwrap();
     if !is_current_live(engine.live, engine.start_gen, generation) {
@@ -306,6 +307,7 @@ async fn start_engine_inner(
         generation: my_gen,
         armed: true,
     };
+    let priority = crate::job::LivePriority::hold();
 
     let mut config = crate::config::load(&app);
     pin_smart_choices(&mut config).await;
@@ -435,7 +437,7 @@ async fn start_engine_inner(
             );
             Msg::EngineMediamtxNoStart.now()
         })?;
-    crate::job::adopt_pid(mtx_child.pid());
+    crate::job::adopt_live_pid(mtx_child.pid());
 
     let running = Arc::new(AtomicBool::new(true));
     let has_signal = Arc::new(AtomicBool::new(false));
@@ -606,6 +608,10 @@ async fn start_engine_inner(
 
     let app_m = app.clone();
     let yml_m = yml.clone();
+    let paths_changed = Arc::new(AtomicBool::new(false));
+    let paths_changed_m = paths_changed.clone();
+    let (published, _) = tokio::sync::broadcast::channel(16);
+    let published_m = published.clone();
     tauri::async_runtime::spawn(async move {
         // OBS reconnects to a restarted ingest server on its own, and so do the outputs, so a
         // crash mid-live costs a few seconds instead of the whole live.
@@ -616,6 +622,13 @@ async fn start_engine_inner(
                     CommandEvent::Stdout(b) | CommandEvent::Stderr(b) => {
                         let raw = String::from_utf8_lossy(&b);
                         log_mediamtx_line(&raw);
+                        if let Some(path) = mediamtx_published_path(&raw) {
+                            let _ = published_m.send(path.to_owned());
+                        }
+                        if mediamtx_paths_changed(&raw) {
+                            paths_changed_m.store(true, Ordering::Release);
+                            crate::wake::notify();
+                        }
                         if let Some(port) = mediamtx_port_conflict(&raw, ingest_port) {
                             set_engine_error(
                                 &app_m,
@@ -702,49 +715,39 @@ async fn start_engine_inner(
     let reencode_sig = reencode_flags.clone();
     let brb_for_codec = config.settings.brb_enabled;
     std::thread::spawn(move || {
-        // Two polls without byte changes count as stalled even if MediaMTX still reports ready.
-        let mut last_bytes = 0u64;
-        let mut stalls = 0u32;
-        let mut v_last_bytes = 0u64;
-        let mut v_stalls = 0u32;
+        let _priority = priority;
+        let mut flow = FlowWatch::default();
+        let mut vertical_flow = FlowWatch::default();
         let mut checked_codec = false;
         while run_sig.load(Ordering::Relaxed) {
+            // Cleared before reading, so a change during the request is read again right away.
+            paths_changed.store(false, Ordering::Release);
             let [input, program, vertical] =
                 mediamtx_paths_full(&ingest_name, &program_name, vertical_name.as_deref());
-            let (ready, bytes, prog, v_ready, v_bytes) = (
-                input.ready,
-                input.bytes,
-                program.ready,
-                vertical.ready,
-                vertical.bytes,
-            );
+            let prog = program.ready;
             let primary = if brb_for_codec { program } else { input };
             let source_codec = primary.codec;
-            let flowing = bytes != last_bytes; // Counter resets also indicate activity.
-            last_bytes = bytes;
-            if ready && flowing {
-                stalls = 0;
-            } else {
-                stalls = stalls.saturating_add(1);
-            }
-            let live = ready && stalls < 2;
-            let vertical_live = if vertical_name.is_some() {
-                let v_flowing = v_bytes != v_last_bytes;
-                v_last_bytes = v_bytes;
-                if v_ready && v_flowing {
-                    v_stalls = 0;
-                } else {
-                    v_stalls = v_stalls.saturating_add(1);
-                }
-                let vl = v_ready && v_stalls < 2;
-                if v_sig.swap(vl, Ordering::Relaxed) && !vl {
-                    observed_sources[1].invalidate();
-                }
-                Some(vl)
-            } else {
-                None
-            };
+            let now = std::time::Instant::now();
+            let live = flow.live(&input, now);
+            let vertical_live = vertical_name
+                .is_some()
+                .then(|| vertical_flow.live(&vertical, now));
             let source_ready = if brb_for_codec { prog } else { live };
+            // Before the signals below, because outputs start on them.
+            for (cache, feed) in [
+                source_ready.then_some((&observed_sources[0], &primary)),
+                (vertical_live == Some(true)).then_some((&observed_sources[1], &vertical)),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if let Some(video) = crate::gpu_pipeline::SourceVideo::from_feed(feed) {
+                    cache.seed(video);
+                }
+            }
+            if vertical_live.is_some_and(|live| v_sig.swap(live, Ordering::Relaxed) && !live) {
+                observed_sources[1].invalidate();
+            }
             if source_ready && !checked_codec {
                 if let Some(codec) = source_codec {
                     checked_codec = true;
@@ -774,7 +777,9 @@ async fn start_engine_inner(
             }
             updates.send_replace([primary, vertical]);
             set_ingest_live(&app_sig, live, vertical_live);
-            crate::wake::wait(&run_sig, std::time::Duration::from_millis(700));
+            crate::wake::wait_while(std::time::Duration::from_millis(700), || {
+                run_sig.load(Ordering::Relaxed) && !paths_changed.load(Ordering::Acquire)
+            });
         }
     });
 
@@ -980,22 +985,18 @@ async fn start_engine_inner(
         &vertical_source,
         hw_codec.as_deref(),
     );
-    let converted_renditions = crate::renditions::start(
-        &app,
-        alternate,
-        &running,
-        shared_signal,
-        &has_vertical_signal,
-        &sources,
-        "switch",
-    );
+    let inputs = crate::renditions::Inputs {
+        running: &running,
+        signals: [shared_signal, &has_vertical_signal],
+        sources: &sources,
+        feeds: &feed_changes,
+        published: &published,
+    };
+    let converted_renditions = crate::renditions::start(&app, alternate, &inputs, "switch");
     let shared_renditions = crate::renditions::start(
         &app,
         crate::renditions::plan(&config, &out_source, &vertical_source, hw_codec.as_deref()),
-        &running,
-        shared_signal,
-        &has_vertical_signal,
-        &sources,
+        &inputs,
         "base",
     );
 
@@ -1158,6 +1159,7 @@ async fn start_engine_inner(
                 if let Some(accelerated) = accelerated {
                     args = accelerated;
                 }
+                engine::shorten_conversion_probe(&mut args, feed.codec);
                 // A failing GPU pipeline is retried without it first; only plain GPU encoding
                 // failures move the destination to x264.
                 let hardware_codec = video_codec(&args)
@@ -1175,7 +1177,7 @@ async fn start_engine_inner(
                         break;
                     }
                 };
-                crate::job::adopt_pid(child.pid());
+                crate::job::adopt_live_pid(child.pid());
                 {
                     let st = app_t.state::<AppState>();
                     st.engine

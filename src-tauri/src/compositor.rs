@@ -90,7 +90,7 @@ fn spawn_ff(
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     let mut child = cmd.spawn()?;
-    crate::job::adopt(&child);
+    crate::job::adopt_live(&child);
     if let Some(tag) = tag {
         let Some(err) = child.stderr.take() else {
             return Ok(child);

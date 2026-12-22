@@ -193,10 +193,23 @@ export function GoLiveScreen({
 
   useEffect(() => {
     if (onAir || uploadMbps != null) return;
-    return runWhenIdle(() => {
-      if (!document.hidden && useStore.getState().snapshot.state === "stopped")
-        void runUploadTest().catch(() => {});
-    }, 5000);
+    let cancel = () => {};
+    const schedule = () => {
+      cancel = runWhenIdle(() => {
+        // After a login start in the tray, the test waits until the window opens.
+        if (document.hidden)
+          document.addEventListener("visibilitychange", schedule, {
+            once: true,
+          });
+        else if (useStore.getState().snapshot.state === "stopped")
+          void runUploadTest().catch(() => {});
+      }, 5000);
+    };
+    schedule();
+    return () => {
+      cancel();
+      document.removeEventListener("visibilitychange", schedule);
+    };
   }, [onAir, uploadMbps, runUploadTest]);
 
   useEffect(() => {

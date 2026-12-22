@@ -1091,7 +1091,8 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
             ]),
             &src,
             &running,
-            ENCODER_STALL_TIMEOUT
+            ENCODER_STALL_TIMEOUT,
+            crate::job::adopt,
         )
         .expect("generate high-motion source")
         .success(),
@@ -1114,6 +1115,7 @@ fn e2e_slate_encoders_stay_under_the_bitrate_cap_on_high_motion_video() {
                 &out,
                 &running,
                 ENCODER_STALL_TIMEOUT,
+                crate::job::adopt,
             );
             if !result.as_ref().is_ok_and(|status| status.success()) {
                 assert!(
@@ -1198,6 +1200,7 @@ fn small_slate_packets_keep_the_encoder_watchdog_alive() {
         &output,
         &AtomicBool::new(true),
         Duration::from_secs(3),
+        crate::job::adopt,
     )
     .expect("small packets must count as progress before the muxer buffer fills");
     assert!(result.success());
@@ -1222,6 +1225,7 @@ fn stalled_slate_encode_returns_control_to_setup() {
         &unused_output,
         &AtomicBool::new(true),
         Duration::from_millis(400),
+        crate::job::adopt,
     );
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::TimedOut);
 }

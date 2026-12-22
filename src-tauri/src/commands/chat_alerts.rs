@@ -61,15 +61,20 @@ pub async fn open_chat_window(app: AppHandle) -> Result<(), String> {
         let _ = w.set_focus();
         return Ok(());
     }
-    tauri::WebviewWindowBuilder::new(&app, "chat", tauri::WebviewUrl::App("chat.html".into()))
-        .title(Msg::WindowChatPopoutTitle.now())
-        .inner_size(380.0, 600.0)
-        .min_inner_size(300.0, 360.0)
-        .resizable(true)
-        .always_on_top(true)
-        .decorations(false)
-        .build()
-        .map_err(|e| e.to_string())?;
+    let mut window =
+        tauri::WebviewWindowBuilder::new(&app, "chat", tauri::WebviewUrl::App("chat.html".into()))
+            .title(Msg::WindowChatPopoutTitle.now())
+            .inner_size(380.0, 600.0)
+            .min_inner_size(300.0, 360.0)
+            .resizable(true)
+            .always_on_top(true)
+            .decorations(false);
+    // WebView2 refuses windows of one app that start with different browser arguments.
+    let main = app.config().app.windows.first();
+    if let Some(args) = main.and_then(|main| main.additional_browser_args.as_deref()) {
+        window = window.additional_browser_args(args);
+    }
+    window.build().map_err(|e| e.to_string())?;
     Ok(())
 }
 

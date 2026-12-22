@@ -336,6 +336,43 @@ pub(crate) struct Feed {
     pub bytes: u64,
     pub codec: Option<crate::platforms::VideoCodec>,
     pub aac: bool,
+    pub size: Option<(u32, u32)>,
+    pub readers: usize,
+}
+
+/// MediaMTX keeps a silent publisher ready until its read timeout; only new bytes prove it is alive.
+#[derive(Default)]
+pub(crate) struct FlowWatch {
+    bytes: u64,
+    moved_at: Option<Instant>,
+}
+
+impl FlowWatch {
+    const STALL: Duration = Duration::from_millis(1_400);
+
+    /// Measured in time because a path change makes the next poll arrive early.
+    pub(crate) fn live(&mut self, feed: &Feed, now: Instant) -> bool {
+        // Counter resets also indicate activity.
+        if feed.bytes != self.bytes {
+            self.bytes = feed.bytes;
+            self.moved_at = Some(now);
+        }
+        feed.ready
+            && self
+                .moved_at
+                .is_some_and(|at| now.saturating_duration_since(at) < Self::STALL)
+    }
+}
+
+/// The path that readers can open from now on, when the line announces one.
+pub(crate) fn mediamtx_published_path(line: &str) -> Option<&str> {
+    let (_, path) = line.split_once("is publishing to path '")?;
+    path.rsplit_once('\'').map(|(path, _)| path)
+}
+
+/// A publisher arrived or a connection ended, so the path list is worth reading before the next poll.
+pub(crate) fn mediamtx_paths_changed(line: &str) -> bool {
+    mediamtx_published_path(line).is_some() || line.contains("] closed")
 }
 
 pub(crate) fn media_feeds(body: &str, names: [&str; 3]) -> [Feed; 3] {
@@ -372,6 +409,15 @@ pub(crate) fn media_feeds(body: &str, names: [&str; 3]) -> [Feed; 3] {
                 .iter()
                 .any(|name| track.eq_ignore_ascii_case(name));
         }
+        feed.size = item["tracks2"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find_map(|track| {
+                let side = |name| u32::try_from(track["codecProps"][name].as_u64()?).ok();
+                Some((side("width")?, side("height")?))
+            });
+        feed.readers = item["readers"].as_array().map_or(0, Vec::len);
     }
     feeds
 }
@@ -1281,6 +1327,73 @@ mod tests {
             parse_mediamtx_paths(prog, "live/obs", "live/obs_program"),
             (false, 0, true)
         );
+    }
+
+    #[test]
+    fn mediamtx_reports_picture_size_and_connected_readers() {
+        // Trimmed from the answer of MediaMTX v1.19.3 to /v3/paths/list.
+        let body = r#"{"items":[
+            {"name":"live/obs","online":true,"inboundBytes":2894940,
+             "tracks":["H264","MPEG-4 Audio"],
+             "tracks2":[
+                {"codec":"MPEG-4 Audio","codecProps":{"sampleRate":48000,"channelCount":2}},
+                {"codec":"H264","codecProps":{"width":1920,"height":1080,"profile":"High","level":"4"}}
+             ],
+             "readers":[]},
+            {"name":"live/obs_program","online":true,"inboundBytes":1,
+             "tracks":["H264"],"tracks2":[{"codec":"H264","codecProps":null}],
+             "readers":[{"type":"rtmpConn","id":"a"},{"type":"rtmpConn","id":"b"}]},
+            {"name":"live/vertical","online":true,"inboundBytes":1,"tracks":["H264"]}
+        ]}"#;
+        let [input, program, vertical] =
+            media_feeds(body, ["live/obs", "live/obs_program", "live/vertical"]);
+        assert_eq!((input.size, input.readers), (Some((1920, 1080)), 0));
+        assert_eq!((program.size, program.readers), (None, 2));
+        assert_eq!((vertical.size, vertical.readers), (None, 0));
+    }
+
+    #[test]
+    fn a_feed_is_live_only_while_its_bytes_move() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let feed = |ready, bytes| Feed {
+            ready,
+            bytes,
+            ..Default::default()
+        };
+        let mut flow = FlowWatch::default();
+        assert!(!flow.live(&feed(true, 0), at(0)), "listed before any data");
+        assert!(flow.live(&feed(true, 100), at(100)));
+        assert!(
+            flow.live(&feed(true, 100), at(101)),
+            "polls brought forward by a path change must not add up to a stall"
+        );
+        assert!(flow.live(&feed(true, 100), at(1_499)));
+        assert!(!flow.live(&feed(true, 100), at(1_500)));
+        assert!(flow.live(&feed(true, 200), at(1_600)));
+        assert!(
+            flow.live(&feed(true, 10), at(3_100)),
+            "a reconnected publisher counts from zero"
+        );
+        assert!(!flow.live(&feed(false, 0), at(3_101)));
+    }
+
+    #[test]
+    fn mediamtx_lines_tell_when_the_path_list_changed() {
+        // Lines captured from MediaMTX v1.19.3.
+        let published = "2026/12/22 06:38:20 INF [RTMP] [conn 127.0.0.1:38912] is publishing to path 'live/obs'";
+        let closed = "2026/12/22 06:38:24 INF [RTMP] [conn 127.0.0.1:38912] closed: read tcp 127.0.0.1:38910->127.0.0.1:38912: wsarecv: An existing connection was forcibly closed by the remote host.";
+        assert_eq!(mediamtx_published_path(published), Some("live/obs"));
+        assert_eq!(mediamtx_published_path(closed), None);
+        assert!(mediamtx_paths_changed(published));
+        assert!(mediamtx_paths_changed(closed));
+        for unrelated in [
+            "2026/12/22 06:38:19 INF [RTMP] [conn 127.0.0.1:38912] opened",
+            "2026/12/22 06:38:20 INF [path live/obs] stream is available and online, 2 tracks (H264, MPEG-4 Audio)",
+            "2026/12/22 06:38:22 INF [RTMP] [conn 127.0.0.1:17842] is reading from path 'live/obs', 2 tracks (H264, MPEG-4 Audio)",
+        ] {
+            assert!(!mediamtx_paths_changed(unrelated), "{unrelated}");
+        }
     }
 
     #[test]

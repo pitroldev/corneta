@@ -67,6 +67,7 @@ pub(super) fn encode_slate(
     output: &Path,
     running: &AtomicBool,
     stall_timeout: Duration,
+    adopt: fn(&Child),
 ) -> io::Result<ExitStatus> {
     if !running.load(Ordering::Relaxed) {
         return Err(io::ErrorKind::Interrupted.into());
@@ -78,7 +79,8 @@ pub(super) fn encode_slate(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn()?;
+        .spawn()
+        .inspect(adopt)?;
     let mut last_change = Instant::now();
     let mut last_size = None;
     let error = loop {
@@ -414,6 +416,7 @@ fn build_slate_still(
             &out,
             &spec.running,
             ENCODER_STALL_TIMEOUT,
+            crate::job::adopt_live,
         )
         .is_ok_and(|s| s.success());
         if !ok {
@@ -504,6 +507,12 @@ fn build_slate_video(
             &out,
             &spec.running,
             ENCODER_STALL_TIMEOUT,
+            // The live waits only for the first frame; the full loop is encoded behind it.
+            if spec.preview {
+                crate::job::adopt_live
+            } else {
+                crate::job::adopt
+            },
         )
         .is_ok_and(|s| s.success());
         if !ok {

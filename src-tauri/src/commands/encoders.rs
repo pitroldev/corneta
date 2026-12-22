@@ -199,7 +199,7 @@ async fn probe_encoder(app: AppHandle, codec: &'static str) -> Option<bool> {
         ])
         .spawn()
         .ok()?;
-    crate::job::adopt_pid(child.pid());
+    crate::job::adopt_live_pid(child.pid());
     let mut child = ProbeChild(Some(child));
     use tauri_plugin_shell::process::CommandEvent;
     let exit = async {

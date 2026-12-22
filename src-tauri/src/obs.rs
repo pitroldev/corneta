@@ -171,6 +171,26 @@ fn connect_identify(host: &str, port: u16, password: &str) -> Result<Socket, Con
     connect_with_events(host, port, password, 0)
 }
 
+/// OBS runs on this computer, where an open port accepts at once. Windows keeps retrying a closed
+/// one for two seconds, and going live waits for this answer.
+const CONNECT_TIMEOUT: Duration = Duration::from_millis(300);
+
+fn open_socket(host: &str, port: u16, url: &str) -> Result<Socket, String> {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let address = (host, port)
+        .to_socket_addrs()
+        .map_err(|e| e.to_string())?
+        .next()
+        .ok_or("no address")?;
+    let tcp = TcpStream::connect_timeout(&address, CONNECT_TIMEOUT).map_err(|e| e.to_string())?;
+    let _ = tcp.set_nodelay(true);
+    let _ = tcp.set_read_timeout(Some(Duration::from_secs(8)));
+    let _ = tcp.set_write_timeout(Some(Duration::from_secs(8)));
+    tungstenite::client(url, tungstenite::stream::MaybeTlsStream::Plain(tcp))
+        .map(|(socket, _)| socket)
+        .map_err(|e| e.to_string())
+}
+
 fn connect_with_events(
     host: &str,
     port: u16,
@@ -178,19 +198,10 @@ fn connect_with_events(
     events: u32,
 ) -> Result<Socket, ConnErr> {
     let url = format!("ws://{host}:{port}");
-    let (mut socket, _resp) = tungstenite::connect(url.as_str()).map_err(|e| ConnErr {
+    let mut socket = open_socket(host, port, &url).map_err(|e| ConnErr {
         failure: ConnFailure::Connect,
-        msg: Msg::ObsConnectFailed {
-            url: &url,
-            e: &e.to_string(),
-        }
-        .now(),
+        msg: Msg::ObsConnectFailed { url: &url, e: &e }.now(),
     })?;
-
-    if let tungstenite::stream::MaybeTlsStream::Plain(tcp) = socket.get_mut() {
-        let _ = tcp.set_read_timeout(Some(Duration::from_secs(8)));
-        let _ = tcp.set_write_timeout(Some(Duration::from_secs(8)));
-    }
 
     let hello = read_json(&mut socket)?;
     let mut identify = json!({ "op": 1, "d": { "rpcVersion": 1, "eventSubscriptions": events } });
@@ -1229,8 +1240,13 @@ mod tests {
             .and_then(|listener| listener.local_addr())
             .map(|address| address.port())
             .unwrap();
+        let started = std::time::Instant::now();
         let error = set_stream("127.0.0.1", port, "", true).expect_err("a closed port must fail");
         assert!(error.is_user_setup());
+        assert!(
+            started.elapsed() < Duration::from_millis(1_500),
+            "going live must not wait for an OBS that is closed"
+        );
     }
 
     #[test]

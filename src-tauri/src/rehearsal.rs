@@ -483,7 +483,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                 .and_then(|command| command.args(copy_args(&config, &target, &key)).spawn());
             match spawned {
                 Ok((events, child)) => {
-                    crate::job::adopt_pid(child.pid());
+                    crate::job::adopt_live_pid(child.pid());
                     outputs.push(Output {
                         index,
                         events,

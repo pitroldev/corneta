@@ -51,6 +51,42 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked --lib shortened_probe_p
 
 For timing, feed the same synthetic 1080p30 and 1080p60 signal to both versions through local MediaMTX. Alternate launch order and use separate loopback receivers. Measure source launch to first decoded frame separately from the time spent probing after the first video packet. Compare audio, video, timestamps and advertised frame rate. Include direct and standby routes. Repeat with late audio, video without audio and non-H.264 inputs. Probe time alone cannot establish a change in sustained CPU use or throughput.
 
+Conversions of live H.264 use `-fpsprobesize 5`. The NVIDIA decoder paces its output by the estimated frame rate, and five frames give the same estimate as the default 40.
+
+## Time to the first picture
+
+MediaMTX lists a path, and lets anybody read it, only after two seconds of media timestamps. It keeps no earlier frames, so a destination that connects between keyframes waits for the next one. Every stage that publishes a path would add both waits to the start of a live. Three rules avoid them.
+
+- The splicer and the shared encoders publish the first packet of each track and continue two seconds later on the media clock. MediaMTX then lists the path at once. No destination receives the gap, because the path cannot be read before it is listed.
+- The splicer queues the input while the destinations connect, until no new reader arrives for 200 ms and for 1.5 seconds at most. For the same reason, shared encoders on NVENC and x264 repeat a keyframe every half second at the start.
+- Corneta reads the path list again when MediaMTX logs a new publisher or a closed connection. The 700 ms poll remains as a fallback. A feed counts as stalled only after 1.4 seconds without new bytes.
+
+HEVC and AV1 inputs keep FFmpeg's full probe and start later.
+
+Measure from the moment MediaMTX accepts OBS to the first data at a loopback receiver. Cover a copy, a portrait conversion and two destinations that share an encoder, at 30 and 60 fps, with the pause screen on and off. Include a source like the one OBS sends from NVENC: it has B-frames, but its parameter sets do not say how many. Repeat when OBS leaves and returns during the live. Every receiver must see increasing timestamps, audio from the start and the same offset between picture and sound.
+
+## Frame choice in conversions
+
+`pick_frames` in [args.rs](../src-tauri/src/engine/args.rs) chooses the frames of each conversion before anything scales them. With `-r` alone, FFmpeg scales every frame, drops the spare ones and leaves a 60 to 30 fps picture about 50 ms behind the sound. The `fps` filter rounds to a fixed grid and stutters when frames fall halfway between two slots. If you change the expression, test several phases between source and output in a disposable contributor checkout.
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --locked --lib picked_frames -- --ignored
+```
+
+## Streaming under CPU load
+
+Windows favors the program in the foreground. When a game fills every CPU thread, programs at normal priority get almost no time. The stream then falls below real time, even when every destination is a copy, and the pause screen takes over because the input looks stalled. During a live, Corneta, MediaMTX and the FFmpeg processes that carry the stream run one step above normal. A job object in [job.rs](../src-tauri/src/job.rs) sets this priority because each sidecar also waits for a hidden console process. Corneta returns to normal when the live ends and keeps any other priority that the user chose for it. Work that the stream does not wait for, such as clips, replay preparation, frame previews and the full loop of a pause video, stays at normal priority. So does the recorder: MediaMTX queues its packets while it waits.
+
+To measure it, hold the foreground with a program that fills every CPU thread and compare media time with wall time at a loopback receiver. Run the OBS stand-in, the receiver and the measuring script above that load, so that only Corneta's share shows up. Start the load during a live, then go live while it runs. Inspect the picture, because a receiver also gets data while the pause screen is on. Check that a recording of at least a minute under load keeps every frame. Record the work the load completes as well, because the stream must not slow the game down.
+
+## Interface during a live
+
+WebView2 receives no message when its window is minimized or hidden and would keep drawing at the monitor's refresh rate during the whole live. [page_visibility.rs](../src-tauri/src/page_visibility.rs) tells it when nobody can see a window. While another program has the focus, `data-window-inactive` stops endless animations and gliding meters. They would redraw the window on the GPU that runs the game and encodes the stream.
+
+A hidden page still has work to do: global shortcuts pass through it. Chromium gives hidden pages idle CPU priority and one timer tick per second, so the `additionalBrowserArgs` in [tauri.conf.json](../src-tauri/tauri.conf.json) turn both off. Every window of the app must use the same arguments, or WebView2 does not open it. Chromium also refuses to start the first sound of a hidden page, so the question reader keeps the main page visible while it is on.
+
+Compare the CPU and GPU use of all WebView2 processes with the window focused, unfocused, minimized and in the tray. Use cycle counts (`QueryProcessCycleTime`). Tick-based process times miss work that starts after a clock tick and ends before the next one. Also time a call from the minimized page to the backend and back while another program fills the CPU.
+
 ## Chat benchmark
 
 Run `pnpm benchmark:chat` in a disposable contributor checkout. It reports p50 and p95 in Node for two synthetic workloads.

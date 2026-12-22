@@ -369,6 +369,17 @@ html[data-window-hidden] *::before,
 html[data-window-hidden] *::after {
   animation-play-state: paused !important;
 }
+/* Endless animations and gliding meters redraw the window at the monitor's refresh rate, on the GPU
+   that runs the game and encodes the stream. They rest while another program has the focus; spinners
+   stay, because they are brief and show progress. */
+html[data-window-inactive] .live-dot::before,
+html[data-window-inactive] .animate-pulse,
+html[data-window-inactive] .animate-shout {
+  animation: none;
+}
+html[data-window-inactive] .live-meter {
+  transition: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),
   ::view-transition-new(root) {

@@ -1,11 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../../lib/types";
 
-const { read, play } = vi.hoisted(() => ({
+const { read, play, listening } = vi.hoisted(() => ({
   read: vi.fn(async () => new ArrayBuffer(44)),
   play: vi.fn(async () => {}),
+  listening: vi.fn(async (_on: boolean) => {}),
 }));
-vi.mock("../../lib/api", () => ({ api: { readQuestion: read } }));
+vi.mock("../../lib/api", () => ({
+  api: { readQuestion: read, setQuestionListening: listening },
+}));
 vi.mock("../../lib/store", () => ({ useStore: { subscribe: () => () => {} } }));
 
 async function open(surface: "main" | "chat") {
@@ -78,6 +81,7 @@ it("uses one native player when the popout starts, pauses or stops automatic rea
     },
   );
   const main = await open("main");
+  expect(listening.mock.calls).toEqual([[false]]);
   const chat = await open("chat");
   chat.act({
     type: "enable",
@@ -87,6 +91,8 @@ it("uses one native player when the popout starts, pauses or stops automatic rea
     filter: null,
   });
   await vi.waitFor(() => expect(chat.state().listening.auto).toBe(true));
+  // The main window may be in the tray, where a page cannot start its first sound on its own.
+  expect(listening.mock.calls).toEqual([[false], [true]]);
   const rows = [
     example("a"),
     example("b"),
@@ -106,5 +112,6 @@ it("uses one native player when the popout starts, pauses or stops automatic rea
   );
   chat.act({ type: "stop" });
   await vi.waitFor(() => expect(main.state().listening.enabled).toBe(false));
+  expect(listening.mock.calls).toEqual([[false], [true], [false]]);
   expect(read).toHaveBeenCalledTimes(2);
 });

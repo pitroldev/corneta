@@ -21,6 +21,7 @@ mod media_tools;
 mod obs;
 mod obs_env;
 mod overlay;
+mod page_visibility;
 mod permissions;
 mod platforms;
 mod question_voice;
@@ -111,6 +112,8 @@ fn show_main(app: &tauri::AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = app.show();
     if let Some(w) = app.get_webview_window("main") {
+        // Drawing resumes first, so the window does not open on a blank page.
+        page_visibility::set(&w, true);
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
@@ -401,6 +404,7 @@ pub fn run() {
             commands::open_external,
             commands::chat_history,
             question_voice::read_question,
+            question_voice::set_question_listening,
             commands::chat_start,
             commands::chat_stop,
             commands::chat_running,
@@ -503,6 +507,8 @@ pub fn run() {
                 .load(Ordering::Acquire)
             {
                 show_main(app.handle());
+            } else if let Some(w) = app.get_webview_window("main") {
+                page_visibility::sync(&w);
             }
             #[cfg(not(corneta_store))]
             if config::load(app.handle()).settings.autostart {
@@ -575,6 +581,15 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // Minimizing and restoring arrive as size changes; leaving the tray, only as focus.
+            if matches!(
+                event,
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Focused(true)
+            ) {
+                if let Some(webview) = window.get_webview_window(window.label()) {
+                    page_visibility::sync(&webview);
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 // Only the main window hides to the tray; the floating chat closes normally.
                 if window.label() != "main" {
@@ -586,6 +601,9 @@ pub fn run() {
                 if cfg.settings.minimize_to_tray {
                     api.prevent_close();
                     let _ = window.hide();
+                    if let Some(webview) = window.get_webview_window(window.label()) {
+                        page_visibility::sync(&webview);
+                    }
                     tray_hide_hint(app, live);
                 } else if live {
                     api.prevent_close();

@@ -7,6 +7,8 @@ const api = vi.hoisted(() => ({
   saveConfig: vi.fn(),
   obsCheck: vi.fn(),
   obsAutoconfigure: vi.fn(),
+  obsSetStream: vi.fn(),
+  start: vi.fn(),
   subscribeConfigChanged: vi.fn(),
 }));
 vi.mock("./api", () => ({ api, IS_TAURI: true, START_CANCELLED: "cancelled" }));
@@ -102,4 +104,30 @@ describe("store OBS persistence barrier", () => {
     });
     expect(api.obsCheck).toHaveBeenCalledOnce();
   });
+
+  it.each([true, false])(
+    "a start asks OBS again instead of trusting the last answer (reachable now: %s)",
+    async (reachable) => {
+      const seen = {
+        reachable: !reachable,
+        pointingAtCorneta: false,
+        width: 0,
+        height: 0,
+        fps: 0,
+      };
+      const config = defaultConfig();
+      Object.assign(config.settings, {
+        encoderApp: "obs",
+        obsManual: true,
+        autoStartObs: true,
+      });
+      store.setState({ config, obs: seen });
+      api.obsCheck.mockResolvedValue({ ...seen, reachable });
+      await expect(store.getState().start()).resolves.toBe(
+        reachable ? "obs-ok" : "manual",
+      );
+      expect(api.obsCheck).toHaveBeenCalledOnce();
+      expect(api.obsSetStream).toHaveBeenCalledTimes(reachable ? 1 : 0);
+    },
+  );
 });

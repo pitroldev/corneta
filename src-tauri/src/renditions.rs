@@ -9,9 +9,16 @@ use std::sync::{
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_shell::{process::CommandEvent, ShellExt};
+use tokio::sync::{broadcast, watch};
 
 const PROGRESS_TIMEOUT: Duration = Duration::from_secs(8);
 const HEALTHY_RUN: Duration = Duration::from_secs(30);
+/// MediaMTX lists a path only after two seconds of timestamps. Moving everything behind the first
+/// packet of each track that far ahead lists it at once, before anybody can read the gap.
+const LIST_AT_ONCE: &str = "setts=pts=PTS+gt(N\\,0)*2/TB:dts=DTS+gt(N\\,0)*2/TB";
+/// Destinations get video from the next keyframe on, so the ones arriving at the start find it soon.
+const EARLY_KEYFRAMES: &str =
+    "expr:if(isnan(prev_forced_t),1,lt(n_forced,6)*gte(t,prev_forced_t+0.5))";
 
 /// Logs arriving is not proof of progress: a stuck encoder can keep printing
 /// the same frame count. Only strictly advancing, finite counters renew its lease.
@@ -44,6 +51,12 @@ impl ProgressWatchdog {
         self.frames = frames;
         self.last_advance = now;
         true
+    }
+
+    /// The second frame carries the timestamps that make MediaMTX list the path. This covers a
+    /// missed announcement, up to half a second later.
+    fn listed(&self) -> bool {
+        self.frames >= 2.0
     }
 
     fn timed_out(&self, now: Instant) -> bool {
@@ -121,6 +134,13 @@ pub(crate) fn plan(
         .enumerate()
         .map(|(index, ((is_vertical, mut args), targets))| {
             let url = format!("{}_rendition_{index}", engine::program_url(config));
+            args.extend(["-bsf:v", LIST_AT_ONCE, "-bsf:a", LIST_AT_ONCE].map(String::from));
+            if matches!(
+                crate::engine_policy::video_codec(&args),
+                Some("h264_nvenc" | "libx264")
+            ) {
+                args.extend(["-force_key_frames", EARLY_KEYFRAMES].map(String::from));
+            }
             args.push(url.clone());
             Plan {
                 targets,
@@ -130,6 +150,11 @@ pub(crate) fn plan(
             }
         })
         .collect()
+}
+
+fn is_path_of(url: &str, path: &str) -> bool {
+    url.strip_suffix(path)
+        .is_some_and(|host| host.ends_with('/'))
 }
 
 #[derive(Clone)]
@@ -155,15 +180,28 @@ impl Rendition {
         }
         Lease(self.demand.clone())
     }
+
+    fn mark_ready(&self) {
+        if !self.ready.swap(true, Ordering::Release) {
+            self.changed.notify_waiters();
+        }
+    }
+}
+
+/// What the shared encoders of one live follow; arrays hold the primary and the vertical input.
+pub(crate) struct Inputs<'a> {
+    pub running: &'a Arc<AtomicBool>,
+    pub signals: [&'a Arc<AtomicBool>; 2],
+    pub sources: &'a [crate::gpu_pipeline::SourceCache; 2],
+    pub feeds: &'a watch::Receiver<[crate::engine_policy::Feed; 2]>,
+    /// Paths as MediaMTX starts to list them.
+    pub published: &'a broadcast::Sender<String>,
 }
 
 pub(crate) fn start(
     app: &AppHandle,
     plans: Vec<Plan>,
-    running: &Arc<AtomicBool>,
-    primary_signal: &Arc<AtomicBool>,
-    vertical_signal: &Arc<AtomicBool>,
-    sources: &[crate::gpu_pipeline::SourceCache; 2],
+    inputs: &Inputs,
     group: &'static str,
 ) -> HashMap<String, Rendition> {
     let mut targets = HashMap::new();
@@ -185,13 +223,12 @@ pub(crate) fn start(
             targets.insert(target, rendition.clone());
         }
         let app = app.clone();
-        let running = running.clone();
-        let cache = sources[usize::from(plan.is_vertical)].clone();
-        let signal = if plan.is_vertical {
-            vertical_signal.clone()
-        } else {
-            primary_signal.clone()
-        };
+        let input = usize::from(plan.is_vertical);
+        let running = inputs.running.clone();
+        let cache = inputs.sources[input].clone();
+        let signal = inputs.signals[input].clone();
+        let feeds = inputs.feeds.clone();
+        let published = inputs.published.clone();
         tauri::async_runtime::spawn(async move {
             let id = format!("__rendition_{group}_{generation}_{index}");
             let mut failures = 0;
@@ -215,7 +252,9 @@ pub(crate) fn start(
                     continue;
                 }
                 let used_gpu_pipeline = accelerated.is_some();
-                let args = accelerated.unwrap_or_else(|| plan.args.clone());
+                let mut args = accelerated.unwrap_or_else(|| plan.args.clone());
+                engine::shorten_conversion_probe(&mut args, feeds.borrow()[input].codec);
+                let mut published = published.subscribe();
                 let spawned = app
                     .shell()
                     .sidecar(crate::media_tools::FFMPEG)
@@ -225,7 +264,7 @@ pub(crate) fn start(
                     rendition.changed.notify_waiters();
                     break;
                 };
-                crate::job::adopt_pid(child.pid());
+                crate::job::adopt_live_pid(child.pid());
                 app.state::<AppState>()
                     .engine
                     .lock()
@@ -240,13 +279,16 @@ pub(crate) fn start(
                     tokio::select! {
                         event = events.recv() => match event {
                             Some(CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes)) => {
-                                if progress.observe(&String::from_utf8_lossy(&bytes), Instant::now()) && !rendition.ready.swap(true,Ordering::Release) {
-                                    rendition.changed.notify_waiters();
+                                if progress.observe(&String::from_utf8_lossy(&bytes), Instant::now()) && progress.listed() {
+                                    rendition.mark_ready();
                                 }
                             }
                             Some(CommandEvent::Terminated(_)) | None => break,
                             _ => {}
                         },
+                        Ok(path) = published.recv() => {
+                            if is_path_of(&rendition.url, &path) { rendition.mark_ready(); }
+                        }
                         _ = watchdog.tick() => {
                             if !running.load(Ordering::Relaxed) || !signal.load(Ordering::Relaxed) { expected_stop = true; break; }
                             if rendition.demand.load(Ordering::Relaxed) == 0 {
@@ -303,6 +345,7 @@ mod tests {
         assert!(!progress.timed_out(start + PROGRESS_TIMEOUT - Duration::from_millis(1)));
         assert!(progress.timed_out(start + PROGRESS_TIMEOUT));
         assert!(progress.observe("frame=   1 fps=0.0", start + Duration::from_secs(1)));
+        assert!(!progress.listed(), "one frame carries no gap to list");
         assert!(!progress.timed_out(start + PROGRESS_TIMEOUT));
         assert!(progress.timed_out(start + PROGRESS_TIMEOUT + Duration::from_secs(1)));
     }
@@ -337,6 +380,7 @@ mod tests {
         for second in 1..=60 {
             let now = start + Duration::from_secs(second);
             assert!(progress.observe(&format!("frame={}", second * 30), now));
+            assert!(progress.listed());
             assert!(!progress.timed_out(now));
         }
         assert!(progress.healthy_run());
@@ -399,9 +443,81 @@ mod tests {
     }
 
     #[test]
+    fn a_published_path_belongs_only_to_its_own_rendition() {
+        let url = "rtmp://127.0.0.1:1935/live/obs_program_rendition_1_base_7";
+        assert!(is_path_of(url, "live/obs_program_rendition_1_base_7"));
+        for other in [
+            "live/obs_program_rendition_1_base_70",
+            "live/obs_program_rendition_1_switch_7",
+            "live/obs_program",
+            "e/obs_program_rendition_1_base_7",
+        ] {
+            assert!(!is_path_of(url, other), "{other}");
+        }
+    }
+
+    fn converted(id: &str) -> crate::config::Target {
+        use crate::config::{InputFeed, Target, TargetEncoding, VideoPreset};
+        Target {
+            id: id.into(),
+            platform_id: "twitch".into(),
+            name: id.into(),
+            enabled: true,
+            protocol: "rtmp".into(),
+            ingest_url: "rtmp://127.0.0.1/unused".into(),
+            has_key: true,
+            encoding: TargetEncoding {
+                action: "transcode".into(),
+                encoder: "auto".into(),
+                preset: Some(VideoPreset {
+                    width: 320,
+                    height: 180,
+                    fps: 30,
+                    video_bitrate_kbps: 800,
+                    audio_bitrate_kbps: 160,
+                    keyframe_sec: 2,
+                }),
+                hybrid_override: None,
+                reframe: None,
+                source_feed: InputFeed::Primary,
+            },
+        }
+    }
+
+    #[test]
+    fn shared_encoders_are_listed_at_once_and_start_with_close_keyframes() {
+        let config = AppConfig {
+            mode: "per-platform".into(),
+            targets: vec![converted("a"), converted("b")],
+            ..AppConfig::default()
+        };
+        // Quick Sync and AMF were not measured with forced keyframes.
+        for (codec, early_keyframes) in [
+            (Some("h264_nvenc"), true),
+            (None, true),
+            (Some("h264_qsv"), false),
+            (Some("h264_amf"), false),
+        ] {
+            let plans = plan(&config, "source", "vertical", codec);
+            let args = &plans[0].args;
+            let value = |flag: &str| {
+                let at = args.iter().position(|arg| arg == flag)?;
+                args.get(at + 1).map(String::as_str)
+            };
+            assert_eq!(value("-bsf:v"), Some(LIST_AT_ONCE));
+            assert_eq!(value("-bsf:a"), Some(LIST_AT_ONCE));
+            assert_eq!(
+                value("-force_key_frames"),
+                early_keyframes.then_some(EARLY_KEYFRAMES),
+                "{codec:?}"
+            );
+            assert_eq!(args.last(), Some(&plans[0].url));
+        }
+    }
+
+    #[test]
     #[cfg(any(windows, target_os = "macos"))]
     fn bundled_ffmpeg_encodes_once_and_egresses_preserve_audio_and_video() {
-        use crate::config::{Target, TargetEncoding, VideoPreset};
         use std::process::Command;
         let ffmpeg = crate::tests::bundled_ffmpeg();
         let dir = std::env::temp_dir().join(format!(
@@ -456,37 +572,10 @@ mod tests {
         .to_vec();
         generate.push(source.clone());
         run(&generate);
-        let first = Target {
-            id: "a".into(),
-            platform_id: "twitch".into(),
-            name: "A".into(),
-            enabled: true,
-            protocol: "rtmp".into(),
-            ingest_url: "rtmp://127.0.0.1/unused".into(),
-            has_key: true,
-            encoding: TargetEncoding {
-                action: "transcode".into(),
-                encoder: "software".into(),
-                preset: Some(VideoPreset {
-                    width: 320,
-                    height: 180,
-                    fps: 30,
-                    video_bitrate_kbps: 800,
-                    audio_bitrate_kbps: 160,
-                    keyframe_sec: 2,
-                }),
-                hybrid_override: None,
-                reframe: None,
-                source_feed: crate::config::InputFeed::Primary,
-            },
-        };
-        let second = Target {
-            id: "b".into(),
-            ..first.clone()
-        };
+        let first = converted("a");
         let mut config = AppConfig {
             mode: "per-platform".into(),
-            targets: vec![first.clone(), second],
+            targets: vec![first.clone(), converted("b")],
             ..AppConfig::default()
         };
         config.settings.loudness_normalize = true;
@@ -494,6 +583,43 @@ mod tests {
         assert_eq!(plans.len(), 1);
         *plans[0].args.last_mut().unwrap() = encoded.clone();
         run(&plans[0].args);
+        // Timestamps in milliseconds, and whether each packet is a keyframe.
+        let packets = |track: &str| -> Vec<(i64, bool)> {
+            let list = run(&[
+                "-v", "error", "-i", &encoded, "-map", track, "-c", "copy", "-f", "framecrc", "-",
+            ]
+            .map(String::from))
+            .stdout;
+            String::from_utf8(list)
+                .unwrap()
+                .lines()
+                .filter(|line| !line.starts_with('#'))
+                .map(|line| {
+                    let dts = line.split(',').nth(1).unwrap().trim().parse().unwrap();
+                    (dts, !line.contains("F=0x0"))
+                })
+                .collect()
+        };
+        for track in ["0:v", "0:a"] {
+            let packets = packets(track);
+            assert!(
+                packets[1].0 - packets[0].0 >= 2_000,
+                "MediaMTX would not list {track} at once: {packets:?}"
+            );
+            assert!(
+                packets[1..]
+                    .windows(2)
+                    .all(|pair| (1..100).contains(&(pair[1].0 - pair[0].0))),
+                "{track} has another gap: {packets:?}"
+            );
+        }
+        let keyframes: Vec<i64> = packets("0:v")
+            .into_iter()
+            .filter_map(|(dts, key)| key.then_some(dts))
+            .collect();
+        let steps: Vec<i64> = keyframes.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        assert_eq!(steps.first(), Some(&2_500), "half a second and the gap");
+        assert!(steps[1..].iter().all(|step| *step == 500), "{steps:?}");
         let decoded_hashes = |input: &str, track: &str| {
             run(&[
                 "-v", "error", "-i", input, "-map", track, "-f", "framemd5", "-",

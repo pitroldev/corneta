@@ -110,6 +110,18 @@ fn region_crop(region: CropBox, min_zoom: f64, out_w: u32, out_h: u32) -> String
     format!("crop={cw}:{ch}:(iw-{cw})*{x:.4}:(ih-{ch})*{y:.4},scale={out_w}:{out_h},setsar=1")
 }
 
+/// Takes the frame nearest to each output time before anything scales it. `-r` alone converts every frame
+/// first, then drops the spare ones so late that the picture trails the sound by about 50 ms.
+///
+/// The choice follows the source's own rhythm: rounding to a fixed grid (`fps`) stutters whenever frames
+/// fall halfway between two slots. Slots count output frames, and `ld(0)` is the next one to fill. It leans
+/// towards the frames it gets, and after a start or a gap it restarts a quarter into the following slot.
+pub(crate) fn pick_frames(fps: u32) -> String {
+    format!(
+        "select=if(isnan(prev_t)+gte((1.5*t-prev_t/2)*{fps}\\,ld(0))\\,st(0\\,if(gt(t*{fps}-ld(0)\\,1)\\,floor(t*{fps})+1.25\\,1+ld(0)+(t*{fps}-ld(0))/8)))"
+    )
+}
+
 /// The camera region stacked over the main one, inside a single-input `-vf` graph so
 /// renditions and the copy path keep treating it as one filter.
 fn split_filter(reframe: &Reframe, out_w: u32, out_h: u32) -> Option<String> {
@@ -228,6 +240,20 @@ fn add_input(args: &mut Vec<String>, source: &str, copied_video: Option<VideoCod
     args.extend(["-i".into(), source.into()]);
 }
 
+/// FFmpeg otherwise estimates the frame rate of a live H.264 input from 40 frames, over a second at
+/// 30 fps. The GPU decoder paces its output by this estimate, and five frames settle on the same value.
+pub(crate) fn shorten_conversion_probe(args: &mut Vec<String>, codec: Option<VideoCodec>) {
+    let Some(input) = args.iter().position(|arg| arg == "-i") else {
+        return;
+    };
+    let live = args
+        .get(input + 1)
+        .is_some_and(|url| url.starts_with("rtmp://") || url.starts_with("rtmps://"));
+    if live && codec == Some(VideoCodec::H264) && !args.iter().any(|arg| arg == "-fpsprobesize") {
+        args.splice(input..input, ["-fpsprobesize", "5"].map(String::from));
+    }
+}
+
 pub fn ffmpeg_args_for_target(
     config: &AppConfig,
     t: &Target,
@@ -251,7 +277,7 @@ pub fn ffmpeg_args_for_target(
         } else {
             format!("scale={}:{}", p.width.max(2), p.height.max(2))
         };
-        let vf = vaapi::filter(vf, upload);
+        let vf = vaapi::filter(format!("{},{vf}", pick_frames(fps)), upload);
         // Overrides originate in raw config; bound them before computing `vbr * 2`.
         let vbr = br_override
             .unwrap_or(p.video_bitrate_kbps)
@@ -787,7 +813,7 @@ mod tests {
             .find(|w| w[0] == "-vf")
             .map(|w| w[1].as_str())
             .unwrap();
-        assert_eq!(vf, "scale=1080:1920");
+        assert_eq!(vf, format!("{},scale=1080:1920", pick_frames(60)));
 
         // Disabled vertical target does not register the vertical path.
         let mut disabled = tt;
@@ -1290,9 +1316,124 @@ mod tests {
         assert!(s.contains("-b:v 4500k"), "br_override applied: {s}");
         assert!(s.contains("-maxrate 4500k"));
         assert!(s.contains("-bufsize 9000k"), "bufsize = vbr*2");
-        assert!(s.contains("-vf scale=1920:1080"), "landscape scaling: {s}");
+        assert!(
+            s.contains(&format!("-vf {},scale=1920:1080 ", pick_frames(60))),
+            "landscape scaling: {s}"
+        );
         assert!(s.contains("-g 120"), "gop = fps*keyframe_sec (60*2): {s}");
         assert!(!s.contains("loudnorm"));
+    }
+
+    #[test]
+    fn conversions_pick_their_frames_before_any_picture_work() {
+        let mut split = tgt("tiktok", Some(preset(720, 1280, 30, 3000)));
+        split.encoding.reframe = Some(split_reframe(None));
+        for (target, fps, picture) in [
+            (
+                tgt("twitch", Some(preset(1280, 720, 60, 4500))),
+                60,
+                "scale=",
+            ),
+            (
+                tgt("tiktok", Some(preset(720, 1280, 30, 3000))),
+                30,
+                "crop=",
+            ),
+            (split, 30, "split=2[cam][main];"),
+        ] {
+            let config = cfg("per-platform", vec![target.clone()]);
+            let args = ffmpeg_args_for_target(
+                &config,
+                &target,
+                "key",
+                None,
+                "rtmp://127.0.0.1/live/obs",
+                None,
+            );
+            let vf = &args[args.iter().position(|arg| arg == "-vf").unwrap() + 1];
+            let picker = pick_frames(fps);
+            assert!(vf.starts_with(&format!("{picker},{picture}")), "{vf}");
+            assert!(
+                !picker.replace("\\,", "").contains(','),
+                "an unescaped comma would end the filter: {picker}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_known_live_h264_conversions_shorten_the_frame_rate_probe() {
+        let target = tgt("twitch", Some(preset(1280, 720, 30, 4000)));
+        let config = cfg("per-platform", vec![target.clone()]);
+        let live = "rtmp://127.0.0.1/live/obs";
+        for (source, codec, shortened) in [
+            (live, Some(VideoCodec::H264), true),
+            (live, Some(VideoCodec::Hevc), false),
+            (live, Some(VideoCodec::Av1), false),
+            (live, None, false),
+            ("input.flv", Some(VideoCodec::H264), false),
+        ] {
+            let original = ffmpeg_args_for_target(&config, &target, "key", None, source, None);
+            let mut args = original.clone();
+            shorten_conversion_probe(&mut args, codec);
+            if shortened {
+                let input = args.iter().position(|arg| arg == "-i").unwrap();
+                assert_eq!(args[input - 2..input], ["-fpsprobesize", "5"]);
+                args.drain(input - 2..input);
+            }
+            assert_eq!(args, original, "{source} {codec:?}");
+        }
+        let relay = ffmpeg_args_for_relay(&target, "key", live, Some(VideoCodec::H264));
+        let mut args = relay.clone();
+        shorten_conversion_probe(&mut args, Some(VideoCodec::H264));
+        assert_eq!(args, relay, "a copy keeps its own, shorter probe");
+    }
+
+    /// Millisecond timestamps, as in FLV, and a source whose brightness is the frame number.
+    #[test]
+    #[ignore = "requires verified FFmpeg on PATH in a disposable contributor checkout"]
+    fn picked_frames_keep_an_even_rhythm_and_stay_close_to_their_time() {
+        for (source_fps, fps) in [(60, 30), (30, 30), (60, 60), (50, 25)] {
+            let source_ms = 1000.0 / f64::from(source_fps);
+            for phase_ms in (0..40).step_by(4) {
+                let output = std::process::Command::new("ffmpeg")
+                    .args(["-v", "error", "-nostdin", "-f", "lavfi", "-i"])
+                    .arg(format!(
+                        "color=black:s=16x16:r={source_fps}:d=4,format=gray,geq=lum=N"
+                    ))
+                    .arg("-vf")
+                    .arg(format!(
+                        "settb=1/1000,setpts=PTS+{phase_ms},{}",
+                        pick_frames(fps)
+                    ))
+                    .args(["-r", &fps.to_string(), "-fps_mode", "cfr"])
+                    .args(["-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"])
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                let frames: Vec<f64> = output
+                    .stdout
+                    .chunks_exact(16 * 16)
+                    .map(|frame| f64::from(frame[0]))
+                    .collect();
+                let case = format!("{source_fps} to {fps} fps, {phase_ms} ms: {frames:?}");
+                assert!(frames.len() >= 90, "{case}");
+                let step = f64::from(source_fps / fps);
+                let uneven = frames
+                    .windows(2)
+                    .filter(|pair| pair[1] - pair[0] != step)
+                    .count();
+                assert!(uneven <= 3, "{uneven} uneven steps, {case}");
+                for (slot, frame) in frames.iter().enumerate().skip(10) {
+                    let shown = slot as f64 * 1000.0 / f64::from(fps);
+                    let late = shown - (frame * source_ms + f64::from(phase_ms));
+                    assert!(late.abs() <= 34.0, "{late:.0} ms late at {slot}, {case}");
+                }
+            }
+        }
     }
 
     #[test]
