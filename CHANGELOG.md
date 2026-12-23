@@ -16,6 +16,11 @@ in English and Portuguese, with the installers.
 - Vertical versions with a separate camera area use less CPU on NVIDIA cards.
 - Corneta stops drawing its window while it is minimized or in the tray, and rests its animations while you use another program.
 
+### Fixed
+
+- **Find camera** recognizes the streamer in more webcams, including dark rooms and faces that fill the screen, and avoids picking a character, photo or emote instead.
+- The camera area of a suggested clip follows the edges of the webcam instead of running into the content next to it. A webcam beside the content is no longer repeated in the content area.
+
 ## [0.20.1] - 2026-12-20
 
 ### Changed

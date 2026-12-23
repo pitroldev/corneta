@@ -1,13 +1,14 @@
-import {
-  detectCamera,
-  MAX_FRAME_WIDTH,
-  MIN_FRAME_ASPECT,
-} from "./cameraDetection";
-import modelUrl from "./facefinder.bin?url";
+import { MAX_FRAME_SIDE } from "./cameraDetection";
+import modelUrl from "./face_detection_yunet_2023mar.onnx?url";
+import { createFaceDetector } from "./faceDetector";
 
-let weights: Promise<ArrayBuffer> | undefined;
+let detector: Promise<ReturnType<typeof createFaceDetector>> | undefined;
 self.onmessage = async (
-  event: MessageEvent<{ gray: Uint8Array; width: number; height: number }>,
+  event: MessageEvent<{
+    rgba: Uint8ClampedArray;
+    width: number;
+    height: number;
+  }>,
 ) => {
   // Dedicated workers receive browser-delivered messages with a null source and often an empty origin.
   if (
@@ -19,23 +20,26 @@ self.onmessage = async (
   const { data } = event;
   try {
     if (
-      !(data?.gray instanceof Uint8Array) ||
+      !(data?.rgba instanceof Uint8ClampedArray) ||
       !Number.isInteger(data.width) ||
       !Number.isInteger(data.height) ||
       data.width <= 0 ||
-      data.width > MAX_FRAME_WIDTH ||
       data.height <= 0 ||
-      data.height > data.width / MIN_FRAME_ASPECT ||
-      data.gray.length !== data.width * data.height
+      Math.max(data.width, data.height) > MAX_FRAME_SIDE ||
+      data.rgba.length !== data.width * data.height * 4
     )
       throw new Error("Invalid camera frame");
-    weights ??= fetch(modelUrl).then((r) => {
-      if (!r.ok) throw new Error("Face model unavailable");
-      return r.arrayBuffer();
+    const { rgba, width, height } = data;
+    detector ??= fetch(modelUrl).then(async (response) => {
+      if (!response.ok) throw new Error("Face model unavailable");
+      return createFaceDetector(await response.arrayBuffer());
     });
-    self.postMessage({
-      face: detectCamera(await weights, data.gray, data.width, data.height),
-    });
+    const faces = (await detector)(rgba, width, height);
+    const gray = new Uint8Array(width * height);
+    for (let i = 0; i < gray.length; i++)
+      gray[i] =
+        (rgba[4 * i] * 77 + rgba[4 * i + 1] * 150 + rgba[4 * i + 2] * 29) >> 8;
+    self.postMessage({ faces, gray }, { transfer: [gray.buffer] });
   } catch {
     self.postMessage({ error: true });
   }

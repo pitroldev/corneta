@@ -1,9 +1,8 @@
 import { api, type ClipSegmentSlice } from "./api";
 import {
-  MAX_FRAME_WIDTH,
-  MIN_FRAME_ASPECT,
-  stableCamera,
-  type Face,
+  MAX_FRAME_SIDE,
+  proposeCamera,
+  type CameraFrame,
 } from "./cameraDetection";
 
 function waitFor(
@@ -34,12 +33,8 @@ function waitFor(
 }
 
 function detect(worker: Worker, frame: ImageData, signal: AbortSignal) {
-  const { data, width, height } = frame;
-  const gray = new Uint8Array(width * height);
-  for (let i = 0; i < gray.length; i++)
-    gray[i] =
-      (data[4 * i] * 77 + data[4 * i + 1] * 150 + data[4 * i + 2] * 29) >> 8;
-  return new Promise<Face | null>((resolve, reject) => {
+  const { data: rgba, width, height } = frame;
+  return new Promise<CameraFrame>((resolve, reject) => {
     const timeout = setTimeout(fail, 10000);
     function finish() {
       clearTimeout(timeout);
@@ -57,10 +52,10 @@ function detect(worker: Worker, frame: ImageData, signal: AbortSignal) {
       if (data.error) fail();
       else {
         finish();
-        resolve(data.face);
+        resolve(data);
       }
     };
-    worker.postMessage({ width, height, gray }, [gray.buffer]);
+    worker.postMessage({ width, height, rgba }, [rgba.buffer]);
   });
 }
 
@@ -101,7 +96,7 @@ export async function analyzeClip(
     url: string | undefined,
     frame = "",
     aspect = 0;
-  const hits: (Face | null)[] = [];
+  const frames: CameraFrame[] = [];
   async function release() {
     if (!url) return;
     const previous = url;
@@ -126,14 +121,19 @@ export async function analyzeClip(
         const ratio = video.videoWidth / video.videoHeight;
         if (
           !Number.isFinite(ratio) ||
-          ratio < MIN_FRAME_ASPECT ||
+          ratio < 0.5 ||
           ratio > 4 ||
           (aspect && Math.abs(aspect - ratio) > 0.02)
         )
           throw new Error("Inconsistent dimensions");
-        aspect = ratio;
-        canvas.width = Math.min(MAX_FRAME_WIDTH, video.videoWidth);
-        canvas.height = Math.round(canvas.width / ratio);
+        // Later recordings keep the first one's size, because frames are compared pixel by pixel.
+        if (!aspect) {
+          aspect = ratio;
+          const side = Math.max(video.videoWidth, video.videoHeight);
+          const scale = Math.min(1, MAX_FRAME_SIDE / side);
+          canvas.width = Math.round(video.videoWidth * scale);
+          canvas.height = Math.round(video.videoHeight * scale);
+        }
       }
       signal.throwIfAborted();
       const target = Math.max(
@@ -147,17 +147,21 @@ export async function analyzeClip(
       }
       signal.throwIfAborted();
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      if (hits.length === 2) frame = canvas.toDataURL("image/jpeg", 0.9);
-      hits.push(
+      if (frames.length === 2) frame = canvas.toDataURL("image/jpeg", 0.9);
+      frames.push(
         await detect(
           worker,
           context.getImageData(0, 0, canvas.width, canvas.height),
           signal,
         ),
       );
-      onProgress(hits.length);
+      onProgress(frames.length);
     }
-    return { frame, aspect, proposal: stableCamera(hits, aspect) };
+    return {
+      frame,
+      aspect,
+      proposal: proposeCamera(frames, canvas.width, canvas.height),
+    };
   } finally {
     worker.terminate();
     await release();

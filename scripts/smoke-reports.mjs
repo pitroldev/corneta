@@ -296,16 +296,42 @@ try {
   const cameraResult = await evaluate(`(async () => {
     const worker = new Worker('/assets/${cameraWorker}', { type: 'module' });
     try {
-      const gray = new Uint8Array(160 * 90);
-      const result = await new Promise((resolve, reject) => {
+      const context = new OffscreenCanvas(320, 180).getContext('2d');
+      const oval = (color, x, y, width, height) => {
+        context.fillStyle = color;
+        context.beginPath();
+        context.ellipse(x, y, width, height, 0, 0, 2 * Math.PI);
+        context.fill();
+      };
+      context.fillStyle = '#50606f';
+      context.fillRect(0, 0, 320, 180);
+      oval('#322319', 200, 89, 45, 52);
+      oval('#e0ac8c', 200, 100, 36, 45);
+      for (const x of [185, 215]) {
+        oval('#3c281e', x, 85, 9, 2);
+        oval('#f5f5f5', x, 94, 7, 4);
+        oval('#281e19', x, 94, 3, 4);
+      }
+      oval('#be8269', 200, 109, 5, 5);
+      oval('#aa4646', 200, 124, 14, 4);
+      const { data: rgba } = context.getImageData(0, 0, 320, 180);
+      const { faces, gray } = await new Promise((resolve, reject) => {
         worker.onmessage = event => resolve(event.data);
         worker.onerror = () => reject(Error('Camera worker failed'));
-        worker.postMessage({ width: 160, height: 90, gray }, [gray.buffer]);
+        worker.postMessage({ width: 320, height: 180, rgba }, [rgba.buffer]);
       });
-      return { result, detached: gray.byteLength === 0 };
+      return {
+        centers: faces.map(face => [face.x + face.width / 2, face.y + face.height / 2].map(at => Math.round(at / 20) * 20)),
+        pixels: gray.length,
+        detached: rgba.byteLength === 0,
+      };
     } finally { worker.terminate(); }
   })()`);
-  assert.deepEqual(cameraResult, { result: { face: null }, detached: true });
+  assert.deepEqual(cameraResult, {
+    centers: [[200, 100]],
+    pixels: 320 * 180,
+    detached: true,
+  });
 
   stage = "large-report-worker";
   const workerFile = assets.find((file) =>
