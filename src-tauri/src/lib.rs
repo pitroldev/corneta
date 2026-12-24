@@ -17,6 +17,12 @@ mod job;
 mod keys;
 #[cfg(target_os = "linux")]
 mod linux_desktop;
+#[cfg(target_os = "linux")]
+mod linux_vault;
+#[cfg(target_os = "macos")]
+mod mac_install;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 mod media_tools;
 mod obs;
 mod obs_env;
@@ -43,6 +49,8 @@ mod telemetry;
 mod updater;
 mod vaapi;
 mod wake;
+#[cfg(not(windows))]
+mod window_memory;
 
 // The library test harness also needs Tauri's Common Controls v6 manifest.
 #[cfg(all(test, target_os = "windows", target_env = "msvc"))]
@@ -54,6 +62,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+#[cfg(target_os = "linux")]
+use tauri::webview::PageLoadEvent;
 use tauri::Manager;
 
 struct NativeMenu {
@@ -72,6 +82,8 @@ pub(crate) fn apply_native_language(app: &tauri::AppHandle, setting: &str) {
         let _ = menu.show.set_text(Msg::TrayOpen.text(locale));
         let _ = menu.quit.set_text(Msg::TrayQuit.text(locale));
     }
+    #[cfg(target_os = "macos")]
+    mac_menu::show(app);
     let snapshot = app
         .state::<AppState>()
         .engine
@@ -186,6 +198,37 @@ fn shutdown_engine(app: &tauri::AppHandle) {
     commands::close_auto_broadcasts(app, generation, false);
 }
 
+fn record_exit(app: &tauri::AppHandle) {
+    #[cfg(not(windows))]
+    window_memory::keep_all(app);
+    let telemetry = &app.state::<AppState>().telemetry;
+    telemetry.record_clean_exit(app, engine_live(app));
+    telemetry.shutdown();
+}
+
+/// Cmd+Q, Quit in the menu bar or the Dock, and a logout end the app through AppKit, which Tauri
+/// reports only when it is too late to ask about a live.
+#[cfg(target_os = "macos")]
+fn answer_native_quit(app: &tauri::AppHandle) {
+    static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+    extern "C" fn may_quit() -> libc::c_int {
+        let Some(app) = APP.get() else { return 1 };
+        if engine_live(app) {
+            request_quit(app);
+            return 0;
+        }
+        shutdown_engine(app);
+        record_exit(app);
+        1
+    }
+    unsafe extern "C" {
+        fn corneta_answer_quit(may_quit: extern "C" fn() -> libc::c_int);
+    }
+    let _ = APP.set(app.clone());
+    // SAFETY: setup runs on the main thread, where AppKit later calls the static function.
+    unsafe { corneta_answer_quit(may_quit) }
+}
+
 /// Versions up to 0.13 downloaded OCR models for the removed privacy guard; delete only those files.
 fn remove_retired_ocr_models(app: &tauri::AppHandle) {
     let Ok(dir) = app.path().app_config_dir().map(|d| d.join("ocr-models")) else {
@@ -233,26 +276,52 @@ fn tray_hide_hint(app: &tauri::AppHandle, live: bool) {
     }
 }
 
-/// Keep the borderless window reachable on small displays, allowing space for the taskbar.
+/// Keep the borderless window reachable on small displays.
+#[cfg(not(target_os = "macos"))]
 fn clamp_window_to_screen(w: &tauri::WebviewWindow) {
-    let Ok(Some(monitor)) = w.current_monitor() else {
+    let (Ok(Some(monitor)), Ok(size)) = (w.current_monitor(), w.inner_size()) else {
         return;
     };
-    let scale = monitor.scale_factor();
-    if scale <= 0.0 {
-        return;
+    let fitted = fit_to_screen(
+        size,
+        monitor.size().height,
+        monitor.work_area(),
+        monitor.scale_factor(),
+    );
+    if let Some((fitted, position)) = fitted.filter(|_| !w.is_maximized().unwrap_or(false)) {
+        let _ = w.set_size(fitted);
+        // Centering would use the size from before, because GTK applies the new one later.
+        let _ = w.set_position(position);
+        #[cfg(target_os = "linux")]
+        if size.width > monitor.size().width || size.height > monitor.size().height {
+            linux_desktop::place_again(w);
+        }
     }
-    let mon_h = monitor.size().height as f64 / scale;
-    let max_h = (mon_h - 72.0).max(480.0); // Reserve taskbar space in logical pixels.
-    let Ok(size) = w.inner_size() else {
-        return;
-    };
-    let cur_h = size.height as f64 / scale;
-    if cur_h > max_h {
-        let cur_w = size.width as f64 / scale;
-        let _ = w.set_size(tauri::LogicalSize::new(cur_w, max_h));
-        let _ = w.center();
-    }
+}
+
+/// The size and place of a window that does not fit beside the taskbar or panels.
+#[cfg(not(target_os = "macos"))]
+fn fit_to_screen(
+    size: tauri::PhysicalSize<u32>,
+    screen_height: u32,
+    free: &tauri::PhysicalRect<i32, u32>,
+    scale: f64,
+) -> Option<(tauri::PhysicalSize<u32>, tauri::PhysicalPosition<i32>)> {
+    // Wayland counts its panels as free space, so part of the height always stays out.
+    let panels = (72.0 * scale) as u32;
+    let height = free.size.height.min(screen_height.saturating_sub(panels));
+    let fitted = tauri::PhysicalSize::new(
+        size.width.min(free.size.width),
+        size.height.min(height.max((480.0 * scale) as u32)),
+    );
+    let middle = |room: u32, used: u32| (room.saturating_sub(used) / 2) as i32;
+    (fitted != size).then(|| {
+        let position = tauri::PhysicalPosition::new(
+            free.position.x + middle(free.size.width, fitted.width),
+            free.position.y + middle(free.size.height, fitted.height),
+        );
+        (fitted, position)
+    })
 }
 
 /// WebSocket TLS (Twitch, Kick, Cinefy, alerts) builds its rustls config from the process default.
@@ -264,6 +333,8 @@ fn install_tls_provider() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let startup_started = std::time::Instant::now();
+    #[cfg(target_os = "linux")]
+    linux_desktop::prepare_graphics();
     install_tls_provider();
     let builder = tauri::Builder::default()
         // Register first to prevent competing ingest listeners or duplicate engines.
@@ -282,29 +353,29 @@ pub fn run() {
                 .level(log::LevelFilter::Info)
                 .max_file_size(5 * 1024 * 1024)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(5))
-                .target(tauri_plugin_log::Target::new(
-                    tauri_plugin_log::TargetKind::Stdout,
-                ))
-                .target(tauri_plugin_log::Target::new(
-                    tauri_plugin_log::TargetKind::LogDir {
+                // `target` adds to a default file called Corneta, the same one where names ignore case.
+                .targets([
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
                         file_name: Some("corneta".into()),
-                    },
-                ))
+                    }),
+                ])
                 .build(),
         )
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        // Visibility is decided at startup: a login start stays in the tray.
-        .plugin(
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(
-                    tauri_plugin_window_state::StateFlags::all()
-                        & !tauri_plugin_window_state::StateFlags::VISIBLE,
-                )
-                .build(),
-        )
         .plugin(tauri_plugin_dialog::init());
+    // Visibility is decided at startup: a login start stays in the tray.
+    #[cfg(windows)]
+    let builder = builder.plugin(
+        tauri_plugin_window_state::Builder::default()
+            .with_state_flags(
+                tauri_plugin_window_state::StateFlags::all()
+                    & !tauri_plugin_window_state::StateFlags::VISIBLE,
+            )
+            .build(),
+    );
     #[cfg(not(target_os = "linux"))]
     let builder = builder.plugin(tauri_plugin_autostart::init(
         tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -328,6 +399,21 @@ pub fn run() {
     // Store and contributor builds must not replace themselves with an NSIS release.
     #[cfg(not(any(corneta_contributor, corneta_store)))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .enable_macos_default_menu(false)
+        .on_menu_event(mac_menu::run);
+    // Wayland knows the display of a window only once it is on screen.
+    #[cfg(target_os = "linux")]
+    let builder = builder.on_page_load(|webview, load| {
+        let main = webview.label() == "main" && load.event() == PageLoadEvent::Finished;
+        if main && linux_desktop::uses_wayland() {
+            let window = webview.get_webview_window("main");
+            if let Some(window) = window.filter(|w| w.is_visible().unwrap_or(false)) {
+                clamp_window_to_screen(&window);
+            }
+        }
+    });
     builder
         .manage(AppState {
             config_cache: Default::default(),
@@ -436,6 +522,9 @@ pub fn run() {
             commands::export_diagnostics,
             commands::register_shortcut,
             commands::uses_desktop_shortcuts,
+            commands::has_tray,
+            commands::can_pin_windows,
+            commands::open_window_menu,
             commands::manage_desktop_shortcuts,
             commands::obs_check,
             commands::mark_moment,
@@ -497,9 +586,29 @@ pub fn run() {
                     );
                 });
             }
+            #[cfg(target_os = "macos")]
+            {
+                mac_menu::show(app.handle());
+                answer_native_quit(app.handle());
+                commands::notify_in_front();
+                job::work_in_background();
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(name) = linux_desktop::graphics_variable() {
+                log::info!("graphics: {name}=1 because of the NVIDIA driver");
+            }
             if let Some(w) = app.get_webview_window("main") {
-                permissions::grant_av_permissions(&w);
+                permissions::grant_page_permissions(&w);
+                #[cfg(target_os = "linux")]
+                linux_desktop::reload_after_crash(&w);
+                #[cfg(windows)]
                 clamp_window_to_screen(&w);
+                #[cfg(not(windows))]
+                {
+                    let main = app.config().app.windows.first();
+                    let least = main.and_then(|main| main.min_width.zip(main.min_height));
+                    window_memory::restore(&w, least.unwrap_or_default());
+                }
             }
             if app
                 .state::<AppState>()
@@ -521,9 +630,11 @@ pub fn run() {
                     use tauri_plugin_autostart::ManagerExt;
                     let handle = app.handle().clone();
                     std::thread::spawn(move || {
-                        if matches!(handle.autolaunch().is_enabled(), Ok(false))
-                            && config::load(&handle).settings.autostart
-                        {
+                        #[cfg(target_os = "macos")]
+                        let outdated = mac_install::login_entry_is_outdated(&handle);
+                        #[cfg(not(target_os = "macos"))]
+                        let outdated = matches!(handle.autolaunch().is_enabled(), Ok(false));
+                        if outdated && config::load(&handle).settings.autostart {
                             if let Err(error) = handle.autolaunch().enable() {
                                 log::warn!(
                                     "autostart: could not register the login entry: {error}"
@@ -581,6 +692,16 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            #[cfg(not(windows))]
+            match event {
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::Moved(_) => {
+                    window_memory::changed(window);
+                }
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    window_memory::keep(window.app_handle(), window.label());
+                }
+                _ => {}
+            }
             // Minimizing and restoring arrive as size changes; leaving the tray, only as focus.
             if matches!(
                 event,
@@ -595,48 +716,32 @@ pub fn run() {
                 if window.label() != "main" {
                     return;
                 }
+                api.prevent_close();
                 let app = window.app_handle();
                 let cfg = config::load(app);
-                let live = engine_live(app);
-                if cfg.settings.minimize_to_tray {
-                    api.prevent_close();
+                if cfg.settings.minimize_to_tray
+                    && tauri::async_runtime::block_on(commands::has_tray())
+                {
                     let _ = window.hide();
+                    #[cfg(target_os = "linux")]
+                    window_memory::come_back_here(window);
                     if let Some(webview) = window.get_webview_window(window.label()) {
                         page_visibility::sync(&webview);
                     }
-                    tray_hide_hint(app, live);
-                } else if live {
-                    api.prevent_close();
-                    request_quit(app);
+                    tray_hide_hint(app, engine_live(app));
                 } else {
-                    shutdown_engine(app);
+                    // An open chat would keep Corneta running with no way back to this window.
+                    request_quit(app);
                 }
             }
         })
         .build(tauri::generate_context!())
         .expect("failed to start Corneta")
-        .run(|app, event| {
+        .run(|app, event| match event {
             #[cfg(target_os = "macos")]
-            match &event {
-                tauri::RunEvent::Reopen { .. } => request_main_window(app),
-                // A native Quit request bypasses the window close handler.
-                tauri::RunEvent::ExitRequested {
-                    api, code: None, ..
-                } => {
-                    if engine_live(app) {
-                        api.prevent_exit();
-                        request_quit(app);
-                        return;
-                    }
-                    shutdown_engine(app);
-                }
-                _ => {}
-            }
-            if let tauri::RunEvent::ExitRequested { .. } = event {
-                let telemetry = &app.state::<AppState>().telemetry;
-                telemetry.record_clean_exit(app, engine_live(app));
-                telemetry.shutdown();
-            }
+            tauri::RunEvent::Reopen { .. } => request_main_window(app),
+            tauri::RunEvent::ExitRequested { .. } => record_exit(app),
+            _ => {}
         });
 }
 
@@ -651,6 +756,40 @@ mod tests {
                 env!("CORNETA_BUILD_TARGET"),
                 std::env::consts::EXE_SUFFIX
             ))
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_window_larger_than_the_screen_fits_beside_its_panels() {
+        use tauri::{PhysicalPosition, PhysicalRect, PhysicalSize};
+        let fit = |size: (u32, u32), screen_height, free: (i32, i32, u32, u32), scale| {
+            super::fit_to_screen(
+                PhysicalSize::new(size.0, size.1),
+                screen_height,
+                &PhysicalRect {
+                    position: PhysicalPosition::new(free.0, free.1),
+                    size: PhysicalSize::new(free.2, free.3),
+                },
+                scale,
+            )
+            .map(|(size, place)| (place.x, place.y, size.width, size.height))
+        };
+        let full_hd = (0, 0, 1920, 1040);
+        assert_eq!(fit((1080, 800), 1080, full_hd, 1.0), None);
+        // Windows keeps its margin above the taskbar.
+        let laptop = (0, 0, 1366, 728);
+        assert_eq!(
+            fit((1080, 800), 768, laptop, 1.0),
+            Some((143, 16, 1080, 696))
+        );
+        // Wayland reports the whole display, here the second one.
+        let whole = (1920, 0, 1366, 768);
+        assert_eq!(
+            fit((1080, 800), 768, whole, 1.0),
+            Some((2063, 36, 1080, 696))
+        );
+        let tiny = (0, 25, 800, 400);
+        assert_eq!(fit((1080, 800), 500, tiny, 1.0), Some((0, 25, 800, 480)));
     }
 
     #[test]

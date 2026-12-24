@@ -23,6 +23,11 @@
           "libva2",
           "xdg-utils",
           "zlib1g"
+        ],
+        "recommends": [
+          "espeak-ng",
+          "fonts-noto-color-emoji",
+          "gnome-keyring | kwallet6 | libkf5wallet-bin"
         ]
       }
     }

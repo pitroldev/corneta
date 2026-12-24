@@ -73,6 +73,53 @@ static int core_path(char *path, size_t size) {
     return 0;
 }
 
+static void leave_out_bundled_paths(const char *appdir) {
+    const char *value = getenv("LD_LIBRARY_PATH");
+    if (value == NULL) return;
+    char *paths = strdup(value), *kept = calloc(1, strlen(value) + 1), *state = NULL;
+    if (paths != NULL && kept != NULL) {
+        size_t length = strlen(appdir);
+        for (char *path = strtok_r(paths, ":", &state); path; path = strtok_r(NULL, ":", &state)) {
+            char next = strncmp(path, appdir, length) == 0 ? path[length] : ':';
+            if (next == '/' || next == '\0') continue;
+            if (*kept) strcat(kept, ":");
+            strcat(kept, path);
+        }
+        if (*kept) setenv("LD_LIBRARY_PATH", kept, 1);
+        else unsetenv("LD_LIBRARY_PATH");
+    }
+    free(paths);
+    free(kept);
+}
+
+/* The libva inside the AppImage looks for GPU drivers only where Ubuntu keeps them and refuses
+   drivers newer than itself, so other distributions would encode on the CPU. The bundled copy
+   stays as the fallback, and the tools find their other libraries next to themselves. */
+static void prefer_system_drivers(void) {
+    static const char *const directories[] = {
+        "/usr/lib64",
+#if defined(__x86_64__)
+        "/usr/lib/x86_64-linux-gnu",
+#elif defined(__aarch64__)
+        "/usr/lib/aarch64-linux-gnu",
+#endif
+        "/usr/lib"
+    };
+    const char *appdir = getenv("APPDIR"), *chosen = getenv("LD_PRELOAD");
+    if (appdir == NULL || *appdir == '\0') return;
+    leave_out_bundled_paths(appdir);
+    for (size_t i = 0; i < sizeof(directories) / sizeof(directories[0]); i++) {
+        char libva[64], libva_drm[64], preload[PATH_MAX];
+        snprintf(libva, sizeof(libva), "%s/libva.so.2", directories[i]);
+        snprintf(libva_drm, sizeof(libva_drm), "%s/libva-drm.so.2", directories[i]);
+        if (access(libva, R_OK) != 0 || access(libva_drm, R_OK) != 0) continue;
+        int length = snprintf(preload, sizeof(preload), "%s:%s%s%s", libva, libva_drm,
+                              chosen ? ":" : "", chosen ? chosen : "");
+        if (length > 0 && (size_t)length < sizeof(preload)) setenv("LD_PRELOAD", preload, 1);
+        return;
+    }
+}
+
 int main(int argc, char **argv) {
     (void)argc;
     /* Lifetime descriptors must never reuse an absent standard stream. */
@@ -82,6 +129,7 @@ int main(int argc, char **argv) {
     }
     char core[PATH_MAX];
     if (core_path(core, sizeof(core)) != 0) return EXIT_FAILURE;
+    prefer_system_drivers();
 
     /* pidfds observe process exit rather than the death of the spawning thread. */
     pid_t parent = getppid();

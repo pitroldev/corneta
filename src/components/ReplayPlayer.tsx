@@ -26,6 +26,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { IS_MAC } from "../lib/api/runtime";
 import { useConfirm } from "../lib/useConfirm";
 import { useI18n } from "../lib/i18n";
 import { toast } from "../lib/toast";
@@ -377,6 +378,8 @@ export function ReplayPlayer({
     v.playbackRate = rate;
     v.volume = volume;
     v.muted = muted;
+    // WebKit on macOS stops at the metadata, and the stage would stay black until someone plays it.
+    if (IS_MAC) v.preload = "auto";
     applyPendingSeek();
   };
 

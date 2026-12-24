@@ -203,6 +203,7 @@ export function ChatComposer({
         )}
         <Input
           ref={composerRef}
+          spellCheck
           value={draft}
           onChange={(e) => {
             // A single visible channel is an implicit choice even if another connects mid-draft.

@@ -291,3 +291,10 @@ export function recapToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
     ),
   );
 }
+
+/** Call this while handling the click: WebKit refuses a copy requested later, even for the image. */
+export function copyRecap(canvas: HTMLCanvasElement): Promise<void> {
+  return navigator.clipboard.write([
+    new ClipboardItem({ "image/png": recapToBlob(canvas) }),
+  ]);
+}

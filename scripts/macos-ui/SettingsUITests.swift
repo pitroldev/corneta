@@ -5,11 +5,15 @@ final class SettingsUITests: XCTestCase {
     @MainActor
     private func click(_ element: XCUIElement, in web: XCUIElement) throws {
         XCTAssertTrue(element.waitForExistence(timeout: 15), "Missing \(element) in \(web.debugDescription)")
+        // The edge of the window, where a control may peek out, resizes it.
+        let ready = {
+            element.isHittable && (web.frame.contains(element.frame) || element.frame.height > web.frame.height)
+        }
         for _ in 0..<8 {
-            if element.isHittable { break }
+            if ready() { break }
             web.scroll(byDeltaX: 0, deltaY: -420)
         }
-        XCTAssertTrue(element.isHittable, "Control is outside the visible settings page: \(element)")
+        XCTAssertTrue(ready(), "Control is outside the visible settings page: \(element)")
         element.click()
     }
 
@@ -65,6 +69,33 @@ final class SettingsUITests: XCTestCase {
             NSPredicate(format: "label == %@ OR title == %@", "General", "General")
         ).firstMatch
         try click(general, in: web)
+    }
+
+    @MainActor
+    private func setHotkeyWithTheMouse(in app: XCUIApplication) throws {
+        let web = app.webViews.firstMatch
+        try click(web.buttons["Mark moment set a hotkey"].firstMatch, in: web)
+        app.typeKey("m", modifierFlags: [.control, .option])
+        let saved = web.buttons["Mark moment Ctrl+⌥+M"].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 10),
+                      "The clicked button did not receive the keys. \(web.debugDescription)")
+    }
+
+    // Hosted Macs turn on Reduce Motion, with which lists once opened outside the window on macOS 15.
+    @MainActor
+    private func openLanguageList(in app: XCUIApplication) throws {
+        let web = app.webViews.firstMatch
+        let list = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ AND elementType IN %@", "Language",
+                        [XCUIElement.ElementType.comboBox.rawValue, XCUIElement.ElementType.popUpButton.rawValue])
+        ).firstMatch
+        try click(list, in: web)
+        let option = web.descendants(matching: .any).matching(
+            NSPredicate(format: "label == %@ OR title == %@ OR value == %@", "Português", "Português", "Português")
+        ).firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 10), "The language list did not open. \(web.debugDescription)")
+        XCTAssertTrue(web.frame.contains(option.frame), "The language list is outside the window: \(option.frame)")
+        app.typeKey(.escape, modifierFlags: [])
     }
 
     @MainActor
@@ -141,6 +172,7 @@ final class SettingsUITests: XCTestCase {
         let skip = web.buttons["Skip setup"].firstMatch
         // The fresh Contributor profile opens setup after WebKit loads its configuration.
         XCTAssertTrue(skip.waitForExistence(timeout: 60), "First-time setup did not appear in the installed app")
+        XCTAssertTrue(web.buttons["Minimize"].firstMatch.isHittable, "First-time setup blocks the title bar")
         skip.click()
         let decline = web.buttons["Turn both off"].firstMatch
         let settingsButton = web.buttons["Settings"].firstMatch
@@ -152,6 +184,8 @@ final class SettingsUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed, "The app did not leave first-time setup")
         if decline.exists && decline.isHittable { decline.click() }
         try openGeneralSettings(in: web)
+        try setHotkeyWithTheMouse(in: app)
+        try openLanguageList(in: app)
 
         let backup = output.appendingPathComponent("corneta-config.json")
         try click(web.buttons["Export"].firstMatch, in: web)

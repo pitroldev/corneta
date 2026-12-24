@@ -102,12 +102,9 @@ function harness() {
     setSinkId: vi.fn(async (_output: string) => {}),
     onended: null as null | (() => void),
   };
-  const player = new QuestionPlayer({
-    changed: () => {},
-    read,
-    create: () => audio as unknown as HTMLAudioElement,
-  });
-  return { player, read, audio };
+  const create = vi.fn(() => audio as unknown as HTMLAudioElement);
+  const player = new QuestionPlayer({ changed: () => {}, read, create });
+  return { player, read, audio, create };
 }
 it("starts with new questions only, deduplicates and respects pause, end and device choice", async () => {
   const { player, read, audio } = harness();
@@ -152,15 +149,67 @@ it("cancels pending speech after moderation without leaking late audio", async (
   expect(player.state.phase).toBe("idle");
   player.stop();
 });
-it("never falls back to speakers if the requested output fails", async () => {
-  const { player, audio, read } = harness();
-  audio.setSinkId.mockRejectedValueOnce(new Error("Disconnected"));
+it("chooses the output inside the click and keeps it for every question", async () => {
+  const { player, read, audio, create } = harness();
   player.enable("monitor");
+  expect(audio.setSinkId.mock.calls).toEqual([["monitor"]]);
   player.enqueue(questionOf(make("a"))!);
-  await vi.waitFor(() => expect(player.state.problem).toBe("device"));
-  expect(player.state.enabled).toBe(false);
-  expect(read).not.toHaveBeenCalled();
-  expect(audio.play).not.toHaveBeenCalled();
+  player.enqueue(questionOf(make("b", "Falta quanto tempo?"))!);
+  for (const reads of [1, 2]) {
+    await vi.waitFor(() => expect(player.state.phase).toBe("playing"));
+    expect(read).toHaveBeenCalledTimes(reads);
+    audio.onended!();
+  }
+  expect(player.state.phase).toBe("idle");
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(audio.setSinkId).toHaveBeenCalledTimes(1);
+  player.stop();
+});
+it("starts a sound again after its window went out of sight, but not after other failures", async () => {
+  const problems = [
+    ["AbortError", 2, null],
+    ["NotSupportedError", 1, "playback"],
+  ] as const;
+  for (const [name, plays, problem] of problems) {
+    const { player, audio } = harness();
+    audio.play.mockRejectedValueOnce(new DOMException("Refused", name));
+    player.enable("default");
+    player.enqueue(questionOf(make("a"))!);
+    await vi.waitFor(() => expect(player.state.phase).not.toBe("loading"));
+    expect(audio.play).toHaveBeenCalledTimes(plays);
+    expect(player.state).toMatchObject({ enabled: !problem, problem });
+    player.stop();
+  }
+});
+it("does not start a sound again after it was skipped", async () => {
+  const { player, audio } = harness();
+  let refuse!: (error: Error) => void;
+  audio.play.mockReturnValueOnce(
+    new Promise((_resolve, reject) => {
+      refuse = reject;
+    }),
+  );
+  player.enable("default");
+  player.enqueue(questionOf(make("a"))!);
+  await vi.waitFor(() => expect(audio.play).toHaveBeenCalledOnce());
+  player.next();
+  refuse(new DOMException("Refused", "AbortError"));
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(audio.play).toHaveBeenCalledOnce();
+  expect(player.state).toMatchObject({ enabled: true, phase: "idle" });
+  player.stop();
+});
+it("never falls back to speakers if the requested output fails", async () => {
+  for (const questions of [[], [make("a")]]) {
+    const { player, audio, read } = harness();
+    audio.setSinkId.mockRejectedValueOnce(new Error("Disconnected"));
+    player.enable("monitor");
+    for (const question of questions) player.enqueue(questionOf(question)!);
+    await vi.waitFor(() => expect(player.state.problem).toBe("device"));
+    expect(player.state.enabled).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+    expect(audio.play).not.toHaveBeenCalled();
+  }
 });
 it("bounds the queue and drops resolved or ineligible questions before playback", () => {
   const { player } = harness();

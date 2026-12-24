@@ -46,6 +46,28 @@ def check(launcher, directory, stop_host):
             if process.poll() is None:
                 process.kill()
 
+def check_libraries(launcher, core):
+    """In an AppImage, the tools must load the libva that matches the GPU drivers of the system."""
+    core.write_text('#!/bin/sh\nprintf "%s\\n" "$LD_LIBRARY_PATH" "$LD_PRELOAD"\n')
+    inherited = "/bundle/usr/lib/:/driver/lib:/bundle-other/lib"
+
+    def libraries(**variables):
+        environment = {**os.environ, "LD_LIBRARY_PATH": inherited, **variables}
+        environment.pop("LD_PRELOAD", None)
+        result = subprocess.run([launcher], env=environment, stdout=subprocess.PIPE, text=True, check=True)
+        return result.stdout.splitlines()
+
+    if libraries() != [inherited, ""]:
+        raise RuntimeError("The media launcher changed the libraries of an installed package")
+    paths, preload = libraries(APPDIR="/bundle")
+    if paths != "/driver/lib:/bundle-other/lib":
+        raise RuntimeError(f"The media tool still searches the AppImage first: {paths}")
+    system = [Path(library) for library in preload.split(":")]
+    if [library.name for library in system] != ["libva.so.2", "libva-drm.so.2"] or not all(
+        library.is_file() and library.is_relative_to("/usr") for library in system
+    ):
+        raise RuntimeError(f"The media tool does not load the libva of the system: {preload}")
+
 if __name__ == "__main__":
     machine = os.uname().machine
     if sys.platform == "darwin":
@@ -65,3 +87,5 @@ if __name__ == "__main__":
             core.chmod(0o755)
             for stop_host in (False, True):
                 check(launcher, directory, stop_host)
+            if sys.platform == "linux":
+                check_libraries(launcher, core)

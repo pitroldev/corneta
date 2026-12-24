@@ -89,7 +89,9 @@ impl ResourceSampler {
             let percent = unsafe { corneta_gpu_utilization() };
             (0.0..=100.0).contains(&percent).then_some(percent)
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "linux")]
+        let gpu = published_gpu_load(std::path::Path::new("/sys/class/drm"));
+        #[cfg(windows)]
         let gpu = gpu_sample.as_ref().map(GpuSample::global);
         let under_pressure = cpu >= PRESSURE_THRESHOLD
             || gpu.is_some_and(|value| value >= PRESSURE_THRESHOLD)
@@ -334,13 +336,27 @@ struct GpuSample {
 }
 
 impl GpuSample {
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     fn global(&self) -> f64 {
         let (three_d, encode) = self.by_pid.values().fold((0.0, 0.0), |acc, value| {
             (acc.0 + value.gpu_3d, acc.1 + value.gpu_encode)
         });
         three_d.max(encode).clamp(0.0, 100.0)
     }
+}
+
+/// AMD's driver publishes its load here. NVIDIA's comes from `nvidia-smi`, and Intel's needs root.
+#[cfg(target_os = "linux")]
+fn published_gpu_load(cards: &std::path::Path) -> Option<f64> {
+    std::fs::read_dir(cards)
+        .ok()?
+        .filter_map(|card| {
+            let load = card.ok()?.path().join("device/gpu_busy_percent");
+            let load = std::fs::read_to_string(load).ok()?;
+            load.trim().parse::<f64>().ok()
+        })
+        .filter(|percent| (0.0..=100.0).contains(percent))
+        .max_by(f64::total_cmp)
 }
 
 #[cfg(windows)]
@@ -599,6 +615,24 @@ mod tests {
         update_pressure_burst(&mut was_under_pressure, &mut ticks_left, false);
         update_pressure_burst(&mut was_under_pressure, &mut ticks_left, true);
         assert_eq!(ticks_left, PRESSURE_DETAIL_TICKS);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reads_the_busiest_card_that_publishes_its_load() {
+        let cards = tempfile::tempdir().unwrap();
+        let publish = |card: &str, load: &str| {
+            let device = cards.path().join(card).join("device");
+            std::fs::create_dir_all(&device).unwrap();
+            std::fs::write(device.join("gpu_busy_percent"), load).unwrap();
+        };
+        std::fs::create_dir(cards.path().join("card0")).unwrap();
+        assert_eq!(published_gpu_load(cards.path()), None);
+        publish("card1", "7\n");
+        publish("card2", "93\n");
+        publish("card3", "unknown\n");
+        assert_eq!(published_gpu_load(cards.path()), Some(93.0));
+        assert_eq!(published_gpu_load(&cards.path().join("missing")), None);
     }
 
     #[cfg(windows)]

@@ -9,6 +9,7 @@ import type { useReportDetailData } from "./useReportDetailData";
 import { fileStamp, useI18n, type Fmt, type I18n } from "../../lib/i18n";
 import { PLATFORMS } from "../../lib/platforms";
 import {
+  copyRecap,
   drawRecap,
   recapToBlob,
   RECAP_HEIGHT,
@@ -132,7 +133,8 @@ export function RecapModal({
         frame = requestAnimationFrame(paint);
         return;
       }
-      const context = canvas.getContext("2d");
+      // Some graphics drivers never hand back what the GPU drew, and the image is copied and saved.
+      const context = canvas.getContext("2d", { willReadFrequently: true });
       if (!context) {
         toast.error(t("reports.recap.error.canvas"));
         return;
@@ -158,10 +160,7 @@ export function RecapModal({
     if (!canvas) return;
     setBusy("copy");
     try {
-      const blob = await recapToBlob(canvas);
-      await navigator.clipboard.write([
-        new ClipboardItem({ "image/png": blob }),
-      ]);
+      await copyRecap(canvas);
       toast.success(t("reports.recap.copied"));
     } catch {
       toast.error(t("reports.recap.error.copy"));
@@ -174,14 +173,14 @@ export function RecapModal({
     if (!canvas) return;
     setBusy("download");
     try {
-      const url = URL.createObjectURL(await recapToBlob(canvas));
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = `${t("reports.file.live")}-${fileStamp(data.meta.startedAt)}.png`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const image = await recapToBlob(canvas);
+      const saved = await api.saveTextFile({
+        name: `${t("reports.file.live")}-${fileStamp(data.meta.startedAt)}.png`,
+        label: t("reports.recap.png"),
+        ext: "png",
+        content: new Uint8Array(await image.arrayBuffer()),
+      });
+      if (saved) toast.success(t("reports.recap.saved"));
     } catch (error) {
       toast.error(t("reports.recap.error.download", { err: errMsg(error) }));
     } finally {

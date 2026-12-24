@@ -286,7 +286,7 @@ export const deck = {
     "O celular não conseguiu falar com o PC. Confere estas três coisas:",
   "deck.notfound.open": "A Corneta tá aberta no PC?",
   "deck.notfound.openBody":
-    "Pode estar na bandeja, perto do relógio. O modo deck precisa estar ligado.",
+    "Pode estar escondida perto do relógio. O modo deck precisa estar ligado.",
   "deck.notfound.retry": "Tentar de novo",
   "deck.notfound.title": "Não achei a Corneta",
   "deck.notfound.trying": "Tentando…",

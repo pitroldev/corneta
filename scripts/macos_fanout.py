@@ -46,6 +46,37 @@ def stall_obs_reader(app, target):
     os.kill(matches[0], signal.SIGSTOP)
 
 
+def quit_during_live(app):
+    """The Dock and a logout send this request. Corneta must ask first and stay open without an answer."""
+    script = """
+import AppKit
+func alerts() -> [Int: pid_t] {
+    let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+    return windows.reduce(into: [:]) { found, window in
+        guard window[kCGWindowOwnerName as String] as? String == "UserNotificationCenter",
+              let number = window[kCGWindowNumber as String] as? Int,
+              let owner = window[kCGWindowOwnerPID as String] as? pid_t else { return }
+        found[number] = owner
+    }
+}
+let earlier = alerts()
+let app = NSRunningApplication(processIdentifier: pid_t(CommandLine.arguments[1])!)!
+guard app.terminate() else { fatalError("macOS did not deliver the quit request") }
+for _ in 0..<150 {
+    Thread.sleep(forTimeInterval: 0.1)
+    guard let alert = alerts().first(where: { earlier[$0.key] == nil }) else { continue }
+    // An alert whose process ends counts as cancelled.
+    kill(alert.value, SIGTERM)
+    exit(0)
+}
+fatalError("Corneta did not ask before ending the live")
+"""
+    subprocess.run(["swift", "-e", script, str(app.pid)], check=True, timeout=120)
+    time.sleep(2)
+    if app.poll() is not None:
+        raise RuntimeError(f"Corneta quit during a live without an answer, status {app.poll()}")
+
+
 class Receiver:
     def __init__(self, ffmpeg, work, port, cleanup):
         directory = Path(cleanup.enter_context(tempfile.TemporaryDirectory(dir=work)))
@@ -97,7 +128,8 @@ def check_fanout(work, target, binaries):
         raise RuntimeError("Fan-out checks require the isolated hosted OBS fixture")
     script = Path(__file__).with_name("fixtures").joinpath("macos-fanout.js").read_bytes()
     phases = iter(("disconnect", "reconnect", "standby", "restored",
-                   "stall-reader", "standby", "manual", "restored", "stopped", "rehearsed", "panels"))
+                   "stall-reader", "standby", "manual", "restored", "quit", "restored", "stopped",
+                   "rehearsed", "panels", "background"))
     assets = Path("dist/assets").resolve(strict=True)
     legal = re.search(r'LEGAL_ACCEPT_VERSION = "([\d-]+)"', Path("src/lib/legal.ts").read_text()).group(1)
     page = (assets.parent / "index.html").read_text().replace(
@@ -125,6 +157,8 @@ def check_fanout(work, target, binaries):
                 interrupted = Receiver(binaries / "ffmpeg", work, 19382, cleanup)
             elif name == "stall-reader":
                 stall_obs_reader(app, target)
+            elif name == "quit":
+                quit_during_live(app)
             elif name in ("standby", "manual", "restored"):
                 healthy.sample(live=name == "restored")
                 interrupted.sample(live=name == "restored")
@@ -141,6 +175,7 @@ def check_fanout(work, target, binaries):
                         observed = log.read_text().splitlines() if log.is_file() else []
                         raise RuntimeError(f"Unexpected native file panels: {observed}")
                     time.sleep(0.1)
+            elif name == "background":
                 complete = True
 
         class Fixture(BaseHTTPRequestHandler):
@@ -220,7 +255,7 @@ def check_fanout(work, target, binaries):
         app = subprocess.Popen([target / "debug/corneta"], cwd=work, env=env, start_new_session=True)
         cleanup.callback(terminate, app)
         server.timeout = 0.5
-        deadline = time.monotonic() + 380
+        deadline = time.monotonic() + 480
         while not complete and failure is None and app.poll() is None and time.monotonic() < deadline:
             server.handle_request()
         if failure is not None:

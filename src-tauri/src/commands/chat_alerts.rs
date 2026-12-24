@@ -58,24 +58,54 @@ pub fn alerts_stop(app: AppHandle) {
 pub async fn open_chat_window(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window("chat") {
         let _ = w.show();
+        let _ = w.unminimize();
         let _ = w.set_focus();
         return Ok(());
     }
+    let least = (300.0, 360.0);
     let mut window =
         tauri::WebviewWindowBuilder::new(&app, "chat", tauri::WebviewUrl::App("chat.html".into()))
             .title(Msg::WindowChatPopoutTitle.now())
             .inner_size(380.0, 600.0)
-            .min_inner_size(300.0, 360.0)
+            .min_inner_size(least.0, least.1)
             .resizable(true)
             .always_on_top(true)
-            .decorations(false);
+            // The chat floats over other apps, and on macOS a click from one of them only activates it.
+            .accept_first_mouse(true)
+            .decorations(false)
+            .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
     // WebView2 refuses windows of one app that start with different browser arguments.
     let main = app.config().app.windows.first();
     if let Some(args) = main.and_then(|main| main.additional_browser_args.as_deref()) {
         window = window.additional_browser_args(args);
     }
-    window.build().map_err(|e| e.to_string())?;
+    // On Wayland, GTK takes its own frame out of the size of a window that opens visible.
+    let show_later = cfg!(target_os = "linux");
+    let window = window
+        .visible(!show_later)
+        .build()
+        .map_err(|e| e.to_string())?;
+    crate::permissions::grant_page_permissions(&window);
+    #[cfg(target_os = "linux")]
+    crate::linux_desktop::reload_after_crash(&window);
+    #[cfg(not(windows))]
+    crate::window_memory::restore(&window, least);
+    #[cfg(target_os = "macos")]
+    float_over_full_screen(&window);
+    if show_later {
+        window.show().map_err(|e| e.to_string())?;
+    }
     Ok(())
+}
+
+/// While pinned, the chat follows whoever plays or works in full screen.
+#[cfg(target_os = "macos")]
+fn float_over_full_screen(window: &tauri::WebviewWindow) {
+    unsafe extern "C" {
+        fn corneta_float_chat(window: *mut libc::c_void);
+    }
+    // SAFETY: Tauri hands over the live NSWindow of this page on the main thread.
+    let _ = window.with_webview(|webview| unsafe { corneta_float_chat(webview.ns_window()) });
 }
 
 /// Probe once without starting the persistent alert connection.

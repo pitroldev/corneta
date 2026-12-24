@@ -92,7 +92,7 @@ pub fn apply_setting(setting: &str) -> Locale {
 }
 
 /// Match OS language preferences by base language, like the frontend's matchLocale.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "linux", test))]
 fn match_tag(tag: &str) -> Option<Locale> {
     let base = tag
         .split(['-', '_'])
@@ -158,7 +158,23 @@ pub fn system_locale() -> Locale {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos")))]
+/// WebKitGTK takes the page language from this same process locale, which GTK reads from the environment.
+#[cfg(target_os = "linux")]
+pub fn system_locale() -> Locale {
+    // SAFETY: a null locale only asks for the current name, a C string copied before it can change.
+    let name = unsafe {
+        let name = libc::setlocale(libc::LC_CTYPE, std::ptr::null());
+        if name.is_null() {
+            return DEFAULT_LOCALE;
+        }
+        std::ffi::CStr::from_ptr(name)
+            .to_string_lossy()
+            .into_owned()
+    };
+    match_tag(&name).unwrap_or(DEFAULT_LOCALE)
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub fn system_locale() -> Locale {
     DEFAULT_LOCALE
 }
@@ -301,6 +317,12 @@ messages! {
     VaultSecretTooBig = "rust.vault.secretTooBig" =>
         pt: "segredo excede o limite de 8 KiB",
         en: "that secret is over the 8 KiB limit";
+    VaultUnavailable = "rust.vault.unavailable" =>
+        pt: "este computador não tem um cofre de senhas ativo, e é nele que a Corneta guarda as suas chaves. Instale e ative o GNOME Keyring ou o KWallet e tente de novo.",
+        en: "this computer has no password vault running, and that's where Corneta keeps your keys. Install and turn on GNOME Keyring or KWallet, then try again.";
+    VaultSaveFailed = "rust.vault.saveFailed" =>
+        pt: "não consegui gravar no cofre do sistema; desbloqueie-o e tente novamente",
+        en: "I couldn't write to the system vault; unlock it and try again";
     VaultDeleteAccessDenied = "rust.vault.deleteAccessDenied" =>
         pt: "o sistema não permitiu apagar a credencial; desbloqueie o cofre e tente novamente",
         en: "The system did not allow deleting the credential; unlock the vault and try again";
@@ -542,6 +564,10 @@ messages! {
     UpdateFailed = "rust.update.failed" =>
         pt: "Não consegui concluir a atualização. Confira sua conexão e tente de novo.",
         en: "Couldn't complete the update. Check your connection and try again.";
+    #[cfg(any(target_os = "macos", test))]
+    NotInstalled = "rust.app.notInstalled" =>
+        pt: "A Corneta está aberta direto do arquivo que você baixou. Arraste ela pra pasta Aplicativos, abra por lá e tente de novo.",
+        en: "Corneta is open straight from the file you downloaded. Drag it to the Applications folder, open it from there and try again.";
     #[cfg(any(windows, test))]
     StoreUpdateFailed = "rust.update.storeFailed" =>
         pt: "Não consegui consultar ou atualizar pela Microsoft Store. Confira sua conexão e sua conta na Store e tente novamente.",
@@ -710,6 +736,83 @@ messages! {
         pt: "configuração desconhecida",
         en: "I don't know that setting";
 
+    #[cfg(any(target_os = "macos", test))]
+    MenuAbout { name: &'a str } = "rust.menu.about" =>
+        pt: "Sobre a {name}",
+        en: "About {name}";
+    #[cfg(any(target_os = "macos", test))]
+    MenuServices = "rust.menu.services" =>
+        pt: "Serviços",
+        en: "Services";
+    #[cfg(any(target_os = "macos", test))]
+    MenuHide { name: &'a str } = "rust.menu.hide" =>
+        pt: "Ocultar {name}",
+        en: "Hide {name}";
+    #[cfg(any(target_os = "macos", test))]
+    MenuHideOthers = "rust.menu.hideOthers" =>
+        pt: "Ocultar Outros",
+        en: "Hide Others";
+    #[cfg(any(target_os = "macos", test))]
+    MenuShowAll = "rust.menu.showAll" =>
+        pt: "Mostrar Tudo",
+        en: "Show All";
+    #[cfg(any(target_os = "macos", test))]
+    MenuQuit { name: &'a str } = "rust.menu.quit" =>
+        pt: "Encerrar {name}",
+        en: "Quit {name}";
+    #[cfg(any(target_os = "macos", test))]
+    MenuFile = "rust.menu.file" =>
+        pt: "Arquivo",
+        en: "File";
+    #[cfg(any(target_os = "macos", test))]
+    MenuClose = "rust.menu.close" =>
+        pt: "Fechar Janela",
+        en: "Close Window";
+    #[cfg(any(target_os = "macos", test))]
+    MenuEdit = "rust.menu.edit" =>
+        pt: "Editar",
+        en: "Edit";
+    #[cfg(any(target_os = "macos", test))]
+    MenuUndo = "rust.menu.undo" =>
+        pt: "Desfazer",
+        en: "Undo";
+    #[cfg(any(target_os = "macos", test))]
+    MenuRedo = "rust.menu.redo" =>
+        pt: "Refazer",
+        en: "Redo";
+    #[cfg(any(target_os = "macos", test))]
+    MenuCut = "rust.menu.cut" =>
+        pt: "Cortar",
+        en: "Cut";
+    #[cfg(any(target_os = "macos", test))]
+    MenuCopy = "rust.menu.copy" =>
+        pt: "Copiar",
+        en: "Copy";
+    #[cfg(any(target_os = "macos", test))]
+    MenuPaste = "rust.menu.paste" =>
+        pt: "Colar",
+        en: "Paste";
+    #[cfg(any(target_os = "macos", test))]
+    MenuSelectAll = "rust.menu.selectAll" =>
+        pt: "Selecionar Tudo",
+        en: "Select All";
+    #[cfg(any(target_os = "macos", test))]
+    MenuWindow = "rust.menu.window" =>
+        pt: "Janela",
+        en: "Window";
+    #[cfg(any(target_os = "macos", test))]
+    MenuMinimize = "rust.menu.minimize" =>
+        pt: "Minimizar",
+        en: "Minimize";
+    #[cfg(any(target_os = "macos", test))]
+    MenuZoom = "rust.menu.zoom" =>
+        pt: "Zoom",
+        en: "Zoom";
+    #[cfg(any(target_os = "macos", test))]
+    MenuHelp = "rust.menu.help" =>
+        pt: "Ajuda",
+        en: "Help";
+
     TrayOpen = "rust.tray.open" =>
         pt: "Abrir Corneta",
         en: "Open Corneta";
@@ -732,14 +835,14 @@ messages! {
         pt: "Sua live continua no ar",
         en: "Your stream is still live";
     TrayLiveHintBody = "rust.tray.liveHintBody" =>
-        pt: "A Corneta ficou na bandeja, perto do relógio. Pra sair de vez, use o menu da bandeja.",
-        en: "Corneta is in the system tray, near the clock. To quit, use its tray menu.";
+        pt: "A Corneta ficou perto do relógio. Pra sair de vez, use o menu do ícone.",
+        en: "Corneta is near the clock. To quit, use the menu of its icon.";
     TrayIdleHintTitle = "rust.tray.idleHintTitle" =>
         pt: "A Corneta continua aqui",
         en: "Corneta is still running";
     TrayIdleHintBody = "rust.tray.idleHintBody" =>
-        pt: "Ela ficou na bandeja, perto do relógio — não fechou. Pra sair de vez, use o menu da bandeja.",
-        en: "It's in the system tray, near the clock — it hasn't closed. To quit, use its tray menu.";
+        pt: "Ela ficou perto do relógio — não fechou. Pra sair de vez, use o menu do ícone.",
+        en: "It's near the clock — it hasn't closed. To quit, use the menu of its icon.";
     TrayTooltipIdle = "rust.tray.tooltip.idle" =>
         pt: "Corneta",
         en: "Corneta";
@@ -807,6 +910,9 @@ messages! {
     ObsRefusedRequest { req_type: &'a str, response: &'a str } = "rust.obs.refusedRequest" =>
         pt: "o OBS recusou {req_type}: {response}",
         en: "OBS turned down {req_type}: {response}";
+    ObsWithoutBrowserSource = "rust.obs.withoutBrowserSource" =>
+        pt: "esse OBS veio sem a fonte Navegador (Browser Source), que a Corneta usa pra pôr isso na cena. No Linux, instale o OBS pelo Flathub ou, no Ubuntu, pelo PPA oficial do OBS.",
+        en: "This OBS came without the Browser source, which Corneta uses to put this in your scene. On Linux, install OBS from Flathub or, on Ubuntu, from the official OBS PPA.";
     ObsSourceNameTaken { input_name: &'a str, kind: &'a str } = "rust.obs.sourceNameTaken" =>
         pt: "já existe uma fonte \"{input_name}\" no OBS (do tipo {kind}). Renomeie ou apague pra a Mesa usar esse nome.",
         en: "There's already a source called \"{input_name}\" in OBS (a {kind}). Rename or delete it so the Table can use that name.";
@@ -1306,6 +1412,8 @@ mod tests {
         assert_eq!(match_tag("en-GB"), Some(Locale::En));
         assert_eq!(match_tag("EN"), Some(Locale::En));
         assert_eq!(match_tag("es-ES"), None);
+        assert_eq!(match_tag("pt_BR.UTF-8"), Some(Locale::PtBr));
+        assert_eq!(match_tag("C.UTF-8"), None);
         assert_eq!(match_tag(""), None);
         assert_eq!(system_locale(), match_tag(system_locale().tag()).unwrap());
     }

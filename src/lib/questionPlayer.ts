@@ -41,7 +41,8 @@ interface Dependencies {
 
 export class QuestionPlayer {
   state = { ...initialListening };
-  private active: HTMLAudioElement | null = null;
+  private audio: HTMLAudioElement | null = null;
+  private routed: Promise<void> = Promise.resolve();
   private url: string | null = null;
   private pending: Question[] = [];
   // A manual choice may come from a second window with a different platform filter.
@@ -62,18 +63,18 @@ export class QuestionPlayer {
   private resetAudio() {
     this.serial++;
     clearTimeout(this.timer);
-    if (this.active) {
-      this.active.onended = this.active.onerror = null;
-      this.active.pause();
-      this.active.removeAttribute("src");
-      this.active.load();
-      this.active = null;
+    if (this.audio) {
+      this.audio.onended = this.audio.onerror = null;
+      this.audio.pause();
+      this.audio.removeAttribute("src");
+      this.audio.load();
     }
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = null;
   }
   stop(problem: SpeechProblem = null) {
     this.resetAudio();
+    this.audio = null;
     this.pending = [];
     this.recently.clear();
     this.seen.clear();
@@ -88,10 +89,22 @@ export class QuestionPlayer {
   }
   enable(sink: string) {
     this.stop();
+    const audio = this.deps.create();
+    this.audio = audio;
+    // WebKit accepts an output only while the page answers a click, so one element plays every question.
+    this.routed = this.route(audio, sink);
     this.update({ enabled: true, sink });
+    void this.routed.catch(() => {
+      if (this.audio === audio) this.stop("device");
+    });
+  }
+  private async route(audio: HTMLAudioElement, sink: string) {
+    if (sink === "default") return;
+    if (!audio.setSinkId) throw new Error("Audio routing unavailable");
+    await audio.setSinkId(sink);
   }
   volume(volume: number) {
-    if (this.active) this.active.volume = volume;
+    if (this.audio) this.audio.volume = volume;
     this.update({ volume });
   }
   setScope(filter: PlatformFilter, members: boolean, messages: ChatMessage[]) {
@@ -189,20 +202,15 @@ export class QuestionPlayer {
     if (this.recently.size > 400)
       this.recently.delete(this.recently.keys().next().value!);
     this.update({ current: item, phase: "loading", problem: null });
-    void this.play(item, this.serial);
+    if (this.audio) void this.play(this.audio, item, this.serial);
   }
-  private async play(item: Question, serial: number) {
+  private async play(audio: HTMLAudioElement, item: Question, serial: number) {
     let problem: SpeechProblem = "device";
     try {
-      const audio = this.deps.create();
-      this.active = audio;
       this.timer = setTimeout(() => {
         if (serial === this.serial) this.stop(problem);
       }, 15_000);
-      if (this.state.sink !== "default") {
-        if (!audio.setSinkId) throw new Error("Audio routing unavailable");
-        await audio.setSinkId(this.state.sink);
-      }
+      await this.routed;
       if (serial !== this.serial) return;
       problem = "voice";
       const wav = await this.deps.read(spokenText(item));
@@ -217,7 +225,7 @@ export class QuestionPlayer {
       audio.onerror = () => {
         if (this.serial === serial) this.stop("playback");
       };
-      await audio.play();
+      await this.start(audio, serial);
       if (serial === this.serial) {
         clearTimeout(this.timer);
         this.update({ phase: "playing" });
@@ -226,15 +234,22 @@ export class QuestionPlayer {
       if (serial === this.serial) this.stop(problem);
     }
   }
+  /** WebKit gives up on a sound that is still starting when its window goes out of sight. */
+  private start(audio: HTMLAudioElement, serial: number) {
+    return audio.play().catch((error: Error) => {
+      if (serial !== this.serial || error.name !== "AbortError") throw error;
+      return audio.play();
+    });
+  }
   toggle() {
-    const audio = this.active,
+    const audio = this.audio,
       serial = this.serial;
     if (!audio) return;
     if (this.state.phase === "playing") {
       audio.pause();
       this.update({ phase: "paused" });
     } else if (this.state.phase === "paused") {
-      void audio.play().then(
+      void this.start(audio, serial).then(
         () => {
           if (this.serial === serial) this.update({ phase: "playing" });
         },

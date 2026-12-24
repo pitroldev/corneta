@@ -733,6 +733,14 @@ pub fn add_or_update_browser_source(
 ) -> Result<(), String> {
     let mut socket = connect_identify(host, port, password)?;
 
+    // Ubuntu and Debian build OBS without the plugin behind this source.
+    let kinds = request(&mut socket, "GetInputKindList", "corneta-kinds")?;
+    let kinds = kinds.get("inputKinds").and_then(Value::as_array);
+    if kinds.is_some_and(|kinds| !kinds.iter().any(|kind| kind == "browser_source")) {
+        let _ = socket.close(None);
+        return Err(Msg::ObsWithoutBrowserSource.now());
+    }
+
     let settings = json!({
         "url": url,
         "width": width,
@@ -1427,6 +1435,56 @@ mod tests {
         server.join().unwrap();
         assert_eq!(error.failure, ConnFailure::AuthenticationFailed);
         assert!(error.failure.is_auth());
+    }
+
+    /// Accepts one connection as an OBS with these input kinds and returns the requests it got.
+    fn fake_obs(input_kinds: Value) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ws = tungstenite::accept(stream).unwrap();
+            let text = |v: Value| Message::Text(v.to_string().into());
+            ws.send(text(json!({ "op": 0, "d": { "rpcVersion": 1 } })))
+                .unwrap();
+            let _identify = ws.read().unwrap();
+            ws.send(text(json!({ "op": 2, "d": {} }))).unwrap();
+            let mut requests = Vec::new();
+            while let Ok(Message::Text(message)) = ws.read() {
+                let request = serde_json::from_str::<Value>(&message).unwrap()["d"].take();
+                let data = match request["requestType"].as_str().unwrap() {
+                    "GetInputKindList" => json!({ "inputKinds": input_kinds }),
+                    "GetCurrentProgramScene" => json!({ "currentProgramSceneName": "Live" }),
+                    _ => Value::Null,
+                };
+                ws.send(text(json!({
+                    "op": 7,
+                    "d": { "requestStatus": { "result": true, "code": 100 }, "responseData": data }
+                })))
+                .unwrap();
+                requests.push(request);
+            }
+            requests
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn an_obs_without_the_browser_source_is_explained_before_the_scene_changes() {
+        let add = |port| {
+            let url = "http://127.0.0.1:9/overlay";
+            add_or_update_browser_source("127.0.0.1", port, "", "Fixture alerts", url, 320, 180)
+        };
+        let (port, obs) = fake_obs(json!(["ffmpeg_source"]));
+        assert_eq!(add(port), Err(Msg::ObsWithoutBrowserSource.now()));
+        assert_eq!(obs.join().unwrap().len(), 1);
+
+        let (port, obs) = fake_obs(json!(["ffmpeg_source", "browser_source"]));
+        assert_eq!(add(port), Ok(()));
+        let created = obs.join().unwrap().pop().unwrap();
+        assert_eq!(created["requestType"], "CreateInput");
+        assert_eq!(created["requestData"]["sceneName"], "Live");
+        assert_eq!(created["requestData"]["inputKind"], "browser_source");
     }
 
     #[test]

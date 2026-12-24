@@ -268,6 +268,7 @@ export function StreamInfoCard() {
       )}
       <div className="grid grid-cols-1 @min-[44rem]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] gap-2">
         <Input
+          spellCheck
           value={title}
           onChange={(e) => onTitle(e.target.value)}
           onBlur={persistTitle}

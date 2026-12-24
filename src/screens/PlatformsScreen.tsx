@@ -556,6 +556,8 @@ function TargetRow({
         <Collapsible.Root open={open} onOpenChange={setOpen}>
           <div className="flex flex-wrap items-center gap-3">
             <button
+              // WebKit on macOS focuses a clicked button only when its tabIndex is explicit.
+              tabIndex={0}
               onPointerDown={(e) => onSort(e, target)}
               onKeyDown={(e) => {
                 if (e.key === "ArrowUp") {

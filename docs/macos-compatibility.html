@@ -141,8 +141,8 @@
         and 26 on both architectures and on macOS 27 on Apple Silicon.
       </p>
       <p>
-        The v0.18.0 builds reached the notarization step on both architectures.
-        Public distribution is on hold.
+        Signed and notarized disk images for both architectures have been public
+        since v0.18.1.
         <a href="MACOS.md">Installation and contributor guide</a>
       </p>
     </header>
@@ -185,12 +185,20 @@
           </dd>
           <dt>Modes and sustained load</dt>
           <dd>
-            Measure passthrough, Smart mode and simultaneous per-destination
-            transcoding with OBS. Cover software and automatic encoders,
-            portrait cropping, camera over gameplay, Dual Canvas and shared
-            encoding. Record FPS, drops, A/V sync, CPU and memory. HEVC
-            VideoToolbox was available on the Apple Silicon runners and
-            unavailable on the tested Intel runners.
+            A packaged build sent synthetic H.264 and HEVC video to loopback
+            destinations with passthrough, VideoToolbox and software encoders,
+            portrait cropping, camera over gameplay, a vertical canvas, shared
+            encoding and even loudness. On Apple Silicon with macOS 15, 26 and
+            27, each destination kept about 30 FPS, a keyframe every two seconds
+            and sound within 35 ms of the picture. In a one-hour live on macOS
+            15 and 26 with the window closed to the menu bar, no destination
+            reconnected, sync did not drift and the number of open files stayed
+            the same. Simulated memory shortages at the start and at the end of
+            a 40-minute live brought the page back to the same size. The hosted
+            Intel Macs have no hardware encoder: their H.264 destinations kept
+            about 30 FPS with the CPU near its limit, and 1080p HEVC fell
+            behind. Repeat these modes for hours with OBS and real destinations
+            on physical Macs, including an Intel Mac with VideoToolbox.
           </dd>
           <dt>Output continuity</dt>
           <dd>
@@ -229,10 +237,12 @@
           </dd>
           <dt>Replay and export</dt>
           <dd>
-            Native WKWebView plays and seeks indexed and remuxed recordings.
-            Exercise a long multi-segment recording from history, align chat and
-            markers, export a clip and report, and cover missing files,
-            cancellation and legacy reports.
+            Native WKWebView plays and seeks indexed and remuxed recordings. A
+            packaged build played recordings from history in the window and in
+            full screen, and exported moments and a vertical clip. H.264 and
+            HEVC recordings also open in AVFoundation and in Finder previews.
+            Exercise a long multi-segment recording, align chat and markers, and
+            cover missing files, cancellation and legacy reports.
           </dd>
         </dl>
       </section>
@@ -253,16 +263,22 @@
           </dd>
           <dt>Window, keyboard and VoiceOver</dt>
           <dd>
-            Exercise onboarding, focus order, dialogs, drag and resize, floating
-            chat, clipboard, report workers and media with native WKWebView and
-            VoiceOver. Inspect legibility on Retina displays.
+            Real mouse and keyboard events drove a packaged build on macOS 15,
+            26 and 27: the first setup with OBS Studio and a platform on the
+            same Mac, drag, resize and maximize, menu commands, accents,
+            clipboard, hotkeys, lists with and without Reduce Motion, other
+            programs opening in front after a password field, and the floating
+            chat over another app in full screen. Exercise focus order and
+            dialogs with VoiceOver. Inspect legibility on Retina displays and on
+            macOS 27, whose hosted image does not draw web pages.
           </dd>
           <dt>Login, Dock and notifications</dt>
           <dd>
             Opening the installed app after a hidden login launch restores its
-            original window in CI. Verify a real account login with autostart
-            enabled, Dock and menu clicks, notification choices and the quit
-            confirmation during a stream.
+            original window in CI. A packaged build also opened from the Dock
+            and the menu bar, showed notifications in front of and behind other
+            apps after macOS asked for permission, and confirmed before quitting
+            during a stream. Verify a real account login with autostart enabled.
           </dd>
         </dl>
       </section>
@@ -296,22 +312,17 @@
         <dl>
           <dt>Apple signing and Gatekeeper</dt>
           <dd>
-            The Developer ID Application identity and notarization credentials
-            are configured. Both v0.18.0 jobs reported a network failure during
-            notarization. Obtain and staple Apple's tickets for both apps and
-            disk images, then verify Gatekeeper on fresh downloads.
-            <a
-              href="https://github.com/pitroldev/corneta/actions/runs/46705915299/attempts/2"
-              >Release build logs</a
-            >
+            The release jobs sign both apps and disk images, staple Apple's
+            tickets and check them before publishing. A fresh public download,
+            dragged to Applications, passed Gatekeeper and opened on macOS 15
+            and 26 on both architectures and on macOS 27 on Apple Silicon.
           </dd>
           <dt>Architecture-specific updates</dt>
           <dd>
             The Contributor updater selects the architecture, rejects a damaged
-            archive and replaces an installed bundle using a temporary key. An
-            end-to-end public update requires two signed public versions,
-            matching updater assets and successful updates on both
-            architectures.
+            archive and replaces an installed bundle using a temporary key. The
+            public v0.19.0 updated itself to v0.20.0 and opened again on macOS
+            15 and 26 on both architectures and on macOS 27 on Apple Silicon.
           </dd>
         </dl>
       </section>

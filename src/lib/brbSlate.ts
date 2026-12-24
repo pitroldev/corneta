@@ -38,7 +38,8 @@ export async function renderBrbSlatePng(t: Translate): Promise<string | null> {
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
-  const ctx = c.getContext("2d");
+  // Some graphics drivers never hand back what the GPU drew.
+  const ctx = c.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
 
   ctx.fillStyle = "#14100a";

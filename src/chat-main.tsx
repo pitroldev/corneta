@@ -10,6 +10,8 @@ import { I18nFromConfig } from "./lib/i18n/provider";
 import { redactTelemetryText } from "./lib/telemetry-schema";
 import "./index.css";
 import "./lib/visibility";
+import "./lib/titleBar";
+import "./lib/undoKeys";
 
 // Keep this entry independent of App so the popout does not load engine, navigation or shortcut setup.
 class ErrorBoundary extends React.Component<

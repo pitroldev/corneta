@@ -139,9 +139,8 @@ pub async fn record_check_dir(app: AppHandle, dir: String) -> Result<recorder::D
 /// None means the folder picker was cancelled or could not return a path.
 #[tauri::command]
 pub async fn record_pick_dir(app: AppHandle) -> Option<String> {
-    use tauri_plugin_dialog::DialogExt;
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog().file().pick_folder(move |p| {
+    super::output_dialog(&app).pick_folder(move |p| {
         let _ = tx.send(p);
     });
     rx.await
@@ -263,7 +262,6 @@ pub async fn export_clip(
     start_ms: u64,
     end_ms: u64,
 ) -> Result<Option<String>, String> {
-    use tauri_plugin_dialog::DialogExt;
     let src = std::path::PathBuf::from(&path);
     let named = src
         .file_name()
@@ -277,15 +275,7 @@ pub async fn export_clip(
     {
         return Err(Msg::SessionNotFound.now());
     }
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .add_filter("MP4", &["mp4"])
-        .set_file_name("corneta-clipe.mp4")
-        .save_file(move |p| {
-            let _ = tx.send(p);
-        });
-    let Some(dest) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else {
+    let Some(dest) = super::choose_save_path(&app, "corneta-clipe.mp4", "MP4", "mp4").await? else {
         return Ok(None);
     };
     let args: Vec<String> = vec![
@@ -451,7 +441,7 @@ pub async fn mark_moment(
     Ok(marks)
 }
 
-/// Write frontend-rendered UTF-8 unchanged, including any BOM; false means cancellation.
+/// Write the page's bytes unchanged, including any BOM; false means cancellation.
 #[tauri::command]
 pub async fn save_text_file(
     app: AppHandle,

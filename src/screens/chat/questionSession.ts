@@ -151,6 +151,20 @@ async function toggleHighlight(id: string) {
   synchronize();
 }
 
+// WebKit accepts an output only from a page that was given the microphone and has listed the outputs,
+// so a list opened in the floating chat is not enough for the page that plays the questions.
+async function refreshOutputs() {
+  const media = navigator.mediaDevices;
+  const listed = (await media.enumerateDevices()).some(
+    (device) => device.kind === "audiooutput",
+  );
+  // Opening the input counts as a device change, which would turn the reader off.
+  if (listed || player.state.enabled) return;
+  const input = await media.getUserMedia({ audio: true });
+  input.getTracks().forEach((track) => track.stop());
+  await media.enumerateDevices();
+}
+
 type Surface = "main" | "chat";
 type Action =
   | { type: "dismiss"; ids: string[] }
@@ -165,7 +179,16 @@ type Action =
   | { type: "members" | "auto"; value: boolean; filter: PlatformFilter }
   | { type: "filter"; filter: PlatformFilter }
   | { type: "volume"; value: number }
-  | { type: "restore" | "stop" | "toggle" | "skip" | "clear" | "acknowledge" };
+  | {
+      type:
+        | "restore"
+        | "stop"
+        | "toggle"
+        | "skip"
+        | "clear"
+        | "acknowledge"
+        | "outputs";
+    };
 
 let remote: BroadcastChannel | undefined;
 let filterOwner: Surface = "main";
@@ -187,6 +210,8 @@ function apply(action: Action, from: Surface) {
       return;
     case "acknowledge":
       return useQuestions.setState({ highlightFailed: false });
+    case "outputs":
+      return void refreshOutputs().catch(() => {});
     case "enable":
       if (player.state.enabled || !action.sink) return;
       language = action.locale;
@@ -247,6 +272,8 @@ export function bindQuestionSession(surface: Surface) {
   const off = useQuestions.subscribe(publish);
   channel.onmessage = ({ data }: MessageEvent<Action | { type: "sync" }>) => {
     if (data.type === "sync") publish();
+    else if (data.type === "enable")
+      void api.asClick(() => apply(data, "chat"));
     else apply(data, "chat");
   };
   publish();

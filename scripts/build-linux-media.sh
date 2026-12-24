@@ -42,7 +42,7 @@ make -C "$work/nv-codec-headers" PREFIX="$prefix" install
   if ! ./configure --prefix="$prefix" --cc="$CC" --cxx="$CXX" \
     --disable-autodetect --disable-doc --disable-debug --disable-ffplay --disable-shared --enable-static \
     --enable-gpl --enable-version3 --enable-libx264 --enable-libx265 --enable-libsvtav1 --enable-libdav1d \
-    --enable-ffnvcodec --enable-nvenc --enable-nvdec --enable-cuvid \
+    --enable-ffnvcodec --enable-nvenc --enable-nvdec --enable-cuvid --enable-cuda-llvm \
     --enable-libdrm --enable-vaapi \
     --enable-openssl --enable-zlib --enable-bzlib --pkg-config-flags=--static --extra-libs=-lstdc++; then
     tail -60 ffbuild/config.log >&2
@@ -63,6 +63,8 @@ encoders=$("$prefix/bin/ffmpeg" -hide_banner -encoders)
 for codec in h264_nvenc hevc_nvenc av1_nvenc h264_vaapi hevc_vaapi av1_vaapi; do
   grep -qw "$codec" <<< "$encoders" || { echo "Missing FFmpeg encoder: $codec" >&2; exit 1; }
 done
+filters=$("$prefix/bin/ffmpeg" -hide_banner -filters)
+grep -qw scale_cuda <<< "$filters" || { echo 'The FFmpeg build cannot scale video on NVIDIA GPUs.' >&2; exit 1; }
 for tool in ffmpeg ffprobe; do install -m 755 "$prefix/bin/$tool" "$tools/$tool"; done
 install -m 755 "$prefix/bin/ffmpeg" "$bin/corneta-ffmpeg-core-$triple"
 install -m 755 "$work/mtx/mediamtx" "$bin/corneta-mediamtx-core-$triple"

@@ -47,6 +47,7 @@ import type { AppSettings } from "../lib/types";
 import { cn } from "../lib/utils";
 import { sanitizeHost } from "../lib/validation";
 import { draftInputProps, useDraft } from "../lib/useDraft";
+import { useHasTray } from "../lib/desktop";
 import { BrbPreview, BrbSlateChooser } from "./settings/BrbSettings";
 import { ObsTestButton } from "./settings/ObsTestButton";
 import {
@@ -137,6 +138,7 @@ export function SettingsScreen() {
   const [portDraft, setPortDraft] = useState<string | null>(null);
   const [shortcutBusy, setShortcutBusy] = useState(false);
   const [desktopShortcuts, setDesktopShortcuts] = useState<boolean>();
+  const hasTray = useHasTray();
   const shortcutPending = useRef(false);
   useEffect(() => {
     let open = true;
@@ -794,7 +796,11 @@ export function SettingsScreen() {
                     {t("settings.system.tray.title")}
                   </span>
                 }
-                desc={t("settings.system.tray.desc")}
+                desc={t(
+                  hasTray
+                    ? "settings.system.tray.desc"
+                    : "settings.system.tray.missing",
+                )}
               >
                 <Toggle
                   checked={settings.minimizeToTray}

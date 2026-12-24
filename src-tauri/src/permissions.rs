@@ -1,4 +1,4 @@
-//! Grant Mesa media permissions before WebView2 can cache a denied prompt (tauri#5042).
+//! Permissions that the app's own page needs and that no prompt can ask for in time.
 
 #[cfg(windows)]
 fn is_app_origin(uri: &str) -> bool {
@@ -10,8 +10,9 @@ fn is_app_origin(uri: &str) -> bool {
         || uri.starts_with("tauri://")
 }
 
+/// Grant Mesa media permissions before WebView2 can cache a denied prompt (tauri#5042).
 #[cfg(windows)]
-pub fn grant_av_permissions(window: &tauri::WebviewWindow) {
+pub fn grant_page_permissions(window: &tauri::WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::{
         ICoreWebView2, ICoreWebView2PermissionRequestedEventArgs, COREWEBVIEW2_PERMISSION_KIND,
         COREWEBVIEW2_PERMISSION_KIND_CAMERA, COREWEBVIEW2_PERMISSION_KIND_MICROPHONE,
@@ -53,5 +54,26 @@ pub fn grant_av_permissions(window: &tauri::WebviewWindow) {
     });
 }
 
-#[cfg(not(windows))]
-pub fn grant_av_permissions(_window: &tauri::WebviewWindow) {}
+/// WebKitGTK asks the app before a page reads the clipboard and refuses without an answer, which
+/// leaves the paste buttons dead.
+#[cfg(target_os = "linux")]
+pub fn grant_page_permissions(window: &tauri::WebviewWindow) {
+    use webkit2gtk::{SettingsExt, WebViewExt};
+
+    let _ = window.with_webview(|webview| {
+        if let Some(settings) = webview.inner().settings() {
+            settings.set_javascript_can_access_clipboard(true);
+        }
+    });
+}
+
+/// WebKit on macOS covers the page with a "Paste" button of its own, stops the page until someone
+/// answers, and refuses a copy that no click asked for, like the code of a login.
+#[cfg(target_os = "macos")]
+pub fn grant_page_permissions(window: &tauri::WebviewWindow) {
+    unsafe extern "C" {
+        fn corneta_allow_clipboard(webview: *mut libc::c_void);
+    }
+    // SAFETY: Tauri hands over the live WKWebView of this window on the main thread.
+    let _ = window.with_webview(|webview| unsafe { corneta_allow_clipboard(webview.inner()) });
+}

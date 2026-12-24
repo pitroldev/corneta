@@ -194,7 +194,6 @@ function SetupOverlay({
   return (
     <m.div
       role="dialog"
-      aria-modal="true"
       aria-label={label}
       inert={!present}
       initial={{ opacity: 0 }}

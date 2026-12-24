@@ -50,6 +50,9 @@ def main():
                 "RUNNER_TEMP": str(runner_temp),
                 "CORNETA_OBS_FIXTURE": str(work),
                 "CORNETA_OBS_TOOLS": str(binaries),
+                # An AppImage points programs at itself, and OBS closes at once if it inherits this.
+                "APPDIR": str(work / "AppDir"),
+                "PYTHONHOME": str(work / "AppDir/usr"),
             },
         )
         if not (work / "picture.gray").is_file() or not (work / "audio.pcm").is_file():

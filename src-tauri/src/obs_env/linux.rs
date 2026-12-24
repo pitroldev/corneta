@@ -7,11 +7,13 @@ use std::process::{Child, Command, Stdio};
 
 const FLATPAK_ID: &str = "com.obsproject.Studio";
 const FLATPAK_DESKTOP_FILE: &str = "applications/com.obsproject.Studio.desktop";
+const SNAP_NAME: &str = "obs-studio";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Installation {
     Native,
     Flatpak,
+    Snap,
 }
 
 struct Launch {
@@ -58,44 +60,64 @@ fn flatpak_installed() -> bool {
         .any(|root| root.join(FLATPAK_DESKTOP_FILE).is_file())
 }
 
+/// Snap commands and their aliases are links to `snap` itself.
+fn is_snap_command(program: &Path) -> bool {
+    fs::canonicalize(program).is_ok_and(|target| target.ends_with("snap"))
+}
+
 fn launch() -> Option<Launch> {
     if let Some(program) = find_program("obs") {
+        let installation = if is_snap_command(&program) {
+            Installation::Snap
+        } else {
+            Installation::Native
+        };
         return Some(Launch {
-            installation: Installation::Native,
+            installation,
             program,
         });
     }
-    flatpak_installed()
+    let flatpak = flatpak_installed()
         .then(|| find_program("flatpak"))
         .flatten()
-        .map(|program| Launch {
-            installation: Installation::Flatpak,
+        .map(|program| (Installation::Flatpak, program));
+    flatpak
+        .or_else(|| {
+            find_program(SNAP_NAME)
+                .filter(|program| is_snap_command(program))
+                .map(|program| (Installation::Snap, program))
+        })
+        .map(|(installation, program)| Launch {
+            installation,
             program,
         })
 }
 
-#[derive(Default)]
-struct RunningInstallations {
-    native: bool,
-    flatpak: bool,
-}
-
-impl RunningInstallations {
-    fn any(&self) -> bool {
-        self.native || self.flatpak
-    }
-
-    fn preferred(&self, installed: Option<Installation>) -> Option<Installation> {
-        match (self.native, self.flatpak) {
-            (true, true) => None,
-            (true, false) => Some(Installation::Native),
-            (false, true) => Some(Installation::Flatpak),
-            (false, false) => installed.or(Some(Installation::Native)),
-        }
+/// The installation whose settings apply, unless several run at once.
+fn preferred(running: &[Installation], installed: Option<Installation>) -> Option<Installation> {
+    match running {
+        [] => installed.or(Some(Installation::Native)),
+        [only] => Some(*only),
+        _ => None,
     }
 }
 
-fn running_installations() -> RunningInstallations {
+fn executable_installation(exe: &Path) -> Option<Installation> {
+    let name = exe.file_name()?;
+    if name != "obs" && name != "obs (deleted)" {
+        return None;
+    }
+    let snap = exe
+        .to_string_lossy()
+        .contains(&format!("/snap/{SNAP_NAME}/"));
+    Some(if snap {
+        Installation::Snap
+    } else {
+        Installation::Native
+    })
+}
+
+fn running_installations() -> Vec<Installation> {
     let mut system = sysinfo::System::new();
     system.refresh_processes_specifics(
         sysinfo::ProcessesToUpdate::All,
@@ -104,7 +126,7 @@ fn running_installations() -> RunningInstallations {
     );
     // SAFETY: reading the effective UID takes no pointers and cannot fail.
     let uid = unsafe { libc::geteuid() };
-    let mut found = RunningInstallations::default();
+    let mut found = Vec::new();
     for (pid, process) in system.processes() {
         if process.name() != "obs" {
             continue;
@@ -113,16 +135,17 @@ fn running_installations() -> RunningInstallations {
         if !fs::metadata(&proc).is_ok_and(|entry| entry.uid() == uid) {
             continue;
         }
-        if read_small(&proc.join("root/.flatpak-info")).is_some_and(|metadata| {
+        let flatpak = read_small(&proc.join("root/.flatpak-info")).is_some_and(|metadata| {
             ini_value(&metadata, "[Application]", "name") == Some(FLATPAK_ID)
-        }) {
-            found.flatpak = true;
-        } else if fs::read_link(proc.join("exe")).is_ok_and(|exe| {
-            exe.file_name()
-                .is_some_and(|name| name == "obs" || name == "obs (deleted)")
-        }) {
-            found.native = true;
-        }
+        });
+        let installation = if flatpak {
+            Some(Installation::Flatpak)
+        } else {
+            fs::read_link(proc.join("exe"))
+                .ok()
+                .and_then(|exe| executable_installation(&exe))
+        };
+        found.extend(installation.filter(|installation| !found.contains(installation)));
     }
     found
 }
@@ -142,14 +165,16 @@ fn configuration_root(
                 .join(FLATPAK_ID)
                 .join("config/obs-studio")
         }),
+        Installation::Snap => home.map(|path| {
+            path.join("snap")
+                .join(SNAP_NAME)
+                .join("common/.config/obs-studio")
+        }),
     }
 }
 
-fn selected_config(
-    running: &RunningInstallations,
-    installed: Option<Installation>,
-) -> Option<PathBuf> {
-    let installation = running.preferred(installed)?;
+fn selected_config(running: &[Installation], installed: Option<Installation>) -> Option<PathBuf> {
+    let installation = preferred(running, installed)?;
     configuration_root(
         installation,
         env::home_dir().as_deref(),
@@ -169,8 +194,8 @@ pub fn environment() -> ObsEnvironment {
     let installed = launch().map(|launch| launch.installation);
     let settings = selected_config(&running, installed).and_then(|dir| read_settings_from(&dir));
     ObsEnvironment {
-        installed: running.any() || installed.is_some(),
-        running: running.any(),
+        installed: !running.is_empty() || installed.is_some(),
+        running: !running.is_empty(),
         streamlabs: false,
         websocket_enabled: settings.as_ref().map(|s| s.enabled),
         websocket_port: settings.as_ref().map(|s| s.port),
@@ -178,12 +203,14 @@ pub fn environment() -> ObsEnvironment {
     }
 }
 
-pub(crate) fn spawn() -> Result<Child, String> {
+pub(crate) fn spawn(focus: Option<String>) -> Result<Child, String> {
     let launch = launch().ok_or_else(|| "obs_not_installed".to_string())?;
     let mut command = Command::new(launch.program);
     if launch.installation == Installation::Flatpak {
         command.args(["run", FLATPAK_ID]);
     }
+    crate::linux_desktop::restore_environment(&mut command);
+    crate::linux_desktop::give_focus(&mut command, focus.as_deref());
     command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -192,8 +219,8 @@ pub(crate) fn spawn() -> Result<Child, String> {
         .map_err(|_| "obs_launch_failed".to_string())
 }
 
-pub fn open() -> Result<(), String> {
-    let mut child = spawn()?;
+pub fn open(focus: Option<String>) -> Result<(), String> {
+    let mut child = spawn(focus)?;
     std::thread::spawn(move || {
         let _ = child.wait();
     });
@@ -230,25 +257,54 @@ mod tests {
     }
 
     #[test]
-    fn a_running_installation_takes_precedence_without_guessing_when_both_run() {
-        let mut active = RunningInstallations {
-            native: false,
-            flatpak: true,
-        };
+    fn snap_obs_is_told_apart_by_its_command_its_process_and_its_settings() {
+        let directory = tempfile::tempdir().unwrap();
+        let snap = directory.path().join("snap");
+        fs::write(&snap, "").unwrap();
+        let command = directory.path().join(SNAP_NAME);
+        std::os::unix::fs::symlink(&snap, &command).unwrap();
+        let alias = directory.path().join("obs");
+        std::os::unix::fs::symlink(&command, &alias).unwrap();
+        assert!(is_snap_command(&command) && is_snap_command(&alias));
+        assert!(!is_snap_command(Path::new("/usr/bin/env")));
+
+        for (exe, installation) in [
+            ("/usr/bin/obs", Some(Installation::Native)),
+            ("/usr/bin/obs (deleted)", Some(Installation::Native)),
+            (
+                "/snap/obs-studio/1303/usr/bin/obs",
+                Some(Installation::Snap),
+            ),
+            (
+                "/var/lib/snapd/snap/obs-studio/1303/usr/bin/obs",
+                Some(Installation::Snap),
+            ),
+            ("/usr/bin/obs-helper", None),
+        ] {
+            assert_eq!(
+                executable_installation(Path::new(exe)),
+                installation,
+                "{exe}"
+            );
+        }
         assert_eq!(
-            active.preferred(Some(Installation::Native)),
-            Some(Installation::Flatpak)
+            configuration_root(
+                Installation::Snap,
+                Some(Path::new("/home/fixture")),
+                Some("/config".into())
+            ),
+            Some("/home/fixture/snap/obs-studio/common/.config/obs-studio".into())
         );
-        active.native = true;
-        assert_eq!(active.preferred(Some(Installation::Native)), None);
-        active.flatpak = false;
-        assert_eq!(
-            active.preferred(Some(Installation::Flatpak)),
-            Some(Installation::Native)
-        );
-        assert_eq!(
-            RunningInstallations::default().preferred(Some(Installation::Flatpak)),
-            Some(Installation::Flatpak)
-        );
+    }
+
+    #[test]
+    fn a_running_installation_takes_precedence_without_guessing_when_several_run() {
+        use Installation::{Flatpak, Native, Snap};
+        assert_eq!(preferred(&[Flatpak], Some(Native)), Some(Flatpak));
+        assert_eq!(preferred(&[Native], Some(Flatpak)), Some(Native));
+        assert_eq!(preferred(&[Snap], Some(Native)), Some(Snap));
+        assert_eq!(preferred(&[Flatpak, Native], Some(Native)), None);
+        assert_eq!(preferred(&[], Some(Flatpak)), Some(Flatpak));
+        assert_eq!(preferred(&[], None), Some(Native));
     }
 }

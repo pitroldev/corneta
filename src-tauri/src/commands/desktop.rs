@@ -4,7 +4,6 @@ use crate::i18n::Msg;
 use crate::telemetry;
 use crate::AppState;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_opener::OpenerExt;
 
 fn build_diagnostic_report(
     version: &str,
@@ -44,6 +43,8 @@ pub async fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> 
         use tauri_plugin_autostart::ManagerExt;
         let m = app.autolaunch();
         if enabled {
+            #[cfg(target_os = "macos")]
+            crate::mac_install::require_installed()?;
             m.enable().map_err(|e| e.to_string())
         } else {
             m.disable().map_err(|e| e.to_string())
@@ -88,9 +89,7 @@ pub async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
         {
             return Err(Msg::OpenExternalRefused.now());
         }
-        app.opener()
-            .open_url(url, None::<&str>)
-            .map_err(|e| Msg::OpenExternalFailed { e: &e.to_string() }.now())
+        open_in_default_app(&app, &url).map_err(|e| Msg::OpenExternalFailed { e: &e }.now())
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
@@ -108,8 +107,22 @@ pub async fn open_logs_dir(app: AppHandle) -> Result<(), String> {
 }
 
 pub(super) fn open_folder(app: &AppHandle, dir: &std::path::Path) -> Result<(), String> {
+    // Launchers on Linux fail out of sight when the folder is gone.
+    dir.metadata().map_err(|e| e.to_string())?;
+    open_in_default_app(app, &dir.to_string_lossy())
+}
+
+#[cfg(target_os = "linux")]
+fn open_in_default_app(app: &AppHandle, target: &str) -> Result<(), String> {
+    let focus = crate::linux_desktop::focus_token(app);
+    crate::linux_desktop::open(target, focus).map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn open_in_default_app(app: &AppHandle, target: &str) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
     app.opener()
-        .open_path(dir.to_string_lossy().into_owned(), None::<&str>)
+        .open_url(target, None::<&str>)
         .map_err(|e| e.to_string())
 }
 
@@ -182,6 +195,41 @@ pub async fn export_diagnostics(
     properties.insert("outcome".into(), serde_json::Value::String("saved".into()));
     let _ = telemetry_state.capture("diagnostics_exported", properties);
     Ok(true)
+}
+
+/// Whether the desktop shows the icon of a window that hides on close.
+#[tauri::command]
+pub async fn has_tray() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        crate::linux_desktop::has_tray().await
+    }
+    #[cfg(not(target_os = "linux"))]
+    true
+}
+
+/// Wayland leaves it to the desktop to keep a window on top.
+#[tauri::command]
+pub fn can_pin_windows() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        !crate::linux_desktop::uses_wayland()
+    }
+    #[cfg(not(target_os = "linux"))]
+    true
+}
+
+#[tauri::command]
+pub fn open_window_menu(window: tauri::WebviewWindow, x: f64, y: f64) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::linux_desktop::open_window_menu(&window, x, y).map_err(|e| e.to_string())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (window, x, y);
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -273,12 +321,7 @@ pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String
         "microphone" => Some("ms-settings:privacy-microphone"),
         _ => None,
     };
-    app.opener()
-        .open_url(
-            uri.ok_or_else(|| Msg::PrivacySettingsUnknown.now())?,
-            None::<&str>,
-        )
-        .map_err(|e| e.to_string())
+    open_in_default_app(&app, uri.ok_or_else(|| Msg::PrivacySettingsUnknown.now())?)
 }
 
 #[cfg(test)]

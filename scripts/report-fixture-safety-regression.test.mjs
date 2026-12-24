@@ -252,14 +252,14 @@ describe("seeder integration in an isolated temporary workspace", () => {
     const manifestPath = join(root, ".report-fixtures.json");
     const before = readFileSync(manifestPath, "utf8");
     const binary =
-      process.platform === "darwin"
-        ? join(workspace, ".artifacts", "media-tools", "ffmpeg")
-        : join(
+      process.platform === "win32"
+        ? join(
             workspace,
             "src-tauri",
             "binaries",
             "ffmpeg-x86_64-pc-windows-msvc.exe",
-          );
+          )
+        : join(workspace, ".artifacts", "media-tools", "ffmpeg");
     mkdirSync(dirname(binary), { recursive: true });
     // The injected error occurs before any media process can start.
     writeFileSync(binary, "not executed");

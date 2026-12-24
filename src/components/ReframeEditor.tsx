@@ -294,6 +294,8 @@ export function ReframeEditor({
                 <button
                   key={id}
                   type="button"
+                  // WebKit on macOS focuses a clicked button only when its tabIndex is explicit.
+                  tabIndex={0}
                   aria-label={cropLabel(id)}
                   aria-pressed={split ? focus === id : undefined}
                   onPointerDown={onPointerDown(id)}

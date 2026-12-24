@@ -11,6 +11,6 @@
     </dict>
   </dict>
   <key>NSCameraUsageDescription</key><string>Corneta uses your camera when you join a Mesa video call.</string>
-  <key>NSMicrophoneUsageDescription</key><string>Corneta uses your microphone to send your voice to Mesa participants.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Corneta uses the microphone to list your headphones and other audio outputs, and to send your voice in Mesa calls.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Corneta connects to OBS, your paired phone and Mesa participants on your local network.</string>
 </dict></plist>

@@ -173,7 +173,7 @@ export interface CornetaApi {
   cancelClipsBatch(): Promise<void>;
   openClipsExportFolder(): Promise<void>;
   subscribeClipsProgress(cb: (progress: ClipProgressEvent) => void): () => void;
-  /** false means the save dialog was cancelled. */
+  /** Saves text, or bytes such as an image. false means the save dialog was cancelled. */
   saveTextFile(file: {
     name: string;
     label: string;
@@ -187,6 +187,8 @@ export interface CornetaApi {
   readQuestion(text: string, locale: string): Promise<ArrayBuffer>;
   /** Lets the main page start sounds while its window is out of sight. */
   setQuestionListening(on: boolean): Promise<void>;
+  /** Runs in the main page a step that WebKit accepts only in answer to a click. */
+  asClick(run: () => void): Promise<void>;
   chatRunning(): Promise<boolean>;
   /** Chat connection state is shared across webviews. */
   subscribeChatRunning(cb: (running: boolean) => void): () => void;
@@ -294,6 +296,12 @@ export interface CornetaApi {
   notifyTelemetryChanged(): Promise<void>;
   registerShortcut(shortcut: string, action?: ShortcutAction): Promise<void>;
   usesDesktopShortcuts(): Promise<boolean>;
+  /** False on Linux desktops that draw no tray icons, where closing the window quits. */
+  hasTray(): Promise<boolean>;
+  /** False on Wayland, where only the desktop keeps a window on top. */
+  canPinWindows(): Promise<boolean>;
+  /** Opens the menu that the desktop has for this window, at a point inside it. */
+  openWindowMenu(x: number, y: number): Promise<void>;
   manageDesktopShortcuts(
     operation: DesktopShortcutOperation,
     labels: [string, string, string],
@@ -320,12 +328,12 @@ export interface CornetaApi {
   obsVideoUndo(): Promise<void>;
   /** The report marker is always written; the result lists the platforms that were asked too. */
   markMoment(label?: string): Promise<PlatformMark[]>;
-  deckStatus(): Promise<DeckStatus>;
   /** A single-use QR link, valid for a couple of minutes. */
   deckPairStart(): Promise<DeckPairTicket>;
   deckPairAnswer(requestId: string, allow: boolean): Promise<void>;
   deckDeviceRemove(id: string): Promise<void>;
   deckRequestDone(id: string, ok: boolean, message?: string): Promise<void>;
+  /** `status` hears how the deck is now and then every change. */
   subscribeDeck(handlers: {
     status?: (status: DeckStatus) => void;
     pairRequest?: (request: DeckPairRequest) => void;

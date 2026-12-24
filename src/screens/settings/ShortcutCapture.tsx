@@ -52,6 +52,8 @@ export function ShortcutCapture({
   return (
     <button
       id={id}
+      // WebKit on macOS focuses a clicked button only when its tabIndex is explicit.
+      tabIndex={0}
       aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
       disabled={disabled}
       onClick={() => setCapturing(true)}

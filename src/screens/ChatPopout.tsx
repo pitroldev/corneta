@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -35,11 +36,13 @@ import { hydratePopout } from "../lib/store/chat";
 import { useChatActions } from "./chat/useChatActions";
 import { chatProvider, type ChatPlatform } from "../platforms";
 import { useConfirm } from "../lib/useConfirm";
-import { IS_TAURI } from "../lib/api";
+import { api, IS_TAURI } from "../lib/api";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
+import { useCanPinWindows } from "../lib/desktop";
 import { useStore } from "../lib/store";
 import { type Translate } from "../lib/chatSend";
 import { useI18n } from "../lib/i18n";
+import { shortcutLabel } from "../lib/shortcuts";
 import { toast } from "../lib/toast";
 import { cn, errMsg } from "../lib/utils";
 import { Mascot } from "../components/decor";
@@ -103,6 +106,7 @@ export function ChatPopout() {
   } = useChatActions();
   const [compact, setCompact] = useState(false);
   const [pinned, setPinned] = useState(true);
+  const canPin = useCanPinWindows();
   const [selected, setSelected] = useState<string>("");
   const platforms = useMemo(
     () => [
@@ -139,7 +143,7 @@ export function ChatPopout() {
     function openSearch(e: KeyboardEvent) {
       if (
         canWrite &&
-        e.ctrlKey &&
+        (e.ctrlKey || e.metaKey) &&
         e.key.toLowerCase() === "f" &&
         !document.querySelector('[role="dialog"]')
       ) {
@@ -328,6 +332,16 @@ export function ChatPopout() {
     await w.toggleMaximize();
     setMaximized(await w.isMaximized());
   });
+  const togglePin = winAction(async (w) => {
+    await w.setAlwaysOnTop(!pinned);
+    setPinned(!pinned);
+  });
+  const openWindowMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const { left, bottom } = event.currentTarget.getBoundingClientRect();
+    api
+      .openWindowMenu(left, bottom)
+      .catch((error: unknown) => toast.error(errMsg(error)));
+  };
 
   const pickTab = (next: typeof tab) => {
     setShowConfig(false);
@@ -529,7 +543,7 @@ export function ChatPopout() {
           {canWrite && (
             <button
               className={cn(iconBtn, search && "bg-surface-3 text-brass-text")}
-              title={t("chat.feed.search") + " · Ctrl+F"}
+              title={`${t("chat.feed.search")} · ${shortcutLabel("CmdOrCtrl+KeyF")}`}
               aria-label={t("chat.feed.search")}
               aria-pressed={search}
               onClick={() => setSearch(!search)}
@@ -559,14 +573,11 @@ export function ChatPopout() {
           </button>
           <button
             type="button"
-            title={t("chat.popout.pin")}
-            aria-label={t("chat.popout.pin")}
-            aria-pressed={pinned}
+            title={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
+            aria-label={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
+            aria-pressed={canPin ? pinned : undefined}
             className="grid w-8 place-items-center text-ink-faint aria-pressed:text-brass"
-            onClick={winAction(async (w) => {
-              await w.setAlwaysOnTop(!pinned);
-              setPinned(!pinned);
-            })}
+            onClick={canPin ? togglePin : openWindowMenu}
           >
             <Pin className="size-3.5" />
           </button>{" "}

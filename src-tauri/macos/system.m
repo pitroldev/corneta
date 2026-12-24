@@ -1,7 +1,9 @@
 #import <AppKit/AppKit.h>
 #include <string.h>
 #import <IOKit/IOKitLib.h>
+#import <objc/runtime.h>
 #import <Security/Security.h>
+#import <WebKit/WebKit.h>
 
 int corneta_user_keychain_locked(void) {
     // Match the keyring provider's user-domain file Keychain.
@@ -23,6 +25,100 @@ int corneta_preferred_language(void) {
         }
         return 0;
     }
+}
+
+// Without an activity, App Nap slows Corneta whenever other windows cover it. The caller serializes.
+void corneta_hold_activity(int live) {
+    static id<NSObject> current;
+    @autoreleasepool {
+        NSActivityOptions options = live ? NSActivityUserInitiated | NSActivityLatencyCritical
+                                         : NSActivityUserInitiatedAllowingIdleSystemSleep;
+        NSString *reason = live ? @"Corneta is live" : @"Corneta answers in the background";
+        id<NSObject> next = [NSProcessInfo.processInfo beginActivityWithOptions:options reason:reason];
+        if (current) [NSProcessInfo.processInfo endActivity:current];
+        current = next;
+    }
+}
+
+static int (*may_quit)(void);
+
+static NSApplicationTerminateReply answer_quit(__unused id delegate, __unused SEL command, __unused NSApplication *app) {
+    return may_quit() ? NSTerminateNow : NSTerminateCancel;
+}
+
+// The application delegate belongs to tao, which leaves this question out.
+void corneta_answer_quit(int (*answer)(void)) {
+    may_quit = answer;
+    class_addMethod([NSApp.delegate class], @selector(applicationShouldTerminate:), (IMP)answer_quit, "Q@:@");
+}
+
+static BOOL present(__unused id delegate, __unused SEL command, __unused id center, __unused id notification) {
+    return YES;
+}
+
+// macOS shows no banner of the app in front unless the delegate asks, which the notification library
+// leaves out. Corneta is in front when its window closes and a notification says where it went.
+void corneta_notify_in_front(void) {
+    class_addMethod(NSClassFromString(@"NotificationCenterDelegate"),
+                    @selector(userNotificationCenter:shouldPresentNotification:), (IMP)present, "B@:@@");
+}
+
+// Both keys are private, so a macOS without them keeps the question that WebKit asks.
+void corneta_allow_clipboard(void *webview) {
+    WKPreferences *preferences = ((__bridge WKWebView *)webview).configuration.preferences;
+    for (NSString *key in @[@"DOMPasteAllowed", @"javaScriptCanAccessClipboard"]) {
+        @try {
+            [preferences setValue:@YES forKey:key];
+        } @catch (NSException *error) {
+            NSLog(@"clipboard: %@", error.reason);
+        }
+    }
+}
+
+static const char original_class;
+
+// Over another app in full screen, macOS shows only panels that do not activate their app, and tao
+// makes plain windows.
+@interface CornetaChatPanel : NSPanel
+@end
+
+@implementation CornetaChatPanel
+- (BOOL)canBecomeKeyWindow {
+    return YES;
+}
+
+- (void)setStyleMask:(NSWindowStyleMask)mask {
+    super.styleMask = mask | NSWindowStyleMaskNonactivatingPanel;
+}
+
+// The pin of the chat changes its level and nothing else.
+- (void)setLevel:(NSWindowLevel)level {
+    super.level = level;
+    NSWindowCollectionBehavior everywhere =
+        NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary;
+    if (level > NSNormalWindowLevel) self.collectionBehavior |= everywhere;
+    else self.collectionBehavior &= ~everywhere;
+}
+
+// tao, WebKit and key-value observing let go of the window that they know.
+- (void)close {
+    object_setClass(self, objc_getAssociatedObject(self, &original_class));
+    [self close];
+}
+@end
+
+void corneta_float_chat(void *handle) {
+    NSWindow *window = (__bridge NSWindow *)handle;
+    Class original = object_getClass(window);
+    if (class_getInstanceSize(CornetaChatPanel.class) > class_getInstanceSize(original)) return;
+    NSResponder *focus = window.firstResponder;
+    objc_setAssociatedObject(window, &original_class, original, OBJC_ASSOCIATION_ASSIGN);
+    object_setClass(window, CornetaChatPanel.class);
+    window.hidesOnDeactivate = NO;
+    // The new class acts on what tao chose before.
+    [window setStyleMask:window.styleMask];
+    [window setLevel:window.level];
+    [window makeFirstResponder:focus];
 }
 
 double corneta_gpu_utilization(void) {

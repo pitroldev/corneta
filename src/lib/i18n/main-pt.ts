@@ -86,7 +86,7 @@ export const main = {
   "questions.problem.device":
     "A saída de áudio mudou ou ficou indisponível. Escolha o fone de novo.",
   "questions.problem.voice":
-    "A leitura precisa do Corneta para Windows e de uma voz instalada no idioma do aplicativo.",
+    "A leitura precisa do aplicativo Corneta e de uma voz em português. No Linux, instale o pacote espeak-ng. No Windows ou no Mac, adicione a voz nas configurações do sistema.",
   "questions.problem.playback":
     "A reprodução parou. Confira a saída e reative o fone.",
   "questions.problem.full":
@@ -500,7 +500,7 @@ export const main = {
   "components.obsLights.open.closed.cta": "Abrir o OBS",
   "components.obsLights.open.closed.title": "O OBS tá fechado",
   "components.obsLights.open.failed":
-    "Não consegui abrir o OBS. Abre ele pelo menu Iniciar.",
+    "Não consegui abrir o OBS. Abre ele pelo menu de aplicativos.",
   "components.obsLights.open.missing.body":
     "A Corneta recebe a imagem do OBS. Instala ele e volta aqui, que eu percebo sozinha.",
   "components.obsLights.open.missing.cta": "Baixar o OBS",
@@ -2079,7 +2079,7 @@ export const main = {
   "settings.hotkey.clear": "Limpar",
   "settings.hotkey.brb": "JÁ VOLTO / Voltei",
   "settings.hotkey.desc":
-    "Funcionam de qualquer lugar, até com jogo em tela cheia ou a Corneta na bandeja. Marcar momento e JÁ VOLTO só agem com a live no ar.",
+    "Funcionam de qualquer lugar, até com jogo em tela cheia ou com a janela da Corneta fechada. Marcar momento e JÁ VOLTO só agem com a live no ar.",
   "settings.hotkey.live": "Começar ou parar a live",
   "settings.hotkey.markMoment": "Marcar momento",
   "settings.hotkey.title": "Atalhos globais",
@@ -2173,7 +2173,9 @@ export const main = {
   "settings.system.autostart.toggle": "Abrir ao iniciar a sessão",
   "settings.system.title": "Sistema",
   "settings.system.tray.desc":
-    "Fechar a janela esconde a Corneta perto do relógio (a transmissão continua). Pra sair de vez, use o menu da bandeja.",
+    "Fechar a janela esconde a Corneta perto do relógio (a transmissão continua). Pra sair de vez, use o menu do ícone.",
+  "settings.system.tray.missing":
+    "Seu sistema não mostra ícones na bandeja, então fechar a janela sai da Corneta. No GNOME, a extensão AppIndicator traz os ícones de volta.",
   "settings.system.tray.title": "Minimizar pra bandeja ao fechar",
   "settings.system.tray.toggle": "Minimizar pra bandeja",
   "settings.record.chat.hint":
@@ -2314,6 +2316,7 @@ export const main = {
     "Não foi possível copiar o link. Leia o QR no celular.",
   "chat.popout.retry": "Tentar de novo",
   "chat.popout.pin": "Sempre no topo",
+  "chat.popout.pin.menu": "Sempre no topo: abre o menu da janela do sistema",
   "chat.popout.compact": "Modo compacto",
   "replay.fullscreen.error": "Não consegui mudar o modo de tela cheia.",
   "replay.fullscreen.exit": "Sair da tela cheia",

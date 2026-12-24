@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -389,6 +390,13 @@ async fn remux(
     }
 }
 
+/// The track descriptions of a fragmented recording are in its first bytes.
+fn has_hevc(source: &Path) -> bool {
+    let mut start = Vec::new();
+    File::open(source).is_ok_and(|file| file.take(4096).read_to_end(&mut start).is_ok())
+        && start.windows(4).any(|tag| tag == b"hev1")
+}
+
 enum RemuxResult {
     Complete,
     RetryFastStart,
@@ -411,7 +419,12 @@ async fn write_mp4(
         .sidecar(crate::media_tools::FFMPEG)
         .and_then(|command| {
             command
-                .args(domain::remux_args(source, output, index_bytes))
+                .args(domain::remux_args(
+                    source,
+                    output,
+                    index_bytes,
+                    has_hevc(source),
+                ))
                 .spawn()
         });
     let Ok((mut events, child)) = spawned else {
@@ -865,7 +878,10 @@ mod tests {
             std::fs::write(&interrupted, &bytes[..cut]).unwrap();
             assert_eq!(replay_status(&interrupted).reason, Some("fragmented"));
             let version = fingerprint(&interrupted).unwrap();
-            media_command("ffmpeg", &domain::remux_args(&interrupted, &prepared, None));
+            media_command(
+                "ffmpeg",
+                &domain::remux_args(&interrupted, &prepared, None, false),
+            );
             assert_eq!(
                 commit_output(&interrupted, &version, &prepared).state,
                 "ready"
@@ -878,6 +894,31 @@ mod tests {
             );
             decode_audio_and_video(&interrupted);
         }
+    }
+
+    #[test]
+    #[ignore = "requires verified ffmpeg and ffprobe on PATH in a disposable contributor checkout"]
+    fn a_prepared_hevc_recording_keeps_its_packets_under_the_tag_macos_opens() {
+        let fixture = FixtureDirectory::new();
+        let [source, recording, prepared] =
+            ["source.mp4", "recording.mp4", "prepared.mp4"].map(|name| fixture.0.join(name));
+        let args = domain::test_args(&source)
+            .into_iter()
+            .map(|arg| arg.replace("libx264", "libx265"))
+            .collect::<Vec<_>>();
+        media_command("ffmpeg", &args);
+        assert!(!has_hevc(&source.with_file_name("missing.mp4")));
+        media_command(
+            "ffmpeg",
+            &domain::record_args(&source.to_string_lossy(), &recording),
+        );
+        assert!(has_hevc(&recording));
+        let args = domain::remux_args(&recording, &prepared, None, has_hevc(&recording));
+        media_command("ffmpeg", &args);
+        assert!(!has_hevc(&prepared));
+        let [before, after] = [&recording, &prepared].map(|path| packet_hashes(&media_probe(path)));
+        assert_eq!(before, after);
+        decode_audio_and_video(&prepared);
     }
 
     fn decode_audio_and_video(path: &Path) {
@@ -918,11 +959,14 @@ mod tests {
         assert_eq!(replay_status(&recording).reason, Some("fragmented"));
         let before = media_probe(&recording);
         let reference = fixture.0.join("faststart.mp4");
-        media_command("ffmpeg", &domain::remux_args(&recording, &reference, None));
+        media_command(
+            "ffmpeg",
+            &domain::remux_args(&recording, &reference, None, false),
+        );
         let version = fingerprint(&recording).unwrap();
         media_command(
             "ffmpeg",
-            &domain::remux_args(&recording, &prepared, Some(64 * 1024)),
+            &domain::remux_args(&recording, &prepared, Some(64 * 1024), false),
         );
         assert_eq!(
             commit_output(&recording, &version, &prepared).state,

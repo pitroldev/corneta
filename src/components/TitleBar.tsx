@@ -3,6 +3,7 @@ import { Minus, Square, Copy, X } from "lucide-react";
 import { cn } from "../lib/utils";
 import { IS_TAURI } from "../lib/api";
 import { useStore } from "../lib/store";
+import { useHasTray } from "../lib/desktop";
 import { useT } from "../lib/i18n";
 import { Mascot } from "./decor";
 
@@ -14,9 +15,9 @@ async function getWin() {
 export function TitleBar() {
   const t = useT();
   const [maximized, setMaximized] = useState(false);
-  const minimizeToTray = useStore(
-    (s) => s.config?.settings.minimizeToTray ?? true,
-  );
+  const hasTray = useHasTray();
+  const minimizeToTray =
+    useStore((s) => s.config?.settings.minimizeToTray ?? true) && hasTray;
 
   useEffect(() => {
     if (!IS_TAURI) return;

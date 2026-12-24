@@ -87,7 +87,7 @@ export const main: Record<keyof typeof pt, string> = {
   "questions.problem.device":
     "The audio device changed or is unavailable. Choose your headphones again.",
   "questions.problem.voice":
-    "Reading requires the Windows app and a voice installed in the app language.",
+    "Reading needs the Corneta app and an English voice. On Linux, install the espeak-ng package. On Windows or Mac, add the voice in your system settings.",
   "questions.problem.playback":
     "Playback stopped. Check the output and enable it again.",
   "questions.problem.full":
@@ -507,7 +507,7 @@ export const main: Record<keyof typeof pt, string> = {
   "components.obsLights.open.closed.cta": "Open OBS",
   "components.obsLights.open.closed.title": "OBS is closed",
   "components.obsLights.open.failed":
-    "I couldn't open OBS. Open it from the Start menu.",
+    "I couldn't open OBS. Open it from your apps menu.",
   "components.obsLights.open.missing.body":
     "Corneta gets its picture from OBS. Install it and come back: I'll notice on my own.",
   "components.obsLights.open.missing.cta": "Download OBS",
@@ -2083,7 +2083,7 @@ export const main: Record<keyof typeof pt, string> = {
   "settings.hotkey.clear": "Clear",
   "settings.hotkey.brb": "BE RIGHT BACK / I'm back",
   "settings.hotkey.desc":
-    "They work from anywhere, even over a full-screen game or with Corneta in the tray. Mark moment and BE RIGHT BACK only act while you're live.",
+    "They work from anywhere, even over a full-screen game or with Corneta's window closed. Mark moment and BE RIGHT BACK only act while you're live.",
   "settings.hotkey.live": "Start or stop the stream",
   "settings.hotkey.markMoment": "Mark moment",
   "settings.hotkey.title": "Global hotkeys",
@@ -2176,7 +2176,9 @@ export const main: Record<keyof typeof pt, string> = {
   "settings.system.autostart.toggle": "Open at login",
   "settings.system.title": "System",
   "settings.system.tray.desc":
-    "Closing the window hides Corneta next to the clock (the stream keeps going). To quit for good, use the tray menu.",
+    "Closing the window hides Corneta next to the clock (the stream keeps going). To quit for good, use the menu of its icon.",
+  "settings.system.tray.missing":
+    "Your desktop doesn't show tray icons, so closing the window quits Corneta. On GNOME, the AppIndicator extension brings them back.",
   "settings.system.tray.title": "Minimize to the tray on close",
   "settings.system.tray.toggle": "Minimize to the tray",
   "settings.record.chat.hint":
@@ -2316,6 +2318,7 @@ export const main: Record<keyof typeof pt, string> = {
     "Could not copy the link. Scan the QR code on your phone.",
   "chat.popout.retry": "Try again",
   "chat.popout.pin": "Always on top",
+  "chat.popout.pin.menu": "Always on top: opens your desktop's window menu",
   "chat.popout.compact": "Compact mode",
   "replay.fullscreen.error": "Could not change fullscreen mode.",
   "replay.fullscreen.exit": "Exit fullscreen",

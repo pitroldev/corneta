@@ -355,7 +355,8 @@
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
+    /* WebKit on macOS 15 keeps the first frame of a very short transition, and lists stay out of the window. */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
   .live-dot::before,

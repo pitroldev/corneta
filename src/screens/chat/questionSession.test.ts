@@ -1,13 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { ChatMessage } from "../../lib/types";
 
-const { read, play, listening } = vi.hoisted(() => ({
+const { read, play, listening, asClick } = vi.hoisted(() => ({
   read: vi.fn(async () => new ArrayBuffer(44)),
   play: vi.fn(async () => {}),
   listening: vi.fn(async (_on: boolean) => {}),
+  asClick: vi.fn(async (run: () => void) => run()),
 }));
 vi.mock("../../lib/api", () => ({
-  api: { readQuestion: read, setQuestionListening: listening },
+  api: { readQuestion: read, setQuestionListening: listening, asClick },
 }));
 vi.mock("../../lib/store", () => ({ useStore: { subscribe: () => () => {} } }));
 
@@ -114,4 +115,89 @@ it("uses one native player when the popout starts, pauses or stops automatic rea
   await vi.waitFor(() => expect(main.state().listening.enabled).toBe(false));
   expect(listening.mock.calls).toEqual([[false], [true], [false]]);
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("lets the popout choose the output of the page that plays the questions", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  const outputs = [{ kind: "audioinput", deviceId: "" }];
+  const close = vi.fn();
+  const media = Object.assign(new EventTarget(), {
+    enumerateDevices: vi.fn(async () => [...outputs]),
+    getUserMedia: vi.fn(async () => {
+      outputs.push({ kind: "audiooutput", deviceId: "headphones" });
+      return { getTracks: () => [{ stop: close }] };
+    }),
+  });
+  vi.stubGlobal("navigator", { mediaDevices: media });
+  let clicked = false;
+  asClick.mockImplementation(async (run) => {
+    clicked = true;
+    run();
+    clicked = false;
+  });
+  const routed = vi.fn();
+  vi.stubGlobal(
+    "Audio",
+    class {
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute = vi.fn();
+      setSinkId = async (sink: string) => routed(sink, clicked);
+    },
+  );
+  const main = await open("main");
+  const chat = await open("chat");
+  chat.act({ type: "outputs" });
+  await vi.waitFor(() =>
+    expect(media.enumerateDevices).toHaveBeenCalledTimes(2),
+  );
+  expect(close).toHaveBeenCalledTimes(1);
+  // Once the page lists the outputs, a new device needs no second look through the microphone.
+  chat.act({ type: "outputs" });
+  await vi.waitFor(() =>
+    expect(media.enumerateDevices).toHaveBeenCalledTimes(3),
+  );
+  expect(media.getUserMedia).toHaveBeenCalledTimes(1);
+  chat.act({
+    type: "enable",
+    sink: "headphones",
+    locale: "pt-BR",
+    auto: false,
+    filter: null,
+  });
+  await vi.waitFor(() => expect(main.state().listening.enabled).toBe(true));
+  expect(routed.mock.calls).toEqual([["headphones", true]]);
+});
+
+it("keeps reading while the popout lists the outputs", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  const media = Object.assign(new EventTarget(), {
+    enumerateDevices: vi.fn(async () => []),
+    getUserMedia: vi.fn(),
+  });
+  vi.stubGlobal("navigator", { mediaDevices: media });
+  vi.stubGlobal(
+    "Audio",
+    class {
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute = vi.fn();
+    },
+  );
+  const main = await open("main");
+  const chat = await open("chat");
+  chat.act({
+    type: "enable",
+    sink: "default",
+    locale: "pt-BR",
+    auto: false,
+    filter: null,
+  });
+  await vi.waitFor(() => expect(main.state().listening.enabled).toBe(true));
+  chat.act({ type: "outputs" });
+  await vi.waitFor(() =>
+    expect(media.enumerateDevices).toHaveBeenCalledTimes(1),
+  );
+  await Promise.resolve();
+  expect(media.getUserMedia).not.toHaveBeenCalled();
 });

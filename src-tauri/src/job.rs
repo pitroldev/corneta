@@ -131,11 +131,26 @@ mod platform {
 
     pub fn adopt_live_pid(_: u32) {}
 
-    pub(super) fn raise_app() -> bool {
-        false
+    #[cfg(target_os = "macos")]
+    pub(super) fn hold_activity(live: bool) {
+        unsafe extern "C" {
+            fn corneta_hold_activity(live: libc::c_int);
+        }
+        // SAFETY: callers hold the lock of LIVES, and the native side owns its state.
+        unsafe { corneta_hold_activity(live.into()) }
     }
 
-    pub(super) fn restore_app() {}
+    /// macOS has no higher priority to give, but it must neither slow the live nor sleep.
+    pub(super) fn raise_app() -> bool {
+        #[cfg(target_os = "macos")]
+        hold_activity(true);
+        cfg!(target_os = "macos")
+    }
+
+    pub(super) fn restore_app() {
+        #[cfg(target_os = "macos")]
+        hold_activity(false);
+    }
 }
 
 pub use platform::{adopt, adopt_pid};
@@ -149,6 +164,14 @@ pub struct LivePriority(());
 /// How many lives hold the priority, and whether the first one raised it. A new live can start before
 /// the previous one lets go.
 static LIVES: std::sync::Mutex<(usize, bool)> = std::sync::Mutex::new((0, false));
+
+/// Chat, alerts, the phone and shortcuts reach Corneta while it is behind OBS or a game, where App
+/// Nap would slow it.
+#[cfg(target_os = "macos")]
+pub fn work_in_background() {
+    let lives = LIVES.lock().unwrap_or_else(|e| e.into_inner());
+    platform::hold_activity(lives.0 > 0);
+}
 
 impl LivePriority {
     pub fn hold() -> Self {
@@ -276,5 +299,33 @@ mod tests {
         watchdog.stop();
         child.stop();
         assert!(child.0.lock().unwrap().try_wait().unwrap().is_some());
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::LivePriority;
+
+    #[test]
+    fn a_live_keeps_the_mac_awake_until_the_last_one_ends() {
+        let awake = || {
+            let output = std::process::Command::new("/usr/bin/pmset")
+                .args(["-g", "assertions"])
+                .output()
+                .expect("pmset is part of macOS");
+            let owner = format!("pid {}(", std::process::id());
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .any(|line| line.contains(&owner) && line.contains("Corneta is live"))
+        };
+        super::work_in_background();
+        assert!(!awake());
+        let first = LivePriority::hold();
+        assert!(awake());
+        let second = LivePriority::hold();
+        drop(first);
+        assert!(awake());
+        drop(second);
+        assert!(!awake());
     }
 }

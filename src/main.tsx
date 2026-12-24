@@ -10,6 +10,9 @@ import { I18nFromConfig } from "./lib/i18n/provider";
 import { initializeTelemetry } from "./lib/telemetry";
 import "./index.css";
 import "./lib/visibility";
+import "./lib/titleBar";
+import "./lib/passwordMode";
+import "./lib/undoKeys";
 
 const loadMotionFeatures = () =>
   import("./lib/motionFeatures").then((features) => features.default);

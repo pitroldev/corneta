@@ -103,6 +103,11 @@ async function check() {
       );
       await phase("restored");
     }
+    await phase("quit");
+    await waitFor("both outputs after the refused quit", (s) =>
+      both(s, "live"),
+    );
+    await phase("restored");
   } finally {
     try {
       await invoke("obs_set_stream", { start: false });

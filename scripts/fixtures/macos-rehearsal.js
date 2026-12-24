@@ -1,4 +1,4 @@
-/* global document, Image, localStorage, window */
+/* global Audio, Blob, document, Image, localStorage, window */
 localStorage.setItem("corneta.welcomed", "1");
 localStorage.setItem(
   "corneta.legal.accepted",
@@ -150,6 +150,32 @@ async function checkRehearsal() {
   await click("Export diagnostics");
   const panels = await fetch("/panels", { method: "POST" });
   if (!panels.ok) throw new Error("Native file panel verification failed");
+
+  // Closing hides Corneta in the menu bar, where shortcuts, the phone and the chat still use the page.
+  await window.__TAURI__.window.getCurrentWindow().close();
+  await waitFor("hidden page", () => document.visibilityState === "hidden");
+  const speech = await invoke("read_question", {
+    text: "How much time is left?",
+    locale: "en",
+  });
+  const audio = new Audio(
+    URL.createObjectURL(new Blob([speech], { type: "audio/wav" })),
+  );
+  let heard = false;
+  audio.onended = () => (heard = true);
+  await audio.play();
+  await waitFor("question read aloud by the hidden page", () => heard);
+  let answers = 0;
+  const end = Date.now() + 20_000;
+  while (Date.now() < end) {
+    await invoke("get_config");
+    answers += 1;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (answers < 15)
+    throw new Error(`The hidden page answered ${answers} times in 20 seconds`);
+  const background = await fetch("/background", { method: "POST" });
+  if (!background.ok) throw new Error("Background fixture rejected completion");
 }
 
 window.addEventListener("DOMContentLoaded", () =>

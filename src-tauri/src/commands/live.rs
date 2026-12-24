@@ -1375,7 +1375,8 @@ async fn start_engine_inner(
         while run_u.load(Ordering::Relaxed) {
             std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
             let mut usage = sampler.sample();
-            if usage.gpu.is_none() && fallback_gpu_ok {
+            // An AMD processor with graphics must not hide the NVIDIA card that runs the game.
+            if fallback_gpu_ok && (usage.gpu.is_none() || cfg!(target_os = "linux")) {
                 if fallback_sampled_at
                     .is_none_or(|last| last.elapsed() >= std::time::Duration::from_secs(10))
                 {
@@ -1385,7 +1386,11 @@ async fn start_engine_inner(
                         fallback_gpu_ok = false;
                     }
                 }
-                usage.gpu = fallback_gpu;
+                usage.gpu = usage
+                    .gpu
+                    .into_iter()
+                    .chain(fallback_gpu)
+                    .max_by(f64::total_cmp);
             }
             update_usage(&app_u, usage);
             crate::wake::wait(&run_u, std::time::Duration::from_secs(2));

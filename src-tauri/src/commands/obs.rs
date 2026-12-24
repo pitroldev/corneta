@@ -14,10 +14,18 @@ pub async fn obs_environment() -> crate::obs_env::ObsEnvironment {
 }
 
 #[tauri::command]
-pub async fn open_obs() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(crate::obs_env::open)
-        .await
-        .map_err(|_| "Background task failed".to_owned())?
+pub async fn open_obs(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(target_os = "linux")]
+        return crate::obs_env::open(crate::linux_desktop::focus_token(&app));
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = app;
+            crate::obs_env::open()
+        }
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 const OBS_VIDEO_BACKUP: &str = "obs-video-backup.json";

@@ -31,25 +31,39 @@ use tauri::{AppHandle, Manager};
 
 pub(crate) const OBS_WS_HOST: &str = "127.0.0.1";
 
-async fn choose_save_path(
+fn output_dialog(app: &AppHandle) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog = app.dialog().file();
+    // GTK starts in the working directory, and an AppImage works from its own read-only folder.
+    #[cfg(target_os = "linux")]
+    let dialog = match app.path().home_dir() {
+        Ok(home) => dialog.set_directory(home),
+        Err(_) => dialog,
+    };
+    dialog
+}
+
+pub(crate) async fn choose_save_path(
     app: &AppHandle,
     name: &str,
     label: &str,
     ext: &str,
 ) -> Result<Option<std::path::PathBuf>, String> {
-    use tauri_plugin_dialog::DialogExt;
     let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
+    output_dialog(app)
         .add_filter(label, &[ext])
         .set_file_name(name)
         .save_file(move |path| {
             let _ = tx.send(path);
         });
-    rx.await
+    let path = rx
+        .await
         .map_err(|e| e.to_string())?
         .map(|path| path.into_path().map_err(|e| e.to_string()))
-        .transpose()
+        .transpose()?;
+    #[cfg(target_os = "linux")]
+    let path = path.map(|path| crate::linux_desktop::with_extension(path, ext));
+    Ok(path)
 }
 
 fn now_ms() -> u128 {
@@ -105,6 +119,15 @@ pub(crate) fn kill_sidecar(child: tauri_plugin_shell::process::CommandChild) {
 pub(crate) fn notify(app: &AppHandle, title: &str, body: &str) {
     use tauri_plugin_notification::NotificationExt;
     let _ = app.notification().builder().title(title).body(body).show();
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) fn notify_in_front() {
+    unsafe extern "C" {
+        fn corneta_notify_in_front();
+    }
+    // SAFETY: the bridge only adds a method to a class of this binary.
+    unsafe { corneta_notify_in_front() }
 }
 
 pub(crate) fn update_tray(app: &AppHandle, snap: &EngineSnapshot) {

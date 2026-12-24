@@ -946,9 +946,11 @@ export function mockApi(): CornetaApi {
     },
     // Browser downloads have no native cancellation result.
     async saveTextFile({ name, content }) {
-      const url = URL.createObjectURL(
-        new Blob([content], { type: "text/plain;charset=utf-8" }),
-      );
+      const type =
+        typeof content === "string"
+          ? "text/plain;charset=utf-8"
+          : "application/octet-stream";
+      const url = URL.createObjectURL(new Blob([content], { type }));
       const a = document.createElement("a");
       a.href = url;
       a.download = name;
@@ -1272,6 +1274,9 @@ export function mockApi(): CornetaApi {
       throw new Error("Local speech requires the desktop app.");
     },
     async setQuestionListening() {},
+    async asClick(run) {
+      run();
+    },
     async chatHistory() {
       return [[], []];
     },
@@ -1459,6 +1464,13 @@ export function mockApi(): CornetaApi {
     async usesDesktopShortcuts() {
       return false;
     },
+    async hasTray() {
+      return true;
+    },
+    async canPinWindows() {
+      return true;
+    },
+    async openWindowMenu() {},
     async manageDesktopShortcuts() {
       return { active: false, canConfigure: false };
     },
@@ -1643,9 +1655,6 @@ export function mockApi(): CornetaApi {
     async markMoment() {
       return [];
     },
-    async deckStatus() {
-      return deckStatusNow();
-    },
     async deckPairStart() {
       return {
         url: `http://192.168.0.12:${loadConfig().settings.deckPort}/deck#t=demo`,
@@ -1658,14 +1667,16 @@ export function mockApi(): CornetaApi {
     subscribeDeck({ status }) {
       if (!status) return () => {};
       // No server events here; follow the saved switch so settings and setup react to it.
-      let last = JSON.stringify(deckStatusNow());
-      const timer = setInterval(() => {
+      let last = "";
+      const tell = () => {
         const next = deckStatusNow();
         const key = JSON.stringify(next);
         if (key === last) return;
         last = key;
         status(next);
-      }, 400);
+      };
+      tell();
+      const timer = setInterval(tell, 400);
       return () => clearInterval(timer);
     },
     async exportConfig() {

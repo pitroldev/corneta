@@ -62,7 +62,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     obs_env::open()?;
     #[cfg(target_os = "linux")]
-    let _obs = IngestServer(obs_env::spawn_fixture_obs()?);
+    let _obs = IngestServer(obs_env::spawn_fixture_obs(None)?);
     const HOST: &str = "127.0.0.1";
     wait_for("OBS WebSocket", || {
         connect_identify(HOST, port, &password).is_ok()
@@ -233,5 +233,20 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     assert!(peak > 100, "Expected an audible tone");
     set_stream(HOST, port, &password, false).map_err(String::from)?;
     wait_for("OBS to disconnect from Corneta", || !signal().0);
+
+    let has = |list: &Value, key: &str| {
+        let matches = |item: &Value| item == key || item["inputName"] == key;
+        list.as_array()
+            .is_some_and(|items| items.iter().any(matches))
+    };
+    let overlay = "Fixture alerts";
+    let kinds = request(&mut socket, "GetInputKindList", "kinds")?;
+    let supported = has(&kinds["inputKinds"], "browser_source");
+    let url = "http://127.0.0.1:19402/overlay";
+    let added = add_or_update_browser_source(HOST, port, &password, overlay, url, 320, 180);
+    println!("OBS with the Browser source: {supported}, alerts added: {added:?}");
+    assert_eq!(added.is_ok(), supported);
+    let inputs = request(&mut socket, "GetInputList", "inputs")?;
+    assert_eq!(has(&inputs["inputs"], overlay), supported);
     Ok(())
 }

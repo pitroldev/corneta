@@ -11,20 +11,40 @@ const SERVICE: &str = "br.com.pitroldev.corneta.store";
 #[cfg(corneta_contributor)]
 const SERVICE: &str = "br.com.pitroldev.corneta.contributor";
 
-fn entry(target_id: &str) -> Result<Entry, String> {
-    Entry::new(SERVICE, target_id).map_err(|e| format!("keyring: {e}"))
+fn entry(target_id: &str) -> keyring::Result<Entry> {
+    #[cfg(target_os = "linux")]
+    if !crate::linux_vault::is_available() {
+        return Err(keyring::Error::NoDefaultStore);
+    }
+    Entry::new(SERVICE, target_id)
 }
 
 pub fn set_key(target_id: &str, key: &str) -> Result<(), String> {
-    entry(target_id)?
-        .set_password(key)
-        .map_err(|e| format!("set_password: {e}"))?;
+    let save = || entry(target_id)?.set_password(key);
+    #[cfg(target_os = "linux")]
+    let saved = crate::linux_vault::with_default_collection(save);
+    #[cfg(not(target_os = "linux"))]
+    let saved = save();
+    saved.map_err(|error| save_failure(&error))?;
     invalidate_presence(target_id);
     seen_present()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(target_id.to_owned());
     Ok(())
+}
+
+fn save_failure(error: &keyring::Error) -> String {
+    use keyring::Error::{NoDefaultStore, NoStorageAccess, PlatformFailure};
+    // The other kinds can carry the credential itself.
+    if matches!(error, NoStorageAccess(_) | PlatformFailure(_)) {
+        log::warn!("system vault: {error}");
+    }
+    if matches!(error, NoDefaultStore) {
+        crate::i18n::Msg::VaultUnavailable.now()
+    } else {
+        crate::i18n::Msg::VaultSaveFailed.now()
+    }
 }
 
 pub fn get_key(target_id: &str) -> Option<String> {
@@ -37,7 +57,7 @@ pub(crate) fn read_key(target_id: &str) -> Result<Option<String>, String> {
     if user_keychain_locked() {
         return Err(crate::i18n::Msg::VaultReadFailed.now());
     }
-    read_key_with(|| Entry::new(SERVICE, target_id)?.get_password())
+    read_key_with(|| entry(target_id)?.get_password())
 }
 
 #[cfg(target_os = "macos")]
@@ -63,7 +83,7 @@ pub fn clear_key(target_id: &str) -> Result<(), String> {
         return Err(crate::i18n::Msg::VaultDeleteAccessDenied.now());
     }
     clear_key_with(
-        || Entry::new(SERVICE, target_id)?.delete_credential(),
+        || entry(target_id)?.delete_credential(),
         || {
             invalidate_presence(target_id);
             forget_present(target_id)
@@ -374,6 +394,22 @@ mod tests {
         assert_eq!(read_key_with(|| Err(keyring::Error::NoEntry)), Ok(None));
         let error = read_key_with(|| Err(keyring::Error::BadEncoding(b"private-fixture".to_vec())))
             .unwrap_err();
+        assert!(!error.contains("private-fixture"));
+    }
+
+    #[test]
+    fn a_failed_save_explains_a_missing_vault_without_echoing_provider_data() {
+        use crate::i18n::Msg;
+        assert_eq!(
+            save_failure(&keyring::Error::NoDefaultStore),
+            Msg::VaultUnavailable.now()
+        );
+        let locked = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert_eq!(
+            save_failure(&keyring::Error::NoStorageAccess(Box::new(locked))),
+            Msg::VaultSaveFailed.now()
+        );
+        let error = save_failure(&keyring::Error::BadEncoding(b"private-fixture".to_vec()));
         assert!(!error.contains("private-fixture"));
     }
 

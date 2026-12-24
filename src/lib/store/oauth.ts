@@ -117,7 +117,7 @@ export function createOauthSlice({
           // Copy device-flow codes before opening authorization; URL-prefilled flows do not need this.
           if (a.userCode) {
             try {
-              void navigator.clipboard.writeText(a.userCode);
+              navigator.clipboard.writeText(a.userCode).catch(() => {});
             } catch {
               /* Clipboard may be unavailable; the code remains visible for manual copying. */
             }

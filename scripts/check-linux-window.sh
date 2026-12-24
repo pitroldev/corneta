@@ -51,3 +51,18 @@ for ((attempt=0; attempt<80; attempt++)); do
 done
 if (( attempt == 80 )); then tail -30 "$profile/app.log"; exit 1; fi
 echo "The packaged Contributor window displayed on $backend."
+
+page_process() { pgrep -g "$app_pid" -f WebKitWebProcess || true; }
+ended=$(page_process)
+[[ -n "$ended" ]] || { echo 'The window has no page process.' >&2; exit 1; }
+kill -KILL $ended
+for ((attempt=0; attempt<60; attempt++)); do
+  current=$(page_process)
+  [[ -n "$current" && "$current" != "$ended" ]] && break
+  sleep 0.25
+done
+if (( attempt == 60 )); then
+  echo 'The window stayed frozen after its page process ended.' >&2
+  exit 1
+fi
+echo "The window loaded its page again on $backend."

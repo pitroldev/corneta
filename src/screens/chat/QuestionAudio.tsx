@@ -60,16 +60,16 @@ export function VoiceSettings({ filter, onSettings }: AudioProps) {
       void navigator.mediaDevices
         .enumerateDevices()
         .then((list) => {
-          if (active)
-            setDevices(
-              list.filter(
-                (d) =>
-                  d.kind === "audiooutput" &&
-                  d.deviceId &&
-                  d.deviceId !== "default" &&
-                  d.deviceId !== "communications",
-              ),
-            );
+          if (!active) return;
+          const outputs = list.filter(
+            (d) =>
+              d.kind === "audiooutput" &&
+              d.deviceId &&
+              d.deviceId !== "default" &&
+              d.deviceId !== "communications",
+          );
+          setDevices(outputs);
+          if (outputs.length) act({ type: "outputs" });
         })
         .catch(() => {});
     };

@@ -4,7 +4,8 @@
 //!
 //! A hidden page must still react at once: global shortcuts pass through it, and so do start and stop
 //! from the phone. Chromium would slow its timers and leave it only idle CPU time, so the main window's
-//! `additionalBrowserArgs` turn both off.
+//! `additionalBrowserArgs` turn both off. WKWebView would suspend the page, also when another window
+//! covers it, so `backgroundThrottling` turns that off.
 
 #[cfg(windows)]
 static KEPT_VISIBLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -62,6 +63,18 @@ mod tests {
             "--autoplay-policy=no-user-gesture-required",
         ] {
             assert!(args.split(' ').any(|arg| arg == expected), "{expected}");
+        }
+        assert_eq!(
+            config["app"]["windows"][0]["backgroundThrottling"],
+            "disabled"
+        );
+        // A platform file replaces the whole list of windows.
+        for platform in [
+            include_str!("../tauri.macos.conf.json"),
+            include_str!("../tauri.linux.conf.json"),
+        ] {
+            let platform: serde_json::Value = serde_json::from_str(platform).unwrap();
+            assert!(platform["app"]["windows"].is_null());
         }
     }
 }

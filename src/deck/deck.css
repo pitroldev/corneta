@@ -1927,7 +1927,8 @@ button.row:active {
   *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    /* WebKit on iOS 18 keeps the first frame of a very short transition. */
+    transition: none !important;
   }
   .onair.pulse .dot::before {
     display: none;

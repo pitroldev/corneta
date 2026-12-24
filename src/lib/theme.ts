@@ -1,3 +1,5 @@
+import { IS_LINUX, IS_TAURI } from "./api/runtime";
+
 let pointer = { x: 0, y: 0 };
 let pointerSeen = false;
 
@@ -33,7 +35,8 @@ export function applyTheme(theme: "dark" | "light", animate: boolean): void {
     return;
   }
 
-  if (!document.startViewTransition) {
+  // WebKitGTK ends the app here when it draws without the GPU, and a page cannot tell that it does.
+  if (!document.startViewTransition || (IS_TAURI && IS_LINUX)) {
     set();
     return;
   }

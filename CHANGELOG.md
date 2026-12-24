@@ -8,9 +8,15 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Added
+
+- Repeated questions can be read aloud on macOS, with a voice from the system, and on Linux, with the `espeak-ng` package.
+- On Linux, Corneta finds and opens OBS installed as a snap. When OBS comes without the Browser source, as in the Ubuntu and Debian packages, Corneta explains which one to install for alerts and chat on screen.
+
 ### Changed
 
-- Lives keep going when a game or a shader compilation uses the whole CPU, instead of falling behind or switching to the pause screen. While you are live, Corneta and the programs that carry the stream run one priority step above normal.
+- Lives keep going when a game or a shader compilation uses the whole CPU, instead of falling behind or switching to the pause screen. On Windows, Corneta and the programs that carry the stream run one priority step above normal while you are live.
+- On Linux, NVIDIA cards also resize converted destinations, which takes less CPU. Those destinations no longer fail once and start again at the beginning of every live.
 - Going live is quicker. Corneta is ready for OBS about two seconds sooner, and the first picture reaches your destinations about four seconds sooner after that, or up to six for vertical and shared versions. The picture also returns about a second sooner after the pause screen.
 - Converted versions keep picture and sound closer together at 30 fps.
 - Vertical versions with a separate camera area use less CPU on NVIDIA cards.
@@ -20,6 +26,31 @@ in English and Portuguese, with the installers.
 
 - **Find camera** recognizes the streamer in more webcams, including dark rooms and faces that fill the screen, and avoids picking a character, photo or emote instead.
 - The camera area of a suggested clip follows the edges of the webcam instead of running into the content next to it. A webcam beside the content is no longer repeated in the content area.
+- On macOS and Linux, the recap image can be copied and saved.
+- On macOS, quitting with Cmd+Q, the app menu or the Dock during a live asks for confirmation instead of cutting the stream.
+- On macOS, hotkeys can be set with the mouse, Cmd+F searches the floating chat, and the sign-in code is copied for you. Corneta keeps answering while its window is hidden or covered, and the Mac stays awake during a live.
+- On macOS, Cmd+W, Cmd+M, Zoom and a double click on the title bar work on Corneta's windows, and the menu bar follows the language of the app. The system no longer replaces words while you type channel names, keys and addresses.
+- On macOS, the pinned floating chat stays in sight over games and apps in full screen and on every desktop, and its buttons answer the first click.
+- On macOS, replays show their first picture before you press play, pasting a key takes one click, and notifications appear while Corneta is in front.
+- On macOS, recordings of HEVC streams open in QuickTime Player and show a preview in the Finder.
+- On macOS, OBS, sign-in pages and other programs open in front of Corneta after you use a key or password field, instead of hidden behind its window.
+- On macOS, opening at login keeps working after you move Corneta to another folder. Open straight from the downloaded disk image, Corneta asks you to drag it to Applications instead of failing to update or to open at login.
+- With Reduce Motion on, lists such as the language and the sound output open in place on macOS 15.
+- Settings no longer keeps the phone panel on "Starting…" after it is ready.
+- Corneta's window opens inside small displays, beside the Dock, panels or taskbar, with its buttons in reach.
+- On macOS and Linux, windows come back where you left them and at the same size: on small displays, beside a second display, after closing maximized and from the tray.
+- Opening the floating chat again brings it back when it is minimized.
+- The window can be moved, maximized, minimized and closed during the first-time setup.
+- On Linux, stream keys and sign-ins can be saved with KDE Wallet and on systems where no login has opened the password vault, such as automatic logins and window managers. Without a vault, Corneta says what to install.
+- On Linux, notifications, the tray menu and error messages follow the system language, like the rest of Corneta.
+- The AppImage opens links, folders, sign-in pages and OBS on distributions with newer libraries, such as Arch, and encodes with the GPU driver installed on the system.
+- On Linux with an NVIDIA card, Corneta starts with the settings that the driver needs, so its window no longer opens empty or closes right away.
+- On Linux, Corneta loads its window again when the page stops working, and changing the theme no longer closes it on computers without GPU acceleration.
+- On Linux desktops that show no tray icons, closing the window quits Corneta instead of leaving it out of reach.
+- On Wayland, the floating chat opens at its full size, and its pin opens the desktop's window menu, where you can keep it on top.
+- On Wayland, links and sign-in pages bring your open browser to the front instead of staying behind Corneta.
+- On Linux, the buttons that paste a key or a code work, Ctrl+Z undoes what you typed, save windows start in your home folder, and saved files keep their extension.
+- On Linux, the load of AMD cards appears during the live and in the report.
 
 ## [0.20.1] - 2026-12-20
 

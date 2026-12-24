@@ -544,9 +544,10 @@ export default function App() {
         </Modal>
       )}
       <div className="flex h-full flex-col overflow-hidden border border-border-soft">
-        <div className="contents" inert={setupOpen}>
-          <TitleBar />
+        {/* The first setup leaves the title bar in sight, so the window must still move and close. */}
+        <TitleBar />
 
+        <div className="contents" inert={setupOpen}>
           <div className="sr-only" role="status" aria-live="polite">
             {liveLabel}
           </div>

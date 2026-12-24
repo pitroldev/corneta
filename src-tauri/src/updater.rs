@@ -194,6 +194,8 @@ pub async fn install_update(
     if cfg!(any(corneta_contributor, corneta_store)) || webview.label() != "main" {
         return Err(Msg::UpdateUnavailable.now());
     }
+    #[cfg(target_os = "macos")]
+    crate::mac_install::require_installed()?;
     // Use the signed update obtained by the plugin's check, never a URL supplied by JS.
     let update = webview
         .resources_table()

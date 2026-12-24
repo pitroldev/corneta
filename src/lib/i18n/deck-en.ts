@@ -288,7 +288,7 @@ export const deck: Record<keyof typeof pt, string> = {
     "The phone couldn't reach the PC. Check these three things:",
   "deck.notfound.open": "Is Corneta open on the PC?",
   "deck.notfound.openBody":
-    "It may be in the tray, near the clock. Deck mode needs to be on.",
+    "It may be hidden near the clock. Deck mode needs to be on.",
   "deck.notfound.retry": "Try again",
   "deck.notfound.title": "Couldn't find Corneta",
   "deck.notfound.trying": "Trying…",

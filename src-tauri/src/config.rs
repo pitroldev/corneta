@@ -1120,7 +1120,7 @@ pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
     Ok(())
 }
 
-fn replace_settings_file(
+pub(crate) fn replace_settings_file(
     path: &Path,
     write: impl FnOnce(&mut std::fs::File) -> io::Result<()>,
 ) -> io::Result<()> {

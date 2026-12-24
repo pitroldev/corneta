@@ -339,6 +339,12 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("set_question_listening", { on });
     },
+    async asClick(run) {
+      const { once, emitTo } = await event();
+      // WebKit treats a page that receives a native event as if the user had clicked in it.
+      await once("page://click", run);
+      await emitTo("main", "page://click");
+    },
     async chatHistory() {
       const { invoke } = await core();
       return invoke<[ChatMessage[], Alert[]]>("chat_history");
@@ -663,6 +669,18 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke("uses_desktop_shortcuts");
     },
+    async hasTray() {
+      const { invoke } = await core();
+      return invoke("has_tray");
+    },
+    async canPinWindows() {
+      const { invoke } = await core();
+      return invoke("can_pin_windows");
+    },
+    async openWindowMenu(x, y) {
+      const { invoke } = await core();
+      await invoke("open_window_menu", { x, y });
+    },
     async manageDesktopShortcuts(operation, labels) {
       const { invoke } = await core();
       return invoke("manage_desktop_shortcuts", { operation, labels });
@@ -753,10 +771,6 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<PlatformMark[]>("mark_moment", { label: label ?? null });
     },
-    async deckStatus() {
-      const { invoke } = await core();
-      return invoke<DeckStatus>("deck_status");
-    },
     async deckPairStart() {
       const { invoke } = await core();
       return invoke<DeckPairTicket>("deck_pair_start");
@@ -777,12 +791,15 @@ export function tauriApi(): CornetaApi {
       let cancelled = false;
       const unlisteners: (() => void)[] = [];
       void event().then(async ({ listen }) => {
+        let told = false;
+        const tell = (status: DeckStatus) => {
+          told = true;
+          handlers.status?.(status);
+        };
         const subscriptions = (
           await Promise.all([
             handlers.status &&
-              listen<DeckStatus>("deck://status", (e) =>
-                handlers.status?.(e.payload),
-              ),
+              listen<DeckStatus>("deck://status", (e) => tell(e.payload)),
             handlers.pairRequest &&
               listen<DeckPairRequest>("deck://pair-request", (e) =>
                 handlers.pairRequest?.(e.payload),
@@ -797,8 +814,16 @@ export function tauriApi(): CornetaApi {
               ),
           ])
         ).filter((u) => u !== undefined);
-        if (cancelled) subscriptions.forEach((u) => u());
-        else unlisteners.push(...subscriptions);
+        if (cancelled) {
+          subscriptions.forEach((u) => u());
+          return;
+        }
+        unlisteners.push(...subscriptions);
+        if (!handlers.status) return;
+        // The deck can start while the listener is still being registered, so the first question comes after it.
+        const { invoke } = await core();
+        const now = await invoke<DeckStatus>("deck_status");
+        if (!cancelled && !told) tell(now);
       });
       return () => {
         cancelled = true;

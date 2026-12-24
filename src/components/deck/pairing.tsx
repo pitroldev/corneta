@@ -33,16 +33,7 @@ export function useDeckStatus() {
   const enabled = useStore((s) => s.config?.settings.deckEnabled);
   const [status, setStatus] = useState<DeckStatus | null>(null);
   useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    void api.deckStatus().then((s) => {
-      if (alive) setStatus(s);
-    });
-    const unbind = api.subscribeDeck({ status: setStatus });
-    return () => {
-      alive = false;
-      unbind();
-    };
+    if (enabled) return api.subscribeDeck({ status: setStatus });
   }, [enabled]);
   return enabled ? status : null;
 }

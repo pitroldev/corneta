@@ -46,9 +46,9 @@ for (const target of [sessionsDir, manifestPath, guidePath])
   assertNoFixtureLinks(target);
 const ffmpeg = path.resolve(
   workspace,
-  process.platform === "darwin"
-    ? ".artifacts/media-tools/ffmpeg"
-    : "src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe",
+  process.platform === "win32"
+    ? "src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe"
+    : ".artifacts/media-tools/ffmpeg",
 );
 
 const args = new Set(

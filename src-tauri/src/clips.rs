@@ -714,7 +714,6 @@ pub async fn export_single_slices(
     app: AppHandle,
     slices: Vec<ClipSegmentSlice>,
 ) -> Result<Option<String>, String> {
-    use tauri_plugin_dialog::DialogExt;
     if slices.is_empty() || slices.len() > LIMITS.max_parts {
         return Err(Msg::SessionNotFound.now());
     }
@@ -726,15 +725,9 @@ pub async fn export_single_slices(
     })
     .await
     .map_err(|e| e.to_string())??;
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .add_filter("MP4", &["mp4"])
-        .set_file_name("corneta-clipe.mp4")
-        .save_file(move |p| {
-            let _ = tx.send(p);
-        });
-    let Some(dest) = rx.await.ok().flatten().and_then(|p| p.into_path().ok()) else {
+    let Some(dest) =
+        crate::commands::choose_save_path(&app, "corneta-clipe.mp4", "MP4", "mp4").await?
+    else {
         return Ok(None);
     };
     let (live_or_rehearsing, _activity) = {

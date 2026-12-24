@@ -1,3 +1,5 @@
+const WAV_SIZE: std::ops::RangeInclusive<u64> = 44..=4_194_304;
+
 fn valid_question(text: &str) -> bool {
     !text.trim().is_empty() && text.chars().count() <= 240 && !text.contains(char::is_control)
 }
@@ -30,7 +32,7 @@ fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
         .and_then(|op| op.join())
         .map_err(|_| "speech-failed")?;
     let size = stream.Size().map_err(|_| "speech-failed")?;
-    if !(44..=4_194_304).contains(&size) {
+    if !WAV_SIZE.contains(&size) {
         return Err("speech-size");
     }
     let reader = stream
@@ -47,6 +49,112 @@ fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
     let mut wav = vec![0; count as usize];
     reader.ReadBytes(&mut wav).map_err(|_| "speech-failed")?;
     Ok(wav)
+}
+
+#[cfg(target_os = "macos")]
+fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
+    let say = || {
+        let mut say = std::process::Command::new("/usr/bin/say");
+        // Finder opens apps without a locale, and accents would be misread.
+        say.env("LC_ALL", "en_US.UTF-8");
+        say
+    };
+    let voices = say()
+        .args(["-v", "?"])
+        .output()
+        .map_err(|_| "voice-unavailable")?;
+    let voices = String::from_utf8_lossy(&voices.stdout);
+    let voice = mac_voice(&voices, locale).ok_or("voice-unavailable")?;
+    let mut program = say();
+    program.args(["-v", voice, "-f", "-"]);
+    program.args(["--file-format=WAVE", "--data-format=LEI16@22050", "-o"]);
+    record(program, text)
+}
+
+/// The list starts with novelty voices such as bells, so look for the standard voice of the
+/// language first. Its better versions come after it.
+#[cfg(any(target_os = "macos", test))]
+fn mac_voice<'a>(list: &'a str, locale: &str) -> Option<&'a str> {
+    let (region, standard) = if locale == "en" {
+        ("en_US", "Samantha")
+    } else {
+        ("pt_BR", "Luciana")
+    };
+    let voices = || {
+        list.lines().filter_map(|line| {
+            let (voice, _sample) = line.split_once('#')?;
+            let (name, region) = voice.trim_end().rsplit_once(char::is_whitespace)?;
+            Some((name.trim(), region))
+        })
+    };
+    voices()
+        .rfind(|(name, tag)| *tag == region && name.starts_with(standard))
+        .or_else(|| voices().find(|(_, tag)| *tag == region))
+        .or_else(|| voices().find(|(_, tag)| tag.get(..3) == region.get(..3)))
+        .map(|(name, _)| name)
+}
+
+#[cfg(target_os = "linux")]
+fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
+    let voice = if locale == "en" { "en-us" } else { "pt-br" };
+    for name in ["espeak-ng", "espeak"] {
+        let mut program = std::process::Command::new(name);
+        program.args(["-v", voice, "--stdin", "-w"]);
+        crate::linux_desktop::restore_environment(&mut program);
+        match record(program, text) {
+            Err("voice-unavailable") => {}
+            result => return result,
+        }
+    }
+    Err("voice-unavailable")
+}
+
+/// Runs a program that speaks its input into the WAV file named by its last argument.
+#[cfg(not(windows))]
+fn record(mut program: std::process::Command, text: &str) -> Result<Vec<u8>, &'static str> {
+    use std::io::Write;
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let directory = tempfile::tempdir().map_err(|_| "speech-failed")?;
+    let wav = directory.path().join("question.wav");
+    let mut child = program
+        .arg(&wav)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| "voice-unavailable")?;
+    // The page stops waiting after 15 seconds.
+    let deadline = Instant::now() + Duration::from_secs(12);
+    // Speech programs obey commands between double brackets, and anyone in the chat could write one.
+    let text = text.replace(['[', ']'], " ");
+    // A question fits in the pipe, so this does not wait for the program.
+    let sent = child
+        .stdin
+        .take()
+        .is_some_and(|mut input| input.write_all(text.as_bytes()).is_ok());
+    let spoken = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if sent && Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    if !spoken {
+        return Err("speech-failed");
+    }
+    let size = wav.metadata().map_err(|_| "speech-failed")?.len();
+    if !WAV_SIZE.contains(&size) {
+        return Err("speech-size");
+    }
+    std::fs::read(&wav).map_err(|_| "speech-failed")
 }
 
 /// The main page plays the questions, also while its window is minimized or in the tray.
@@ -69,15 +177,10 @@ pub async fn read_question(
     {
         return Err("invalid-question");
     }
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(move || synthesize(&text, &locale))
-            .await
-            .map_err(|_| "speech-worker")?
-            .map(tauri::ipc::Response::new)
-    }
-    #[cfg(not(windows))]
-    Err("voice-unavailable")
+    tauri::async_runtime::spawn_blocking(move || synthesize(&text, &locale))
+        .await
+        .map_err(|_| "speech-worker")?
+        .map(tauri::ipc::Response::new)
 }
 
 #[cfg(test)]
@@ -90,6 +193,85 @@ mod tests {
         assert!(valid_question(&"á".repeat(240)));
         assert!(!valid_question(&"x".repeat(241)));
     }
+
+    #[test]
+    fn picks_the_standard_mac_voice_in_its_best_version() {
+        let voices = [
+            "Albert              en_US    # Hello! My name is Albert.",
+            "Daniel              en_GB    # Hello! My name is Daniel.",
+            "Eddy (Português (Brasil)) pt_BR    # Olá! Meu nome é Eddy.",
+            "Joana               pt_PT    # Olá! Chamo-me Joana.",
+            "Luciana             pt_BR    # Olá! Meu nome é Luciana.",
+            "Luciana (Enhanced)  pt_BR    # Olá! Meu nome é Luciana.",
+            "Samantha            en_US    # Hello! My name is Samantha.",
+        ];
+        for (installed, portuguese, english) in [
+            (&voices[..], Some("Luciana (Enhanced)"), Some("Samantha")),
+            (
+                &voices[..4],
+                Some("Eddy (Português (Brasil))"),
+                Some("Albert"),
+            ),
+            (&voices[3..4], Some("Joana"), None),
+            (&voices[1..2], None, Some("Daniel")),
+            (&[][..], None, None),
+        ] {
+            let list = installed.join("\n");
+            assert_eq!(mac_voice(&list, "pt-BR"), portuguese);
+            assert_eq!(mac_voice(&list, "en"), english);
+        }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    #[ignore = "Exercises the speech program installed on the host"]
+    fn speaks_the_question_and_nothing_else() {
+        let seconds = |text: &str, locale: &str| {
+            let wav = synthesize(text, locale)
+                .unwrap_or_else(|error| panic!("Synthesis failed for {locale}: {error}"));
+            assert_eq!(&wav[0..4], b"RIFF");
+            assert_eq!(&wav[8..12], b"WAVE");
+            wav.len() as f64 / 44_100.0
+        };
+        for (locale, text) in [
+            ("pt-BR", "Falta quanto tempo?"),
+            ("en", "How much time is left?"),
+        ] {
+            assert!((0.5..5.0).contains(&seconds(text, locale)), "{locale}");
+        }
+        // In the wrong encoding, each accent turns into two symbols read by name.
+        let plain = seconds("Voces tem maca, limao e cafe?", "pt-BR");
+        let accents = seconds("Vocês têm maçã, limão e café?", "pt-BR");
+        assert!(accents < 1.5 * plain, "{accents} {plain}");
+        for command in ["[[slnc 9000]] Oi?", "[[rate 5]] Oi?"] {
+            assert!(seconds(command, "pt-BR") < 6.0, "{command}");
+        }
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_speech_program_that_fails_or_is_missing_gives_no_audio() {
+        let shell = |script: &str| {
+            let mut program = std::process::Command::new("/bin/sh");
+            program.args(["-c", script]);
+            program
+        };
+        let missing = std::process::Command::new("corneta-no-such-voice");
+        for (program, error) in [
+            (missing, "voice-unavailable"),
+            (shell("printf %44s > \"$0\"; exit 1"), "speech-failed"),
+            (shell("exit 0"), "speech-failed"),
+            (shell("cat > \"$0\""), "speech-size"),
+        ] {
+            assert_eq!(record(program, "Oi?").unwrap_err(), error);
+        }
+        let heard = record(
+            shell("printf %44s > \"$0\"; cat >> \"$0\""),
+            "[[rate 5]] Oi?",
+        );
+        assert_eq!(heard.unwrap()[44..], *b"  rate 5   Oi?");
+    }
+
     #[cfg(windows)]
     #[test]
     #[ignore = "Exercises the Windows speech components installed on the host"]

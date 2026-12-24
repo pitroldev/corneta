@@ -66,8 +66,9 @@ pub(super) fn index_reservation(seconds: u64, file_bytes: u64) -> Option<u32> {
     (seconds > 0 && bytes <= file_bytes / 100 && bytes <= 128 * 1024 * 1024).then_some(bytes as u32)
 }
 
-/// Build a seekable MP4 index without re-encoding.
-pub fn remux_args(src: &Path, dst: &Path, index_bytes: Option<u32>) -> Vec<String> {
+/// Build a seekable MP4 index without re-encoding. FFmpeg tags HEVC as `hev1` unless told otherwise,
+/// and QuickTime Player and the Finder open it only as `hvc1`.
+pub fn remux_args(src: &Path, dst: &Path, index_bytes: Option<u32>, hevc: bool) -> Vec<String> {
     let mut args = vec![
         "-hide_banner".into(),
         "-loglevel".into(),
@@ -86,6 +87,9 @@ pub fn remux_args(src: &Path, dst: &Path, index_bytes: Option<u32>) -> Vec<Strin
         "-c".into(),
         "copy".into(),
     ]);
+    if hevc {
+        args.extend(["-tag:v", "hvc1"].map(String::from));
+    }
     args.extend(match index_bytes {
         Some(bytes) => ["-moov_size".into(), bytes.to_string()],
         None => ["-movflags".into(), "+faststart".into()],
