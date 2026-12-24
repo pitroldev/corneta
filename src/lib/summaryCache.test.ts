@@ -48,6 +48,20 @@ describe("summaryCache", () => {
     expect(getCachedSummary("s999")).toEqual(fake);
   });
 
+  it("remembers every listed session, also when kept ones pass 50", () => {
+    const sessions = Array.from(
+      { length: 60 },
+      (_, i) => ({ id: `s${i}` }) as SessionMeta,
+    );
+    reconcileSummaryCache(sessions);
+    for (const { id } of sessions) setCachedSummary(id, fake);
+    expect(getCachedSummary("s0")).toEqual(fake);
+    reconcileSummaryCache(sessions.slice(20));
+    expect(getCachedSummary("s0")).toBeNull();
+    setCachedSummary("new", fake);
+    expect(getCachedSummary("s20")).toEqual(fake);
+  });
+
   it("invalidates replaced files and removes orphaned entries", () => {
     const session = { id: "s1", sourceRevision: "1024:123" } as SessionMeta;
     reconcileSummaryCache([session]);

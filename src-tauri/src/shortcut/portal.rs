@@ -18,6 +18,7 @@ use zbus::Connection;
 
 use super::{
     dispatch, uses_desktop_shortcuts, Action, DesktopResponse, ErrorCode, Operation, ShortcutError,
+    ACTIONS,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
@@ -41,7 +42,7 @@ static ACTIVE: Mutex<Option<ActiveSession>> = Mutex::const_new(None);
 pub async fn manage_desktop_shortcuts(
     app: AppHandle,
     operation: Operation,
-    labels: [String; 3],
+    labels: [String; ACTIONS],
 ) -> Result<DesktopResponse, ShortcutError> {
     if !uses_desktop_shortcuts() {
         return Err(ErrorCode::Unavailable.into());
@@ -163,7 +164,7 @@ fn write_desktop_entry(
 async fn start(
     portal: GlobalShortcuts,
     dispatch: impl Fn(Action) + Send + 'static,
-    labels: [String; 3],
+    labels: [String; ACTIONS],
     restore: bool,
 ) -> Result<ActiveSession, ErrorCode> {
     let session = timeout(CONNECT_TIMEOUT, portal.create_session(Default::default()))
@@ -189,9 +190,10 @@ async fn bind(
     portal: &GlobalShortcuts,
     session: Arc<Session<GlobalShortcuts>>,
     dispatch: impl Fn(Action) + Send + 'static,
-    labels: [String; 3],
+    labels: [String; ACTIONS],
     restore: bool,
 ) -> Result<JoinHandle<()>, ErrorCode> {
+    let mut wanted = Action::ALL.to_vec();
     if restore {
         let request = timeout(
             CONNECT_TIMEOUT,
@@ -201,11 +203,12 @@ async fn bind(
         .map_err(|_| ErrorCode::RegisterFailed)?
         .map_err(|_| ErrorCode::RegisterFailed)?;
         let shortcuts = request.response().map_err(|_| ErrorCode::RegisterFailed)?;
-        if !shortcuts
-            .shortcuts()
-            .iter()
-            .any(|item| Action::from_desktop_id(item.id()).is_some())
-        {
+        // Binding one the desktop never granted would open its dialog while Corneta starts.
+        wanted.retain(|action| {
+            let granted = shortcuts.shortcuts();
+            granted.iter().any(|item| item.id() == action.desktop_id())
+        });
+        if wanted.is_empty() {
             return Err(ErrorCode::RegisterFailed);
         }
     }
@@ -217,8 +220,10 @@ async fn bind(
         .await
         .map_err(|_| ErrorCode::RegisterFailed)?
         .map_err(|_| ErrorCode::RegisterFailed)?;
-    let actions = Action::ALL
-        .map(|action| NewShortcut::new(action.desktop_id(), labels[action.slot()].clone()));
+    let actions: Vec<_> = wanted
+        .into_iter()
+        .map(|action| NewShortcut::new(action.desktop_id(), labels[action.slot()].clone()))
+        .collect();
     let request = timeout(
         if restore {
             CONNECT_TIMEOUT

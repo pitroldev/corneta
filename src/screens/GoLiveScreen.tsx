@@ -75,6 +75,7 @@ import {
   ReadinessTiles,
   type ReadinessPanel,
 } from "./golive/Readiness";
+import { LeavingLives } from "./golive/LeavingLives";
 import { LiveCockpit } from "./golive/LiveCockpit";
 import { StreamInfoCard } from "./golive/StreamInfoCard";
 import { BrbNowButton } from "./golive/parts";
@@ -513,6 +514,7 @@ export function GoLiveScreen({
               </button>
             </Card>
           )}
+          <LeavingLives />
           <ReadinessTiles onOpen={setPanel} testing={testing} />
           <StreamInfoCard />
           <Destinations

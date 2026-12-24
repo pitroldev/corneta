@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
+import type { ShortcutAction } from "./api/types";
 import {
   captureShortcut,
+  GAME_CHAT_KEYS,
+  holdShortcuts,
   navigationShortcutIndex,
   shortcutErrorKey,
   shortcutLabel,
+  shortcuts,
+  takenByAnother,
+  type ShortcutSetting,
 } from "./shortcuts";
 
 const event = {
@@ -130,10 +136,88 @@ describe("shortcut labels", () => {
   it.each([
     ["CommandOrControl+Alt+L", "Ctrl+Alt+L"],
     ["Control+Alt+KeyL", "Ctrl+Alt+L"],
+    [GAME_CHAT_KEYS.gameChatShortcut, "Ctrl+Alt+H"],
     ["Control+Shift+Digit1", "Ctrl+Shift+1"],
     ["Super+F9", "Win+F9"],
     ["Control+NumpadAdd", "Ctrl+NumpadAdd"],
   ])("shows %s as %s", (value, label) => {
     expect(shortcutLabel(value, false)).toBe(label);
+  });
+});
+
+describe("keys taken when the app opens", () => {
+  const saved = {
+    liveShortcut: "CommandOrControl+Alt+L",
+    markMomentShortcut: "",
+    brbShortcut: "",
+    counterUpShortcut: "Control+Alt+KeyU",
+    counterDownShortcut: "",
+    ...GAME_CHAT_KEYS,
+  };
+  /** Refuses these actions, as the system does when another program has the key. */
+  const system = (...taken: ShortcutAction[]) => {
+    const asked: string[] = [];
+    return {
+      asked,
+      register: async (value: string, action: ShortcutAction) => {
+        asked.push(`${action} ${value}`);
+        if (taken.includes(action)) throw { code: "inUse" };
+      },
+    };
+  };
+
+  it("asks for every saved key, in order, and only where the chat can go over a game", async () => {
+    const windows = system();
+    expect(
+      await holdShortcuts(saved, shortcuts(true), windows.register),
+    ).toEqual([]);
+    expect(windows.asked).toEqual([
+      "toggleLive CommandOrControl+Alt+L",
+      "counterUp Control+Alt+KeyU",
+      "gameChat Control+Alt+KeyH",
+      "chatCorner Control+Alt+KeyY",
+    ]);
+    const other = system();
+    await holdShortcuts(saved, shortcuts(false), other.register);
+    expect(other.asked).toHaveLength(2);
+  });
+
+  it("tells a key the streamer chose from one that came with the app", async () => {
+    const { register } = system("counterUp", "gameChat");
+    const refused = await holdShortcuts(saved, shortcuts(true), register);
+    expect(refused.map(({ key, chosen }) => [key, chosen])).toEqual([
+      ["counterUpShortcut", true],
+      ["gameChatShortcut", false],
+    ]);
+    const changed = { ...saved, gameChatShortcut: "Control+Shift+KeyG" };
+    expect(
+      await holdShortcuts(changed, shortcuts(true), register),
+    ).toMatchObject([
+      { key: "counterUpShortcut", chosen: true },
+      { key: "gameChatShortcut", chosen: true, error: { code: "inUse" } },
+    ]);
+  });
+
+  it("gives a key saved twice to the action the streamer chose", async () => {
+    const held = new Set<string>();
+    const refused = await holdShortcuts(
+      { ...saved, markMomentShortcut: GAME_CHAT_KEYS.gameChatShortcut },
+      shortcuts(true),
+      async (value) => {
+        if (held.has(value)) throw { code: "inUse" };
+        held.add(value);
+      },
+    );
+    expect(refused).toMatchObject([{ key: "gameChatShortcut", chosen: false }]);
+  });
+
+  it("knows a key another action has while the system does not hold it", () => {
+    const corner = GAME_CHAT_KEYS.chatCornerShortcut;
+    const taken = (key: ShortcutSetting, value: string, gameChat = true) =>
+      takenByAnother(saved, shortcuts(gameChat), key, value);
+    expect(taken("markMomentShortcut", corner)).toBe(true);
+    expect(taken("chatCornerShortcut", corner)).toBe(false);
+    expect(taken("markMomentShortcut", "")).toBe(false);
+    expect(taken("markMomentShortcut", corner, false)).toBe(false);
   });
 });

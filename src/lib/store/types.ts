@@ -80,6 +80,8 @@ export interface State {
   updateTarget: (id: string, patch: Partial<Target>) => void;
   removeTarget: (id: string) => void;
   toggleTarget: (id: string) => void;
+  /** Adds a destination to the running live, and to the next ones. */
+  joinTarget: (id: string) => Promise<void>;
   reorderTargets: (ordered: Target[]) => void;
   duplicateTarget: (id: string) => void;
   moveTarget: (id: string, dir: -1 | 1) => void;
@@ -126,7 +128,11 @@ export interface State {
   stop: () => Promise<void>;
 
   chatConnected: boolean;
-  chatStatuses: Record<string, { platform: string; status: string }>;
+  /** By `chatSideKey`: a channel often has the same name on two platforms. */
+  chatStatuses: Record<
+    string,
+    { platform: string; source: string; status: string }
+  >;
   /** Modes, pinned message and running poll per source, keyed by `chatSideKey`. */
   chatSide: Record<string, ChatSide>;
   /** Message currently displayed on the OBS highlight overlay, if any. */

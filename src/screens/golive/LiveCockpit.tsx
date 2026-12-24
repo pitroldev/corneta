@@ -40,6 +40,8 @@ import type { Screen } from "../../components/Sidebar";
 import type { ChatView } from "../../components/ChatFeed";
 import { LiveChatFeed } from "../chat/LiveFeeds";
 import { Button, Card, PlatformGlyph } from "../../components/ui";
+import { LeftOutTargets } from "./LeftOutTargets";
+import { LiveCounters } from "./LiveCounters";
 import { MiniStat, StatePill, Usage } from "./parts";
 
 /** While on air: unified vital strip + per-platform status on the left, unified chat beside them. */
@@ -56,6 +58,8 @@ export const LiveCockpit = memo(function LiveCockpit({
         <VitalsStrip />
         <VerticalIngestBanner />
         <LiveTargetList targets={targets} onNavigate={onNavigate} />
+        <LeftOutTargets onNavigate={onNavigate} />
+        <LiveCounters />
       </div>
       <LiveChatPanel onNavigate={onNavigate} />
     </div>

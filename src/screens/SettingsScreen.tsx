@@ -29,7 +29,7 @@ import {
   SectionTitle,
   Toggle,
 } from "../components/ui";
-import { api, type ShortcutAction } from "../lib/api";
+import { api } from "../lib/api";
 import { obsIngestUrl } from "../lib/factory";
 import {
   LOCALES,
@@ -39,7 +39,12 @@ import {
   type MessageKey,
 } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { shortcutErrorKey } from "../lib/shortcuts";
+import {
+  shortcutErrorKey,
+  shortcuts,
+  takenByAnother,
+  type AppShortcut,
+} from "../lib/shortcuts";
 import { DesktopShortcutSettings } from "./settings/DesktopShortcutSettings";
 import { addStep } from "../lib/telemetry";
 import { toast } from "../lib/toast";
@@ -48,6 +53,7 @@ import { cn } from "../lib/utils";
 import { sanitizeHost } from "../lib/validation";
 import { draftInputProps, useDraft } from "../lib/useDraft";
 import { useHasTray } from "../lib/desktop";
+import { useGameChat } from "../lib/useGameChat";
 import { BrbPreview, BrbSlateChooser } from "./settings/BrbSettings";
 import { ObsTestButton } from "./settings/ObsTestButton";
 import {
@@ -75,22 +81,6 @@ const TABS: { id: SettingsTab; labelKey: MessageKey; icon: typeof Plug }[] = [
   { id: "general", labelKey: "settings.tab.general", icon: MonitorCog },
   { id: "safety", labelKey: "settings.tab.safety", icon: Shield },
   { id: "obs", labelKey: "settings.tab.obs", icon: Plug },
-];
-
-type ShortcutSetting = "liveShortcut" | "markMomentShortcut" | "brbShortcut";
-
-const SHORTCUTS: readonly {
-  action: ShortcutAction;
-  key: ShortcutSetting;
-  label: MessageKey;
-}[] = [
-  { action: "toggleLive", key: "liveShortcut", label: "settings.hotkey.live" },
-  {
-    action: "markMoment",
-    key: "markMomentShortcut",
-    label: "settings.hotkey.markMoment",
-  },
-  { action: "brb", key: "brbShortcut", label: "settings.hotkey.brb" },
 ];
 
 export function SettingsScreen() {
@@ -138,6 +128,7 @@ export function SettingsScreen() {
   const [portDraft, setPortDraft] = useState<string | null>(null);
   const [shortcutBusy, setShortcutBusy] = useState(false);
   const [desktopShortcuts, setDesktopShortcuts] = useState<boolean>();
+  const appShortcuts = shortcuts(useGameChat().available);
   const hasTray = useHasTray();
   const shortcutPending = useRef(false);
   useEffect(() => {
@@ -155,11 +146,14 @@ export function SettingsScreen() {
     };
   }, []);
   const changeShortcut = async (
-    action: ShortcutAction,
-    key: ShortcutSetting,
+    { action, key }: AppShortcut,
     value: string,
   ) => {
-    if (shortcutPending.current) return;
+    if (shortcutPending.current || !config) return;
+    if (takenByAnother(config.settings, appShortcuts, key, value)) {
+      toast.error(t("settings.hotkey.toast.inUse"));
+      return;
+    }
     shortcutPending.current = true;
     setShortcutBusy(true);
     try {
@@ -228,7 +222,7 @@ export function SettingsScreen() {
       key: "settings.deck.pair.title",
       terms: "settings.deck.terms",
     },
-    ...SHORTCUTS.map(({ action, label }) => ({
+    ...appShortcuts.map(({ action, label }) => ({
       tab: "general" as const,
       section: "shortcut-" + action,
       key: label,
@@ -735,36 +729,36 @@ export function SettingsScreen() {
                     {t("settings.hotkey.desc")}
                   </p>
                   <div className="space-y-2.5">
-                    {SHORTCUTS.map(({ action, key, label }) => (
+                    {appShortcuts.map((shortcut) => (
                       <div
                         data-setting-row
-                        key={action}
+                        key={shortcut.action}
                         className="flex flex-wrap items-center gap-2"
                       >
                         <span
                           tabIndex={-1}
-                          id={`shortcut-${action}`}
+                          id={`shortcut-${shortcut.action}`}
                           className="w-44 shrink-0 text-sm text-ink-muted"
                         >
-                          {t(label)}
+                          {t(shortcut.label)}
                         </span>
                         <ShortcutCapture
-                          labelledBy={`shortcut-${action}`}
-                          value={settings[key]}
+                          labelledBy={`shortcut-${shortcut.action}`}
+                          value={settings[shortcut.key]}
                           disabled={shortcutBusy}
                           onChange={(value) =>
-                            void changeShortcut(action, key, value)
+                            void changeShortcut(shortcut, value)
                           }
                         />
-                        {settings[key] && (
+                        {settings[shortcut.key] && (
                           <Button
                             variant="ghost"
                             size="sm"
                             disabled={shortcutBusy}
                             aria-label={t("components.shortcuts.clear", {
-                              action: t(label),
+                              action: t(shortcut.label),
                             })}
-                            onClick={() => void changeShortcut(action, key, "")}
+                            onClick={() => void changeShortcut(shortcut, "")}
                           >
                             <X className="size-4" />{" "}
                             {t("settings.hotkey.clear")}

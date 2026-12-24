@@ -287,7 +287,7 @@
           for (const el of Array.from(feed.children))
             if (matches(el.dataset)) drop(el);
         }
-        function queueLine(m, delay = FADE) {
+        function queueLine(m, delay = FADE, still = false) {
           if (
             !m ||
             m.deleted ||
@@ -300,16 +300,17 @@
               Array.from(feed.children).some((el) => el.dataset.id === m.id))
           )
             return;
-          pending.push({ line: m, delay });
+          pending.push({ line: m, delay, still });
           if (pending.length > MAX) pending.shift();
           if (!frame)
             frame = requestAnimationFrame(() => {
               frame = 0;
-              for (const { line, delay } of pending) render(line, delay);
+              for (const { line, delay, still } of pending)
+                render(line, delay, still);
               pending.length = 0;
             });
         }
-        function render(m, delay = FADE) {
+        function render(m, delay = FADE, still = false) {
           if (!m || m.deleted) return;
           if (NOCMD && (m.text || "").trim().startsWith("!")) return;
           const el = document.createElement("div");
@@ -320,6 +321,7 @@
             (m.system ? " system" : "");
           const hl = m.accent || HL_COLOR[m.highlight];
           if (hl) el.style.setProperty("--hl", hl);
+          if (still) el.style.animation = "none";
           if (m.id) el.dataset.id = m.id;
           el.dataset.platform = m.platform || "";
           el.dataset.source = m.source || "";
@@ -397,7 +399,8 @@
                   ? Math.max(0, now - line.ts)
                   : 0;
                 if (FADE && age >= FADE) continue;
-                queueLine(line, FADE ? FADE - age : 0);
+                // Lines already on the stream must not blink when the list is redrawn.
+                queueLine(line, FADE ? FADE - age : 0, true);
               }
               return;
             }

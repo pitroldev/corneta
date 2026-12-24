@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { makeTarget } from "./factory";
-import { liveTargetRows, liveTargetsSignature } from "./liveTargets";
+import {
+  leftOutTargets,
+  liveTargetRows,
+  liveTargetsSignature,
+} from "./liveTargets";
 import type { TargetStatus } from "./types";
 
 const status = (
@@ -50,5 +54,50 @@ describe("live destination rows", () => {
       a: { ...status("a", "Twitch", "twitch"), bitrateKbps: 5800 },
     });
     expect(after).toBe(before);
+  });
+});
+
+describe("destinations left out of the live", () => {
+  const target = (id: string, platform: "twitch" | "kick" | "youtube") => ({
+    ...makeTarget(platform),
+    id,
+    enabled: false,
+    hasKey: true,
+    ingestUrl: "rtmps://ingest.example/app",
+  });
+  const signature = liveTargetsSignature({
+    a: status("a", "Twitch", "twitch"),
+  });
+
+  it("offers the ones that can join and names what stops the others", () => {
+    const config = [
+      target("a", "twitch"),
+      target("b", "kick"),
+      { ...target("c", "youtube"), hasKey: false },
+      // Added while the live runs, so it is on but not in it.
+      { ...target("d", "kick"), enabled: true, ingestUrl: "" },
+    ];
+    expect(
+      leftOutTargets(signature, config, { youtubeAuto: false }).map(
+        ({ target: { id }, issues }) => [id, issues],
+      ),
+    ).toEqual([
+      ["b", []],
+      ["c", ["noKey"]],
+      ["d", ["noUrl"]],
+    ]);
+  });
+
+  it("needs no key when the account opens the broadcast, but only for the first one", () => {
+    const first = { ...target("y", "youtube"), hasKey: false };
+    const second = { ...target("z", "youtube"), hasKey: false };
+    const auto = { youtubeAuto: true };
+    expect(leftOutTargets(signature, [first], auto)[0].issues).toEqual([]);
+    const withYoutube = liveTargetsSignature({
+      z: status("z", "YouTube", "youtube"),
+    });
+    expect(
+      leftOutTargets(withYoutube, [first, second], auto)[0].issues,
+    ).toEqual(["noKey"]);
   });
 });

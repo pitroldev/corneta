@@ -1,5 +1,10 @@
 import { DESTINATIONS } from "../platforms/destinations";
-import type { DeckCombo, DeckComboStep, PlatformPreset } from "../lib/types";
+import type {
+  CounterState,
+  DeckCombo,
+  DeckComboStep,
+  PlatformPreset,
+} from "../lib/types";
 
 export type EngineState = "stopped" | "starting" | "live" | "error";
 
@@ -61,6 +66,7 @@ export interface DeckState {
   title: string;
   layout: string[];
   combos: DeckCombo[];
+  counters: CounterState[];
   chatPlatforms: string[];
   /** The streamer's chat names, lowercase, for spotting @mentions. */
   handles: string[];
@@ -181,20 +187,49 @@ export function findCombo(id: string, state: DeckState): DeckCombo | undefined {
     : state.combos.find((c) => c.id === wanted);
 }
 
+export function counterId(id: string): string | null {
+  return id.startsWith("counter:") ? id.slice(8) : null;
+}
+
+export function findCounter(
+  id: string,
+  state: DeckState,
+): CounterState | undefined {
+  const wanted = counterId(id);
+  return wanted === null
+    ? undefined
+    : state.counters.find((c) => c.id === wanted);
+}
+
 export function isAction(id: string, state: DeckState): boolean {
   if (BASE_ACTIONS.has(id)) return true;
   if (comboId(id) !== null) return findCombo(id, state) !== undefined;
+  if (counterId(id) !== null) return findCounter(id, state) !== undefined;
   const platform = id.startsWith("pause:") ? id.slice(6) : null;
   return platform !== null && livePlatforms(state).includes(platform);
 }
 
+/** The built-in keys, with the counters viewers see within easy reach. */
+export function builtInLayout(state: DeckState): string[] {
+  const counters = state.counters
+    .filter((c) => c.shown)
+    .slice(0, MAX_KEYS - DEFAULT_LAYOUT.length)
+    .map((c) => `counter:${c.id}`);
+  const after = DEFAULT_LAYOUT.indexOf("mic") + 1;
+  return [
+    ...DEFAULT_LAYOUT.slice(0, after),
+    ...counters,
+    ...DEFAULT_LAYOUT.slice(after),
+  ];
+}
+
 /** The saved layout, or the built-in one; buttons for platforms no longer in the stream drop out. */
 export function effectiveLayout(state: DeckState): string[] {
-  const source = state.layout.length ? state.layout : [...DEFAULT_LAYOUT];
+  const source = state.layout.length ? state.layout : builtInLayout(state);
   return source.filter((id) => isAction(id, state)).slice(0, MAX_KEYS);
 }
 
-export type CatalogGroup = "live" | "obs" | "chat" | "combos";
+export type CatalogGroup = "live" | "obs" | "chat" | "counters" | "combos";
 
 export function catalog(
   state: DeckState,
@@ -211,6 +246,10 @@ export function catalog(
     { group: "obs" as const, id: "mic" },
     { group: "obs" as const, id: "scene" },
     { group: "chat" as const, id: "say" },
+    ...state.counters.map((c) => ({
+      group: "counters" as const,
+      id: `counter:${c.id}`,
+    })),
     { group: "combos" as const, id: "break" },
     { group: "combos" as const, id: "bye" },
     ...state.combos.map((c) => ({
@@ -218,6 +257,44 @@ export function catalog(
       id: `combo:${c.id}`,
     })),
   ];
+}
+
+/** A number this phone already shows while the PC has not said it back. */
+export interface CountEcho {
+  value: number;
+  /** Taps the PC has not answered yet. */
+  waiting: number;
+}
+
+export type CountEvent =
+  | { kind: "tap"; delta: 1 | -1; from: number }
+  /** `value` is null when the PC refused the tap. */
+  | { kind: "answer"; value: number | null }
+  /** The PC sent a different number in its state. */
+  | { kind: "state" };
+
+/**
+ * Shows each tap at once. The PC answers a tap before its next state carries the number, so the
+ * answer stays on screen until then and the number never steps back.
+ */
+export function countEcho(
+  echo: CountEcho | null,
+  event: CountEvent,
+): CountEcho | null {
+  switch (event.kind) {
+    case "tap":
+      return {
+        value: Math.max(0, (echo?.value ?? event.from) + event.delta),
+        waiting: (echo?.waiting ?? 0) + 1,
+      };
+    case "answer":
+      if (!echo || event.value === null) return null;
+      return echo.waiting > 1
+        ? { ...echo, waiting: echo.waiting - 1 }
+        : { value: event.value, waiting: 0 };
+    case "state":
+      return echo?.waiting ? echo : null;
+  }
 }
 
 export function swap<T>(list: readonly T[], a: number, b: number): T[] {

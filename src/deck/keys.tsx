@@ -15,9 +15,16 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { COUNTER_ICONS } from "../lib/counterIcons";
 import type { I18n } from "../lib/i18n";
 import type { DeckCombo, DeckComboStep } from "../lib/types";
-import { findCombo, hms, type DeckState } from "./model";
+import {
+  counterId,
+  findCombo,
+  findCounter,
+  hms,
+  type DeckState,
+} from "./model";
 import { platformLabel } from "./ui";
 
 export interface KeyContext {
@@ -143,6 +150,13 @@ export function keyView(id: string, { state, t }: KeyContext): KeyView {
   const combo = findCombo(id, state);
   if (combo)
     return { icon: Zap, label: combo.name, sub: comboSummary(combo, t) };
+  const counter = findCounter(id, state);
+  if (counter)
+    return {
+      icon: COUNTER_ICONS[counter.icon],
+      label: counter.name,
+      sub: String(counter.value),
+    };
   const obs = state.obs;
   const obsBlocked = obs.connected ? undefined : t("deck.key.obsOff");
   const platform = pausePlatform(id);
@@ -263,6 +277,7 @@ export function keyDescription(id: string, t: I18n["t"]): string {
   const platform = pausePlatform(id);
   if (platform)
     return t("deck.catalog.pause", { platform: platformLabel(platform) });
+  if (counterId(id) !== null) return t("deck.catalog.counter");
   switch (id) {
     case "mark":
       return t("deck.catalog.mark");

@@ -7,7 +7,11 @@ afterEach(() => {
 });
 function overlay(name: string, fade = 60) {
   vi.useFakeTimers();
-  type Row = { dataset: Record<string, string>; innerHTML: string };
+  type Row = {
+    dataset: Record<string, string>;
+    style: { animation?: string };
+    innerHTML: string;
+  };
   const rows: Row[] = [];
   let created = 0;
   const stage = {
@@ -154,6 +158,16 @@ it("restores only unexpired lines and caps future or malformed snapshot timestam
   expect(chat.rows.map((row) => row.dataset.id)).toEqual(["future", "invalid"]);
   vi.advanceTimersByTime(59_000);
   expect(chat.rows).toHaveLength(0);
+});
+it("redraws a snapshot without animating lines already on the stream", () => {
+  const chat = overlay("chat-overlay");
+  chat.send({ id: "live", text: "hello" });
+  vi.advanceTimersByTime(16);
+  expect(chat.rows[0].style.animation).toBeUndefined();
+  chat.send({ event: "snapshot", data: [{ id: "live", ts: Date.now() }] });
+  vi.advanceTimersByTime(16);
+  expect(chat.rows).toHaveLength(1);
+  expect(chat.rows[0].style.animation).toBe("none");
 });
 it("keeps the overlay free of expiry work when fading is disabled", () => {
   const chat = overlay("chat-overlay", 0);

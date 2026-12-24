@@ -94,6 +94,10 @@
   --color-night: #241a0d;
   --color-panel: #e9ddc1;
 }
+/* Over a game the window shows only the chat lines. */
+:root[data-over-game] body {
+  background: none;
+}
 :root[data-theme="light"] body {
   background-image: radial-gradient(
     rgba(42, 28, 10, 0.05) 1px,

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { I18n } from "./i18n";
 import {
   copyRecap,
@@ -8,6 +8,10 @@ import {
   recapToBlob,
   type RecapData,
 } from "./recap";
+import {
+  drawRetrospective,
+  type RetrospectivePoster,
+} from "./retrospectivePoster";
 
 interface DrawnText {
   text: string;
@@ -61,6 +65,14 @@ class FakeContext {
   arc() {}
 
   fill() {}
+
+  save() {}
+
+  restore() {}
+
+  translate() {}
+
+  scale() {}
 }
 
 const CARD_INSET = 48;
@@ -279,6 +291,96 @@ describe("drawRecap", () => {
       expect(drawn.y, drawn.text).toBeGreaterThan(card.top);
       expect(drawn.y, drawn.text).toBeLessThan(card.bottom);
     }
+  });
+});
+
+describe("drawRetrospective", () => {
+  const poster = (
+    overrides: Partial<RetrospectivePoster> = {},
+  ): RetrospectivePoster => ({
+    channel: "@channel",
+    title: ["My 2026", "live"],
+    stats: [
+      { value: "148", label: "streams" },
+      { value: "372", label: "hours on air" },
+      { value: "1,204", label: "at peak" },
+    ],
+    bars: [4, 0, 9, 12, 7, 3, 0, 0, 14, 11, 6, 2],
+    barsLabel: "Streams per month",
+    best: { label: "Biggest crowd-puller", name: "Balatro" },
+    platforms: [{ color: "#9146ff", ink: "#fff", icon: "M0 0h24v24z" }],
+    footer: "streamed with Corneta",
+    ...overrides,
+  });
+  const drawPoster = (overrides: Partial<RetrospectivePoster> = {}) => {
+    const ctx = new FakeContext();
+    drawRetrospective(
+      ctx as unknown as CanvasRenderingContext2D,
+      poster(overrides),
+    );
+    return ctx;
+  };
+  const columns = (ctx: FakeContext) =>
+    ctx.rects.filter((rect) => rect.y > 700 && rect.y + rect.height === 942);
+
+  beforeEach(() => vi.stubGlobal("Path2D", class {}));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps every text on the poster, also with long names and numbers", () => {
+    const long = drawPoster({
+      channel: "@a_channel_with_a_very_long_handle",
+      title: ["Meu setembro", "ao vivo"],
+      stats: [
+        { value: "1.234.567", label: "lives no ar com todas as plataformas" },
+        { value: "98.765", label: "horas no ar" },
+        { value: "7.654.321", label: "de pico" },
+      ],
+      best: {
+        label: "O que mais encheu",
+        name: "The Legend of the Extremely Long Game Name: Complete Edition",
+      },
+      platforms: Array.from({ length: 9 }, () => ({
+        color: "#53fc18",
+        ink: "#000",
+      })),
+    });
+    for (const ctx of [drawPoster(), long])
+      for (const drawn of ctx.texts) {
+        expect(drawn.x, drawn.text).toBeGreaterThanOrEqual(CARD_INSET);
+        expect(drawn.x + drawn.width, drawn.text).toBeLessThanOrEqual(
+          RECAP_WIDTH - CARD_INSET,
+        );
+        expect(drawn.y, drawn.text).toBeLessThan(RECAP_HEIGHT - CARD_INSET);
+      }
+  });
+
+  it("draws one column per bar, with empty ones still visible", () => {
+    const year = columns(drawPoster());
+    expect(year).toHaveLength(12);
+    expect(Math.max(...year.map((rect) => rect.height))).toBe(236);
+    expect(year[1].height).toBeGreaterThan(0);
+    const month = columns(drawPoster({ bars: Array(31).fill(1) }));
+    expect(month).toHaveLength(31);
+    expect(month[30].x + month[30].width).toBeLessThanOrEqual(
+      RECAP_WIDTH - CARD_INSET,
+    );
+  });
+
+  it("leaves out what the period does not have", () => {
+    const ctx = drawPoster({
+      channel: "",
+      best: undefined,
+      platforms: [],
+      stats: [{ value: "3", label: "streams" }],
+    });
+    expect(ctx.texts.map((drawn) => drawn.text)).toEqual([
+      "My 2026",
+      "live",
+      "3",
+      "streams",
+      "Streams per month",
+      "streamed with Corneta",
+    ]);
   });
 });
 

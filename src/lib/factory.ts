@@ -1,5 +1,6 @@
 import type { AppConfig, PlatformId, Target } from "./types";
 import { PLATFORMS, STARTER_PLATFORMS } from "./platforms";
+import { GAME_CHAT_KEYS } from "./shortcuts";
 import { INGEST_URL_RE } from "./validation";
 import { uid } from "./utils";
 
@@ -97,9 +98,16 @@ export function defaultConfig(): AppConfig {
       overlayChatPlatform: true,
       overlayChatHideCommands: false,
       overlayChatFadeSecs: 0,
+      overlayChatHidden: [],
       overlayHighlightPosition: "bottom",
       overlayHighlightDurationSecs: 0,
       overlayHighlightTheme: "dark",
+      counters: [],
+      overlayCounterPosition: "top-right",
+      overlayCounterScale: "md",
+      counterUpShortcut: "",
+      counterDownShortcut: "",
+      ...GAME_CHAT_KEYS,
       // Keep both recording defaults disabled, matching Rust Settings::default().
       recordVideo: false,
       recordVideoDir: "",

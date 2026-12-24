@@ -16,7 +16,7 @@ fn twitch_counts(channel: &str) -> ChannelCounts {
     }
     let body = json!({
         "query": format!(
-            "query {{ user(login: \"{ch}\") {{ followers {{ totalCount }} stream {{ viewersCount }} }} }}"
+            "query {{ user(login: \"{ch}\") {{ followers {{ totalCount }} stream {{ viewersCount title game {{ name }} }} }} }}"
         )
     })
     .to_string();
@@ -30,9 +30,13 @@ fn twitch_counts(channel: &str) -> ChannelCounts {
     else {
         return ChannelCounts::default();
     };
-    let Ok(v) = serde_json::from_str::<Value>(&resp) else {
-        return ChannelCounts::default();
-    };
+    serde_json::from_str::<Value>(&resp)
+        .map(|v| parse_counts(&v))
+        .unwrap_or_default()
+}
+
+fn parse_counts(v: &Value) -> ChannelCounts {
+    let text = |path: &str| v.pointer(path).and_then(Value::as_str).map(str::to_owned);
     ChannelCounts {
         // Offline stream is null, but followers may still be available.
         viewers: v
@@ -41,6 +45,8 @@ fn twitch_counts(channel: &str) -> ChannelCounts {
         followers: v
             .pointer("/data/user/followers/totalCount")
             .and_then(|x| x.as_u64()),
+        title: text("/data/user/stream/title"),
+        category: text("/data/user/stream/game/name"),
         ..Default::default()
     }
 }
@@ -50,5 +56,32 @@ pub(super) struct Reader;
 impl AudienceReader for Reader {
     fn read(&mut self, source: &ChatSource) -> Option<ChannelCounts> {
         Some(twitch_counts(&source.value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_answer_brings_the_audience_and_what_the_channel_streams() {
+        let user = |stream: Value| {
+            parse_counts(&json!({ "data": { "user": {
+                "followers": { "totalCount": 310 },
+                "stream": stream,
+            } } }))
+        };
+        let live =
+            user(json!({ "viewersCount": 42, "title": "Ranked", "game": { "name": "VALORANT" } }));
+        assert_eq!((live.viewers, live.followers), (Some(42), Some(310)));
+        assert_eq!(live.title.as_deref(), Some("Ranked"));
+        assert_eq!(live.category.as_deref(), Some("VALORANT"));
+
+        let without_game = user(json!({ "viewersCount": 1, "title": "Oi", "game": null }));
+        assert_eq!(without_game.category, None);
+
+        let offline = user(Value::Null);
+        assert_eq!((offline.viewers, offline.followers), (None, Some(310)));
+        assert_eq!((offline.title, offline.category), (None, None));
     }
 }

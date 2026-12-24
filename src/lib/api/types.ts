@@ -2,10 +2,27 @@ import type { I18n } from "../i18n";
 import type { AccountPlatform } from "../../platforms";
 
 /** Matches the native `shortcut::Action`. */
-export type ShortcutAction = "toggleLive" | "markMoment" | "brb";
+export type ShortcutAction =
+  | "toggleLive"
+  | "markMoment"
+  | "brb"
+  | "counterUp"
+  | "counterDown"
+  | "gameChat"
+  | "chatCorner";
+/** Matches the native `game_chat::GameChat`. */
+export type GameChatState = {
+  /** Whether this system can leave the chat out of every capture. */
+  available: boolean;
+  on: boolean;
+  /** In the upper half of the screen, where the messages start at the top of the window. */
+  upper: boolean;
+};
 export type DesktopShortcutOperation =
   "status" | "restore" | "enable" | "configure" | "disable";
 export type DesktopShortcutStatus = { active: boolean; canConfigure: boolean };
+/** One name per action that Linux desktops offer, in the order of the native `Action::ALL`. */
+export type DesktopShortcutLabels = [string, string, string, string, string];
 import {
   type TelemetryChoice,
   type TelemetryStatus,
@@ -19,6 +36,7 @@ import type {
   ChatSideEvent,
   ChatPlatform,
   ChatStatus,
+  CounterState,
   EncoderInfo,
   EngineSnapshot,
   ObsCheck,
@@ -33,6 +51,7 @@ import type {
   DeckStatus,
   PlatformMark,
   RecordDirCheck,
+  LiveSummary,
   SessionMeta,
   Viewers,
 } from "../types";
@@ -106,6 +125,8 @@ export interface CornetaApi {
   setAutostart(enabled: boolean): Promise<void>;
   start(operationId?: string): Promise<void>;
   stop(operationId?: string): Promise<void>;
+  /** Send the running live to one more destination; the others keep their connections. */
+  joinTarget(targetId: string): Promise<void>;
   setTargetPaused(targetId: string, paused: boolean): Promise<void>;
   /** Reread a failed destination's vault key and retry without restarting the stream. */
   retryTarget(targetId: string): Promise<void>;
@@ -120,6 +141,10 @@ export interface CornetaApi {
   /** Translation is used only for browser demo fixtures. */
   latestSessionEndedAt(t: I18n["t"]): Promise<number | null>;
   listSessions(t: I18n["t"]): Promise<SessionMeta[]>;
+  /** Every finished live, newest first, including those whose report is gone. */
+  listLives(t: I18n["t"]): Promise<LiveSummary[]>;
+  /** A pinned live keeps its report and recording until the user deletes them. */
+  setSessionPinned(id: string, pinned: boolean): Promise<void>;
   sessionRevisions(ids: string[]): Promise<Record<string, string>>;
   readSession(id: string): Promise<string>;
   readSessionBytes(id: string, chat?: boolean): Promise<ArrayBuffer>;
@@ -258,6 +283,11 @@ export interface CornetaApi {
     ) => void,
   ): () => void;
   openChatWindow(): Promise<void>;
+  /** Whether this system can draw the chat over a game, and whether it is there now. */
+  gameChat(): Promise<GameChatState>;
+  /** Opens the floating chat when it is closed. */
+  setGameChat(on: boolean): Promise<void>;
+  subscribeGameChat(cb: (state: GameChatState) => void): () => void;
   accountChatChannels(): Promise<AccountChatChannel[]>;
   subscribeChat(
     onMsg: (m: ChatMessage) => void,
@@ -304,7 +334,7 @@ export interface CornetaApi {
   openWindowMenu(x: number, y: number): Promise<void>;
   manageDesktopShortcuts(
     operation: DesktopShortcutOperation,
-    labels: [string, string, string],
+    labels: DesktopShortcutLabels,
   ): Promise<DesktopShortcutStatus>;
   subscribeShortcut(cb: (action: ShortcutAction) => void): () => void;
   /** Recorder notice kinds are stable protocol values; translate only their display text. */
@@ -365,6 +395,11 @@ export interface CornetaApi {
   overlayHighlightTest(): Promise<void>;
   subscribeHighlight(cb: (message: ChatMessage | null) => void): () => void;
   overlayObsAddSource(url: string, sourceName?: string): Promise<void>;
+  /** Calls back with every counter now and after each change, wherever it was made. */
+  subscribeCounters(cb: (counters: CounterState[]) => void): () => void;
+  /** Resolves with the new value. */
+  changeCounter(id: string, delta: number): Promise<number>;
+  setCounter(id: string, value: number): Promise<number>;
   openPrivacySettings(which: "camera" | "microphone"): Promise<void>;
 }
 
@@ -406,4 +441,6 @@ export interface OverlayInfo {
   chatUrl: string;
   /** Base highlighted-message overlay URL without query parameters. */
   highlightUrl: string;
+  /** Counter overlay URL; the page gets its position and size from Corneta. */
+  counterUrl: string;
 }

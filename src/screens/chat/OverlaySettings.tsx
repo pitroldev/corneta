@@ -6,6 +6,7 @@ import { Button, Toggle } from "../../components/ui";
 import { api, IS_TAURI, type OverlayInfo } from "../../lib/api";
 import { useStore } from "../../lib/store";
 import { useChatStore } from "../../lib/store/chat";
+import { shownOnStream } from "../../lib/streamChats";
 import { Modal } from "../../components/Modal";
 import { bold, useT } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
@@ -13,13 +14,16 @@ import type { AppSettings } from "../../lib/types";
 import { errMsg } from "../../lib/utils";
 import {
   chatPosOpts,
+  counterPosOpts,
   highlightDurOpts,
   highlightPosOpts,
   highlightThemeOpts,
   overlayPosOpts,
   scaleOpts,
 } from "./constants";
-import { OptRow } from "./primitives";
+import { CounterPreview, Counters } from "./Counters";
+import { OptRow, PreviewFrame } from "./primitives";
+import { StreamChats } from "./StreamChats";
 
 function OverlayBlock({
   title,
@@ -32,8 +36,9 @@ function OverlayBlock({
   title: string;
   url: string;
   sourceName?: string;
-  onTest: () => Promise<void>;
-  testMsg: string;
+  /** Sends an example to OBS; the counter already shows its real number there. */
+  onTest?: () => Promise<void>;
+  testMsg?: string;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -63,8 +68,8 @@ function OverlayBlock({
       )
       .catch((e) => toast.error(errMsg(e)));
   const test = () =>
-    onTest()
-      .then(() => toast.success(testMsg))
+    onTest?.()
+      .then(() => testMsg && toast.success(testMsg))
       .catch((e) => toast.error(errMsg(e)));
   return (
     <div className="rounded-md bg-surface-2/60 p-2.5 ring-1 ring-border">
@@ -97,13 +102,15 @@ function OverlayBlock({
           <Tv2 className="size-3.5" />{" "}
           {t(installed === url ? "chat.overlay.addToObs" : "overlay.update")}
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => (live ? setConfirm(true) : void test())}
-        >
-          <Bell className="size-3.5" /> {t("overlay.test")}
-        </Button>
+        {onTest && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => (live ? setConfirm(true) : void test())}
+          >
+            <Bell className="size-3.5" /> {t("overlay.test")}
+          </Button>
+        )}
       </div>
       {confirm && (
         <Modal
@@ -143,20 +150,18 @@ function OverlayBlock({
   );
 }
 
-type Source = "alerts" | "chat" | "highlight";
+type Source = "alerts" | "chat" | "highlight" | "counter";
 function LocalPreview({
   source,
   settings: s,
 }: {
-  source: Source;
+  source: Exclude<Source, "counter">;
   settings: AppSettings;
 }) {
   const t = useT();
   const [sample] = useState(() => {
     const state = useChatStore.getState();
-    const chat = state.chatMessages
-      .filter((m) => !m.deleted && !m.system)
-      .slice(-3);
+    const chat = state.chatMessages.filter((m) => !m.deleted && !m.system);
     const alert = state.alerts[state.alerts.length - 1];
     return { chat, alert };
   });
@@ -173,50 +178,31 @@ function LocalPreview({
     source === "alerts"
       ? [sample.alert?.user ?? t("chat.overlay.block.alerts")]
       : sample.chat
+          .filter((m) => source !== "chat" || shownOnStream(s, m))
           .slice(source === "chat" ? -Math.min(3, s.overlayChatMax || 12) : -1)
           .map((m) => m.author + " · " + m.text);
   return (
-    <div>
-      <p className="mb-1 text-xs font-bold text-ink-muted">
-        {t("overlay.preview")}
-      </p>
+    <PreviewFrame position={pos} left={source === "chat"}>
       <div
-        className="flex aspect-video max-h-40 w-full rounded-md bg-black/60 p-2"
+        className="max-w-[80%] space-y-0.5 overflow-hidden rounded p-1.5"
         style={{
-          alignItems: pos.startsWith("top")
-            ? "flex-start"
-            : pos.startsWith("bottom")
-              ? "flex-end"
-              : "center",
-          justifyContent:
-            pos.endsWith("left") || source === "chat"
-              ? "flex-start"
-              : pos.endsWith("right")
-                ? "flex-end"
-                : "center",
+          background: light ? "#fff" : "#21180e",
+          color: light ? "#21180e" : "#fff",
+          fontSize:
+            source === "chat"
+              ? Math.max(9, (s.overlayChatSize || 22) * 0.55)
+              : 13 * scale,
         }}
       >
-        <div
-          className="max-w-[80%] space-y-0.5 overflow-hidden rounded p-1.5"
-          style={{
-            background: light ? "#fff" : "#21180e",
-            color: light ? "#21180e" : "#fff",
-            fontSize:
-              source === "chat"
-                ? Math.max(9, (s.overlayChatSize || 22) * 0.55)
-                : 13 * scale,
-          }}
-        >
-          {rows.length
-            ? rows.map((row, i) => (
-                <div key={i} className="truncate">
-                  {row}
-                </div>
-              ))
-            : t(`chat.overlay.block.${source}`)}
-        </div>
+        {rows.length
+          ? rows.map((row, i) => (
+              <div key={i} className="truncate">
+                {row}
+              </div>
+            ))
+          : t(`chat.overlay.block.${source}`)}
       </div>
-    </div>
+    </PreviewFrame>
   );
 }
 export function OverlayCard({
@@ -344,19 +330,25 @@ export function OverlayCard({
         ) : (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-1">
-              {(["alerts", "chat", "highlight"] as const).map((key) => (
-                <Button
-                  key={key}
-                  size="sm"
-                  aria-pressed={source === key}
-                  variant={source === key ? "primary" : "subtle"}
-                  onClick={() => select(key)}
-                >
-                  {t(`chat.overlay.block.${key}`)}
-                </Button>
-              ))}
+              {(["alerts", "chat", "highlight", "counter"] as const).map(
+                (key) => (
+                  <Button
+                    key={key}
+                    size="sm"
+                    aria-pressed={source === key}
+                    variant={source === key ? "primary" : "subtle"}
+                    onClick={() => select(key)}
+                  >
+                    {t(`chat.overlay.block.${key}`)}
+                  </Button>
+                ),
+              )}
             </div>
-            <LocalPreview key={source} settings={settings} source={source} />
+            {source === "counter" ? (
+              <CounterPreview settings={settings} />
+            ) : (
+              <LocalPreview key={source} settings={settings} source={source} />
+            )}
             <div hidden={source !== "alerts"}>
               <OverlayBlock
                 title={t("chat.overlay.block.alerts")}
@@ -409,10 +401,12 @@ export function OverlayCard({
                 </OptRow>
               </OverlayBlock>
             </div>
-            <div hidden={source !== "chat"}>
+            <div hidden={source !== "chat"} className="space-y-3">
+              <StreamChats settings={settings} setSettings={setSettings} />
               <OverlayBlock
                 title={t("chat.overlay.block.chat")}
                 url={chatUrl}
+                sourceName={t("chat.overlay.source.chat")}
                 onTest={() => api.overlayChatTest()}
                 testMsg={t("chat.overlay.test.chat")}
               >
@@ -523,6 +517,33 @@ export function OverlayCard({
                       })
                     }
                     aria-label={t("chat.overlay.aria.highlightTheme")}
+                  />
+                </OptRow>
+              </OverlayBlock>
+            </div>
+            <div hidden={source !== "counter"} className="space-y-3">
+              <Counters settings={settings} setSettings={setSettings} />
+              <OverlayBlock
+                title={t("chat.overlay.block.counter")}
+                url={info.counterUrl}
+                sourceName={t("chat.overlay.source.counter")}
+              >
+                <OptRow label={t("chat.overlay.opt.position")}>
+                  <Select
+                    className="w-52"
+                    value={settings.overlayCounterPosition}
+                    options={counterPosOpts(t)}
+                    onChange={(v) => setSettings({ overlayCounterPosition: v })}
+                    aria-label={t("chat.overlay.aria.counterPosition")}
+                  />
+                </OptRow>
+                <OptRow label={t("chat.overlay.opt.size")}>
+                  <Select
+                    className="w-52"
+                    value={settings.overlayCounterScale}
+                    options={scaleOpts(t)}
+                    onChange={(v) => setSettings({ overlayCounterScale: v })}
+                    aria-label={t("chat.overlay.aria.counterSize")}
                   />
                 </OptRow>
               </OverlayBlock>

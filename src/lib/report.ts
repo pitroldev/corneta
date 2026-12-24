@@ -3,6 +3,7 @@ import { CHAT_PLATFORMS } from "../platforms";
 import { pluralSuffix } from "./i18n/locale";
 import { activityPeaks, type ClipSignal } from "./clipSuggestions";
 import { sampleIndexAt } from "./replay";
+import { SUB_KINDS } from "./lives";
 import { historyTotals, historyTitles, summaryMetrics } from "./reportHistory";
 import type {
   AlertKind,
@@ -1831,8 +1832,6 @@ function newAcc(platform: ChatPlatform, source: string): ChannelAcc {
     alerts: { total: 0, subs: 0, bits: 0, raids: 0, follows: 0 },
   };
 }
-
-const SUB_KINDS: AlertKind[] = ["sub", "resub", "subgift", "member", "upgrade"];
 
 function channelBreakdown(d: SessionData): ChannelBreakdown {
   const acc = new Map<string, ChannelAcc>();

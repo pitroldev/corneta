@@ -155,7 +155,7 @@ fn save(app: &AppHandle, places: &Places) -> std::io::Result<()> {
     let path = file(app).ok_or(std::io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(path.parent().ok_or(std::io::ErrorKind::InvalidInput)?)?;
     let bytes = serde_json::to_vec_pretty(places)?;
-    crate::config::replace_settings_file(&path, |file| file.write_all(&bytes))
+    crate::config::replace_file(&path, |file| file.write_all(&bytes))
 }
 
 /// Nothing for a window that nobody sees: its size and place may be the ones from before it appeared.

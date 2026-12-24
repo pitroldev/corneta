@@ -1,4 +1,112 @@
+import type { DesktopShortcutLabels, ShortcutAction } from "./api/types";
 import type { MessageKey } from "./i18n";
+import type { AppSettings } from "./types";
+
+export type ShortcutSetting =
+  | "liveShortcut"
+  | "markMomentShortcut"
+  | "brbShortcut"
+  | "counterUpShortcut"
+  | "counterDownShortcut"
+  | "gameChatShortcut"
+  | "chatCornerShortcut";
+
+export interface AppShortcut {
+  action: ShortcutAction;
+  key: ShortcutSetting;
+  label: MessageKey;
+}
+
+/** The shortcuts every system has, in the order of the native `Action::ALL`. */
+const EVERYWHERE = [
+  { action: "toggleLive", key: "liveShortcut", label: "settings.hotkey.live" },
+  {
+    action: "markMoment",
+    key: "markMomentShortcut",
+    label: "settings.hotkey.markMoment",
+  },
+  { action: "brb", key: "brbShortcut", label: "settings.hotkey.brb" },
+  {
+    action: "counterUp",
+    key: "counterUpShortcut",
+    label: "settings.hotkey.counterUp",
+  },
+  {
+    action: "counterDown",
+    key: "counterDownShortcut",
+    label: "settings.hotkey.counterDown",
+  },
+] as const satisfies readonly AppShortcut[];
+
+export const GAME_CHAT_SHORTCUTS = [
+  {
+    action: "gameChat",
+    key: "gameChatShortcut",
+    label: "settings.hotkey.gameChat",
+  },
+  {
+    action: "chatCorner",
+    key: "chatCornerShortcut",
+    label: "settings.hotkey.chatCorner",
+  },
+] as const satisfies readonly AppShortcut[];
+
+/** Settings travel between systems, so one that a system lacks can still hold a key. */
+export function shortcuts(gameChat: boolean): readonly AppShortcut[] {
+  return gameChat ? [...EVERYWHERE, ...GAME_CHAT_SHORTCUTS] : EVERYWHERE;
+}
+
+/** The keys the chat over a game comes with, the same as in the native settings. */
+export const GAME_CHAT_KEYS = {
+  gameChatShortcut: "Control+Alt+KeyH",
+  chatCornerShortcut: "Control+Alt+KeyY",
+} as const satisfies Partial<Record<ShortcutSetting, string>>;
+
+export interface RefusedShortcut {
+  key: ShortcutSetting;
+  error: unknown;
+  /** Whether the streamer chose it, instead of it coming with the app. */
+  chosen: boolean;
+}
+
+/**
+ * Takes the saved keys from the system and tells which ones it refused. They go in order, so a key
+ * saved twice stays with the first one: what the streamer chose comes before what came with the app.
+ */
+export async function holdShortcuts<Key extends ShortcutSetting>(
+  saved: Readonly<Pick<AppSettings, Key>>,
+  wanted: readonly (AppShortcut & { key: Key })[],
+  register: (value: string, action: ShortcutAction) => Promise<void>,
+): Promise<RefusedShortcut[]> {
+  const cameSet: Partial<Record<ShortcutSetting, string>> = GAME_CHAT_KEYS;
+  const refused: RefusedShortcut[] = [];
+  for (const { action, key } of wanted) {
+    const value = saved[key];
+    if (!value) continue;
+    try {
+      await register(value, action);
+    } catch (error) {
+      refused.push({ key, error, chosen: value !== cameSet[key] });
+    }
+  }
+  return refused;
+}
+
+/**
+ * Whether another action already has this key. The system only refuses a key that is held, and the one
+ * that moves the chat is not while the chat is closed.
+ */
+export function takenByAnother(
+  saved: Readonly<Pick<AppSettings, ShortcutSetting>>,
+  actions: readonly AppShortcut[],
+  key: ShortcutSetting,
+  value: string,
+): boolean {
+  return (
+    value !== "" &&
+    actions.some((other) => other.key !== key && saved[other.key] === value)
+  );
+}
 
 const DESKTOP_SHORTCUTS_KEY = "corneta.desktop-shortcuts";
 
@@ -21,11 +129,14 @@ export function rememberDesktopShortcuts(enabled: boolean): void {
 
 export function desktopShortcutLabels(
   translate: (key: MessageKey) => string,
-): [string, string, string] {
+): DesktopShortcutLabels {
+  const [live, mark, brb, up, down] = EVERYWHERE;
   return [
-    translate("settings.hotkey.live"),
-    translate("settings.hotkey.markMoment"),
-    translate("settings.hotkey.brb"),
+    translate(live.label),
+    translate(mark.label),
+    translate(brb.label),
+    translate(up.label),
+    translate(down.label),
   ];
 }
 

@@ -15,6 +15,7 @@ import {
   novelChat,
   catalog,
   clearCredentials,
+  countEcho,
   effectiveLayout,
   forgetToken,
   guessDeviceName,
@@ -31,6 +32,8 @@ import {
   targetTone,
   tokenFromHash,
   viewport,
+  type CountEcho,
+  type CountEvent,
   type DeckChat,
   type DeckState,
   type DeckTarget,
@@ -84,6 +87,7 @@ function deckState(over: Partial<DeckState> = {}): DeckState {
     title: "",
     layout: [],
     combos: [],
+    counters: [],
     chatPlatforms: ["twitch"],
     handles: [],
     session: { startedAt: 0, endedAt: null, marks: [], peak: 0 },
@@ -116,6 +120,41 @@ describe("deck layout", () => {
     expect(layout).not.toContain("pause:kick");
     expect(layout).not.toContain("nope");
     expect(layout).toHaveLength(MAX_KEYS);
+  });
+
+  it("puts the counters viewers see on the built-in keys, never past the last one", () => {
+    const counter = (id: string, shown = true) => ({
+      id,
+      name: "Deaths",
+      icon: "skull" as const,
+      shown,
+      value: 27,
+    });
+    const state = deckState({ counters: [counter("a"), counter("b", false)] });
+    expect(effectiveLayout(state)).toEqual([
+      "mark",
+      "brb",
+      "mic",
+      "counter:a",
+      "scene",
+      "title",
+      "say",
+      "stop",
+    ]);
+    expect(keyView("counter:a", { state, t })).toMatchObject({
+      label: "Deaths",
+      sub: "27",
+    });
+    const many = deckState({
+      counters: [..."abcdef"].map((id) => counter(id)),
+    });
+    expect(effectiveLayout(many)).toHaveLength(MAX_KEYS);
+    expect(effectiveLayout(many)).toContain("stop");
+    const chosen = deckState({
+      counters: [counter("a")],
+      layout: ["mark", "counter:a", "counter:gone"],
+    });
+    expect(effectiveLayout(chosen)).toEqual(["mark", "counter:a"]);
   });
 
   it("offers a pause key for each platform in the stream, once", () => {
@@ -516,4 +555,42 @@ it("counts a new mention once across a history overlap and a repeated batch ID",
   const a = { id: "a" } as Parameters<typeof novelChat>[0][number];
   const b = { ...a, id: "b" };
   expect(novelChat([a], [a, b, b])).toEqual([b]);
+});
+
+describe("counting from the phone", () => {
+  const play = (events: CountEvent[]) => {
+    const seen: (number | null)[] = [];
+    let echo: CountEcho | null = null;
+    for (const event of events) {
+      echo = countEcho(echo, event);
+      seen.push(echo?.value ?? null);
+    }
+    return seen;
+  };
+
+  it("shows quick taps at once and never steps back while the PC catches up", () => {
+    expect(
+      play([
+        { kind: "tap", delta: 1, from: 27 },
+        { kind: "tap", delta: 1, from: 27 },
+        { kind: "state" },
+        { kind: "answer", value: 28 },
+        { kind: "answer", value: 29 },
+        { kind: "state" },
+      ]),
+    ).toEqual([28, 29, 29, 29, 29, null]);
+  });
+
+  it("goes back to the PC's number when a tap is refused", () => {
+    expect(
+      play([
+        { kind: "tap", delta: 1, from: 27 },
+        { kind: "answer", value: null },
+      ]),
+    ).toEqual([28, null]);
+  });
+
+  it("does not go below zero", () => {
+    expect(play([{ kind: "tap", delta: -1, from: 0 }])).toEqual([0]);
+  });
 });

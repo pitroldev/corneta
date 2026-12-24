@@ -110,4 +110,4 @@ There are also variations of:
 
 ## Retention
 
-Corneta officially keeps 50 sessions. In the disposable repository folder, no app is pruning anything. In the Contributor profile, fixtures can temporarily push that total higher and a test stream can prune older sessions from that profile; that is why backup/restore exists. These commands do not change the official installation.
+Corneta officially keeps the last 50 sessions, plus the pinned ones, and the summary of every live. In the disposable repository folder, no app is pruning anything. In the Contributor profile, fixtures can temporarily push that total higher and a test stream can prune older sessions from that profile; that is why backup/restore exists. These commands do not change the official installation.

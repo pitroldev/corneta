@@ -721,6 +721,48 @@ pub fn undo_fit(
     Ok(())
 }
 
+/// Renames a browser source that shows `path` under another overlay's name; adding that overlay under
+/// its own name would otherwise put it on screen twice.
+pub fn rename_browser_source(
+    host: &str,
+    port: u16,
+    password: &str,
+    from: &str,
+    to: &str,
+    path: &str,
+) -> Result<(), String> {
+    let mut socket = connect_identify(host, port, password)?;
+    let list = request(&mut socket, "GetInputList", "corneta-inputs")?;
+    let exists = |name: &str| {
+        list["inputs"]
+            .as_array()
+            .is_some_and(|inputs| inputs.iter().any(|input| input["inputName"] == name))
+    };
+    if exists(from) && !exists(to) {
+        let settings = request_with(
+            &mut socket,
+            "GetInputSettings",
+            "corneta-settings",
+            json!({ "inputName": from }),
+        )?;
+        let shown = settings
+            .pointer("/d/responseData/inputSettings/url")
+            .and_then(Value::as_str)
+            .and_then(|url| tauri::Url::parse(url).ok())
+            .is_some_and(|url| url.path() == path);
+        if shown {
+            request_with(
+                &mut socket,
+                "SetInputName",
+                "corneta-rename",
+                json!({ "inputName": from, "newInputName": to }),
+            )?;
+        }
+    }
+    let _ = socket.close(None);
+    Ok(())
+}
+
 /// Updating an existing source preserves its user-adjusted position.
 pub fn add_or_update_browser_source(
     host: &str,
@@ -1437,8 +1479,8 @@ mod tests {
         assert!(error.failure.is_auth());
     }
 
-    /// Accepts one connection as an OBS with these input kinds and returns the requests it got.
-    fn fake_obs(input_kinds: Value) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
+    /// Accepts one connection as an OBS that answers by request type and returns the requests it got.
+    fn fake_obs(answers: Value) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
@@ -1452,11 +1494,7 @@ mod tests {
             let mut requests = Vec::new();
             while let Ok(Message::Text(message)) = ws.read() {
                 let request = serde_json::from_str::<Value>(&message).unwrap()["d"].take();
-                let data = match request["requestType"].as_str().unwrap() {
-                    "GetInputKindList" => json!({ "inputKinds": input_kinds }),
-                    "GetCurrentProgramScene" => json!({ "currentProgramSceneName": "Live" }),
-                    _ => Value::Null,
-                };
+                let data = &answers[request["requestType"].as_str().unwrap()];
                 ws.send(text(json!({
                     "op": 7,
                     "d": { "requestStatus": { "result": true, "code": 100 }, "responseData": data }
@@ -1475,16 +1513,52 @@ mod tests {
             let url = "http://127.0.0.1:9/overlay";
             add_or_update_browser_source("127.0.0.1", port, "", "Fixture alerts", url, 320, 180)
         };
-        let (port, obs) = fake_obs(json!(["ffmpeg_source"]));
+        let with_kinds = |kinds: Value| {
+            fake_obs(json!({
+                "GetInputKindList": { "inputKinds": kinds },
+                "GetCurrentProgramScene": { "currentProgramSceneName": "Live" },
+            }))
+        };
+        let (port, obs) = with_kinds(json!(["ffmpeg_source"]));
         assert_eq!(add(port), Err(Msg::ObsWithoutBrowserSource.now()));
         assert_eq!(obs.join().unwrap().len(), 1);
 
-        let (port, obs) = fake_obs(json!(["ffmpeg_source", "browser_source"]));
+        let (port, obs) = with_kinds(json!(["ffmpeg_source", "browser_source"]));
         assert_eq!(add(port), Ok(()));
         let created = obs.join().unwrap().pop().unwrap();
         assert_eq!(created["requestType"], "CreateInput");
         assert_eq!(created["requestData"]["sceneName"], "Live");
         assert_eq!(created["requestData"]["inputKind"], "browser_source");
+    }
+
+    #[test]
+    fn a_chat_source_left_under_the_alerts_name_is_renamed_once() {
+        for (names, path, renamed) in [
+            (&["Alerts"][..], "/chat", true),
+            (&["Alerts"][..], "/alerts", false),
+            (&["Alerts", "Chat"][..], "/chat", false),
+            (&["Camera"][..], "/chat", false),
+        ] {
+            let inputs: Vec<Value> = names.iter().map(|n| json!({ "inputName": n })).collect();
+            let url = format!("http://127.0.0.1:7393{path}?x=1");
+            let (port, obs) = fake_obs(json!({
+                "GetInputList": { "inputs": inputs },
+                "GetInputSettings": { "inputSettings": { "url": url } },
+            }));
+            rename_browser_source("127.0.0.1", port, "", "Alerts", "Chat", "/chat").unwrap();
+            let last = obs.join().unwrap().pop().unwrap();
+            assert_eq!(
+                last["requestType"] == "SetInputName",
+                renamed,
+                "{names:?} {path}"
+            );
+            if renamed {
+                assert_eq!(
+                    last["requestData"],
+                    json!({ "inputName": "Alerts", "newInputName": "Chat" })
+                );
+            }
+        }
     }
 
     #[test]

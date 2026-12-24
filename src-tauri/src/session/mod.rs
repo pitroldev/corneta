@@ -1,6 +1,6 @@
 //! Bounded NDJSON journals for post-stream reports and chat replay.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -14,6 +14,7 @@ use crate::engine::EngineSnapshot;
 use crate::i18n::Msg;
 
 pub mod domain;
+mod history;
 mod store;
 mod writer;
 
@@ -22,6 +23,7 @@ use store::DiskStore;
 
 pub(crate) use domain::parse_video_name;
 pub use domain::{chat_path, valid_session_id, SessionMeta};
+pub use history::LiveSummary;
 
 /// Storage failures must not interrupt the live stream.
 pub struct JournalSummary {
@@ -143,19 +145,36 @@ pub fn start_session(app: &AppHandle, config: &AppConfig) -> Option<PathBuf> {
     }
     let id = now_ms();
     let path = dir.join(domain::session_file_name(&id.to_string()));
-    let platforms: Vec<Value> = config
+    DiskStore.create(&path, &meta_of(id, config));
+    if config.settings.record_chat {
+        DiskStore.prepare_chat(&chat_path(&path));
+    }
+    if let Some((sent_at, title, category)) = &*sent_info() {
+        if id.saturating_sub(*sent_at) < SENT_INFO_MS {
+            record_stream_info(&path, Some(title), category.as_deref());
+        }
+    }
+    reset_clock_anchor();
+    log::info!("report: recording session to {}", path.display());
+    Some(path)
+}
+
+fn meta_of(id: u64, config: &AppConfig) -> Value {
+    let platforms = config
         .targets
         .iter()
         .filter(|t| t.enabled)
         .map(|t| json!({ "id": t.id, "name": t.name, "platformId": t.platform_id }))
         .collect();
-    DiskStore.create(&path, &domain::meta_line(id, &config.mode, platforms));
-    if config.settings.record_chat {
-        DiskStore.prepare_chat(&chat_path(&path));
+    domain::meta_line(id, &config.mode, platforms)
+}
+
+/// Repeats the live's first record with the destinations it has now; readers use the last one.
+pub fn record_platforms(path: &Path, config: &AppConfig) {
+    let id = path.file_stem().and_then(|id| id.to_str()?.parse().ok());
+    if let Some(id) = id {
+        DiskStore.append(path, &meta_of(id, config), MAX_SESSION_BYTES);
     }
-    reset_clock_anchor();
-    log::info!("report: recording session to {}", path.display());
-    Some(path)
 }
 
 pub fn end_session(path: &Path) {
@@ -163,6 +182,16 @@ pub fn end_session(path: &Path) {
     DiskStore.close(path);
     // Chat has its own writer and must also drain before process shutdown.
     DiskStore.close(&chat_path(path));
+}
+
+/// Saves the live's summary now, so that the next start does not have to read the journal.
+pub fn summarize_later(path: PathBuf) {
+    std::thread::spawn(move || {
+        let Some(dir) = path.parent() else { return };
+        if let Err(error) = history::save(dir, &path) {
+            log::warn!("report: could not save the live's summary: {error}");
+        }
+    });
 }
 
 /// Recover interrupted sessions at startup, before another session can begin.
@@ -221,6 +250,31 @@ pub fn record_viewers(path: &Path, total: u64, items: &[Value]) {
         &domain::viewers_line(now_ms(), total, items),
         MAX_SESSION_BYTES,
     );
+}
+
+pub fn record_stream_info(path: &Path, title: Option<&str>, category: Option<&str>) {
+    DiskStore.append(
+        path,
+        &domain::stream_info_line(now_ms(), title, category),
+        MAX_SESSION_BYTES,
+    );
+}
+
+/// The title and category last sent to the platforms, and when. A title sent before the live
+/// belongs to its report, and some platforms never tell the category back.
+static SENT_INFO: Mutex<Option<(u64, String, Option<String>)>> = Mutex::new(None);
+/// An older one was for another live.
+const SENT_INFO_MS: u64 = 12 * 60 * 60 * 1000;
+
+fn sent_info() -> std::sync::MutexGuard<'static, Option<(u64, String, Option<String>)>> {
+    SENT_INFO.lock().unwrap_or_else(|error| error.into_inner())
+}
+
+pub fn stream_info_sent(live: Option<&Path>, title: &str, category: Option<&str>) {
+    if let Some(path) = live {
+        record_stream_info(path, Some(title), category);
+    }
+    *sent_info() = Some((now_ms(), title.to_owned(), category.map(str::to_owned)));
 }
 
 pub fn record_followers(path: &Path, items: &[Value]) {
@@ -333,18 +387,88 @@ pub fn record_chat_delete(session: &Path, event: &serde_json::Value) {
     );
 }
 
-pub fn list_sessions(app: &AppHandle, video_dir: Option<&Path>) -> Vec<SessionMeta> {
+pub fn list_sessions(app: &AppHandle, video_dir: Option<&Path>, keep_gb: u64) -> Vec<SessionMeta> {
     let Some(dir) = sessions_dir(app) else {
         return vec![];
     };
     // Share one directory scan across the list, especially for slow external drives.
-    let recorded: Vec<String> = video_dirs(app, video_dir)
+    let recordings: Vec<domain::VideoFile> = video_dirs(app, video_dir)
         .iter()
         .flat_map(|d| video_files(&DiskStore, d))
         .filter(|f| f.len > 0)
-        .map(|f| f.id)
         .collect();
-    list_in(&DiskStore, &dir, &recorded)
+    let recorded: Vec<String> = recordings.iter().map(|f| f.id.clone()).collect();
+    let mut sessions = list_in(&DiskStore, &dir, &recorded);
+    // Nothing is removed while the history cannot be read.
+    let Ok(lives) = history::load(&dir) else {
+        return sessions;
+    };
+    add_late_platforms(&mut sessions, &lives);
+    let pinned = history::pinned_in(&lives);
+    let past_count = expected_session_prune(&DiskStore, &dir, domain::KEEP, &pinned);
+    let budget = keep_gb.saturating_mul(1024 * 1024 * 1024);
+    let past_space = if recordings.iter().map(|f| f.len).sum::<u64>() > budget {
+        expected_video_prune(
+            &DiskStore,
+            &dir,
+            video_dir,
+            keep_gb,
+            cfg!(corneta_contributor),
+            &past_count,
+            &pinned,
+        )
+    } else {
+        HashSet::new()
+    };
+    for session in &mut sessions {
+        session.pinned = pinned.contains(&session.id);
+        session.leaving = if past_count.contains(&session.id) {
+            Some(domain::Leaving::Count)
+        } else if past_space.contains(&session.id) {
+            Some(domain::Leaving::Space)
+        } else {
+            None
+        };
+    }
+    sessions
+}
+
+/// The list reads only the start of each journal, before any platform could join the live.
+fn add_late_platforms(sessions: &mut [SessionMeta], lives: &[LiveSummary]) {
+    let lives: HashMap<&str, &LiveSummary> =
+        lives.iter().map(|live| (live.id.as_str(), live)).collect();
+    for session in sessions {
+        let Some(live) = lives.get(session.id.as_str()) else {
+            continue;
+        };
+        if live.platforms.len() > session.platforms.as_array().map_or(0, Vec::len) {
+            session.platforms = json!(live.platforms);
+        }
+    }
+}
+
+/// Every live Corneta remembers, including those whose report is gone.
+pub fn list_lives(app: &AppHandle) -> Vec<LiveSummary> {
+    let Some(dir) = sessions_dir(app) else {
+        return vec![];
+    };
+    history::list(&dir).unwrap_or_else(|error| {
+        log::warn!("report: could not read the history of lives: {error}");
+        vec![]
+    })
+}
+
+/// A pinned live keeps its report and recording until the user deletes them.
+pub fn set_pinned(app: &AppHandle, id: &str, pinned: bool) -> Result<(), String> {
+    let path = session_path(app, id).ok_or_else(|| Msg::SessionInvalidId.now())?;
+    let dir = sessions_dir(app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+    if pinned && path.is_file() {
+        // The pin lives in the summary.
+        history::save(&dir, &path)
+            .map_err(|e| Msg::SessionPinFailed { e: &e.to_string() }.now())?;
+    }
+    history::set_pinned(&dir, id, pinned)
+        .map_err(|e| Msg::SessionPinFailed { e: &e.to_string() }.now())
 }
 
 pub(crate) fn latest_session_ended_at(app: &AppHandle) -> Option<u64> {
@@ -461,7 +585,9 @@ pub fn delete_session(app: &AppHandle, id: &str, video_dir: Option<&Path>) -> Re
     let path = session_path(app, id).ok_or_else(|| Msg::SessionInvalidId.now())?;
     delete_recordings(app, id, video_dir)?;
     remove_attachment(&chat_path(&path))?;
-    remove_attachment(&path)
+    remove_attachment(&path)?;
+    let dir = path.parent().unwrap_or(Path::new(""));
+    history::remove(dir, id).map_err(|e| Msg::SessionDeleteFailed { e: &e.to_string() }.now())
 }
 
 fn remove_attachment(path: &Path) -> Result<(), String> {
@@ -571,25 +697,51 @@ fn known_ids(store: &dyn SessionStore, dir: &Path) -> Vec<String> {
         .collect()
 }
 
+fn session_id(path: &Path) -> &str {
+    path.file_stem()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default()
+}
+
 /// Return the IDs whose reports were removed.
 fn prune_sessions(store: &dyn SessionStore, dir: &Path, keep: usize) -> Vec<String> {
     let _mutation = crate::replay_commands::mutation_guard();
-    prune_sessions_with(store, dir, keep, |path| {
-        path.file_stem()
-            .and_then(|name| name.to_str())
-            .is_some_and(crate::recorder::preparing_session)
-    })
+    let saved = match history::load(dir) {
+        Ok(saved) => saved,
+        Err(error) => {
+            log::warn!("report: keeping every live while its history is unreadable: {error}");
+            return vec![];
+        }
+    };
+    let find = |path: &Path| saved.iter().find(|live| live.id == session_id(path));
+    prune_sessions_with(
+        store,
+        dir,
+        keep,
+        |path| {
+            crate::recorder::preparing_session(session_id(path))
+                || find(path).is_some_and(|live| live.pinned)
+        },
+        |path| {
+            find(path).is_some()
+                || history::save(dir, path)
+                    .inspect_err(|e| log::warn!("report: keeping a live without a summary: {e}"))
+                    .is_ok()
+        },
+    )
 }
 
+/// `summarized` saves what stays after the report is gone. Without it, the report stays too.
 fn prune_sessions_with(
     store: &dyn SessionStore,
     dir: &Path,
     keep: usize,
     protected: impl Fn(&Path) -> bool,
+    summarized: impl Fn(&Path) -> bool,
 ) -> Vec<String> {
     let mut pruned = Vec::new();
     for path in domain::plan_session_prune(&store.list(dir), keep) {
-        if protected(&path) {
+        if protected(&path) || !summarized(&path) {
             continue;
         }
         store.remove(&chat_path(&path));
@@ -599,6 +751,39 @@ fn prune_sessions_with(
     }
     // The next video prune collects recordings orphaned in the session directory.
     pruned
+}
+
+/// The reports the next start removes.
+fn expected_session_prune(
+    store: &dyn SessionStore,
+    dir: &Path,
+    keep: usize,
+    pinned: &HashSet<String>,
+) -> HashSet<String> {
+    domain::plan_session_prune(&store.list(dir), keep)
+        .iter()
+        .map(|path| session_id(path).to_owned())
+        .filter(|id| !pinned.contains(id))
+        .collect()
+}
+
+/// The lives whose recordings the next start removes to free space.
+fn expected_video_prune(
+    store: &dyn SessionStore,
+    sessions: &Path,
+    configured: Option<&Path>,
+    keep_gb: u64,
+    contributor: bool,
+    leaving: &HashSet<String>,
+    pinned: &HashSet<String>,
+) -> HashSet<String> {
+    let mut ids = known_ids(store, sessions);
+    ids.retain(|id| !leaving.contains(id));
+    video_prune_plan(store, sessions, configured, keep_gb, contributor, &ids)
+        .expected(|path| domain::video_id_of(path).is_some_and(|id| pinned.contains(&id)))
+        .into_iter()
+        .filter_map(domain::video_id_of)
+        .collect()
 }
 
 /// Orphans are collected only in the session directory. Elsewhere, a report's ID is the only
@@ -642,6 +827,28 @@ fn prune_videos_in(
 ) -> u64 {
     let _mutation = crate::replay_commands::mutation_guard();
     let ids = known_ids(store, sessions);
+    let plan = video_prune_plan(store, sessions, configured, keep_gb, contributor, &ids);
+    // Without the pins, only recordings that lost their report may go.
+    let pinned = history::pinned(sessions);
+    apply_video_prune_with(store, plan, |path| {
+        domain::video_id_of(path).is_some_and(|id| {
+            crate::recorder::preparing_session(&id)
+                || match &pinned {
+                    Ok(pinned) => pinned.contains(&id),
+                    Err(_) => ids.contains(&id),
+                }
+        })
+    })
+}
+
+fn video_prune_plan(
+    store: &dyn SessionStore,
+    sessions: &Path,
+    configured: Option<&Path>,
+    keep_gb: u64,
+    contributor: bool,
+    ids: &[String],
+) -> domain::VideoPrunePlan {
     let mut all = prunable_video_files(store, sessions);
     // Contributor builds may prune only their own session directory, not imported recording folders.
     // This isolation is a build-time decision, not a frontend-controlled flag.
@@ -657,13 +864,7 @@ fn prune_videos_in(
             );
         }
     }
-    apply_video_prune(store, domain::plan_video_prune(all, &ids, keep_gb))
-}
-
-fn apply_video_prune(store: &dyn SessionStore, plan: domain::VideoPrunePlan) -> u64 {
-    apply_video_prune_with(store, plan, |path| {
-        domain::video_id_of(path).is_some_and(|id| crate::recorder::preparing_session(&id))
-    })
+    domain::plan_video_prune(all, ids, keep_gb)
 }
 
 fn apply_video_prune_with(

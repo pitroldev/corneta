@@ -220,7 +220,7 @@ pub(super) fn set_watch_alert(app: &AppHandle, alert: WatchAlert, on: bool) {
 
 /// A destination whose platform can confirm the live through the signed-in account.
 pub(super) struct PlatformCheckPlan {
-    target_id: String,
+    pub(super) target_id: String,
     provider: &'static dyn crate::platforms::provider::AccountProvider,
     stream_key: String,
 }

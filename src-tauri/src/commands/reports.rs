@@ -33,11 +33,38 @@ pub async fn list_sessions(app: AppHandle) -> Vec<session::SessionMeta> {
     tauri::async_runtime::spawn_blocking(move || {
         let _permit = permit;
         let dir = recording_dir(&app);
+        let keep_gb = config::load(&app).settings.record_video_keep_gb;
         session::recover_incomplete_sessions(&app);
-        session::list_sessions(&app, dir.as_deref())
+        session::list_sessions(&app, dir.as_deref(), keep_gb)
     })
     .await
     .unwrap_or_default()
+}
+
+/// The summary of every live, including those whose report was removed.
+#[tauri::command]
+pub async fn list_lives(app: AppHandle) -> Vec<session::LiveSummary> {
+    let Ok(permit) = REPORT_READS.acquire().await else {
+        return vec![];
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let _permit = permit;
+        session::recover_incomplete_sessions(&app);
+        session::list_lives(&app)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+/// Pinned lives stay out of the automatic cleanup.
+#[tauri::command]
+pub async fn set_session_pinned(app: AppHandle, id: String, pinned: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _mutation = crate::replay_commands::mutation_guard();
+        session::set_pinned(&app, &id, pinned)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
 }
 
 #[tauri::command]

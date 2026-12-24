@@ -32,11 +32,15 @@ const RecapModal = lazy(() =>
 export function ReportDetail({
   id,
   previousId,
+  pinned,
+  onPin,
   onBack,
   onDeleted,
 }: {
   id: string;
   previousId: string | null;
+  pinned: boolean;
+  onPin: (pinned: boolean) => void;
   onBack: () => void;
   onDeleted: () => void;
 }) {
@@ -104,6 +108,8 @@ export function ReportDetail({
         data={detail.data}
         analysis={detail.analysis}
         stats={heroStats}
+        pinned={pinned}
+        onPin={onPin}
         onBack={onBack}
         onOpenRecap={openRecap}
         onOpenDownload={openDownload}

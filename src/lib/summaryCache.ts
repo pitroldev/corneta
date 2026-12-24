@@ -3,6 +3,8 @@ import type { SessionMeta, SessionSummary } from "./types";
 const KEY = "corneta.session-summaries";
 const VERSION = 7;
 const CAP = 50;
+/** Kept lives come on top of the ones that rotate. */
+let cap = CAP;
 interface Entry {
   summary: SessionSummary;
   revision?: string;
@@ -28,7 +30,7 @@ function read(): Record<string, Entry> {
     ) {
       const raw = (parsed as { entries?: unknown }).entries;
       if (raw && typeof raw === "object") {
-        for (const [id, entry] of Object.entries(raw).slice(-CAP)) {
+        for (const [id, entry] of Object.entries(raw)) {
           if (
             entry &&
             typeof entry === "object" &&
@@ -63,6 +65,7 @@ function scheduleFlush(): void {
 export function reconcileSummaryCache(sessions: readonly SessionMeta[]): void {
   const current = read();
   const ids = new Set(sessions.map((session) => session.id));
+  cap = Math.max(CAP, ids.size);
   revisions = new Map(
     sessions.map((session) => [session.id, session.sourceRevision]),
   );
@@ -89,7 +92,7 @@ export function setCachedSummary(id: string, summary: SessionSummary): void {
   current[id] = { summary, revision: revisions.get(id) };
   for (const old of Object.keys(current).slice(
     0,
-    Math.max(0, Object.keys(current).length - CAP),
+    Math.max(0, Object.keys(current).length - cap),
   ))
     delete current[old];
   scheduleFlush();

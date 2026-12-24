@@ -4,6 +4,7 @@ import type { I18n, MessageKey } from "../i18n";
 import { PLATFORMS } from "../platforms";
 import { effectiveAction } from "../estimates";
 import { youtubeAutoTargetId } from "../readiness";
+import { MAX_COUNTER_VALUE } from "../counters";
 import {
   EMPTY_TELEMETRY_STATUS,
   TELEMETRY_NOTICE_VERSION,
@@ -21,9 +22,12 @@ import type {
   ChatMessage,
   ChatSideEvent,
   ChatStatus,
+  CounterState,
   DeckStatus,
+  EncodingMode,
   EngineSnapshot,
   SessionMeta,
+  Target,
   TargetStatus,
   Viewers,
   RehearsalReport,
@@ -172,6 +176,54 @@ export function mockApi(): CornetaApi {
   };
   const saveSessions = (m: Record<string, string>) =>
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(m));
+
+  /** "count" or "space": the oldest demo report behaves as the next one to be removed. */
+  const DEMO_LEAVING_KEY = "corneta.demo.leaving";
+  const demoIds = (key: string): Set<string> => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(key) || "[]"));
+    } catch {
+      return new Set();
+    }
+  };
+  const PINNED_KEY = "corneta.demo.pinned";
+  const DELETED_LIVES_KEY = "corneta.demo.deletedLives";
+  const keepId = (key: string, id: string, on: boolean) => {
+    const ids = demoIds(key);
+    if (on) ids.add(id);
+    else ids.delete(id);
+    localStorage.setItem(key, JSON.stringify([...ids]));
+  };
+
+  const COUNTERS_KEY = "corneta.demo.counters";
+  const counterListeners = new Set<(counters: CounterState[]) => void>();
+  const counterValues = (): Record<string, number> => {
+    try {
+      return JSON.parse(localStorage.getItem(COUNTERS_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  };
+  const countersNow = (): CounterState[] => {
+    const values = counterValues();
+    return (loadConfig().settings.counters ?? []).map((counter) => ({
+      ...counter,
+      value: values[counter.id] ?? 0,
+    }));
+  };
+  const announceCounters = () => {
+    const counters = countersNow();
+    for (const listener of counterListeners) listener(counters);
+  };
+  const setCounterValue = (id: string, value: number) => {
+    const next = Math.min(MAX_COUNTER_VALUE, Math.max(0, value));
+    localStorage.setItem(
+      COUNTERS_KEY,
+      JSON.stringify({ ...counterValues(), [id]: next }),
+    );
+    announceCounters();
+    return next;
+  };
 
   const genSession = (
     startedAt: number,
@@ -503,7 +555,7 @@ export function mockApi(): CornetaApi {
   let timer: ReturnType<typeof setInterval> | null = null;
   let rec: { id: string; lines: string[] } | null = null;
   const pausedTargets = new Set<string>();
-  const reencodedAt = new Map<string, number>();
+  const sendingSince = new Map<string, number>();
   const targetPlatforms = new Map<string, string>();
 
   const chatMsgListeners = new Set<(m: ChatMessage) => void>();
@@ -642,6 +694,33 @@ export function mockApi(): CornetaApi {
 
   const emit = () => listeners.forEach((l) => l(structuredClone(snapshot)));
 
+  const connecting = (mode: EncodingMode, target: Target): TargetStatus => {
+    targetPlatforms.set(target.id, target.platformId);
+    return {
+      targetId: target.id,
+      name: target.name,
+      platformId: target.platformId,
+      action: effectiveAction(mode, target),
+      state: "connecting",
+      bitrateKbps:
+        target.encoding.preset?.videoBitrateKbps ??
+        PLATFORMS[target.platformId].recommended.videoBitrateKbps,
+      fps: 60,
+      droppedFrames: 0,
+      uptimeSec: 0,
+    };
+  };
+  const metaLine = (cfg: AppConfig, id: string) =>
+    JSON.stringify({
+      kind: "meta",
+      id,
+      startedAt: Number(id),
+      mode: cfg.mode,
+      platforms: cfg.targets
+        .filter((target) => target.id in snapshot.targets)
+        .map(({ id, name, platformId }) => ({ id, name, platformId })),
+    });
+
   const tick = () => {
     const now = Date.now();
     if (snapshot.state === "starting") {
@@ -659,11 +738,10 @@ export function mockApi(): CornetaApi {
         if (Math.random() < 0.04)
           st.droppedFrames += Math.round(Math.random() * 3);
       }
-      st.uptimeSec = snapshot.startedAt ? (now - snapshot.startedAt) / 1000 : 0;
+      const since = sendingSince.get(st.targetId) ?? snapshot.startedAt ?? now;
+      st.uptimeSec = (now - since) / 1000;
       // Like the native checks, platforms answer once the live has run for a while.
-      const askedFrom =
-        reencodedAt.get(st.targetId) ?? snapshot.startedAt ?? now;
-      if (st.state === "live" && now - askedFrom >= 20_000 && !st.platform) {
+      if (st.state === "live" && now - since >= 20_000 && !st.platform) {
         st.platform =
           targetPlatforms.get(st.targetId) === "youtube" && !st.reencoded
             ? {
@@ -731,6 +809,7 @@ export function mockApi(): CornetaApi {
     async saveConfig(config) {
       const saved = { ...config, revision: config.revision + 1 };
       localStorage.setItem(CONFIG_KEY, JSON.stringify(saved));
+      announceCounters();
       return saved;
     },
     subscribeConfigChanged() {
@@ -787,48 +866,20 @@ export function mockApi(): CornetaApi {
         throw new Error(message);
       }
       pausedTargets.clear();
-      reencodedAt.clear();
+      sendingSince.clear();
       targetPlatforms.clear();
-      const targets: Record<string, TargetStatus> = {};
-      for (const t of cfg.targets.filter((x) => x.enabled)) {
-        targetPlatforms.set(t.id, t.platformId);
-        const target =
-          t.encoding.preset?.videoBitrateKbps ??
-          PLATFORMS[t.platformId].recommended.videoBitrateKbps;
-        targets[t.id] = {
-          targetId: t.id,
-          name: t.name,
-          platformId: t.platformId,
-          action: effectiveAction(cfg.mode, t),
-          state: "connecting",
-          bitrateKbps: target,
-          fps: 60,
-          droppedFrames: 0,
-          uptimeSec: 0,
-        };
-      }
       snapshot = {
         state: "starting",
         startedAt: Date.now(),
         ingestLive: false,
-        targets,
+        targets: Object.fromEntries(
+          cfg.targets
+            .filter((target) => target.enabled)
+            .map((target) => [target.id, connecting(cfg.mode, target)]),
+        ),
       };
       const sid = String(snapshot.startedAt);
-      const plats = cfg.targets
-        .filter((x) => x.enabled)
-        .map((t) => ({ id: t.id, name: t.name, platformId: t.platformId }));
-      rec = {
-        id: sid,
-        lines: [
-          JSON.stringify({
-            kind: "meta",
-            id: sid,
-            startedAt: snapshot.startedAt,
-            mode: cfg.mode,
-            platforms: plats,
-          }),
-        ],
-      };
+      rec = { id: sid, lines: [metaLine(cfg, sid)] };
       emit();
       if (timer) clearInterval(timer);
       timer = setInterval(tick, 1000);
@@ -850,6 +901,16 @@ export function mockApi(): CornetaApi {
         ingestLive: false,
         targets: {},
       };
+      emit();
+    },
+    async joinTarget(targetId) {
+      const cfg = loadConfig();
+      const target = cfg.targets.find(({ id }) => id === targetId);
+      if (!target || !rec || targetId in snapshot.targets) return;
+      sendingSince.set(targetId, Date.now());
+      snapshot.targets[targetId] = connecting(cfg.mode, target);
+      // As in the native journal, readers use the last one.
+      rec.lines.push(metaLine(cfg, rec.id));
       emit();
     },
     async setTargetPaused(targetId, paused) {
@@ -874,7 +935,7 @@ export function mockApi(): CornetaApi {
         st.reencoded = true;
         st.platform = undefined;
         st.state = "connecting";
-        reencodedAt.set(targetId, Date.now());
+        sendingSince.set(targetId, Date.now());
       }
       emit();
     },
@@ -932,7 +993,50 @@ export function mockApi(): CornetaApi {
         });
       }
       out.sort((a, b) => b.startedAt - a.startedAt);
+      const pinned = demoIds(PINNED_KEY);
+      for (const session of out) session.pinned = pinned.has(session.id);
+      const leaving = localStorage.getItem(DEMO_LEAVING_KEY);
+      if (leaving === "count" || leaving === "space") {
+        const oldest = out
+          .filter((s) => !s.pinned && (leaving === "count" || s.hasVideo))
+          .pop();
+        if (oldest) oldest.leaving = leaving;
+      }
       return out;
+    },
+    async listLives(t) {
+      seedSessions(t);
+      const { demoLives, demoSummary } = await import("./demoLives");
+      const titles = ([1, 2, 3, 4, 5, 6] as const).map((n) =>
+        t(`core.mock.live.title.${n}`),
+      );
+      const reports = Object.entries(loadSessions()).sort(
+        ([a], [b]) => Number(b) - Number(a),
+      );
+      const deleted = demoIds(DELETED_LIVES_KEY);
+      const pinned = demoIds(PINNED_KEY);
+      const lives = [
+        ...reports.flatMap(([, raw], i) => {
+          const summary = demoSummary(raw, t, {
+            title: titles[i % titles.length],
+            categories: [{ name: i % 3 ? "Minecraft" : "Balatro", sec: 2400 }],
+          });
+          return summary ? [summary] : [];
+        }),
+        ...demoLives(Date.now(), titles, [
+          { id: "t1", name: "Twitch", platformId: "twitch" },
+          { id: "y1", name: "YouTube", platformId: "youtube" },
+          { id: "k1", name: "Kick", platformId: "kick" },
+        ]),
+      ];
+      return lives
+        .filter((live) => !deleted.has(live.id))
+        .map((live) =>
+          pinned.has(live.id) ? { ...live, pinned: true } : live,
+        );
+    },
+    async setSessionPinned(id, pinned) {
+      keepId(PINNED_KEY, id, pinned);
     },
     async sessionRevisions() {
       return {};
@@ -964,6 +1068,7 @@ export function mockApi(): CornetaApi {
       const m = loadSessions();
       delete m[id];
       saveSessions(m);
+      keepId(DELETED_LIVES_KEY, id, true);
     },
     async openSessionsDir() {},
     // Browser previews have no native recorder or recording files; return empty recording results.
@@ -1287,6 +1392,16 @@ export function mockApi(): CornetaApi {
       return () => {};
     },
     async openChatWindow() {},
+    async gameChat() {
+      // A browser cannot leave a window out of captures; `chat.html?game` and `?game=upper` still
+      // show the look.
+      const game = new URLSearchParams(window.location.search).get("game");
+      return { available: false, on: game !== null, upper: game === "upper" };
+    },
+    async setGameChat() {},
+    subscribeGameChat() {
+      return () => {};
+    },
     async accountChatChannels() {
       const accounts = loadAccounts();
       return (Object.keys(accounts) as DemoAccount[])
@@ -1720,6 +1835,7 @@ export function mockApi(): CornetaApi {
         url: "http://127.0.0.1:7393/alerts",
         chatUrl: "http://127.0.0.1:7393/chat",
         highlightUrl: "http://127.0.0.1:7393/highlight",
+        counterUrl: "http://127.0.0.1:7393/counter",
       };
     },
     async overlayStop() {
@@ -1756,6 +1872,19 @@ export function mockApi(): CornetaApi {
     },
     async overlayObsAddSource() {
       /* No OBS connection in browser previews. */
+    },
+    subscribeCounters(cb) {
+      counterListeners.add(cb);
+      queueMicrotask(() => {
+        if (counterListeners.has(cb)) cb(countersNow());
+      });
+      return () => counterListeners.delete(cb);
+    },
+    async changeCounter(id, delta) {
+      return setCounterValue(id, (counterValues()[id] ?? 0) + delta);
+    },
+    async setCounter(id, value) {
+      return setCounterValue(id, value);
     },
     async openPrivacySettings() {
       /* No native privacy settings in browser previews. */

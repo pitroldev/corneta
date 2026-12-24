@@ -11,6 +11,9 @@ use crate::i18n::Msg;
 use crate::platforms::provider::{AudienceReader, AudienceSetup, ChatSession, Connection, Outbox};
 use crate::AppState;
 
+mod recent;
+use recent::{Recent, StreamEvent};
+
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -107,29 +110,16 @@ pub struct ChatMessage {
     /// The same message reaching more than one source (Twitch shared chat) is shown once.
     #[serde(skip)]
     pub dedup_key: Option<String>,
+    /// A repeat of a shared message, for the stream overlay in case it does not show the first.
+    #[serde(skip)]
+    pub stream_copy: bool,
 }
 
-const RECENT_CHAT_CAP: usize = 200;
-static RECENT_MESSAGES: LazyLock<Mutex<VecDeque<ChatMessage>>> =
-    LazyLock::new(|| Mutex::new(VecDeque::with_capacity(RECENT_CHAT_CAP)));
-
-fn record_recent(msg: &ChatMessage) {
-    let mut recent = RECENT_MESSAGES.lock().unwrap();
-    if recent.len() >= RECENT_CHAT_CAP {
-        recent.pop_front();
-    }
-    recent.push_back(msg.clone());
-}
+static RECENT: LazyLock<Mutex<Recent>> = LazyLock::new(Mutex::default);
 
 /// Looks up a recently received chat message by ID so Deck can only highlight real chat history.
 pub(crate) fn recent_message(id: &str) -> Option<ChatMessage> {
-    RECENT_MESSAGES
-        .lock()
-        .unwrap()
-        .iter()
-        .rev()
-        .find(|m| m.id == id && !m.system)
-        .cloned()
+    RECENT.lock().unwrap().find(id)
 }
 
 #[derive(Default)]
@@ -244,7 +234,7 @@ pub fn drain_msg_counts() -> HashMap<String, u64> {
 
 pub(crate) static CHAT_GEN: AtomicU64 = AtomicU64::new(0);
 
-fn session_path(app: &AppHandle) -> Option<Arc<std::path::PathBuf>> {
+pub(crate) fn session_path(app: &AppHandle) -> Option<Arc<std::path::PathBuf>> {
     app.state::<AppState>().active_session.read().ok()?.clone()
 }
 pub(crate) fn now_ms() -> u64 {
@@ -360,9 +350,16 @@ static DELIVERY: LazyLock<mpsc::SyncSender<(AppHandle, Delivery)>> = LazyLock::n
             loop {
                 match event {
                     Delivery::Message(msg) => {
-                        record_recent(&msg);
-                        crate::overlay::push_chat(&app.state::<AppState>().overlay, &msg);
-                        pending.push(*msg);
+                        {
+                            let mut recent = RECENT.lock().unwrap();
+                            if recent.add(&msg) {
+                                let overlay = &app.state::<AppState>().overlay;
+                                crate::overlay::push_chat(overlay, &msg);
+                            }
+                        }
+                        if !msg.stream_copy {
+                            pending.push(*msg);
+                        }
                     }
                     Delivery::Delete(delete) => {
                         flush_messages(&app, &mut pending);
@@ -371,7 +368,7 @@ static DELIVERY: LazyLock<mpsc::SyncSender<(AppHandle, Delivery)>> = LazyLock::n
                     }
                     Delivery::Reset => {
                         pending.clear();
-                        RECENT_MESSAGES.lock().unwrap().clear();
+                        RECENT.lock().unwrap().clear();
                         let overlay = &app.state::<AppState>().overlay;
                         crate::overlay::push_chat_event(overlay, "reset", &Value::Null);
                         if crate::overlay::clear_highlight(overlay) {
@@ -398,30 +395,34 @@ static DELIVERY: LazyLock<mpsc::SyncSender<(AppHandle, Delivery)>> = LazyLock::n
     tx
 });
 pub(crate) fn recent_messages(limit: usize) -> Vec<ChatMessage> {
-    recent_tail(&RECENT_MESSAGES.lock().unwrap(), limit)
+    RECENT.lock().unwrap().tail(limit)
 }
 
 pub(crate) fn overlay_snapshot(
     rx: &mut tokio::sync::broadcast::Receiver<String>,
 ) -> Vec<ChatMessage> {
-    let recent = RECENT_MESSAGES.lock().unwrap();
+    let recent = RECENT.lock().unwrap();
     // Move the cursor while history is locked so a queued message cannot undo a newer deletion.
     *rx = rx.resubscribe();
-    recent_tail(&recent, 40)
+    recent.stream_tail()
 }
 
-fn recent_tail(recent: &VecDeque<ChatMessage>, limit: usize) -> Vec<ChatMessage> {
-    recent
-        .iter()
-        .skip(recent.len().saturating_sub(limit))
-        .cloned()
-        .collect()
+/// Which chats the stream overlay shows can change during a live; the lines already there follow.
+pub(crate) fn config_saved(app: &AppHandle, config: &crate::config::AppConfig) {
+    update_stream_chats(app, |recent| recent.follow(&config.settings));
+}
+
+fn update_stream_chats(app: &AppHandle, update: impl FnOnce(&mut Recent) -> Vec<StreamEvent>) {
+    let mut recent = RECENT.lock().unwrap();
+    for (event, body) in update(&mut recent) {
+        crate::overlay::push_chat_event(&app.state::<AppState>().overlay, event, &body);
+    }
 }
 
 static ALERT_HISTORY: Mutex<VecDeque<Alert>> = Mutex::new(VecDeque::new());
 
 pub(crate) fn history() -> (Vec<ChatMessage>, Vec<Alert>) {
-    let chat = recent_messages(RECENT_CHAT_CAP);
+    let chat = recent_messages(recent::CAP);
     let alerts = ALERT_HISTORY.lock().unwrap().iter().cloned().collect();
     (chat, alerts)
 }
@@ -434,8 +435,12 @@ fn flush_messages(app: &AppHandle, batch: &mut Vec<ChatMessage>) {
     }
 }
 
-pub(crate) fn emit_chat(app: &AppHandle, msg: ChatMessage) {
+pub(crate) fn emit_chat(app: &AppHandle, mut msg: ChatMessage) {
     if !first_native_delivery(&msg) {
+        if msg.dedup_key.is_some() && RECENT.lock().unwrap().hides_any() {
+            msg.stream_copy = true;
+            let _ = DELIVERY.send((app.clone(), Delivery::Message(Box::new(msg))));
+        }
         return;
     }
     if let Ok(mut counts) = msg_counts().lock() {
@@ -686,10 +691,10 @@ fn publish_delete(app: &AppHandle, event: Value) {
 }
 
 fn deliver_delete(app: &AppHandle, event: Value) {
-    RECENT_MESSAGES
+    RECENT
         .lock()
         .unwrap()
-        .retain(|m| !crate::overlay::delete_matches_message(m, &event));
+        .remove(|m| crate::overlay::delete_matches_message(m, &event));
     let overlay = &app.state::<AppState>().overlay;
     crate::overlay::push_chat_event(overlay, "delete", &event);
     if crate::overlay::clear_highlight_on_delete(overlay, &event) {
@@ -720,7 +725,9 @@ pub(crate) fn emit_pin(
 ) {
     if CHAT_GEN.load(Ordering::SeqCst) == gen {
         let event = json!({ "platform": platform, "source": source, "message": message });
-        crate::overlay::push_chat_event(&app.state::<AppState>().overlay, "pin", &event);
+        if RECENT.lock().unwrap().shows(platform, source) {
+            crate::overlay::push_chat_event(&app.state::<AppState>().overlay, "pin", &event);
+        }
         let _ = app.emit("chat://pin", event);
     }
 }
@@ -850,6 +857,7 @@ pub fn start_chat(app: &AppHandle) {
     let gen = CHAT_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     let config = crate::config::load(app);
     update_history_scope(app, &config);
+    update_stream_chats(app, |recent| recent.connect(&config.settings));
     let settings = Arc::new(config.settings);
     let running = {
         let st = app.state::<AppState>();
@@ -1118,6 +1126,9 @@ pub struct ChannelCounts {
     pub followers: Option<u64>,
     /// Liveness the platform reports apart from the viewer count.
     pub live: Option<bool>,
+    /// What the platform shows for the live right now; report-only.
+    pub title: Option<String>,
+    pub category: Option<String>,
     /// Extra fields the audience UI reads, such as why an audience is not counted.
     pub details: Map<String, Value>,
 }
@@ -1128,6 +1139,9 @@ struct ViewerSample {
     any_live: bool,
     items: Vec<Value>,
     followers: Vec<Value>,
+    /// From the first live source that tells it.
+    title: Option<String>,
+    category: Option<String>,
 }
 
 fn collect_viewer_sample(
@@ -1154,6 +1168,11 @@ fn collect_viewer_sample(
         let live = counts.live.unwrap_or(counts.viewers.is_some());
         sample.total = sample.total.saturating_add(counts.viewers.unwrap_or(0));
         sample.any_live |= live;
+        if live {
+            let named = |text: Option<String>| text.filter(|text| !text.trim().is_empty());
+            sample.title = sample.title.or(named(counts.title));
+            sample.category = sample.category.or(named(counts.category));
+        }
         if let Some(total) = counts.followers {
             sample.followers.push(json!({
                 "platform": src.platform,
@@ -1205,6 +1224,7 @@ fn run_viewers(
         }
     }
     let is_current = || running.load(Ordering::Relaxed) && CHAT_GEN.load(Ordering::SeqCst) == gen;
+    let mut recorded_info = None;
     while is_current() {
         for (_, reader) in &mut readers {
             reader.begin_cycle();
@@ -1224,6 +1244,11 @@ fn run_viewers(
             crate::session::record_viewers(&p, sample.total, &sample.items);
             // Followers are report-only; keep them out of the live viewers IPC payload.
             crate::session::record_followers(&p, &sample.followers);
+            let info = (p, sample.title, sample.category);
+            if (info.1.is_some() || info.2.is_some()) && recorded_info.as_ref() != Some(&info) {
+                crate::session::record_stream_info(&info.0, info.1.as_deref(), info.2.as_deref());
+                recorded_info = Some(info);
+            }
         }
         if !is_current() {
             return;

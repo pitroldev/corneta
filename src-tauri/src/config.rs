@@ -406,6 +406,9 @@ pub struct Settings {
     /// Zero disables message fading.
     #[serde(default)]
     pub overlay_chat_fade_secs: u32,
+    /// Chat source ids the stream overlay leaves out; the app still reads them.
+    #[serde(default)]
+    pub overlay_chat_hidden: Vec<String>,
     #[serde(default = "default_overlay_chat_position")]
     pub overlay_highlight_position: String,
     /// Zero keeps the highlighted message on screen until manually cleared.
@@ -413,6 +416,24 @@ pub struct Settings {
     pub overlay_highlight_duration_secs: u32,
     #[serde(default = "default_theme")]
     pub overlay_highlight_theme: String,
+    #[serde(default)]
+    pub counters: Vec<Counter>,
+    /// top-left | top | top-right | bottom-left | bottom | bottom-right
+    #[serde(default = "default_overlay_counter_position")]
+    pub overlay_counter_position: String,
+    /// sm | md | lg
+    #[serde(default = "default_overlay_scale")]
+    pub overlay_counter_scale: String,
+    /// Change the first counter on screen; empty until chosen, like the other added shortcuts.
+    #[serde(default)]
+    pub counter_up_shortcut: String,
+    #[serde(default)]
+    pub counter_down_shortcut: String,
+    /// These two come set: nothing on the chat can be clicked while it is over a game.
+    #[serde(default = "default_game_chat_shortcut")]
+    pub game_chat_shortcut: String,
+    #[serde(default = "default_chat_corner_shortcut")]
+    pub chat_corner_shortcut: String,
     /// Display-only original filename; the stored file is renamed to brb-slate.*.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brb_slate_file_name: Option<String>,
@@ -457,6 +478,9 @@ fn default_deck_port() -> u32 {
 fn default_overlay_chat_position() -> String {
     "bottom".to_string()
 }
+fn default_overlay_counter_position() -> String {
+    "top-right".to_string()
+}
 fn default_overlay_duration() -> u32 {
     6
 }
@@ -474,6 +498,14 @@ fn default_brb_slate_kind() -> String {
 }
 fn default_live_shortcut() -> String {
     "CommandOrControl+Alt+L".to_string()
+}
+/// AltGr is Ctrl+Alt on Windows, and these two letters type nothing with it on most keyboards. Others
+/// that would be easier to remember, like G, belong to programs that run in the background.
+fn default_game_chat_shortcut() -> String {
+    "Control+Alt+KeyH".to_string()
+}
+fn default_chat_corner_shortcut() -> String {
+    "Control+Alt+KeyY".to_string()
 }
 fn default_theme() -> String {
     "dark".to_string()
@@ -514,6 +546,19 @@ pub struct ChatSource {
     /// Recomputed from chat_send_<id> in the vault during get_config.
     #[serde(default)]
     pub has_send_token: bool,
+}
+
+/// A number on the stream; `counters.json` keeps its value.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Counter {
+    pub id: String,
+    pub name: String,
+    /// skull | trophy | flag | star
+    pub icon: String,
+    /// Whether viewers see it.
+    #[serde(default = "default_true")]
+    pub shown: bool,
 }
 
 /// Credentials remain in alert_<id>; get_config recomputes has_token from the vault.
@@ -592,9 +637,17 @@ impl Default for Settings {
             overlay_chat_platform: true,
             overlay_chat_hide_commands: false,
             overlay_chat_fade_secs: 0,
+            overlay_chat_hidden: Vec::new(),
             overlay_highlight_position: default_overlay_chat_position(),
             overlay_highlight_duration_secs: 0,
             overlay_highlight_theme: default_theme(),
+            counters: Vec::new(),
+            overlay_counter_position: default_overlay_counter_position(),
+            overlay_counter_scale: default_overlay_scale(),
+            counter_up_shortcut: String::new(),
+            counter_down_shortcut: String::new(),
+            game_chat_shortcut: default_game_chat_shortcut(),
+            chat_corner_shortcut: default_chat_corner_shortcut(),
             brb_slate_file_name: None,
             // Both require explicit consent: disk usage and third-party personal data are independent choices.
             record_video: false,
@@ -777,9 +830,11 @@ impl AppConfig {
             s.deck_port = default_deck_port();
         }
         crate::deck::normalize_combos(&mut s.deck_combos);
+        crate::counters::normalize(&mut s.counters, l);
         let mut seen = std::collections::HashSet::new();
         s.deck_layout.retain(|action| {
-            crate::deck::is_layout_key(action, &s.deck_combos) && seen.insert(action.clone())
+            crate::deck::is_layout_key(action, &s.deck_combos, &s.counters)
+                && seen.insert(action.clone())
         });
         s.deck_layout.truncate(crate::deck::MAX_KEYS);
         let mut device_ids = std::collections::HashSet::new();
@@ -793,12 +848,26 @@ impl AppConfig {
         s.overlay_duration_secs = s.overlay_duration_secs.clamp(1, 60);
         s.overlay_chat_size = s.overlay_chat_size.clamp(8, 72);
         s.overlay_chat_max = s.overlay_chat_max.clamp(1, 100);
+        let chat_ids: std::collections::HashSet<&str> =
+            s.chat_sources.iter().map(|c| c.id.as_str()).collect();
+        let mut hidden = std::collections::HashSet::new();
+        s.overlay_chat_hidden
+            .retain(|id| chat_ids.contains(id.as_str()) && hidden.insert(id.clone()));
         s.overlay_highlight_duration_secs = s.overlay_highlight_duration_secs.clamp(0, 300);
         if !matches!(
             s.overlay_highlight_position.as_str(),
             "bottom" | "bottom-left" | "bottom-right" | "top"
         ) {
             s.overlay_highlight_position = default_overlay_chat_position();
+        }
+        if !matches!(
+            s.overlay_counter_position.as_str(),
+            "top-left" | "top" | "top-right" | "bottom-left" | "bottom" | "bottom-right"
+        ) {
+            s.overlay_counter_position = default_overlay_counter_position();
+        }
+        if !matches!(s.overlay_counter_scale.as_str(), "sm" | "md" | "lg") {
+            s.overlay_counter_scale = default_overlay_scale();
         }
         if !matches!(s.overlay_highlight_theme.as_str(), "dark" | "light") {
             s.overlay_highlight_theme = default_theme();
@@ -1115,12 +1184,19 @@ pub fn take_set_aside_notice() -> Option<String> {
 
 pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
     write_settings(&config_path(app)?, config).map_err(|e| e.to_string())?;
-    *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(config.clone());
-    crate::deck::config_saved(app, config);
+    stored(app, config);
     Ok(())
 }
 
-pub(crate) fn replace_settings_file(
+fn stored(app: &AppHandle, config: &AppConfig) {
+    *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(config.clone());
+    crate::deck::config_saved(app, config);
+    crate::chat::config_saved(app, config);
+    crate::counters::publish(app, config);
+}
+
+/// Readers see the old file or the new one, never a partial write.
+pub(crate) fn replace_file(
     path: &Path,
     write: impl FnOnce(&mut std::fs::File) -> io::Result<()>,
 ) -> io::Result<()> {
@@ -1134,7 +1210,7 @@ pub(crate) fn replace_settings_file(
 
 fn write_settings(path: &Path, config: &AppConfig) -> io::Result<()> {
     let bytes = serde_json::to_vec_pretty(config)?;
-    replace_settings_file(path, |file| file.write_all(&bytes))
+    replace_file(path, |file| file.write_all(&bytes))
 }
 
 fn import_at(path: &Path, content: &str, locale: Locale) -> Result<AppConfig, String> {
@@ -1163,7 +1239,7 @@ fn import_at(path: &Path, content: &str, locale: Locale) -> Result<AppConfig, St
     }
     let imported = config_from_import(content, &current, locale)?;
     let backup = path.with_file_name("corneta-backup-antes-do-import.json");
-    replace_settings_file(&backup, |file| match previous {
+    replace_file(&backup, |file| match previous {
         Some(mut source) => io::copy(&mut source, file).map(|_| ()),
         None => file.write_all(&serde_json::to_vec_pretty(&current)?),
     })
@@ -1174,8 +1250,7 @@ fn import_at(path: &Path, content: &str, locale: Locale) -> Result<AppConfig, St
 
 pub(crate) fn import(app: &AppHandle, content: &str) -> Result<AppConfig, String> {
     let imported = import_at(&config_path(app)?, content, i18n::locale())?;
-    *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(imported.clone());
-    crate::deck::config_saved(app, &imported);
+    stored(app, &imported);
     Ok(imported)
 }
 
@@ -1223,7 +1298,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("settings.json");
         std::fs::write(&path, b"original").unwrap();
-        let result = replace_settings_file(&path, |file| {
+        let result = replace_file(&path, |file| {
             file.write_all(b"partial")?;
             Err(io::ErrorKind::StorageFull.into())
         });
@@ -1618,6 +1693,31 @@ mod tests {
             missing_keys(input, &output, "", &mut missing);
             assert!(missing.is_empty(), "{name}: Rust drops {missing:?}");
         }
+    }
+
+    /// The page gives a key back to another program only when it is the one that came with the app.
+    #[test]
+    fn the_page_and_the_app_come_with_the_same_keys() {
+        let scenarios: Vec<serde_json::Value> =
+            serde_json::from_str(include_str!("../tests/fixtures/config-contract.json"))
+                .expect("valid fixture");
+        assert_eq!(scenarios[0]["name"], "default");
+        let page = &scenarios[0]["config"]["settings"];
+        let app = serde_json::to_value(Settings::default()).expect("serializable");
+        for key in ["liveShortcut", "gameChatShortcut", "chatCornerShortcut"] {
+            assert_eq!(page[key], app[key], "{key}");
+        }
+    }
+
+    #[test]
+    fn older_settings_get_the_keys_of_the_chat_over_a_game_and_a_cleared_one_stays_cleared() {
+        let mut settings = serde_json::to_value(Settings::default()).expect("serializable");
+        let fields = settings.as_object_mut().expect("an object");
+        fields.remove("gameChatShortcut");
+        fields.insert("chatCornerShortcut".into(), "".into());
+        let settings: Settings = serde_json::from_value(settings).expect("valid settings");
+        assert_eq!(settings.game_chat_shortcut, default_game_chat_shortcut());
+        assert_eq!(settings.chat_corner_shortcut, "");
     }
 
     /// Destination validation and vault lookup must accept the same identifier namespace.

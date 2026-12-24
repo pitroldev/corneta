@@ -34,7 +34,7 @@ use crate::obs::{LinkRequest, LinkState};
 use crate::AppState;
 
 pub use actions::{desktop_done, is_action};
-pub use combos::{is_layout_key, normalize as normalize_combos};
+pub use combos::{is_layout_key, normalize as normalize_combos, valid_id as valid_key_id};
 pub use pairing::device_name;
 
 pub const MAX_KEYS: usize = 10;
@@ -268,6 +268,7 @@ impl Hub {
             }),
             None => Value::Null,
         };
+        state["counters"] = json!(crate::counters::list(&self.app, cfg));
         state
     }
 

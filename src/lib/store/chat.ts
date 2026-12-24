@@ -199,8 +199,9 @@ export function createChatSlice({
             return {
               chatStatuses: {
                 ...state.chatStatuses,
-                [status.source || status.platform]: {
+                [key]: {
                   platform: status.platform,
+                  source: status.source || status.platform,
                   status: status.status,
                 },
               },

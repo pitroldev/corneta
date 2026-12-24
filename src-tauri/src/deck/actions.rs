@@ -169,7 +169,7 @@ pub async fn run(
             Ok(results)
         }
         "layout" => {
-            let combos = hub.config().settings.deck_combos;
+            let settings = hub.config().settings;
             let mut seen = std::collections::HashSet::new();
             let keys: Vec<String> = args
                 .get("keys")
@@ -177,7 +177,10 @@ pub async fn run(
                 .ok_or_else(|| Msg::DeckUnknownAction.now())?
                 .iter()
                 .filter_map(Value::as_str)
-                .filter(|id| super::is_layout_key(id, &combos) && seen.insert(id.to_string()))
+                .filter(|id| {
+                    super::is_layout_key(id, &settings.deck_combos, &settings.counters)
+                        && seen.insert(id.to_string())
+                })
                 .take(super::MAX_KEYS)
                 .map(str::to_string)
                 .collect();
@@ -198,6 +201,20 @@ pub async fn run(
         "stop" => {
             desktop(hub, "stop").await?;
             Ok(Value::Null)
+        }
+        "counter" => {
+            let id = text_arg(args, "id", 32).ok_or_else(|| Msg::DeckUnknownAction.now())?;
+            let delta = args
+                .get("delta")
+                .and_then(Value::as_i64)
+                .filter(|delta| matches!(delta, -1 | 1))
+                .ok_or_else(|| Msg::DeckUnknownAction.now())?;
+            let value = tauri::async_runtime::spawn_blocking(move || {
+                crate::counters::change(&app, &id, crate::counters::Change::By(delta))
+            })
+            .await
+            .map_err(|e| e.to_string())??;
+            Ok(json!({ "value": value }))
         }
         "highlightChat" => {
             let id =

@@ -10,6 +10,12 @@ in English and Portuguese, with the installers.
 
 ### Added
 
+- **Chat over the game:** on Windows, **Game mode** puts the chat window over your game with no background. Clicks go to the game and viewers do not see the chat. It needs the game in a borderless window. **Ctrl+Alt+H** turns it on and off, and **Ctrl+Alt+Y** moves the chat to the next corner of the screen. Both can be changed or cleared in Settings.
+- **Counter on stream:** count deaths, wins or anything else with a new local Browser Source. Change the number in Corneta, on the phone Deck or with a hotkey. It is kept for the next stream.
+- **Chats shown on stream:** choose which chats the OBS overlay shows. You still read all of them in Corneta.
+- **Join a platform mid-stream:** a destination left out when you went live can enter with **Join now**, without dropping the others.
+- **Month and year recap:** **Reports** adds up every platform for each month and year, with hours on air, the biggest crowd and the game that drew it, plus an image ready to post.
+- **Streams you keep:** Corneta warns you before a report or recording goes away and lets you keep it for good. Every stream that leaves the last 50 reports keeps its summary, and the list can be searched by title and game.
 - Repeated questions can be read aloud on macOS, with a voice from the system, and on Linux, with the `espeak-ng` package.
 - On Linux, Corneta finds and opens OBS installed as a snap. When OBS comes without the Browser source, as in the Ubuntu and Debian packages, Corneta explains which one to install for alerts and chat on screen.
 
@@ -21,9 +27,13 @@ in English and Portuguese, with the installers.
 - Converted versions keep picture and sound closer together at 30 fps.
 - Vertical versions with a separate camera area use less CPU on NVIDIA cards.
 - Corneta stops drawing its window while it is minimized or in the tray, and rests its animations while you use another program.
+- The recording space limit is applied when you go live and no longer when Corneta opens, so nothing is deleted before the warning.
 
 ### Fixed
 
+- Adding the chat overlay to OBS no longer replaces the alerts overlay.
+- The list of connected chats shows both platforms when your channel has the same name on two of them.
+- The preview of a report's recap image fits the window instead of being cut off.
 - **Find camera** recognizes the streamer in more webcams, including dark rooms and faces that fill the screen, and avoids picking a character, photo or emote instead.
 - The camera area of a suggested clip follows the edges of the webcam instead of running into the content next to it. A webcam beside the content is no longer repeated in the content area.
 - On macOS and Linux, the recap image can be copied and saved.

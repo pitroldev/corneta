@@ -15,8 +15,9 @@ const C = {
   live: "#ff4733",
   brassInk: "#241400",
 };
-const DISPLAY = '"Baloo 2", "Segoe UI", system-ui, sans-serif';
-const SANS = '"Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif';
+export const DISPLAY = '"Baloo 2", "Segoe UI", system-ui, sans-serif';
+export const SANS =
+  '"Inter Variable", "Inter", "Segoe UI", system-ui, sans-serif';
 
 export const RECAP_WIDTH = 1080;
 export const RECAP_HEIGHT = 1350;
@@ -38,7 +39,7 @@ export interface RecapData {
 }
 
 /** Shrink text to maxWidth and leave the selected font in ctx.font. */
-function fit(
+export function fit(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
@@ -56,7 +57,7 @@ function fit(
   return size;
 }
 
-function trimToWidth(
+export function trimToWidth(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,

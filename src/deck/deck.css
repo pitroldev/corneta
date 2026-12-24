@@ -769,6 +769,106 @@ strong {
   width: 22px;
   height: 22px;
 }
+.slot:has(> .tally) {
+  container-type: inline-size;
+}
+.key.tally {
+  gap: 10px;
+  padding: 12px;
+}
+.key.tally:active:not([aria-disabled="true"]) {
+  transform: none;
+  background: var(--surface-2);
+}
+.tally .who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.tally .who .ic {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: var(--brass-fg);
+}
+.tally .who b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding-block: 2px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tally output {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: calc(32px * var(--key-f, 1));
+  line-height: 1;
+  color: var(--brass-fg);
+}
+.tally output[data-digits="3"] {
+  font-size: calc(27px * var(--key-f, 1));
+}
+.tally output[data-digits="4"],
+.tally output[data-digits="5"] {
+  font-size: calc(20px * var(--key-f, 1));
+}
+.tally .taps {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.tally .taps button {
+  flex: 1;
+  min-height: calc(48px * var(--key-k, 1));
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-3);
+  color: var(--ink);
+}
+.tally .taps .more {
+  background: var(--brass);
+  color: var(--brass-ink);
+}
+.tally .taps button:active {
+  transform: scale(0.95);
+}
+.tally .taps .ic {
+  width: 24px;
+  height: 24px;
+  stroke-width: 3;
+}
+.key.tally.wide-key {
+  padding: 14px 14px 14px 20px;
+}
+.key.tally.wide-key .who {
+  flex: 1;
+  gap: 14px;
+}
+.key.tally.wide-key .who .ic {
+  width: 34px;
+  height: 34px;
+}
+.key.tally.wide-key .taps {
+  flex: 0 0 44%;
+  height: 100%;
+}
+@container (width < 150px) {
+  .tally .who {
+    flex-wrap: wrap;
+  }
+  .tally .who b {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .tally output {
+    margin-left: auto;
+  }
+}
 .grid.editing {
   padding: 10px 10px 4px 0;
 }

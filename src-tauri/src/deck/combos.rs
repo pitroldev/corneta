@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use crate::config::{DeckCombo, DeckComboStep};
+use crate::config::{Counter, DeckCombo, DeckComboStep};
 
 pub const MAX_COMBOS: usize = 8;
 pub const MAX_STEPS: usize = 8;
@@ -17,7 +17,8 @@ fn clip(text: &str, max: usize) -> String {
         .to_string()
 }
 
-fn valid_id(id: &str) -> bool {
+/// Combo and counter ids travel inside layout keys, after a colon.
+pub fn valid_id(id: &str) -> bool {
     (3..=32).contains(&id.len())
         && id
             .bytes()
@@ -102,12 +103,15 @@ pub fn normalize(combos: &mut Vec<DeckCombo>) {
     combos.truncate(MAX_COMBOS);
 }
 
-/// A key the deck layout may hold: a built-in action or one of these combos.
-pub fn is_layout_key(id: &str, combos: &[DeckCombo]) -> bool {
+/// A key the deck layout may hold: a built-in action, one of these combos or one of these counters.
+pub fn is_layout_key(id: &str, combos: &[DeckCombo], counters: &[Counter]) -> bool {
     super::is_action(id)
         || id
             .strip_prefix("combo:")
             .is_some_and(|combo| combos.iter().any(|c| c.id == combo))
+        || id
+            .strip_prefix("counter:")
+            .is_some_and(|counter| counters.iter().any(|c| c.id == counter))
 }
 
 #[cfg(test)]
@@ -190,15 +194,29 @@ mod tests {
     }
 
     #[test]
-    fn layout_takes_combos_that_exist() {
+    fn layout_takes_combos_and_counters_that_exist() {
         let combos = vec![DeckCombo {
             id: "c_sponsor".into(),
             name: "Patrocínio".into(),
             steps: vec![raw("mark")],
         }];
-        assert!(is_layout_key("mark", &combos));
-        assert!(is_layout_key("combo:c_sponsor", &combos));
-        assert!(!is_layout_key("combo:c_gone", &combos));
-        assert!(!is_layout_key("combo:", &combos));
+        let counters = vec![Counter {
+            id: "k_deaths".into(),
+            name: "Mortes".into(),
+            icon: "skull".into(),
+            shown: true,
+        }];
+        assert!(is_layout_key("mark", &combos, &counters));
+        assert!(is_layout_key("combo:c_sponsor", &combos, &counters));
+        assert!(is_layout_key("counter:k_deaths", &combos, &counters));
+        for gone in [
+            "combo:c_gone",
+            "combo:",
+            "counter:c_sponsor",
+            "counter:",
+            "k_deaths",
+        ] {
+            assert!(!is_layout_key(gone, &combos, &counters), "{gone}");
+        }
     }
 }

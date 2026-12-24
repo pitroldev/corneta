@@ -219,10 +219,36 @@ export interface AppSettings {
   overlayChatHideCommands: boolean;
   /** Seconds before hiding a message; zero means never. */
   overlayChatFadeSecs: number;
+  /** Chat source ids the stream overlay leaves out; the app still reads them. */
+  overlayChatHidden: string[];
   overlayHighlightPosition?: string;
   /** Seconds before hiding a highlighted message; zero keeps it until cleared. */
   overlayHighlightDurationSecs?: number;
   overlayHighlightTheme?: "dark" | "light";
+  counters: Counter[];
+  overlayCounterPosition: string;
+  overlayCounterScale: string;
+  /** Change the first counter viewers see. Empty until chosen, like the shortcuts above. */
+  counterUpShortcut: string;
+  counterDownShortcut: string;
+  /** These two come set: nothing on the chat can be clicked while it is over a game. */
+  gameChatShortcut: string;
+  chatCornerShortcut: string;
+}
+
+export type CounterIcon = "skull" | "trophy" | "flag" | "star";
+
+/** A number on the stream. Its value stays out of the settings, so saving them never undoes a count. */
+export interface Counter {
+  id: string;
+  name: string;
+  icon: CounterIcon;
+  /** Whether viewers see it. */
+  shown: boolean;
+}
+
+export interface CounterState extends Counter {
+  value: number;
 }
 
 /** Stable OBS failure kinds from the native side; classify OBS errors by these, never by text. */
@@ -723,6 +749,43 @@ export interface SessionMeta {
   /** Derived from file existence, not merely recording entries in NDJSON. */
   hasVideo?: boolean;
   hasChat?: boolean;
+  /** Retention never removes it. */
+  pinned?: boolean;
+  /**
+   * What the next live removes: the whole report past the number Corneta keeps, or only the
+   * recordings past the disk space set for them.
+   */
+  leaving?: "count" | "space";
+}
+
+/** What stays of a live after retention removes its report and recording. */
+export interface LiveSummary {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  /** Seconds with a destination on air; a start without OBS has none. */
+  airSec: number;
+  mode: EncodingMode;
+  platforms: SessionPlatform[];
+  title?: string;
+  /** Longest first. */
+  categories?: { name: string; sec: number }[];
+  viewers?: {
+    peak: number;
+    peakAt: number;
+    avg: number;
+    peakByPlatform: Record<string, number>;
+    avgByPlatform: Record<string, number>;
+    /** Audience over the live; null where no platform told the count. */
+    curve: (number | null)[];
+  };
+  chat: number;
+  alerts?: Partial<Record<AlertKind, number>>;
+  bits: number;
+  raidViewers: number;
+  followersGained?: number;
+  recorded: boolean;
+  pinned?: boolean;
 }
 
 export interface SessionSampleTarget {

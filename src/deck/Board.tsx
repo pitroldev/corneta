@@ -1,11 +1,19 @@
 import { memo as memoComponent } from "react";
-import { useContext, useId, useRef, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeftRight,
   Check,
   ChevronRight,
   LoaderCircle,
   MicVocal,
+  Minus,
   PenLine,
   Plug,
   Plus,
@@ -16,14 +24,16 @@ import {
   TvMinimal,
   X,
 } from "lucide-react";
+import { COUNTER_ICONS } from "../lib/counterIcons";
 import { useI18n } from "../lib/i18n";
+import type { CounterState } from "../lib/types";
 import {
   GO_LIVE_HOLD_MS,
   keyView,
   type KeyContext,
   type KeyView,
 } from "./keys";
-import { MAX_KEYS, type DeckState } from "./model";
+import { MAX_KEYS, countEcho, findCounter, type DeckState } from "./model";
 import { HoldMode, buzz, platformLabel, useHold } from "./ui";
 
 const LONG_PRESS_MS = 480;
@@ -167,12 +177,75 @@ function TapKey({
   );
 }
 
+function CounterKey({
+  counter,
+  wide,
+  offline,
+  onCount,
+  onBlocked,
+}: {
+  counter: CounterState;
+  wide: boolean;
+  offline: boolean;
+  onCount: (id: string, delta: 1 | -1) => Promise<number | null>;
+  onBlocked: (why: string) => void;
+}) {
+  const { t } = useI18n();
+  const [echo, dispatch] = useReducer(countEcho, null);
+  useEffect(() => dispatch({ kind: "state" }), [counter.value]);
+  const value = echo?.value ?? counter.value;
+  const Icon = COUNTER_ICONS[counter.icon];
+  const tap = (delta: 1 | -1) => {
+    if (offline) return onBlocked(t("deck.link.offToast"));
+    buzz(12);
+    dispatch({ kind: "tap", delta, from: counter.value });
+    void onCount(counter.id, delta).then((answer) =>
+      dispatch({ kind: "answer", value: answer }),
+    );
+  };
+  return (
+    <div
+      role="group"
+      aria-label={counter.name}
+      aria-disabled={offline || undefined}
+      className={`key tally ${wide ? "wide-key" : ""}`}
+    >
+      <span className="who">
+        <Icon className="ic" aria-hidden />
+        <b>{counter.name}</b>
+        <output className="tnum" data-digits={String(value).length}>
+          {value}
+        </output>
+      </span>
+      <span className="taps">
+        <button
+          type="button"
+          onClick={() => tap(-1)}
+          aria-label={t("deck.counter.less", { name: counter.name })}
+        >
+          <Minus className="ic" aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="more"
+          onClick={() => tap(1)}
+          aria-label={t("deck.counter.more", { name: counter.name })}
+          data-on-brass
+        >
+          <Plus className="ic" aria-hidden />
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export const Grid = memoComponent(function Grid({
   layout,
   ctx,
   busy,
   offline,
   onKey,
+  onCount,
   onLabels,
   onBlocked,
   onTooShort,
@@ -182,6 +255,8 @@ export const Grid = memoComponent(function Grid({
   busy: ReadonlySet<string>;
   offline: boolean;
   onKey: (id: string) => void;
+  /** Resolves with the new number, or null when the PC refused. */
+  onCount: (id: string, delta: 1 | -1) => Promise<number | null>;
   onLabels: () => void;
   onBlocked: (why: string) => void;
   onTooShort: (id: string) => void;
@@ -191,6 +266,19 @@ export const Grid = memoComponent(function Grid({
   return (
     <div className="grid">
       {layout.map((id, i) => {
+        const counter = findCounter(id, ctx.state);
+        if (counter)
+          return (
+            <div key={id} className={`slot ${i === 0 ? "wide" : ""}`}>
+              <CounterKey
+                counter={counter}
+                wide={i === 0}
+                offline={offline}
+                onCount={onCount}
+                onBlocked={onBlocked}
+              />
+            </div>
+          );
         const base = keyView(id, ctx);
         const view =
           guardKeys &&

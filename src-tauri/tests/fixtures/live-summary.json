@@ -1,0 +1,58 @@
+{
+  "id": "1786000000000",
+  "startedAt": 1786000000000,
+  "endedAt": 1786000484000,
+  "airSec": 370,
+  "mode": "per-platform",
+  "platforms": [
+    {
+      "id": "t1",
+      "name": "Twitch",
+      "platformId": "twitch"
+    },
+    {
+      "id": "t2",
+      "name": "YouTube",
+      "platformId": "youtube"
+    }
+  ],
+  "title": "Corrida SEM morrer",
+  "categories": [
+    {
+      "name": "Elden Ring",
+      "sec": 240
+    },
+    {
+      "name": "Balatro",
+      "sec": 214
+    }
+  ],
+  "viewers": {
+    "peak": 220,
+    "peakAt": 1786000120000,
+    "avg": 159.57,
+    "peakByPlatform": {
+      "twitch": 180,
+      "youtube": 40
+    },
+    "avgByPlatform": {
+      "twitch": 137.5,
+      "youtube": 23.85
+    },
+    "curve": [138, 220, null, 214, 220, null, 100, 88]
+  },
+  "chat": 114,
+  "alerts": {
+    "bits": 1,
+    "follow": 2,
+    "member": 1,
+    "raid": 1,
+    "sub": 1,
+    "subgift": 1,
+    "superchat": 1
+  },
+  "bits": 250,
+  "raidViewers": 40,
+  "followersGained": 12,
+  "recorded": true
+}

@@ -25,6 +25,6 @@ pub use hybrid::{
     CopyLimits, SourceSignal,
 };
 pub use runtime::{
-    EngineActivityGuard, EngineRuntime, EngineSnapshot, ObsStats, PlatformCheck,
+    EngineActivityGuard, EngineRuntime, EngineSnapshot, LiveOutputs, ObsStats, PlatformCheck,
     PlatformCheckState, RecorderLaunch, TargetStatus,
 };

@@ -251,7 +251,7 @@ pub fn uses_desktop_shortcuts() -> bool {
 pub async fn manage_desktop_shortcuts(
     app: AppHandle,
     operation: crate::shortcut::Operation,
-    labels: [String; 3],
+    labels: [String; crate::shortcut::ACTIONS],
 ) -> Result<crate::shortcut::DesktopResponse, crate::shortcut::ShortcutError> {
     #[cfg(target_os = "linux")]
     {

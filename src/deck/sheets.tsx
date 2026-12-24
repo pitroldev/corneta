@@ -566,6 +566,9 @@ export function CatalogSheet({
     { id: "live", name: t("deck.catalog.groupLive") },
     { id: "obs", name: t("deck.catalog.groupObs") },
     { id: "chat", name: t("deck.catalog.groupChat") },
+    ...(ctx.state.counters.length
+      ? [{ id: "counters" as const, name: t("deck.catalog.groupCounters") }]
+      : []),
     { id: "combos", name: t("deck.catalog.groupCombos") },
   ];
   const items = catalog(ctx.state);

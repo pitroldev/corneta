@@ -10,13 +10,12 @@ import { Chat, Composer, Health, type Draft } from "./Feed";
 import { pausePlatform, platformPaused, type KeyContext } from "./keys";
 import {
   ALERT_TIME_MS,
-  DEFAULT_LAYOUT,
   MAX_COMBOS,
   MAX_KEYS,
   findCombo,
   alertWanted,
+  builtInLayout,
   effectiveLayout,
-  isAction,
   swap,
   viewport,
   type DeckAlert,
@@ -591,6 +590,21 @@ export function Shell({
     [command, confirm, run, t, toast, postMessage],
   );
 
+  const count = useCallback(
+    async (id: string, delta: 1 | -1) => {
+      try {
+        const data = (await command("counter", { id, delta })) as {
+          value: number;
+        };
+        return data.value;
+      } catch (e) {
+        failure(e);
+        return null;
+      }
+    },
+    [command, failure],
+  );
+
   const saveCombos = useCallback(
     (next: DeckCombo[], done: () => void) =>
       run("combos", async () => {
@@ -1009,7 +1023,7 @@ export function Shell({
         className="btn btn-ghost btn-sm"
         onClick={() =>
           setEditing({
-            layout: DEFAULT_LAYOUT.filter((id) => isAction(id, state)),
+            layout: builtInLayout(state),
             selected: null,
           })
         }
@@ -1076,6 +1090,7 @@ export function Shell({
           busy={busy}
           offline={offline}
           onKey={onKey}
+          onCount={count}
           onLabels={openLabels}
           onBlocked={showBlocked}
           onTooShort={showHint}

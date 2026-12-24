@@ -780,6 +780,15 @@ pub async fn set_stream_info(
         if out.is_empty() {
             return Err(Msg::StreamInfoNoPlatformSignedIn.now());
         }
+        if out.values().any(|result| result["ok"] == true) {
+            let live = crate::chat::session_path(&app);
+            let category = (!category.is_empty()).then_some(category.as_str());
+            crate::session::stream_info_sent(
+                live.as_ref().map(|path| path.as_path()),
+                &title,
+                category,
+            );
+        }
         Ok(Value::Object(out))
     })
     .await

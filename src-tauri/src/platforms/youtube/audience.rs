@@ -19,6 +19,8 @@ struct YtLiveDetails {
     live: bool,
     /// Channel owners can hide the count while the video stays live.
     viewers: Option<u64>,
+    /// The API tells no game, only a category as broad as Gaming.
+    title: Option<String>,
 }
 
 fn parse_live_details(v: &Value) -> YtLiveDetails {
@@ -33,7 +35,16 @@ fn parse_live_details(v: &Value) -> YtLiveDetails {
                 .or_else(|| n.as_u64())
         })
         .filter(|_| live);
-    YtLiveDetails { live, viewers }
+    let title = v
+        .pointer("/items/0/snippet/title")
+        .and_then(Value::as_str)
+        .filter(|_| live)
+        .map(str::to_owned);
+    YtLiveDetails {
+        live,
+        viewers,
+        title,
+    }
 }
 
 enum YtAuth {
@@ -44,8 +55,10 @@ enum YtAuth {
 }
 
 fn yt_live_details(auth: &YtAuth, vid: &str) -> Option<YtLiveDetails> {
-    let url =
-        format!("https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id={vid}");
+    // A second part costs no extra quota.
+    let url = format!(
+        "https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet&id={vid}"
+    );
     let request = match auth {
         YtAuth::Key(key) => ureq::get(format!("{url}&key={key}")),
         YtAuth::Bearer(token) => ureq::get(&url).set("Authorization", &format!("Bearer {token}")),
@@ -65,15 +78,21 @@ fn yt_live_details(auth: &YtAuth, vid: &str) -> Option<YtLiveDetails> {
 struct YtViewerCache {
     /// Resolved live video per channel, so polls do not scrape the channel page again.
     videos: HashMap<String, String>,
-    readings: HashMap<String, (Instant, Option<u64>)>,
+    readings: HashMap<String, (Instant, YtReading)>,
 }
 
-fn youtube_viewers(
+#[derive(Clone, Default)]
+struct YtReading {
+    viewers: Option<u64>,
+    title: Option<String>,
+}
+
+fn youtube_reading(
     app: &AppHandle,
     api_key: &str,
     channel: &str,
     cache: &mut YtViewerCache,
-) -> Option<u64> {
+) -> Option<YtReading> {
     let auth = if api_key.trim().is_empty() {
         YtAuth::Bearer(super::account::youtube_token(app)?)
     } else {
@@ -84,9 +103,9 @@ fn youtube_viewers(
         YtAuth::Bearer(_) => SHARED_QUOTA_VIEWERS_EVERY,
     };
     let now = Instant::now();
-    if let Some((at, viewers)) = cache.readings.get(channel) {
+    if let Some((at, reading)) = cache.readings.get(channel) {
         if now.saturating_duration_since(*at) < every {
-            return *viewers;
+            return Some(reading.clone());
         }
     }
     let vid = match cache.videos.get(channel) {
@@ -99,20 +118,25 @@ fn youtube_viewers(
             }
         },
     };
-    let viewers = match yt_live_details(&auth, &vid) {
+    let reading = match yt_live_details(&auth, &vid) {
         // A hidden count keeps the video: it is still live and must not be resolved again.
         Some(details) if details.live => {
             cache.videos.insert(channel.to_string(), vid);
-            details.viewers
+            YtReading {
+                viewers: details.viewers,
+                title: details.title,
+            }
         }
         Some(_) => {
             cache.videos.remove(channel);
-            None
+            YtReading::default()
         }
-        None => None,
+        None => YtReading::default(),
     };
-    cache.readings.insert(channel.to_string(), (now, viewers));
-    viewers
+    cache
+        .readings
+        .insert(channel.to_string(), (now, reading.clone()));
+    Some(reading)
 }
 
 pub(super) struct Reader {
@@ -134,8 +158,11 @@ impl Reader {
 impl AudienceReader for Reader {
     // Rounded YouTube subscriber counts cannot reliably measure per-stream gains.
     fn read(&mut self, source: &ChatSource) -> Option<ChannelCounts> {
+        let reading = youtube_reading(&self.app, &self.api_key, &source.value, &mut self.cache)
+            .unwrap_or_default();
         Some(ChannelCounts {
-            viewers: youtube_viewers(&self.app, &self.api_key, &source.value, &mut self.cache),
+            viewers: reading.viewers,
+            title: reading.title,
             ..Default::default()
         })
     }
@@ -156,14 +183,16 @@ mod tests {
             ),
             YtLiveDetails {
                 live: true,
-                viewers: Some(1234)
+                viewers: Some(1234),
+                title: None
             }
         );
         assert_eq!(
             details(json!({ "actualStartTime": "2026-10-19T10:00:00Z" })),
             YtLiveDetails {
                 live: true,
-                viewers: None
+                viewers: None,
+                title: None
             },
             "a hidden count is not an ended live"
         );
@@ -175,22 +204,43 @@ mod tests {
             })),
             YtLiveDetails {
                 live: false,
-                viewers: None
+                viewers: None,
+                title: None
             }
         );
         assert_eq!(
             details(json!({ "scheduledStartTime": "2026-10-19T10:00:00Z" })),
             YtLiveDetails {
                 live: false,
-                viewers: None
+                viewers: None,
+                title: None
             }
         );
         assert_eq!(
             parse_live_details(&json!({ "items": [] })),
             YtLiveDetails {
                 live: false,
-                viewers: None
+                viewers: None,
+                title: None
             }
+        );
+    }
+    #[test]
+    fn the_title_counts_only_while_the_video_is_live() {
+        let details = |live: Value| {
+            parse_live_details(&json!({ "items": [{
+                "snippet": { "title": "Ranked" },
+                "liveStreamingDetails": live,
+            }] }))
+            .title
+        };
+        assert_eq!(
+            details(json!({ "actualStartTime": "2026-10-19T10:00:00Z" })).as_deref(),
+            Some("Ranked")
+        );
+        assert_eq!(
+            details(json!({ "scheduledStartTime": "2026-10-19T10:00:00Z" })),
+            None
         );
     }
 }

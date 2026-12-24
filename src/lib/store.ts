@@ -377,6 +377,13 @@ export const useStore = create<State>((set, get) => {
       if (removed) pendingRemoval = removed;
       persist(next);
     },
+    async joinTarget(id) {
+      // The engine reads the file, as at the start.
+      await flushSave();
+      await api.joinTarget(id);
+      const config = get().config;
+      if (config) persist(cfgOps.updateTarget(config, id, { enabled: true }));
+    },
     toggleTarget(id) {
       const config = get().config;
       if (!config) return;

@@ -1,5 +1,13 @@
 import { memo } from "react";
-import { ArrowLeft, Download, Gauge, Radio, Share2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  Gauge,
+  Pin,
+  PinOff,
+  Radio,
+  Share2,
+} from "lucide-react";
 import { Button, PlatformGlyph } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import type { ReportAnalysis } from "../../lib/report";
@@ -15,6 +23,8 @@ export const ReportOverview = memo(function ReportOverview({
   data,
   analysis,
   stats,
+  pinned,
+  onPin,
   onBack,
   onOpenRecap,
   onOpenDownload,
@@ -23,6 +33,8 @@ export const ReportOverview = memo(function ReportOverview({
   data: SessionData;
   analysis: ReportAnalysis;
   stats: HeroStat[];
+  pinned: boolean;
+  onPin: (pinned: boolean) => void;
   onBack: () => void;
   onOpenRecap: () => void;
   onOpenDownload: () => void;
@@ -40,6 +52,20 @@ export const ReportOverview = memo(function ReportOverview({
           <ArrowLeft className="size-4" /> {t("reports.detail.back")}
         </Button>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            variant="subtle"
+            size="sm"
+            className={cn(pinned && "text-ok")}
+            title={t("reports.pin.title")}
+            onClick={() => onPin(!pinned)}
+          >
+            {pinned ? (
+              <PinOff className="size-4" />
+            ) : (
+              <Pin className="size-4" />
+            )}
+            {t(pinned ? "reports.pin.undo" : "reports.pin.keep")}
+          </Button>
           <Button variant="subtle" size="sm" onClick={onOpenRecap}>
             <Share2 className="size-4" /> {t("reports.detail.recap")}
           </Button>

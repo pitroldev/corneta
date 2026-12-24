@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -12,6 +13,7 @@ import {
   AppWindow,
   Bell,
   Eye,
+  Gamepad2,
   Headphones,
   Maximize2,
   Minimize2,
@@ -29,6 +31,7 @@ import { DisconnectChat } from "./chat/DisconnectChat";
 import { LiveNotice } from "../components/LiveNotice";
 import { bindAttention, useAttention } from "../lib/liveAttention";
 import { saveMarker } from "../lib/saveMarker";
+import { GameChat } from "./chat/GameChat";
 import { QuestionsPanel } from "./chat/QuestionsPanel";
 import { bindQuestionSession, useQuestions } from "./chat/questionSession";
 import type { AppSettings } from "../lib/types";
@@ -39,6 +42,7 @@ import { useConfirm } from "../lib/useConfirm";
 import { api, IS_TAURI } from "../lib/api";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { useCanPinWindows } from "../lib/desktop";
+import { useGameChat, useGameChatKeys } from "../lib/useGameChat";
 import { useStore } from "../lib/store";
 import { type Translate } from "../lib/chatSend";
 import { useI18n } from "../lib/i18n";
@@ -129,7 +133,15 @@ export function ChatPopout() {
   );
   const bindChatAuth = useStore((s) => s.bindChatAuth);
   const bindAuthFlow = useStore((s) => s.bindAuthFlow);
-  const theme = useStore((s) => s.config?.settings.theme ?? "dark");
+  const savedTheme = useStore((s) => s.config?.settings.theme ?? "dark");
+  const gameChat = useGameChat();
+  const gameKeys = useGameChatKeys(gameChat.available, config?.settings);
+  const overGame = gameChat.on;
+  // Lines over a game sit on dark pills in every theme.
+  const theme = overGame ? "dark" : savedTheme;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute("data-over-game", overGame);
+  }, [overGame]);
   const [tab, setTab] = useState<AppSettings["chatPopoutTab"]>("both");
   const listening = useQuestions((s) => s.listening.enabled);
   const questions = tab === "questions";
@@ -283,6 +295,14 @@ export function ChatPopout() {
   const configured =
     (st?.chatSources ?? []).some((x) => x.enabled && x.value.trim()) ||
     (st?.alertSources ?? []).some((x) => x.enabled && x.hasToken);
+  // Over a game nothing in the window can be pressed, so the chat connects by itself.
+  const connectNow = overGame && loaded && configured && !connected;
+  useEffect(() => {
+    if (connectNow)
+      connectChat(translation.current).catch(() =>
+        toast.error(translation.current("chat.error.connect")),
+      );
+  }, [connectNow, connectChat]);
   const containerRef = useRef<HTMLDivElement>(null);
   // Keep drag state local and persist only on release.
   const [split, setSplit] = useState(35);
@@ -295,7 +315,7 @@ export function ChatPopout() {
 
   if (error)
     return (
-      <div role="alert" className="p-3 text-bad">
+      <div role="alert" className="bg-panel p-3 text-bad">
         {error}
         <button className="block p-2" onClick={() => void load(t)}>
           {t("chat.popout.retry")}
@@ -303,7 +323,7 @@ export function ChatPopout() {
       </div>
     );
   if (!loaded || !config) {
-    return (
+    return overGame ? null : (
       <div
         data-tauri-drag-region
         className="grid h-screen place-items-center border border-border-soft bg-panel"
@@ -506,159 +526,201 @@ export function ChatPopout() {
     <Tabs.Root
       value={tab}
       onValueChange={(value) => pickTab(value as typeof tab)}
-      className="flex h-screen flex-col border border-border-soft bg-panel"
+      className={cn(
+        "flex h-screen flex-col",
+        !overGame && "border border-border-soft bg-panel",
+      )}
     >
-      <div
-        data-tauri-drag-region
-        className="flex h-8 shrink-0 items-center gap-2 border-b border-border-soft pl-2 select-none"
-      >
-        <div
-          data-tauri-drag-region
-          className="brand-tile brand-tile--small pointer-events-none grid size-5 place-items-center rounded bg-brass text-brass-ink"
-        >
-          <Mascot className="size-3.5" />
-        </div>
-        <span
-          data-tauri-drag-region
-          className="pointer-events-none min-w-0 truncate font-display text-xs font-extrabold"
-        >
-          <span className="max-[360px]:hidden">
-            {t("chat.popout.windowTitle")}
-          </span>
-          <span className="min-[361px]:hidden">
-            {t("chat.popout.tab.chat")}
-          </span>
-        </span>
-        <div className="ml-auto flex h-full shrink-0 items-center">
-          {live && showMark && (
-            <button
-              className={iconBtn}
-              title={t("chat.markMoment.title")}
-              aria-label={t("chat.markMoment.title")}
-              onClick={() => void saveMarker({ t, locale })}
-            >
-              <MapPin className="size-4 text-brass-text" />
-            </button>
-          )}
-          {canWrite && (
-            <button
-              className={cn(iconBtn, search && "bg-surface-3 text-brass-text")}
-              title={`${t("chat.feed.search")} · ${shortcutLabel("CmdOrCtrl+KeyF")}`}
-              aria-label={t("chat.feed.search")}
-              aria-pressed={search}
-              onClick={() => setSearch(!search)}
-            >
-              <Search className="size-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setShowConfig(!showConfig)}
-            aria-expanded={showConfig}
-            aria-label={t("chat.menu")}
-            title={t("chat.menu")}
-            className={cn(
-              iconBtn,
-              "relative",
-              showConfig && "bg-surface-2 text-ink",
-            )}
+      {!overGame && (
+        <>
+          <div
+            data-tauri-drag-region
+            className="flex h-8 shrink-0 items-center gap-2 border-b border-border-soft pl-2 select-none"
           >
-            <Settings2 className="size-4" />
+            <div
+              data-tauri-drag-region
+              className="brand-tile brand-tile--small pointer-events-none grid size-5 place-items-center rounded bg-brass text-brass-ink"
+            >
+              <Mascot className="size-3.5" />
+            </div>
             <span
-              className={cn(
-                "absolute right-0.5 bottom-0.5 size-1.5 rounded-full",
-                connected ? "bg-ok" : "bg-ink-faint",
+              data-tauri-drag-region
+              className="pointer-events-none min-w-0 truncate font-display text-xs font-extrabold"
+            >
+              <span className="max-[360px]:hidden">
+                {t("chat.popout.windowTitle")}
+              </span>
+              <span className="min-[361px]:hidden">
+                {t("chat.popout.tab.chat")}
+              </span>
+            </span>
+            <div className="ml-auto flex h-full shrink-0 items-center">
+              {gameChat.available && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void api
+                      .setGameChat(true)
+                      .catch((error) => toast.error(errMsg(error)))
+                  }
+                  title={t("chat.game.title")}
+                  aria-label={t("chat.game.enter")}
+                  data-on-brass=""
+                  className="mr-1 inline-flex h-6 items-center gap-1 rounded bg-brass px-2 font-display text-[11px] font-extrabold text-brass-ink hover:bg-brass-strong"
+                >
+                  <Gamepad2 className="size-3.5" aria-hidden />
+                  <span className="max-[440px]:hidden">
+                    {t("chat.game.enter")}
+                  </span>
+                </button>
               )}
-            />
-          </button>
-          <button
-            type="button"
-            title={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
-            aria-label={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
-            aria-pressed={canPin ? pinned : undefined}
-            className="grid w-8 place-items-center text-ink-faint aria-pressed:text-brass"
-            onClick={canPin ? togglePin : openWindowMenu}
-          >
-            <Pin className="size-3.5" />
-          </button>{" "}
-          <WinBtn onClick={minimize} label={t("chat.popout.win.minimize")}>
-            <Minus className="size-3.5" strokeWidth={2.4} />
-          </WinBtn>
-          <WinBtn
-            onClick={toggleMaximize}
-            label={
-              maximized
-                ? t("chat.popout.win.restore")
-                : t("chat.popout.win.maximize")
-            }
-          >
-            {maximized ? (
-              <Minimize2 className="size-3.5" strokeWidth={2.4} />
-            ) : (
-              <Maximize2 className="size-3.5" strokeWidth={2.4} />
-            )}
-          </WinBtn>
-          <WinBtn onClick={closeWin} label={t("chat.popout.win.close")} danger>
-            <X className="size-3.5" strokeWidth={2.4} />
-          </WinBtn>
-        </div>
-      </div>
+              {live && showMark && (
+                <button
+                  className={iconBtn}
+                  title={t("chat.markMoment.title")}
+                  aria-label={t("chat.markMoment.title")}
+                  onClick={() => void saveMarker({ t, locale })}
+                >
+                  <MapPin className="size-4 text-brass-text" />
+                </button>
+              )}
+              {canWrite && (
+                <button
+                  className={cn(
+                    iconBtn,
+                    search && "bg-surface-3 text-brass-text",
+                  )}
+                  title={`${t("chat.feed.search")} · ${shortcutLabel("CmdOrCtrl+KeyF")}`}
+                  aria-label={t("chat.feed.search")}
+                  aria-pressed={search}
+                  onClick={() => setSearch(!search)}
+                >
+                  <Search className="size-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowConfig(!showConfig)}
+                aria-expanded={showConfig}
+                aria-label={t("chat.menu")}
+                title={t("chat.menu")}
+                className={cn(
+                  iconBtn,
+                  "relative",
+                  showConfig && "bg-surface-2 text-ink",
+                )}
+              >
+                <Settings2 className="size-4" />
+                <span
+                  className={cn(
+                    "absolute right-0.5 bottom-0.5 size-1.5 rounded-full",
+                    connected ? "bg-ok" : "bg-ink-faint",
+                  )}
+                />
+              </button>
+              <button
+                type="button"
+                title={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
+                aria-label={t(
+                  canPin ? "chat.popout.pin" : "chat.popout.pin.menu",
+                )}
+                aria-pressed={canPin ? pinned : undefined}
+                className="grid w-8 place-items-center text-ink-faint aria-pressed:text-brass"
+                onClick={canPin ? togglePin : openWindowMenu}
+              >
+                <Pin className="size-3.5" />
+              </button>{" "}
+              <WinBtn onClick={minimize} label={t("chat.popout.win.minimize")}>
+                <Minus className="size-3.5" strokeWidth={2.4} />
+              </WinBtn>
+              <WinBtn
+                onClick={toggleMaximize}
+                label={
+                  maximized
+                    ? t("chat.popout.win.restore")
+                    : t("chat.popout.win.maximize")
+                }
+              >
+                {maximized ? (
+                  <Minimize2 className="size-3.5" strokeWidth={2.4} />
+                ) : (
+                  <Maximize2 className="size-3.5" strokeWidth={2.4} />
+                )}
+              </WinBtn>
+              <WinBtn
+                onClick={closeWin}
+                label={t("chat.popout.win.close")}
+                danger
+              >
+                <X className="size-3.5" strokeWidth={2.4} />
+              </WinBtn>
+            </div>
+          </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-border-soft px-2 py-1.5">
-        <Tabs.List
-          aria-label={t("chat.popout.windowTitle")}
-          onClick={(event) => {
-            // Keyboard tab navigation keeps focus on the tab strip.
-            if (event.detail && composerRef.current?.value && canWrite)
-              composerRef.current.focus();
-          }}
-          className="flex min-w-0 items-center gap-0.5 rounded-md bg-surface-2 p-0.5 max-[460px]:w-full [&>button]:min-w-0 [&>button]:grow [&>button]:whitespace-nowrap max-[360px]:[&>button]:px-1 [&>button]:truncate"
-        >
-          <Tabs.Trigger
-            value="both"
-            className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-          >
-            {t("chat.popout.tab.both")}
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="chat"
-            className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-          >
-            {t("chat.popout.tab.chat")}
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="alerts"
-            className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-          >
-            <AlertCountLabel>
-              {(n) =>
-                n > 0
-                  ? t("chat.popout.tab.alerts.count", { n })
-                  : t("chat.popout.tab.alerts")
-              }
-            </AlertCountLabel>
-          </Tabs.Trigger>
-          <Tabs.Trigger
-            value="questions"
-            title={t("questions.title")}
-            className="flex items-center justify-center gap-1 rounded px-2 py-1 font-display text-xs font-extrabold text-ink hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-          >
-            {listening && (
-              <Headphones
-                className="size-3.5 shrink-0"
-                aria-label={t("questions.active")}
-              />
-            )}
-            {t("questions.tab")}
-          </Tabs.Trigger>
-        </Tabs.List>
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-border-soft px-2 py-1.5">
+            <Tabs.List
+              aria-label={t("chat.popout.windowTitle")}
+              onClick={(event) => {
+                // Keyboard tab navigation keeps focus on the tab strip.
+                if (event.detail && composerRef.current?.value && canWrite)
+                  composerRef.current.focus();
+              }}
+              className="flex min-w-0 items-center gap-0.5 rounded-md bg-surface-2 p-0.5 max-[460px]:w-full [&>button]:min-w-0 [&>button]:grow [&>button]:whitespace-nowrap max-[360px]:[&>button]:px-1 [&>button]:truncate"
+            >
+              <Tabs.Trigger
+                value="both"
+                className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
+              >
+                {t("chat.popout.tab.both")}
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="chat"
+                className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
+              >
+                {t("chat.popout.tab.chat")}
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="alerts"
+                className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
+              >
+                <AlertCountLabel>
+                  {(n) =>
+                    n > 0
+                      ? t("chat.popout.tab.alerts.count", { n })
+                      : t("chat.popout.tab.alerts")
+                  }
+                </AlertCountLabel>
+              </Tabs.Trigger>
+              <Tabs.Trigger
+                value="questions"
+                title={t("questions.title")}
+                className="flex items-center justify-center gap-1 rounded px-2 py-1 font-display text-xs font-extrabold text-ink hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
+              >
+                {listening && (
+                  <Headphones
+                    className="size-3.5 shrink-0"
+                    aria-label={t("questions.active")}
+                  />
+                )}
+                {t("questions.tab")}
+              </Tabs.Trigger>
+            </Tabs.List>
+          </div>
+        </>
+      )}
+      <div
+        className={cn(
+          "shrink-0",
+          overGame && "m-2 mb-0 overflow-hidden rounded-lg bg-night",
+        )}
+      >
+        <LiveNotice focusMain={focusMain} />
       </div>
-      <LiveNotice focusMain={focusMain} />
-      {!questions && (st?.chatShowViewers ?? true) && (
+      {!overGame && !questions && (st?.chatShowViewers ?? true) && (
         <AudienceDetails items={viewers.items} />
       )}
 
-      {showConfig && (
+      {showConfig && !overGame && (
         <div
           id="popout-settings"
           className="flex max-h-[min(60vh,calc(100vh-12rem))] shrink-0 flex-col overflow-y-auto gap-3 border-b-2 border-border-soft bg-surface-2 px-2.5 py-2.5 text-xs"
@@ -830,54 +892,72 @@ export function ChatPopout() {
           )}
         </div>
       )}
-      <Tabs.Content
-        key={tab}
-        value={tab}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        {tab !== "alerts" && platforms.length > 1 && (
-          <div className="flex shrink-0 flex-wrap gap-1 border-b border-border-soft p-1">
-            <span className="self-center px-1 text-xs font-bold text-ink-muted">
-              {t("chat.feed.see")}
-            </span>
-            {platforms.map((p) => (
-              <button
-                type="button"
-                key={p}
-                className="rounded px-2 py-1 text-xs aria-pressed:bg-surface-3"
-                aria-pressed={!platformFilter || platformFilter[p]}
-                onClick={() => setSelected(selected === p ? "" : p)}
-              >
-                {chatProvider(p)?.name ?? p}
-              </button>
-            ))}
-          </div>
-        )}
-        {questions ? (
-          <QuestionsPanel filter={platformFilter} />
-        ) : tab === "both" ? (
-          <div
-            ref={containerRef}
-            className={cn(
-              "flex min-h-0 flex-1 overflow-hidden",
-              BOTH_DIR[bothLayout],
-            )}
-          >
-            {alertsFirst
-              ? [alertsPanel, divider, chatPanel]
-              : [chatPanel, divider, alertsPanel]}
-          </div>
-        ) : tab === "chat" ? (
-          chatPanel
-        ) : (
-          <LiveAlertsFeed
-            className="flex-1"
-            fontSize={alertFontPreview ?? st?.alertFontSize ?? 14}
-          />
-        )}
-      </Tabs.Content>
+      {overGame ? (
+        <GameChat
+          show={tab === "chat" || tab === "alerts" ? tab : "both"}
+          view={view}
+          platformFilter={platformFilter}
+          upper={gameChat.upper}
+          shortcut={gameKeys.leave}
+          cornerShortcut={gameKeys.corner}
+          emptyHint={t(
+            connected
+              ? "chat.game.quiet"
+              : configured
+                ? "chat.feed.empty.disconnected.title"
+                : "chat.popout.needSetup",
+          )}
+        />
+      ) : (
+        <Tabs.Content
+          key={tab}
+          value={tab}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          {tab !== "alerts" && platforms.length > 1 && (
+            <div className="flex shrink-0 flex-wrap gap-1 border-b border-border-soft p-1">
+              <span className="self-center px-1 text-xs font-bold text-ink-muted">
+                {t("chat.feed.see")}
+              </span>
+              {platforms.map((p) => (
+                <button
+                  type="button"
+                  key={p}
+                  className="rounded px-2 py-1 text-xs aria-pressed:bg-surface-3"
+                  aria-pressed={!platformFilter || platformFilter[p]}
+                  onClick={() => setSelected(selected === p ? "" : p)}
+                >
+                  {chatProvider(p)?.name ?? p}
+                </button>
+              ))}
+            </div>
+          )}
+          {questions ? (
+            <QuestionsPanel filter={platformFilter} />
+          ) : tab === "both" ? (
+            <div
+              ref={containerRef}
+              className={cn(
+                "flex min-h-0 flex-1 overflow-hidden",
+                BOTH_DIR[bothLayout],
+              )}
+            >
+              {alertsFirst
+                ? [alertsPanel, divider, chatPanel]
+                : [chatPanel, divider, alertsPanel]}
+            </div>
+          ) : tab === "chat" ? (
+            chatPanel
+          ) : (
+            <LiveAlertsFeed
+              className="flex-1"
+              fontSize={alertFontPreview ?? st?.alertFontSize ?? 14}
+            />
+          )}
+        </Tabs.Content>
+      )}
       {IS_TAURI && (
-        <div hidden={!canWrite} className="shrink-0">
+        <div hidden={!canWrite || overGame} className="shrink-0">
           <ChatComposer
             compact
             replyTo={replyTo}

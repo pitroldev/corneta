@@ -30,6 +30,10 @@ export const overlayPosOpts = (t: Translate) => [
   { value: "bottom-right", label: t("chat.overlay.pos.bottomRight") },
 ];
 
+/** A counter in the middle would cover the game. */
+export const counterPosOpts = (t: Translate) =>
+  overlayPosOpts(t).filter(({ value }) => value !== "center");
+
 export const chatPosOpts = (t: Translate) => [
   { value: "bottom", label: t("chat.overlay.chatPos.bottom") },
   { value: "top", label: t("chat.overlay.chatPos.top") },

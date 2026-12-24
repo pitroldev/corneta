@@ -43,6 +43,30 @@ describe("parseSession", () => {
     expect(timeAxis(d)).toEqual([2000, 3000]);
   });
 
+  it("counts a platform that joined after the start", () => {
+    const meta = (...ids: string[]) => ({
+      kind: "meta",
+      id: "s1",
+      startedAt: 1000,
+      mode: "hybrid",
+      platforms: ids.map((id) => ({ id, name: id, platformId: id })),
+    });
+    const d = parseSession(
+      nd([
+        meta("first"),
+        { kind: "sample", t: 2000, targets: [] },
+        meta("first", "late"),
+        { kind: "end", endedAt: 5000 },
+      ]),
+      t,
+    )!;
+    expect(d.meta.platforms.map((platform) => platform.id)).toEqual([
+      "first",
+      "late",
+    ]);
+    expect([d.meta.startedAt, d.meta.durationSec]).toEqual([1000, 4]);
+  });
+
   it("uses the last sample for an unfinished session without endedAt", () => {
     const d = parseSession(
       nd([

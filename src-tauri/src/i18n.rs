@@ -527,6 +527,9 @@ messages! {
     TargetNotInThisStream = "rust.target.notInThisStream" =>
         pt: "essa plataforma não está nesta transmissão.",
         en: "that platform isn't in this stream.";
+    TargetJoinTooEarly = "rust.target.joinTooEarly" =>
+        pt: "A live ainda está começando. Espere uns segundos e tente de novo.",
+        en: "Your live is still starting. Wait a few seconds and try again.";
     TargetNotFound = "rust.target.notFound" =>
         pt: "destino não encontrado",
         en: "destination not found";
@@ -630,6 +633,9 @@ messages! {
     SessionDeleteFailed { e: &'a str } = "rust.session.deleteFailed" =>
         pt: "não consegui apagar o arquivo: {e}",
         en: "Couldn't delete the file: {e}";
+    SessionPinFailed { e: &'a str } = "rust.session.pinFailed" =>
+        pt: "não consegui mudar se essa live fica guardada: {e}",
+        en: "couldn't change whether that stream is kept: {e}";
     RecordingPreparationBusy = "rust.record.preparationBusy" =>
         pt: "a gravação ainda está sendo preparada — espere terminar antes de apagar",
         en: "the recording is still being prepared — wait until it finishes before deleting";
@@ -731,6 +737,13 @@ messages! {
     OverlayDemoSource = "rust.overlay.demo.source" =>
         pt: "teste",
         en: "test";
+
+    CounterDefaultName = "rust.counter.defaultName" =>
+        pt: "Contador",
+        en: "Counter";
+    CounterNotFound = "rust.counter.notFound" =>
+        pt: "Esse contador não existe mais.",
+        en: "That counter is gone.";
 
     PrivacySettingsUnknown = "rust.privacySettings.unknown" =>
         pt: "configuração desconhecida",

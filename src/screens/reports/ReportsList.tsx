@@ -1,11 +1,9 @@
-import { useRef, useEffect } from "react";
+import { useMemo, useRef, useEffect } from "react";
 import { memo, useState } from "react";
 import {
   AlertTriangle,
   ChevronRight,
-  Eye,
   FolderOpen,
-  MessageSquare,
   Play,
   Radio,
   Table2,
@@ -18,46 +16,66 @@ import {
 } from "../../lib/export/csv";
 import { fileStamp, useI18n } from "../../lib/i18n";
 import { ReportClient } from "../../lib/reportClient";
+import { liveRows, liveTitles, rowText } from "../../lib/lives";
 import type { ReportLibraryCache } from "../../lib/reportLibraryCache";
 import { toast } from "../../lib/toast";
-import type { SessionMeta, SessionSummary } from "../../lib/types";
+import type { LiveSummary, SessionMeta, SessionSummary } from "../../lib/types";
 import { cn, errMsg } from "../../lib/utils";
+import { LeavingNotice } from "../../components/LeavingNotice";
 import { Button, Card, EmptyState, PlatformGlyph } from "../../components/ui";
+import { LiveRowCard } from "./LiveRows";
 import { ReportsTrendsSection } from "./ReportsTrendsSection";
+import { RetrospectiveSection } from "./RetrospectiveSection";
+
+const PAGE = 40;
 
 /** Summary states: absent means pending, null means unreadable, otherwise loaded. */
 interface ReportsListProps {
   cache: ReportLibraryCache;
   sessions: SessionMeta[] | null;
+  /** Every live ever made here; null until the first read finishes. */
+  lives: LiveSummary[] | null;
   summaries: Record<string, SessionSummary | null>;
   error: boolean;
   onRetry: () => void;
   onSelect: (id: string) => void;
+  onPin: (id: string, pinned: boolean) => void;
+  onDelete: (id: string) => void;
 }
 
 export function ReportsList({
   cache,
   sessions: allSessions,
+  lives,
   summaries,
   error,
   onRetry,
   onSelect,
+  onPin,
+  onDelete,
 }: ReportsListProps) {
   const { t, tp, fmt } = useI18n();
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
   const term = query.trim().toLocaleLowerCase();
-  const sessions =
-    term && allSessions
-      ? allSessions.filter((s) =>
-          [
-            s.mode,
-            s.id,
-            fmt.date(s.startedAt),
-            ...s.platforms.map((p) => p.name),
-          ].some((v) => v.toLocaleLowerCase().includes(term)),
-        )
-      : allSessions;
-  const archive = sessions?.slice(1) ?? [];
+  const allRows = useMemo(
+    () => (allSessions ? liveRows(allSessions, lives ?? []) : null),
+    [allSessions, lives],
+  );
+  const rows = useMemo(
+    () =>
+      term && allRows
+        ? allRows.filter((row) => rowText(row, fmt.date).includes(term))
+        : allRows,
+    [allRows, term, fmt],
+  );
+  const sessions = useMemo(
+    () => rows?.flatMap((row) => row.report ?? []) ?? null,
+    [rows],
+  );
+  const titles = useMemo(() => liveTitles(lives ?? []), [lives]);
+  const featured = rows?.[0]?.report;
+  const archive = rows?.slice(featured ? 1 : 0) ?? [];
   const measuredAvgs = (sessions ?? [])
     .map((session) => summaries[session.id]?.avgViewers)
     .filter((v): v is number => typeof v === "number" && v > 0);
@@ -87,7 +105,15 @@ export function ReportsList({
         </div>
       </div>
 
-      {!!allSessions?.length && (
+      <LeavingNotice
+        className="mb-5"
+        sessions={allSessions}
+        titles={titles}
+        onKept={onRetry}
+      />
+      {!term && lives ? <RetrospectiveSection lives={lives} /> : null}
+
+      {!!allRows?.length && (
         <input
           type="search"
           className="mb-5 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm"
@@ -99,9 +125,9 @@ export function ReportsList({
       )}
       {error ? (
         <ListError onRetry={onRetry} />
-      ) : sessions === null ? (
+      ) : rows === null || sessions === null ? (
         <ListSkeleton />
-      ) : sessions.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
           title={t(
             term ? "reports.list.noMatches" : "reports.list.empty.title",
@@ -111,18 +137,24 @@ export function ReportsList({
         </EmptyState>
       ) : (
         <div className="space-y-8">
-          <FeaturedSession
-            meta={sessions[0]}
-            summary={summaries[sessions[0].id]}
-            onSelect={onSelect}
-          />
-          <p className="text-sm text-ink-muted">
-            {t("reports.history.range", {
-              count: sessions.length,
-              first: fmt.date(sessions[sessions.length - 1].startedAt),
-              last: fmt.date(sessions[0].startedAt),
-            })}
-          </p>
+          {featured ? (
+            <FeaturedSession
+              meta={featured}
+              latest={featured.id === allRows?.[0].id}
+              title={titles.get(featured.id)}
+              summary={summaries[featured.id]}
+              onSelect={onSelect}
+            />
+          ) : null}
+          {sessions.length ? (
+            <p className="text-sm text-ink-muted">
+              {t("reports.history.range", {
+                count: sessions.length,
+                first: fmt.date(sessions[sessions.length - 1].startedAt),
+                last: fmt.date(sessions[0].startedAt),
+              })}
+            </p>
+          ) : null}
           <ReportsTrendsSection
             sessions={sessions}
             summaries={summaries}
@@ -132,23 +164,47 @@ export function ReportsList({
             <section aria-labelledby="reports-archive-heading">
               <div className="mb-3">
                 <h3 id="reports-archive-heading" className="text-xl">
-                  {t("reports.list.archive")}
+                  {t(
+                    term && !featured
+                      ? "reports.list.found"
+                      : "reports.list.archive",
+                  )}
                 </h3>
                 <p className="mt-1 text-xs text-ink-faint">
-                  {tp("reports.list.archiveCount", archive.length)}
+                  {tp(
+                    featured
+                      ? "reports.list.archiveCount"
+                      : "reports.list.count",
+                    archive.length,
+                    {
+                      count: fmt.num(archive.length),
+                      since: fmt.date(archive[archive.length - 1].startedAt),
+                    },
+                  )}
                 </p>
               </div>
               <div className="flex flex-col gap-2">
-                {archive.map((session) => (
-                  <SessionRow
-                    key={session.id}
-                    meta={session}
-                    summary={summaries[session.id]}
+                {archive.slice(0, limit).map((row) => (
+                  <LiveRowCard
+                    key={row.id}
+                    row={row}
+                    summary={summaries[row.id]}
                     baselineAvgViewers={baselineAvgViewers}
                     onSelect={onSelect}
+                    onPin={onPin}
+                    onDelete={onDelete}
                   />
                 ))}
               </div>
+              {archive.length > limit ? (
+                <Button
+                  variant="subtle"
+                  className="mt-3 w-full"
+                  onClick={() => setLimit(limit + PAGE)}
+                >
+                  {t("reports.list.more")}
+                </Button>
+              ) : null}
             </section>
           ) : null}
         </div>
@@ -195,10 +251,14 @@ function ListSkeleton() {
 
 const FeaturedSession = memo(function FeaturedSession({
   meta,
+  latest,
+  title,
   summary,
   onSelect,
 }: {
   meta: SessionMeta;
+  latest: boolean;
+  title?: string;
   summary?: SessionSummary | null;
   onSelect: (id: string) => void;
 }) {
@@ -222,7 +282,7 @@ const FeaturedSession = memo(function FeaturedSession({
             <div>
               <div className="mb-5 inline-flex items-center gap-2 rounded-sm bg-brass-ink px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brass">
                 <span className="size-2 rounded-full bg-live" />
-                {t("reports.list.latest")}
+                {t(latest ? "reports.list.latest" : "reports.list.match")}
               </div>
               <h3
                 id="reports-latest-heading"
@@ -232,6 +292,11 @@ const FeaturedSession = memo(function FeaturedSession({
                   date: fmt.date(meta.startedAt),
                 })}
               </h3>
+              {title ? (
+                <p className="mt-3 max-w-lg font-display text-xl leading-tight font-bold">
+                  {title}
+                </p>
+              ) : null}
               <p className="mt-3 text-sm font-semibold text-brass-ink/75">
                 {t("reports.row.onAir", { dur: fmt.dur(meta.durationSec) })} ·{" "}
                 {fmt.time(meta.startedAt)}
@@ -324,125 +389,6 @@ function FeaturedMetric({
     </div>
   );
 }
-
-const SessionRow = memo(function SessionRow({
-  meta,
-  summary,
-  baselineAvgViewers,
-  onSelect,
-}: {
-  meta: SessionMeta;
-  summary?: SessionSummary | null;
-  baselineAvgViewers: number | null;
-  onSelect: (id: string) => void;
-}) {
-  const { t, tp, fmt } = useI18n();
-  const deltaPct =
-    summary?.avgViewers != null &&
-    baselineAvgViewers != null &&
-    baselineAvgViewers > 0
-      ? Math.round(
-          ((summary.avgViewers - baselineAvgViewers) / baselineAvgViewers) *
-            100,
-        )
-      : null;
-  const markersCount = summary?.markersCount ?? 0;
-
-  return (
-    <button
-      data-session={meta.id}
-      onClick={() => onSelect(meta.id)}
-      className={cn(
-        "defer-card group flex flex-wrap items-center gap-4 rounded-lg border-2 border-l-4 border-border bg-surface px-4 py-3 text-left transition-colors hover:border-brass",
-        deltaPct != null && deltaPct >= 10
-          ? "border-l-ok"
-          : deltaPct != null && deltaPct <= -15
-            ? "border-l-warn"
-            : "border-l-border",
-      )}
-    >
-      <div className="flex w-24 shrink-0 flex-col">
-        <span className="font-display text-lg font-extrabold leading-none">
-          {fmt.date(meta.startedAt)}
-        </span>
-        <span className="text-[11px] font-semibold text-ink-faint">
-          {fmt.time(meta.startedAt)}
-        </span>
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-sm font-bold">
-          {t("reports.row.onAir", { dur: fmt.dur(meta.durationSec) })}
-        </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {meta.platforms.map((platform) => (
-            <PlatformGlyph
-              key={platform.id}
-              id={platform.platformId}
-              size={18}
-            />
-          ))}
-          <span className="ml-1 text-xs text-ink-faint">
-            {meta.platforms.map((platform) => platform.name).join(", ")}
-          </span>
-          {meta.hasVideo ? (
-            <span
-              className="ml-1 flex items-center gap-1 rounded bg-brass/15 px-1.5 py-0.5 text-[11px] font-bold text-brass"
-              title={t("reports.row.hasVideo.title")}
-            >
-              <Play className="size-3" /> {t("reports.row.hasVideo")}
-              {markersCount > 0
-                ? ` · ${tp("reports.list.moments", markersCount, {
-                    count: fmt.num(markersCount),
-                  })}`
-                : null}
-            </span>
-          ) : null}
-        </div>
-      </div>
-      {summary?.hasData &&
-      (summary.peakViewers != null || summary.chatTotal != null) ? (
-        <div className="hidden shrink-0 items-center gap-3 text-xs text-ink-muted sm:flex">
-          {deltaPct != null ? (
-            <span
-              title={t("reports.list.deltaHint")}
-              className={cn(
-                "rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
-                deltaPct > 0
-                  ? "bg-ok/15 text-ok"
-                  : deltaPct < 0
-                    ? "bg-warn/15 text-warn"
-                    : "bg-surface-3 text-ink-muted",
-              )}
-            >
-              {deltaPct > 0 ? `+${deltaPct}%` : `${deltaPct}%`}
-            </span>
-          ) : null}
-          {summary.peakViewers != null ? (
-            <span
-              className="flex items-center gap-1"
-              title={t("reports.row.peakViewers.title")}
-            >
-              <Eye className="size-3.5" />
-              <span className="tabular-nums">
-                {fmt.num(summary.peakViewers)}
-              </span>
-            </span>
-          ) : null}
-          {summary.chatTotal != null ? (
-            <span
-              className="flex items-center gap-1"
-              title={t("reports.row.chat.title")}
-            >
-              <MessageSquare className="size-3.5" />
-              <span className="tabular-nums">{fmt.num(summary.chatTotal)}</span>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      <ChevronRight className="size-5 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-brass" />
-    </button>
-  );
-});
 
 function HistoryCsvButton({
   sessions,

@@ -9,9 +9,10 @@ import {
 } from "react";
 import { MotionConfig, m } from "framer-motion";
 import { FileText, RefreshCw } from "lucide-react";
+import { useShallow } from "zustand/react/shallow";
 import { useStore } from "./lib/store";
 import { bindQuestionSession } from "./screens/chat/questionSession";
-import { api, IS_TAURI, START_CANCELLED, type ShortcutAction } from "./lib/api";
+import { api, IS_TAURI, START_CANCELLED } from "./lib/api";
 import { errMsg } from "./lib/utils";
 import { MESA_ENABLED } from "./lib/flags";
 import { toast } from "./lib/toast";
@@ -20,6 +21,7 @@ import { saveMarker } from "./lib/saveMarker";
 import { LiveNotice } from "./components/LiveNotice";
 import { bindAttention } from "./lib/liveAttention";
 import { runWhenIdle } from "./lib/idle";
+import { useGameChat } from "./lib/useGameChat";
 import { applyTheme } from "./lib/theme";
 import { useI18n, useT } from "./lib/i18n";
 import {
@@ -41,8 +43,11 @@ import { LiveBar } from "./components/LiveBar";
 import {
   desktopShortcutLabels,
   desktopShortcutsEnabled,
+  holdShortcuts,
   navigationShortcutIndex,
   shortcutErrorKey,
+  shortcutLabel,
+  shortcuts,
 } from "./lib/shortcuts";
 import { Toaster } from "./components/Toaster";
 import { Onboarding } from "./components/Onboarding";
@@ -462,21 +467,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navRequest]);
 
-  const liveShortcut = useStore((s) => s.config?.settings.liveShortcut);
-  const markMomentShortcut = useStore(
-    (s) => s.config?.settings.markMomentShortcut,
+  const appShortcuts = shortcuts(useGameChat().available);
+  const savedShortcuts = useStore(
+    useShallow((s) =>
+      appShortcuts.map(({ key }) => s.config?.settings[key] ?? ""),
+    ),
   );
-  const brbShortcut = useStore((s) => s.config?.settings.brbShortcut);
   const shortcutBootDone = useRef(false);
   const stopArmedUntil = useRef(0);
   useEffect(() => {
     if (!IS_TAURI || !loaded || shortcutBootDone.current) return;
     shortcutBootDone.current = true;
-    const boot: [string | undefined, ShortcutAction][] = [
-      [liveShortcut, "toggleLive"],
-      [markMomentShortcut, "markMoment"],
-      [brbShortcut, "brb"],
-    ];
+    const saved = useStore.getState().config?.settings;
     void api
       .usesDesktopShortcuts()
       .then(async (desktop) => {
@@ -489,20 +491,21 @@ export default function App() {
           }
           return;
         }
-        await Promise.all(
-          boot.map(async ([shortcut, action]) => {
-            if (shortcut) {
-              await api
-                .registerShortcut(shortcut, action)
-                .catch((error: unknown) => {
-                  toast.error(t(shortcutErrorKey(error)));
-                });
-            }
-          }),
+        if (!saved) return;
+        const { available } = await api.gameChat();
+        const refused = await holdShortcuts(
+          saved,
+          shortcuts(available),
+          (shortcut, action) => api.registerShortcut(shortcut, action),
         );
+        for (const { key, error, chosen } of refused) {
+          if (chosen) toast.error(t(shortcutErrorKey(error)));
+          // Another program has it and nobody here asked for it, so there is nothing to report.
+          else useStore.getState().setSettings({ [key]: "" });
+        }
       })
       .catch((error: unknown) => toast.error(t(shortcutErrorKey(error))));
-  }, [loaded, liveShortcut, markMomentShortcut, brbShortcut, t]);
+  }, [loaded, t]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -518,9 +521,10 @@ export default function App() {
               ["Alt + 1–" + SCREENS.length, t("components.shortcuts.nav")],
               ["?", t("components.shortcuts.open")],
               ["Esc", t("components.shortcuts.close")],
-              [liveShortcut, t("settings.hotkey.live")],
-              [markMomentShortcut, t("settings.hotkey.markMoment")],
-              [brbShortcut, t("settings.hotkey.brb")],
+              ...appShortcuts.map(({ label }, i) => [
+                shortcutLabel(savedShortcuts[i] ?? ""),
+                t(label),
+              ]),
             ].map(
               ([key, action]) =>
                 key && (

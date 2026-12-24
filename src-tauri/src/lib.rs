@@ -6,10 +6,12 @@ mod clips;
 mod commands;
 mod compositor;
 mod config;
+mod counters;
 mod deck;
 mod engine;
 mod engine_policy;
 mod frame_pool;
+mod game_chat;
 mod gpu_pipeline;
 mod http_client;
 mod i18n;
@@ -109,6 +111,7 @@ pub struct AppState {
     pub oauth: Mutex<auth::OauthConfig>,
     pub studio: Mutex<studio::StudioServer>,
     pub overlay: Mutex<overlay::OverlayServer>,
+    pub counters: counters::Counters,
     pub deck: deck::DeckRuntime,
     pub telemetry: telemetry::TelemetryRuntime,
 }
@@ -428,6 +431,7 @@ pub fn run() {
             oauth: Mutex::new(auth::OauthConfig::default()),
             studio: Mutex::new(studio::StudioServer::default()),
             overlay: Mutex::new(overlay::OverlayServer::default()),
+            counters: counters::Counters::default(),
             deck: deck::DeckRuntime::default(),
             telemetry: telemetry::TelemetryRuntime::default(),
         })
@@ -457,12 +461,15 @@ pub fn run() {
             updater::install_store_update,
             updater::notify_update_available,
             updater::update_installing,
+            commands::join_target,
             commands::set_target_paused,
             commands::retry_target,
             commands::reencode_target,
             commands::set_force_brb,
             commands::latest_session_ended_at,
             commands::list_sessions,
+            commands::list_lives,
+            commands::set_session_pinned,
             commands::session_revisions,
             commands::read_session,
             commands::read_session_chat,
@@ -514,6 +521,8 @@ pub fn run() {
             commands::alerts_start,
             commands::alerts_stop,
             commands::open_chat_window,
+            commands::game_chat,
+            commands::set_game_chat,
             commands::obs_set_stream,
             commands::test_target,
             platforms::youtube::chat::youtube_key_check,
@@ -556,6 +565,9 @@ pub fn run() {
             commands::overlay_active_highlight,
             commands::overlay_highlight_test,
             commands::overlay_obs_add_source,
+            commands::list_counters,
+            commands::change_counter,
+            commands::set_counter,
             commands::open_privacy_settings,
             telemetry::telemetry_status,
             telemetry::telemetry_set_consent,
@@ -579,11 +591,8 @@ pub fn run() {
                     if let Some(dir) = dir.as_deref() {
                         recorder::remove_orphan_temporaries(dir);
                     }
-                    session::prune_videos(
-                        &handle,
-                        dir.as_deref(),
-                        cfg.settings.record_video_keep_gb,
-                    );
+                    // Only going live applies the space limit: Reports first warns about what leaves.
+                    session::prune_videos(&handle, dir.as_deref(), u64::MAX);
                 });
             }
             #[cfg(target_os = "macos")]
@@ -647,6 +656,7 @@ pub fn run() {
             // Start enabled overlays at boot so persisted OBS sources reconnect before a stream begins.
             {
                 let cfg = config::load(app.handle());
+                counters::publish(app.handle(), &cfg);
                 if cfg.settings.overlay_enabled {
                     let handle = app.handle().clone();
                     let port = cfg.settings.overlay_port as u16;
@@ -711,6 +721,18 @@ pub fn run() {
                     page_visibility::sync(&webview);
                 }
             }
+            if window.label() == "chat" {
+                match event {
+                    tauri::WindowEvent::Focused(true) => game_chat::focused(window.app_handle()),
+                    tauri::WindowEvent::Destroyed => game_chat::closed(window.app_handle()),
+                    tauri::WindowEvent::CloseRequested { api, .. } if game_chat::is_on() => {
+                        // The size to keep may have been read by now, so it closes in a second try.
+                        api.prevent_close();
+                        game_chat::close(window.app_handle());
+                    }
+                    _ => {}
+                }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 // Only the main window hides to the tray; the floating chat closes normally.
                 if window.label() != "main" {
@@ -740,7 +762,10 @@ pub fn run() {
         .run(|app, event| match event {
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => request_main_window(app),
-            tauri::RunEvent::ExitRequested { .. } => record_exit(app),
+            tauri::RunEvent::ExitRequested { .. } => {
+                game_chat::restore_frame(app);
+                record_exit(app);
+            }
             _ => {}
         });
 }

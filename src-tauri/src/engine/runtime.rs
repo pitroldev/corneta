@@ -1,8 +1,10 @@
 use super::hybrid::effective_action;
-use crate::config::AppConfig;
+use crate::config::{AppConfig, Target};
 use crate::platforms::provider::{PlatformHealth, PlatformIssue};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -26,6 +28,26 @@ pub struct TargetStatus {
     /// What the platform itself reports about this destination's live, when it can be asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platform: Option<PlatformCheck>,
+}
+
+impl TargetStatus {
+    pub fn connecting(mode: &str, target: &Target) -> Self {
+        Self {
+            target_id: target.id.clone(),
+            name: target.name.clone(),
+            platform_id: target.platform_id.clone(),
+            action: effective_action(mode, target).to_string(),
+            reencoded: false,
+            state: "connecting".into(),
+            // Do not seed metrics from presets: only measured output may appear healthy.
+            bitrate_kbps: 0,
+            fps: 0,
+            dropped_frames: 0,
+            uptime_sec: 0.0,
+            message: None,
+            platform: None,
+        }
+    }
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -134,24 +156,7 @@ impl EngineSnapshot {
             .iter()
             .filter(|t| t.enabled && !t.ingest_url.is_empty())
         {
-            targets.insert(
-                t.id.clone(),
-                TargetStatus {
-                    target_id: t.id.clone(),
-                    name: t.name.clone(),
-                    platform_id: t.platform_id.clone(),
-                    action: effective_action(&config.mode, t).to_string(),
-                    reencoded: false,
-                    state: "connecting".into(),
-                    // Do not seed metrics from presets: only measured output may appear healthy.
-                    bitrate_kbps: 0,
-                    fps: 0,
-                    dropped_frames: 0,
-                    uptime_sec: 0.0,
-                    message: None,
-                    platform: None,
-                },
-            );
+            targets.insert(t.id.clone(), TargetStatus::connecting(&config.mode, t));
         }
         EngineSnapshot {
             state: "live".into(),
@@ -184,6 +189,27 @@ pub struct RecorderLaunch {
     pub id: String,
 }
 
+/// What the destinations of one live share, kept so that another can join it. Pairs hold the
+/// primary and the vertical input.
+#[derive(Clone)]
+pub struct LiveOutputs {
+    pub generation: u64,
+    /// The live's own copy: settings as it started, and every destination it sends to.
+    pub config: Arc<AppConfig>,
+    pub running: Arc<AtomicBool>,
+    pub urls: [String; 2],
+    pub signals: [Arc<AtomicBool>; 2],
+    pub(crate) sources: [crate::gpu_pipeline::SourceCache; 2],
+    pub(crate) feeds: tokio::sync::watch::Receiver<[crate::engine_policy::Feed; 2]>,
+    pub slate_on: Arc<AtomicBool>,
+    /// The GPU encoder found at the start, which looks for one only when something encodes.
+    pub hw_codec: Option<String>,
+    /// Whether a destination reads the vertical input.
+    pub reads_vertical: Arc<AtomicBool>,
+    /// Destinations that copy OBS's signal and are re-encoded when they cannot take its codec.
+    pub follow_codec: Arc<Mutex<Vec<(String, String)>>>,
+}
+
 #[derive(Default)]
 pub struct EngineRuntime {
     pub ffmpegs: HashMap<String, tauri_plugin_shell::process::CommandChild>,
@@ -213,6 +239,8 @@ pub struct EngineRuntime {
     pub auth_error: HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Set by reencode_target: the destination stops copying OBS's signal until the live ends.
     pub reencode: HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// Set once the live's destinations are running.
+    pub outputs: Option<LiveOutputs>,
     /// Available only while the compositor is running.
     pub force_brb: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Revalidate `live` and this generation after awaits so stopped/superseded setup cannot install children.

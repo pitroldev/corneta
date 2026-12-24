@@ -8,6 +8,7 @@ import type {
   ChatModes,
   ChatPoll,
   ChatStatus,
+  CounterState,
   EncoderInfo,
   EngineSnapshot,
   ObsCheck,
@@ -21,6 +22,7 @@ import type {
   DeckStatus,
   PlatformMark,
   RecordDirCheck,
+  LiveSummary,
   SessionMeta,
   Viewers,
 } from "../types";
@@ -29,6 +31,7 @@ import {
   CornetaApi,
   MesaServerInfo,
   OverlayInfo,
+  type GameChatState,
   type ShortcutAction,
 } from "./types";
 
@@ -104,6 +107,10 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("stop_engine", { operationId: operationId ?? null });
     },
+    async joinTarget(targetId) {
+      const { invoke } = await core();
+      await invoke("join_target", { targetId });
+    },
     async setTargetPaused(targetId, paused) {
       const { invoke } = await core();
       await invoke("set_target_paused", { targetId, paused });
@@ -143,6 +150,14 @@ export function tauriApi(): CornetaApi {
     async listSessions() {
       const { invoke } = await core();
       return invoke<SessionMeta[]>("list_sessions");
+    },
+    async listLives() {
+      const { invoke } = await core();
+      return invoke<LiveSummary[]>("list_lives");
+    },
+    async setSessionPinned(id, pinned) {
+      const { invoke } = await core();
+      await invoke("set_session_pinned", { id, pinned });
     },
     async sessionRevisions(ids) {
       const { invoke } = await core();
@@ -498,6 +513,28 @@ export function tauriApi(): CornetaApi {
     async openChatWindow() {
       const { invoke } = await core();
       await invoke("open_chat_window");
+    },
+    async gameChat() {
+      const { invoke } = await core();
+      return invoke<GameChatState>("game_chat");
+    },
+    async setGameChat(on) {
+      const { invoke } = await core();
+      await invoke("set_game_chat", { on });
+    },
+    subscribeGameChat(cb) {
+      let cancelled = false;
+      let unlisten: (() => void) | null = null;
+      void event().then(({ listen }) =>
+        listen<GameChatState>("chat://game", (e) => cb(e.payload)).then((u) =>
+          cancelled ? u() : (unlisten = u),
+        ),
+      );
+      return () => {
+        cancelled = true;
+        unlisten?.();
+        unlisten = null;
+      };
     },
     async accountChatChannels() {
       const { invoke } = await core();
@@ -941,6 +978,42 @@ export function tauriApi(): CornetaApi {
       await invoke("overlay_obs_add_source", {
         url,
         ...(sourceName ? { sourceName } : {}),
+      });
+    },
+    subscribeCounters(cb) {
+      let cancelled = false;
+      let unlisten: (() => void) | null = null;
+      let changed = false;
+      void (async () => {
+        const [{ listen }, { invoke }] = await Promise.all([event(), core()]);
+        const stop = await listen<CounterState[]>("counters://changed", (e) => {
+          changed = true;
+          cb(e.payload);
+        });
+        if (cancelled) return stop();
+        unlisten = stop;
+        const now = await invoke<CounterState[]>("list_counters");
+        // A change announced in the meantime is newer than this answer.
+        if (!cancelled && !changed) cb(now);
+      })().catch(() => undefined);
+      return () => {
+        cancelled = true;
+        unlisten?.();
+        unlisten = null;
+      };
+    },
+    async changeCounter(id, delta) {
+      const { invoke } = await core();
+      return invoke<number>("change_counter", {
+        id,
+        delta: integerArg(delta, "delta"),
+      });
+    },
+    async setCounter(id, value) {
+      const { invoke } = await core();
+      return invoke<number>("set_counter", {
+        id,
+        value: integerArg(value, "value", true),
       });
     },
     async openPrivacySettings(which) {

@@ -56,20 +56,46 @@ pub fn alerts_stop(app: AppHandle) {
 // Webview creation must be async to avoid waiting on the Windows main thread from itself.
 #[tauri::command]
 pub async fn open_chat_window(app: AppHandle) -> Result<(), String> {
+    crate::game_chat::set(&app, false).await?;
     if let Some(w) = app.get_webview_window("chat") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
         return Ok(());
     }
+    chat_window(&app, false).map(drop)
+}
+
+/// Whether this system can draw the chat over a game, and whether it is there now.
+#[tauri::command]
+pub fn game_chat() -> crate::game_chat::GameChat {
+    crate::game_chat::state()
+}
+
+#[tauri::command]
+pub async fn set_game_chat(app: AppHandle, on: bool) -> Result<(), String> {
+    crate::game_chat::set(&app, on).await
+}
+
+/// Over a game the window opens without taking the keyboard and already hidden from captures.
+pub(crate) fn chat_window(
+    app: &AppHandle,
+    over_game: bool,
+) -> Result<tauri::WebviewWindow, String> {
+    let page = if over_game {
+        "chat.html?game"
+    } else {
+        "chat.html"
+    };
     let least = (300.0, 360.0);
     let mut window =
-        tauri::WebviewWindowBuilder::new(&app, "chat", tauri::WebviewUrl::App("chat.html".into()))
+        tauri::WebviewWindowBuilder::new(app, "chat", tauri::WebviewUrl::App(page.into()))
             .title(Msg::WindowChatPopoutTitle.now())
             .inner_size(380.0, 600.0)
             .min_inner_size(least.0, least.1)
             .resizable(true)
             .always_on_top(true)
+            .focused(!over_game)
             // The chat floats over other apps, and on macOS a click from one of them only activates it.
             .accept_first_mouse(true)
             .decorations(false)
@@ -79,6 +105,9 @@ pub async fn open_chat_window(app: AppHandle) -> Result<(), String> {
     if let Some(args) = main.and_then(|main| main.additional_browser_args.as_deref()) {
         window = window.additional_browser_args(args);
     }
+    // A window can only become see-through over a game if it was created that way.
+    #[cfg(windows)]
+    let window = window.transparent(true).content_protected(over_game);
     // On Wayland, GTK takes its own frame out of the size of a window that opens visible.
     let show_later = cfg!(target_os = "linux");
     let window = window
@@ -95,7 +124,11 @@ pub async fn open_chat_window(app: AppHandle) -> Result<(), String> {
     if show_later {
         window.show().map_err(|e| e.to_string())?;
     }
-    Ok(())
+    #[cfg(windows)]
+    if !over_game {
+        crate::game_chat::paint(&window, true).map_err(|e| e.to_string())?;
+    }
+    Ok(window)
 }
 
 /// While pinned, the chat follows whoever plays or works in full screen.
@@ -276,6 +309,31 @@ pub fn overlay_highlight_test(app: AppHandle, state: State<'_, AppState>) {
 }
 
 #[tauri::command]
+pub fn list_counters(app: AppHandle) -> Vec<crate::counters::CounterState> {
+    crate::counters::list(&app, &crate::config::load(&app))
+}
+
+#[tauri::command]
+pub async fn change_counter(app: AppHandle, id: String, delta: i64) -> Result<u32, String> {
+    update_counter(app, id, crate::counters::Change::By(delta)).await
+}
+
+#[tauri::command]
+pub async fn set_counter(app: AppHandle, id: String, value: u32) -> Result<u32, String> {
+    update_counter(app, id, crate::counters::Change::To(value)).await
+}
+
+async fn update_counter(
+    app: AppHandle,
+    id: String,
+    change: crate::counters::Change,
+) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::counters::change(&app, &id, change))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 pub async fn overlay_obs_add_source(
     app: AppHandle,
     url: String,
@@ -287,6 +345,20 @@ pub async fn overlay_obs_add_source(
         .unwrap_or_else(|| OVERLAY_OBS_SOURCE.to_string());
     tauri::async_runtime::spawn_blocking(move || {
         let (port, password) = crate::obs_env::connection(&configured);
+        // The chat overlay used to be added under the alerts' name.
+        let path = tauri::Url::parse(&url)
+            .map(|url| url.path().to_owned())
+            .unwrap_or_default();
+        if path == crate::overlay::CHAT_PATH && name != OVERLAY_OBS_SOURCE {
+            crate::obs::rename_browser_source(
+                OBS_WS_HOST,
+                port,
+                &password,
+                OVERLAY_OBS_SOURCE,
+                &name,
+                &path,
+            )?;
+        }
         crate::obs::add_or_update_browser_source(
             OBS_WS_HOST,
             port,

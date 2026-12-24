@@ -1,7 +1,7 @@
 import { hydratePopout, useChatStore } from "./store/chat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultConfig } from "./factory";
-import type { Alert, AppConfig, ChatMessage } from "./types";
+import type { Alert, AppConfig, ChatMessage, ChatStatus } from "./types";
 
 const mocks = vi.hoisted(() => ({
   saveConfig: vi.fn(),
@@ -171,6 +171,22 @@ describe("store slices preserve shared contracts", () => {
     cancel();
     stop();
     unbind();
+  });
+
+  it("lists the same channel name on two platforms as two chats", () => {
+    let status!: (status: ChatStatus) => void;
+    mocks.subscribeChat.mockImplementation((_message, onStatus) => {
+      status = onStatus;
+      return () => {};
+    });
+    const stop = useStore.getState().bindChat();
+    status({ platform: "twitch", source: "seucanal", status: "connected" });
+    status({ platform: "kick", source: "seucanal", status: "error" });
+    expect(Object.values(useStore.getState().chatStatuses)).toEqual([
+      { platform: "twitch", source: "seucanal", status: "connected" },
+      { platform: "kick", source: "seucanal", status: "error" },
+    ]);
+    stop();
   });
 
   it("delivers chat when the window hides before its next frame", () => {

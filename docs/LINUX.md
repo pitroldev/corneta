@@ -70,6 +70,8 @@ You can also assign these commands in your desktop's custom keyboard shortcuts. 
 corneta --shortcut-action toggle-live
 corneta --shortcut-action mark-moment
 corneta --shortcut-action brb
+corneta --shortcut-action counter-up
+corneta --shortcut-action counter-down
 ```
 
 For an AppImage, use the absolute path to the executable AppImage in place of `corneta`. The actions follow the same live-state controls as other Corneta shortcuts.

@@ -28,6 +28,12 @@ const HIGHLIGHT_OVERLAY_HTML: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/assets/highlight-overlay.html"
 ));
+const COUNTER_OVERLAY_HTML: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/assets/counter-overlay.html"
+));
+
+pub const CHAT_PATH: &str = "/chat";
 
 const ALERT_BUF: usize = 64;
 const CHAT_BUF: usize = 256;
@@ -69,6 +75,7 @@ pub struct OverlayInfo {
     pub url: String,
     pub chat_url: String,
     pub highlight_url: String,
+    pub counter_url: String,
 }
 
 #[derive(Clone)]
@@ -94,6 +101,9 @@ async fn chat_page() -> Html<String> {
 async fn highlight_page() -> Html<String> {
     Html(with_lang(HIGHLIGHT_OVERLAY_HTML, crate::i18n::locale()))
 }
+async fn counter_page() -> Html<String> {
+    Html(with_lang(COUNTER_OVERLAY_HTML, crate::i18n::locale()))
+}
 
 async fn ws_alerts(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
     ws.on_upgrade(move |socket| {
@@ -109,6 +119,48 @@ async fn ws_highlight(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl Into
     ws.on_upgrade(move |socket| {
         handle_highlight_conn(socket, ctx.highlight.clone(), ctx.shutdown.clone())
     })
+}
+
+async fn ws_counter(ws: WebSocketUpgrade, State(ctx): State<Ctx>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| {
+        handle_counter_conn(socket, crate::counters::screen(), ctx.shutdown.clone())
+    })
+}
+
+/// Sends what is on screen now and then every change; a slow page skips to the newest one.
+async fn handle_counter_conn(
+    mut socket: WebSocket,
+    mut rx: watch::Receiver<String>,
+    mut shutdown: watch::Receiver<bool>,
+) {
+    rx.mark_changed();
+    loop {
+        tokio::select! {
+            _ = shutdown.changed() => {
+                // The page keeps its numbers when a connection just drops, and browsers may report
+                // this goodbye as a drop too.
+                let empty = crate::counters::EMPTY_SCREEN;
+                let _ = socket.send(Message::Text(empty.into())).await;
+                let _ = socket.send(Message::Close(None)).await;
+                break;
+            }
+            changed = rx.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let latest = rx.borrow_and_update().clone();
+                if socket.send(Message::Text(latest.into())).await.is_err() {
+                    break;
+                }
+            }
+            inbound = socket.recv() => {
+                match inbound {
+                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
+                    _ => {}
+                }
+            }
+        }
+    }
 }
 
 async fn handle_highlight_conn(
@@ -384,10 +436,13 @@ fn overlay_url(port: u16) -> String {
     format!("http://127.0.0.1:{port}/alerts")
 }
 fn chat_url(port: u16) -> String {
-    format!("http://127.0.0.1:{port}/chat")
+    format!("http://127.0.0.1:{port}{CHAT_PATH}")
 }
 fn highlight_url(port: u16) -> String {
     format!("http://127.0.0.1:{port}/highlight")
+}
+fn counter_url(port: u16) -> String {
+    format!("http://127.0.0.1:{port}/counter")
 }
 fn info_for(port: u16) -> OverlayInfo {
     OverlayInfo {
@@ -395,6 +450,7 @@ fn info_for(port: u16) -> OverlayInfo {
         url: overlay_url(port),
         chat_url: chat_url(port),
         highlight_url: highlight_url(port),
+        counter_url: counter_url(port),
     }
 }
 
@@ -484,11 +540,13 @@ pub async fn start(server: &Mutex<OverlayServer>, port: u16) -> Result<OverlayIn
     let app = Router::new()
         .route("/alerts", get(overlay_page))
         .route("/alerts-ws", get(ws_alerts))
-        .route("/chat", get(chat_page))
+        .route(CHAT_PATH, get(chat_page))
         .route("/chat-ws", get(ws_chat))
         .route("/highlight", get(highlight_page))
         .route("/highlight-ws", get(ws_highlight))
         .route("/ws/highlight", get(ws_highlight))
+        .route("/counter", get(counter_page))
+        .route("/counter-ws", get(ws_counter))
         .with_state(ctx);
 
     let handle = tauri::async_runtime::spawn(async move {
@@ -542,13 +600,20 @@ mod tests {
 
     #[test]
     fn overlay_pages_take_the_app_language() {
-        for page in [OVERLAY_HTML, CHAT_OVERLAY_HTML, HIGHLIGHT_OVERLAY_HTML] {
+        for page in [
+            OVERLAY_HTML,
+            CHAT_OVERLAY_HTML,
+            HIGHLIGHT_OVERLAY_HTML,
+            COUNTER_OVERLAY_HTML,
+        ] {
             assert_eq!(page.matches(PAGE_LANG).count(), 1);
             assert!(with_lang(page, Locale::PtBr).contains("<html lang=\"pt-BR\">"));
             assert!(with_lang(page, Locale::En).contains(PAGE_LANG));
         }
-        assert!(HIGHLIGHT_OVERLAY_HTML.contains("Content-Security-Policy"));
-        assert!(!HIGHLIGHT_OVERLAY_HTML.contains("innerHTML"));
+        for page in [HIGHLIGHT_OVERLAY_HTML, COUNTER_OVERLAY_HTML] {
+            assert!(page.contains("Content-Security-Policy"));
+            assert!(!page.contains("innerHTML"));
+        }
     }
 
     #[test]
@@ -638,6 +703,26 @@ mod tests {
                 assert_ne!(message, diagnostic);
             }
         }
+    }
+
+    #[tokio::test]
+    async fn turning_the_overlays_off_takes_the_counters_off_the_stream() {
+        let server = Mutex::new(OverlayServer::default());
+        let port = start(&server, 0).await.unwrap().port;
+        let page = tokio::task::spawn_blocking(move || {
+            let url = format!("ws://127.0.0.1:{port}/counter-ws");
+            let (mut page, _) = tungstenite::connect(url).unwrap();
+            let first = page.read().unwrap();
+            (page, first)
+        });
+        let (mut page, first) = page.await.unwrap();
+        assert!(first.is_text());
+        stop(&server);
+        let last = tokio::task::spawn_blocking(move || page.read().unwrap());
+        assert_eq!(
+            last.await.unwrap().into_text().unwrap(),
+            crate::counters::EMPTY_SCREEN
+        );
     }
 
     #[tokio::test]

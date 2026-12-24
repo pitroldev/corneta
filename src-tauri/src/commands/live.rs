@@ -13,7 +13,8 @@ use super::live_status::{
 use super::obs::pin_smart_choices;
 use super::{capture_native_error, kill_sidecar, notify, now_ms, OBS_WS_HOST};
 use crate::chat;
-use crate::engine::{self, EngineSnapshot};
+use crate::config::{InputFeed, Settings, Target};
+use crate::engine::{self, EngineSnapshot, LiveOutputs, TargetStatus};
 use crate::engine_policy::{
     brb_slate_is_video, classify_target_line, hardware_encoder_failed, is_current_live,
     is_hardware_video_codec, is_loopback_host, mediamtx_paths_changed, mediamtx_port_conflict,
@@ -22,12 +23,15 @@ use crate::engine_policy::{
 };
 use crate::i18n::Msg;
 use crate::keys;
-use crate::platforms::provider::{AutoBroadcastFailure, ProvisionedIngest};
+use crate::platforms::provider::{AutoBroadcast, AutoBroadcastFailure, ProvisionedIngest};
 use crate::recorder;
+use crate::renditions::Rendition;
 use crate::session;
 use crate::telemetry::{self, AppError};
 use crate::AppState;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_shell::process::CommandEvent;
 use tauri_plugin_shell::ShellExt;
@@ -36,11 +40,7 @@ use tauri_plugin_shell::ShellExt;
 const START_CANCELLED: &str = "corneta:start-cancelled";
 
 /// Recheck cancellation after the timer before allowing retry work.
-async fn supervisor_wait(
-    running: &std::sync::atomic::AtomicBool,
-    duration: std::time::Duration,
-) -> bool {
-    use std::sync::atomic::Ordering;
+async fn supervisor_wait(running: &AtomicBool, duration: std::time::Duration) -> bool {
     if !running.load(Ordering::Relaxed) {
         return false;
     }
@@ -122,6 +122,46 @@ fn close_auto_broadcasts_later(app: &AppHandle, generation: u64) {
         let _activity = activity;
         close_auto_broadcasts(&app, generation, true);
     });
+}
+
+/// Smart copies OBS's signal to these, so a source codec they cannot take re-encodes them.
+fn follows_source_codec(mode: &str, target: &Target) -> bool {
+    mode == "hybrid"
+        && target.encoding.source_feed == InputFeed::Primary
+        && target
+            .encoding
+            .hybrid_override
+            .as_deref()
+            .is_none_or(str::is_empty)
+        && engine::effective_action(mode, target) == "copy"
+}
+
+fn may_use_gpu_encoder(mode: &str, target: &Target) -> bool {
+    engine::effective_action(mode, target) == "transcode"
+        && matches!(target.encoding.encoder.as_str(), "auto" | "vaapi")
+}
+
+/// None leaves the destination on its own key, and its card says why.
+async fn open_auto_broadcast(
+    app: &AppHandle,
+    auto: &'static dyn AutoBroadcast,
+    settings: &Settings,
+    target_id: &str,
+    generation: u64,
+) -> Option<ProvisionedIngest> {
+    let (handle, settings) = (app.clone(), settings.clone());
+    let opened =
+        tauri::async_runtime::spawn_blocking(move || auto.open(&handle, &settings, generation))
+            .await;
+    let reason = match opened {
+        Ok(Ok(ingest)) => return Some(ingest),
+        Ok(Err(reason)) => Some(reason),
+        Err(_) => None,
+    };
+    let failure = auto.open_failure();
+    let reason = reason.unwrap_or_else(|| failure.unknown_reason.clone());
+    auto_broadcast_fallback(app, failure, target_id, generation, &reason);
+    None
 }
 
 // Manual fallback may still lack a YouTube broadcast; notify instead of implying success.
@@ -286,9 +326,6 @@ async fn start_engine_inner(
     state: State<'_, AppState>,
     operation_id: String,
 ) -> Result<(), String> {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-
     // Claim startup atomically before any await or side effect to prevent duplicate supervisors.
     let (my_gen, _startup_activity) = {
         let mut eng = state.engine.lock().unwrap();
@@ -449,10 +486,9 @@ async fn start_engine_inner(
     let compositor_on = config.settings.brb_enabled;
     // Avoid probing hardware unless a compositor or automatic transcode needs it.
     let needs_hw = compositor_on
-        || enabled.iter().any(|t| {
-            engine::effective_action(&config.mode, t) == "transcode"
-                && matches!(t.encoding.encoder.as_str(), "auto" | "vaapi")
-        });
+        || enabled
+            .iter()
+            .any(|target| may_use_gpu_encoder(&config.mode, target));
     let media_setup = tauri::async_runtime::spawn({
         let app = app.clone();
         let spec = compositor_on.then(|| engine::program_spec(&config));
@@ -584,23 +620,11 @@ async fn start_engine_inner(
         else {
             continue;
         };
-        let target_id = target.id.clone();
-        let (app2, settings) = (app.clone(), config.settings.clone());
-        match tauri::async_runtime::spawn_blocking(move || auto.open(&app2, &settings, my_gen))
-            .await
+        if let Some(ingest) =
+            open_auto_broadcast(&app, auto, &config.settings, &target.id, my_gen).await
         {
-            Ok(Ok(ingest)) => {
-                log::info!("{}: broadcast provisioned automatically", provider.id());
-                provisioned.insert(target_id, ingest);
-            }
-            Ok(Err(e)) => {
-                auto_broadcast_fallback(&app, auto.open_failure(), &target_id, my_gen, &e)
-            }
-            Err(_) => {
-                let failure = auto.open_failure();
-                let reason = failure.unknown_reason.clone();
-                auto_broadcast_fallback(&app, failure, &target_id, my_gen, &reason)
-            }
+            log::info!("{}: broadcast provisioned automatically", provider.id());
+            provisioned.insert(target.id.clone(), ingest);
         }
     }
 
@@ -694,25 +718,17 @@ async fn start_engine_inner(
     let app_sig = app.clone();
     let ingest_name = engine::ingest_path_name(&config);
     let program_name = engine::program_path_name(&config);
-    let vertical_name =
-        engine::has_vertical_feed(&config).then(|| engine::vertical_ingest_path_name(&config));
-    let auto_reencode_targets: Vec<(String, String)> = if config.mode == "hybrid" {
+    let vertical_name = engine::vertical_ingest_path_name(&config);
+    let reads_vertical = Arc::new(AtomicBool::new(engine::has_vertical_feed(&config)));
+    let vertical_wanted = reads_vertical.clone();
+    let follow_codec: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(
         enabled
             .iter()
-            .filter(|t| {
-                t.encoding.source_feed == crate::config::InputFeed::Primary
-                    && t.encoding
-                        .hybrid_override
-                        .as_deref()
-                        .is_none_or(str::is_empty)
-                    && engine::effective_action(&config.mode, t) == "copy"
-            })
-            .map(|t| (t.id.clone(), t.platform_id.clone()))
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let reencode_sig = reencode_flags.clone();
+            .filter(|target| follows_source_codec(&config.mode, target))
+            .map(|target| (target.id.clone(), target.platform_id.clone()))
+            .collect(),
+    ));
+    let codec_followers = follow_codec.clone();
     let brb_for_codec = config.settings.brb_enabled;
     std::thread::spawn(move || {
         let _priority = priority;
@@ -722,14 +738,17 @@ async fn start_engine_inner(
         while run_sig.load(Ordering::Relaxed) {
             // Cleared before reading, so a change during the request is read again right away.
             paths_changed.store(false, Ordering::Release);
+            let vertical_path = vertical_wanted
+                .load(Ordering::Relaxed)
+                .then_some(vertical_name.as_str());
             let [input, program, vertical] =
-                mediamtx_paths_full(&ingest_name, &program_name, vertical_name.as_deref());
+                mediamtx_paths_full(&ingest_name, &program_name, vertical_path);
             let prog = program.ready;
             let primary = if brb_for_codec { program } else { input };
             let source_codec = primary.codec;
             let now = std::time::Instant::now();
             let live = flow.live(&input, now);
-            let vertical_live = vertical_name
+            let vertical_live = vertical_path
                 .is_some()
                 .then(|| vertical_flow.live(&vertical, now));
             let source_ready = if brb_for_codec { prog } else { live };
@@ -752,12 +771,10 @@ async fn start_engine_inner(
                 if let Some(codec) = source_codec {
                     checked_codec = true;
                     if codec != crate::platforms::VideoCodec::H264 {
-                        for (tid, pid) in &auto_reencode_targets {
-                            if !engine::destination_accepts_codec(pid, codec) {
-                                if let Some(flag) = reencode_sig.get(tid) {
-                                    flag.store(true, Ordering::Relaxed);
-                                }
-                                let _ = reencode_target(app_sig.clone(), tid.clone());
+                        let followers = codec_followers.lock().unwrap().clone();
+                        for (tid, pid) in followers {
+                            if !engine::destination_accepts_codec(&pid, codec) {
+                                let _ = reencode_target(app_sig.clone(), tid);
                             }
                         }
                     }
@@ -821,8 +838,6 @@ async fn start_engine_inner(
             );
         });
     }
-
-    let auto_bitrate = config.settings.auto_bitrate;
 
     // A continuous program feed keeps output connections alive while the input is replaced.
     let out_source = if compositor_on {
@@ -925,6 +940,13 @@ async fn start_engine_inner(
                 (_, None) => {}
             }
         });
+    } else {
+        // The space limit also applies to a live that records nothing.
+        let (app, settings) = (app.clone(), config.settings.clone());
+        tauri::async_runtime::spawn_blocking(move || {
+            let dir = recorder::resolve_dir(&app, &settings.record_video_dir);
+            session::prune_videos(&app, dir.as_deref(), settings.record_video_keep_gb);
+        });
     }
     let (hw_codec, prepared_slate) = media_setup.await.unwrap_or_default();
     // Recheck generation after slow provisioning/probes before starting new supervisors.
@@ -1000,368 +1022,49 @@ async fn start_engine_inner(
         "base",
     );
 
+    let live = LiveOutputs {
+        generation: my_gen,
+        config: Arc::new(config.clone()),
+        running: running.clone(),
+        urls: [out_source, vertical_source],
+        signals: [shared_signal.clone(), has_vertical_signal.clone()],
+        sources,
+        feeds: feed_changes,
+        slate_on,
+        hw_codec,
+        reads_vertical,
+        follow_codec,
+    };
     for &t in &enabled {
         let mut target = t.clone();
         let mut key = keymap.get(&t.id).cloned().unwrap_or_default();
-        if let Some(ingest) = provisioned.get(&t.id) {
+        let ingest = provisioned.get(&t.id);
+        if let Some(ingest) = ingest {
             target.ingest_url = ingest.url.clone();
             key = ingest.key.clone();
         }
-        let cfg = config.clone();
-        let is_transcode = engine::effective_action(&config.mode, t) == "transcode";
-        let base_kbps = engine::effective_preset(t).video_bitrate_kbps;
-        let floor_kbps = ((base_kbps as f64 * 0.4) as u32).max(800);
-        let target_id = t.id.clone();
-        let target_name = t.name.clone();
-        let app_t = app.clone();
-        let run_flag = running.clone();
-        let pause_flag = pause_flags.get(&t.id).cloned().unwrap_or_default();
-        let auth_flag = auth_flags.get(&t.id).cloned().unwrap_or_default();
-        // Provisioned broadcast credentials override the vault and must survive retries.
-        let has_provisioned = provisioned.contains_key(&t.id);
-        let is_vertical_feed = t.encoding.source_feed == crate::config::InputFeed::Vertical;
-        // Dedicated vertical feeds monitor `{key}_vertical` independently so primary destinations stay unaffected.
-        let signal = if is_vertical_feed {
-            has_vertical_signal.clone()
-        } else if compositor_on {
-            prog_ready.clone()
-        } else {
-            has_signal.clone()
-        };
-        let brb_flag = slate_on.clone();
-        let auto_codec = hw_codec.clone();
-        let out_source = if is_vertical_feed {
-            vertical_source.clone()
-        } else {
-            out_source.clone()
-        };
-        let mut changes = feed_changes.clone();
-        let source_cache = sources[usize::from(is_vertical_feed)].clone();
-        let converted = converted_renditions.get(&t.id).cloned();
-        let rendition = shared_renditions.get(&t.id).cloned();
-        let reencode_flag = reencode_flags.get(&t.id).cloned().unwrap_or_default();
-        // A mid-live re-encode follows the destination's preset, as per-platform mode would.
-        let reencode_cfg = {
-            let mut c = config.clone();
-            c.mode = "per-platform".into();
-            c
-        };
-        tauri::async_runtime::spawn(async move {
-            // Preserve bitrate adaptation across FFmpeg restarts.
-            let mut abr = engine::AutoBitrate::new(base_kbps, floor_kbps);
-            // Notify once per degradation episode, not once per bitrate step.
-            let mut drop_notified = false;
-            let mut gpu_pipeline = crate::gpu_pipeline::enabled();
-            // The start probes GPU encoders only when something encodes; a re-encode probes then.
-            let mut auto_codec = auto_codec;
-            let mut probed = auto_codec.is_some();
-            // After a GPU encoder fails, this destination stays on x264 until the live ends.
-            let mut software_encoder = false;
-            let mut software_target = target.clone();
-            software_target.encoding.encoder = "software".into();
-            while run_flag.load(Ordering::Relaxed) {
-                if pause_flag.load(Ordering::Relaxed) {
-                    set_target_state(&app_t, &target_id, "paused");
-                    if !supervisor_wait(&run_flag, std::time::Duration::from_millis(300)).await {
-                        break;
-                    }
-                    continue;
-                }
-
-                // Keep terminal errors stable until explicit retry, including after pause/resume.
-                if auth_flag.load(Ordering::Relaxed) {
-                    reaffirm_auth_error(&app_t, &target_id);
-                    if !supervisor_wait(&run_flag, std::time::Duration::from_millis(300)).await {
-                        break;
-                    }
-                    // A retry may follow a credential edit made while the stream stayed live.
-                    if !auth_flag.load(Ordering::Relaxed) && !has_provisioned {
-                        let tid = target_id.clone();
-                        if let Ok(Some(k)) =
-                            tauri::async_runtime::spawn_blocking(move || keys::get_key(&tid)).await
-                        {
-                            key = k;
-                        }
-                    }
-                    continue;
-                }
-
-                if !signal.load(Ordering::Relaxed) {
-                    set_target_waiting(&app_t, &target_id);
-                    if changes.changed().await.is_err() {
-                        break;
-                    }
-                    continue;
-                }
-
-                let reencoding = !is_transcode && reencode_flag.load(Ordering::Relaxed);
-                let shared = (if reencoding { &converted } else { &rendition })
-                    .as_ref()
-                    .filter(|rendition| {
-                        abr.current() == base_kbps && !rendition.failed.load(Ordering::Relaxed)
-                    });
-                let _lease = shared.map(|rendition| rendition.acquire());
-                if let Some(rendition) = shared {
-                    let transition = rendition.changed.notified();
-                    if rendition.failed.load(Ordering::Acquire) {
-                        continue;
-                    }
-                    if !rendition.ready.load(Ordering::Acquire) {
-                        tokio::select! {
-                            _ = transition=>{},
-                            _ = changes.changed()=>{},
-                        }
-                        continue;
-                    }
-                }
-                if reencoding && !probed && shared.is_none() {
-                    probed = true;
-                    auto_codec = detect_hw_encoder(&app_t).await;
-                }
-                let transcoding = is_transcode || reencoding;
-                let feed = changes.borrow()[usize::from(is_vertical_feed)];
-                let mut args = if let Some(shared) = shared {
-                    let codec = if transcoding {
-                        Some(crate::platforms::VideoCodec::H264)
-                    } else {
-                        feed.codec
-                    };
-                    engine::ffmpeg_args_for_relay(&target, &key, &shared.url, codec)
-                } else if !transcoding && !cfg.settings.loudness_normalize && feed.aac {
-                    engine::ffmpeg_args_for_relay(&target, &key, &out_source, feed.codec)
-                } else {
-                    engine::ffmpeg_args_for_target(
-                        if reencoding { &reencode_cfg } else { &cfg },
-                        if software_encoder {
-                            &software_target
-                        } else {
-                            &target
-                        },
-                        &key,
-                        Some(abr.current()),
-                        &out_source,
-                        auto_codec.as_deref(),
-                    )
-                };
-                let accelerated = if gpu_pipeline {
-                    crate::gpu_pipeline::candidate_for_live(&source_cache, &app_t, &args, &run_flag)
-                        .await
-                } else {
-                    None
-                };
-                if !run_flag.load(Ordering::Relaxed) {
-                    break;
-                }
-                if pause_flag.load(Ordering::Relaxed) || !signal.load(Ordering::Relaxed) {
-                    continue;
-                }
-                let used_gpu_pipeline = accelerated.is_some();
-                if let Some(accelerated) = accelerated {
-                    args = accelerated;
-                }
-                engine::shorten_conversion_probe(&mut args, feed.codec);
-                // A failing GPU pipeline is retried without it first; only plain GPU encoding
-                // failures move the destination to x264.
-                let hardware_codec = video_codec(&args)
-                    .filter(|codec| !used_gpu_pipeline && is_hardware_video_codec(codec))
-                    .map(str::to_owned);
-                let spawned = app_t
-                    .shell()
-                    .sidecar(crate::media_tools::FFMPEG)
-                    .and_then(|c| c.args(args).spawn());
-                let (mut rx, child) = match spawned {
-                    Ok(v) => v,
-                    Err(e) => {
-                        log::error!("FFmpeg sidecar unavailable: {e}");
-                        set_engine_error(&app_t, EngineFailure::FfmpegUnavailable, my_gen);
-                        break;
-                    }
-                };
-                crate::job::adopt_live_pid(child.pid());
-                {
-                    let st = app_t.state::<AppState>();
-                    st.engine
-                        .lock()
-                        .unwrap()
-                        .ffmpegs
-                        .insert(target_id.clone(), child);
-                }
-                // Stop can drain the map before this insert; its flag is written under the same lock.
-                // Kill any late child rather than allowing it to transmit after shutdown.
-                if !run_flag.load(Ordering::Relaxed) {
-                    let leftover = {
-                        let st = app_t.state::<AppState>();
-                        let removed = st.engine.lock().unwrap().ffmpegs.remove(&target_id);
-                        removed
-                    };
-                    if let Some(c) = leftover {
-                        kill_sidecar(c);
-                    }
-                    break;
-                }
-                abr.on_reconnect();
-                let mut rebitrate = false;
-                let mut signal_lost = false;
-                let mut paused_kill = false;
-                let mut stalled = false;
-                let mut encoder_failed = false;
-                let mut reencode_restart = false;
-                let mut progress = ProgressWatch::new(now_ms() as u64);
-                let connected = std::time::Instant::now();
-                let mut recent_speed = crate::engine_policy::SpeedWindow::default();
-                // Release the output promptly if its input stalls or it is paused.
-                let mut watchdog = tokio::time::interval(std::time::Duration::from_millis(250));
-                watchdog.tick().await; // Skip the interval's immediate first tick.
-                loop {
-                    tokio::select! {
-                        ev = rx.recv() => {
-                            let Some(ev) = ev else { break };
-                            match ev {
-                                CommandEvent::Stdout(b) | CommandEvent::Stderr(b) => {
-                                    let line = String::from_utf8_lossy(&b);
-                                    let kind = classify_target_line(&line);
-                                    let mut windowed = None;
-                                    if let TargetLine::Stats{written_kb,media_secs,..} = &kind {
-                                        progress.on_stats(*written_kb, now_ms() as u64);
-                                        if auto_bitrate && transcoding {
-                                            windowed = recent_speed.on_stats(*media_secs,connected.elapsed().as_millis() as u64);
-                                        }
-                                    } else {
-                                        if let Some(diagnostic) = safe_ffmpeg_diagnostic(&line,&key) { log::warn!("target FFmpeg: {diagnostic}"); }
-                                        if let Some(codec) = hardware_codec.as_deref() {
-                                            encoder_failed |= hardware_encoder_failed(&line.to_lowercase(),codec);
-                                        }
-                                    }
-                                    update_target_metrics(&app_t,&target_id,kind,signal.load(Ordering::Relaxed),brb_flag.load(Ordering::Relaxed));
-                                    if let Some(speed) = windowed {
-                                            match abr.on_speed(speed) {
-                                                engine::BitrateAction::Down(kbps) => {
-                                                    log::info!("auto-bitrate: reducing target to {kbps} kbps");
-                                                    if !drop_notified {
-                                                        drop_notified = true;
-                                                        notify(
-                                                            &app_t,
-                                                            &Msg::NotifyBitrateDownTitle.now(),
-                                                            &Msg::NotifyBitrateDownBody { target_name: &target_name }.now(),
-                                                        );
-                                                    }
-                                                    rebitrate = true;
-                                                    break;
-                                                }
-                                                engine::BitrateAction::Up(kbps) => {
-                                                    log::info!("auto-bitrate: increasing target to {kbps} kbps");
-                                                    if kbps >= base_kbps && drop_notified {
-                                                        drop_notified = false;
-                                                        notify(
-                                                            &app_t,
-                                                            &Msg::NotifyBitrateUpTitle.now(),
-                                                            &Msg::NotifyBitrateUpBody { target_name: &target_name }.now(),
-                                                        );
-                                                    }
-                                                    rebitrate = true;
-                                                    break;
-                                                }
-                                                engine::BitrateAction::Hold => {}
-                                            }
-                                    }
-                                }
-                                CommandEvent::Terminated(_) => break,
-                                _ => {}
-                            }
-                        }
-                        _ = watchdog.tick() => {
-                            // Pause may arrive between spawn and insertion, before set_target_paused sees the handle.
-                            if pause_flag.load(Ordering::Relaxed) {
-                                paused_kill = true;
-                                break;
-                            }
-                            if !signal.load(Ordering::Relaxed) {
-                                signal_lost = true;
-                                break;
-                            }
-                            if shared.is_some_and(|rendition| !rendition.ready.load(Ordering::Relaxed)) {
-                                signal_lost = true;
-                                break;
-                            }
-                            if progress.stalled(now_ms() as u64) {
-                                stalled = true;
-                                break;
-                            }
-                            if !reencoding && !is_transcode && reencode_flag.load(Ordering::Relaxed) {
-                                reencode_restart = true;
-                                break;
-                            }
-                        }
-                    }
-                }
-                let leftover = {
-                    let st = app_t.state::<AppState>();
-                    let removed = st.engine.lock().unwrap().ffmpegs.remove(&target_id);
-                    removed
-                };
-                let killed = rebitrate || signal_lost || paused_kill || stalled || reencode_restart;
-                if killed {
-                    if let Some(c) = leftover {
-                        kill_sidecar(c);
-                    }
-                }
-                if !run_flag.load(Ordering::Relaxed) {
-                    break;
-                }
-                let unexpected_exit =
-                    !rebitrate && !signal_lost && !paused_kill && !reencode_restart;
-                let mut gpu_fallback_retry = false;
-                if used_gpu_pipeline && unexpected_exit && !progress.healthy_run() {
-                    gpu_pipeline = false;
-                    if !progress.wrote_any() && !stalled && !auth_flag.load(Ordering::Relaxed) {
-                        log::info!(
-                            "target GPU pipeline exited before output; retrying on standard decode"
-                        );
-                        gpu_fallback_retry = true;
-                    }
-                }
-                if encoder_failed && !killed && !software_encoder {
-                    software_encoder = true;
-                    log::warn!("target GPU encoder failed; this destination moves to x264");
-                    capture_native_error(&app_t, "target_encoder_fallback", "encoder", true, None);
-                    notify(
-                        &app_t,
-                        &Msg::NotifyEncoderFallbackTitle.now(),
-                        &Msg::NotifyEncoderFallbackBody {
-                            target_name: &target_name,
-                        }
-                        .now(),
-                    );
-                }
-                if pause_flag.load(Ordering::Relaxed) {
-                    continue;
-                }
-                // Bitrate, encoder and re-encode changes do not need the network-reconnect backoff.
-                if rebitrate
-                    || reencode_restart
-                    || gpu_fallback_retry
-                    || (encoder_failed && software_encoder && !stalled)
-                {
-                    continue;
-                }
-                if stalled {
-                    log::warn!("target FFmpeg is not writing; reconnecting");
-                    capture_native_error(&app_t, "target_output_stalled", "target", true, None);
-                }
-                if !signal.load(Ordering::Relaxed) {
-                    continue;
-                }
-                // Terminal errors remain parked instead of becoming reconnect notifications.
-                if auth_flag.load(Ordering::Relaxed) {
-                    continue;
-                }
-                log::warn!("target FFmpeg exited; reconnecting in 2s");
-                set_target_reconnecting(&app_t, &target_id);
-                if !supervisor_wait(&run_flag, std::time::Duration::from_secs(2)).await {
-                    break;
-                }
-            }
-        });
+        supervise(
+            &app,
+            &live,
+            Destination {
+                target,
+                key,
+                provisioned: ingest.is_some(),
+                flags: OutputFlags {
+                    paused: pause_flags.get(&t.id).cloned().unwrap_or_default(),
+                    auth_error: auth_flags.get(&t.id).cloned().unwrap_or_default(),
+                    reencode: reencode_flags.get(&t.id).cloned().unwrap_or_default(),
+                },
+                rendition: shared_renditions.get(&t.id).cloned(),
+                converted: converted_renditions.get(&t.id).cloned(),
+            },
+        );
+    }
+    {
+        let mut eng = state.engine.lock().unwrap();
+        if is_current_live(eng.live, eng.start_gen, my_gen) {
+            eng.outputs = Some(live);
+        }
     }
 
     let app_u = app.clone();
@@ -1419,6 +1122,380 @@ async fn start_engine_inner(
     Ok(())
 }
 
+/// Set from outside while a destination is live; its supervisor reacts.
+#[derive(Clone, Default)]
+struct OutputFlags {
+    paused: Arc<AtomicBool>,
+    /// Terminal authentication failures stay paused until an explicit retry clears the flag.
+    auth_error: Arc<AtomicBool>,
+    reencode: Arc<AtomicBool>,
+}
+
+struct Destination {
+    target: Target,
+    key: String,
+    /// Broadcast credentials override the vault and must survive retries.
+    provisioned: bool,
+    flags: OutputFlags,
+    /// Encoders shared with destinations that want the same video, now and after a re-encode.
+    rendition: Option<Rendition>,
+    converted: Option<Rendition>,
+}
+
+/// Keeps one destination connected until the live ends.
+fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
+    let Destination {
+        target,
+        mut key,
+        provisioned: has_provisioned,
+        flags:
+            OutputFlags {
+                paused: pause_flag,
+                auth_error: auth_flag,
+                reencode: reencode_flag,
+            },
+        rendition,
+        converted,
+    } = destination;
+    let my_gen = live.generation;
+    let cfg = live.config.clone();
+    let auto_bitrate = cfg.settings.auto_bitrate;
+    let is_transcode = engine::effective_action(&cfg.mode, &target) == "transcode";
+    let base_kbps = engine::effective_preset(&target).video_bitrate_kbps;
+    let floor_kbps = ((base_kbps as f64 * 0.4) as u32).max(800);
+    let target_id = target.id.clone();
+    let target_name = target.name.clone();
+    let app_t = app.clone();
+    let run_flag = live.running.clone();
+    let is_vertical_feed = target.encoding.source_feed == InputFeed::Vertical;
+    // Dedicated vertical feeds monitor `{key}_vertical` independently so primary destinations stay unaffected.
+    let input = usize::from(is_vertical_feed);
+    let signal = live.signals[input].clone();
+    let out_source = live.urls[input].clone();
+    let source_cache = live.sources[input].clone();
+    let mut changes = live.feeds.clone();
+    let brb_flag = live.slate_on.clone();
+    let auto_codec = live.hw_codec.clone();
+    // A mid-live re-encode follows the destination's preset, as per-platform mode would.
+    let mut reencode_cfg = (*cfg).clone();
+    reencode_cfg.mode = "per-platform".into();
+    tauri::async_runtime::spawn(async move {
+        // Preserve bitrate adaptation across FFmpeg restarts.
+        let mut abr = engine::AutoBitrate::new(base_kbps, floor_kbps);
+        // Notify once per degradation episode, not once per bitrate step.
+        let mut drop_notified = false;
+        let mut gpu_pipeline = crate::gpu_pipeline::enabled();
+        // The start probes GPU encoders only when something encodes; a re-encode probes then.
+        let mut auto_codec = auto_codec;
+        let mut probed = auto_codec.is_some();
+        // After a GPU encoder fails, this destination stays on x264 until the live ends.
+        let mut software_encoder = false;
+        let mut software_target = target.clone();
+        software_target.encoding.encoder = "software".into();
+        while run_flag.load(Ordering::Relaxed) {
+            if pause_flag.load(Ordering::Relaxed) {
+                set_target_state(&app_t, &target_id, "paused");
+                if !supervisor_wait(&run_flag, std::time::Duration::from_millis(300)).await {
+                    break;
+                }
+                continue;
+            }
+
+            // Keep terminal errors stable until explicit retry, including after pause/resume.
+            if auth_flag.load(Ordering::Relaxed) {
+                reaffirm_auth_error(&app_t, &target_id);
+                if !supervisor_wait(&run_flag, std::time::Duration::from_millis(300)).await {
+                    break;
+                }
+                // A retry may follow a credential edit made while the stream stayed live.
+                if !auth_flag.load(Ordering::Relaxed) && !has_provisioned {
+                    let tid = target_id.clone();
+                    if let Ok(Some(k)) =
+                        tauri::async_runtime::spawn_blocking(move || keys::get_key(&tid)).await
+                    {
+                        key = k;
+                    }
+                }
+                continue;
+            }
+
+            if !signal.load(Ordering::Relaxed) {
+                set_target_waiting(&app_t, &target_id);
+                if changes.changed().await.is_err() {
+                    break;
+                }
+                continue;
+            }
+
+            let reencoding = !is_transcode && reencode_flag.load(Ordering::Relaxed);
+            let shared = (if reencoding { &converted } else { &rendition })
+                .as_ref()
+                .filter(|rendition| {
+                    abr.current() == base_kbps && !rendition.failed.load(Ordering::Relaxed)
+                });
+            let _lease = shared.map(|rendition| rendition.acquire());
+            if let Some(rendition) = shared {
+                let transition = rendition.changed.notified();
+                if rendition.failed.load(Ordering::Acquire) {
+                    continue;
+                }
+                if !rendition.ready.load(Ordering::Acquire) {
+                    tokio::select! {
+                        _ = transition=>{},
+                        _ = changes.changed()=>{},
+                    }
+                    continue;
+                }
+            }
+            if reencoding && !probed && shared.is_none() {
+                probed = true;
+                auto_codec = detect_hw_encoder(&app_t).await;
+            }
+            let transcoding = is_transcode || reencoding;
+            let feed = changes.borrow()[input];
+            let mut args = if let Some(shared) = shared {
+                let codec = if transcoding {
+                    Some(crate::platforms::VideoCodec::H264)
+                } else {
+                    feed.codec
+                };
+                engine::ffmpeg_args_for_relay(&target, &key, &shared.url, codec)
+            } else if !transcoding && !cfg.settings.loudness_normalize && feed.aac {
+                engine::ffmpeg_args_for_relay(&target, &key, &out_source, feed.codec)
+            } else {
+                engine::ffmpeg_args_for_target(
+                    if reencoding { &reencode_cfg } else { &cfg },
+                    if software_encoder {
+                        &software_target
+                    } else {
+                        &target
+                    },
+                    &key,
+                    Some(abr.current()),
+                    &out_source,
+                    auto_codec.as_deref(),
+                )
+            };
+            let accelerated = if gpu_pipeline {
+                crate::gpu_pipeline::candidate_for_live(&source_cache, &app_t, &args, &run_flag)
+                    .await
+            } else {
+                None
+            };
+            if !run_flag.load(Ordering::Relaxed) {
+                break;
+            }
+            if pause_flag.load(Ordering::Relaxed) || !signal.load(Ordering::Relaxed) {
+                continue;
+            }
+            let used_gpu_pipeline = accelerated.is_some();
+            if let Some(accelerated) = accelerated {
+                args = accelerated;
+            }
+            engine::shorten_conversion_probe(&mut args, feed.codec);
+            // A failing GPU pipeline is retried without it first; only plain GPU encoding
+            // failures move the destination to x264.
+            let hardware_codec = video_codec(&args)
+                .filter(|codec| !used_gpu_pipeline && is_hardware_video_codec(codec))
+                .map(str::to_owned);
+            let spawned = app_t
+                .shell()
+                .sidecar(crate::media_tools::FFMPEG)
+                .and_then(|c| c.args(args).spawn());
+            let (mut rx, child) = match spawned {
+                Ok(v) => v,
+                Err(e) => {
+                    log::error!("FFmpeg sidecar unavailable: {e}");
+                    set_engine_error(&app_t, EngineFailure::FfmpegUnavailable, my_gen);
+                    break;
+                }
+            };
+            crate::job::adopt_live_pid(child.pid());
+            {
+                let st = app_t.state::<AppState>();
+                st.engine
+                    .lock()
+                    .unwrap()
+                    .ffmpegs
+                    .insert(target_id.clone(), child);
+            }
+            // Stop can drain the map before this insert; its flag is written under the same lock.
+            // Kill any late child rather than allowing it to transmit after shutdown.
+            if !run_flag.load(Ordering::Relaxed) {
+                let leftover = {
+                    let st = app_t.state::<AppState>();
+                    let removed = st.engine.lock().unwrap().ffmpegs.remove(&target_id);
+                    removed
+                };
+                if let Some(c) = leftover {
+                    kill_sidecar(c);
+                }
+                break;
+            }
+            abr.on_reconnect();
+            let mut rebitrate = false;
+            let mut signal_lost = false;
+            let mut paused_kill = false;
+            let mut stalled = false;
+            let mut encoder_failed = false;
+            let mut reencode_restart = false;
+            let mut progress = ProgressWatch::new(now_ms() as u64);
+            let connected = std::time::Instant::now();
+            let mut recent_speed = crate::engine_policy::SpeedWindow::default();
+            // Release the output promptly if its input stalls or it is paused.
+            let mut watchdog = tokio::time::interval(std::time::Duration::from_millis(250));
+            watchdog.tick().await; // Skip the interval's immediate first tick.
+            loop {
+                tokio::select! {
+                    ev = rx.recv() => {
+                        let Some(ev) = ev else { break };
+                        match ev {
+                            CommandEvent::Stdout(b) | CommandEvent::Stderr(b) => {
+                                let line = String::from_utf8_lossy(&b);
+                                let kind = classify_target_line(&line);
+                                let mut windowed = None;
+                                if let TargetLine::Stats{written_kb,media_secs,..} = &kind {
+                                    progress.on_stats(*written_kb, now_ms() as u64);
+                                    if auto_bitrate && transcoding {
+                                        windowed = recent_speed.on_stats(*media_secs,connected.elapsed().as_millis() as u64);
+                                    }
+                                } else {
+                                    if let Some(diagnostic) = safe_ffmpeg_diagnostic(&line,&key) { log::warn!("target FFmpeg: {diagnostic}"); }
+                                    if let Some(codec) = hardware_codec.as_deref() {
+                                        encoder_failed |= hardware_encoder_failed(&line.to_lowercase(),codec);
+                                    }
+                                }
+                                update_target_metrics(&app_t,&target_id,kind,signal.load(Ordering::Relaxed),brb_flag.load(Ordering::Relaxed));
+                                if let Some(speed) = windowed {
+                                        match abr.on_speed(speed) {
+                                            engine::BitrateAction::Down(kbps) => {
+                                                log::info!("auto-bitrate: reducing target to {kbps} kbps");
+                                                if !drop_notified {
+                                                    drop_notified = true;
+                                                    notify(
+                                                        &app_t,
+                                                        &Msg::NotifyBitrateDownTitle.now(),
+                                                        &Msg::NotifyBitrateDownBody { target_name: &target_name }.now(),
+                                                    );
+                                                }
+                                                rebitrate = true;
+                                                break;
+                                            }
+                                            engine::BitrateAction::Up(kbps) => {
+                                                log::info!("auto-bitrate: increasing target to {kbps} kbps");
+                                                if kbps >= base_kbps && drop_notified {
+                                                    drop_notified = false;
+                                                    notify(
+                                                        &app_t,
+                                                        &Msg::NotifyBitrateUpTitle.now(),
+                                                        &Msg::NotifyBitrateUpBody { target_name: &target_name }.now(),
+                                                    );
+                                                }
+                                                rebitrate = true;
+                                                break;
+                                            }
+                                            engine::BitrateAction::Hold => {}
+                                        }
+                                }
+                            }
+                            CommandEvent::Terminated(_) => break,
+                            _ => {}
+                        }
+                    }
+                    _ = watchdog.tick() => {
+                        // Pause may arrive between spawn and insertion, before set_target_paused sees the handle.
+                        if pause_flag.load(Ordering::Relaxed) {
+                            paused_kill = true;
+                            break;
+                        }
+                        if !signal.load(Ordering::Relaxed) {
+                            signal_lost = true;
+                            break;
+                        }
+                        if shared.is_some_and(|rendition| !rendition.ready.load(Ordering::Relaxed)) {
+                            signal_lost = true;
+                            break;
+                        }
+                        if progress.stalled(now_ms() as u64) {
+                            stalled = true;
+                            break;
+                        }
+                        if !reencoding && !is_transcode && reencode_flag.load(Ordering::Relaxed) {
+                            reencode_restart = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            let leftover = {
+                let st = app_t.state::<AppState>();
+                let removed = st.engine.lock().unwrap().ffmpegs.remove(&target_id);
+                removed
+            };
+            let killed = rebitrate || signal_lost || paused_kill || stalled || reencode_restart;
+            if killed {
+                if let Some(c) = leftover {
+                    kill_sidecar(c);
+                }
+            }
+            if !run_flag.load(Ordering::Relaxed) {
+                break;
+            }
+            let unexpected_exit = !rebitrate && !signal_lost && !paused_kill && !reencode_restart;
+            let mut gpu_fallback_retry = false;
+            if used_gpu_pipeline && unexpected_exit && !progress.healthy_run() {
+                gpu_pipeline = false;
+                if !progress.wrote_any() && !stalled && !auth_flag.load(Ordering::Relaxed) {
+                    log::info!(
+                        "target GPU pipeline exited before output; retrying on standard decode"
+                    );
+                    gpu_fallback_retry = true;
+                }
+            }
+            if encoder_failed && !killed && !software_encoder {
+                software_encoder = true;
+                log::warn!("target GPU encoder failed; this destination moves to x264");
+                capture_native_error(&app_t, "target_encoder_fallback", "encoder", true, None);
+                notify(
+                    &app_t,
+                    &Msg::NotifyEncoderFallbackTitle.now(),
+                    &Msg::NotifyEncoderFallbackBody {
+                        target_name: &target_name,
+                    }
+                    .now(),
+                );
+            }
+            if pause_flag.load(Ordering::Relaxed) {
+                continue;
+            }
+            // Bitrate, encoder and re-encode changes do not need the network-reconnect backoff.
+            if rebitrate
+                || reencode_restart
+                || gpu_fallback_retry
+                || (encoder_failed && software_encoder && !stalled)
+            {
+                continue;
+            }
+            if stalled {
+                log::warn!("target FFmpeg is not writing; reconnecting");
+                capture_native_error(&app_t, "target_output_stalled", "target", true, None);
+            }
+            if !signal.load(Ordering::Relaxed) {
+                continue;
+            }
+            // Terminal errors remain parked instead of becoming reconnect notifications.
+            if auth_flag.load(Ordering::Relaxed) {
+                continue;
+            }
+            log::warn!("target FFmpeg exited; reconnecting in 2s");
+            set_target_reconnecting(&app_t, &target_id);
+            if !supervisor_wait(&run_flag, std::time::Duration::from_secs(2)).await {
+                break;
+            }
+        }
+    });
+}
+
 // Blocking process cleanup stays off the event loop; kill_engine publishes stopped first.
 #[tauri::command]
 pub async fn stop_engine(app: AppHandle, operation_id: Option<String>) -> Result<(), String> {
@@ -1454,6 +1531,147 @@ pub async fn stop_engine(app: AppHandle, operation_id: Option<String>) -> Result
     Ok(())
 }
 
+/// Sends the running live to one more destination. The others keep their connections.
+#[tauri::command]
+pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String> {
+    let saved = crate::config::load(&app);
+    let mut target = saved
+        .targets
+        .iter()
+        .find(|target| target.id == target_id && !target.ingest_url.is_empty())
+        .cloned()
+        .ok_or_else(|| Msg::TargetNotFound.now())?;
+    target.enabled = true;
+    let mut live = {
+        let state = app.state::<AppState>();
+        let eng = state.engine.lock().unwrap();
+        if !eng.live {
+            return Err(Msg::BrbStreamNotLive.now());
+        }
+        eng.outputs
+            .clone()
+            .ok_or_else(|| Msg::TargetJoinTooEarly.now())?
+    };
+    let mode = live.config.mode.clone();
+    let mut alone = (*live.config).clone();
+    alone.targets = vec![target];
+    pin_smart_choices(&mut alone).await;
+    let mut target = alone.targets.remove(0);
+    if live.hw_codec.is_none() && may_use_gpu_encoder(&mode, &target) {
+        live.hw_codec = detect_hw_encoder(&app).await;
+    }
+    let id = target_id.clone();
+    let mut key = tauri::async_runtime::spawn_blocking(move || keys::get_key(&id))
+        .await
+        .map_err(|e| e.to_string())?
+        .unwrap_or_default();
+
+    let account = crate::platforms::destination_account(&target.platform_id);
+    let flags = OutputFlags::default();
+    let (snapshot, config, session_path, first_of_account) = {
+        let state = app.state::<AppState>();
+        let mut guard = state.engine.lock().unwrap();
+        let eng = &mut *guard;
+        let (true, Some(outputs), Some(snapshot)) = (
+            is_current_live(eng.live, eng.start_gen, live.generation),
+            eng.outputs.as_mut(),
+            eng.snapshot.as_mut(),
+        ) else {
+            return Err(Msg::BrbStreamNotLive.now());
+        };
+        if snapshot.targets.contains_key(&target_id) {
+            return Ok(());
+        }
+        let config = Arc::make_mut(&mut outputs.config);
+        config.targets.retain(|other| other.id != target_id);
+        config.targets.push(target.clone());
+        snapshot
+            .targets
+            .insert(target_id.clone(), TargetStatus::connecting(&mode, &target));
+        eng.paused.insert(target_id.clone(), flags.paused.clone());
+        eng.auth_error
+            .insert(target_id.clone(), flags.auth_error.clone());
+        eng.reencode
+            .insert(target_id.clone(), flags.reencode.clone());
+        let first_of_account = !eng
+            .target_platforms
+            .values()
+            .any(|platform| crate::platforms::destination_account(platform) == account);
+        eng.target_platforms.insert(
+            target_id.clone(),
+            crate::platforms::known_destination_id(&target.platform_id).to_string(),
+        );
+        (
+            snapshot.clone(),
+            outputs.config.clone(),
+            eng.session_path.clone(),
+            first_of_account,
+        )
+    };
+    log::info!("engine: one more destination joins the live");
+    emit(&app, &snapshot);
+    if let Some(path) = session_path {
+        session::record_platforms(&path, &config);
+    }
+
+    let auto = account
+        .filter(|_| first_of_account)
+        .and_then(crate::platforms::account_provider)
+        .and_then(|provider| provider.auto_broadcast())
+        .filter(|auto| auto.enabled(&saved.settings));
+    let mut provisioned = HashMap::new();
+    if let Some(auto) = auto {
+        let opened =
+            open_auto_broadcast(&app, auto, &saved.settings, &target_id, live.generation).await;
+        if !live_is_current(&app, live.generation) {
+            // A stop during provisioning ran before the broadcast existed.
+            close_auto_broadcasts_later(&app, live.generation);
+            return Ok(());
+        }
+        if let Some(ingest) = opened {
+            target.ingest_url = ingest.url.clone();
+            key = ingest.key.clone();
+            provisioned.insert(target_id.clone(), ingest);
+        }
+    }
+
+    if target.encoding.source_feed == InputFeed::Vertical {
+        live.reads_vertical.store(true, Ordering::Relaxed);
+        crate::wake::notify();
+    }
+    if follows_source_codec(&mode, &target) {
+        live.follow_codec
+            .lock()
+            .unwrap()
+            .push((target_id.clone(), target.platform_id.clone()));
+        let codec = live.feeds.borrow()[0].codec;
+        if codec.is_some_and(|codec| !engine::destination_accepts_codec(&target.platform_id, codec))
+        {
+            let _ = reencode_target(app.clone(), target_id.clone());
+        }
+    }
+    let everyone: Vec<&Target> = config.targets.iter().filter(|t| t.enabled).collect();
+    let keys = HashMap::from([(target_id.clone(), key.clone())]);
+    let mut checks = platform_check_plan(&everyone, &keys, &provisioned);
+    checks.retain(|check| check.target_id == target_id);
+    supervise(
+        &app,
+        &live,
+        Destination {
+            target,
+            key,
+            provisioned: !provisioned.is_empty(),
+            flags,
+            rendition: None,
+            converted: None,
+        },
+    );
+    if !checks.is_empty() {
+        spawn_platform_checks(app.clone(), live.generation, live.running.clone(), checks);
+    }
+    Ok(())
+}
+
 // Emit the pause state before blocking process cleanup.
 #[tauri::command]
 pub async fn set_target_paused(
@@ -1461,8 +1679,6 @@ pub async fn set_target_paused(
     target_id: String,
     paused: bool,
 ) -> Result<(), String> {
-    use std::sync::atomic::Ordering;
-
     // Publish the flag and remove its child under one lock; release it before awaiting cleanup.
     let child = {
         let state = app.state::<AppState>();
@@ -1506,7 +1722,6 @@ pub async fn set_target_paused(
 /// The supervisor reloads credentials after an explicit retry of a terminal failure.
 #[tauri::command]
 pub fn retry_target(app: AppHandle, target_id: String) -> Result<(), String> {
-    use std::sync::atomic::Ordering;
     let state = app.state::<AppState>();
     let mut eng = state.engine.lock().unwrap();
     match eng.auth_error.get(&target_id) {
@@ -1532,7 +1747,6 @@ pub fn retry_target(app: AppHandle, target_id: String) -> Result<(), String> {
 /// obs-websocket's reach, so this is the fix Corneta can apply mid-live.
 #[tauri::command]
 pub fn reencode_target(app: AppHandle, target_id: String) -> Result<(), String> {
-    use std::sync::atomic::Ordering;
     let state = app.state::<AppState>();
     let mut eng = state.engine.lock().unwrap();
     let Some(flag) = eng.reencode.get(&target_id).cloned() else {
@@ -1561,7 +1775,6 @@ pub fn reencode_target(app: AppHandle, target_id: String) -> Result<(), String> 
 /// Manual BRB requires a compositor, which runs only when BRB was enabled at start.
 #[tauri::command]
 pub fn set_force_brb(app: AppHandle, on: bool) -> Result<(), String> {
-    use std::sync::atomic::Ordering;
     let state = app.state::<AppState>();
     let mut eng = state.engine.lock().unwrap();
     if !eng.live {
@@ -1647,6 +1860,7 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
         eng.paused.clear();
         eng.auth_error.clear();
         eng.reencode.clear();
+        eng.outputs = None;
         eng.force_brb = None;
         eng.target_platforms.clear();
         eng.operation_id = None;
@@ -1732,6 +1946,9 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
     session::set_chat_recording(false);
     if let Some(path) = session_path {
         session::end_session(&path);
+        if reason != "app_exit" {
+            session::summarize_later(path);
+        }
     }
 }
 
@@ -1767,5 +1984,56 @@ mod supervisor_wait_tests {
             }
         );
         assert!(first && second && retry.load(Ordering::Relaxed));
+    }
+}
+
+#[cfg(test)]
+mod source_codec_tests {
+    use super::{follows_source_codec, may_use_gpu_encoder};
+    use crate::config::Target;
+
+    fn target(platform: &str, extra: serde_json::Value) -> Target {
+        let mut encoding = serde_json::json!({ "action": "copy", "encoder": "auto" });
+        for (key, value) in extra.as_object().unwrap() {
+            encoding[key] = value.clone();
+        }
+        serde_json::from_value(serde_json::json!({
+            "id": platform, "platformId": platform, "name": platform, "enabled": true,
+            "protocol": "rtmp", "ingestUrl": "rtmp://127.0.0.1/app", "hasKey": true,
+            "encoding": encoding,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn only_smart_copies_of_the_main_input_follow_its_codec() {
+        let free = target("custom", serde_json::json!({}));
+        assert!(follows_source_codec("hybrid", &free));
+        assert!(!follows_source_codec("passthrough", &free));
+        assert!(!follows_source_codec("per-platform", &free));
+        for choice in [
+            serde_json::json!({ "hybridOverride": "copy" }),
+            serde_json::json!({ "hybridOverride": "transcode" }),
+            serde_json::json!({ "sourceFeed": "vertical" }),
+        ] {
+            assert!(!follows_source_codec("hybrid", &target("custom", choice)));
+        }
+    }
+
+    #[test]
+    fn a_gpu_encoder_is_looked_for_only_when_the_destination_may_use_it() {
+        let by_hand = serde_json::json!({ "encoder": "software" });
+        assert!(may_use_gpu_encoder(
+            "per-platform",
+            &target("custom", serde_json::json!({}))
+        ));
+        assert!(!may_use_gpu_encoder(
+            "per-platform",
+            &target("custom", by_hand)
+        ));
+        assert!(!may_use_gpu_encoder(
+            "passthrough",
+            &target("custom", serde_json::json!({}))
+        ));
     }
 }

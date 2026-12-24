@@ -1,12 +1,14 @@
 import { useChatStore } from "../lib/store/chat";
 import * as RTabs from "@radix-ui/react-tabs";
 import { useConfirm } from "../lib/useConfirm";
+import { useGameChat } from "../lib/useGameChat";
 import {
   AtSign,
   BadgeCheck,
   Bell,
   Clock,
   Eye,
+  Gamepad2,
   LogIn,
   MapPin,
   PictureInPicture2,
@@ -69,7 +71,6 @@ import { OverlayCard } from "./chat/OverlaySettings";
 import { FilterChip, splitAt, ToggleRow } from "./chat/primitives";
 import { SourceCard } from "./chat/SourceCard";
 import { ModeChips } from "./chat/ChatSide";
-import { chatSideKey } from "../lib/store/types";
 import {
   ACCOUNT_PLATFORMS,
   ACCOUNT_PROVIDERS,
@@ -124,6 +125,7 @@ export function ChatScreen() {
   const [connecting, setConnecting] = useState(false);
   const [reconnecting, setReconnecting] = useState(false);
   const clearChatStep = useConfirm();
+  const gameChat = useGameChat();
   const clearAlertsStep = useConfirm();
   const [alertPulse, setAlertPulse] = useState(false);
   useEffect(() => {
@@ -395,6 +397,21 @@ export function ChatScreen() {
                 {t("chat.action.popout")}
               </Button>
             )}
+            {gameChat.available && (
+              <Button
+                variant={gameChat.on ? "primary" : "subtle"}
+                size="sm"
+                onClick={() =>
+                  void api
+                    .setGameChat(!gameChat.on)
+                    .catch((error: unknown) => toast.error(errMsg(error)))
+                }
+                title={t("chat.game.title")}
+              >
+                <Gamepad2 className="size-4" />{" "}
+                {t(gameChat.on ? "chat.game.leave" : "chat.game.enter")}
+              </Button>
+            )}
             {connected ? (
               <DisconnectChat />
             ) : (
@@ -430,11 +447,11 @@ export function ChatScreen() {
                     : t("chat.status.empty")}
               </span>
             ) : (
-              Object.entries(statuses).map(([source, st]) => (
+              Object.entries(statuses).map(([key, st]) => (
                 <Tooltip
-                  key={source}
+                  key={key}
                   content={t("chat.status.tooltip", {
-                    source,
+                    source: st.source,
                     explain: statusExplain(t, st.platform, st.status),
                   })}
                 >
@@ -450,10 +467,8 @@ export function ChatScreen() {
                       )}
                       aria-hidden
                     />
-                    <span className="text-ink-muted">{source}</span>
-                    <ModeChips
-                      modes={chatSide[chatSideKey(st.platform, source)]?.modes}
-                    />
+                    <span className="text-ink-muted">{st.source}</span>
+                    <ModeChips modes={chatSide[key]?.modes} />
                     {st.status !== "connected" ? (
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
                         {statusLabel(t, st.status)}

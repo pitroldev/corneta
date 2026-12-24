@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src ws://127.0.0.1:* ws://localhost:*;"
+    />
+    <title>Corneta · Counter overlay</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        font-family: "Baloo 2", "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      #stage {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-end;
+        padding: 48px;
+      }
+      body[data-position$="left"] #stage {
+        justify-content: flex-start;
+      }
+      body[data-position="top"] #stage,
+      body[data-position="bottom"] #stage {
+        justify-content: center;
+      }
+      body[data-position^="bottom"] #stage {
+        align-items: flex-end;
+      }
+      #counters {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        max-width: 100%;
+      }
+
+      .counter {
+        display: flex;
+        align-items: center;
+        gap: 0.5em;
+        padding: 0.35em 0.75em;
+        border: 0.1em solid #ffb323;
+        border-radius: 0.35em;
+        background: #14100ae6;
+        color: #ffffff;
+        font-size: 40px;
+        font-weight: 800;
+        line-height: 1;
+        white-space: nowrap;
+        animation: enter 0.25s ease-out;
+      }
+      body[data-scale="sm"] .counter {
+        font-size: 30px;
+      }
+      body[data-scale="lg"] .counter {
+        font-size: 54px;
+      }
+      .counter svg {
+        flex: none;
+        width: 1.6em;
+        height: 1.6em;
+        color: #ffb323;
+      }
+      .name {
+        overflow: hidden;
+        line-height: 1.2;
+        text-overflow: ellipsis;
+        text-transform: uppercase;
+      }
+      .value {
+        min-width: 1.15em;
+        margin-left: auto;
+        color: #ffb323;
+        font-size: 2.4em;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+      }
+      .value.changed {
+        animation: bump 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+      }
+      @keyframes enter {
+        from {
+          opacity: 0;
+          transform: translateY(-12px);
+        }
+      }
+      @keyframes bump {
+        from {
+          transform: scale(1.7);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .counter,
+        .value.changed {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><div id="counters"></div></div>
+    <script>
+      (() => {
+        "use strict";
+        const SVG = "http://www.w3.org/2000/svg";
+        // Lucide icons, ISC license.
+        const ICONS = {
+          skull: [
+            "m12.5 17-.5-1-.5 1h1z",
+            "M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z",
+            "M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+            "M8 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+          ],
+          trophy: [
+            "M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2",
+            "M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2",
+            "M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3",
+            "M4 22h16",
+            "M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z",
+            "M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3",
+          ],
+          flag: [
+            "M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528",
+          ],
+          star: [
+            "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z",
+          ],
+        };
+
+        const list = document.getElementById("counters");
+        const boxes = new Map();
+
+        const span = (className, text) => {
+          const el = document.createElement("span");
+          el.className = className;
+          el.textContent = text;
+          return el;
+        };
+
+        const drawIcon = (name) => {
+          const svg = document.createElementNS(SVG, "svg");
+          const attrs = {
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": "2",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            "aria-hidden": "true",
+          };
+          for (const key of Object.keys(attrs))
+            svg.setAttribute(key, attrs[key]);
+          for (const d of ICONS[name] || ICONS.star) {
+            const path = document.createElementNS(SVG, "path");
+            path.setAttribute("d", d);
+            svg.appendChild(path);
+          }
+          return svg;
+        };
+
+        const build = (counter) => {
+          const box = {
+            root: document.createElement("div"),
+            icon: drawIcon(counter.icon),
+            iconName: counter.icon,
+            name: span("name", counter.name),
+            value: span("value", String(counter.value)),
+          };
+          box.root.className = "counter";
+          box.root.append(box.icon, box.name, box.value);
+          return box;
+        };
+
+        const update = (box, counter) => {
+          if (box.iconName !== counter.icon) {
+            const icon = drawIcon(counter.icon);
+            box.icon.replaceWith(icon);
+            box.icon = icon;
+            box.iconName = counter.icon;
+          }
+          if (box.name.textContent !== counter.name)
+            box.name.textContent = counter.name;
+          const value = String(counter.value);
+          if (box.value.textContent !== value) {
+            // A new element restarts the animation when two changes land close together.
+            const next = span("value changed", value);
+            box.value.replaceWith(next);
+            box.value = next;
+          }
+        };
+
+        const draw = (counters) => {
+          const shown = new Set(counters.map((counter) => counter.id));
+          for (const [id, box] of boxes) {
+            if (shown.has(id)) continue;
+            box.root.remove();
+            boxes.delete(id);
+          }
+          counters.forEach((counter, at) => {
+            let box = boxes.get(counter.id);
+            if (box) update(box, counter);
+            else boxes.set(counter.id, (box = build(counter)));
+            // Moving a box plays its entrance again, so only a new order moves one.
+            if (list.children[at] !== box.root)
+              list.insertBefore(box.root, list.children[at] || null);
+          });
+        };
+
+        let retryMs = 600;
+        const connect = () => {
+          const ws = new WebSocket(`ws://${location.host}/counter-ws`);
+          ws.onopen = () => {
+            retryMs = 600;
+          };
+          ws.onmessage = (ev) => {
+            try {
+              const screen = JSON.parse(ev.data);
+              document.body.dataset.position = screen.position;
+              document.body.dataset.scale = screen.scale;
+              draw(screen.counters);
+            } catch {
+              /* Ignore malformed frames. */
+            }
+          };
+          // Corneta sends an empty picture when the overlays are turned off. If it stopped by
+          // accident, viewers keep seeing the last number.
+          ws.onclose = () => {
+            setTimeout(connect, retryMs);
+            retryMs = Math.min(5000, Math.round(retryMs * 1.5));
+          };
+          ws.onerror = () => ws.close();
+        };
+        connect();
+      })();
+    </script>
+  </body>
+</html>

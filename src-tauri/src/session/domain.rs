@@ -125,6 +125,18 @@ pub fn viewers_line(t: u64, total: u64, items: &[Value]) -> Value {
     json!({ "kind": "viewers", "t": t, "total": total, "items": items })
 }
 
+/// Title and category as they change; a missing field keeps the previous value.
+pub fn stream_info_line(t: u64, title: Option<&str>, category: Option<&str>) -> Value {
+    let mut line = json!({ "kind": "info", "t": t });
+    if let Some(title) = title {
+        line["title"] = json!(title);
+    }
+    if let Some(category) = category {
+        line["category"] = json!(category);
+    }
+    line
+}
+
 /// Store absolute follower totals so sampling start time does not distort later deltas.
 pub fn followers_line(t: u64, items: &[Value]) -> Option<Value> {
     if items.is_empty() {
@@ -294,6 +306,16 @@ pub fn worth_recovering(len: u64) -> bool {
     len > 0 && len <= MAX_SESSION_BYTES
 }
 
+/// Why the next live removes a recording.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Leaving {
+    /// Past the reports Corneta keeps; the report and the chat go too.
+    Count,
+    /// Past the disk space set for recordings.
+    Space,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionMeta {
@@ -307,6 +329,10 @@ pub struct SessionMeta {
     /// Determine video availability from files, not stale recording events.
     pub has_video: bool,
     pub has_chat: bool,
+    /// Retention never removes it.
+    pub pinned: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub leaving: Option<Leaving>,
 }
 
 /// mtime is only a fallback end estimate for sessions without a recorded end.
@@ -333,6 +359,8 @@ pub fn parse_meta_line(first: &str, mtime_ms: Option<u64>) -> Option<SessionMeta
         platforms: v.get("platforms").cloned().unwrap_or_else(|| json!([])),
         has_video: false, // Populated by one shared directory scan when listing sessions.
         has_chat: false,
+        pinned: false,
+        leaving: None,
     })
 }
 
@@ -366,6 +394,24 @@ pub struct VideoPrunePlan {
     /// Only recordings with retained reports count toward the budget.
     pub total: u64,
     pub budget: u64,
+}
+
+impl VideoPrunePlan {
+    /// What applying the plan removes to get back under the budget.
+    pub fn expected(&self, protected: impl Fn(&Path) -> bool) -> Vec<&Path> {
+        let mut total = self.total;
+        let mut removed = Vec::new();
+        for (path, len) in &self.candidates {
+            if total <= self.budget {
+                break;
+            }
+            if !protected(path) {
+                total = total.saturating_sub(*len);
+                removed.push(path.as_path());
+            }
+        }
+        removed
+    }
 }
 
 /// Video retention uses bytes; session retention uses count.

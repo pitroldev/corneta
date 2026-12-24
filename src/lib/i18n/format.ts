@@ -3,6 +3,10 @@ import type { Locale } from "./locale";
 export interface Fmt {
   date: (ms: number) => string;
   time: (ms: number) => string;
+  /** Day and month in words, for a sentence. */
+  day: (ms: number) => string;
+  /** Month name; 0 is January. */
+  month: (month: number, style?: "long" | "short" | "narrow") => string;
   num: (v: number) => string;
   dec: (v: number, digits?: number) => string;
   bitrate: (kbps: number) => string;
@@ -31,6 +35,11 @@ export function makeFmt(locale: Locale): Fmt {
     hour12: false,
   });
 
+  const dayFmt = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "long",
+  });
+
   const numFmt = new Intl.NumberFormat(locale);
   const decimals = new Map<number, Intl.NumberFormat>();
   const dec = (v: number, digits = 1) => {
@@ -48,6 +57,9 @@ export function makeFmt(locale: Locale): Fmt {
   return {
     date: (ms) => dateFmt.format(ms),
     time: (ms) => timeFmt.format(ms),
+    day: (ms) => dayFmt.format(ms),
+    month: (month, style = "long") =>
+      new Date(2026, month, 1).toLocaleDateString(locale, { month: style }),
     num: (v) => numFmt.format(v),
     dec,
     bitrate: (kbps) =>

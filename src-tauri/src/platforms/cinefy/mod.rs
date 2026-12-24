@@ -88,7 +88,7 @@ pub(crate) fn counts(audience: AudienceSnapshot) -> ChannelCounts {
     if let Some(viewers) = audience.embedded_viewers.filter(|_| embedded) {
         details.insert("embeddedViewers".into(), json!(viewers));
     }
-    if let Some(title) = audience.title {
+    if let Some(title) = &audience.title {
         details.insert("title".into(), json!(title));
     }
     if let Some(started_at) = audience.started_at {
@@ -98,6 +98,8 @@ pub(crate) fn counts(audience: AudienceSnapshot) -> ChannelCounts {
         viewers,
         followers: None,
         live: Some(audience.live),
+        title: audience.title,
+        category: None,
         details,
     }
 }

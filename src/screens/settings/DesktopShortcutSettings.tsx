@@ -14,7 +14,13 @@ import {
 } from "../../lib/shortcuts";
 import { toast } from "../../lib/toast";
 
-const commands = ["toggle-live", "mark-moment", "brb"] as const;
+const commands = [
+  "toggle-live",
+  "mark-moment",
+  "brb",
+  "counter-up",
+  "counter-down",
+] as const;
 
 export function DesktopShortcutSettings() {
   const t = useT();

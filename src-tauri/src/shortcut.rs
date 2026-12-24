@@ -2,6 +2,8 @@
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::Emitter;
+#[cfg(windows)]
+use tauri::Manager;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[cfg(target_os = "linux")]
@@ -55,10 +57,28 @@ pub enum Action {
     ToggleLive,
     MarkMoment,
     Brb,
+    CounterUp,
+    CounterDown,
+    #[cfg(windows)]
+    GameChat,
+    #[cfg(windows)]
+    ChatCorner,
 }
 
+pub const ACTIONS: usize = if cfg!(windows) { 7 } else { 5 };
+
 impl Action {
-    const ALL: [Self; 3] = [Self::ToggleLive, Self::MarkMoment, Self::Brb];
+    const ALL: [Self; ACTIONS] = [
+        Self::ToggleLive,
+        Self::MarkMoment,
+        Self::Brb,
+        Self::CounterUp,
+        Self::CounterDown,
+        #[cfg(windows)]
+        Self::GameChat,
+        #[cfg(windows)]
+        Self::ChatCorner,
+    ];
 
     fn slot(self) -> usize {
         self as usize
@@ -70,6 +90,8 @@ impl Action {
             Self::ToggleLive => "toggle-live",
             Self::MarkMoment => "mark-moment",
             Self::Brb => "brb",
+            Self::CounterUp => "counter-up",
+            Self::CounterDown => "counter-down",
         }
     }
 
@@ -101,7 +123,7 @@ pub fn uses_desktop_shortcuts() -> bool {
 }
 
 // Normally one entry per action. Keep both tracked if rollback also fails, so a retry can recover.
-static ACTIVE: Mutex<[Vec<Shortcut>; 3]> = Mutex::new([Vec::new(), Vec::new(), Vec::new()]);
+static ACTIVE: Mutex<[Vec<Shortcut>; ACTIONS]> = Mutex::new([const { Vec::new() }; ACTIONS]);
 
 /// The plugin hands every pressed shortcut to a single handler.
 pub fn action_for(pressed: &Shortcut) -> Option<Action> {
@@ -112,7 +134,17 @@ pub fn action_for(pressed: &Shortcut) -> Option<Action> {
 }
 
 pub fn dispatch(app: &tauri::AppHandle, action: Action) {
-    let _ = app.emit("shortcut://action", action);
+    match action {
+        Action::CounterUp => crate::counters::change_first(app, 1),
+        Action::CounterDown => crate::counters::change_first(app, -1),
+        #[cfg(windows)]
+        Action::GameChat => crate::game_chat::toggle(app),
+        #[cfg(windows)]
+        Action::ChatCorner => crate::game_chat::next_corner(app),
+        Action::ToggleLive | Action::MarkMoment | Action::Brb => {
+            let _ = app.emit("shortcut://action", action);
+        }
+    }
 }
 
 pub fn register(app: &tauri::AppHandle, action: Action, value: &str) -> Result<(), ShortcutError> {
@@ -127,26 +159,29 @@ pub fn register(app: &tauri::AppHandle, action: Action, value: &str) -> Result<(
     }
     let manager = app.global_shortcut();
     let mut active = ACTIVE.lock().map_err(|_| ErrorCode::CleanupFailed)?;
-    replace(
-        &mut active[action.slot()],
-        value,
-        |shortcut| {
-            manager.register(shortcut).map_err(|error| {
-                // Tauri flattens global-hotkey::Error into this string variant.
-                // Its known AlreadyRegistered prefix is not translated OS text.
-                match error {
-                    tauri_plugin_global_shortcut::Error::GlobalHotkey(message)
-                        if message.starts_with("HotKey already registered:") =>
-                    {
-                        ErrorCode::InUse
-                    }
-                    _ => ErrorCode::RegisterFailed,
+    let held = &mut active[action.slot()];
+    let hold = |shortcut: Shortcut| {
+        manager.register(shortcut).map_err(|error| {
+            // Tauri flattens global-hotkey::Error into this string variant.
+            // Its known AlreadyRegistered prefix is not translated OS text.
+            match error {
+                tauri_plugin_global_shortcut::Error::GlobalHotkey(message)
+                    if message.starts_with("HotKey already registered:") =>
+                {
+                    ErrorCode::InUse
                 }
-            })
-        },
-        |shortcut| manager.unregister(shortcut).map_err(|_| ()),
-    )
-    .map_err(Into::into)
+                _ => ErrorCode::RegisterFailed,
+            }
+        })
+    };
+    let release = |shortcut: Shortcut| manager.unregister(shortcut).map_err(|_| ());
+    replace(held, value, hold, release)?;
+    // No other program gets a key while it is held, and this one does nothing without the chat.
+    #[cfg(windows)]
+    if action == Action::ChatCorner && app.get_webview_window("chat").is_none() {
+        replace(held, "", hold, release)?;
+    }
+    Ok(())
 }
 
 fn replace(
@@ -241,6 +276,18 @@ mod tests {
         ] {
             assert!(value.parse::<Shortcut>().is_ok(), "{value}");
         }
+    }
+
+    #[test]
+    fn the_keys_that_come_set_are_valid_and_different() {
+        let settings = crate::config::Settings::default();
+        let [live, game, corner] = [
+            settings.live_shortcut,
+            settings.game_chat_shortcut,
+            settings.chat_corner_shortcut,
+        ]
+        .map(|key| key.parse::<Shortcut>().expect("a valid key"));
+        assert!(live != game && live != corner && game != corner);
     }
 
     #[test]

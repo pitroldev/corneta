@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
@@ -424,7 +424,13 @@ fn retention_preserves_the_report_and_chat_of_a_preparing_recording() {
         store.create(path, &json!({"synthetic": true}));
         store.create(&chat_path(path), &json!({"synthetic": true}));
     }
-    let pruned = super::prune_sessions_with(&store, Path::new("/s"), 0, |path| path == protected);
+    let pruned = super::prune_sessions_with(
+        &store,
+        Path::new("/s"),
+        0,
+        |path| path == protected,
+        |_| true,
+    );
     assert_eq!(pruned, ["2000"]);
     assert!(store.read(protected).is_some());
     assert!(store.read(&chat_path(protected)).is_some());
@@ -634,7 +640,8 @@ fn prune_never_deletes_foreign_or_lookalike_files() {
         0,
         false,
     );
-    let pruned = super::prune_sessions_with(&super::store::DiskStore, &sessions, 0, |_| false);
+    let pruned =
+        super::prune_sessions_with(&super::store::DiskStore, &sessions, 0, |_| false, |_| true);
     super::remove_recordings_of(&super::store::DiskStore, &imported, &pruned);
 
     assert!(
@@ -712,7 +719,8 @@ fn prune_does_not_follow_links_out_of_its_folders() {
         0,
         false,
     );
-    let pruned = super::prune_sessions_with(&super::store::DiskStore, &sessions, 0, |_| false);
+    let pruned =
+        super::prune_sessions_with(&super::store::DiskStore, &sessions, 0, |_| false, |_| true);
     super::remove_recordings_of(&super::store::DiskStore, &imported, &pruned);
 
     assert!(intact(&victim));
@@ -745,7 +753,13 @@ fn session_prune_removes_its_recordings_from_the_configured_folder_and_nothing_e
     let entries: Vec<(&str, &str)> = files.iter().map(|(p, b)| (p.as_str(), *b)).collect();
     let store = MemStore::with(&entries);
     let protected = PathBuf::from(format!("/s/{PREPARING}.ndjson"));
-    let pruned = super::prune_sessions_with(&store, Path::new("/s"), 1, |path| path == protected);
+    let pruned = super::prune_sessions_with(
+        &store,
+        Path::new("/s"),
+        1,
+        |path| path == protected,
+        |_| true,
+    );
     assert_eq!(pruned, [OLDER]);
     super::remove_recordings_of(&store, Path::new("/v"), &pruned);
     for gone in [
@@ -894,7 +908,7 @@ fn session_pruning_removes_chat_siblings() {
         ("/s/2000.ndjson", "{\"kind\":\"meta\"}\n"),
         ("/s/2000.chat.ndjson", "{\"t\":1}\n"),
     ]);
-    super::prune_sessions(&store, Path::new("/s"), 1);
+    super::prune_sessions_with(&store, Path::new("/s"), 1, |_| false, |_| true);
 
     assert!(!store.exists("/s/1000.ndjson"));
     assert!(!store.exists("/s/1000.chat.ndjson"));
@@ -981,4 +995,116 @@ fn attachment_deletion_is_idempotent_and_propagates_real_errors() {
     assert!(super::remove_attachment(&root).is_err());
     assert!(root.is_dir());
     std::fs::remove_dir(root).unwrap();
+}
+
+fn finished_live(workspace: &PruneWorkspace, id: &str) {
+    let start: u64 = id.parse().unwrap();
+    let journal: String = [
+        domain::meta_line(start, "per-platform", vec![]),
+        domain::viewers_line(start + 1_000, 7, &[]),
+        domain::end_line(start + 60_000),
+    ]
+    .iter()
+    .map(|line| format!("{line}\n"))
+    .collect();
+    std::fs::write(workspace.journal(id), journal).unwrap();
+    let chat = chat_path(&workspace.sessions().join(format!("{id}.ndjson")));
+    std::fs::write(chat, "{\"t\":1,\"m\":\"oi\"}\n").unwrap();
+}
+
+#[test]
+fn retention_removes_what_was_announced_and_never_a_pinned_live() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    let mut videos = Vec::new();
+    for id in [UNKNOWN, OLDER, KEPT] {
+        finished_live(&workspace, id);
+        videos.push(workspace.file(&sessions, &format!("{id}.mp4")));
+    }
+    super::history::save(&sessions, &sessions.join(format!("{UNKNOWN}.ndjson"))).unwrap();
+    super::history::set_pinned(&sessions, UNKNOWN, true).unwrap();
+    let pinned = super::history::pinned(&sessions).unwrap();
+
+    let by_count = super::expected_session_prune(store, &sessions, 1, &pinned);
+    assert_eq!(by_count, HashSet::from([OLDER.to_string()]));
+    let by_space =
+        super::expected_video_prune(store, &sessions, None, 0, false, &by_count, &pinned);
+    assert_eq!(by_space, HashSet::from([KEPT.to_string()]));
+
+    assert_eq!(super::prune_sessions(store, &sessions, 1), [OLDER]);
+    let over_budget = super::prune_videos_in(store, &sessions, None, 0, false);
+    assert!(
+        intact(&videos[0]),
+        "a pinned recording ignores the space limit"
+    );
+    assert!(!videos[1].exists() && !videos[2].exists());
+    assert_eq!(over_budget, SYNTHETIC.len() as u64);
+    assert!(sessions.join(format!("{UNKNOWN}.chat.ndjson")).is_file());
+    assert!(!sessions.join(format!("{OLDER}.chat.ndjson")).exists());
+    let lives = super::history::list(&sessions).unwrap();
+    assert_eq!(
+        lives
+            .iter()
+            .map(|live| live.id.as_str())
+            .collect::<Vec<_>>(),
+        [KEPT, OLDER, UNKNOWN],
+        "the removed report leaves its summary behind"
+    );
+}
+
+#[test]
+fn the_list_shows_a_platform_that_joined_after_the_start() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let target = |id: &str, enabled: bool| -> crate::config::Target {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "platformId": id, "name": id, "enabled": enabled, "protocol": "rtmp",
+            "ingestUrl": "rtmp://127.0.0.1/app", "hasKey": true,
+            "encoding": { "action": "copy", "encoder": "auto" },
+        }))
+        .unwrap()
+    };
+    let mut config = crate::config::AppConfig {
+        targets: vec![target("first", true), target("late", false)],
+        ..Default::default()
+    };
+    let path = sessions.join(format!("{KEPT}.ndjson"));
+    let start: u64 = KEPT.parse().unwrap();
+    std::fs::write(&path, format!("{}\n", super::meta_of(start, &config))).unwrap();
+    config.targets[1].enabled = true;
+    super::record_platforms(&path, &config);
+    super::end_session(&path);
+    super::history::save(&sessions, &path).unwrap();
+
+    let names = |list: &[super::SessionMeta]| -> Vec<String> {
+        list[0]
+            .platforms
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|platform| platform["platformId"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mut list = super::list_in(&super::store::DiskStore, &sessions, &[]);
+    assert_eq!(names(&list), ["first"]);
+    super::add_late_platforms(&mut list, &super::history::load(&sessions).unwrap());
+    assert_eq!(names(&list), ["first", "late"]);
+}
+
+#[test]
+fn nothing_leaves_while_the_history_is_unreadable() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    finished_live(&workspace, KEPT);
+    let video = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    let orphan = workspace.file(&sessions, &format!("{UNKNOWN}.mp4"));
+    std::fs::create_dir(sessions.join("history.ndjson")).unwrap();
+
+    assert!(super::prune_sessions(store, &sessions, 0).is_empty());
+    super::prune_videos_in(store, &sessions, None, 0, false);
+    assert!(sessions.join(format!("{KEPT}.ndjson")).is_file());
+    assert!(intact(&video), "it could be pinned");
+    assert!(!orphan.exists(), "a recording without a report has no pin");
 }
