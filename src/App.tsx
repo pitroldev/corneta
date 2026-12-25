@@ -19,6 +19,7 @@ import { toast } from "./lib/toast";
 import { brbSlateGeneration, renderBrbSlatePng } from "./lib/brbSlate";
 import { saveMarker } from "./lib/saveMarker";
 import { LiveNotice } from "./components/LiveNotice";
+import { OpenGameNotice, OpenGameWatch } from "./components/OpenGame";
 import { bindAttention } from "./lib/liveAttention";
 import { runWhenIdle } from "./lib/idle";
 import { useGameChat } from "./lib/useGameChat";
@@ -168,6 +169,7 @@ export default function App() {
   const bindAuthFlow = useStore((s) => s.bindAuthFlow);
   const setupOauth = useStore((s) => s.setupOauth);
   const liveState = useStore((s) => s.snapshot.state);
+  const onAir = liveState === "live" || liveState === "starting";
   const ingestLive = useStore((s) => s.snapshot.ingestLive ?? false);
   const down = useStore((s) => s.downCount);
   const theme = useStore((s) => s.config?.settings.theme ?? "dark");
@@ -560,6 +562,7 @@ export default function App() {
 
           {/* The Live screen shows the same status in its own bar. */}
           {screen !== "golive" && <LiveNotice />}
+          {screen !== "golive" && <OpenGameNotice />}
           {screen !== "golive" && <LiveBar onOpen={() => navigate("golive")} />}
         </div>
 
@@ -668,6 +671,7 @@ export default function App() {
         </Suspense>
         <TelemetryConsentNotice />
         {loaded && <DeckPairPrompt />}
+        {loaded && (screen === "golive" || onAir) && <OpenGameWatch />}
       </div>
     </MotionConfig>
   );

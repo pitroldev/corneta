@@ -1541,6 +1541,7 @@ fn normalize_error_code(value: &str) -> &str {
         | "target_output_stalled"
         | "target_encoder_fallback"
         | "youtube_auto_provision_failed"
+        | "instagram_auto_provision_failed"
         | "oauth_broker_failed"
         | "oauth_refresh_failed"
         | "setup_bootstrap_failed"
@@ -3145,6 +3146,10 @@ mod tests {
     fn diagnostic_summary_omits_names_urls_titles_and_paths() {
         let mut config = AppConfig::default();
         config.settings.stream_title = "Meu nome real".into();
+        config.settings.stream_overrides = serde_json::from_value(serde_json::json!({
+            "youtube": { "title": "Meu nome real no YouTube", "tags": ["Pessoa"] }
+        }))
+        .unwrap();
         config.settings.record_video_dir = r"C:\Users\Pessoa\Videos".into();
         let text = serde_json::to_string(&diagnostic_config_summary(&config)).unwrap();
         assert!(!text.contains("Meu nome real"));

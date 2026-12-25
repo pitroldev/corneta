@@ -40,12 +40,15 @@ mod renditions;
 mod replay_commands;
 mod replay_media;
 mod resources;
+mod scene_crops;
 mod session;
 mod shortcut;
 mod silence_watch;
 mod splicer;
 #[cfg(windows)]
 mod store_updater;
+mod stream_cover;
+mod stream_info;
 mod studio;
 mod telemetry;
 mod updater;
@@ -197,8 +200,9 @@ fn shutdown_engine(app: &tauri::AppHandle) {
     studio::stop(&app.state::<AppState>().studio);
     overlay::stop(&app.state::<AppState>().overlay);
     deck::shutdown(app);
-    commands::kill_engine_for_shutdown(app);
-    commands::close_auto_broadcasts(app, generation, false);
+    let was_on_air = commands::kill_engine_for_shutdown(app);
+    let end = commands::live_end_on_quit(app, was_on_air);
+    commands::close_auto_broadcasts(app, generation, end);
 }
 
 fn record_exit(app: &tauri::AppHandle) {
@@ -439,6 +443,9 @@ pub fn run() {
             commands::get_config,
             commands::take_config_notice,
             commands::obs_environment,
+            commands::obs_captured_game,
+            commands::obs_scenes,
+            commands::obs_scene_pictures,
             commands::open_obs,
             commands::pick_ingest_port,
             commands::run_rehearsal,
@@ -467,6 +474,8 @@ pub fn run() {
             commands::reencode_target,
             commands::set_force_brb,
             commands::latest_session_ended_at,
+            commands::dropped_live,
+            commands::end_dropped_live,
             commands::list_sessions,
             commands::list_lives,
             commands::set_session_pinned,
@@ -515,7 +524,10 @@ pub fn run() {
             platforms::youtube::account::youtube_broadcast_recovery_status,
             platforms::youtube::account::youtube_retry_broadcast_cleanup,
             platforms::youtube::account::youtube_acknowledge_unknown_broadcast,
-            auth::set_stream_info,
+            stream_info::set_stream_info,
+            stream_info::stream_tags,
+            stream_cover::pick_stream_cover,
+            stream_cover::stream_cover,
             auth::search_stream_categories,
             auth::chat_moderate,
             commands::alerts_start,
@@ -585,8 +597,10 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     session::recover_incomplete_sessions(&handle);
+                    commands::watch_dropped_live(&handle);
                     remove_retired_ocr_models(&handle);
                     let cfg = config::load(&handle);
+                    stream_cover::remove_unused(&handle, &cfg);
                     let dir = recorder::resolve_dir(&handle, &cfg.settings.record_video_dir);
                     if let Some(dir) = dir.as_deref() {
                         recorder::remove_orphan_temporaries(dir);

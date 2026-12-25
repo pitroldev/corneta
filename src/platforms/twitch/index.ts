@@ -74,7 +74,12 @@ export const twitchAccount: AccountProviderSpec = {
   keyScope: "channel:read:stream_key",
   fetchKeyTitle: "platforms.key.fetchTitle",
   connect: "fetch-key",
-  pt: { with: "com a Twitch", of: "da Twitch" },
+  streamInfo: {
+    titleMax: 140,
+    tags: { max: 10, maxLength: 25 },
+    games: true,
+  },
+  pt: { with: "com a Twitch", of: "da Twitch", on: "na Twitch" },
   readStatus(status) {
     const a = status as AuthStatus & TwitchStatus;
     return {

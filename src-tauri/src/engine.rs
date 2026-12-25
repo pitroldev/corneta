@@ -2,6 +2,7 @@ mod abr;
 mod args;
 mod hybrid;
 mod runtime;
+mod scenes;
 
 // MediaMTX can deliver AAC before the next video keyframe. Let FFmpeg probe until it knows the dimensions.
 pub(crate) const RTMP_VIDEO_INPUT_OPTIONS: [&str; 2] = ["-rtmp_enhanced_codecs", "hvc1,av01"];
@@ -25,6 +26,7 @@ pub use hybrid::{
     CopyLimits, SourceSignal,
 };
 pub use runtime::{
-    EngineActivityGuard, EngineRuntime, EngineSnapshot, LiveOutputs, ObsStats, PlatformCheck,
-    PlatformCheckState, RecorderLaunch, TargetStatus,
+    EngineActivityGuard, EngineRuntime, EngineSnapshot, LiveOutputs, LostBroadcast, ObsStats,
+    Parking, PlatformCheck, PlatformCheckState, RecorderLaunch, TargetStatus,
 };
+pub(crate) use scenes::{accept_scene_changes, crop_command, EncoderLine, EncoderLog, SceneSlots};

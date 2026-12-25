@@ -16,6 +16,11 @@ in English and Portuguese, with the installers.
 - **Join a platform mid-stream:** a destination left out when you went live can enter with **Join now**, without dropping the others.
 - **Month and year recap:** **Reports** adds up every platform for each month and year, with hours on air, the biggest crowd and the game that drew it, plus an image ready to post.
 - **Streams you keep:** Corneta warns you before a report or recording goes away and lets you keep it for good. Every stream that leaves the last 50 reports keeps its summary, and the list can be searched by title and game.
+- **Title, tags and cover for each platform:** keep one general title and change it only where you want. Twitch and Kick take tags, and YouTube takes a title and a cover of its own.
+- **Back to the same YouTube live:** when a live drops, Corneta shows that it is still open on YouTube and how many people are waiting. **Go back to it** goes on in the same video. You can also start another one or end it. Going live again within an hour goes back by itself, and after that hour Corneta ends it.
+- **A crop for each OBS scene:** the vertical version can frame each scene in its own way, and it changes together with the scene during the stream. It needs OBS connected to Corneta.
+- **Category that follows the game:** when the game capture in OBS is set to one window, Corneta notices the game and offers to change the category on Twitch and Kick. Nothing changes until you accept. Windows only.
+- **Instagram without the key:** a professional account linked to a Facebook Page signs in once, and its live opens and ends together with the others. Instagram usually allows up to an hour per live. The sign-in appears once Meta approves it for Corneta.
 - Repeated questions can be read aloud on macOS, with a voice from the system, and on Linux, with the `espeak-ng` package.
 - On Linux, Corneta finds and opens OBS installed as a snap. When OBS comes without the Browser source, as in the Ubuntu and Debian packages, Corneta explains which one to install for alerts and chat on screen.
 
@@ -27,6 +32,10 @@ in English and Portuguese, with the installers.
 - Converted versions keep picture and sound closer together at 30 fps.
 - Vertical versions with a separate camera area use less CPU on NVIDIA cards.
 - Corneta stops drawing its window while it is minimized or in the tray, and rests its animations while you use another program.
+- The Instagram guide shows where to click, one step at a time, and during the stream Corneta reminds you that nobody sees it until you press **Go live** on Instagram.
+- When Corneta gives up on a stream because of an error, the automatic YouTube broadcast stays open for you to go back to it, instead of ending.
+- When a live falls because of an error, the message says that it fell and what to do about it, instead of treating it as one that never started.
+- When a sign-in fails, the reason stays under its button.
 - The recording space limit is applied when you go live and no longer when Corneta opens, so nothing is deleted before the warning.
 
 ### Fixed
@@ -34,6 +43,8 @@ in English and Portuguese, with the installers.
 - Adding the chat overlay to OBS no longer replaces the alerts overlay.
 - The list of connected chats shows both platforms when your channel has the same name on two of them.
 - The preview of a report's recap image fits the window instead of being cut off.
+- Trying a destination again right after it fails no longer leaves it stopped.
+- The pause screen keeps its exact colors on every destination.
 - **Find camera** recognizes the streamer in more webcams, including dark rooms and faces that fill the screen, and avoids picking a character, photo or emote instead.
 - The camera area of a suggested clip follows the edges of the webcam instead of running into the content next to it. A webcam beside the content is no longer repeated in the content area.
 - On macOS and Linux, the recap image can be copied and saved.

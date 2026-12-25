@@ -10,7 +10,7 @@ import type {
   VideoPreset,
 } from "./types";
 import { PLATFORMS, isVertical, presetOf } from "./platforms";
-import { reframeKey } from "./reframe";
+import { framingKey } from "./reframe";
 
 // Reference workload: one 1080p60 encode.
 const REF_PIXELS_PER_SEC = 1920 * 1080 * 60;
@@ -71,9 +71,7 @@ function recommended(t: Target) {
 function renditionKey(t: Target, p: VideoPreset): string {
   const feed = t.encoding.sourceFeed ?? "primary";
   const rf =
-    feed === "primary" && p.height > p.width
-      ? reframeKey(t.encoding.reframe)
-      : feed;
+    feed === "primary" && p.height > p.width ? framingKey(t.encoding) : feed;
   return `${feed}:${p.width}x${p.height}@${p.fps}:${p.videoBitrateKbps}:${p.audioBitrateKbps}:${p.keyframeSec}:${t.encoding.encoder}:${rf}`;
 }
 

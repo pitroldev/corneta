@@ -10,6 +10,11 @@ use tungstenite::Message;
 use crate::engine::ObsStats;
 use crate::i18n::Msg;
 
+mod game;
+mod scene;
+pub use game::captured_game;
+pub(crate) use scene::{follow_scenes, scene_pictures, scenes, SceneChange};
+
 type Socket = tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>;
 
 #[cfg(all(
@@ -904,13 +909,18 @@ pub fn remove_input(host: &str, port: u16, password: &str, input_name: &str) -> 
     }
 }
 
-/// Stats are best-effort; unavailable OBS must not interrupt streaming.
+/// The game changes far less than the stats.
+const GAME_EVERY: u32 = 5;
+
+/// Stats are best-effort; unavailable OBS must not interrupt streaming. The captured game comes
+/// over the same connection, because OBS can announce each new one to the streamer.
 pub fn poll_stats(
     host: &str,
     port: u16,
     password: &str,
     running: &Arc<AtomicBool>,
     mut on_stats: impl FnMut(ObsStats),
+    mut on_game: impl FnMut(Option<String>),
 ) {
     let mut socket = match connect_identify(host, port, password) {
         Ok(s) => s,
@@ -926,7 +936,13 @@ pub fn poll_stats(
     log::info!("OBS stats: connected; collecting render and encode lag");
 
     let num = |v: &Value, k: &str| v.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0);
-    while running.load(Ordering::Relaxed) {
+    for round in 0u32.. {
+        if !running.load(Ordering::Relaxed) {
+            break;
+        }
+        if round.is_multiple_of(GAME_EVERY) {
+            on_game(game::read(&mut socket).ok().flatten());
+        }
         let stats = request(&mut socket, "GetStats", "corneta-stats");
         let status = request(&mut socket, "GetStreamStatus", "corneta-status");
         match (stats, status) {
@@ -1055,7 +1071,6 @@ fn link_idle(error: &tungstenite::Error) -> bool {
         if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut))
 }
 
-/// Sends a request and waits for its response, applying events that arrive in between.
 fn link_call(
     socket: &mut Socket,
     state: &mut LinkState,
@@ -1063,8 +1078,21 @@ fn link_call(
     req_type: &str,
     data: Value,
 ) -> Result<Value, String> {
+    call_while(socket, seq, req_type, data, |event| {
+        apply_link_event(state, event);
+    })
+}
+
+/// Sends a request and waits for its response, handing over the events that arrive in between.
+fn call_while(
+    socket: &mut Socket,
+    seq: &mut u64,
+    req_type: &str,
+    data: Value,
+    mut on_event: impl FnMut(&Value),
+) -> Result<Value, String> {
     *seq += 1;
-    let id = format!("corneta-deck-{seq}");
+    let id = format!("corneta-{seq}");
     send_json(
         socket,
         &json!({ "op": 6, "d": { "requestType": req_type, "requestId": id, "requestData": data } }),
@@ -1077,9 +1105,7 @@ fn link_call(
                     continue;
                 };
                 match message.get("op").and_then(Value::as_i64) {
-                    Some(5) => {
-                        apply_link_event(state, &message);
-                    }
+                    Some(5) => on_event(&message),
                     Some(7)
                         if message.pointer("/d/requestId").and_then(Value::as_str) == Some(&id) =>
                     {

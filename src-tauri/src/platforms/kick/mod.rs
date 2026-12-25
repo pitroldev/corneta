@@ -16,6 +16,7 @@ use crate::auth::{
     bootstrap_client_id, bootstrap_enabled, keep_client_id, own_creds, AccountChannel, OauthConfig,
 };
 use crate::config::ChatSource;
+use crate::stream_info::{Sent, StreamInfo};
 
 pub struct Kick;
 
@@ -163,13 +164,12 @@ impl AccountProvider for Kick {
         Some(account::kick_live_status(app))
     }
 
-    fn set_stream_info(
-        &self,
-        app: &AppHandle,
-        title: &str,
-        category: &str,
-    ) -> Result<Option<String>, String> {
-        account::kick_set_info(app, title, category)
+    fn set_stream_info(&self, app: &AppHandle, info: &StreamInfo) -> Result<Sent, String> {
+        account::kick_set_info(app, info)
+    }
+
+    fn stream_tags(&self, app: &AppHandle) -> Option<Result<Vec<String>, String>> {
+        Some(account::kick_tags(app))
     }
 
     fn search_categories(

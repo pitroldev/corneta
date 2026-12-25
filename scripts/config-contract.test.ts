@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { format } from "prettier";
 import { describe, expect, it, vi } from "vitest";
 import {
   addProfile,
@@ -63,6 +64,11 @@ function scenarios(): { name: string; config: AppConfig }[] {
       youtubeMadeForKids: true,
       youtubeAutoLive: false,
       streamTitle: "Live de teste",
+      streamOverrides: {
+        twitch: { tags: ["Português", "SemSpoiler"] },
+        kick: { title: "Só na Kick", tags: [] },
+        youtube: { cover: "0123456789abcdef0123456789abcdef" },
+      },
       blackScreenAlert: true,
     },
   };
@@ -82,6 +88,9 @@ function scenarios(): { name: string; config: AppConfig }[] {
                 top: { x: 1, y: 1, zoom: 0.3 },
                 splitRatio: 0.4,
               },
+              sceneReframes: [
+                { scene: "Só conversa", x: 0.1, y: 0.5, zoom: 0.8 },
+              ],
             },
           }
         : t,
@@ -96,15 +105,17 @@ function scenarios(): { name: string; config: AppConfig }[] {
     { name: "platforms synced from onboarding", config: synced },
     { name: "settings changed", config: settings },
     {
-      name: "vertical destination split into camera and game",
+      name: "vertical destination split into camera and game, with a scene of its own",
       config: reframed,
     },
   ];
 }
 
 describe("configuration contract with the native validator", () => {
-  it("matches the fixture the Rust tests validate", () => {
-    const actual = `${JSON.stringify(scenarios(), null, 2)}\n`;
+  it("matches the fixture the Rust tests validate", async () => {
+    const actual = await format(JSON.stringify(scenarios(), null, 2), {
+      parser: "json",
+    });
     if (process.env.UPDATE_CONFIG_CONTRACT === "1") {
       writeFileSync(FIXTURE, actual);
     }

@@ -153,52 +153,60 @@ export function CheckRow({
   );
 }
 
-export function StatePill({ state }: { state: TargetState }) {
+/** "ended": the platform closed the live by its own rules, which is no failure. */
+export function StatePill({ state }: { state: TargetState | "ended" }) {
   const t = useT();
-  const map: Record<TargetState, { label: string; cls: string; dot: string }> =
-    {
-      idle: {
-        label: t("golive.state.idle"),
-        cls: "text-ink-faint",
-        dot: "bg-ink-faint",
-      },
-      connecting: {
-        label: t("golive.state.connecting"),
-        cls: "text-warn",
-        dot: "bg-warn animate-pulse",
-      },
-      live: {
-        label: t("golive.state.live"),
-        cls: "text-ok",
-        dot: "bg-live",
-      },
-      reconnecting: {
-        label: t("golive.state.reconnecting"),
-        cls: "text-warn",
-        dot: "bg-warn animate-pulse",
-      },
-      error: { label: t("golive.state.error"), cls: "text-bad", dot: "bg-bad" },
-      paused: {
-        label: t("golive.state.paused"),
-        cls: "text-ink-muted",
-        dot: "bg-ink-faint",
-      },
-      waiting: {
-        label: t("golive.state.waiting"),
-        cls: "text-info",
-        dot: "bg-info animate-pulse",
-      },
-      "signal-lost": {
-        label: t("golive.state.signalLost"),
-        cls: "text-bad",
-        dot: "bg-bad animate-pulse",
-      },
-      brb: {
-        label: t("golive.state.brb"),
-        cls: "text-brass",
-        dot: "bg-brass animate-pulse",
-      },
-    };
+  const map: Record<
+    TargetState | "ended",
+    { label: string; cls: string; dot: string }
+  > = {
+    idle: {
+      label: t("golive.state.idle"),
+      cls: "text-ink-faint",
+      dot: "bg-ink-faint",
+    },
+    connecting: {
+      label: t("golive.state.connecting"),
+      cls: "text-warn",
+      dot: "bg-warn animate-pulse",
+    },
+    live: {
+      label: t("golive.state.live"),
+      cls: "text-ok",
+      dot: "bg-live",
+    },
+    reconnecting: {
+      label: t("golive.state.reconnecting"),
+      cls: "text-warn",
+      dot: "bg-warn animate-pulse",
+    },
+    error: { label: t("golive.state.error"), cls: "text-bad", dot: "bg-bad" },
+    ended: {
+      label: t("golive.state.ended"),
+      cls: "text-warn",
+      dot: "bg-warn",
+    },
+    paused: {
+      label: t("golive.state.paused"),
+      cls: "text-ink-muted",
+      dot: "bg-ink-faint",
+    },
+    waiting: {
+      label: t("golive.state.waiting"),
+      cls: "text-info",
+      dot: "bg-info animate-pulse",
+    },
+    "signal-lost": {
+      label: t("golive.state.signalLost"),
+      cls: "text-bad",
+      dot: "bg-bad animate-pulse",
+    },
+    brb: {
+      label: t("golive.state.brb"),
+      cls: "text-brass",
+      dot: "bg-brass animate-pulse",
+    },
+  };
   const m = map[state] ?? map.idle;
   return (
     <span

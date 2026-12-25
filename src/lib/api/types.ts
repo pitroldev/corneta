@@ -41,6 +41,7 @@ import type {
   EngineSnapshot,
   ObsCheck,
   ObsEnvironment,
+  ObsScenes,
   Reframe,
   RehearsalReport,
   ObsVideo,
@@ -51,10 +52,22 @@ import type {
   DeckStatus,
   PlatformMark,
   RecordDirCheck,
+  DroppedLiveInfo,
   LiveSummary,
   SessionMeta,
+  StreamOverrides,
   Viewers,
 } from "../types";
+
+/** How a platform took a title, category, tags or cover. */
+export interface StreamInfoResult {
+  ok: boolean;
+  error?: string;
+  /** Part of it did not go. */
+  warn?: string;
+  /** Nothing to change yet: it goes with the broadcast the next live opens. */
+  later?: boolean;
+}
 
 export interface ClipSegmentSlice {
   path: string;
@@ -123,8 +136,12 @@ export interface CornetaApi {
   detectEncoders(): Promise<EncoderInfo[]>;
   testUpload(): Promise<number>; // Mbps
   setAutostart(enabled: boolean): Promise<void>;
-  start(operationId?: string): Promise<void>;
+  /** `resume`: go back to a broadcast a live that fell left open, or open another. */
+  start(operationId?: string, resume?: boolean): Promise<void>;
   stop(operationId?: string): Promise<void>;
+  /** The live that fell and can go on in the same broadcast. */
+  droppedLive(): Promise<DroppedLiveInfo | null>;
+  endDroppedLive(): Promise<void>;
   /** Send the running live to one more destination; the others keep their connections. */
   joinTarget(targetId: string): Promise<void>;
   setTargetPaused(targetId: string, paused: boolean): Promise<void>;
@@ -244,12 +261,24 @@ export interface CornetaApi {
   youtubeBroadcastRecoveryStatus(): Promise<"none" | "pending" | "unknown">;
   youtubeRetryBroadcastCleanup(): Promise<void>;
   youtubeAcknowledgeUnknownBroadcast(confirmed: boolean): Promise<void>;
-  setStreamInfo(
-    title: string,
-    category?: string,
-  ): Promise<Record<string, { ok: boolean; error?: string; warn?: string }>>;
+  /** What is left out stays as it is on the platforms. */
+  setStreamInfo(info: {
+    title?: string;
+    category?: string;
+    overrides?: StreamOverrides;
+    /** Leaves the other accounts out. */
+    platforms?: AccountPlatform[];
+  }): Promise<Record<string, StreamInfoResult>>;
+  /** Tags the platform shows now. */
+  streamTags(platform: AccountPlatform): Promise<string[]>;
+  /** Asks for a picture; null when the user gives up. */
+  pickStreamCover(): Promise<string | null>;
+  /** Data URL of a stored cover; empty when the file is gone. */
+  streamCover(name: string): Promise<string>;
   /** Best effort: a platform that fails only leaves its matches out. */
   searchStreamCategories(query: string): Promise<CategorySuggestion[]>;
+  /** Title of the game window the OBS scene on air captures; null when OBS cannot tell. */
+  capturedGame(): Promise<string | null>;
   /** Saves the user's own OAuth app for an account and switches to it. */
   accountSaveOwnCredentials(
     platform: AccountPlatform,
@@ -354,6 +383,12 @@ export interface CornetaApi {
   obsAutoconfigure(): Promise<void>;
   obsVideoCheck(): Promise<ObsVideoCheck>;
   obsVideoApply(): Promise<ObsVideo>;
+  obsScenes(): Promise<ObsScenes>;
+  /** A still of each scene, on air or not, delivered one by one as a data URL. */
+  obsScenePictures(
+    scenes: string[],
+    onPicture: (scene: string, picture: string) => void,
+  ): Promise<void>;
   /** Restores the OBS video saved before Corneta's first adjustment. */
   obsVideoUndo(): Promise<void>;
   /** The report marker is always written; the result lists the platforms that were asked too. */

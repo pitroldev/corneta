@@ -52,7 +52,7 @@ export const privacyTldrEn = {
     "Corneta creates no account and needs no sign-up. In the app, usage data is sent only if you enable it. Crash reports start on without a previous choice and can be turned off. Your previous choices are kept.",
     "Stream keys and tokens live in your operating system’s credential vault, never on our servers.",
     "Settings, chat, alerts and stream reports live in files on your computer.",
-    "Only the Kick sign-in passes through our servers — in transit, never stored. Twitch and YouTube talk straight to your app.",
+    "Only the Kick and Instagram sign-ins pass through our servers — in transit, never stored. Twitch and YouTube talk straight to your app.",
     "This website measures only route, language, download clicks and technical errors, with no analytics cookies, replay, page text or link to the app; you can turn these metrics off below.",
   ],
   note: "This summary is a reading courtesy and does not replace the full text below.",
@@ -100,8 +100,8 @@ export function PrivacyBodyEn() {
           </li>
           <li>
             <strong>The sign-in API</strong> — a minimal service on this same
-            domain that helps the app finish the Kick sign-in and find out which
-            sign-in providers are available.
+            domain that helps the app finish the Kick and Instagram sign-ins and
+            find out which sign-in providers are available.
           </li>
           <li>
             <strong>The Corneta app</strong> — the program you install on
@@ -201,9 +201,9 @@ export function PrivacyBodyEn() {
         <p>
           For you to sign in with your account and use chat, alerts and
           automatic broadcast creation, the app needs to complete a sign-in
-          (OAuth) flow with each platform. Two of the three platforms talk{" "}
-          <strong>directly</strong> to your computer; only Kick requires a
-          server secret, and that’s why it comes through here.
+          (OAuth) flow with each platform. Twitch and YouTube talk{" "}
+          <strong>directly</strong> to your computer; Kick and Instagram require
+          a server secret, and that’s why they come through here.
         </p>
 
         <LegalTable>
@@ -253,6 +253,46 @@ export function PrivacyBodyEn() {
                 <td>Kick’s refresh token.</td>
                 <td>Asks Kick for a new token and hands it to your app.</td>
               </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/oauth/kick/revoke</code>
+                </td>
+                <td>Kick’s token, when you sign out.</td>
+                <td>Asks Kick to cancel the token.</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/oauth/instagram/start</code>
+                </td>
+                <td>The PKCE challenge created by your app.</td>
+                <td>Takes your browser to Meta’s sign-in page.</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/oauth/instagram/callback</code>
+                </td>
+                <td>
+                  Meta’s temporary authorisation code and the PKCE challenge.
+                </td>
+                <td>Signs the code and takes the browser back to your app.</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/oauth/instagram/exchange</code>
+                </td>
+                <td>The signed code and the PKCE verifier.</td>
+                <td>
+                  Forwards the code to <code>graph.facebook.com</code> along
+                  with the client secret and hands the token back to your app.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/oauth/instagram/refresh</code>
+                </td>
+                <td>The current Instagram token.</td>
+                <td>Asks Meta for a new token and hands it to your app.</td>
+              </tr>
             </tbody>
           </table>
         </LegalTable>
@@ -284,13 +324,14 @@ export function PrivacyBodyEn() {
 
         <h3>Abuse protection</h3>
         <p>
-          To reduce abuse, each server instance limits attempts based on the IP
-          to 20 code exchanges and 60 token refreshes per 60-second window.
-          Counters are not shared between instances. In the limiter’s memory,
-          the key is an identifier derived from the IP with a temporary secret
-          (HMAC), not the IP itself. The limiter neither persists these counters
-          nor sends them to a remote database; hosting access logs are handled
-          separately.
+          To reduce abuse, each server instance limits attempts based on the IP.
+          Per 60-second window, that’s 20 code exchanges, 60 token refreshes and
+          30 token cancellations, plus 20 openings and 20 returns of the
+          Instagram sign-in. Counters are not shared between instances. In the
+          limiter’s memory, the key is an identifier derived from the IP with a
+          temporary secret (HMAC), not the IP itself. The limiter neither
+          persists these counters nor sends them to a remote database; hosting
+          access logs are handled separately.
         </p>
         <Callout>
           Twitch sign-in uses the device code flow and YouTube uses PKCE
@@ -317,8 +358,9 @@ export function PrivacyBodyEn() {
           </li>
           <li>
             <strong>Settings</strong> — destinations, per-platform quality,
-            preferences, profiles, stream title — live in a local config file
-            that you can export and import whenever you want.
+            preferences, profiles, stream title and tags — live in a local
+            config file that you can export and import whenever you want. The
+            cover you choose for the stream is kept in a folder next to it.
           </li>
           <li>
             <strong>Chat, alerts and viewer counts</strong> arrive from the
@@ -421,8 +463,8 @@ export function PrivacyBodyEn() {
         <ul>
           <li>
             <strong>Performance of a contract</strong> (art. 7º, V) — processing
-            Kick’s code and tokens is what lets us deliver the sign-in feature
-            you asked for when you clicked sign in.
+            the code and tokens from Kick and Instagram is what lets us deliver
+            the sign-in feature you asked for when you clicked sign in.
           </li>
           <li>
             <strong>Legitimate interest</strong> (art. 7º, IX) — technical
@@ -469,11 +511,11 @@ export function PrivacyBodyEn() {
         </p>
         <ul>
           <li>
-            <strong>Create and end your live broadcast</strong>, get the
-            matching stream key and set the title you typed into the app, so you
-            don’t have to open YouTube Studio for every stream. The title change
-            affects only the broadcast in progress — no video already published
-            on your channel is modified.
+            <strong>Create, resume and end your live broadcast</strong>, get the
+            matching stream key and set the title, category and cover you chose
+            in the app, so you don’t have to open YouTube Studio for every
+            stream. Those changes affect only the broadcast in progress — no
+            video already published on your channel is modified.
           </li>
           <li>
             <strong>Read and send live chat messages</strong>, which is what
@@ -560,8 +602,11 @@ export function PrivacyBodyEn() {
             (RTMP/RTMPS) your stream is sent to.
           </li>
           <li>
-            <strong>Platform APIs</strong> — Twitch, YouTube/Google and Kick,
-            for sign-in, chat, viewer counts, alerts and broadcast creation.
+            <strong>Platform APIs</strong> — Twitch, YouTube/Google, Kick and
+            Instagram/Meta, for sign-in, chat, viewer counts, alerts, the title,
+            tags, category and cover of the stream, and broadcast creation. When
+            OBS captures a game’s window, the app looks up its category on
+            Twitch and Kick by that window’s title.
           </li>
           <li>
             <strong>Emote services</strong> — BetterTTV, FrankerFaceZ and 7TV,
@@ -578,6 +623,33 @@ export function PrivacyBodyEn() {
             that test.
           </li>
         </ul>
+        <h3>Instagram data</h3>
+        <p>
+          If you connect your professional Instagram account, Corneta asks Meta
+          to see the Facebook Pages you choose, read the basics of them and of
+          the Instagram account linked to them, and publish to that account.
+          This is used exclusively to:
+        </p>
+        <ul>
+          <li>
+            <strong>Find your account</strong> — the id and username of the
+            Instagram account linked to the Page.
+          </li>
+          <li>
+            <strong>Create, put on air and end your live</strong>, with the
+            title you wrote, and follow its state.
+          </li>
+        </ul>
+        <p>
+          Corneta doesn’t read Instagram comments, messages, followers or posts.
+          The app talks straight to Meta; only the sign-in and its renewal pass
+          through our servers, as described in section 5. The token lasts about
+          60 days and stays in your system’s vault. When you sign out in
+          Corneta, the app deletes the token and asks Meta to remove the
+          permissions. You can also remove them in your Facebook account
+          settings.
+        </p>
+        <h3>Processors on our side</h3>
         <p>
           On our side, the processors are the hosting provider for the site and
           API, named above, and <strong>PostHog Inc.</strong>. PostHog receives
@@ -621,7 +693,7 @@ export function PrivacyBodyEn() {
             </thead>
             <tbody>
               <tr>
-                <td>Kick authorisation code and tokens</td>
+                <td>Kick and Instagram authorisation codes and tokens</td>
                 <td>
                   Only during the request, in memory. They are never written
                   down.

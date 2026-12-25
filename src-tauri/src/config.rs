@@ -1,5 +1,6 @@
 //! Persisted configuration contract shared with src/lib/types.ts.
 use crate::i18n::{self, Locale, Msg};
+use crate::stream_info::StreamOverrides;
 use serde::{Deserialize, Serialize};
 use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -8,6 +9,9 @@ use tauri::{AppHandle, Manager};
 pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 const MAX_TARGETS: usize = 32;
 const MAX_PROFILES: usize = 20;
+/// Every crop of a destination stays loaded in its encoder.
+const MAX_SCENE_REFRAMES: usize = 24;
+const MAX_SCENE_NAME_BYTES: usize = 512;
 // Bound the setting at the Windows extended-path limit without truncating a folder name.
 const MAX_MEDIA_DIR_UTF16: usize = 32_767;
 pub(crate) const MAX_CONFIG_BYTES: u64 = 2 * 1024 * 1024;
@@ -69,7 +73,7 @@ fn limited(l: Locale, label: Msg<'_>, value: &str, max: usize) -> Result<(), Str
 
 /// Account tokens share the vault service with stream keys, which are named by destination ID.
 fn names_account_secret(value: &str) -> bool {
-    ["oauth_", "twitch_", "youtube_", "kick_"]
+    ["oauth_", "twitch_", "youtube_", "kick_", "instagram_"]
         .iter()
         .any(|prefix| value.starts_with(prefix))
 }
@@ -191,6 +195,15 @@ impl Reframe {
     }
 }
 
+/// The crop one OBS scene uses instead of the general one, found by the scene's name.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SceneReframe {
+    pub scene: String,
+    #[serde(flatten)]
+    pub reframe: Reframe,
+}
+
 /// A webcam usually sits in a corner of the canvas.
 pub const DEFAULT_SPLIT_TOP: CropBox = CropBox {
     x: 1.0,
@@ -229,6 +242,9 @@ pub struct TargetEncoding {
     /// None centers the portrait crop.
     #[serde(default)]
     pub reframe: Option<Reframe>,
+    /// Scenes with a crop of their own; every other scene keeps `reframe`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scene_reframes: Vec<SceneReframe>,
     /// Separate vertical canvas ingest (`{key}_vertical`) skips reframing and allows zero-GPU copy.
     #[serde(default, skip_serializing_if = "InputFeed::is_primary")]
     pub source_feed: InputFeed,
@@ -353,6 +369,8 @@ pub struct Settings {
     /// Last category applied or picked; Twitch and Kick names are not localized.
     #[serde(default)]
     pub stream_category: String,
+    #[serde(default)]
+    pub stream_overrides: StreamOverrides,
     #[serde(default = "default_true")]
     pub chat_auto_connect: bool,
     #[serde(default = "default_popout_tab")]
@@ -615,6 +633,7 @@ impl Default for Settings {
             youtube_made_for_kids: false,
             stream_title: String::new(),
             stream_category: String::new(),
+            stream_overrides: StreamOverrides::new(),
             chat_auto_connect: true,
             chat_popout_tab: default_popout_tab(),
             chat_show_alerts_panel: false,
@@ -677,6 +696,8 @@ pub struct Profile {
     pub stream_title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream_category: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream_overrides: Option<StreamOverrides>,
     /// One of `YOUTUBE_PRIVACY`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_privacy: Option<String>,
@@ -792,6 +813,9 @@ impl AppConfig {
                 .stream_category
                 .take()
                 .map(|category| category.chars().take(100).collect());
+            if let Some(overrides) = &mut profile.stream_overrides {
+                crate::stream_info::normalize(overrides);
+            }
             if profile
                 .youtube_privacy
                 .as_deref()
@@ -808,6 +832,7 @@ impl AppConfig {
         s.youtube_api_key = s.youtube_api_key.chars().take(512).collect();
         s.stream_title = s.stream_title.chars().take(200).collect();
         s.stream_category = s.stream_category.chars().take(100).collect();
+        crate::stream_info::normalize(&mut s.stream_overrides);
         if !YOUTUBE_PRIVACY.contains(&s.youtube_privacy.as_str()) {
             s.youtube_privacy = default_youtube_privacy();
         }
@@ -944,9 +969,10 @@ fn normalize_target(target: &mut Target, l: Locale) -> Result<(), String> {
         || target
             .encoding
             .reframe
-            .as_ref()
-            .and_then(|r| r.layout.as_deref())
-            .is_some_and(|v| !matches!(v, "single" | "split"))
+            .iter()
+            .chain(target.encoding.scene_reframes.iter().map(|s| &s.reframe))
+            .filter_map(|r| r.layout.as_deref())
+            .any(|v| !matches!(v, "single" | "split"))
     {
         return Err(Msg::ConfigInvalidEncodingIn { name: &target.name }.text(l));
     }
@@ -961,6 +987,11 @@ fn normalize_target(target: &mut Target, l: Locale) -> Result<(), String> {
             return Err(Msg::ConfigPresetOutOfRange { name: &target.name }.text(l));
         }
     }
+    let mut scenes = std::collections::HashSet::new();
+    target.encoding.scene_reframes.retain(|s| {
+        (1..=MAX_SCENE_NAME_BYTES).contains(&s.scene.len()) && scenes.insert(s.scene.clone())
+    });
+    target.encoding.scene_reframes.truncate(MAX_SCENE_REFRAMES);
     target.has_key = false;
     Ok(())
 }
@@ -1014,6 +1045,15 @@ fn is_local_absolute_dir(value: &str) -> bool {
             .all(|c| !matches!(c, Component::ParentDir | Component::CurDir))
 }
 
+/// The active settings and every profile that keeps its own.
+pub(crate) fn stream_overrides(config: &AppConfig) -> impl Iterator<Item = &StreamOverrides> {
+    config
+        .profiles
+        .iter()
+        .filter_map(|profile| profile.stream_overrides.as_ref())
+        .chain([&config.settings.stream_overrides])
+}
+
 /// A settings file is untrusted input. Credentials and machine-local paths stay as they are on
 /// this machine: exports blank the credentials, and Corneta stats and prunes the recording folder.
 pub(crate) fn config_from_import(
@@ -1041,6 +1081,21 @@ pub(crate) fn config_from_import(
     }
     if has_duplicates(cfg.profiles.iter().map(|p| p.id.as_str())) {
         return Err(Msg::ConfigInvalidProfile.text(l));
+    }
+    // The file names a cover without carrying the picture, which only this machine may have.
+    let covers: std::collections::HashSet<String> = stream_overrides(current)
+        .flat_map(|overrides| overrides.values().filter_map(|own| own.cover.clone()))
+        .collect();
+    for overrides in cfg
+        .profiles
+        .iter_mut()
+        .filter_map(|profile| profile.stream_overrides.as_mut())
+        .chain([&mut cfg.settings.stream_overrides])
+    {
+        for own in overrides.values_mut() {
+            own.cover = own.cover.take().filter(|name| covers.contains(name));
+        }
+        crate::stream_info::normalize(overrides);
     }
     let s = &mut cfg.settings;
     let mut chat_ids = std::collections::HashSet::new();
@@ -1423,6 +1478,7 @@ mod tests {
                 encoder: "auto".into(),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: InputFeed::Primary,
             },
         });
@@ -1444,6 +1500,7 @@ mod tests {
                 encoder: "auto".into(),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: InputFeed::Primary,
             },
         }
@@ -1488,6 +1545,42 @@ mod tests {
             cfg.targets.push(target);
             assert_eq!(cfg.validate_and_normalize().is_ok(), valid, "{layout}");
         }
+    }
+
+    #[test]
+    fn scene_crops_are_saved_flat_and_bounded() {
+        let saved = serde_json::json!({ "scene": "Jogo", "x": 0.2, "y": 0.5, "zoom": 0.8 });
+        let own: SceneReframe = serde_json::from_value(saved.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&own).unwrap(), saved);
+        let plain = serde_json::to_string(&target_fixture("plain").encoding).unwrap();
+        assert!(!plain.contains("sceneReframes"), "{plain}");
+
+        let named = |scene: String| SceneReframe {
+            scene,
+            ..own.clone()
+        };
+        let mut target = target_fixture("target_vertical");
+        let long = "x".repeat(MAX_SCENE_NAME_BYTES + 1);
+        for scene in ["Jogo", "", "Jogo", &long] {
+            target.encoding.scene_reframes.push(named(scene.into()));
+        }
+        let crowd = (0..MAX_SCENE_REFRAMES + 5).map(|i| named(format!("Cena {i}")));
+        target.encoding.scene_reframes.extend(crowd);
+        let mut cfg = AppConfig::default();
+        cfg.targets.push(target.clone());
+        let cfg = cfg.validate_and_normalize().unwrap();
+        let scenes = &cfg.targets[0].encoding.scene_reframes;
+        assert_eq!(scenes.len(), MAX_SCENE_REFRAMES);
+        assert_eq!(
+            [&scenes[0].scene, &scenes[1].scene],
+            ["Jogo", "Cena 0"],
+            "repeated, nameless and endless names go away"
+        );
+
+        target.encoding.scene_reframes[0].reframe.layout = Some("grid".into());
+        let mut cfg = AppConfig::default();
+        cfg.targets.push(target);
+        assert!(cfg.validate_and_normalize().is_err());
     }
 
     #[test]
@@ -1844,6 +1937,40 @@ mod tests {
         assert_eq!(cfg.settings.youtube_api_key, "local-api-key");
         assert_eq!(cfg.revision, 8);
         assert_eq!(cfg.targets[0].id, "tgt_a1");
+    }
+
+    #[test]
+    fn an_import_keeps_only_the_covers_this_machine_has() {
+        let (here, elsewhere) = (
+            "0123456789abcdef0123456789abcdef",
+            "fedcba9876543210fedcba9876543210",
+        );
+        let mut current = local_config();
+        current.settings.stream_overrides =
+            serde_json::from_value(json!({ "youtube": { "cover": here } })).unwrap();
+        let file = edited(|file| {
+            file["settings"]["streamOverrides"] = json!({
+                "youtube": { "title": " Só aqui ", "cover": elsewhere },
+                "twitch": { "tags": ["Sem Spoiler", "PT"] },
+                "unknown": { "title": "x" }
+            });
+            file["profiles"][0]["streamOverrides"] = json!({
+                "youtube": { "cover": here },
+                "twitch": { "cover": elsewhere }
+            });
+        });
+        let cfg = config_from_import(&file.to_string(), &current, Locale::En).unwrap();
+        assert_eq!(
+            serde_json::to_value(&cfg.settings.stream_overrides).unwrap(),
+            json!({
+                "youtube": { "title": "Só aqui" },
+                "twitch": { "tags": ["SemSpoiler", "PT"] }
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(&cfg.profiles[0].stream_overrides).unwrap(),
+            json!({ "youtube": { "cover": here } })
+        );
     }
 
     #[test]

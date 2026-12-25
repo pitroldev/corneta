@@ -3,7 +3,6 @@ import { resolveLocale } from "../i18n/locale";
 import type { I18n, MessageKey } from "../i18n";
 import { PLATFORMS } from "../platforms";
 import { effectiveAction } from "../estimates";
-import { youtubeAutoTargetId } from "../readiness";
 import { MAX_COUNTER_VALUE } from "../counters";
 import {
   EMPTY_TELEMETRY_STATUS,
@@ -32,6 +31,7 @@ import type {
   Viewers,
   RehearsalReport,
 } from "../types";
+import { demoScenes } from "./demoScenes";
 import { CornetaApi } from "./types";
 
 /** Real Twitch and Kick category names, so the demo autocomplete looks like the live one. */
@@ -55,6 +55,12 @@ export function mockApi(): CornetaApi {
   const VAULT_KEY = "corneta.vault";
   const DEMO_OBS_KEY = "corneta.demo.obs";
   const DEMO_START_KEY = "corneta.demo.start";
+  /** `{"minutesAgo":6,"viewers":83}`: a live that fell and is still open. */
+  const DEMO_DROPPED_KEY = "corneta.demo.dropped";
+  /** Window title of the game OBS would be capturing. */
+  const DEMO_GAME_KEY = "corneta.demo.game";
+  /** Seconds on the air until Instagram ends the live its account opened. */
+  const DEMO_INSTAGRAM_LASTS_KEY = "corneta.demo.instagramLasts";
   const rehearsalListeners = new Set<(report: RehearsalReport) => void>();
   let rehearsalCancelled = false;
   // Colour bars stand in for the frame a real rehearsal grabs from OBS.
@@ -68,6 +74,16 @@ export function mockApi(): CornetaApi {
               `<rect x="${x}" width="1" height="4" fill="#${fill}"/>`,
           )
           .join("") +
+        "</svg>",
+    );
+  const DEMO_COVER = "demo-cover";
+  const DEMO_COVER_PICTURE =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90">' +
+        '<rect width="160" height="90" fill="#2c1d3b"/>' +
+        '<path d="M0 90 46 40l28 26 34-44 52 68z" fill="#4c3363"/>' +
+        '<rect x="12" y="30" width="86" height="26" fill="#ffb323" transform="rotate(-4 55 43)"/>' +
         "</svg>",
     );
   type DemoObsScenario =
@@ -100,10 +116,14 @@ export function mockApi(): CornetaApi {
   const saveVault = (v: Record<string, string>) =>
     localStorage.setItem(VAULT_KEY, JSON.stringify(v));
 
-  // Sign-in is simulated for YouTube and Kick (Twitch needs a build-time client ID) so the connect
+  // Sign-in is simulated for every account but Twitch, which needs a build-time client ID, so the connect
   // flow can be exercised without accounts: a pending "code" state, then "connected".
   const ACCOUNTS_KEY = "corneta.demo.accounts";
-  type DemoAccount = "youtube" | "kick";
+  type DemoAccount = "youtube" | "kick" | "instagram";
+  const DEMO_LOGINS: Partial<Record<DemoAccount, string>> = {
+    kick: "demo",
+    instagram: "seucanal",
+  };
   const loadAccounts = (): Partial<Record<DemoAccount, boolean>> => {
     try {
       return JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "{}");
@@ -126,7 +146,7 @@ export function mockApi(): CornetaApi {
     setTimeout(() => emitAuth(who, "code"), 50);
     setTimeout(() => {
       setAccount(who, true);
-      emitAuth(who, "connected", who === "kick" ? "demo" : "");
+      emitAuth(who, "connected", DEMO_LOGINS[who]);
     }, 1800);
   };
 
@@ -165,6 +185,8 @@ export function mockApi(): CornetaApi {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
     return cfg;
   };
+  const demoScenesNow = () =>
+    demoScenes(resolveLocale(loadConfig().settings.language) === "pt-BR");
 
   const SESSIONS_KEY = "corneta.sessions";
   const loadSessions = (): Record<string, string> => {
@@ -740,6 +762,22 @@ export function mockApi(): CornetaApi {
       }
       const since = sendingSince.get(st.targetId) ?? snapshot.startedAt ?? now;
       st.uptimeSec = (now - since) / 1000;
+      const lasts = Number(localStorage.getItem(DEMO_INSTAGRAM_LASTS_KEY));
+      if (
+        lasts &&
+        st.uptimeSec >= lasts &&
+        targetPlatforms.get(st.targetId) === "instagram" &&
+        loadAccounts().instagram
+      ) {
+        st.state = "error";
+        st.platform = undefined;
+        st.broadcast = { ended: true };
+        st.message =
+          resolveLocale(loadConfig().settings.language) === "pt-BR"
+            ? "O Instagram encerrou a live. Lá, cada uma costuma durar até 1 hora."
+            : "Instagram ended the live. Each one there usually lasts up to 1 hour.";
+        continue;
+      }
       // Like the native checks, platforms answer once the live has run for a while.
       if (st.state === "live" && now - since >= 20_000 && !st.platform) {
         st.platform =
@@ -847,7 +885,7 @@ export function mockApi(): CornetaApi {
       return Math.round(25 + Math.random() * 35);
     },
     async setAutostart() {},
-    async start(_operationId) {
+    async start(_operationId, _resume) {
       const cfg = loadConfig();
       // Contributor scenario: the first start fails the way a taken ingest port does.
       if (localStorage.getItem(DEMO_START_KEY) === "portInUse") {
@@ -865,6 +903,7 @@ export function mockApi(): CornetaApi {
         emit();
         throw new Error(message);
       }
+      localStorage.removeItem(DEMO_DROPPED_KEY);
       pausedTargets.clear();
       sendingSince.clear();
       targetPlatforms.clear();
@@ -903,6 +942,21 @@ export function mockApi(): CornetaApi {
       };
       emit();
     },
+    async droppedLive() {
+      const fallen = JSON.parse(
+        localStorage.getItem(DEMO_DROPPED_KEY) ?? "null",
+      ) as { minutesAgo: number; viewers?: number } | null;
+      return (
+        fallen && {
+          platform: "youtube",
+          droppedAt: Date.now() - fallen.minutesAgo * 60_000,
+          viewers: fallen.viewers ?? null,
+        }
+      );
+    },
+    async endDroppedLive() {
+      localStorage.removeItem(DEMO_DROPPED_KEY);
+    },
     async joinTarget(targetId) {
       const cfg = loadConfig();
       const target = cfg.targets.find(({ id }) => id === targetId);
@@ -925,6 +979,8 @@ export function mockApi(): CornetaApi {
       if (st) {
         st.state = "connecting";
         st.message = undefined;
+        st.broadcast = undefined;
+        sendingSince.set(targetId, Date.now());
       }
       emit();
     },
@@ -1405,7 +1461,10 @@ export function mockApi(): CornetaApi {
     async accountChatChannels() {
       const accounts = loadAccounts();
       return (Object.keys(accounts) as DemoAccount[])
-        .filter((who) => accounts[who])
+        .filter(
+          (who): who is "youtube" | "kick" =>
+            !!accounts[who] && who !== "instagram",
+        )
         .map((who) => ({
           platform: who,
           value: "seucanal",
@@ -1455,6 +1514,9 @@ export function mockApi(): CornetaApi {
         kickUsingOwnCreds: false,
         kickCanBan: false,
         kickCanReadKey: !!accounts.kick,
+        instagram: !!accounts.instagram,
+        instagramLogin: accounts.instagram ? DEMO_LOGINS.instagram : null,
+        instagramReady: true,
         brokerError: null,
       };
     },
@@ -1476,8 +1538,26 @@ export function mockApi(): CornetaApi {
     },
     async youtubeRetryBroadcastCleanup() {},
     async youtubeAcknowledgeUnknownBroadcast() {},
-    async setStreamInfo() {
-      return {};
+    async setStreamInfo({ platforms }) {
+      const accounts = loadAccounts();
+      const live = snapshot.state === "live";
+      return Object.fromEntries(
+        (Object.keys(accounts) as DemoAccount[])
+          .filter((who) => accounts[who] && (platforms?.includes(who) ?? true))
+          .map((who) => [
+            who,
+            who !== "kick" && !live ? { ok: true, later: true } : { ok: true },
+          ]),
+      );
+    },
+    async streamTags() {
+      return ["PTBR"];
+    },
+    async pickStreamCover() {
+      return DEMO_COVER;
+    },
+    async streamCover(name) {
+      return name === DEMO_COVER ? DEMO_COVER_PICTURE : "";
     },
     async searchStreamCategories(query) {
       const q = query.trim().toLowerCase();
@@ -1485,6 +1565,9 @@ export function mockApi(): CornetaApi {
       return DEMO_CATEGORIES.filter((c) => c.name.toLowerCase().includes(q))
         .slice(0, 8)
         .map((c) => ({ ...c, platforms: [...c.platforms] }));
+    },
+    async capturedGame() {
+      return localStorage.getItem(DEMO_GAME_KEY);
     },
     async accountSaveOwnCredentials() {},
     async accountClearOwnCredentials() {},
@@ -1643,9 +1726,9 @@ export function mockApi(): CornetaApi {
       const config = loadConfig();
       const scenario = demoObsScenario();
       const signal = scenario === "ready" || scenario === "notPointed";
-      const privateTargetId = youtubeAutoTargetId(config.targets, {
-        youtubeAuto: config.settings.youtubeAutoLive,
-      });
+      const privateTargetId =
+        config.settings.youtubeAutoLive &&
+        config.targets.find((t) => t.enabled && t.platformId === "youtube")?.id;
       rehearsalCancelled = false;
       const vault = loadVault();
       const base = (): RehearsalReport => ({
@@ -1742,6 +1825,20 @@ export function mockApi(): CornetaApi {
     async obsAutoconfigure() {
       if (demoObsScenario() === "notPointed")
         localStorage.removeItem(DEMO_OBS_KEY);
+    },
+    async obsScenes() {
+      const scenario = demoObsScenario();
+      if (scenario !== "ready" && scenario !== "notPointed")
+        throw { code: "connectionFailed", message: "connection refused" };
+      const scenes = Object.keys(demoScenesNow());
+      return { scenes, onAir: scenes[0] ?? null };
+    },
+    async obsScenePictures(scenes, onPicture) {
+      const pictures = demoScenesNow();
+      for (const scene of scenes) {
+        await new Promise((resolve) => setTimeout(resolve, 90));
+        if (pictures[scene]) onPicture(scene, pictures[scene]);
+      }
     },
     async obsVideoCheck() {
       return {

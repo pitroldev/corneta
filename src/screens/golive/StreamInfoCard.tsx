@@ -1,35 +1,39 @@
 import { useEffect, useId, useState } from "react";
-import { ACCOUNT_PLATFORMS, accountProvider } from "../../platforms";
+import {
+  ACCOUNT_PLATFORMS,
+  accountProvider,
+  isAccountPlatform,
+} from "../../platforms";
 import { AnimatePresence, m } from "framer-motion";
 import {
   AlertTriangle,
   Check,
   ChevronDown,
+  Clock,
   LogIn,
   Megaphone,
 } from "lucide-react";
 import { api } from "../../lib/api";
+import type { StreamInfoResult } from "../../lib/api/types";
 import {
   CATEGORY_SEARCH_DEBOUNCE_MS,
   moveHighlight,
   shouldSearchCategory,
 } from "../../lib/categorySearch";
+import { afterSending, changeOwn, ownFor } from "../../lib/streamInfo";
 import type { CategorySuggestion } from "../../lib/types";
 import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
 import { cn, errMsg } from "../../lib/utils";
-import { rich, useT } from "../../lib/i18n";
+import { useT } from "../../lib/i18n";
 import { Button, Card, Input, PlatformGlyph } from "../../components/ui";
 import { Select } from "../../components/Select";
+import { OwnStreamInfo } from "./OwnStreamInfo";
 import { OptionCheck } from "./parts";
 
-const PLAT_LABEL: Record<string, string> = {
-  twitch: "Twitch",
-  youtube: "YouTube",
-  kick: "Kick",
-};
+const accountName = (id: string) => accountProvider(id)?.name ?? id;
 
-/** Title and category for every signed-in platform, plus the automatic YouTube broadcast options. */
+/** Title and category for every signed-in platform, what only one of them shows, and the automatic YouTube broadcast options. */
 export function StreamInfoCard() {
   const t = useT();
   const chatLogin = useStore((s) => s.chatLogin);
@@ -41,7 +45,7 @@ export function StreamInfoCard() {
     (p) => chatLogin[p].state === "connected",
   );
   const autoBroadcast = targets.some(
-    (p) => accountProvider(p)?.connect === "auto-broadcast",
+    (p) => accountProvider(p)?.autoBroadcastSetting,
   );
   const profiles = useStore((s) => s.config!.profiles);
   const activeProfileId = useStore((s) => s.config!.activeProfileId);
@@ -54,7 +58,7 @@ export function StreamInfoCard() {
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Record<
     string,
-    { ok: boolean; error?: string; warn?: string }
+    StreamInfoResult
   > | null>(null);
   const [query, setQuery] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<CategorySuggestion[]>([]);
@@ -64,9 +68,15 @@ export function StreamInfoCard() {
   const [applied, setApplied] = useState(() => ({
     title: title.trim(),
     game: game.trim(),
+    overrides: settings.streamOverrides,
   }));
+  const own = ownFor(settings.streamOverrides, targets);
   const pending =
-    title.trim() !== applied.title || game.trim() !== applied.game;
+    title.trim() !== applied.title ||
+    game.trim() !== applied.game ||
+    JSON.stringify(own) !== JSON.stringify(ownFor(applied.overrides, targets));
+  const canSend =
+    !!title.trim() || !!game.trim() || Object.keys(own).length > 0;
   useEffect(() => {
     if (listOpen && highlight >= 0)
       document
@@ -81,12 +91,24 @@ export function StreamInfoCard() {
     setApplied({
       title: (settings.streamTitle ?? "").trim(),
       game: (settings.streamCategory ?? "").trim(),
+      overrides: settings.streamOverrides,
     });
     setTitleLocal(settings.streamTitle ?? "");
     setGame(settings.streamCategory ?? "");
     setResults(null);
     setQuery(null);
     setListOpen(false);
+  }
+
+  // Accepting the open game as the category sends it from outside this card.
+  const savedGame = settings.streamCategory ?? "";
+  const [knownGame, setKnownGame] = useState(savedGame);
+  if (knownGame !== savedGame) {
+    setKnownGame(savedGame);
+    if (savedGame !== game.trim()) {
+      setGame(savedGame);
+      setApplied({ ...applied, game: savedGame });
+    }
   }
 
   useEffect(() => {
@@ -167,26 +189,42 @@ export function StreamInfoCard() {
   const listShown = listOpen && suggestions.length > 0;
 
   const apply = async () => {
-    if (busy) return;
-    if (!title.trim()) {
-      toast.error(t("golive.streamInfo.needTitle"));
-      return;
-    }
+    // A field that just lost focus saved its text to the store, not to this render.
+    const saved = () => useStore.getState().config!.settings.streamOverrides;
+    const overrides = ownFor(saved(), targets);
+    if (busy || (!canSend && Object.keys(overrides).length === 0)) return;
     persistTitle();
     persistGame();
     setListOpen(false);
     setBusy(true);
     setResults(null);
     try {
-      const r = await api.setStreamInfo(title.trim(), game.trim() || undefined);
+      const r = await api.setStreamInfo({
+        title: title.trim() || undefined,
+        category: game.trim() || undefined,
+        overrides,
+      });
       setResults(r);
-      const okN = Object.values(r).filter((x) => x.ok).length;
+      const sent = Object.keys(r).filter((id) => r[id].ok);
       const total = Object.keys(r).length;
-      if (okN === total && total > 0)
-        setApplied({ title: title.trim(), game: game.trim() });
-      if (okN === total)
-        toast.success(t("golive.streamInfo.applied", { n: okN }));
-      else toast.error(t("golive.streamInfo.partial", { ok: okN, total }));
+      setSettings({
+        streamOverrides: afterSending(saved(), sent.filter(isAccountPlatform)),
+      });
+      if (sent.length < total) {
+        toast.error(t("golive.streamInfo.partial", { ok: sent.length, total }));
+        return;
+      }
+      setApplied({
+        title: title.trim(),
+        game: game.trim(),
+        overrides: saved(),
+      });
+      const now = sent.filter((id) => !r[id].later).length;
+      toast.success(
+        now > 0
+          ? t("golive.streamInfo.applied", { n: now })
+          : t("golive.streamInfo.saved"),
+      );
     } catch (e) {
       toast.error(errMsg(e));
     } finally {
@@ -203,11 +241,11 @@ export function StreamInfoCard() {
         <div className="min-w-0 flex-1">
           <h3 className="text-lg">{t("golive.streamInfo.title")}</h3>
           <p className="text-xs text-ink-faint">
-            {t("golive.streamInfo.subtitle")}
+            {t("golive.streamInfo.subtitle")}{" "}
             {pending && (
               <span
                 role="status"
-                className="ml-2 inline-block text-xs font-bold text-warn"
+                className="inline-block text-xs font-bold text-warn"
               >
                 {t("golive.streamInfo.pending")}
               </span>
@@ -220,7 +258,7 @@ export function StreamInfoCard() {
               key={p}
               className="flex items-center gap-1 rounded-sm bg-surface-2 px-1.5 py-0.5 text-[11px] font-bold text-ink-muted"
             >
-              <PlatformGlyph id={p} size={14} /> {PLAT_LABEL[p]}
+              <PlatformGlyph id={p} size={14} /> {accountName(p)}
             </span>
           ))}
         </div>
@@ -272,9 +310,7 @@ export function StreamInfoCard() {
           value={title}
           onChange={(e) => onTitle(e.target.value)}
           onBlur={persistTitle}
-          onKeyDown={(e) =>
-            e.key === "Enter" && !busy && title.trim() && void apply()
-          }
+          onKeyDown={(e) => e.key === "Enter" && void apply()}
           placeholder={t("golive.streamInfo.title.placeholder")}
           aria-label={t("golive.streamInfo.title.placeholder")}
           maxLength={140}
@@ -307,7 +343,7 @@ export function StreamInfoCard() {
                 if (listShown && highlight >= 0) {
                   e.preventDefault();
                   pick(suggestions[highlight].name);
-                } else if (!busy && title.trim()) void apply();
+                } else void apply();
               }
             }}
             placeholder={t("golive.streamInfo.game.placeholder")}
@@ -343,9 +379,7 @@ export function StreamInfoCard() {
                   <span className="truncate">{s.name}</span>
                   <span
                     className="flex shrink-0 items-center gap-1"
-                    title={s.platforms
-                      .map((p) => PLAT_LABEL[p] ?? p)
-                      .join(", ")}
+                    title={s.platforms.map(accountName).join(", ")}
                   >
                     {s.platforms.map((p) => (
                       <PlatformGlyph key={p} id={p} size={14} />
@@ -360,11 +394,25 @@ export function StreamInfoCard() {
           variant="primary"
           onClick={apply}
           loading={busy}
-          disabled={busy || !title.trim()}
+          disabled={busy || !canSend}
         >
           {t("golive.streamInfo.apply")}
         </Button>
       </div>
+      <OwnStreamInfo
+        key={activeProfileId}
+        platforms={targets}
+        title={title.trim()}
+        overrides={settings.streamOverrides}
+        onChange={(platform, change) => {
+          const { streamOverrides } = useStore.getState().config!.settings;
+          setSettings({
+            streamOverrides: changeOwn(streamOverrides, platform, change),
+          });
+          setResults(null);
+        }}
+        onSubmit={() => void apply()}
+      />
       <AnimatePresence initial={false}>
         {results && (
           <m.div
@@ -383,6 +431,8 @@ export function StreamInfoCard() {
                     <AlertTriangle className="size-3.5 shrink-0 text-bad" />
                   ) : r.warn ? (
                     <AlertTriangle className="size-3.5 shrink-0 text-warn" />
+                  ) : r.later ? (
+                    <Clock className="size-3.5 shrink-0 text-ink-muted" />
                   ) : (
                     <Check
                       className="size-3.5 shrink-0 text-ok"
@@ -390,7 +440,7 @@ export function StreamInfoCard() {
                     />
                   )}
                   <span className="shrink-0 font-semibold">
-                    {PLAT_LABEL[p] ?? p}
+                    {accountName(p)}
                   </span>
                   {!r.ok && (
                     <span
@@ -406,6 +456,11 @@ export function StreamInfoCard() {
                       className="min-w-0 break-words text-warn"
                     >
                       · {r.warn}
+                    </span>
+                  )}
+                  {r.later && (
+                    <span className="min-w-0 break-words text-ink-muted">
+                      · {t("golive.streamInfo.later")}
                     </span>
                   )}
                 </div>
@@ -500,13 +555,7 @@ export function StreamInfoCard() {
             )}
           </AnimatePresence>
           <p className="mt-1.5 text-xs text-ink-faint">
-            {rich(t, "golive.streamInfo.youtubeNote", {
-              titulo: (
-                <strong className="text-ink-muted">
-                  {t("golive.streamInfo.title")}
-                </strong>
-              ),
-            })}
+            {t("golive.streamInfo.youtubeNote")}
           </p>
         </>
       )}

@@ -286,6 +286,7 @@ export const TELEMETRY_ERROR_CODES = [
   "target_output_stalled",
   "target_encoder_fallback",
   "youtube_auto_provision_failed",
+  "instagram_auto_provision_failed",
   "oauth_broker_failed",
   "oauth_refresh_failed",
   "setup_bootstrap_failed",

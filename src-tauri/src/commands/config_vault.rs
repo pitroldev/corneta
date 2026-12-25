@@ -241,6 +241,7 @@ mod secret_presence_tests {
                 encoder: "auto".into(),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: crate::config::InputFeed::Primary,
             },
         }

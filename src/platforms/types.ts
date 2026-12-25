@@ -3,7 +3,7 @@ import type { MessageKey } from "../lib/i18n";
 import type { LoginState, OauthModes } from "../lib/store/types";
 
 /** Platforms the app can sign in to; each one has an account provider. */
-export type AccountPlatform = "twitch" | "youtube" | "kick";
+export type AccountPlatform = "twitch" | "youtube" | "kick" | "instagram";
 
 /** Platforms the app reads chat from; Cinefy is a chat source, not a streaming destination. */
 export type ChatPlatform = "twitch" | "youtube" | "kick" | "cinefy";
@@ -41,6 +41,15 @@ export interface ChatProviderSpec {
   normalizeChannel(raw: string): string;
 }
 
+/** What a live can show on this platform only. */
+export interface StreamInfoFields {
+  titleMax: number;
+  tags?: { max: number; maxLength: number };
+  cover?: boolean;
+  /** Each game is a category, found by name. */
+  games?: boolean;
+}
+
 /** What an account reads from the shared auth status. */
 export interface AccountStatus {
   login: LoginState;
@@ -63,10 +72,13 @@ export interface AccountProviderSpec {
   fetchKeyTitle?: MessageKey;
   /** Extra scopes are requested only when a feature needs them. */
   scopesOnDemand?: boolean;
-  /** What signing in from a destination does: read its stream key, or turn on the automatic broadcast. */
+  /** What signing in from a destination does: read its stream key, or let the account open each live. */
   connect: "fetch-key" | "auto-broadcast";
-  /** Portuguese forms with the article: "com a Twitch", "da Twitch". */
-  pt: { with: string; of: string };
+  /** The setting that keeps a signed-in account from opening lives, where there is one. */
+  autoBroadcastSetting?: "youtubeAutoLive";
+  streamInfo: StreamInfoFields;
+  /** Portuguese forms with the article: "com a Twitch", "da Twitch", "na Twitch". */
+  pt: { with: string; of: string; on: string };
   /** Reads this account's own fields; the Rust provider's `status` writes them. */
   readStatus(status: AuthStatus): AccountStatus;
 }

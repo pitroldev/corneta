@@ -16,6 +16,9 @@ pub(super) const SLATE_FPS: u32 = 30;
 /// Cap cached slate duration to bound setup time and encoded-frame memory.
 pub(super) const SLATE_VIDEO_MAX_SEC: u64 = 30;
 pub(super) const ENCODER_STALL_TIMEOUT: Duration = Duration::from_secs(60);
+/// FFmpeg builds the filters of a conversion again whenever the colours of its input change.
+const OBS_COLOURS: &str =
+    "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709";
 
 pub(super) struct SlateFrame {
     pub keyframe: bool,
@@ -240,7 +243,7 @@ fn cache_path(
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
     hash.update(format!(
-        "v1/{:?}/{}/{}/{}/{}/{}",
+        "v2/{:?}/{}/{}/{}/{}/{}",
         obs.info, spec.width, spec.height, spec.sample_rate, spec.channels, spec.video_kbps
     ));
     hash.update(&obs.raw);
@@ -405,7 +408,7 @@ fn build_slate_still(
             "2".into(),
             "-vf".into(),
             crate::vaapi::filter(
-                format!("scale={}:{}", obs.info.width, obs.info.height),
+                format!("scale={}:{},{OBS_COLOURS}", obs.info.width, obs.info.height),
                 upload,
             ),
         ]);

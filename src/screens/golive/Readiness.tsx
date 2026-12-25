@@ -21,7 +21,7 @@ import { platformName } from "../../lib/platforms";
 import {
   joinNames,
   obsConfigured,
-  youtubeAutoTargetId,
+  comesWithAccount,
 } from "../../lib/readiness";
 import { PasteFields } from "../../components/ObsSetup";
 import { byHandTitleKey, encoderLabel } from "../../lib/encoder";
@@ -33,7 +33,10 @@ import type { TargetIssue } from "../../lib/validation";
 import { Button, CopyField, PlatformGlyph, Toggle } from "../../components/ui";
 import { Drawer } from "../../components/Drawer";
 import { QualityModeCards, modeTitleKey } from "../../components/QualityModes";
-import { QuickConnect } from "../../components/platforms/TargetConnect";
+import {
+  QuickConnect,
+  useQuickConnectCheck,
+} from "../../components/platforms/TargetConnect";
 import type { Screen } from "../../components/Sidebar";
 import { CheckRow } from "./parts";
 import { obsLights } from "../../lib/obsLights";
@@ -442,7 +445,7 @@ function PlatformsPanel({ onNavigate }: { onNavigate: (s: Screen) => void }) {
   const toggleTarget = useStore((s) => s.toggleTarget);
   const r = useReadiness();
   const ctx = useReadinessContext();
-  const autoYoutube = youtubeAutoTargetId(targets, ctx);
+  const quickConnectIsEnough = useQuickConnectCheck();
   if (targets.length === 0)
     return (
       <div className="rounded-lg bg-surface-2 p-4 text-sm text-ink-muted">
@@ -462,7 +465,8 @@ function PlatformsPanel({ onNavigate }: { onNavigate: (s: Screen) => void }) {
       {targets.map((target) => {
         const pending = r.pending.find((p) => p.target.id === target.id);
         const name = target.name || platformName(target.platformId, t);
-        const keyOnly = pending?.issues.every((i) => i === "noKey");
+        const quick = !!pending && quickConnectIsEnough(target, pending.issues);
+        const noAddress = pending?.issues.includes("noUrl");
         return (
           <li
             key={target.id}
@@ -484,9 +488,11 @@ function PlatformsPanel({ onNavigate }: { onNavigate: (s: Screen) => void }) {
                   {!target.enabled
                     ? t("golive.drawer.platforms.off")
                     : pending
-                      ? issueLabel(pending.issues[0], t)
-                      : target.id === autoYoutube && !target.hasKey
-                        ? t("golive.drawer.platforms.youtubeAuto")
+                      ? quick && noAddress
+                        ? t("golive.drawer.platforms.issue.connect")
+                        : issueLabel(pending.issues[0], t)
+                      : comesWithAccount(target, targets, ctx)
+                        ? t("golive.drawer.platforms.auto")
                         : t("golive.drawer.platforms.ready")}
                 </div>
               </div>
@@ -497,8 +503,19 @@ function PlatformsPanel({ onNavigate }: { onNavigate: (s: Screen) => void }) {
               />
             </div>
             {pending &&
-              (keyOnly ? (
-                <QuickConnect target={target} className="mt-3" />
+              (quick ? (
+                <QuickConnect
+                  target={target}
+                  onPaste={
+                    noAddress
+                      ? () => {
+                          useStore.setState({ targetFocus: target.id });
+                          onNavigate("platforms");
+                        }
+                      : undefined
+                  }
+                  className="mt-3"
+                />
               ) : (
                 <Button
                   variant="subtle"

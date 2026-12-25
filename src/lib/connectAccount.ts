@@ -1,7 +1,8 @@
 import { accountProvider, type AccountPlatform } from "../platforms";
 import { PLATFORMS } from "./platforms";
 import type { LoginState } from "./store/types";
-import type { PlatformId } from "./types";
+import type { AppSettings, PlatformId } from "./types";
+import type { TargetIssue } from "./validation";
 
 export type { AccountPlatform } from "../platforms";
 
@@ -25,6 +26,24 @@ export function missingKeyScope(
   );
 }
 
+/**
+ * Whether signing in or pasting a key gives a destination all it lacks. Only an account that opens
+ * lives brings the address too.
+ */
+export function quickConnectIsEnough(
+  platform: AccountPlatform | undefined,
+  issues: readonly TargetIssue[],
+  canLogin: boolean,
+): boolean {
+  const bringsAddress =
+    canLogin &&
+    !!platform &&
+    accountProvider(platform)?.connect === "auto-broadcast";
+  return issues.every(
+    (issue) => issue === "noKey" || (bringsAddress && issue === "noUrl"),
+  );
+}
+
 /** What one "Sign in" click does: finish right away with a usable login, or open the browser. */
 export function connectAction(
   platform: AccountPlatform,
@@ -45,8 +64,8 @@ export function loginOutcome(
 }
 
 export interface ConnectDeps {
-  youtubeAutoLive: boolean;
-  setSettings: (patch: { youtubeAutoLive: boolean }) => void;
+  settings: Pick<AppSettings, "youtubeAutoLive"> | undefined;
+  setSettings: (patch: Partial<AppSettings>) => void;
   fetchStreamKey: (
     platform: AccountPlatform,
     targetId: string,
@@ -56,14 +75,17 @@ export interface ConnectDeps {
 export type ConnectResult =
   { kind: "autoBroadcast" } | { kind: "key"; login: string };
 
-/** Fetch-key accounts read the stream key through the login; the others turn on the automatic broadcast. */
+/** Fetch-key accounts read the stream key through the login; the others open each live themselves. */
 export async function finishConnect(
   platform: AccountPlatform,
   targetId: string,
   deps: ConnectDeps,
 ): Promise<ConnectResult> {
-  if (accountProvider(platform)?.connect === "auto-broadcast") {
-    if (!deps.youtubeAutoLive) deps.setSettings({ youtubeAutoLive: true });
+  const provider = accountProvider(platform);
+  if (provider?.connect === "auto-broadcast") {
+    const setting = provider.autoBroadcastSetting;
+    if (setting && !deps.settings?.[setting])
+      deps.setSettings({ [setting]: true });
     return { kind: "autoBroadcast" };
   }
   const login = await deps.fetchStreamKey(platform, targetId);

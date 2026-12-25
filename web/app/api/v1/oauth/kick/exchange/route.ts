@@ -66,7 +66,7 @@ export async function POST(request: Request) {
         "Kick rejected the login exchange.",
       );
     }
-    return apiJson(oauthTokens(provider), telemetry);
+    return apiJson(oauthTokens(provider, "Kick"), telemetry);
   } catch (error) {
     return errorResponse(error, telemetry);
   }

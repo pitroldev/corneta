@@ -515,20 +515,20 @@ export const main = {
   "counter.title": "Seus contadores",
   "counter.title.empty": "O que você quer contar?",
   "counter.value": "Número de {name}",
+  "components.connect.autoReady":
+    "{platform} automático ligado: eu crio a transmissão quando você der BORA AO VIVO.",
   "components.connect.cancel": "Cancelar",
   "components.connect.fetching": "Pegando a chave…",
   "components.connect.login": "Entrar {platform}",
   "components.connect.pasteInstead": "ou colar a chave",
   "components.connect.pastePlaceholder": "Cole a chave",
-  "components.connect.turningOnAuto": "Ligando o YouTube automático…",
+  "components.connect.turningOnAuto": "Ligando o {platform} automático…",
   "components.connect.waitBrowser":
     "Abri o login no navegador — é só autorizar e voltar pra cá.",
   "components.connect.waitCode":
     "Cole este código na página que eu abri e autorize:",
   "components.connect.waiting": "Esperando o login…",
   "components.connect.whereKey": "Onde acho a chave?",
-  "components.connect.youtubeReady":
-    "YouTube automático ligado: eu crio a transmissão quando você der BORA AO VIVO.",
   "components.drawer.close": "Fechar",
   "components.encoder.byHand.body":
     "Nele eu não consigo configurar nem dar o play. Você cola dois campos uma vez e inicia a transmissão por lá.",
@@ -797,6 +797,24 @@ export const main = {
   "golive.deckOffer.body":
     "Marca momento, liga o JÁ VOLTO e acompanha o chat sem dar alt-tab. Sem app e sem conta.",
   "golive.deckOffer.cta": "Parear o celular",
+  "golive.dropped.title": "Sua live {platform} ainda tá aberta",
+  "golive.dropped.justNow": "Caiu agora há pouco",
+  "golive.dropped.minutes.one": "Caiu há {count} minuto",
+  "golive.dropped.minutes.other": "Caiu há {count} minutos",
+  "golive.dropped.waiting.one": "{ago} e tem **{count} pessoa esperando**.",
+  "golive.dropped.waiting.other": "{ago} e tem **{count} pessoas esperando**.",
+  "golive.dropped.nobody": "{ago}. Dá pra continuar no mesmo vídeo.",
+  "golive.dropped.back": "Voltar nela",
+  "golive.dropped.another": "Criar outra",
+  "golive.dropped.end": "Encerrar",
+  "golive.dropped.ended": "Live encerrada.",
+  "golive.game.opened": "Você abriu o {game}",
+  "golive.game.ask": "Trocar a categoria da live também?",
+  "golive.game.line": "Você abriu o {game}. Trocar a categoria da live também?",
+  "golive.game.change": "Trocar",
+  "golive.game.notNow": "Agora não",
+  "golive.game.changed": "Categoria trocada pra {game}",
+  "golive.game.where": "Já aparece {platforms}.",
   "golive.deckOffer.title": "Na próxima live, quer controlar pelo celular?",
   "golive.destinations.add": "Adicionar",
   "golive.destinations.auto": "automático",
@@ -832,6 +850,7 @@ export const main = {
   "golive.drawer.platforms.add": "Adicionar plataforma",
   "golive.drawer.platforms.empty": "Você ainda não tem nenhuma plataforma.",
   "golive.drawer.platforms.fixUrl": "Arrumar o endereço em Plataformas",
+  "golive.drawer.platforms.issue.connect": "falta entrar na conta",
   "golive.drawer.platforms.issue.noKey": "falta a chave",
   "golive.drawer.platforms.issue.url": "falta o endereço do servidor",
   "golive.drawer.platforms.manage": "Gerenciar plataformas",
@@ -840,13 +859,21 @@ export const main = {
   "golive.drawer.platforms.subtitle":
     "Liga, desliga e conecta as contas sem sair daqui.",
   "golive.drawer.platforms.title": "Plataformas",
-  "golive.drawer.platforms.youtubeAuto":
+  "golive.drawer.platforms.auto":
     "automático — eu crio a transmissão no BORA AO VIVO",
   "golive.drawer.safety.more": "Mais ajustes de segurança",
   "golive.drawer.safety.note": "Proteção ajuda, mas não é garantia.",
   "golive.drawer.safety.subtitle":
     "O que eu faço sozinha se algo der errado no meio da live.",
   "golive.drawer.safety.title": "Proteções",
+  "golive.error.fell.ingest.hint": "Se repetir, pede ajuda.",
+  "golive.error.fell.ingest.title":
+    "Sua live caiu: o servidor da Corneta parou",
+  "golive.error.fell.port.hint":
+    "É por essa porta que o OBS me manda a imagem. Costuma ser outro programa de stream aberto junto.",
+  "golive.error.fell.port.title":
+    "Sua live caiu: outro programa pegou a porta da Corneta",
+  "golive.error.fell.title": "Sua live caiu",
   "golive.error.help": "Pedir ajuda",
   "golive.error.help.body":
     "Manda estes códigos junto com o diagnóstico (Configurações → Geral → Exportar diagnóstico). Eles não levam chave nem senha.",
@@ -927,8 +954,9 @@ export const main = {
     "Falta o endereço do servidor — abra pra preencher",
   "platforms.target.sub.off": "Fora das próximas lives",
   "platforms.target.sub.ready": "Chave guardada no cofre do sistema",
-  "platforms.target.sub.youtubeAuto":
-    "YouTube automático — eu crio a transmissão no BORA AO VIVO",
+  "platforms.target.sub.auto":
+    "{platform} automático — eu crio a transmissão no BORA AO VIVO",
+  "platforms.target.sub.connect": "Falta entrar na conta ou colar a chave",
   "chat.source.hint.twitch":
     "Só o nome do canal — o que vem depois de twitch.tv/.",
   "chat.source.hint.youtube": "Seu canal (@handle, URL ou ID).",
@@ -1242,13 +1270,13 @@ export const main = {
   "core.platform.facebook.note":
     "Só entra com conexão criptografada (RTMPS). O modo antigo sem proteção saiu de cena — aqui já vai do jeito certo.",
   "core.platform.instagram.note":
-    "O Instagram não recebe transmissão de fora oficialmente — use um serviço que gere uma URL RTMP pro seu perfil e cole a URL e a chave aqui. Ainda é experimental e pode falhar.",
+    "Dá pra transmitir com conta pública e mil seguidores ou mais.",
   "core.platform.kick.note":
     "A chave sai do painel de criador da Kick. A URL já vem preenchida com o servidor padrão — se o seu painel mostrar outra, é só trocar aqui.",
   "core.platform.tagline.custom": "Qualquer servidor RTMP ou RTMPS",
   "core.platform.tagline.facebook": "Live pra página ou perfil",
   "core.platform.tagline.instagram":
-    "Vídeo em pé — sem entrada oficial, pode falhar",
+    "Vídeo em pé — conta pública com mil seguidores",
   "core.platform.tagline.kick": "No estilo da Twitch",
   "core.platform.tagline.tiktok": "Vídeo em pé — precisa de conta liberada",
   "core.platform.tagline.twitch": "A live de sempre",
@@ -1602,6 +1630,7 @@ export const main = {
   "golive.stat.uptime": "No ar",
   "golive.state.brb": "JÁ VOLTO no ar",
   "golive.state.connecting": "Conectando",
+  "golive.state.ended": "Encerrada",
   "golive.state.error": "Erro",
   "golive.state.idle": "Aguardando",
   "golive.state.live": "No ar",
@@ -1611,15 +1640,38 @@ export const main = {
   "golive.state.waiting": "Aguardando sinal",
   "golive.stop": "Cortar transmissão",
   "golive.stop.confirm": "Cortar mesmo? (clica de novo)",
-  "golive.streamInfo.applied": "Atualizei o título em {n} plataforma(s)",
+  "golive.instagram.endThere":
+    "Na hora de acabar, clique primeiro em **Encerrar vídeo ao vivo** no Instagram.",
+  "golive.instagram.pressed": "Já cliquei",
+  "golive.instagram.pressGoLive":
+    "Falta clicar em **Transmitir ao vivo** no Instagram.",
+  "golive.own.cover.change": "Trocar capa",
+  "golive.own.cover.pick": "Escolher capa",
+  "golive.own.cover.remove": "Tirar capa",
+  "golive.own.has": "tem o seu próprio",
+  "golive.own.label": "Mudar só em",
+  "golive.own.tags": "Tags",
+  "golive.own.tags.add": "Escreva uma tag e aperte Enter",
+  "golive.own.tags.first": "PrimeiraVez",
+  "golive.own.tags.language": "Português",
+  "golive.own.tags.noSpoilers": "SemSpoiler",
+  "golive.own.tags.reading": "Lendo as tags de lá…",
+  "golive.own.tags.remove": "Tirar {tag}",
+  "golive.own.tags.suggest": "Pôr {tag}",
+  "golive.own.tags.unread":
+    "Não consegui ler as tags de lá. As daqui entram no lugar delas.",
+  "golive.own.title": "Título {platform}",
+  "golive.own.title.empty": "Se ficar vazio, vai o título geral.",
+  "golive.streamInfo.applied": "Atualizei {n} plataforma(s)",
   "golive.streamInfo.apply": "Mandar pras plataformas",
   "golive.streamInfo.game.placeholder": "Jogo / categoria (opcional)",
   "golive.streamInfo.game.suggestions": "Categorias encontradas",
   "golive.streamInfo.profile.label": "Perfil",
   "golive.streamInfo.profile.locked":
     "Dá pra trocar de perfil quando a live acabar",
-  "golive.streamInfo.needTitle": "Digite um título",
+  "golive.streamInfo.later": "vai junto quando a live começar",
   "golive.streamInfo.partial": "{ok}/{total} ok — veja os detalhes",
+  "golive.streamInfo.saved": "Guardado. Vai junto quando a live começar.",
   "golive.streamInfo.signIn": "Entrar na conta →",
   "golive.streamInfo.teaser":
     "Entre na sua conta e defina o título (e o jogo) de todas as plataformas daqui — sem abrir Studio nem dashboard.",
@@ -1633,12 +1685,13 @@ export const main = {
     " — o YouTube desliga o chat da live. Marque só se for feito para crianças.",
   "golive.streamInfo.youtubeKids.title": "É conteúdo para crianças",
   "golive.streamInfo.youtubeNote":
-    "No YouTube dá pra mudar só o {titulo} (não o jogo).",
+    "O jogo não vai pro YouTube. Lá vão o título e a capa.",
   "golive.streamInfo.youtubePrivacy.label": "Quem vê a live",
   "golive.streamInfo.youtubePrivacy.private": "Privada (só você)",
   "golive.streamInfo.youtubePrivacy.public": "Pública",
   "golive.streamInfo.youtubePrivacy.unlisted":
     "Não listada (só quem tem o link)",
+  "golive.target.openAnother": "Abrir outra live",
   "golive.target.openChannel.aria": "Abrir o canal de {nome}",
   "golive.target.openChannel.title": "Abrir o canal na plataforma",
   "golive.target.pause": "Pausar",
@@ -1686,6 +1739,7 @@ export const main = {
   "golive.target.resume": "Retomar",
   "golive.target.resume.title": "Retomar esta plataforma",
   "golive.target.retry": "Tentar de novo",
+  "golive.target.seeAccount": "Ver a conta →",
   "golive.target.swapKey": "Trocar a chave →",
   "golive.timer.onAir": "no ar",
   "golive.toast.canceled": "Cancelei — você não chegou a entrar no ar.",
@@ -1747,6 +1801,25 @@ export const main = {
     "Sua corneta ainda não aponta pra lugar nenhum. Bora colocar a primeira plataforma?",
   "platforms.empty.cta": "Adicionar plataforma",
   "platforms.empty.title": "Cadê as plataformas?",
+  "platforms.instagram.connect.needs":
+    "Conta profissional, ligada a uma Página do Facebook.",
+  "platforms.instagram.connect.title": "Conecte uma vez e esqueça a chave",
+  "platforms.instagram.connected": "Conta conectada",
+  "platforms.instagram.connected.joins": "Entra junto no **BORA AO VIVO**.",
+  "platforms.instagram.connected.limit": "Em geral, até 1 h por live.",
+  "platforms.instagram.open": "Abrir o Instagram",
+  "platforms.instagram.step.create":
+    "No computador, clique em **Criar** e depois em **Vídeo ao vivo**.",
+  "platforms.instagram.step.goLive":
+    "Com a live no ar, volte lá e clique em **Transmitir ao vivo**.",
+  "platforms.instagram.step.goLive.detail":
+    "Sem esse clique, ninguém vê a live.",
+  "platforms.instagram.step.paste":
+    "Copie a **URL** e a **chave** e cole aqui.",
+  "platforms.instagram.step.paste.detail":
+    "A chave pode mudar a cada live. Deixe a aba do Instagram aberta.",
+  "platforms.instagram.step.public": "Dê um título e escolha **Público**.",
+  "platforms.instagram.step.public.detail": "Em Prática, ninguém vê.",
   "platforms.key.cancelEdit": "Cancelar a troca da chave",
   "platforms.key.change": "Trocar",
   "platforms.key.fetch": "Pegar da conta",
@@ -1863,6 +1936,7 @@ export const main = {
   "platforms.profile.untitled": "Sem nome",
   "platforms.subtitle":
     "Escolha as plataformas, cole a chave de cada uma e eu toco seu vídeo do OBS em todas de uma vez.",
+  "platforms.target.badge.connect": "Entre na conta",
   "platforms.target.badge.noName": "Sem nome",
   "platforms.target.badge.noUrl": "Sem URL",
   "platforms.target.badge.pasteKey": "Cole a chave",
@@ -1882,13 +1956,30 @@ export const main = {
   "platforms.reframe.hint.live":
     "Capture um frame do OBS pra enquadrar exatamente.",
   "platforms.reframe.hint.offline":
-    "💡 A captura de frame fica disponível com o OBS ao vivo. Sem frame, use a grade pra posicionar.",
+    "💡 Com o OBS aberto, a imagem dele aparece aqui. Sem ela, use a grade pra posicionar.",
+  "platforms.reframe.hint.scenes":
+    "Trocou de cena no OBS, o vertical troca o recorte junto.",
   "platforms.reframe.lede":
     "Arraste o quadro pra escolher que parte do seu vídeo vai pro **{size}** (vertical).",
   "platforms.reframe.preview": "prévia",
   "platforms.reframe.result": "Vai sair assim",
   "platforms.reframe.save": "Salvar",
   "platforms.reframe.saved.toast": "Salvei seu enquadramento",
+  "platforms.reframe.saved.toastLive":
+    "Salvei seu enquadramento. Ele muda na próxima live.",
+  "platforms.reframe.scenes.aria": "Cenas do OBS",
+  "platforms.reframe.scenes.closed":
+    "Abra o OBS pra dar um recorte a cada cena.",
+  "platforms.reframe.scenes.follows":
+    "**{scene}** usa o recorte geral. Arraste pra dar um só dela.",
+  "platforms.reframe.scenes.full":
+    "Já são {max} cenas com recorte próprio, o máximo que a Corneta guarda.",
+  "platforms.reframe.scenes.hasOwn": "**{scene}** tem um recorte só dela.",
+  "platforms.reframe.scenes.own": "Recorte próprio",
+  "platforms.reframe.scenes.shared": "Recorte geral",
+  "platforms.reframe.scenes.unlinked":
+    "Conecte o OBS na tela Ao vivo pra dar um recorte a cada cena.",
+  "platforms.reframe.scenes.useShared": "Usar o geral",
   "platforms.reframe.title": "Enquadrar vertical",
   "platforms.reframe.titleWithTarget": "Enquadrar vertical · {target}",
   "platforms.reframe.zoom": "Zoom",
@@ -1916,6 +2007,8 @@ export const main = {
   "platforms.target.feed.verticalHint":
     "Configure o Aitum Vertical ou segundo canvas do OBS pra enviar nesse servidor e chave. A Corneta copia o vídeo vertical direto (0% GPU).",
   "platforms.target.reframe": "Enquadrar vertical",
+  "platforms.target.reframe.scenes.one": "+{count} cena",
+  "platforms.target.reframe.scenes.other": "+{count} cenas",
   "platforms.target.reframeTitle":
     "Recorta o 9:16 do seu vídeo pra esta saída vertical",
   "platforms.target.remove": "Remover",

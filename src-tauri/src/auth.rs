@@ -4,7 +4,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
-use std::net::TcpListener;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -38,6 +38,8 @@ pub struct OauthConfig {
     pub kick_brokered: bool,
     /// Official Kick requires a ready broker because its client secret stays server-side.
     pub kick_broker_ready: bool,
+    /// Instagram signs in only through the broker.
+    pub instagram_ready: bool,
 }
 
 pub(crate) fn oauth(app: &AppHandle) -> OauthConfig {
@@ -137,18 +139,18 @@ fn get_setup_json(app: &AppHandle, url: &str) -> Result<Value, (u16, Value)> {
     }
 }
 
+/// Development builds may use a Setup API on this computer, which has no HTTPS.
+pub(crate) fn is_local_setup_api(url: &str) -> bool {
+    cfg!(debug_assertions)
+        && ["http://localhost", "http://127.0.0.1"].iter().any(|host| {
+            url.strip_prefix(host)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
+        })
+}
+
 pub(crate) fn setup_url(cfg: &OauthConfig, path: &str) -> Option<String> {
     let base = cfg.setup_api_url.trim().trim_end_matches('/');
-    let secure = base.starts_with("https://");
-    let local = cfg!(debug_assertions)
-        && (base.starts_with("http://localhost:")
-            || base.starts_with("http://127.0.0.1:")
-            || base == "http://localhost"
-            || base == "http://127.0.0.1");
-    if base.is_empty() || (!secure && !local) {
-        return None;
-    }
-    Some(format!("{base}{path}"))
+    (base.starts_with("https://") || is_local_setup_api(base)).then(|| format!("{base}{path}"))
 }
 
 fn broker_request_id(body: &Value) -> Option<String> {
@@ -280,6 +282,7 @@ pub(crate) fn auth_event(
 ) {
     if state == "connected" || state == "loggedout" {
         forget_account_channel(who);
+        crate::deck::account_changed(app);
     }
     let _ = app.emit(
         &format!("auth://{who}"),
@@ -457,6 +460,7 @@ pub async fn account_chat_channels(app: AppHandle) -> Vec<AccountChannel> {
     tauri::async_runtime::spawn_blocking(move || {
         account_providers()
             .iter()
+            .filter(|provider| chat_provider(provider.id()).is_some())
             .filter_map(|provider| provider.account_channel(&app))
             .collect()
     })
@@ -664,6 +668,25 @@ fn oauth_callback_error(provider: &str, detail: &str) -> String {
     .now()
 }
 
+/// Listens where a login sends the browser back to, before the browser opens. Windows may resolve
+/// localhost to IPv4 or IPv6.
+pub(crate) fn loopback_listeners(port: u16) -> Result<Vec<TcpListener>, String> {
+    let listeners: Vec<_> = [
+        IpAddr::V4(Ipv4Addr::LOCALHOST),
+        IpAddr::V6(Ipv6Addr::LOCALHOST),
+    ]
+    .into_iter()
+    .filter_map(|ip| TcpListener::bind(SocketAddr::new(ip, port)).ok())
+    .inspect(|listener| {
+        let _ = listener.set_nonblocking(true);
+    })
+    .collect();
+    if listeners.is_empty() {
+        return Err(Msg::AuthPortBusy { port }.now());
+    }
+    Ok(listeners)
+}
+
 pub(crate) fn oauth_wait(
     listeners: &[TcpListener],
     expected_state: &str,
@@ -750,49 +773,13 @@ pub(crate) fn oauth_wait(
     }
 }
 
-fn result_json(r: Result<Option<String>, String>) -> Value {
-    match r {
-        Ok(None) => json!({ "ok": true }),
-        Ok(Some(w)) => json!({ "ok": true, "warn": w }),
-        Err(e) => json!({ "ok": false, "error": e }),
-    }
-}
-
-#[tauri::command]
-pub async fn set_stream_info(
-    app: AppHandle,
-    title: String,
-    category: Option<String>,
-) -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let title = title.trim().to_string();
-        if title.is_empty() {
-            return Err(Msg::StreamInfoEmptyTitle.now());
-        }
-        let category = category.unwrap_or_default().trim().to_string();
-        let mut out = Map::new();
-        for provider in account_providers().iter().filter(|p| p.signed_in()) {
-            out.insert(
-                provider.id().into(),
-                result_json(provider.set_stream_info(&app, &title, &category)),
-            );
-        }
-        if out.is_empty() {
-            return Err(Msg::StreamInfoNoPlatformSignedIn.now());
-        }
-        if out.values().any(|result| result["ok"] == true) {
-            let live = crate::chat::session_path(&app);
-            let category = (!category.is_empty()).then_some(category.as_str());
-            crate::session::stream_info_sent(
-                live.as_ref().map(|path| path.as_path()),
-                &title,
-                category,
-            );
-        }
-        Ok(Value::Object(out))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+/// None when the value is not a list of texts.
+pub(crate) fn string_list(value: &Value) -> Option<Vec<String>> {
+    value
+        .as_array()?
+        .iter()
+        .map(|item| item.as_str().map(str::to_owned))
+        .collect()
 }
 
 /// Category suggestions from every signed-in platform that can search; best effort, so a
@@ -876,6 +863,30 @@ mod tests {
     }
 
     #[test]
+    fn the_setup_api_needs_https_outside_this_computer() {
+        let at = |base: &str| {
+            let cfg = OauthConfig {
+                setup_api_url: base.into(),
+                ..Default::default()
+            };
+            setup_url(&cfg, "/api/v1/bootstrap")
+        };
+        for base in ["https://www.corneta.live", " https://www.corneta.live/ "] {
+            assert_eq!(
+                at(base).as_deref(),
+                Some("https://www.corneta.live/api/v1/bootstrap")
+            );
+        }
+        assert_eq!(
+            at("http://localhost:7390").as_deref(),
+            Some("http://localhost:7390/api/v1/bootstrap")
+        );
+        for base in ["", "http://www.corneta.live", "http://localhost.example"] {
+            assert_eq!(at(base), None, "{base}");
+        }
+    }
+
+    #[test]
     fn youtube_callback_error_never_echoes_provider_text() {
         let message = oauth_callback_error(
             "YouTube",
@@ -951,19 +962,6 @@ mod tests {
         assert!(byok_active(Some("byok"), true));
         assert!(!byok_active(Some("byok"), false));
         assert!(!byok_active(None, false));
-    }
-
-    #[test]
-    fn result_json_shapes() {
-        assert_eq!(result_json(Ok(None)), serde_json::json!({ "ok": true }));
-        assert_eq!(
-            result_json(Ok(Some("aviso".into()))),
-            serde_json::json!({ "ok": true, "warn": "aviso" })
-        );
-        assert_eq!(
-            result_json(Err("x".into())),
-            serde_json::json!({ "ok": false, "error": "x" })
-        );
     }
 
     #[test]

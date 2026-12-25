@@ -140,6 +140,7 @@ function liveContext(settings: AppConfig["settings"]) {
   return {
     streamTitle: settings.streamTitle,
     streamCategory: settings.streamCategory,
+    streamOverrides: settings.streamOverrides,
     youtubePrivacy: settings.youtubePrivacy,
   };
 }
@@ -167,6 +168,8 @@ function applyProfile(config: AppConfig, prof: Profile): AppConfig {
   if (prof.streamTitle !== undefined) settings.streamTitle = prof.streamTitle;
   if (prof.streamCategory !== undefined)
     settings.streamCategory = prof.streamCategory;
+  if (prof.streamOverrides !== undefined)
+    settings.streamOverrides = prof.streamOverrides;
   if (prof.youtubePrivacy !== undefined)
     settings.youtubePrivacy = prof.youtubePrivacy;
   return {

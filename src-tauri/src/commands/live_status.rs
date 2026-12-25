@@ -355,7 +355,7 @@ pub(super) fn spawn_platform_checks(
 }
 
 /// A destination's state and how this live sends it.
-fn target_flow(app: &AppHandle, target_id: &str) -> Option<(String, String)> {
+pub(super) fn target_flow(app: &AppHandle, target_id: &str) -> Option<(String, String)> {
     let state = app.state::<AppState>();
     let engine = state.engine.lock().unwrap();
     engine
@@ -422,6 +422,70 @@ pub(super) fn set_target_reconnecting(app: &AppHandle, target_id: &str) {
     }
 }
 
+pub(super) fn set_target_message(
+    app: &AppHandle,
+    generation: u64,
+    target_id: &str,
+    message: String,
+) {
+    let state = app.state::<AppState>();
+    let mut eng = state.engine.lock().unwrap();
+    if !is_current_live(eng.live, eng.start_gen, generation) {
+        return;
+    }
+    let Some(snap) = eng.snapshot.as_mut() else {
+        return;
+    };
+    let Some(st) = snap.targets.get_mut(target_id) else {
+        return;
+    };
+    st.message = Some(message);
+    let out = snap.clone();
+    drop(eng);
+    emit(app, &out);
+}
+
+/// Parks a destination that has no broadcast to send to. Returns its name, or None when that live
+/// or the destination is gone.
+pub(super) fn lose_broadcast(
+    app: &AppHandle,
+    generation: u64,
+    target_id: &str,
+    lost: engine::LostBroadcast,
+) -> Option<String> {
+    let state = app.state::<AppState>();
+    let mut eng = state.engine.lock().unwrap();
+    if !is_current_live(eng.live, eng.start_gen, generation) {
+        return None;
+    }
+    let parking = eng.parking.get(target_id).cloned();
+    let snap = eng.snapshot.as_mut()?;
+    let st = snap.targets.get_mut(target_id)?;
+    if let Some(parking) = parking {
+        parking.park();
+    }
+    let previous = std::mem::replace(&mut st.state, "error".into());
+    st.message = Some(lost.reason.clone());
+    st.broadcast = Some(lost);
+    st.platform = None;
+    let name = st.name.clone();
+    let out = snap.clone();
+    drop(eng);
+    emit(app, &out);
+    capture_target_transition(app, target_id, &previous, "error", None);
+    Some(name)
+}
+
+pub(super) fn take_lost_broadcast(
+    app: &AppHandle,
+    target_id: &str,
+) -> Option<engine::LostBroadcast> {
+    let state = app.state::<AppState>();
+    let mut eng = state.engine.lock().unwrap();
+    let snap = eng.snapshot.as_mut()?;
+    snap.targets.get_mut(target_id)?.broadcast.take()
+}
+
 // Pausing can overwrite a terminal error; restore it without repeated events.
 pub(super) fn reaffirm_auth_error(app: &AppHandle, target_id: &str) {
     let state = app.state::<AppState>();
@@ -440,17 +504,17 @@ pub(super) fn reaffirm_auth_error(app: &AppHandle, target_id: &str) {
     }
     let previous = st.state.clone();
     st.state = "error".into();
-    st.message = Some(Msg::TargetErrorKeyRejected.now());
+    let lost = st.broadcast.as_ref().map(|lost| lost.reason.clone());
+    let (kind, code) = if lost.is_some() {
+        ("error", None)
+    } else {
+        ("auth-error", Some("target_auth_error"))
+    };
+    st.message = lost.or_else(|| Some(Msg::TargetErrorKeyRejected.now()));
     let out = snap.clone();
     drop(eng);
     emit(app, &out);
-    capture_target_transition(
-        app,
-        target_id,
-        &previous,
-        "auth-error",
-        Some("target_auth_error"),
-    );
+    capture_target_transition(app, target_id, &previous, kind, code);
 }
 
 // Distinguish initial input waiting from signal loss after the session went live.
@@ -553,13 +617,17 @@ pub(super) fn update_target_metrics(
     }
     let started = eng.started_ms;
     let last_emit = eng.last_emit_ms;
-    let auth_flag = eng.auth_error.get(target_id).cloned();
+    let parking = eng.parking.get(target_id).cloned();
     let Some(snap) = eng.snapshot.as_mut() else {
         return;
     };
     let Some(st) = snap.targets.get_mut(target_id) else {
         return;
     };
+    // FFmpeg may still run for a moment after the platform ended the broadcast.
+    if st.broadcast.is_some() {
+        return;
+    }
     let prev_target = st.state.clone();
     let name = st.name.clone();
     let mut err_msg = None;
@@ -603,8 +671,8 @@ pub(super) fn update_target_metrics(
                     st.state = state.into();
                     if park {
                         err_msg = Some(message.clone());
-                        if let Some(f) = &auth_flag {
-                            f.store(true, std::sync::atomic::Ordering::Relaxed);
+                        if let Some(parking) = &parking {
+                            parking.park();
                         }
                     }
                     st.message = Some(message);

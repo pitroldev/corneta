@@ -18,6 +18,7 @@ use super::provider::{
 use crate::auth::{bootstrap_client_id, keep_client_id, AccountChannel, OauthConfig};
 use crate::chat::{source_label, Outgoing};
 use crate::config::ChatSource;
+use crate::stream_info::{Sent, StreamInfo};
 
 pub struct Twitch;
 
@@ -164,13 +165,12 @@ impl AccountProvider for Twitch {
         Some(account::twitch_live_status(app, &channel.value))
     }
 
-    fn set_stream_info(
-        &self,
-        app: &AppHandle,
-        title: &str,
-        category: &str,
-    ) -> Result<Option<String>, String> {
-        account::twitch_set_info(app, title, category)
+    fn set_stream_info(&self, app: &AppHandle, info: &StreamInfo) -> Result<Sent, String> {
+        account::twitch_set_info(app, info)
+    }
+
+    fn stream_tags(&self, app: &AppHandle) -> Option<Result<Vec<String>, String>> {
+        Some(account::twitch_tags(app))
     }
 
     fn search_categories(

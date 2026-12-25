@@ -96,6 +96,16 @@ impl GoogleError {
         }
     }
 
+    pub(super) fn is_forbidden(self) -> bool {
+        matches!(
+            self,
+            Self::Http {
+                status: 403,
+                reason: GoogleReason::Permission | GoogleReason::Unknown,
+            }
+        )
+    }
+
     pub(super) fn retryable(self) -> bool {
         match self {
             Self::Transport | Self::InvalidResponse => true,
@@ -214,6 +224,16 @@ mod tests {
             assert_eq!(GoogleReason::parse(reason), expected, "{reason}");
             assert_eq!(expected.code(), code);
         }
+    }
+
+    #[test]
+    fn a_refusal_is_not_an_exhausted_quota() {
+        let error = |status, reason| GoogleError::Http { status, reason };
+        assert!(error(403, GoogleReason::Permission).is_forbidden());
+        assert!(error(403, GoogleReason::Unknown).is_forbidden());
+        assert!(!error(403, GoogleReason::DailyQuota).is_forbidden());
+        assert!(!error(400, GoogleReason::Unknown).is_forbidden());
+        assert!(!GoogleError::Transport.is_forbidden());
     }
 
     #[test]

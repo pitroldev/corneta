@@ -50,7 +50,7 @@ export async function POST(request: Request) {
         !invalid,
       );
     }
-    return apiJson(oauthTokens(provider), telemetry);
+    return apiJson(oauthTokens(provider, "Kick"), telemetry);
   } catch (error) {
     return errorResponse(error, telemetry);
   }

@@ -23,11 +23,7 @@ import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { api, START_CANCELLED } from "../lib/api";
 import { bandFit, estimate } from "../lib/estimates";
 import { PLATFORMS, platformName } from "../lib/platforms";
-import {
-  joinNames,
-  obsConfigured,
-  youtubeAutoTargetId,
-} from "../lib/readiness";
+import { joinNames, obsConfigured, comesWithAccount } from "../lib/readiness";
 import { shortcutLabel } from "../lib/shortcuts";
 import { saveMarker } from "../lib/saveMarker";
 import { attention, useAttention } from "../lib/liveAttention";
@@ -37,7 +33,7 @@ import { useConfirm } from "../lib/useConfirm";
 import { useEncoder } from "../lib/useEncoder";
 import { useReadiness, useReadinessContext } from "../lib/useReadiness";
 import { liveTargetRows } from "../lib/liveTargets";
-import { engineErrorCause } from "../lib/engineError";
+import { engineErrorCause, engineErrorText } from "../lib/engineError";
 import { armDeckOffer, closeDeckOffer, deckOfferDue } from "../lib/deckOffer";
 const DeckStep = lazy(() =>
   import("../components/setup/DeckStep").then((m) => ({ default: m.DeckStep })),
@@ -75,6 +71,9 @@ import {
   ReadinessTiles,
   type ReadinessPanel,
 } from "./golive/Readiness";
+import { DroppedLive } from "./golive/DroppedLive";
+import { AlertCard } from "../components/AlertCard";
+import { OpenGameCard } from "../components/OpenGame";
 import { LeavingLives } from "./golive/LeavingLives";
 import { LiveCockpit } from "./golive/LiveCockpit";
 import { StreamInfoCard } from "./golive/StreamInfoCard";
@@ -164,6 +163,10 @@ export function GoLiveScreen({
   const [showErrorHelp, setShowErrorHelp] = useState(false);
   const [portBusy, setPortBusy] = useState(false);
   const errorCause = engineErrorCause(useStore((s) => s.snapshot.errorCode));
+  const fell = useStore((s) => s.snapshot.dropped ?? false);
+  const errorText = engineErrorText(errorCause, fell);
+  // The card of the live that fell has the way back; a second button for it would only confuse.
+  const [wayBack, setWayBack] = useState(false);
   const moveIngestPort = useStore((s) => s.moveIngestPort);
   const configureObs = useStore((s) => s.configureObs);
   const rehearsing = useStore((s) => s.rehearsing);
@@ -235,13 +238,15 @@ export function GoLiveScreen({
   // Block duplicate clicks locally while config persistence delays the native starting snapshot.
   const [startBusy, setStartBusy] = useState(false);
   const [preflightWarn, setPreflightWarn] = useState(false);
+  // What the streamer chose to do about a live that fell, kept through the warnings on the way.
+  const resume = useRef<boolean | undefined>(undefined);
   const doStart = async () => {
     if (startBusy) return;
     setPreflightWarn(false);
     setStartBusy(true);
     const snapshotBefore = useStore.getState().snapshot;
     try {
-      const obsRes = await start();
+      const obsRes = await start(resume.current);
       if (obsRes === "obs-ok") toast.success(t("golive.toast.obsPlay"));
       else if (obsRes === "obs-failed")
         toast.action(
@@ -284,7 +289,9 @@ export function GoLiveScreen({
       setPortBusy(false);
     }
   };
-  const onStart = () => {
+  const onStart = () => startWith(undefined);
+  const startWith = (choice: boolean | undefined) => {
+    resume.current = choice;
     if (
       !skippedPreflightOnce &&
       obs !== null &&
@@ -301,13 +308,13 @@ export function GoLiveScreen({
     void doStart();
   };
   // Pending platforms are switched off (and say so) instead of blocking the ready ones.
-  const startWithoutPending = () => {
+  const startWithoutPending = (choice?: boolean) => {
     const names = r.pending.map(
       (p) => p.target.name || platformName(p.target.platformId, t),
     );
     r.pending.forEach((p) => toggleTarget(p.target.id));
     toast.info(t("golive.partial.turnedOff", { names: joinNames(names, t) }));
-    onStart();
+    startWith(choice);
   };
 
   const [rescue, setRescue] = useState(false);
@@ -382,24 +389,14 @@ export function GoLiveScreen({
             <AlertTriangle className="mt-0.5 size-5 shrink-0 text-bad" />
             <div>
               <div className="font-display text-lg font-bold leading-tight text-bad">
-                {t(
-                  errorCause === "port"
-                    ? "golive.error.port.title"
-                    : errorCause === "ingest"
-                      ? "golive.error.ingest.title"
-                      : "golive.error.title",
-                )}
+                {t(errorText.title)}
               </div>
               <div className="mt-1 text-sm text-ink-muted" data-selectable>
                 {engineMessage || t("golive.error.body")}
               </div>
-              {errorCause !== "generic" && (
+              {errorText.hint && (
                 <p className="mt-1 text-sm text-ink-muted">
-                  {t(
-                    errorCause === "port"
-                      ? "golive.error.port.hint"
-                      : "golive.error.ingest.hint",
-                  )}
+                  {t(errorText.hint)}
                 </p>
               )}
             </div>
@@ -417,20 +414,22 @@ export function GoLiveScreen({
                 {t("golive.error.port.cta")}
               </Button>
             )}
-            <Button
-              variant={errorCause === "port" ? "subtle" : "primary"}
-              size="sm"
-              onClick={onStart}
-              loading={startBusy}
-              disabled={startBusy || portBusy}
-            >
-              {!startBusy && <RefreshCw className="size-4" />}{" "}
-              {t(
-                errorCause === "port"
-                  ? "golive.error.retryOnly"
-                  : "golive.error.retry",
-              )}
-            </Button>
+            {!wayBack && (
+              <Button
+                variant={errorCause === "port" ? "subtle" : "primary"}
+                size="sm"
+                onClick={onStart}
+                loading={startBusy}
+                disabled={startBusy || portBusy}
+              >
+                {!startBusy && <RefreshCw className="size-4" />}{" "}
+                {t(
+                  errorCause === "port"
+                    ? "golive.error.retryOnly"
+                    : "golive.error.retry",
+                )}
+              </Button>
+            )}
             {errorCause === "generic" && (
               <Button
                 variant="subtle"
@@ -485,6 +484,12 @@ export function GoLiveScreen({
 
       {!onAir ? (
         <div className="flex flex-col gap-4">
+          <DroppedLive
+            starting={startBusy || updating}
+            onStart={r.pending.length > 0 ? startWithoutPending : startWith}
+            onShown={setWayBack}
+          />
+          <OpenGameCard />
           {deckOffer && state === "stopped" && (
             <Card className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brass/15 text-brass">
@@ -634,6 +639,7 @@ export function GoLiveScreen({
               </Button>
             </AlertCard>
           )}
+          <OpenGameCard />
           <LiveCockpit targets={liveTargets} onNavigate={onNavigate} />
           <StreamInfoCard />
         </div>
@@ -644,7 +650,7 @@ export function GoLiveScreen({
         startBusy={startBusy}
         preflightWarn={preflightWarn}
         onStart={onStart}
-        onStartWithoutPending={startWithoutPending}
+        onStartWithoutPending={() => startWithoutPending()}
         onRehearse={() => {
           // A result from first-run setup must not greet a new rehearsal.
           clearRehearsal();
@@ -743,55 +749,6 @@ export function GoLiveScreen({
   );
 }
 
-function AlertCard({
-  tone,
-  title,
-  body,
-  children,
-}: {
-  tone: "bad" | "warn";
-  title: string;
-  body: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <m.div
-      role="alert"
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={cn(
-        "rounded-lg border-2 p-5",
-        tone === "bad"
-          ? "border-bad/40 bg-bad/10"
-          : "border-warn/40 bg-warn/10",
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <AlertTriangle
-          className={cn(
-            "mt-0.5 size-5 shrink-0",
-            tone === "bad" ? "text-bad" : "text-warn",
-          )}
-        />
-        <div className="min-w-0 flex-1">
-          <div
-            className={cn(
-              "font-display font-bold",
-              tone === "bad" ? "text-bad" : "text-warn",
-            )}
-          >
-            {title}
-          </div>
-          <div className="text-sm text-ink-muted">{body}</div>
-        </div>
-      </div>
-      {children && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>
-      )}
-    </m.div>
-  );
-}
-
 /** Where the stream goes: one actionable card per destination with format, status, and inline toggle. */
 function Destinations({
   onFix,
@@ -810,7 +767,6 @@ function Destinations({
       : null;
   const r = useReadiness();
   const ctx = useReadinessContext();
-  const autoYoutube = youtubeAutoTargetId(targets, ctx);
   return (
     <Card className="py-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -841,7 +797,7 @@ function Destinations({
             ? t("golive.destinations.off")
             : pending
               ? t("golive.destinations.pending")
-              : target.id === autoYoutube && !target.hasKey
+              : comesWithAccount(target, targets, ctx)
                 ? t("golive.destinations.auto")
                 : t("golive.destinations.ready");
           const preset =

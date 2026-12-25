@@ -28,6 +28,18 @@ pub struct TargetStatus {
     /// What the platform itself reports about this destination's live, when it can be asked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platform: Option<PlatformCheck>,
+    /// Set while the destination has no broadcast to send to; trying again opens one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub broadcast: Option<LostBroadcast>,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct LostBroadcast {
+    /// The platform ended it, after it had opened.
+    pub ended: bool,
+    #[serde(skip)]
+    pub reason: String,
 }
 
 impl TargetStatus {
@@ -46,6 +58,7 @@ impl TargetStatus {
             uptime_sec: 0.0,
             message: None,
             platform: None,
+            broadcast: None,
         }
     }
 }
@@ -86,6 +99,8 @@ pub struct EngineSnapshot {
     /// Stable code of that failure, so the UI can offer the fix that fits the cause.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
+    /// The failure ended a live that was on the air, instead of keeping one from starting.
+    pub dropped: bool,
     pub targets: HashMap<String, TargetStatus>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
@@ -129,6 +144,7 @@ impl EngineSnapshot {
             operation_id: None,
             error_id: None,
             error_code: None,
+            dropped: false,
             targets: HashMap::new(),
             message: None,
             cpu: None,
@@ -150,12 +166,7 @@ impl EngineSnapshot {
 
     pub fn live(config: &AppConfig, started_at: u128) -> Self {
         let mut targets = HashMap::new();
-        // Same filter as the start: a destination without a URL never connects.
-        for t in config
-            .targets
-            .iter()
-            .filter(|t| t.enabled && !t.ingest_url.is_empty())
-        {
+        for t in crate::platforms::reachable_targets(config) {
             targets.insert(t.id.clone(), TargetStatus::connecting(&config.mode, t));
         }
         EngineSnapshot {
@@ -166,6 +177,7 @@ impl EngineSnapshot {
             operation_id: None,
             error_id: None,
             error_code: None,
+            dropped: false,
             targets,
             message: None,
             cpu: None,
@@ -208,6 +220,8 @@ pub struct LiveOutputs {
     pub reads_vertical: Arc<AtomicBool>,
     /// Destinations that copy OBS's signal and are re-encoded when they cannot take its codec.
     pub follow_codec: Arc<Mutex<Vec<(String, String)>>>,
+    /// Whether a destination has a crop for some OBS scene.
+    pub follow_scenes: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
@@ -235,12 +249,12 @@ pub struct EngineRuntime {
     pub recorder_launch: Option<RecorderLaunch>,
     /// A true flag prevents the target supervisor from respawning FFmpeg.
     pub paused: HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
-    /// Terminal failures park the supervisor until retry_target clears the flag.
-    pub auth_error: HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    pub parking: HashMap<String, std::sync::Arc<Parking>>,
     /// Set by reencode_target: the destination stops copying OBS's signal until the live ends.
     pub reencode: HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Set once the live's destinations are running.
     pub outputs: Option<LiveOutputs>,
+    pub scene_crops: crate::scene_crops::SceneCrops,
     /// Available only while the compositor is running.
     pub force_brb: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Revalidate `live` and this generation after awaits so stopped/superseded setup cannot install children.
@@ -262,6 +276,45 @@ pub struct EngineRuntime {
     pub last_error_code: Option<String>,
     /// Bind the last error to its operation so stale diagnostics cannot attach to a new start.
     pub telemetry_last_error_operation_id: Option<String>,
+}
+
+/// Holds a destination after a failure only the user can clear, until they ask to try again. The
+/// request may come before the supervisor notices the failure, so it waits there to be taken.
+#[derive(Default)]
+pub struct Parking(std::sync::atomic::AtomicU8);
+
+impl Parking {
+    const DRIVING: u8 = 0;
+    const PARKED: u8 = 1;
+    const RETRY: u8 = 2;
+
+    fn change(&self, from: u8, to: u8) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.0.compare_exchange(from, to, Relaxed, Relaxed).is_ok()
+    }
+
+    /// A late error of the connection a retry will replace does not cancel that retry.
+    pub fn park(&self) {
+        self.change(Self::DRIVING, Self::PARKED);
+    }
+
+    pub fn ask_retry(&self) {
+        self.change(Self::PARKED, Self::RETRY);
+    }
+
+    /// True once for each request.
+    pub fn take_retry(&self) -> bool {
+        self.change(Self::RETRY, Self::DRIVING)
+    }
+
+    pub fn is_parked(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed) == Self::PARKED
+    }
+
+    /// The connection in use is over, asked to try again or not.
+    pub fn must_stop(&self) -> bool {
+        self.0.load(std::sync::atomic::Ordering::Relaxed) != Self::DRIVING
+    }
 }
 
 /// Keep updates excluded until background work ends; cancellation releases without locking the engine.
@@ -291,6 +344,22 @@ impl Drop for EngineActivityGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_retry_asked_before_the_supervisor_looked_is_not_lost() {
+        let parking = Parking::default();
+        parking.ask_retry();
+        assert!(!parking.must_stop(), "nothing failed");
+        parking.park();
+        assert!(parking.is_parked() && parking.must_stop());
+        assert!(!parking.take_retry(), "nobody asked");
+
+        parking.ask_retry();
+        parking.park();
+        assert!(!parking.is_parked() && parking.must_stop());
+        assert!(parking.take_retry());
+        assert!(!parking.take_retry() && !parking.must_stop());
+    }
 
     #[test]
     fn pending_activity_outlives_stopped_state_until_every_owner_finishes() {

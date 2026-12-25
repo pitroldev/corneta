@@ -7,8 +7,8 @@ Components and Tailwind CSS 4. The same app holds two things:
   small client handles the language switch, the telemetry preference and the manual metrics
   described below.
 - **Setup API** (`/api/v1/*`) — serves the public Client IDs at bootstrap and performs the OAuth
-  exchange/refresh for Kick, the only platform that requires a Client Secret. The desktop app
-  depends on it for the official Kick login.
+  exchange/refresh for Kick and Instagram, the platforms that require a Client Secret. The desktop app
+  depends on it for both official logins.
 
 ## Contributing without official credentials
 

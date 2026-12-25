@@ -36,12 +36,14 @@ import { cn, errMsg, fmtUptime, openExternal } from "../../lib/utils";
 import { useI18n, useT } from "../../lib/i18n";
 import type { EncodingAction, PlatformCheck } from "../../lib/types";
 import type { LiveTarget } from "../../lib/liveTargets";
+import { comesWithAccount, readinessContext } from "../../lib/readiness";
 import type { Screen } from "../../components/Sidebar";
 import type { ChatView } from "../../components/ChatFeed";
 import { LiveChatFeed } from "../chat/LiveFeeds";
 import { Button, Card, PlatformGlyph } from "../../components/ui";
 import { LeftOutTargets } from "./LeftOutTargets";
 import { LiveCounters } from "./LiveCounters";
+import { DESTINATION_UI } from "../../platforms/destinationUi";
 import { MiniStat, StatePill, Usage } from "./parts";
 
 /** While on air: unified vital strip + per-platform status on the left, unified chat beside them. */
@@ -264,6 +266,14 @@ const LiveTargetRow = memo(function LiveTargetRow({
       return {
         state: metrics?.state,
         message: metrics?.message,
+        broadcast: metrics?.broadcast,
+        withAccount:
+          !!cfg &&
+          comesWithAccount(
+            cfg,
+            s.config!.targets,
+            readinessContext(s.config!.settings, s.chatLogin),
+          ),
         bitrateKbps: metrics?.bitrateKbps,
         fps: metrics?.fps,
         droppedFrames: metrics?.droppedFrames,
@@ -282,11 +292,15 @@ const LiveTargetRow = memo(function LiveTargetRow({
     }),
   );
   const samples = useBitrateHistory(target.id);
+  const OnAirStep = DESTINATION_UI[target.platformId]?.OnAirStep;
   const paused = st.state === "paused";
   // Show only observed metrics, never preset values for a destination that is not transmitting.
   const flowing = st.state === "live" || st.state === "brb";
-  const isError = st.state === "error" || st.state === "signal-lost";
+  const ended = st.state === "error" && !!st.broadcast?.ended;
+  const isError =
+    !ended && (st.state === "error" || st.state === "signal-lost");
   const isWarn =
+    ended ||
     st.state === "reconnecting" ||
     st.state === "connecting" ||
     (flowing && (st.droppedFrames ?? 0) > 0);
@@ -344,7 +358,7 @@ const LiveTargetRow = memo(function LiveTargetRow({
             </span>
           )}
         </div>
-        <StatePill state={st.state ?? "idle"} />
+        <StatePill state={ended ? "ended" : (st.state ?? "idle")} />
         {flowing && (st.platform || st.reencoded) && (
           <PlatformCheckNote
             check={st.platform}
@@ -354,8 +368,16 @@ const LiveTargetRow = memo(function LiveTargetRow({
             onNavigate={onNavigate}
           />
         )}
+        {flowing && OnAirStep && !st.withAccount && (
+          <OnAirStep targetId={target.id} />
+        )}
         {st.message && (
-          <div className="mt-0.5 text-xs font-medium text-bad">
+          <div
+            className={cn(
+              "mt-0.5 text-xs font-medium",
+              ended ? "text-ink" : "text-bad",
+            )}
+          >
             {st.message}
           </div>
         )}
@@ -369,7 +391,7 @@ const LiveTargetRow = memo(function LiveTargetRow({
               }
               className="my-1 min-h-9 rounded-md bg-brass px-3 text-sm font-bold text-brass-ink"
             >
-              {t("golive.target.retry")}
+              {t(ended ? "golive.target.openAnother" : "golive.target.retry")}
             </button>
             <button
               onClick={() => {
@@ -378,7 +400,11 @@ const LiveTargetRow = memo(function LiveTargetRow({
               }}
               className="text-xs font-bold text-brass hover:underline"
             >
-              {t("golive.target.swapKey")}
+              {t(
+                st.broadcast
+                  ? "golive.target.seeAccount"
+                  : "golive.target.swapKey",
+              )}
             </button>
           </div>
         )}

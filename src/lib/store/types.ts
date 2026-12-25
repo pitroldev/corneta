@@ -124,7 +124,8 @@ export interface State {
   checkObs: (force?: boolean) => Promise<ObsCheck>;
   configureObs: () => Promise<void>;
 
-  start: () => Promise<"obs-ok" | "obs-failed" | "manual">;
+  /** `resume` answers what to do about a live that fell; without it, the engine decides. */
+  start: (resume?: boolean) => Promise<"obs-ok" | "obs-failed" | "manual">;
   stop: () => Promise<void>;
 
   chatConnected: boolean;

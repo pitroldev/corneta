@@ -140,10 +140,10 @@ export function TermsBodyEn() {
 
       <LegalSection id="login" n={5} title="The sign-in service">
         <p>
-          For you to sign in with your Kick account, the app uses a minimal
-          service hosted on this domain, which completes the credential exchange
-          with the platform. That service is offered free of charge, as is, with
-          no commitment to availability, response time or continuity.
+          For you to sign in with your Kick or Instagram account, the app uses a
+          minimal service hosted on this domain, which completes the credential
+          exchange with the platform. That service is offered free of charge, as
+          is, with no commitment to availability, response time or continuity.
         </p>
         <ul>
           <li>

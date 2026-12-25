@@ -6,8 +6,8 @@ import type { AccountPlatform, ChatPlatform } from "./types";
 import type { AccountUi, ChatUi } from "./uiTypes";
 import { youtubeChatUi, youtubeUi } from "./youtube/ui";
 
-/** UI each platform contributes; kept apart from the data registry so the store can import that one. */
-export const ACCOUNT_UI: Record<AccountPlatform, AccountUi> = {
+/** Chat settings each account contributes; kept apart from the data registry so the store can import that one. */
+export const ACCOUNT_UI: Partial<Record<AccountPlatform, AccountUi>> = {
   twitch: twitchUi,
   youtube: youtubeUi,
   kick: kickUi,
@@ -23,7 +23,7 @@ export function useLoginReady(): Record<AccountPlatform, boolean> {
   return Object.fromEntries(
     ACCOUNT_PLATFORMS.map((p) => [
       p,
-      ACCOUNT_UI[p].loginReady ?? ready[p] ?? false,
+      ACCOUNT_UI[p]?.loginReady ?? ready[p] ?? false,
     ]),
   ) as Record<AccountPlatform, boolean>;
 }

@@ -36,7 +36,7 @@ import { cn, openExternal } from "../lib/utils";
 import { useI18n, useT } from "../lib/i18n";
 import type { AppConfig, PlatformId, Target } from "../lib/types";
 import { draftInputProps, useDraft } from "../lib/useDraft";
-import { youtubeAutoTargetId } from "../lib/readiness";
+import { comesWithAccount } from "../lib/readiness";
 import { useReadiness, useReadinessContext } from "../lib/useReadiness";
 import {
   INGEST_URL_RE,
@@ -61,7 +61,12 @@ const ReframeEditor = lazy(() =>
     default: m.ReframeEditor,
   })),
 );
-import { KeyField, QuickConnect } from "../components/platforms/TargetConnect";
+import {
+  KeyField,
+  QuickConnect,
+  useQuickConnectCheck,
+} from "../components/platforms/TargetConnect";
+import { DESTINATION_UI } from "../platforms/destinationUi";
 import { Mascot } from "../components/decor";
 
 export function PlatformsScreen() {
@@ -403,7 +408,7 @@ function TargetRow({
   justAdded?: boolean;
   onSpotlightDone?: () => void;
 }) {
-  const t = useT();
+  const { t, tp } = useI18n();
   const ingest = useStore((s) => s.config!.ingest);
   const targets = useStore((s) => s.config!.targets);
   const updateTarget = useStore((s) => s.updateTarget);
@@ -438,9 +443,9 @@ function TargetRow({
   const urlInvalid = isUrlInvalid(edited);
   const urlOk = hasValidUrl(edited);
   const pending = r.pending.find((p) => p.target.id === target.id);
-  const auto =
-    target.id === youtubeAutoTargetId(targets, ctx) && !target.hasKey;
-  const keyOnly = !!pending && pending.issues.every((i) => i === "noKey");
+  const auto = comesWithAccount(target, targets, ctx);
+  const quickConnectIsEnough = useQuickConnectCheck();
+  const quick = !!pending && quickConnectIsEnough(target, pending.issues);
   const noName = targetIssueCodes(edited).includes("noName");
 
   const status: { tone: RowTone; label: string; sub: string } = !target.enabled
@@ -449,7 +454,7 @@ function TargetRow({
         label: t("platforms.target.badge.off"),
         sub: t("platforms.target.sub.off"),
       }
-    : !urlOk
+    : !urlOk && !auto && !quick
       ? {
           tone: "bad",
           label: urlInvalid
@@ -460,8 +465,16 @@ function TargetRow({
       : pending
         ? {
             tone: "warn",
-            label: t("platforms.target.badge.pasteKey"),
-            sub: t("platforms.target.sub.noKey"),
+            label: t(
+              urlOk
+                ? "platforms.target.badge.pasteKey"
+                : "platforms.target.badge.connect",
+            ),
+            sub: t(
+              urlOk
+                ? "platforms.target.sub.noKey"
+                : "platforms.target.sub.connect",
+            ),
           }
         : noName
           ? {
@@ -473,7 +486,9 @@ function TargetRow({
               tone: "ok",
               label: t("platforms.target.badge.ready"),
               sub: auto
-                ? t("platforms.target.sub.youtubeAuto")
+                ? t("platforms.target.sub.auto", {
+                    platform: platformName(target.platformId, t),
+                  })
                 : t("platforms.target.sub.ready"),
             };
 
@@ -488,6 +503,7 @@ function TargetRow({
     isPortrait &&
     !isVerticalFeed &&
     target.encoding.reframe?.layout === "split";
+  const sceneCrops = target.encoding.sceneReframes?.length ?? 0;
   const [copiedField, setCopiedField] = useState<"server" | "key" | null>(null);
   const copyIngest = async (field: "server" | "key", value: string) => {
     try {
@@ -511,7 +527,10 @@ function TargetRow({
     obsCodec && obsCodec !== "h264" && acceptsCodec(target.platformId, obsCodec)
       ? obsCodec.toUpperCase()
       : null;
-  const [open, setOpen] = useState(() => justAdded || !urlOk);
+  const [open, setOpen] = useState(
+    () => justAdded || (!urlOk && !auto && !quick),
+  );
+  const [pasting, setPasting] = useState(target.hasKey);
 
   const itemRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -539,6 +558,49 @@ function TargetRow({
       setTesting(false);
     }
   };
+
+  const Guide = DESTINATION_UI[target.platformId]?.Guide;
+  const ingestFields = (
+    <>
+      {showUrlField ? (
+        <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">
+          <span>
+            {t("platforms.target.url.label")}
+            {!userServer && (
+              <span className="font-normal text-ink-faint">
+                {" "}
+                {preset.regionalIngest
+                  ? t("platforms.target.url.helpPrefilled")
+                  : t("platforms.target.url.help", {
+                      platform: platformName(target.platformId, t),
+                    })}
+              </span>
+            )}
+          </span>
+          <Input
+            {...draftInputProps(urlDraft)}
+            placeholder={t("platforms.target.url.placeholder")}
+            invalid={urlInvalid}
+          />
+          {urlInvalid && (
+            <span className="text-xs font-medium text-bad">
+              {t("platforms.target.url.invalid")}
+            </span>
+          )}
+        </label>
+      ) : (
+        <div className="flex items-center gap-2 text-xs">
+          <span className="shrink-0 font-semibold text-ink-faint">
+            {t("platforms.target.url.label")}
+          </span>
+          <span data-selectable className="truncate font-mono text-ink-muted">
+            {target.ingestUrl}
+          </span>
+        </div>
+      )}
+      <KeyField target={target} autoFocusKey={justAdded} />
+    </>
+  );
 
   return (
     <li ref={itemRef}>
@@ -657,7 +719,7 @@ function TargetRow({
           </div>
 
           <AnimatePresence initial={false}>
-            {target.enabled && keyOnly && !open && (
+            {target.enabled && quick && !open && (
               <m.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
@@ -666,58 +728,39 @@ function TargetRow({
                 className="overflow-hidden"
               >
                 <div className="pl-[4.75rem] pt-3">
-                  <QuickConnect target={target} />
+                  <QuickConnect
+                    target={target}
+                    onPaste={
+                      urlOk
+                        ? undefined
+                        : () => {
+                            setPasting(true);
+                            setOpen(true);
+                          }
+                    }
+                  />
                 </div>
               </m.div>
             )}
           </AnimatePresence>
 
           <Collapsible.Content className="mt-4 flex flex-col gap-4 border-t border-border-soft pt-4">
-            <p className="text-xs text-ink-faint">
-              {platformNote(target.platformId, t)}
-            </p>
-
-            {showUrlField ? (
-              <label className="flex flex-col gap-1 text-xs font-semibold text-ink-muted">
-                <span>
-                  {t("platforms.target.url.label")}
-                  {!userServer && (
-                    <span className="font-normal text-ink-faint">
-                      {" "}
-                      {preset.regionalIngest
-                        ? t("platforms.target.url.helpPrefilled")
-                        : t("platforms.target.url.help", {
-                            platform: platformName(target.platformId, t),
-                          })}
-                    </span>
-                  )}
-                </span>
-                <Input
-                  {...draftInputProps(urlDraft)}
-                  placeholder={t("platforms.target.url.placeholder")}
-                  invalid={urlInvalid}
-                />
-                {urlInvalid && (
-                  <span className="text-xs font-medium text-bad">
-                    {t("platforms.target.url.invalid")}
-                  </span>
-                )}
-              </label>
+            {Guide ? (
+              <Guide
+                target={target}
+                pasting={pasting}
+                onPaste={() => setPasting(true)}
+              >
+                {ingestFields}
+              </Guide>
             ) : (
-              <div className="flex items-center gap-2 text-xs">
-                <span className="shrink-0 font-semibold text-ink-faint">
-                  {t("platforms.target.url.label")}
-                </span>
-                <span
-                  data-selectable
-                  className="truncate font-mono text-ink-muted"
-                >
-                  {target.ingestUrl}
-                </span>
-              </div>
+              <>
+                <p className="text-xs text-ink-faint">
+                  {platformNote(target.platformId, t)}
+                </p>
+                {ingestFields}
+              </>
             )}
-
-            <KeyField target={target} autoFocusKey={justAdded} />
 
             {isPortrait && (
               <div className="flex flex-col gap-2 rounded-lg border border-border-soft bg-surface-2 p-3">
@@ -824,18 +867,20 @@ function TargetRow({
             )}
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-              <Button
-                variant="subtle"
-                size="sm"
-                onClick={runTest}
-                loading={testing}
-                title={t("platforms.target.test.title")}
-              >
-                {!testing && <Wifi className="size-3.5" />}{" "}
-                {testing
-                  ? t("platforms.target.test.running")
-                  : t("platforms.target.test.cta")}
-              </Button>
+              {(urlOk || !(auto || quick)) && (
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  onClick={runTest}
+                  loading={testing}
+                  title={t("platforms.target.test.title")}
+                >
+                  {!testing && <Wifi className="size-3.5" />}{" "}
+                  {testing
+                    ? t("platforms.target.test.running")
+                    : t("platforms.target.test.cta")}
+                </Button>
+              )}
               {preset.keyUrl && (
                 <button
                   onClick={() => void openExternal(preset.keyUrl!)}
@@ -852,6 +897,11 @@ function TargetRow({
                   title={t("platforms.target.reframeTitle")}
                 >
                   <Crop className="size-3.5" /> {t("platforms.target.reframe")}
+                  {sceneCrops > 0 && (
+                    <span className="rounded-sm bg-brass px-1.5 py-px text-[10px] font-extrabold text-brass-ink">
+                      {tp("platforms.target.reframe.scenes", sceneCrops)}
+                    </span>
+                  )}
                 </button>
               )}
               {/* Keep the status region mounted before the asynchronous result so screen readers announce it. */}

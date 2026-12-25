@@ -1,3 +1,4 @@
+use super::broadcasts::{self, close_auto_broadcasts_later, close_or_notify, CurrentLive, Opened};
 use super::encoders::detect_hw_encoder;
 use super::ingest_slate::{
     brb_slate_file, brb_slate_has_audio, first_unavailable_port, log_mediamtx_line,
@@ -13,8 +14,10 @@ use super::live_status::{
 use super::obs::pin_smart_choices;
 use super::{capture_native_error, kill_sidecar, notify, now_ms, OBS_WS_HOST};
 use crate::chat;
-use crate::config::{InputFeed, Settings, Target};
-use crate::engine::{self, EngineSnapshot, LiveOutputs, TargetStatus};
+use crate::config::{InputFeed, Target};
+use crate::engine::{
+    self, EncoderLine, EncoderLog, EngineSnapshot, LiveOutputs, Parking, SceneSlots, TargetStatus,
+};
 use crate::engine_policy::{
     brb_slate_is_video, classify_target_line, hardware_encoder_failed, is_current_live,
     is_hardware_video_codec, is_loopback_host, mediamtx_paths_changed, mediamtx_port_conflict,
@@ -23,7 +26,8 @@ use crate::engine_policy::{
 };
 use crate::i18n::Msg;
 use crate::keys;
-use crate::platforms::provider::{AutoBroadcast, AutoBroadcastFailure, ProvisionedIngest};
+use crate::platforms::provider::{LiveEnd, ProvisionedIngest};
+use crate::platforms::reachable_targets;
 use crate::recorder;
 use crate::renditions::Rendition;
 use crate::session;
@@ -69,15 +73,20 @@ fn set_engine_error(app: &AppHandle, failure: EngineFailure, generation: u64) {
         mark_port_failure(app, port);
     }
     log::error!("engine: error_id={error_id}");
-    stop_engine_internal(app, Some(msg), "error");
-    close_auto_broadcasts_later(app, generation);
+    let was_live = stop_engine_internal(app, Some(msg), "error");
+    let end = if was_live {
+        LiveEnd::Dropped
+    } else {
+        LiveEnd::NeverAired
+    };
+    close_auto_broadcasts_later(app, generation, end);
 }
 
 /// Crashes allowed within a burst before the live ends; a quiet stretch earns them back.
 const MEDIAMTX_RESTARTS: u32 = 3;
 const MEDIAMTX_QUIET_MS: u64 = 120_000;
 
-fn live_is_current(app: &AppHandle, generation: u64) -> bool {
+pub(super) fn live_is_current(app: &AppHandle, generation: u64) -> bool {
     let state = app.state::<AppState>();
     let engine = state.engine.lock().unwrap();
     is_current_live(engine.live, engine.start_gen, generation)
@@ -108,22 +117,6 @@ fn restart_mediamtx(
     Ok(Some(events))
 }
 
-/// Platform autostop is off so broadcasts survive reconnects; a live that ends without the stop
-/// button, by an error or an aborted start, must still end what it opened.
-fn close_auto_broadcasts_later(app: &AppHandle, generation: u64) {
-    let activity = app
-        .state::<AppState>()
-        .engine
-        .lock()
-        .unwrap()
-        .begin_pending_activity();
-    let app = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let _activity = activity;
-        close_auto_broadcasts(&app, generation, true);
-    });
-}
-
 /// Smart copies OBS's signal to these, so a source codec they cannot take re-encodes them.
 fn follows_source_codec(mode: &str, target: &Target) -> bool {
     mode == "hybrid"
@@ -136,81 +129,14 @@ fn follows_source_codec(mode: &str, target: &Target) -> bool {
         && engine::effective_action(mode, target) == "copy"
 }
 
+fn has_key(keys: &HashMap<String, String>, target_id: &str) -> bool {
+    keys.get(target_id)
+        .is_some_and(|key| !key.trim().is_empty())
+}
+
 fn may_use_gpu_encoder(mode: &str, target: &Target) -> bool {
     engine::effective_action(mode, target) == "transcode"
         && matches!(target.encoding.encoder.as_str(), "auto" | "vaapi")
-}
-
-/// None leaves the destination on its own key, and its card says why.
-async fn open_auto_broadcast(
-    app: &AppHandle,
-    auto: &'static dyn AutoBroadcast,
-    settings: &Settings,
-    target_id: &str,
-    generation: u64,
-) -> Option<ProvisionedIngest> {
-    let (handle, settings) = (app.clone(), settings.clone());
-    let opened =
-        tauri::async_runtime::spawn_blocking(move || auto.open(&handle, &settings, generation))
-            .await;
-    let reason = match opened {
-        Ok(Ok(ingest)) => return Some(ingest),
-        Ok(Err(reason)) => Some(reason),
-        Err(_) => None,
-    };
-    let failure = auto.open_failure();
-    let reason = reason.unwrap_or_else(|| failure.unknown_reason.clone());
-    auto_broadcast_fallback(app, failure, target_id, generation, &reason);
-    None
-}
-
-// Manual fallback may still lack a YouTube broadcast; notify instead of implying success.
-fn auto_broadcast_fallback(
-    app: &AppHandle,
-    failure: AutoBroadcastFailure,
-    target_id: &str,
-    generation: u64,
-    err: &str,
-) {
-    let state = app.state::<AppState>();
-    {
-        let engine = state.engine.lock().unwrap();
-        if !engine.live || engine.start_gen != generation {
-            return;
-        }
-    }
-    let error_id = capture_native_error(app, failure.error_code, "oauth", true, None);
-    log::warn!("automatic broadcast: error_id={error_id}");
-    notify(app, &failure.title, &failure.body);
-    let state = app.state::<AppState>();
-    let mut eng = state.engine.lock().unwrap();
-    if !eng.live || eng.start_gen != generation {
-        return;
-    }
-    if let Some(snap) = eng.snapshot.as_mut() {
-        if let Some(st) = snap.targets.get_mut(target_id) {
-            st.message = Some(format!("{} {err}", failure.target_note));
-        }
-        let out = snap.clone();
-        drop(eng);
-        emit(app, &out);
-    }
-}
-
-/// Ends the broadcasts accounts opened for that live; failures stay recoverable on the next start.
-pub(crate) fn close_auto_broadcasts(app: &AppHandle, generation: u64, notify_user: bool) {
-    for provider in crate::platforms::account_providers() {
-        let Some(auto) = provider.auto_broadcast() else {
-            continue;
-        };
-        if auto.close(app, generation).is_err() {
-            log::warn!("{}: automatic broadcast cleanup_pending", provider.id());
-            if notify_user {
-                let (title, body) = auto.close_failure();
-                notify(app, &title, &body);
-            }
-        }
-    }
 }
 
 // Failed or cancelled setup must release the session and clean partially started sidecars.
@@ -223,7 +149,7 @@ impl Drop for StartGuard<'_> {
     fn drop(&mut self) {
         if self.armed {
             kill_engine(self.app);
-            close_auto_broadcasts_later(self.app, self.generation);
+            close_auto_broadcasts_later(self.app, self.generation, LiveEnd::NeverAired);
         }
     }
 }
@@ -233,10 +159,11 @@ pub async fn start_engine(
     app: AppHandle,
     state: State<'_, AppState>,
     operation_id: Option<String>,
+    resume: Option<bool>,
 ) -> Result<(), String> {
     let operation_id = telemetry::normalize_or_new_id(operation_id);
 
-    let result = start_engine_inner(app.clone(), state, operation_id.clone()).await;
+    let result = start_engine_inner(app.clone(), state, operation_id.clone(), resume).await;
     if result
         .as_ref()
         .err()
@@ -325,6 +252,7 @@ async fn start_engine_inner(
     app: AppHandle,
     state: State<'_, AppState>,
     operation_id: String,
+    resume: Option<bool>,
 ) -> Result<(), String> {
     // Claim startup atomically before any await or side effect to prevent duplicate supervisors.
     let (my_gen, _startup_activity) = {
@@ -348,12 +276,8 @@ async fn start_engine_inner(
 
     let mut config = crate::config::load(&app);
     pin_smart_choices(&mut config).await;
-    // The frontend blocks going live with a destination that has no URL yet; never start one.
-    let enabled: Vec<_> = config
-        .targets
-        .iter()
-        .filter(|t| t.enabled && !t.ingest_url.is_empty())
-        .collect();
+    // The frontend blocks going live with a destination that has nowhere to send; never start one.
+    let enabled = reachable_targets(&config);
     {
         let mut eng = state.engine.lock().unwrap();
         eng.target_platforms = enabled
@@ -539,9 +463,9 @@ async fn start_engine_inner(
         .map(|t| (t.id.clone(), Arc::new(AtomicBool::new(false))))
         .collect();
     // Terminal authentication failures stay paused until an explicit retry clears the flag.
-    let auth_flags: HashMap<String, Arc<AtomicBool>> = enabled
+    let parking: HashMap<String, Arc<Parking>> = enabled
         .iter()
-        .map(|t| (t.id.clone(), Arc::new(AtomicBool::new(false))))
+        .map(|t| (t.id.clone(), Arc::default()))
         .collect();
     let reencode_flags: HashMap<String, Arc<AtomicBool>> = enabled
         .iter()
@@ -568,7 +492,7 @@ async fn start_engine_inner(
         *state.active_session.write().unwrap() = session_path.clone().map(Arc::new);
         eng.session_path = session_path;
         eng.paused = pause_flags.clone();
-        eng.auth_error = auth_flags.clone();
+        eng.parking = parking.clone();
         eng.reencode = reencode_flags.clone();
     }
     emit(&app, &snap);
@@ -606,25 +530,30 @@ async fn start_engine_inner(
     }
 
     // Provision only after local startup succeeds to avoid broadcasts orphaned by setup failure.
+    let current = CurrentLive {
+        app: app.clone(),
+        generation: my_gen,
+        running: running.clone(),
+    };
+    let openings: Vec<_> = broadcasts::assign(&enabled, &config.settings)
+        .into_iter()
+        .map(|(broadcaster, target)| {
+            let has_saved_key = !target.ingest_url.is_empty() && has_key(&keymap, &target.id);
+            let opening = broadcasts::open(
+                current.clone(),
+                broadcaster,
+                config.settings.clone(),
+                target.id.clone(),
+                has_saved_key,
+                resume,
+            );
+            (target.id.clone(), tauri::async_runtime::spawn(opening))
+        })
+        .collect();
     let mut provisioned: HashMap<String, ProvisionedIngest> = HashMap::new();
-    for provider in crate::platforms::account_providers() {
-        let Some(auto) = provider.auto_broadcast() else {
-            continue;
-        };
-        if !auto.enabled(&config.settings) {
-            continue;
-        }
-        let Some(target) = enabled
-            .iter()
-            .find(|t| crate::platforms::destination_account(&t.platform_id) == Some(provider.id()))
-        else {
-            continue;
-        };
-        if let Some(ingest) =
-            open_auto_broadcast(&app, auto, &config.settings, &target.id, my_gen).await
-        {
-            log::info!("{}: broadcast provisioned automatically", provider.id());
-            provisioned.insert(target.id.clone(), ingest);
+    for (target_id, opening) in openings {
+        if let Ok(Opened::Broadcast(ingest)) = opening.await {
+            provisioned.insert(target_id, ingest);
         }
     }
 
@@ -702,6 +631,16 @@ async fn start_engine_inner(
                 }
             }
         }
+    });
+
+    // Listening before OBS starts to stream is what tells exactly when its timestamps begin.
+    let follow_scenes = Arc::new(AtomicBool::new(
+        enabled.iter().any(|t| SceneSlots::of(t).is_some()),
+    ));
+    let (app_s, run_s, follow_s) = (app.clone(), running.clone(), follow_scenes.clone());
+    let obs_password = config.settings.obs_password.clone();
+    std::thread::spawn(move || {
+        crate::scene_crops::follow_obs(&app_s, &obs_password, &run_s, &follow_s);
     });
 
     let run_sig = running.clone();
@@ -957,7 +896,7 @@ async fn start_engine_inner(
             log::info!("engine: startup cancelled after setup; aborting before supervisors");
             start_guard.armed = false;
             // A stop during provisioning ran before the broadcast existed.
-            close_auto_broadcasts_later(&app, my_gen);
+            close_auto_broadcasts_later(&app, my_gen, LiveEnd::NeverAired);
             return Err(START_CANCELLED.into());
         }
     }
@@ -965,10 +904,14 @@ async fn start_engine_inner(
         let (spec, slate) =
             prepared_slate.ok_or_else(|| "Failed to prepare the pause screen".to_owned())?;
         let force_brb = Arc::new(AtomicBool::new(false));
+        let (program, shows) = std::sync::mpsc::channel();
         {
             let mut eng = state.engine.lock().unwrap();
             eng.force_brb = Some(force_brb.clone());
+            eng.scene_crops.spliced = true;
         }
+        let (app_p, run_p) = (app.clone(), running.clone());
+        std::thread::spawn(move || crate::scene_crops::follow_program(&app_p, &shows, &run_p));
         let opts = crate::compositor::CompositorOpts {
             input_aac,
             source_cache: sources[0].clone(),
@@ -977,6 +920,7 @@ async fn start_engine_inner(
             slate,
             force_slate: force_brb,
             config: config.clone(),
+            program,
         };
         let (app_c, run_c, sig_c, slate_c) = (
             app.clone(),
@@ -1034,6 +978,7 @@ async fn start_engine_inner(
         hw_codec,
         reads_vertical,
         follow_codec,
+        follow_scenes,
     };
     for &t in &enabled {
         let mut target = t.clone();
@@ -1052,7 +997,7 @@ async fn start_engine_inner(
                 provisioned: ingest.is_some(),
                 flags: OutputFlags {
                     paused: pause_flags.get(&t.id).cloned().unwrap_or_default(),
-                    auth_error: auth_flags.get(&t.id).cloned().unwrap_or_default(),
+                    parking: parking.get(&t.id).cloned().unwrap_or_default(),
                     reencode: reencode_flags.get(&t.id).cloned().unwrap_or_default(),
                 },
                 rendition: shared_renditions.get(&t.id).cloned(),
@@ -1106,9 +1051,14 @@ async fn start_engine_inner(
     std::thread::spawn(move || {
         while run_o.load(Ordering::Relaxed) {
             let (port, obs_pw) = crate::obs_env::connection(&configured);
-            crate::obs::poll_stats(OBS_WS_HOST, port, &obs_pw, &run_o, |stats| {
-                update_obs_stats(&app_o, stats);
-            });
+            crate::obs::poll_stats(
+                OBS_WS_HOST,
+                port,
+                &obs_pw,
+                &run_o,
+                |stats| update_obs_stats(&app_o, stats),
+                super::obs::remember_game,
+            );
             crate::wake::wait(&run_o, std::time::Duration::from_secs(5));
         }
     });
@@ -1126,8 +1076,7 @@ async fn start_engine_inner(
 #[derive(Clone, Default)]
 struct OutputFlags {
     paused: Arc<AtomicBool>,
-    /// Terminal authentication failures stay paused until an explicit retry clears the flag.
-    auth_error: Arc<AtomicBool>,
+    parking: Arc<Parking>,
     reencode: Arc<AtomicBool>,
 }
 
@@ -1145,13 +1094,13 @@ struct Destination {
 /// Keeps one destination connected until the live ends.
 fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
     let Destination {
-        target,
+        mut target,
         mut key,
-        provisioned: has_provisioned,
+        provisioned: mut has_provisioned,
         flags:
             OutputFlags {
                 paused: pause_flag,
-                auth_error: auth_flag,
+                parking,
                 reencode: reencode_flag,
             },
         rendition,
@@ -1167,6 +1116,11 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
     let target_name = target.name.clone();
     let app_t = app.clone();
     let run_flag = live.running.clone();
+    let current = CurrentLive {
+        app: app.clone(),
+        generation: my_gen,
+        running: live.running.clone(),
+    };
     let is_vertical_feed = target.encoding.source_feed == InputFeed::Vertical;
     // Dedicated vertical feeds monitor `{key}_vertical` independently so primary destinations stay unaffected.
     let input = usize::from(is_vertical_feed);
@@ -1202,13 +1156,21 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             }
 
             // Keep terminal errors stable until explicit retry, including after pause/resume.
-            if auth_flag.load(Ordering::Relaxed) {
+            if parking.is_parked() {
                 reaffirm_auth_error(&app_t, &target_id);
                 if !supervisor_wait(&run_flag, std::time::Duration::from_millis(300)).await {
                     break;
                 }
-                // A retry may follow a credential edit made while the stream stayed live.
-                if !auth_flag.load(Ordering::Relaxed) && !has_provisioned {
+                continue;
+            }
+            if parking.take_retry() {
+                if let Some(next) = broadcasts::reopen(current.clone(), &target_id).await {
+                    target.ingest_url = next.url;
+                    software_target.ingest_url.clone_from(&target.ingest_url);
+                    key = next.key;
+                    has_provisioned = next.provisioned;
+                } else if !has_provisioned {
+                    // A retry may follow a credential edit made while the stream stayed live.
                     let tid = target_id.clone();
                     if let Ok(Some(k)) =
                         tauri::async_runtime::spawn_blocking(move || keys::get_key(&tid)).await
@@ -1293,6 +1255,17 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
                 args = accelerated;
             }
             engine::shorten_conversion_probe(&mut args, feed.codec);
+            // A shared encoder changes crops for the destinations that only relay it.
+            let scenes = (transcoding && shared.is_none())
+                .then(|| SceneSlots::of(&target))
+                .flatten()
+                .map(|scenes| {
+                    let state = app_t.state::<AppState>();
+                    let slot = state.engine.lock().unwrap().scene_crops.slot(&scenes);
+                    engine::accept_scene_changes(&mut args, slot);
+                    (scenes, slot)
+                });
+            let mut scene_log = scenes.is_some().then(EncoderLog::default);
             // A failing GPU pipeline is retried without it first; only plain GPU encoding
             // failures move the destination to x264.
             let hardware_codec = video_codec(&args)
@@ -1313,11 +1286,11 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             crate::job::adopt_live_pid(child.pid());
             {
                 let st = app_t.state::<AppState>();
-                st.engine
-                    .lock()
-                    .unwrap()
-                    .ffmpegs
-                    .insert(target_id.clone(), child);
+                let mut eng = st.engine.lock().unwrap();
+                eng.ffmpegs.insert(target_id.clone(), child);
+                if let Some((scenes, slot)) = scenes {
+                    eng.scene_crops.add(target_id.clone(), scenes, slot);
+                }
             }
             // Stop can drain the map before this insert; its flag is written under the same lock.
             // Kill any late child rather than allowing it to transmit after shutdown.
@@ -1336,6 +1309,7 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             let mut rebitrate = false;
             let mut signal_lost = false;
             let mut paused_kill = false;
+            let mut parked = false;
             let mut stalled = false;
             let mut encoder_failed = false;
             let mut reencode_restart = false;
@@ -1351,7 +1325,20 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
                         let Some(ev) = ev else { break };
                         match ev {
                             CommandEvent::Stdout(b) | CommandEvent::Stderr(b) => {
-                                let line = String::from_utf8_lossy(&b);
+                                let mut line = String::from_utf8_lossy(&b);
+                                match scene_log.as_mut().map(|log| log.read(&line, std::time::Instant::now())) {
+                                    None => {}
+                                    Some(EncoderLine::Show(shown)) => line = shown.into(),
+                                    Some(EncoderLine::Skip) => continue,
+                                    Some(EncoderLine::Start(ms)) => {
+                                        crate::scene_crops::encoder_started(&app_t, &target_id, ms);
+                                        continue;
+                                    }
+                                    Some(EncoderLine::Rebuilt) => {
+                                        crate::scene_crops::encoder_rebuilt(&app_t, &target_id);
+                                        continue;
+                                    }
+                                }
                                 let kind = classify_target_line(&line);
                                 let mut windowed = None;
                                 if let TargetLine::Stats{written_kb,media_secs,..} = &kind {
@@ -1408,6 +1395,11 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
                             paused_kill = true;
                             break;
                         }
+                        // The platform may end the broadcast without closing the connection.
+                        if parking.must_stop() {
+                            parked = true;
+                            break;
+                        }
                         if !signal.load(Ordering::Relaxed) {
                             signal_lost = true;
                             break;
@@ -1429,10 +1421,12 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             }
             let leftover = {
                 let st = app_t.state::<AppState>();
-                let removed = st.engine.lock().unwrap().ffmpegs.remove(&target_id);
-                removed
+                let mut eng = st.engine.lock().unwrap();
+                eng.scene_crops.remove(&target_id);
+                eng.ffmpegs.remove(&target_id)
             };
-            let killed = rebitrate || signal_lost || paused_kill || stalled || reencode_restart;
+            let killed =
+                rebitrate || signal_lost || paused_kill || parked || stalled || reencode_restart;
             if killed {
                 if let Some(c) = leftover {
                     kill_sidecar(c);
@@ -1441,11 +1435,12 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             if !run_flag.load(Ordering::Relaxed) {
                 break;
             }
-            let unexpected_exit = !rebitrate && !signal_lost && !paused_kill && !reencode_restart;
+            let unexpected_exit =
+                !rebitrate && !signal_lost && !paused_kill && !parked && !reencode_restart;
             let mut gpu_fallback_retry = false;
             if used_gpu_pipeline && unexpected_exit && !progress.healthy_run() {
                 gpu_pipeline = false;
-                if !progress.wrote_any() && !stalled && !auth_flag.load(Ordering::Relaxed) {
+                if !progress.wrote_any() && !stalled && !parking.must_stop() {
                     log::info!(
                         "target GPU pipeline exited before output; retrying on standard decode"
                     );
@@ -1484,7 +1479,7 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
                 continue;
             }
             // Terminal errors remain parked instead of becoming reconnect notifications.
-            if auth_flag.load(Ordering::Relaxed) {
+            if parking.must_stop() {
                 continue;
             }
             log::warn!("target FFmpeg exited; reconnecting in 2s");
@@ -1519,14 +1514,19 @@ pub async fn stop_engine(app: AppHandle, operation_id: Option<String>) -> Result
         }
     }
     let app2 = app.clone();
-    tauri::async_runtime::spawn_blocking(move || kill_engine(&app2))
+    let was_live = tauri::async_runtime::spawn_blocking(move || kill_engine(&app2))
         .await
         .map_err(|e| e.to_string())?;
+    let end = if was_live {
+        LiveEnd::Finished
+    } else {
+        LiveEnd::NeverAired
+    };
     // Platform autostop is disabled for reconnects; failed cleanup stays recoverable.
     let app3 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _activity = activity;
-        close_auto_broadcasts(&app3, generation, true);
+        close_or_notify(&app3, generation, end);
     });
     Ok(())
 }
@@ -1538,10 +1538,11 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
     let mut target = saved
         .targets
         .iter()
-        .find(|target| target.id == target_id && !target.ingest_url.is_empty())
+        .find(|target| target.id == target_id)
         .cloned()
         .ok_or_else(|| Msg::TargetNotFound.now())?;
     target.enabled = true;
+    let broadcaster = broadcasts::broadcaster_of(&target, &saved.settings);
     let mut live = {
         let state = app.state::<AppState>();
         let eng = state.engine.lock().unwrap();
@@ -1568,7 +1569,7 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
 
     let account = crate::platforms::destination_account(&target.platform_id);
     let flags = OutputFlags::default();
-    let (snapshot, config, session_path, first_of_account) = {
+    let (snapshot, config, session_path, broadcaster) = {
         let state = app.state::<AppState>();
         let mut guard = state.engine.lock().unwrap();
         let eng = &mut *guard;
@@ -1582,6 +1583,15 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
         if snapshot.targets.contains_key(&target_id) {
             return Ok(());
         }
+        // An account opens one broadcast per live, for its first destination.
+        let broadcaster = broadcaster.filter(|_| {
+            !eng.target_platforms
+                .values()
+                .any(|platform| crate::platforms::destination_account(platform) == account)
+        });
+        if target.ingest_url.is_empty() && broadcaster.is_none() {
+            return Err(Msg::TargetNotFound.now());
+        }
         let config = Arc::make_mut(&mut outputs.config);
         config.targets.retain(|other| other.id != target_id);
         config.targets.push(target.clone());
@@ -1589,14 +1599,9 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
             .targets
             .insert(target_id.clone(), TargetStatus::connecting(&mode, &target));
         eng.paused.insert(target_id.clone(), flags.paused.clone());
-        eng.auth_error
-            .insert(target_id.clone(), flags.auth_error.clone());
+        eng.parking.insert(target_id.clone(), flags.parking.clone());
         eng.reencode
             .insert(target_id.clone(), flags.reencode.clone());
-        let first_of_account = !eng
-            .target_platforms
-            .values()
-            .any(|platform| crate::platforms::destination_account(platform) == account);
         eng.target_platforms.insert(
             target_id.clone(),
             crate::platforms::known_destination_id(&target.platform_id).to_string(),
@@ -1605,7 +1610,7 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
             snapshot.clone(),
             outputs.config.clone(),
             eng.session_path.clone(),
-            first_of_account,
+            broadcaster,
         )
     };
     log::info!("engine: one more destination joins the live");
@@ -1614,21 +1619,24 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
         session::record_platforms(&path, &config);
     }
 
-    let auto = account
-        .filter(|_| first_of_account)
-        .and_then(crate::platforms::account_provider)
-        .and_then(|provider| provider.auto_broadcast())
-        .filter(|auto| auto.enabled(&saved.settings));
     let mut provisioned = HashMap::new();
-    if let Some(auto) = auto {
+    if let Some(broadcaster) = broadcaster {
+        let current = CurrentLive {
+            app: app.clone(),
+            generation: live.generation,
+            running: live.running.clone(),
+        };
+        let has_saved_key = !target.ingest_url.is_empty() && !key.trim().is_empty();
+        let settings = saved.settings.clone();
+        let id = target_id.clone();
         let opened =
-            open_auto_broadcast(&app, auto, &saved.settings, &target_id, live.generation).await;
+            broadcasts::open(current, broadcaster, settings, id, has_saved_key, None).await;
         if !live_is_current(&app, live.generation) {
             // A stop during provisioning ran before the broadcast existed.
-            close_auto_broadcasts_later(&app, live.generation);
+            close_auto_broadcasts_later(&app, live.generation, LiveEnd::NeverAired);
             return Ok(());
         }
-        if let Some(ingest) = opened {
+        if let Opened::Broadcast(ingest) = opened {
             target.ingest_url = ingest.url.clone();
             key = ingest.key.clone();
             provisioned.insert(target_id.clone(), ingest);
@@ -1637,6 +1645,10 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
 
     if target.encoding.source_feed == InputFeed::Vertical {
         live.reads_vertical.store(true, Ordering::Relaxed);
+        crate::wake::notify();
+    }
+    if SceneSlots::of(&target).is_some() {
+        live.follow_scenes.store(true, Ordering::Relaxed);
         crate::wake::notify();
     }
     if follows_source_codec(&mode, &target) {
@@ -1724,10 +1736,10 @@ pub async fn set_target_paused(
 pub fn retry_target(app: AppHandle, target_id: String) -> Result<(), String> {
     let state = app.state::<AppState>();
     let mut eng = state.engine.lock().unwrap();
-    match eng.auth_error.get(&target_id) {
-        Some(flag) => flag.store(false, Ordering::Relaxed),
-        None => return Err(Msg::TargetNotInThisStream.now()),
-    }
+    eng.parking
+        .get(&target_id)
+        .ok_or_else(|| Msg::TargetNotInThisStream.now())?
+        .ask_retry();
     let out = eng.snapshot.as_mut().map(|snap| {
         if let Some(st) = snap.targets.get_mut(&target_id) {
             st.state = "connecting".into();
@@ -1795,21 +1807,22 @@ pub fn set_force_brb(app: AppHandle, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn kill_engine(app: &AppHandle) {
-    stop_engine_internal(app, None, "user");
+fn kill_engine(app: &AppHandle) -> bool {
+    stop_engine_internal(app, None, "user")
 }
 
-pub(crate) fn kill_engine_for_shutdown(app: &AppHandle) {
-    stop_engine_internal(app, None, "app_exit");
+pub(crate) fn kill_engine_for_shutdown(app: &AppHandle) -> bool {
+    stop_engine_internal(app, None, "app_exit")
 }
 
+/// Tells whether the live was on the air.
 // First shutdown wins; duplicate errors must not replace the terminal snapshot or kill twice.
-fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
+fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) -> bool {
     let state = app.state::<AppState>();
     let (children, session_path, out, telemetry_end, target_transitions, _cleanup_activity) = {
         let mut eng = state.engine.lock().unwrap();
         if !eng.live {
-            return;
+            return false;
         }
         let cleanup_activity = eng.begin_pending_activity();
         eng.live = false;
@@ -1823,6 +1836,9 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
             .snapshot
             .as_ref()
             .is_some_and(|snapshot| snapshot.state == "live");
+        if was_live {
+            super::dropped::went_off_air(eng.target_platforms.values());
+        }
         let operation_id = eng.operation_id.clone();
         let last_error_id = eng.telemetry_last_error_id.clone();
         let last_error_code = eng.last_error_code.clone();
@@ -1851,6 +1867,7 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
                 s.message = Some(msg.clone());
                 s.error_id = last_error_id;
                 s.error_code = last_error_code;
+                s.dropped = was_live;
                 s
             }
             None => EngineSnapshot::stopped(),
@@ -1858,9 +1875,10 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
         out.operation_id = operation_id.clone();
         eng.snapshot = Some(out.clone());
         eng.paused.clear();
-        eng.auth_error.clear();
+        eng.parking.clear();
         eng.reencode.clear();
         eng.outputs = None;
+        eng.scene_crops = Default::default();
         eng.force_brb = None;
         eng.target_platforms.clear();
         eng.operation_id = None;
@@ -1950,6 +1968,7 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) {
             session::summarize_later(path);
         }
     }
+    was_live
 }
 
 #[cfg(test)]

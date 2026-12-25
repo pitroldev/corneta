@@ -11,8 +11,9 @@ use tauri::AppHandle;
 
 use super::provider::{
     status_fields, AccountProvider, AudienceReader, AudienceSetup, AutoBroadcast,
-    AutoBroadcastFailure, ChatProvider, Connection, LoginOptions, Moderation, Outbox,
-    OwnCredentials, PlatformReading, ProvisionedIngest, SignOutOutcome,
+    AutoBroadcastFailure, ChatProvider, Connection, LiveEnd, LoginOptions, Moderation, Opening,
+    Outbox, OwnCredentials, PlatformReading, ProvisionedIngest, SavedKeyNote, SignOutOutcome,
+    WaitingBroadcast,
 };
 use crate::auth::{
     bootstrap_client_id, bootstrap_enabled, keep_client_id, own_creds, AccountChannel, OauthConfig,
@@ -20,8 +21,24 @@ use crate::auth::{
 use crate::chat::{emit_chat, next_id, now_ms, sanitize_outgoing, text_frag, ChatMessage};
 use crate::config::{ChatSource, Settings};
 use crate::i18n::Msg;
+use crate::stream_cover::Cover;
+use crate::stream_info::{Sent, StreamInfo};
 
 pub struct Youtube;
+
+/// YouTube refuses a broadcast without a title.
+fn broadcast_title(settings: &Settings) -> String {
+    let own = settings
+        .stream_overrides
+        .get("youtube")
+        .and_then(|own| own.title.as_deref())
+        .unwrap_or_default();
+    [own, &settings.stream_title]
+        .into_iter()
+        .map(str::trim)
+        .find(|title| !title.is_empty())
+        .map_or_else(|| Msg::YoutubeDefaultBroadcastTitle.now(), str::to_owned)
+}
 
 impl ChatProvider for Youtube {
     fn id(&self) -> &'static str {
@@ -186,13 +203,8 @@ impl AccountProvider for Youtube {
         300_000
     }
 
-    fn set_stream_info(
-        &self,
-        app: &AppHandle,
-        title: &str,
-        category: &str,
-    ) -> Result<Option<String>, String> {
-        account::youtube_set_title(app, title, category)
+    fn set_stream_info(&self, app: &AppHandle, info: &StreamInfo) -> Result<Sent, String> {
+        account::youtube_set_info(app, info)
     }
 }
 
@@ -229,29 +241,48 @@ impl AutoBroadcast for Youtube {
         app: &AppHandle,
         settings: &Settings,
         generation: u64,
+        opening: Opening,
     ) -> Result<ProvisionedIngest, String> {
-        let title = match settings.stream_title.trim() {
-            "" => Msg::YoutubeDefaultBroadcastTitle.now(),
-            title => title.to_string(),
-        };
-        let (url, key) = account::youtube_provision_broadcast(
+        let broadcast = account::youtube_provision_broadcast(
             app,
-            &title,
+            &broadcast_title(settings),
             &settings.youtube_privacy,
             settings.youtube_made_for_kids,
             generation,
+            opening,
         )?;
-        Ok(ProvisionedIngest { url, key })
+        if let Some(cover) = settings
+            .stream_overrides
+            .get("youtube")
+            .filter(|_| !broadcast.resumed)
+            .and_then(|own| own.cover.as_deref())
+            .and_then(|name| Cover::find(app, name))
+        {
+            account::youtube_cover_in_background(app, broadcast.id, cover);
+        }
+        Ok(ProvisionedIngest {
+            url: broadcast.url,
+            key: broadcast.key,
+        })
     }
 
-    fn close(&self, app: &AppHandle, generation: u64) -> Result<(), String> {
-        account::youtube_complete_active(app, generation)
+    fn close(&self, app: &AppHandle, generation: u64, end: LiveEnd) -> Result<(), String> {
+        account::youtube_complete_active(app, generation, end)
+    }
+
+    fn left_open(&self) -> bool {
+        account::youtube_left_open().is_some()
+    }
+
+    fn waiting(&self, app: &AppHandle) -> Option<WaitingBroadcast> {
+        account::youtube_waiting_broadcast(app)
     }
 
     fn rehearsal_settings(&self, settings: &Settings) -> Option<Settings> {
         let mut private = settings.clone();
         private.youtube_privacy = "private".into();
         private.stream_title = Msg::YoutubeRehearsalBroadcastTitle.now();
+        private.stream_overrides.clear();
         Some(private)
     }
 
@@ -259,9 +290,11 @@ impl AutoBroadcast for Youtube {
         AutoBroadcastFailure {
             error_code: "youtube_auto_provision_failed",
             title: Msg::NotifyYoutubeAutoFailedTitle.now(),
-            body: Msg::NotifyYoutubeAutoFailedBody.now(),
-            target_note: Msg::TargetYoutubeAutoFallback.now(),
             unknown_reason: Msg::AuthYoutubeBadResponse.now(),
+            saved_key: Some(SavedKeyNote {
+                body: Msg::NotifyYoutubeAutoFailedBody.now(),
+                target_note: Msg::TargetYoutubeAutoFallback.now(),
+            }),
         }
     }
 
@@ -270,5 +303,43 @@ impl AutoBroadcast for Youtube {
             Msg::NotifyYoutubeCleanupFailedTitle.now(),
             Msg::NotifyYoutubeCleanupFailedBody.now(),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stream_info::PlatformStreamInfo;
+
+    #[test]
+    fn a_rehearsal_never_shows_the_title_or_cover_of_the_real_live() {
+        let mut settings = Settings {
+            stream_title: "geral".into(),
+            ..Default::default()
+        };
+        assert_eq!(broadcast_title(&settings), "geral");
+        settings.stream_overrides.insert(
+            "youtube".into(),
+            PlatformStreamInfo {
+                title: Some("só no YouTube".into()),
+                ..Default::default()
+            },
+        );
+        assert_eq!(broadcast_title(&settings), "só no YouTube");
+
+        let private = Youtube
+            .auto_broadcast()
+            .unwrap()
+            .rehearsal_settings(&settings)
+            .unwrap();
+        assert_eq!(
+            broadcast_title(&private),
+            Msg::YoutubeRehearsalBroadcastTitle.now()
+        );
+        assert!(private.stream_overrides.is_empty());
+        assert_eq!(
+            broadcast_title(&Settings::default()),
+            Msg::YoutubeDefaultBroadcastTitle.now()
+        );
     }
 }

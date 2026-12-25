@@ -76,6 +76,7 @@ export function defaultConfig(): AppConfig {
       youtubeMadeForKids: false,
       streamTitle: "",
       streamCategory: "",
+      streamOverrides: {},
       chatAutoConnect: true,
       chatPopoutTab: "both",
       chatShowAlertsPanel: false,

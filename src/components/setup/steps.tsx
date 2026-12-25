@@ -7,7 +7,7 @@ import {
   platformName,
   platformTagline,
 } from "../../lib/platforms";
-import { youtubeAutoTargetId } from "../../lib/readiness";
+import { comesWithAccount } from "../../lib/readiness";
 import { useEncoder } from "../../lib/useEncoder";
 import { useReadiness, useReadinessContext } from "../../lib/useReadiness";
 import { useFocusRescue } from "../../lib/useFocusRescue";
@@ -273,10 +273,7 @@ function PlatformSetupCard({ platformId }: { platformId: PlatformId }) {
   const ctx = useReadinessContext();
   const target = targets.find((x) => x.platformId === platformId);
   const ready = !!target && r.ready.some((x) => x.id === target.id);
-  const auto =
-    !!target &&
-    target.id === youtubeAutoTargetId(targets, ctx) &&
-    !target.hasKey;
+  const auto = !!target && comesWithAccount(target, targets, ctx);
   const name = platformName(platformId, t);
   const [justReady, setJustReady] = useState(false);
   const wasReady = useRef(ready);

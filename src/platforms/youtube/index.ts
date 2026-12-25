@@ -83,7 +83,9 @@ export const youtubeAccount: AccountProviderSpec = {
   id: "youtube",
   name: "YouTube",
   connect: "auto-broadcast",
-  pt: { with: "com o YouTube", of: "do YouTube" },
+  autoBroadcastSetting: "youtubeAutoLive",
+  streamInfo: { titleMax: 100, cover: true },
+  pt: { with: "com o YouTube", of: "do YouTube", on: "no YouTube" },
   readStatus(status) {
     const a = status as AuthStatus & YoutubeStatus;
     return {

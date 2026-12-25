@@ -165,8 +165,8 @@ pub async fn run(
                 }
             })
             .await?;
-            let results = crate::auth::set_stream_info(app, title, game).await?;
-            Ok(results)
+            let overrides = hub.config().settings.stream_overrides;
+            crate::stream_info::set_stream_info(app, Some(title), game, Some(overrides), None).await
         }
         "layout" => {
             let settings = hub.config().settings;

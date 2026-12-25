@@ -95,6 +95,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -451,6 +452,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -828,6 +830,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -1205,6 +1208,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -1532,6 +1536,7 @@
           ],
           "streamTitle": "",
           "streamCategory": "",
+          "streamOverrides": {},
           "youtubePrivacy": "public"
         }
       ],
@@ -1802,6 +1807,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -2129,6 +2135,7 @@
           ],
           "streamTitle": "",
           "streamCategory": "",
+          "streamOverrides": {},
           "youtubePrivacy": "public"
         }
       ],
@@ -2231,6 +2238,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -2419,6 +2427,18 @@
         "youtubeMadeForKids": true,
         "streamTitle": "Live de teste",
         "streamCategory": "",
+        "streamOverrides": {
+          "twitch": {
+            "tags": ["Português", "SemSpoiler"]
+          },
+          "kick": {
+            "title": "Só na Kick",
+            "tags": []
+          },
+          "youtube": {
+            "cover": "0123456789abcdef0123456789abcdef"
+          }
+        },
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,
@@ -2512,7 +2532,7 @@
     }
   },
   {
-    "name": "vertical destination split into camera and game",
+    "name": "vertical destination split into camera and game, with a scene of its own",
     "config": {
       "schemaVersion": 1,
       "revision": 0,
@@ -2681,7 +2701,15 @@
                 "zoom": 0.3
               },
               "splitRatio": 0.4
-            }
+            },
+            "sceneReframes": [
+              {
+                "scene": "Só conversa",
+                "x": 0.1,
+                "y": 0.5,
+                "zoom": 0.8
+              }
+            ]
           }
         },
         {
@@ -2787,6 +2815,7 @@
         "youtubeMadeForKids": false,
         "streamTitle": "",
         "streamCategory": "",
+        "streamOverrides": {},
         "chatAutoConnect": true,
         "chatPopoutTab": "both",
         "chatShowAlertsPanel": false,

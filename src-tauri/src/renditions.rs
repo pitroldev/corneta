@@ -1,5 +1,6 @@
 //! One local encoder per identical effective configuration, independent network
 //! egresses. ABR can leave/rejoin the baseline rendition without affecting peers.
+use crate::engine::{EncoderLine, EncoderLog, SceneSlots};
 use crate::{config::AppConfig, engine, AppState};
 use std::collections::HashMap;
 use std::sync::{
@@ -84,7 +85,11 @@ pub(crate) struct Plan {
     pub url: String,
     pub is_vertical: bool,
     args: Vec<String>,
+    scenes: Option<SceneSlots>,
 }
+
+/// What two destinations must have in common to share an encoder.
+type Encoding = (bool, Vec<String>, Option<SceneSlots>);
 
 pub(crate) fn plan(
     config: &AppConfig,
@@ -92,7 +97,7 @@ pub(crate) fn plan(
     vertical_source: &str,
     codec: Option<&str>,
 ) -> Vec<Plan> {
-    let mut groups: HashMap<(bool, Vec<String>), Vec<String>> = HashMap::new();
+    let mut groups: HashMap<Encoding, Vec<String>> = HashMap::new();
     let mut encoding_config = config.clone();
     encoding_config.mode = "per-platform".into();
     for target in config.targets.iter().filter(|target| {
@@ -119,8 +124,14 @@ pub(crate) fn plan(
         let mut args =
             engine::ffmpeg_args_for_target(&encoding_config, &local, "", None, source, codec);
         args.pop(); // Destination URL is transport, not an encoding parameter.
+                    // The same crops may belong to different scenes.
+        let scenes = args
+            .iter()
+            .any(|arg| arg == "-vf")
+            .then(|| SceneSlots::of(&local))
+            .flatten();
         groups
-            .entry((is_vertical, args))
+            .entry((is_vertical, args, scenes))
             .or_default()
             .push(target.id.clone());
     }
@@ -132,7 +143,7 @@ pub(crate) fn plan(
     groups
         .into_iter()
         .enumerate()
-        .map(|(index, ((is_vertical, mut args), targets))| {
+        .map(|(index, ((is_vertical, mut args, scenes), targets))| {
             let url = format!("{}_rendition_{index}", engine::program_url(config));
             args.extend(["-bsf:v", LIST_AT_ONCE, "-bsf:a", LIST_AT_ONCE].map(String::from));
             if matches!(
@@ -147,6 +158,7 @@ pub(crate) fn plan(
                 url,
                 is_vertical,
                 args,
+                scenes,
             }
         })
         .collect()
@@ -254,6 +266,19 @@ pub(crate) fn start(
                 let used_gpu_pipeline = accelerated.is_some();
                 let mut args = accelerated.unwrap_or_else(|| plan.args.clone());
                 engine::shorten_conversion_probe(&mut args, feeds.borrow()[input].codec);
+                let mut scene_log = None;
+                let mut slot = 0;
+                if let Some(scenes) = &plan.scenes {
+                    slot = app
+                        .state::<AppState>()
+                        .engine
+                        .lock()
+                        .unwrap()
+                        .scene_crops
+                        .slot(scenes);
+                    engine::accept_scene_changes(&mut args, slot);
+                    scene_log = Some(EncoderLog::default());
+                }
                 let mut published = published.subscribe();
                 let spawned = app
                     .shell()
@@ -265,12 +290,14 @@ pub(crate) fn start(
                     break;
                 };
                 crate::job::adopt_live_pid(child.pid());
-                app.state::<AppState>()
-                    .engine
-                    .lock()
-                    .unwrap()
-                    .ffmpegs
-                    .insert(id.clone(), child);
+                {
+                    let state = app.state::<AppState>();
+                    let mut engine = state.engine.lock().unwrap();
+                    engine.ffmpegs.insert(id.clone(), child);
+                    if let Some(scenes) = &plan.scenes {
+                        engine.scene_crops.add(id.clone(), scenes.clone(), slot);
+                    }
+                }
                 let mut progress = ProgressWatchdog::new(Instant::now());
                 let mut idle_since = None;
                 let mut expected_stop = false;
@@ -279,7 +306,13 @@ pub(crate) fn start(
                     tokio::select! {
                         event = events.recv() => match event {
                             Some(CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes)) => {
-                                if progress.observe(&String::from_utf8_lossy(&bytes), Instant::now()) && progress.listed() {
+                                let line = String::from_utf8_lossy(&bytes);
+                                match scene_log.as_mut().map(|log| log.read(&line, Instant::now())) {
+                                    Some(EncoderLine::Start(ms)) => crate::scene_crops::encoder_started(&app, &id, ms),
+                                    Some(EncoderLine::Rebuilt) => crate::scene_crops::encoder_rebuilt(&app, &id),
+                                    _ => {}
+                                }
+                                if progress.observe(&line, Instant::now()) && progress.listed() {
                                     rendition.mark_ready();
                                 }
                             }
@@ -302,13 +335,12 @@ pub(crate) fn start(
                     }
                 }
                 rendition.ready.store(false, Ordering::Relaxed);
-                let child = app
-                    .state::<AppState>()
-                    .engine
-                    .lock()
-                    .unwrap()
-                    .ffmpegs
-                    .remove(&id);
+                let child = {
+                    let state = app.state::<AppState>();
+                    let mut engine = state.engine.lock().unwrap();
+                    engine.scene_crops.remove(&id);
+                    engine.ffmpegs.remove(&id)
+                };
                 if let Some(child) = child {
                     let _ = tauri::async_runtime::spawn_blocking(move || {
                         crate::commands::kill_sidecar(child)
@@ -479,6 +511,7 @@ mod tests {
                 }),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: InputFeed::Primary,
             },
         }
@@ -513,6 +546,35 @@ mod tests {
             );
             assert_eq!(args.last(), Some(&plans[0].url));
         }
+    }
+
+    #[test]
+    fn destinations_share_an_encoder_only_when_each_scene_gets_the_same_crop() {
+        let portrait = |id: &str, scene: &str| {
+            let mut target = converted(id);
+            let preset = target.encoding.preset.as_mut().unwrap();
+            (preset.width, preset.height) = (180, 320);
+            target.encoding.scene_reframes = vec![serde_json::from_value(serde_json::json!({
+                "scene": scene, "x": 0.0, "y": 0.5, "zoom": 1.0,
+            }))
+            .unwrap()];
+            target
+        };
+        let shared = |second: &str| {
+            let config = AppConfig {
+                mode: "per-platform".into(),
+                targets: vec![portrait("a", "Jogo"), portrait("b", second)],
+                ..AppConfig::default()
+            };
+            plan(&config, "source", "vertical", None)
+        };
+        assert!(
+            shared("Papo").is_empty(),
+            "the crops are equal, the scenes are not"
+        );
+        let plans = shared("Jogo");
+        assert_eq!(plans.len(), 1);
+        assert_eq!(plans[0].scenes.as_ref().unwrap().slot(Some("Jogo")), 1);
     }
 
     #[test]

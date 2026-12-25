@@ -1,20 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { makeTarget } from "./factory";
+import { defaultConfig, makeTarget } from "./factory";
 import {
+  comesWithAccount,
   joinNames,
   obsConfigured,
   readiness,
+  readinessContext,
   targetBlockers,
-  youtubeAutoTargetId,
+  type ReadinessContext,
 } from "./readiness";
+import type { LoginState } from "./store/types";
 import type { PlatformId, Target } from "./types";
 
 function target(platformId: PlatformId, patch: Partial<Target> = {}): Target {
   return { ...makeTarget(platformId), ...patch };
 }
 
-const MANUAL = { youtubeAuto: false };
-const AUTO = { youtubeAuto: true };
+const MANUAL: ReadinessContext = { opensLive: [] };
+const AUTO: ReadinessContext = { opensLive: ["youtube", "instagram"] };
 
 describe("readiness", () => {
   it("splits enabled targets into ready and pending, ignoring disabled ones", () => {
@@ -38,9 +41,22 @@ describe("readiness", () => {
     const first = target("youtube");
     const second = target("youtube");
     const all = [off, first, second];
-    expect(youtubeAutoTargetId(all, AUTO)).toBe(first.id);
+    expect(all.map((t) => comesWithAccount(t, all, AUTO))).toEqual([
+      false,
+      true,
+      false,
+    ]);
     expect(targetBlockers(first, all, AUTO)).toEqual([]);
     expect(targetBlockers(second, all, AUTO)).toEqual(["noKey"]);
+  });
+
+  it("needs neither address nor key where the account brings both", () => {
+    const youtube = target("youtube");
+    const instagram = target("instagram");
+    const all = [youtube, instagram];
+    expect(targetBlockers(instagram, all, AUTO)).toEqual([]);
+    expect(targetBlockers(instagram, all, MANUAL)).toEqual(["noUrl", "noKey"]);
+    expect(targetBlockers(youtube, all, AUTO)).toEqual([]);
   });
 
   it("keeps URL problems blocking for automatic YouTube", () => {
@@ -51,7 +67,32 @@ describe("readiness", () => {
   it("never exempts other platforms", () => {
     const kick = target("kick", { ingestUrl: "rtmps://example.test/app" });
     expect(targetBlockers(kick, [kick], AUTO)).toEqual(["noKey"]);
-    expect(youtubeAutoTargetId([kick], AUTO)).toBeNull();
+    expect(comesWithAccount(kick, [kick], AUTO)).toBe(false);
+  });
+});
+
+describe("accounts that open the live", () => {
+  const out: LoginState = { state: "out" };
+  const on: LoginState = { state: "connected" };
+  const opensLive = (
+    youtubeAutoLive: boolean,
+    patch: Partial<Parameters<typeof readinessContext>[1]>,
+  ) =>
+    readinessContext(
+      { ...defaultConfig().settings, youtubeAutoLive },
+      { twitch: out, youtube: out, kick: out, instagram: out, ...patch },
+    ).opensLive;
+
+  it("follow the login, and the setting where there is one", () => {
+    expect(opensLive(true, {})).toEqual([]);
+    expect(opensLive(true, { twitch: on, kick: on })).toEqual([]);
+    expect(opensLive(true, { youtube: on, instagram: on })).toEqual([
+      "youtube",
+      "instagram",
+    ]);
+    expect(opensLive(false, { youtube: on, instagram: on })).toEqual([
+      "instagram",
+    ]);
   });
 });
 

@@ -48,12 +48,16 @@ export const API_ROUTE_IDS = [
   "kick_exchange",
   "kick_refresh",
   "kick_revoke",
+  "instagram_start",
+  "instagram_callback",
+  "instagram_exchange",
+  "instagram_refresh",
   "site_render",
   "unknown",
 ] as const;
 export type ApiRouteId = (typeof API_ROUTE_IDS)[number];
 
-export const TELEMETRY_PROVIDERS = ["none", "kick"] as const;
+export const TELEMETRY_PROVIDERS = ["none", "kick", "instagram"] as const;
 export type TelemetryProvider = (typeof TELEMETRY_PROVIDERS)[number];
 
 export const API_ERROR_CODES = [

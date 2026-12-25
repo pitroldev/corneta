@@ -623,7 +623,7 @@ export const useStore = create<State>((set, get) => {
       });
       return uploadTask;
     },
-    async start() {
+    async start(resume) {
       const config = get().config;
       const operation = {
         id: createTelemetryId(),
@@ -663,7 +663,7 @@ export const useStore = create<State>((set, get) => {
         // The UI owns request intent before invoke; native code owns subsequent outcomes.
         capture("live_start_requested", requestProperties);
         requestCaptured = true;
-        await api.start(operation.id);
+        await api.start(operation.id, resume);
       } catch (error) {
         const rustSawOperation =
           IS_TAURI &&

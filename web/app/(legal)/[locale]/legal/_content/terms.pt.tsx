@@ -142,11 +142,11 @@ export function TermsBodyPt() {
 
       <LegalSection id="login" n={5} title="Serviço de login">
         <p>
-          Para você entrar com a conta da Kick, o aplicativo usa um serviço
-          mínimo hospedado neste domínio, que conclui a troca de credenciais com
-          a plataforma. Esse serviço é oferecido gratuitamente, no estado em que
-          se encontra, sem compromisso de disponibilidade, tempo de resposta ou
-          continuidade.
+          Para você entrar com a conta da Kick ou do Instagram, o aplicativo usa
+          um serviço mínimo hospedado neste domínio, que conclui a troca de
+          credenciais com a plataforma. Esse serviço é oferecido gratuitamente,
+          no estado em que se encontra, sem compromisso de disponibilidade,
+          tempo de resposta ou continuidade.
         </p>
         <ul>
           <li>

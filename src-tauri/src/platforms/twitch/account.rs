@@ -1,7 +1,7 @@
 //! Twitch login (device code), token refresh, stream key, moderation and stream info.
 
 use ring::{hmac, rand::SystemRandom};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::AppHandle;
@@ -16,6 +16,7 @@ use crate::keys;
 use crate::platforms::provider::{
     MarkOutcome, PlatformReading, RemoteRevoke, SignOutOutcome, StreamKeyGrant,
 };
+use crate::stream_info::{Sent, StreamInfo};
 
 const TWITCH_SCOPES: &str =
     "chat:read chat:edit moderator:manage:chat_messages moderator:manage:banned_users channel:manage:broadcast channel:read:stream_key moderator:read:followers";
@@ -569,45 +570,79 @@ pub(crate) fn twitch_moderate(
     }
 }
 
-pub(crate) fn twitch_set_info(
-    app: &AppHandle,
-    title: &str,
-    category: &str,
-) -> Result<Option<String>, String> {
+fn twitch_channel_body(info: &StreamInfo, game_id: Option<&str>) -> Map<String, Value> {
+    let mut body = Map::new();
+    if let Some(title) = &info.title {
+        body.insert(
+            "title".into(),
+            title.chars().take(140).collect::<String>().into(),
+        );
+    }
+    if let Some(id) = game_id {
+        body.insert("game_id".into(), id.into());
+    }
+    if let Some(tags) = &info.tags {
+        body.insert("tags".into(), json!(tags));
+    }
+    body
+}
+
+pub(crate) fn twitch_set_info(app: &AppHandle, info: &StreamInfo) -> Result<Sent, String> {
     let token = twitch_token(app).ok_or_else(|| Msg::StreamInfoTwitchSignIn.now())?;
     let client_id = oauth(app).twitch_client_id;
-    let info = twitch_validate(&token).ok_or_else(|| Msg::AuthTwitchTokenInvalid.now())?;
-    let mut body = json!({ "title": title.chars().take(140).collect::<String>() });
-    let mut warn = None;
-    if !category.is_empty() {
-        match twitch_game_id(&token, &client_id, category) {
-            Some(gid) => body["game_id"] = json!(gid),
-            None => warn = Some(Msg::StreamInfoCategoryNotFound { category }.now()),
+    let account = twitch_validate(&token).ok_or_else(|| Msg::AuthTwitchTokenInvalid.now())?;
+    let mut missing = None;
+    let game_id = info.category.as_deref().and_then(|category| {
+        let id = twitch_game_id(&token, &client_id, category);
+        if id.is_none() {
+            missing = Some(Msg::StreamInfoCategoryNotFound { category }.now());
         }
+        id
+    });
+    let body = twitch_channel_body(info, game_id.as_deref());
+    if body.is_empty() {
+        return missing.map_or(Ok(Sent::Done), Err);
     }
     let url = format!(
         "https://api.twitch.tv/helix/channels?broadcaster_id={}",
-        info.user_id
+        account.user_id
     );
     match ureq::request("PATCH", &url)
         .set("Authorization", &format!("Bearer {token}"))
         .set("Client-Id", &client_id)
         .set("Content-Type", "application/json")
         .timeout(Duration::from_secs(12))
-        .send_string(&body.to_string())
+        .send_string(&Value::Object(body).to_string())
     {
-        Ok(_) => Ok(warn),
+        Ok(_) => Ok(missing.map_or(Sent::Done, Sent::Warned)),
         Err(ureq::Error::Status(401, _)) | Err(ureq::Error::Status(403, _)) => {
             invalidate_validation();
             Err(Msg::StreamInfoTwitchMissingScope.now())
         }
-        Err(ureq::Error::Status(c, r)) => Err(Msg::AuthTwitchApiError {
-            c,
-            body: &r.into_string().unwrap_or_default(),
+        Err(ureq::Error::Status(c, r)) => {
+            let body = r.into_string().unwrap_or_default();
+            if c == 400 && info.tags.is_some() && body.to_lowercase().contains("tag") {
+                return Err(Msg::StreamInfoTagsRefused.now());
+            }
+            Err(Msg::AuthTwitchApiError { c, body: &body }.now())
         }
-        .now()),
         Err(e) => Err(Msg::AuthTwitchTransportError { e: &e.to_string() }.now()),
     }
+}
+
+pub(crate) fn twitch_tags(app: &AppHandle) -> Result<Vec<String>, String> {
+    let token = twitch_token(app).ok_or_else(|| Msg::StreamInfoTwitchSignIn.now())?;
+    let account = twitch_validate(&token).ok_or_else(|| Msg::AuthTwitchTokenInvalid.now())?;
+    helix(
+        &token,
+        &oauth(app).twitch_client_id,
+        &format!(
+            "https://api.twitch.tv/helix/channels?broadcaster_id={}",
+            account.user_id
+        ),
+    )
+    .and_then(|channel| crate::auth::string_list(channel.pointer("/data/0/tags")?))
+    .ok_or_else(|| "twitch: channel tags unavailable".to_string())
 }
 
 pub(crate) fn twitch_mark_moment(app: &AppHandle, label: &str) -> MarkOutcome {
@@ -726,6 +761,36 @@ mod tests {
                 .live
         );
         assert_eq!(parse_twitch_live(&json!({ "error": "Unauthorized" })), None);
+    }
+
+    #[test]
+    fn the_channel_update_carries_only_what_was_sent() {
+        let category = StreamInfo {
+            category: Some("Minecraft".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            Value::Object(twitch_channel_body(&category, Some("27471"))),
+            json!({ "game_id": "27471" })
+        );
+        assert!(twitch_channel_body(&category, None).is_empty());
+        let full = StreamInfo {
+            title: Some("á".repeat(150)),
+            tags: Some(vec!["Português".into(), "SemSpoiler".into()]),
+            ..Default::default()
+        };
+        assert_eq!(
+            Value::Object(twitch_channel_body(&full, None)),
+            json!({ "title": "á".repeat(140), "tags": ["Português", "SemSpoiler"] })
+        );
+        let cleared = StreamInfo {
+            tags: Some(vec![]),
+            ..Default::default()
+        };
+        assert_eq!(
+            Value::Object(twitch_channel_body(&cleared, None)),
+            json!({ "tags": [] })
+        );
     }
 
     #[test]

@@ -4,12 +4,14 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 use tauri::AppHandle;
 
 use crate::auth::{AccountChannel, OauthConfig};
 use crate::chat::{ChannelCounts, Outgoing, ReplyTo};
 use crate::config::{ChatSource, Settings};
 use crate::i18n::Msg;
+use crate::stream_info::{Sent, StreamInfo};
 
 /// One connection attempt for one chat source.
 pub struct Connection<'a> {
@@ -144,30 +146,59 @@ pub struct ProvisionedIngest {
     pub key: String,
 }
 
-/// What the user is told when an automatic broadcast could not be opened and the saved key is used.
+/// What the user is told when an automatic broadcast could not be opened.
 pub struct AutoBroadcastFailure {
     /// Allowlisted telemetry error code.
     pub error_code: &'static str,
     pub title: String,
+    /// Reason when the attempt ended without one.
+    pub unknown_reason: String,
+    /// None when the destination's saved key cannot stand in for the broadcast.
+    pub saved_key: Option<SavedKeyNote>,
+}
+
+/// What the user is told when the destination's saved key is used instead.
+pub struct SavedKeyNote {
     pub body: String,
     /// Prefixes the reason on the destination's card.
     pub target_note: String,
-    /// Reason when the attempt ended without one.
-    pub unknown_reason: String,
+}
+
+/// The live a broadcast is part of, as the account watching that broadcast sees it.
+pub trait Attended {
+    /// Whether its destination is sending video now.
+    fn is_flowing(&self) -> bool;
+    /// Waits; false once the live is over.
+    fn wait(&self, duration: Duration) -> bool;
 }
 
 /// Accounts that open and end the platform's broadcast themselves around each live.
 pub trait AutoBroadcast: Sync {
     fn enabled(&self, settings: &Settings) -> bool;
-    /// Opens the broadcast. Blocking.
+    /// Opens the broadcast, or goes back to an open one. Blocking.
     fn open(
         &self,
         app: &AppHandle,
         settings: &Settings,
         generation: u64,
+        opening: Opening,
     ) -> Result<ProvisionedIngest, String>;
-    /// Ends the broadcast opened for that live. Blocking; Err leaves the cleanup recoverable.
-    fn close(&self, app: &AppHandle, generation: u64) -> Result<(), String>;
+    /// Looks after the broadcast that live opened, on platforms that need more than its video.
+    /// Blocking. Some is why the platform ended it while the live goes on.
+    fn attend(&self, _generation: u64, _live: &dyn Attended) -> Option<String> {
+        None
+    }
+    /// Lets go of the broadcast that live used, which `end` keeps open for the viewers or not.
+    /// Blocking; Err leaves the cleanup recoverable.
+    fn close(&self, app: &AppHandle, generation: u64, end: LiveEnd) -> Result<(), String>;
+    /// Whether a live that fell left its broadcast to the next one. Reads only this computer.
+    fn left_open(&self) -> bool {
+        false
+    }
+    /// That broadcast, while the platform still shows it. Blocking.
+    fn waiting(&self, _app: &AppHandle) -> Option<WaitingBroadcast> {
+        None
+    }
     fn open_failure(&self) -> AutoBroadcastFailure;
     /// The settings that make `open` create a broadcast nobody else can see, for a rehearsal.
     /// None when the platform has no such broadcast.
@@ -176,6 +207,33 @@ pub trait AutoBroadcast: Sync {
     }
     /// Notification title and body when closing failed.
     fn close_failure(&self) -> (String, String);
+}
+
+/// What a new live does about a broadcast that a dropped one left open.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opening {
+    /// Goes back to it, when there is one, so the viewers who stayed keep watching.
+    Resume,
+    /// Ends it and opens another.
+    New,
+    /// Leaves it alone: a rehearsal has a broadcast of its own, which no live goes back to.
+    Rehearsal,
+}
+
+/// How the live that used a broadcast ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LiveEnd {
+    /// The streamer ended it, so its broadcast ends too.
+    Finished,
+    /// It fell while on the air, and the viewers may be waiting for it.
+    Dropped,
+    /// It never went on the air: a broadcast it went back to keeps waiting, and one it opened ends.
+    NeverAired,
+}
+
+pub struct WaitingBroadcast {
+    /// None when the platform does not say.
+    pub viewers: Option<u64>,
 }
 
 /// How a platform grades the ingest it receives, when it grades it at all.
@@ -262,7 +320,7 @@ pub trait AccountProvider: Sync {
     /// Applies this provider's entry from the setup API bootstrap.
     fn apply_bootstrap(&self, _entry: &Value, _config: &mut OauthConfig) {}
     /// Applies the official client ID the app was built with.
-    fn set_official_client_id(&self, config: &mut OauthConfig, id: &str);
+    fn set_official_client_id(&self, _config: &mut OauthConfig, _id: &str) {}
     /// Picks the official client or the user's own credentials.
     fn apply_mode(&self, _config: &mut OauthConfig) {}
     fn account_channel(&self, _app: &AppHandle) -> Option<AccountChannel> {
@@ -296,13 +354,12 @@ pub trait AccountProvider: Sync {
     fn live_status_interval_ms(&self) -> u64 {
         30_000
     }
-    /// Ok(Some) carries a warning; the title went through but something else did not.
-    fn set_stream_info(
-        &self,
-        app: &AppHandle,
-        title: &str,
-        category: &str,
-    ) -> Result<Option<String>, String>;
+    /// Sends what `info` has and leaves the rest as it is on the platform. Blocking.
+    fn set_stream_info(&self, app: &AppHandle, info: &StreamInfo) -> Result<Sent, String>;
+    /// The tags the channel has now. Blocking; None when the platform takes none.
+    fn stream_tags(&self, _app: &AppHandle) -> Option<Result<Vec<String>, String>> {
+        None
+    }
     /// Blocking; category names matching `query`, best first. None when the platform has no
     /// category search, as YouTube, whose search spends quota the whole official client shares.
     fn search_categories(

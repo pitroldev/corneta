@@ -2,7 +2,7 @@ import { lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, m, useIsPresent } from "framer-motion";
 import { acceptedCurrent, recordAcceptance } from "../lib/legal";
 import { useStore } from "../lib/store";
-import { readiness } from "../lib/readiness";
+import { readiness, readinessContext } from "../lib/readiness";
 import { toast } from "../lib/toast";
 import { useT } from "../lib/i18n";
 import {
@@ -108,11 +108,7 @@ export function Onboarding({
     const st = useStore.getState();
     const cfg = st.config;
     if (!cfg || !pristineAtStart.current) return;
-    const ctx = {
-      youtubeAuto:
-        cfg.settings.youtubeAutoLive &&
-        st.chatLogin.youtube.state === "connected",
-    };
+    const ctx = readinessContext(cfg.settings, st.chatLogin);
     const ready = readiness(cfg.targets, ctx).ready;
     if (ready.length === 0) return;
     st.setPlatforms([...new Set(ready.map((x) => x.platformId))]);

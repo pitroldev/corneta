@@ -116,10 +116,15 @@ describe("configOps", () => {
     c = ops.withActiveProfile(live(c, "Ranqueada até o Radiante", "VALORANT"));
     c = {
       ...c,
-      settings: { ...c.settings, youtubePrivacy: "unlisted" },
+      settings: {
+        ...c.settings,
+        youtubePrivacy: "unlisted",
+        streamOverrides: { twitch: { tags: ["FPS"] } },
+      },
     };
 
     c = ops.loadProfile(c, chatting);
+    expect(c.settings.streamOverrides).toEqual({});
     expect(c.settings.streamTitle).toBe("Conversa de domingo");
     expect(c.settings.streamCategory).toBe("Just Chatting");
     expect(c.settings.youtubePrivacy).toBe("public");
@@ -130,6 +135,7 @@ describe("configOps", () => {
     c = ops.loadProfile(c, "prof_fps");
     expect(c.settings.streamTitle).toBe("Ranqueada até o Radiante");
     expect(c.settings.youtubePrivacy).toBe("unlisted");
+    expect(c.settings.streamOverrides.twitch?.tags).toEqual(["FPS"]);
 
     c = ops.removeProfile(c, "prof_fps");
     expect(c.settings.streamCategory).toBe("Just Chatting");

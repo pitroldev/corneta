@@ -149,9 +149,9 @@ pub fn start_session(app: &AppHandle, config: &AppConfig) -> Option<PathBuf> {
     if config.settings.record_chat {
         DiskStore.prepare_chat(&chat_path(&path));
     }
-    if let Some((sent_at, title, category)) = &*sent_info() {
-        if id.saturating_sub(*sent_at) < SENT_INFO_MS {
-            record_stream_info(&path, Some(title), category.as_deref());
+    if let Some(sent) = &*sent_info() {
+        if sent.belongs_to(id) {
+            record_stream_info(&path, sent.title.as_deref(), sent.category.as_deref());
         }
     }
     reset_clock_anchor();
@@ -262,19 +262,44 @@ pub fn record_stream_info(path: &Path, title: Option<&str>, category: Option<&st
 
 /// The title and category last sent to the platforms, and when. A title sent before the live
 /// belongs to its report, and some platforms never tell the category back.
-static SENT_INFO: Mutex<Option<(u64, String, Option<String>)>> = Mutex::new(None);
+static SENT_INFO: Mutex<Option<SentInfo>> = Mutex::new(None);
 /// An older one was for another live.
 const SENT_INFO_MS: u64 = 12 * 60 * 60 * 1000;
 
-fn sent_info() -> std::sync::MutexGuard<'static, Option<(u64, String, Option<String>)>> {
+struct SentInfo {
+    at: u64,
+    title: Option<String>,
+    category: Option<String>,
+}
+
+impl SentInfo {
+    fn belongs_to(&self, live_id: u64) -> bool {
+        live_id.saturating_sub(self.at) < SENT_INFO_MS
+    }
+
+    /// What was not sent this time is still what the platforms show.
+    fn after(previous: Option<Self>, at: u64, title: Option<&str>, category: Option<&str>) -> Self {
+        let previous = previous.filter(|previous| previous.belongs_to(at));
+        let (last_title, last_category) =
+            previous.map_or((None, None), |last| (last.title, last.category));
+        Self {
+            at,
+            title: title.map(str::to_owned).or(last_title),
+            category: category.map(str::to_owned).or(last_category),
+        }
+    }
+}
+
+fn sent_info() -> std::sync::MutexGuard<'static, Option<SentInfo>> {
     SENT_INFO.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-pub fn stream_info_sent(live: Option<&Path>, title: &str, category: Option<&str>) {
+pub fn stream_info_sent(live: Option<&Path>, title: Option<&str>, category: Option<&str>) {
     if let Some(path) = live {
-        record_stream_info(path, Some(title), category);
+        record_stream_info(path, title, category);
     }
-    *sent_info() = Some((now_ms(), title.to_owned(), category.map(str::to_owned)));
+    let mut sent = sent_info();
+    *sent = Some(SentInfo::after(sent.take(), now_ms(), title, category));
 }
 
 pub fn record_followers(path: &Path, items: &[Value]) {

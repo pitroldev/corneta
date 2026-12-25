@@ -13,6 +13,7 @@ import type {
   EngineSnapshot,
   ObsCheck,
   ObsEnvironment,
+  ObsScenes,
   RehearsalReport,
   ObsVideo,
   ObsVideoCheck,
@@ -22,6 +23,7 @@ import type {
   DeckStatus,
   PlatformMark,
   RecordDirCheck,
+  DroppedLiveInfo,
   LiveSummary,
   SessionMeta,
   Viewers,
@@ -99,13 +101,24 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("set_autostart", { enabled });
     },
-    async start(operationId) {
+    async start(operationId, resume) {
       const { invoke } = await core();
-      await invoke("start_engine", { operationId: operationId ?? null });
+      await invoke("start_engine", {
+        operationId: operationId ?? null,
+        resume: resume ?? null,
+      });
     },
     async stop(operationId) {
       const { invoke } = await core();
       await invoke("stop_engine", { operationId: operationId ?? null });
+    },
+    async droppedLive() {
+      const { invoke } = await core();
+      return invoke<DroppedLiveInfo | null>("dropped_live");
+    },
+    async endDroppedLive() {
+      const { invoke } = await core();
+      await invoke("end_dropped_live");
     },
     async joinTarget(targetId) {
       const { invoke } = await core();
@@ -444,16 +457,30 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("youtube_acknowledge_unknown_broadcast", { confirmed });
     },
-    async setStreamInfo(title, category) {
+    async setStreamInfo(info) {
       const { invoke } = await core();
-      return await invoke("set_stream_info", {
-        title,
-        category: category ?? null,
-      });
+      return await invoke("set_stream_info", info);
+    },
+    async streamTags(platform) {
+      const { invoke } = await core();
+      return await invoke("stream_tags", { platform });
+    },
+    async pickStreamCover() {
+      const { invoke } = await core();
+      return await invoke("pick_stream_cover");
+    },
+    async streamCover(name) {
+      const { invoke } = await core();
+      const picture = await invoke<string>("stream_cover", { name });
+      return picture && `data:image/jpeg;base64,${picture}`;
     },
     async searchStreamCategories(query) {
       const { invoke } = await core();
       return await invoke("search_stream_categories", { query });
+    },
+    async capturedGame() {
+      const { invoke } = await core();
+      return await invoke("obs_captured_game");
     },
     async accountSaveOwnCredentials(platform, clientId, clientSecret) {
       const { invoke } = await core();
@@ -791,6 +818,16 @@ export function tauriApi(): CornetaApi {
     async obsAutoconfigure() {
       const { invoke } = await core();
       await invoke("obs_autoconfigure");
+    },
+    async obsScenes() {
+      const { invoke } = await core();
+      return invoke<ObsScenes>("obs_scenes");
+    },
+    async obsScenePictures(scenes, onPicture) {
+      const { invoke, Channel } = await core();
+      const channel = new Channel<{ scene: string; picture: string }>();
+      channel.onmessage = (still) => onPicture(still.scene, still.picture);
+      await invoke("obs_scene_pictures", { scenes, onPicture: channel });
     },
     async obsVideoCheck() {
       const { invoke } = await core();

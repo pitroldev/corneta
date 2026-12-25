@@ -52,7 +52,7 @@ export const privacyTldrPt = {
     "A Corneta não cria conta nem exige cadastro. No app, dados de uso só são enviados se você ativar. Relatos de falhas vêm ligados quando não há escolha anterior e podem ser desligados. Suas escolhas anteriores são mantidas.",
     "Chaves de transmissão e tokens ficam no cofre de credenciais do seu sistema operacional, nunca nos nossos servidores.",
     "Configurações, chat, alertas e relatórios da live ficam em arquivos no seu computador.",
-    "Só o login da Kick passa pelos nossos servidores — de passagem, sem ser armazenado. Twitch e YouTube falam direto com o seu app.",
+    "Só os logins da Kick e do Instagram passam pelos nossos servidores — de passagem, sem ser armazenados. Twitch e YouTube falam direto com o seu app.",
     "Este site mede apenas rota, idioma, cliques de download e erros técnicos, sem cookies de analytics, replay, texto da página ou ligação com o aplicativo; você pode desativar essas métricas abaixo.",
   ],
   note: "Este resumo é uma cortesia de leitura e não substitui o texto completo abaixo.",
@@ -96,8 +96,8 @@ export function PrivacyBodyPt() {
           </li>
           <li>
             <strong>A API de login</strong> — um serviço mínimo neste mesmo
-            domínio que ajuda o aplicativo a concluir o login da Kick e a
-            descobrir quais provedores de login estão disponíveis.
+            domínio que ajuda o aplicativo a concluir os logins da Kick e do
+            Instagram e a descobrir quais provedores de login estão disponíveis.
           </li>
           <li>
             <strong>O aplicativo Corneta</strong> — o programa que você instala
@@ -193,9 +193,10 @@ export function PrivacyBodyPt() {
         <p>
           Para você entrar com a sua conta e usar chat, alertas e a criação
           automática de transmissão, o aplicativo precisa concluir um fluxo de
-          login (OAuth) com cada plataforma. Duas das três plataformas conversam{" "}
-          <strong>diretamente</strong> com o seu computador; só a Kick exige um
-          segredo de servidor, e é por isso que ela passa por aqui.
+          login (OAuth) com cada plataforma. A Twitch e o YouTube conversam{" "}
+          <strong>diretamente</strong> com o seu computador; a Kick e o
+          Instagram exigem um segredo de servidor, e é por isso que passam por
+          aqui.
         </p>
 
         <LegalTable>
@@ -245,6 +246,48 @@ export function PrivacyBodyPt() {
                 <td>O token de renovação da Kick.</td>
                 <td>Pede um token novo à Kick e devolve ao seu aplicativo.</td>
               </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/oauth/kick/revoke</code>
+                </td>
+                <td>O token da Kick, quando você sai da conta.</td>
+                <td>Pede à Kick que cancele o token.</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/oauth/instagram/start</code>
+                </td>
+                <td>O desafio PKCE criado pelo seu aplicativo.</td>
+                <td>Leva o seu navegador para a tela de login da Meta.</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>GET /api/v1/oauth/instagram/callback</code>
+                </td>
+                <td>
+                  O código de autorização temporário da Meta e o desafio PKCE.
+                </td>
+                <td>
+                  Assina o código e devolve o navegador ao seu aplicativo.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/oauth/instagram/exchange</code>
+                </td>
+                <td>O código assinado e o verificador PKCE.</td>
+                <td>
+                  Encaminha o código para <code>graph.facebook.com</code> junto
+                  com o segredo do cliente e devolve o token ao seu aplicativo.
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <code>POST /api/v1/oauth/instagram/refresh</code>
+                </td>
+                <td>O token atual do Instagram.</td>
+                <td>Pede um token novo à Meta e devolve ao seu aplicativo.</td>
+              </tr>
             </tbody>
           </table>
         </LegalTable>
@@ -278,9 +321,10 @@ export function PrivacyBodyPt() {
         <h3>Proteção contra abuso</h3>
         <p>
           Para reduzir abuso, cada instância do servidor limita as tentativas
-          com base no IP a 20 trocas de código e 60 renovações de token por
-          janela de 60 segundos. Os contadores não são compartilhados entre
-          instâncias. Na memória do limitador, a chave é um identificador
+          com base no IP. Por janela de 60 segundos, são 20 trocas de código, 60
+          renovações e 30 cancelamentos de token, além de 20 aberturas e 20
+          retornos do login do Instagram. Os contadores não são compartilhados
+          entre instâncias. Na memória do limitador, a chave é um identificador
           derivado do IP com um segredo temporário (HMAC), não o IP em si. O
           limitador não persiste nem envia esses contadores a um banco remoto;
           os registros de acesso da hospedagem são tratados separadamente.
@@ -312,8 +356,9 @@ export function PrivacyBodyPt() {
           </li>
           <li>
             <strong>Configurações</strong> — destinos, qualidade por plataforma,
-            preferências, perfis, título da live — ficam num arquivo de
+            preferências, perfis, título e tags da live — ficam num arquivo de
             configuração local, que você pode exportar e importar quando quiser.
+            A capa que você escolher para a live fica numa pasta ao lado dele.
           </li>
           <li>
             <strong>Chat, alertas e audiência</strong> chegam das plataformas
@@ -420,8 +465,8 @@ export function PrivacyBodyPt() {
         <ul>
           <li>
             <strong>Execução de contrato</strong> (art. 7º, V) — processar o
-            código e os tokens da Kick é o que permite entregar o recurso de
-            login que você pediu ao clicar em entrar.
+            código e os tokens da Kick e do Instagram é o que permite entregar o
+            recurso de login que você pediu ao clicar em entrar.
           </li>
           <li>
             <strong>Legítimo interesse</strong> (art. 7º, IX) — registros
@@ -469,12 +514,12 @@ export function PrivacyBodyPt() {
         </p>
         <ul>
           <li>
-            <strong>Criar e encerrar a sua transmissão ao vivo</strong>, obter a
-            chave de transmissão correspondente e definir o título que você
-            digitou no aplicativo, para que você não precise abrir o YouTube
-            Studio a cada live. A alteração de título atinge apenas a
-            transmissão em andamento — nenhum vídeo já publicado no seu canal é
-            modificado.
+            <strong>Criar, retomar e encerrar a sua transmissão ao vivo</strong>
+            , obter a chave de transmissão correspondente e definir o título, a
+            categoria e a capa que você escolheu no aplicativo, para que você
+            não precise abrir o YouTube Studio a cada live. Essas alterações
+            atingem apenas a transmissão em andamento — nenhum vídeo já
+            publicado no seu canal é modificado.
           </li>
           <li>
             <strong>Ler e enviar mensagens no chat ao vivo</strong>, que é o que
@@ -558,9 +603,11 @@ export function PrivacyBodyPt() {
             de vídeo (RTMP/RTMPS) para onde a sua live é enviada.
           </li>
           <li>
-            <strong>APIs das plataformas</strong> — Twitch, YouTube/Google e
-            Kick, para login, chat, contagem de audiência, alertas e criação da
-            transmissão.
+            <strong>APIs das plataformas</strong> — Twitch, YouTube/Google, Kick
+            e Instagram/Meta, para login, chat, contagem de audiência, alertas,
+            título, tags, categoria e capa da live e criação da transmissão.
+            Quando o OBS captura a janela de um jogo, o aplicativo procura a
+            categoria dele na Twitch e na Kick pelo título dessa janela.
           </li>
           <li>
             <strong>Serviços de emotes</strong> — BetterTTV, FrankerFaceZ e 7TV,
@@ -579,6 +626,33 @@ export function PrivacyBodyPt() {
             conteúdo seu é transmitido nesse teste.
           </li>
         </ul>
+        <h3>Dados do Instagram</h3>
+        <p>
+          Se você conectar a sua conta profissional do Instagram, a Corneta pede
+          à Meta para ver as Páginas do Facebook que você escolher, ler o básico
+          delas e da conta do Instagram ligada a elas, e publicar nessa conta.
+          Isso é usado exclusivamente para:
+        </p>
+        <ul>
+          <li>
+            <strong>Encontrar a sua conta</strong> — o identificador e o nome de
+            usuário do Instagram ligado à Página.
+          </li>
+          <li>
+            <strong>Criar, colocar no ar e encerrar a sua live</strong>, com o
+            título que você escreveu, e acompanhar o estado dela.
+          </li>
+        </ul>
+        <p>
+          A Corneta não lê comentários, mensagens, seguidores nem publicações do
+          Instagram. O aplicativo fala direto com a Meta; só o login e a
+          renovação dele passam pelos nossos servidores, como descrito na seção
+          5. O token dura cerca de 60 dias e fica no cofre do seu sistema.
+          Quando você sai da conta na Corneta, o aplicativo apaga o token e pede
+          à Meta que retire as permissões. Você também pode retirá-las nas
+          configurações da sua conta do Facebook.
+        </p>
+        <h3>Operadores do nosso lado</h3>
         <p>
           Do nosso lado, atuam como operadores o provedor de hospedagem do site
           e da API, já indicado acima, e a <strong>PostHog Inc.</strong>. O
@@ -627,7 +701,7 @@ export function PrivacyBodyPt() {
             </thead>
             <tbody>
               <tr>
-                <td>Código de autorização e tokens da Kick</td>
+                <td>Código de autorização e tokens da Kick e do Instagram</td>
                 <td>
                   Somente durante a requisição, em memória. Não são gravados.
                 </td>

@@ -3,7 +3,9 @@ use crate::config::AppConfig;
 use crate::engine;
 use crate::AppState;
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use tauri::{ipc::Channel, AppHandle, Manager, State};
 
 /// Local facts about OBS (process, settings file); it opens no connection.
 #[tauri::command]
@@ -26,6 +28,95 @@ pub async fn open_obs(app: AppHandle) -> Result<(), String> {
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
+}
+
+/// What the running live's own connection to OBS last read, and when.
+static LIVE_GAME: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
+const LIVE_GAME_TTL: Duration = Duration::from_secs(30);
+
+fn live_game() -> std::sync::MutexGuard<'static, Option<(Instant, Option<String>)>> {
+    LIVE_GAME
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+pub(super) fn remember_game(title: Option<String>) {
+    *live_game() = Some((Instant::now(), title));
+}
+
+/// Title of the game window the scene on air captures. None when OBS cannot tell.
+#[tauri::command]
+pub async fn obs_captured_game(app: AppHandle) -> Option<String> {
+    if let Some((at, title)) = &*live_game() {
+        if at.elapsed() < LIVE_GAME_TTL {
+            return title.clone();
+        }
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = crate::config::load(&app);
+        let (port, password) = crate::obs_env::connection(&config.settings.obs_password);
+        crate::obs::captured_game(OBS_WS_HOST, port, &password)
+            .ok()
+            .flatten()
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObsScenes {
+    scenes: Vec<String>,
+    on_air: Option<String>,
+}
+
+async fn ask_obs<T: Send + 'static>(
+    app: AppHandle,
+    task: impl FnOnce(u16, &str) -> Result<T, crate::obs::ConnErr> + Send + 'static,
+) -> Result<T, crate::obs::ObsFailure> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = crate::config::load(&app);
+        let (port, password) = crate::obs_env::connection(&config.settings.obs_password);
+        task(port, &password).map_err(Into::into)
+    })
+    .await
+    .map_err(|e| crate::obs::ObsFailure::exchange(format!("join: {e}")))?
+}
+
+#[tauri::command]
+pub async fn obs_scenes(app: AppHandle) -> Result<ObsScenes, crate::obs::ObsFailure> {
+    let (scenes, on_air) = ask_obs(app, |port, password| {
+        crate::obs::scenes(OBS_WS_HOST, port, password)
+    })
+    .await?;
+    Ok(ObsScenes { scenes, on_air })
+}
+
+#[derive(Clone, Serialize)]
+pub struct ScenePicture {
+    scene: String,
+    picture: String,
+}
+
+/// A still of each scene as a data URL, so a crop can be drawn over scenes that are not on air.
+#[tauri::command]
+pub async fn obs_scene_pictures(
+    app: AppHandle,
+    scenes: Vec<String>,
+    on_picture: Channel<ScenePicture>,
+) -> Result<(), crate::obs::ObsFailure> {
+    ask_obs(app, move |port, password| {
+        crate::obs::scene_pictures(OBS_WS_HOST, port, password, &scenes, |scene, picture| {
+            on_picture
+                .send(ScenePicture {
+                    scene: scene.to_owned(),
+                    picture: picture.to_owned(),
+                })
+                .is_ok()
+        })
+    })
+    .await
 }
 
 const OBS_VIDEO_BACKUP: &str = "obs-video-backup.json";

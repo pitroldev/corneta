@@ -54,6 +54,8 @@ pub struct CompositorOpts {
     pub force_slate: Arc<AtomicBool>,
     /// The config the stream started with; a save during the stream must not move the ingest.
     pub config: crate::config::AppConfig,
+    /// Used only by the splicer, which keeps the timing of OBS.
+    pub program: std::sync::mpsc::Sender<crate::scene_crops::Program>,
 }
 
 enum GenExit {
@@ -295,7 +297,7 @@ fn black_frame(spec: &ProgramSpec) -> Vec<u8> {
     f
 }
 
-/// Convert a slate once to BT.601 limited-range yuv420p.
+/// Convert a slate once to BT.709 limited-range yuv420p, the colours OBS sends by default.
 fn rgb_to_yuv420(rgb: &image::RgbImage) -> Vec<u8> {
     let (w, h) = (rgb.width() as usize, rgb.height() as usize);
     let mut out = vec![0u8; w * h * 3 / 2];
@@ -304,7 +306,7 @@ fn rgb_to_yuv420(rgb: &image::RgbImage) -> Vec<u8> {
     let c_size = cw * ch;
     let pixels = rgb.as_raw();
     for (luma, p) in out[..y_size].iter_mut().zip(pixels.chunks_exact(3)) {
-        *luma = (0.257 * p[0] as f32 + 0.504 * p[1] as f32 + 0.098 * p[2] as f32 + 16.0)
+        *luma = (0.183 * p[0] as f32 + 0.614 * p[1] as f32 + 0.062 * p[2] as f32 + 16.0)
             .clamp(16.0, 235.0) as u8;
     }
     for cy in 0..ch {
@@ -319,8 +321,8 @@ fn rgb_to_yuv420(rgb: &image::RgbImage) -> Vec<u8> {
                 }
             }
             let (r, g, b) = (rs / 4.0, gs / 4.0, bs / 4.0);
-            let u = (-0.148 * r - 0.291 * g + 0.439 * b + 128.0).clamp(16.0, 240.0) as u8;
-            let v = (0.439 * r - 0.368 * g - 0.071 * b + 128.0).clamp(16.0, 240.0) as u8;
+            let u = (-0.101 * r - 0.338 * g + 0.439 * b + 128.0).clamp(16.0, 240.0) as u8;
+            let v = (0.439 * r - 0.399 * g - 0.040 * b + 128.0).clamp(16.0, 240.0) as u8;
             out[y_size + cy * cw + cx] = u;
             out[y_size + c_size + cy * cw + cx] = v;
         }

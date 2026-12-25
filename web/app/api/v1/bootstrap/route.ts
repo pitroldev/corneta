@@ -28,6 +28,15 @@ export function GET(request: Request) {
             clientId: config.kick.clientId || null,
             flow: "brokered-pkce",
           },
+          instagram: {
+            enabled: Boolean(
+              config.instagram.appId &&
+              config.instagram.appSecret &&
+              config.instagram.configId,
+            ),
+            clientId: config.instagram.appId || null,
+            flow: "brokered-code",
+          },
         },
       },
       {

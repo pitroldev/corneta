@@ -1,4 +1,5 @@
 use super::hybrid::{effective_action, effective_preset, strictest_copy_limits};
+use super::scenes::portrait_filter;
 use crate::config::{AppConfig, CropBox, InputFeed, Reframe, Target};
 use crate::platforms::VideoCodec;
 use crate::vaapi;
@@ -68,10 +69,27 @@ fn compose_output_url(ingest_url: &str, key: &str) -> String {
     format!("{path}{query}")
 }
 
-// Pan within the remaining source area so crops cannot extend beyond the input.
+/// How a reframe fills the portrait frame: one crop, or two from top to bottom with their heights.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Layout {
+    Whole(String),
+    Split([(String, u32); 2]),
+}
+
 pub(crate) fn reframe_filter(reframe: Option<&Reframe>, out_w: u32, out_h: u32) -> String {
-    if let Some(vf) = reframe.and_then(|r| split_filter(r, out_w, out_h)) {
-        return vf;
+    match layout(reframe, out_w, out_h) {
+        Layout::Whole(crop) => format!("{crop},scale={out_w}:{out_h}"),
+        // One single-input `-vf` graph, so renditions and the copy path keep treating it as one filter.
+        Layout::Split([(camera, top_h), (main, bottom_h)]) => format!(
+            "split=2[cam][main];[cam]{camera},scale={out_w}:{top_h},setsar=1[top];[main]{main},scale={out_w}:{bottom_h},setsar=1[bottom];[top][bottom]vstack=inputs=2"
+        ),
+    }
+}
+
+// Pan within the remaining source area so crops cannot extend beyond the input.
+pub(super) fn layout(reframe: Option<&Reframe>, out_w: u32, out_h: u32) -> Layout {
+    if let Some(split) = reframe.and_then(|r| split_layout(r, out_w, out_h)) {
+        return split;
     }
     let ar = out_w as f64 / out_h as f64;
     let (x, y, z) = match reframe {
@@ -84,7 +102,7 @@ pub(crate) fn reframe_filter(reframe: Option<&Reframe>, out_w: u32, out_h: u32) 
     };
     let cw = format!("min(iw\\,ih*{z:.4}*{ar:.4})");
     let ch = format!("ih*{z:.4}");
-    format!("crop={cw}:{ch}:(iw-{cw})*{x:.4}:(ih-{ch})*{y:.4},scale={out_w}:{out_h}")
+    Layout::Whole(format!("crop={cw}:{ch}:(iw-{cw})*{x:.4}:(ih-{ch})*{y:.4}"))
 }
 
 /// Heights of the camera and main regions: both even for 4:2:0 and at least 16 px.
@@ -107,7 +125,7 @@ fn region_crop(region: CropBox, min_zoom: f64, out_w: u32, out_h: u32) -> String
     let z = region.zoom.clamp(min_zoom, 1.0);
     let ch = format!("min(ih*{z:.4}\\,iw/{ar:.4})");
     let cw = format!("{ch}*{ar:.4}");
-    format!("crop={cw}:{ch}:(iw-{cw})*{x:.4}:(ih-{ch})*{y:.4},scale={out_w}:{out_h},setsar=1")
+    format!("crop={cw}:{ch}:(iw-{cw})*{x:.4}:(ih-{ch})*{y:.4}")
 }
 
 /// Takes the frame nearest to each output time before anything scales it. `-r` alone converts every frame
@@ -122,9 +140,8 @@ pub(crate) fn pick_frames(fps: u32) -> String {
     )
 }
 
-/// The camera region stacked over the main one, inside a single-input `-vf` graph so
-/// renditions and the copy path keep treating it as one filter.
-fn split_filter(reframe: &Reframe, out_w: u32, out_h: u32) -> Option<String> {
+/// The camera region stacked over the main one.
+fn split_layout(reframe: &Reframe, out_w: u32, out_h: u32) -> Option<Layout> {
     let (camera, ratio) = reframe.split()?;
     let (top_h, bottom_h) = split_heights(out_h, ratio)?;
     let main = CropBox {
@@ -135,9 +152,7 @@ fn split_filter(reframe: &Reframe, out_w: u32, out_h: u32) -> Option<String> {
     // A webcam in a corner needs a tighter crop than the main region allows.
     let camera = region_crop(camera, 0.1, out_w, top_h);
     let main = region_crop(main, 0.25, out_w, bottom_h);
-    Some(format!(
-        "split=2[cam][main];[cam]{camera}[top];[main]{main}[bottom];[top][bottom]vstack=inputs=2"
-    ))
+    Some(Layout::Split([(camera, top_h), (main, bottom_h)]))
 }
 
 pub fn ingest_url(config: &AppConfig) -> String {
@@ -273,7 +288,7 @@ pub fn ffmpeg_args_for_target(
         let fps = p.fps.max(1);
         let gop = (fps * p.keyframe_sec.max(1)).to_string();
         let vf = if p.height > p.width && t.encoding.source_feed != InputFeed::Vertical {
-            reframe_filter(t.encoding.reframe.as_ref(), p.width.max(2), p.height.max(2))
+            portrait_filter(&t.encoding, p.width.max(2), p.height.max(2))
         } else {
             format!("scale={}:{}", p.width.max(2), p.height.max(2))
         };
@@ -739,6 +754,7 @@ mod tests {
                 encoder: "auto".into(),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: InputFeed::Primary,
             },
         }

@@ -1,6 +1,6 @@
 import { Slider } from "./Slider";
 import { useConfirm } from "../lib/useConfirm";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { bold, useI18n } from "../lib/i18n";
 import {
   Camera,
@@ -13,23 +13,30 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { encoderApp } from "../lib/encoder";
+import { obsFailure } from "../lib/obsErrors";
+import { useObsScenes } from "../lib/obsScenes";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
 import { Modal } from "./Modal";
 import { PLATFORMS } from "../lib/platforms";
 import {
   DEFAULT_SPLIT_TOP,
+  MAX_SCENE_CROPS,
   SPLIT_RATIO,
-  cropFractions,
+  cropDraft,
+  cropRegions,
+  draftReframe,
   splitHeights,
-  splitParts,
+  type CropDraft,
+  type CropRegion,
+  type RegionId,
 } from "../lib/reframe";
-import type { CropBox, Reframe, Target } from "../lib/types";
+import type { CropBox, Target } from "../lib/types";
 import { cn } from "../lib/utils";
+import { GhostScene, OutsideShade } from "./CropStage";
+import { SceneRail } from "./SceneRail";
 import { Button } from "./ui";
-
-type RegionId = "main" | "camera";
-type Layout = "single" | "split";
 
 const clamp = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, v));
@@ -40,13 +47,6 @@ const CENTERED: Record<RegionId, CropBox> = {
   main: { x: 0.5, y: 0.5, zoom: 1 },
   camera: { x: 0.5, y: 0.5, zoom: DEFAULT_SPLIT_TOP.zoom },
 };
-
-interface Geometry {
-  w: number;
-  h: number;
-  left: number;
-  top: number;
-}
 
 export function ReframeEditor({
   target,
@@ -60,60 +60,99 @@ export function ReframeEditor({
   const preset =
     target.encoding.preset ?? PLATFORMS[target.platformId].recommended;
 
-  const init: Reframe = target.encoding.reframe ?? { x: 0.5, y: 0.5, zoom: 1 };
-  const initSplit = splitParts(init);
-  const [layout, setLayout] = useState<Layout>(
-    init.layout === "split" ? "split" : "single",
+  const { reframe: saved, sceneReframes: savedScenes = [] } = target.encoding;
+  const [shared, setShared] = useState(() => cropDraft(saved));
+  const [own, setOwn] = useState<ReadonlyMap<string, CropDraft>>(
+    () => new Map(savedScenes.map((crop) => [crop.scene, cropDraft(crop)])),
   );
-  const [regions, setRegions] = useState<Record<RegionId, CropBox>>({
-    main: { x: init.x, y: init.y, zoom: init.zoom },
-    camera: initSplit.top,
-  });
-  const [ratio, setRatio] = useState(initSplit.ratio);
+  const [picked, setPicked] = useState<string | null>(null);
   const [active, setActive] = useState<RegionId>("main");
   const [frame, setFrame] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(true);
 
-  const heights =
-    layout === "split" ? splitHeights(preset.height, ratio) : null;
-  const split = heights !== null;
-  const shown: RegionId[] = split ? ["camera", "main"] : ["main"];
+  const usesObs = useStore(
+    (s) =>
+      s.config !== null && encoderApp(s.config.settings, s.obsEnv) === "obs",
+  );
+  const { list, problem, pictures, takePictures } = useObsScenes(usesObs);
+  const inObs = list?.scenes ?? [];
+  // A crop stays reachable while its scene is in another collection or OBS is closed.
+  const scenes = [
+    ...inObs,
+    ...[...own.keys()].filter((name) => !inObs.includes(name)),
+  ];
+  const scene = picked !== null && scenes.includes(picked) ? picked : null;
+  const follows = scene !== null && !own.has(scene);
+  const full = follows && own.size >= MAX_SCENE_CROPS;
+  const draft = (scene !== null && own.get(scene)) || shared;
+  const regions = cropRegions(draft, preset);
+  const split = regions.length > 1;
   const focus: RegionId = split ? active : "main";
 
-  const geometry = (id: RegionId): Geometry => {
-    const region = regions[id];
-    const ar = heights
-      ? preset.width / (id === "camera" ? heights[0] : heights[1])
-      : preset.width / preset.height;
-    const { w, h } = cropFractions(region.zoom, ar, split);
-    return { w, h, left: region.x * (1 - w), top: region.y * (1 - h) };
+  const change = (edit: (draft: CropDraft) => CropDraft) => {
+    if (scene === null) setShared(edit);
+    else if (!full)
+      setOwn((all) => new Map(all).set(scene, edit(all.get(scene) ?? shared)));
   };
-  const setRegion = (id: RegionId, patch: Partial<CropBox>) =>
-    setRegions((r) => ({ ...r, [id]: { ...r[id], ...patch } }));
+  const editRegion = (id: RegionId, edit: (box: CropBox) => CropBox) => {
+    const before = draft[id];
+    const after = edit(before);
+    // Only a real change takes a scene off the shared crop.
+    if (
+      after.x !== before.x ||
+      after.y !== before.y ||
+      after.zoom !== before.zoom
+    )
+      change((d) => ({ ...d, [id]: edit(d[id]) }));
+  };
+  const setRatio = (ratio: number) => {
+    if (ratio !== draft.ratio) change((d) => ({ ...d, ratio }));
+  };
+  const setZoom = (value: number) =>
+    editRegion(focus, (box) => ({
+      ...box,
+      zoom: Number((floor + 1 - value).toFixed(2)),
+    }));
+  const shareAgain = () =>
+    setOwn((all) => {
+      const next = new Map(all);
+      if (scene !== null) next.delete(scene);
+      return next;
+    });
 
   const stageRef = useRef<HTMLDivElement>(null);
   const drag = useRef<
-    ({ id: RegionId; px: number; py: number } & Geometry) | null
+    (CropRegion & { px: number; py: number; moved: boolean }) | null
   >(null);
   const rafId = useRef<number | null>(null);
   const pendingXY = useRef<{ id: RegionId; x: number; y: number } | null>(null);
   const flush = () => {
     const pending = pendingXY.current;
-    if (pending) setRegion(pending.id, { x: pending.x, y: pending.y });
+    if (pending)
+      editRegion(pending.id, (box) => ({
+        ...box,
+        x: pending.x,
+        y: pending.y,
+      }));
   };
 
-  const onPointerDown = (id: RegionId) => (e: React.PointerEvent) => {
-    setActive(id);
+  const onPointerDown = (region: CropRegion) => (e: React.PointerEvent) => {
+    setActive(region.id);
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { id, px: e.clientX, py: e.clientY, ...geometry(id) };
+    drag.current = { ...region, px: e.clientX, py: e.clientY, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || !stageRef.current) return;
+    const dx = e.clientX - d.px;
+    const dy = e.clientY - d.py;
+    // A click that shakes a little is not a drag.
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true;
     const r = stageRef.current.getBoundingClientRect();
-    const nl = clamp(d.left + (e.clientX - d.px) / r.width, 0, 1 - d.w);
-    const nt = clamp(d.top + (e.clientY - d.py) / r.height, 0, 1 - d.h);
+    const nl = clamp(d.left + dx / r.width, 0, 1 - d.w);
+    const nt = clamp(d.top + dy / r.height, 0, 1 - d.h);
     pendingXY.current = {
       id: d.id,
       x: 1 - d.w > 0 ? nl / (1 - d.w) : 0.5,
@@ -142,53 +181,70 @@ export function ReframeEditor({
     [],
   );
 
+  // The shared crop is drawn over a scene that uses it.
+  const sharing = inObs.filter((name) => !own.has(name));
+  const onAir = list?.onAir ?? null;
+  const backdrop =
+    scene ??
+    (onAir !== null && !own.has(onAir) ? onAir : (sharing[0] ?? onAir));
+  const picture = (backdrop !== null && pictures[backdrop]) || frame;
   const capture = async () => {
     setCapturing(true);
     try {
-      const b64 = await api.captureFrame(t);
-      setFrame(`data:image/jpeg;base64,${b64}`);
+      if (!problem && backdrop !== null && inObs.includes(backdrop))
+        await takePictures([backdrop]);
+      else setFrame(`data:image/jpeg;base64,${await api.captureFrame(t)}`);
     } catch (e) {
-      toast.error(`${e}`.replace("Error: ", ""));
+      toast.error(obsFailure(e).message);
     } finally {
       setCapturing(false);
     }
   };
 
-  // A reframe that never used the split saves exactly as before.
-  const result = (): Reframe =>
-    layout === "split" || init.layout || init.top
-      ? {
-          ...regions.main,
-          layout,
-          top: regions.camera,
-          splitRatio: ratio,
-        }
-      : { ...regions.main };
+  const result = () => ({
+    reframe: draftReframe(shared, saved),
+    sceneReframes:
+      own.size > 0
+        ? [...own].map(([name, crop]) => ({
+            scene: name,
+            ...draftReframe(
+              crop,
+              savedScenes.find((s) => s.scene === name),
+            ),
+          }))
+        : undefined,
+  });
+  const [initial] = useState(() => JSON.stringify(result()));
+  const dirty = JSON.stringify(result()) !== initial || frame != null;
 
   const discard = useConfirm(5000, { minDelayMs: 400 });
   const requestClose = () => {
     if (!dirty || discard.confirm()) onClose();
   };
+  const live = useStore(
+    (s) => s.snapshot.state === "live" || s.snapshot.state === "starting",
+  );
   const save = () => {
     updateTarget(target.id, {
-      encoding: { ...target.encoding, reframe: result() },
+      encoding: { ...target.encoding, ...result() },
     });
-    toast.success(t("platforms.reframe.saved.toast"));
+    toast.success(
+      t(
+        live
+          ? "platforms.reframe.saved.toastLive"
+          : "platforms.reframe.saved.toast",
+      ),
+    );
     onClose();
   };
 
   // Use the native ingest flag; chat viewer counts do not indicate an OBS signal.
   const ingestLive = useStore((s) => s.snapshot.ingestLive ?? false);
-  const dirty =
-    JSON.stringify(result()) !== JSON.stringify(init) || frame != null;
   const nudge = (id: RegionId, dx: number, dy: number) =>
-    setRegions((r) => ({
-      ...r,
-      [id]: {
-        ...r[id],
-        x: clamp(r[id].x + dx, 0, 1),
-        y: clamp(r[id].y + dy, 0, 1),
-      },
+    editRegion(id, (box) => ({
+      ...box,
+      x: clamp(box.x + dx, 0, 1),
+      y: clamp(box.y + dy, 0, 1),
     }));
 
   const regionName = (id: RegionId) =>
@@ -203,31 +259,45 @@ export function ReframeEditor({
         : t("platforms.reframe.main.aria");
 
   const regionBackground = (id: RegionId): CSSProperties | undefined => {
-    if (!frame) return undefined;
-    const g = geometry(id);
-    const r = regions[id];
+    const region = regions.find((r) => r.id === id);
+    if (!picture || !region) return undefined;
     return {
-      backgroundImage: `url(${frame})`,
-      backgroundSize: `${100 / g.w}% ${100 / g.h}%`,
-      backgroundPosition: `${r.x * 100}% ${r.y * 100}%`,
+      backgroundImage: `url("${picture}")`,
+      backgroundSize: `${100 / region.w}% ${100 / region.h}%`,
+      backgroundPosition: `${draft[id].x * 100}% ${draft[id].y * 100}%`,
     };
   };
-  const stageBackground = frame
-    ? { backgroundImage: `url(${frame})`, backgroundSize: "cover" }
+  const stageBackground = picture
+    ? { backgroundImage: `url("${picture}")`, backgroundSize: "cover" }
     : undefined;
+  const heights = split ? splitHeights(preset.height, draft.ratio) : null;
   const floor = ZOOM_FLOOR[focus];
-  const zoom = regions[focus].zoom;
-  const layouts: { id: Layout; label: string }[] = [
+  const zoom = draft[focus].zoom;
+  const layouts: { id: CropDraft["layout"]; label: string }[] = [
     { id: "single", label: t("platforms.reframe.layout.single") },
     { id: "split", label: t("platforms.reframe.layout.split") },
   ];
+  const showRail = usesObs || own.size > 0;
+  const railHint =
+    !usesObs || !problem
+      ? undefined
+      : t(
+          problem === "closed"
+            ? "platforms.reframe.scenes.closed"
+            : "platforms.reframe.scenes.unlinked",
+        );
 
   return (
     <Modal
       title={t("platforms.reframe.title")}
       onClose={requestClose}
       // The 16:9 stage grows with the width, so short windows narrow the modal to keep the footer in view.
-      className="max-w-3xl rounded-xl bg-surface p-6 pop [@media(max-height:640px)]:max-w-2xl [@media(max-height:640px)]:p-5"
+      className={cn(
+        "rounded-xl bg-surface p-6 pop [@media(max-height:640px)]:p-5 [@media(max-height:640px)]:pb-2",
+        showRail
+          ? "max-w-[57rem] [@media(max-height:640px)]:max-w-[49rem]"
+          : "max-w-3xl [@media(max-height:640px)]:max-w-2xl",
+      )}
     >
       <div className="mb-1 flex items-center justify-between">
         <h3 id="reframe-title" className="flex items-center gap-2 text-xl">
@@ -242,12 +312,29 @@ export function ReframeEditor({
           <X className="size-5" />
         </button>
       </div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 [@media(max-height:640px)]:mb-3">
+      <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2 [@media(max-height:640px)]:mb-3">
         <p className="min-w-0 flex-1 text-sm text-ink-muted">
-          {bold(
-            t,
-            split ? "platforms.reframe.lede.split" : "platforms.reframe.lede",
-            { size: `${preset.width}×${preset.height}` },
+          {scene === null ? (
+            bold(
+              t,
+              split ? "platforms.reframe.lede.split" : "platforms.reframe.lede",
+              { size: `${preset.width}×${preset.height}` },
+            )
+          ) : full ? (
+            t("platforms.reframe.scenes.full", { max: MAX_SCENE_CROPS })
+          ) : follows ? (
+            bold(t, "platforms.reframe.scenes.follows", { scene })
+          ) : (
+            <>
+              {bold(t, "platforms.reframe.scenes.hasOwn", { scene })}{" "}
+              <button
+                type="button"
+                onClick={shareAgain}
+                className="font-semibold text-brass hover:underline"
+              >
+                {t("platforms.reframe.scenes.useShared")}
+              </button>
+            </>
           )}
         </p>
         <div
@@ -259,14 +346,15 @@ export function ReframeEditor({
             <button
               key={l.id}
               type="button"
-              aria-pressed={layout === l.id}
+              aria-pressed={draft.layout === l.id}
               onClick={() => {
-                setLayout(l.id);
+                if (draft.layout !== l.id)
+                  change((d) => ({ ...d, layout: l.id }));
                 setActive(l.id === "split" ? "camera" : "main");
               }}
               className={cn(
                 "rounded px-3 py-1 text-xs font-bold transition-colors",
-                layout === l.id
+                draft.layout === l.id
                   ? "bg-brass text-brass-ink"
                   : "text-ink-muted hover:text-ink",
               )}
@@ -278,17 +366,30 @@ export function ReframeEditor({
       </div>
 
       <div className="flex flex-col gap-4 sm:flex-row">
+        {showRail && (
+          <SceneRail
+            scenes={scenes.map((name) => ({
+              name,
+              own: own.has(name),
+              regions: cropRegions(own.get(name) ?? shared, preset),
+              picture: pictures[name],
+            }))}
+            selected={scene}
+            onSelect={setPicked}
+            hint={railHint}
+          />
+        )}
         <div className="flex-1">
           <div
             ref={stageRef}
             className="relative aspect-video w-full select-none overflow-hidden rounded-md border-2 border-border bg-surface-2"
             style={stageBackground}
           >
-            {!frame && <GhostScene />}
+            {!picture && <GhostScene />}
             <ThirdsGrid />
-            <OutsideShade boxes={shown.map(geometry)} />
-            {shown.map((id) => {
-              const g = geometry(id);
+            <OutsideShade regions={regions} />
+            {regions.map((g) => {
+              const id = g.id;
               const camera = id === "camera";
               return (
                 <button
@@ -298,7 +399,7 @@ export function ReframeEditor({
                   tabIndex={0}
                   aria-label={cropLabel(id)}
                   aria-pressed={split ? focus === id : undefined}
-                  onPointerDown={onPointerDown(id)}
+                  onPointerDown={onPointerDown(g)}
                   onPointerMove={onPointerMove}
                   onPointerUp={onPointerUp}
                   onPointerCancel={onPointerUp}
@@ -319,6 +420,7 @@ export function ReframeEditor({
                   className={cn(
                     "absolute cursor-grab touch-none rounded-[3px] border-2 active:cursor-grabbing",
                     camera ? "border-ok" : "border-brass",
+                    follows && "border-dashed",
                     split && focus === id && "z-10",
                   )}
                   style={{
@@ -343,7 +445,7 @@ export function ReframeEditor({
                 </button>
               );
             })}
-            {!frame && (
+            {!picture && (
               <span className="pointer-events-none absolute left-2 top-2 z-20 rounded bg-brass-ink/75 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brass">
                 {t("platforms.reframe.preview")}
               </span>
@@ -369,14 +471,9 @@ export function ReframeEditor({
                   : t("platforms.reframe.zoom")
               }
               onPreview={(v) => {
-                if (v != null)
-                  setRegion(focus, {
-                    zoom: Number((floor + 1 - v).toFixed(2)),
-                  });
+                if (v != null) setZoom(v);
               }}
-              onChange={(v) =>
-                setRegion(focus, { zoom: Number((floor + 1 - v).toFixed(2)) })
-              }
+              onChange={setZoom}
               className="min-w-24 flex-1"
             />
             <span className="w-9 text-right text-xs font-bold tabular-nums text-ink-muted">
@@ -385,7 +482,7 @@ export function ReframeEditor({
             <Button
               variant="subtle"
               size="sm"
-              onClick={() => setRegion(focus, CENTERED[focus])}
+              onClick={() => editRegion(focus, () => CENTERED[focus])}
             >
               {t("platforms.reframe.center")}
             </Button>
@@ -401,7 +498,7 @@ export function ReframeEditor({
                 min={SPLIT_RATIO.min * 100}
                 max={SPLIT_RATIO.max * 100}
                 step={1}
-                value={Math.round(ratio * 100)}
+                value={Math.round(draft.ratio * 100)}
                 aria-label={t("platforms.reframe.split.ratio")}
                 onPreview={(v) => {
                   if (v != null) setRatio(v / 100);
@@ -410,12 +507,12 @@ export function ReframeEditor({
                 className="min-w-28 flex-1"
               />
               <span className="w-9 text-right text-xs font-bold tabular-nums text-ink-muted">
-                {fmt.num(Math.round(ratio * 100))}%
+                {fmt.num(Math.round(draft.ratio * 100))}%
               </span>
               <div className="inline-flex rounded border border-border bg-surface-2 p-0.5">
                 {[0.3, 0.38, 0.5].map((presetRatio) => {
                   const pct = Math.round(presetRatio * 100);
-                  const isActive = Math.round(ratio * 100) === pct;
+                  const isActive = Math.round(draft.ratio * 100) === pct;
                   return (
                     <button
                       key={pct}
@@ -452,13 +549,13 @@ export function ReframeEditor({
                     ...regionBackground("camera"),
                   }}
                 >
-                  {!frame && <GhostScene />}
+                  {!picture && <GhostScene />}
                 </div>
                 <div
                   className="relative flex-1 overflow-hidden"
                   style={regionBackground("main")}
                 >
-                  {!frame && <GhostScene />}
+                  {!picture && <GhostScene />}
                 </div>
               </>
             ) : (
@@ -466,8 +563,8 @@ export function ReframeEditor({
                 className="relative grid flex-1 place-items-center"
                 style={regionBackground("main")}
               >
-                {!frame && <GhostScene />}
-                {!frame && (
+                {!picture && <GhostScene />}
+                {!picture && (
                   <span className="relative z-10 px-2 text-center text-[11px] font-bold text-ink-faint">
                     9:16
                   </span>
@@ -494,7 +591,8 @@ export function ReframeEditor({
         </div>
       </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 [@media(max-height:640px)]:mt-3">
+      {/* The scroll area is rounded like the modal, so buttons at its very end lose their corners. */}
+      <div className="mt-5 flex items-center justify-between gap-3 [@media(max-height:640px)]:mt-3 [@media(max-height:640px)]:pb-3">
         <Button
           variant="outline"
           size="sm"
@@ -524,83 +622,15 @@ export function ReframeEditor({
         </div>
       </div>
       <p className="mt-2 text-center text-xs text-ink-faint [@media(max-height:640px)]:hidden">
-        {ingestLive
-          ? t("platforms.reframe.hint.live")
-          : t("platforms.reframe.hint.offline")}
+        {t(
+          inObs.length > 0
+            ? "platforms.reframe.hint.scenes"
+            : ingestLive
+              ? "platforms.reframe.hint.live"
+              : "platforms.reframe.hint.offline",
+        )}
       </p>
     </Modal>
-  );
-}
-
-/**
- * Dims the stage outside every crop. A mask keeps the overlap of two crops clear; one shadow
- * per box would dim the other box, and an even-odd path would dim their overlap.
- */
-function OutsideShade({ boxes }: { boxes: Geometry[] }) {
-  // useId yields characters that a url(#…) reference does not accept.
-  const maskId = `reframe-shade-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  return (
-    <svg
-      viewBox="0 0 100 100"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-0 size-full"
-      aria-hidden
-    >
-      <defs>
-        <mask id={maskId}>
-          <rect width="100" height="100" fill="white" />
-          {boxes.map((b, i) => (
-            <rect
-              key={i}
-              x={b.left * 100}
-              y={b.top * 100}
-              width={b.w * 100}
-              height={b.h * 100}
-              fill="black"
-            />
-          ))}
-        </mask>
-      </defs>
-      <rect
-        width="100"
-        height="100"
-        fill="rgba(11,8,5,0.55)"
-        mask={`url(#${maskId})`}
-      />
-    </svg>
-  );
-}
-
-function GhostScene() {
-  return (
-    <svg
-      viewBox="0 0 320 180"
-      preserveAspectRatio="xMidYMid slice"
-      className="pointer-events-none absolute inset-0 size-full"
-      aria-hidden
-    >
-      <circle
-        cx="160"
-        cy="78"
-        r="60"
-        fill="var(--color-brass)"
-        opacity="0.07"
-      />
-      <g fill="var(--color-ink-faint)" opacity="0.22">
-        <circle cx="160" cy="74" r="30" />
-        <path d="M104 182 C104 142 130 120 160 120 C190 120 216 142 216 182 Z" />
-      </g>
-      <line
-        x1="20"
-        y1="150"
-        x2="300"
-        y2="150"
-        stroke="var(--color-ink-faint)"
-        strokeWidth="1.5"
-        opacity="0.2"
-        strokeDasharray="5 6"
-      />
-    </svg>
   );
 }
 

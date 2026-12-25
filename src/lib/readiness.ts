@@ -1,12 +1,27 @@
 import type { I18n } from "./i18n";
 import { PLATFORMS } from "./platforms";
-import { accountProvider } from "../platforms";
-import type { EncoderApp, ObsCheck, Target } from "./types";
+import { ACCOUNT_PROVIDERS, type AccountPlatform } from "../platforms";
+import type { LoginState } from "./store/types";
+import type { AppSettings, EncoderApp, ObsCheck, Target } from "./types";
 import { blockingIssueCodes, type TargetIssue } from "./validation";
 
 export interface ReadinessContext {
-  /** Automatic YouTube is on and the account is signed in, so start creates the broadcast and its key. */
-  youtubeAuto: boolean;
+  /** Signed-in accounts that open a live of their own at the start. */
+  opensLive: readonly AccountPlatform[];
+}
+
+export function readinessContext(
+  settings: AppSettings | undefined,
+  logins: Record<AccountPlatform, LoginState>,
+): ReadinessContext {
+  return {
+    opensLive: ACCOUNT_PROVIDERS.filter(
+      ({ id, connect, autoBroadcastSetting: setting }) =>
+        connect === "auto-broadcast" &&
+        logins[id].state === "connected" &&
+        (!setting || settings?.[setting]),
+    ).map(({ id }) => id),
+  };
 }
 
 export interface PendingTarget {
@@ -20,19 +35,22 @@ export interface Readiness {
   pending: PendingTarget[];
 }
 
-/** Start provisions only the first enabled YouTube target (commands.rs), so only that one skips the key. */
-export function youtubeAutoTargetId(
+/**
+ * Whether the account opens the live this destination joins, address and key included. An account
+ * feeds only the first enabled destination of its platform (`comes_with_account` in the backend).
+ */
+export function comesWithAccount(
+  target: Target,
   targets: Target[],
   ctx: ReadinessContext,
-): string | null {
-  if (!ctx.youtubeAuto) return null;
+): boolean {
+  const account = PLATFORMS[target.platformId]?.account;
   return (
+    !!account &&
+    ctx.opensLive.includes(account) &&
     targets.find(
-      (t) =>
-        t.enabled &&
-        accountProvider(PLATFORMS[t.platformId]?.account ?? "")?.connect ===
-          "auto-broadcast",
-    )?.id ?? null
+      (t) => t.enabled && PLATFORMS[t.platformId]?.account === account,
+    )?.id === target.id
   );
 }
 
@@ -42,8 +60,8 @@ export function targetBlockers(
   ctx: ReadinessContext,
 ): TargetIssue[] {
   const issues = blockingIssueCodes(target);
-  if (target.id !== youtubeAutoTargetId(targets, ctx)) return issues;
-  return issues.filter((issue) => issue !== "noKey");
+  if (!comesWithAccount(target, targets, ctx)) return issues;
+  return issues.filter((issue) => issue === "badUrl");
 }
 
 export function readiness(targets: Target[], ctx: ReadinessContext): Readiness {

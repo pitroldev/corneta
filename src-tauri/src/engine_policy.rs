@@ -771,6 +771,7 @@ mod tests {
             uptime_sec: 0.0,
             message: None,
             platform: None,
+            broadcast: None,
         }
     }
     fn snap(state: &str, targets: Vec<TargetStatus>) -> EngineSnapshot {
@@ -786,6 +787,7 @@ mod tests {
             operation_id: None,
             error_id: None,
             error_code: None,
+            dropped: false,
             targets: map,
             message: None,
             cpu: None,

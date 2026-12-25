@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::domain::{self, Recovery, VideoFile};
 use super::store::MemStore;
-use super::{chat_path, parse_video_name, valid_session_id, SessionStore};
+use super::{chat_path, parse_video_name, valid_session_id, SentInfo, SessionStore, SENT_INFO_MS};
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {
     names.iter().map(PathBuf::from).collect()
@@ -109,6 +109,7 @@ fn snapshot(cpu: Option<f64>) -> crate::engine::EngineSnapshot {
             uptime_sec: 12.0,
             message: None,
             platform: None,
+            broadcast: None,
         },
     );
     crate::engine::EngineSnapshot {
@@ -119,6 +120,7 @@ fn snapshot(cpu: Option<f64>) -> crate::engine::EngineSnapshot {
         operation_id: None,
         error_id: None,
         error_code: None,
+        dropped: false,
         targets,
         message: None,
         cpu,
@@ -208,6 +210,20 @@ fn recovery_recording_end_does_not_invent_a_segment() {
     assert_eq!(line["reason"], "truncated");
     assert!(line.get("seg").is_none());
     assert_eq!(domain::rec_end_line(9, 2, "stopped")["seg"], 2);
+}
+
+#[test]
+fn a_category_sent_alone_keeps_the_title_already_sent() {
+    let first = SentInfo::after(None, 1_000, Some("Ranqueada"), Some("VALORANT"));
+    let second = SentInfo::after(Some(first), 2_000, None, Some("Minecraft"));
+    assert_eq!(second.at, 2_000);
+    assert_eq!(second.title.as_deref(), Some("Ranqueada"));
+    assert_eq!(second.category.as_deref(), Some("Minecraft"));
+
+    let next_day = SentInfo::after(Some(second), 2_000 + SENT_INFO_MS, None, Some("Music"));
+    assert_eq!(next_day.title, None, "that title was for another live");
+    assert!(next_day.belongs_to(next_day.at + SENT_INFO_MS - 1));
+    assert!(!next_day.belongs_to(next_day.at + SENT_INFO_MS));
 }
 
 #[test]

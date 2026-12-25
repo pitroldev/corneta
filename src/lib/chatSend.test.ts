@@ -21,8 +21,18 @@ const source = (
   enabled: true,
   ...extra,
 });
-const none: SendReady = { twitch: false, youtube: false, kick: false };
-const all: SendReady = { twitch: true, youtube: true, kick: true };
+const none: SendReady = {
+  twitch: false,
+  youtube: false,
+  kick: false,
+  instagram: false,
+};
+const all: SendReady = {
+  twitch: true,
+  youtube: true,
+  kick: true,
+  instagram: true,
+};
 
 describe("resolveSendTargets", () => {
   it("lets Twitch address a source by token or login, but sends only after IRC authenticates", () => {

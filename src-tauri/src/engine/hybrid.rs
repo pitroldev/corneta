@@ -169,6 +169,7 @@ mod tests {
                 encoder: "auto".into(),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: InputFeed::Primary,
             },
         }

@@ -4,13 +4,14 @@ import {
   finishConnect,
   loginOutcome,
   missingKeyScope,
+  quickConnectIsEnough,
   startLogin,
   type ConnectDeps,
 } from "./connectAccount";
 
 function deps(patch: Partial<ConnectDeps> = {}): ConnectDeps {
   return {
-    youtubeAutoLive: false,
+    settings: { youtubeAutoLive: false },
     setSettings: vi.fn(),
     fetchStreamKey: vi.fn(async (platform) =>
       platform === "twitch" ? "lu_gamer" : "",
@@ -50,6 +51,20 @@ describe("connectAction", () => {
     const kick = { state: "connected", missingScopes: ["moderation:ban"] };
     expect(missingKeyScope("kick", kick)).toBe(false);
     expect(connectAction("kick", kick)).toBe("finish");
+  });
+});
+
+describe("quickConnectIsEnough", () => {
+  it("covers the key, and the address where the account opens the live", () => {
+    expect(quickConnectIsEnough("twitch", ["noKey"], false)).toBe(true);
+    expect(quickConnectIsEnough("twitch", ["noUrl", "noKey"], true)).toBe(
+      false,
+    );
+    const noAddress = ["noUrl", "noKey"] as const;
+    expect(quickConnectIsEnough("instagram", noAddress, true)).toBe(true);
+    expect(quickConnectIsEnough("instagram", noAddress, false)).toBe(false);
+    expect(quickConnectIsEnough("instagram", ["badUrl"], true)).toBe(false);
+    expect(quickConnectIsEnough(undefined, ["noUrl"], true)).toBe(false);
   });
 });
 
@@ -95,9 +110,18 @@ describe("finishConnect", () => {
   });
 
   it("leaves settings alone when automatic YouTube is already on", async () => {
-    const d = deps({ youtubeAutoLive: true });
+    const d = deps({ settings: { youtubeAutoLive: true } });
     await finishConnect("youtube", "tgt_3", d);
     expect(d.setSettings).not.toHaveBeenCalled();
+  });
+
+  it("has no setting to turn on for Instagram, which follows the login", async () => {
+    const d = deps();
+    await expect(finishConnect("instagram", "tgt_4", d)).resolves.toEqual({
+      kind: "autoBroadcast",
+    });
+    expect(d.setSettings).not.toHaveBeenCalled();
+    expect(d.fetchStreamKey).not.toHaveBeenCalled();
   });
 
   it("passes a failed key fetch to the caller", async () => {

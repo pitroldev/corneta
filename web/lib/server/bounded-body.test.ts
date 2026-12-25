@@ -46,7 +46,10 @@ describe("bounded OAuth streams", () => {
 describe("OAuth token contract", () => {
   it("accepts a valid session and an optional rotated refresh token", () => {
     expect(
-      oauthTokens({ access_token: "valid-test-token", expires_in: "3600" }),
+      oauthTokens(
+        { access_token: "valid-test-token", expires_in: "3600" },
+        "Kick",
+      ),
     ).toEqual({
       accessToken: "valid-test-token",
       refreshToken: null,
@@ -62,7 +65,7 @@ describe("OAuth token contract", () => {
     { access_token: "test", expires_in: { toString: null } },
     { access_token: "test", expires_in: "Infinity" },
   ])("rejects a malformed session", (body) => {
-    expect(() => oauthTokens(body)).toThrow(
+    expect(() => oauthTokens(body, "Kick")).toThrow(
       "Kick did not return a valid session",
     );
   });

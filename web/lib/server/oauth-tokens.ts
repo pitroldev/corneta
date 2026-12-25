@@ -1,6 +1,9 @@
 import { ApiError } from "./api-error";
 
-export function oauthTokens(provider: Record<string, unknown>) {
+export function oauthTokens(
+  provider: Record<string, unknown>,
+  providerName: string,
+) {
   const accessToken = provider.access_token;
   const refreshToken = provider.refresh_token ?? null;
   const expiry = provider.expires_in;
@@ -27,7 +30,7 @@ export function oauthTokens(provider: Record<string, unknown>) {
     throw new ApiError(
       502,
       "INVALID_PROVIDER_RESPONSE",
-      "Kick did not return a valid session; try again.",
+      `${providerName} did not return a valid session; try again.`,
       true,
     );
   }

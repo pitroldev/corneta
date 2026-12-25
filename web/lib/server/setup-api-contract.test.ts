@@ -13,6 +13,11 @@ const RELEASE_SHA = "0123456789abcdef0123456789abcdef01234567";
 const PROJECT_TOKEN = "phc_synthetic_setup_api_token";
 const KICK_CLIENT_ID = "synthetic-kick-client-id";
 const KICK_SECRET = "synthetic-kick-client-secret";
+const META = {
+  META_APP_ID: "synthetic-meta-app-id",
+  META_APP_SECRET: "synthetic-meta-app-secret",
+  META_LOGIN_CONFIG_ID: "synthetic-meta-config-id",
+};
 
 function stubEnv(values: Record<string, string | undefined>) {
   for (const [name, value] of Object.entries(values)) vi.stubEnv(name, value);
@@ -28,6 +33,9 @@ function stubOAuthEnv(values: Record<string, string | undefined>) {
     KICK_CLIENT_ID: undefined,
     VITE_KICK_CLIENT_ID: undefined,
     KICK_CLIENT_SECRET: undefined,
+    META_APP_ID: undefined,
+    META_APP_SECRET: undefined,
+    META_LOGIN_CONFIG_ID: undefined,
     ...values,
   });
 }
@@ -62,13 +70,20 @@ describe("GET /api/v1/bootstrap", () => {
       GOOGLE_CLIENT_ID: "synthetic-google-client-id",
       KICK_CLIENT_ID,
       KICK_CLIENT_SECRET: KICK_SECRET,
+      ...META,
     });
     const response = await contract(bootstrap(get("bootstrap")));
     expect(JSON.stringify(response)).not.toContain(KICK_SECRET);
+    expect(JSON.stringify(response)).not.toContain(META.META_APP_SECRET);
     expect(response).toMatchInlineSnapshot(`
       {
         "body": {
           "providers": {
+            "instagram": {
+              "clientId": "synthetic-meta-app-id",
+              "enabled": true,
+              "flow": "brokered-code",
+            },
             "kick": {
               "clientId": "synthetic-kick-client-id",
               "enabled": true,
@@ -120,6 +135,16 @@ describe("GET /api/v1/bootstrap", () => {
         flow: "brokered-pkce",
       });
       expect(JSON.stringify(body)).not.toContain(KICK_SECRET);
+    },
+  );
+
+  it.each(Object.keys(META))(
+    "keeps the Instagram broker disabled without %s",
+    async (missing) => {
+      stubOAuthEnv({ ...META, [missing]: undefined });
+      const body = await bootstrap(get("bootstrap")).json();
+      expect(body.providers.instagram).toMatchObject({ enabled: false });
+      expect(JSON.stringify(body)).not.toContain(META.META_APP_SECRET);
     },
   );
 });

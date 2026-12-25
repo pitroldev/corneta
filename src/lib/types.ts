@@ -85,6 +85,11 @@ export interface Reframe extends CropBox {
   splitRatio?: number;
 }
 
+/** The crop one OBS scene has instead of the shared one. */
+export interface SceneReframe extends Reframe {
+  scene: string;
+}
+
 export type InputFeed = "primary" | "vertical";
 
 export interface TargetEncoding {
@@ -96,6 +101,7 @@ export interface TargetEncoding {
   hybridOverride?: EncodingAction;
   /** undefined selects a centered portrait crop. */
   reframe?: Reframe;
+  sceneReframes?: SceneReframe[];
   /** Dedicated vertical canvas ingest (`{key}_vertical`) skips reframing and allows zero-GPU copy. */
   sourceFeed?: InputFeed;
 }
@@ -190,6 +196,7 @@ export interface AppSettings {
   streamTitle: string;
   /** Last category applied or picked; Twitch and Kick names are not localized. */
   streamCategory: string;
+  streamOverrides: StreamOverrides;
   chatAutoConnect: boolean;
   chatPopoutTab: "chat" | "alerts" | "both" | "questions";
   chatShowAlertsPanel: boolean;
@@ -236,6 +243,19 @@ export interface AppSettings {
   chatCornerShortcut: string;
 }
 
+/** What one platform shows instead of the shared title, with what only it has. */
+export interface PlatformStreamInfo {
+  title?: string;
+  /** Absent leaves the list the platform already has; an empty one clears it. */
+  tags?: string[];
+  /** Name of a picture stored on this computer; the backend reads it. */
+  cover?: string;
+}
+
+export type StreamOverrides = Partial<
+  Record<AccountPlatform, PlatformStreamInfo>
+>;
+
 export type CounterIcon = "skull" | "trophy" | "flag" | "star";
 
 /** A number on the stream. Its value stays out of the settings, so saving them never undoes a count. */
@@ -268,6 +288,12 @@ export interface ObsVideo {
   fpsDenominator: number;
   simpleKbps: number | null;
   videoCodec?: VideoCodec;
+}
+
+/** The scenes of the open OBS collection, in its own order. */
+export interface ObsScenes {
+  scenes: string[];
+  onAir: string | null;
 }
 
 export interface ObsVideoCheck {
@@ -525,6 +551,7 @@ export interface Profile {
   /** The live context the profile restores with its destinations; absent in older profiles. */
   streamTitle?: string;
   streamCategory?: string;
+  streamOverrides?: StreamOverrides;
   youtubePrivacy?: YoutubePrivacy;
 }
 
@@ -576,6 +603,8 @@ export interface TargetStatus {
   message?: string;
   /** What the platform itself reports about this destination's live, when it can be asked. */
   platform?: PlatformCheck;
+  /** The live its account was to open, or opened, is gone; trying again opens another. */
+  broadcast?: { ended: boolean };
 }
 
 export type PlatformHealth = "good" | "ok" | "bad" | "noData";
@@ -633,6 +662,14 @@ export interface ObsStats {
   congestion: number;
 }
 
+/** A broadcast that is still open although the live that used it fell. */
+export interface DroppedLiveInfo {
+  platform: AccountPlatform;
+  droppedAt: number;
+  /** null when the platform does not say. */
+  viewers: number | null;
+}
+
 export interface EngineSnapshot {
   state: EngineState;
   startedAt: number | null;
@@ -648,6 +685,8 @@ export interface EngineSnapshot {
   errorId?: string;
   /** Stable code of the failure behind `message`, when the engine knows it. */
   errorCode?: string;
+  /** The failure ended a live that was on the air, instead of keeping one from starting. */
+  dropped?: boolean;
   /** Observed CPU and GPU usage percentages. */
   cpu?: number;
   gpu?: number;

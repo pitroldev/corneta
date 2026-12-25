@@ -16,6 +16,7 @@ export type OAuthServerConfig = {
     clientSecret: string;
     redirectUris: ReadonlySet<string>;
   };
+  instagram: { appId: string; appSecret: string; configId: string };
 };
 
 export function getOAuthConfig(): OAuthServerConfig {
@@ -41,6 +42,11 @@ export function getOAuthConfig(): OAuthServerConfig {
       redirectUris: new Set(
         redirectUris.length ? redirectUris : ["http://localhost:7395/callback"],
       ),
+    },
+    instagram: {
+      appId: first("META_APP_ID"),
+      appSecret: first("META_APP_SECRET"),
+      configId: first("META_LOGIN_CONFIG_ID"),
     },
   };
 }

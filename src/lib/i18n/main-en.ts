@@ -525,20 +525,20 @@ export const main: Record<keyof typeof pt, string> = {
   "counter.title": "Your counters",
   "counter.title.empty": "What do you want to count?",
   "counter.value": "Number for {name}",
+  "components.connect.autoReady":
+    "Automatic {platform} is on: I create the broadcast when you hit GO LIVE.",
   "components.connect.cancel": "Cancel",
   "components.connect.fetching": "Getting the key…",
   "components.connect.login": "Sign in with {platform}",
   "components.connect.pasteInstead": "or paste the key",
   "components.connect.pastePlaceholder": "Paste the key",
-  "components.connect.turningOnAuto": "Turning on automatic YouTube…",
+  "components.connect.turningOnAuto": "Turning on automatic {platform}…",
   "components.connect.waitBrowser":
     "I opened the sign-in in your browser — authorize it and come back here.",
   "components.connect.waitCode":
     "Paste this code on the page I opened and authorize:",
   "components.connect.waiting": "Waiting for sign-in…",
   "components.connect.whereKey": "Where do I find the key?",
-  "components.connect.youtubeReady":
-    "Automatic YouTube is on: I create the broadcast when you hit GO LIVE.",
   "components.drawer.close": "Close",
   "components.encoder.byHand.body":
     "I can't set it up or press play in it. You paste two fields once and start the stream from there.",
@@ -807,6 +807,24 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.deckOffer.body":
     "Mark moments, turn on BE RIGHT BACK and follow chat without alt-tabbing. No app, no account.",
   "golive.deckOffer.cta": "Pair your phone",
+  "golive.dropped.title": "Your {platform} live is still open",
+  "golive.dropped.justNow": "It dropped just now",
+  "golive.dropped.minutes.one": "It dropped {count} minute ago",
+  "golive.dropped.minutes.other": "It dropped {count} minutes ago",
+  "golive.dropped.waiting.one": "{ago} and **{count} person is waiting**.",
+  "golive.dropped.waiting.other": "{ago} and **{count} people are waiting**.",
+  "golive.dropped.nobody": "{ago}. You can go on in the same video.",
+  "golive.dropped.back": "Go back to it",
+  "golive.dropped.another": "Start a new one",
+  "golive.dropped.end": "End it",
+  "golive.dropped.ended": "Live ended.",
+  "golive.game.opened": "You opened {game}",
+  "golive.game.ask": "Change the stream's category too?",
+  "golive.game.line": "You opened {game}. Change the stream's category too?",
+  "golive.game.change": "Change it",
+  "golive.game.notNow": "Not now",
+  "golive.game.changed": "Category changed to {game}",
+  "golive.game.where": "Already showing on {platforms}.",
   "golive.deckOffer.title": "Next live, want to run it from your phone?",
   "golive.destinations.add": "Add",
   "golive.destinations.auto": "automatic",
@@ -842,6 +860,7 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.drawer.platforms.add": "Add a platform",
   "golive.drawer.platforms.empty": "You don't have any platforms yet.",
   "golive.drawer.platforms.fixUrl": "Fix the address in Platforms",
+  "golive.drawer.platforms.issue.connect": "not signed in",
   "golive.drawer.platforms.issue.noKey": "missing the key",
   "golive.drawer.platforms.issue.url": "missing the server address",
   "golive.drawer.platforms.manage": "Manage platforms",
@@ -850,13 +869,21 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.drawer.platforms.subtitle":
     "Turn them on or off and connect accounts without leaving.",
   "golive.drawer.platforms.title": "Platforms",
-  "golive.drawer.platforms.youtubeAuto":
+  "golive.drawer.platforms.auto":
     "automatic — I create the broadcast when you GO LIVE",
   "golive.drawer.safety.more": "More safety settings",
   "golive.drawer.safety.note": "Protection helps, but it isn't a guarantee.",
   "golive.drawer.safety.subtitle":
     "What I do on my own if something goes wrong mid-stream.",
   "golive.drawer.safety.title": "Safety nets",
+  "golive.error.fell.ingest.hint": "If it repeats, ask for help.",
+  "golive.error.fell.ingest.title":
+    "Your stream dropped: Corneta's server stopped",
+  "golive.error.fell.port.hint":
+    "It's the port OBS sends me the picture through. It's usually another streaming program open at the same time.",
+  "golive.error.fell.port.title":
+    "Your stream dropped: another program took Corneta's port",
+  "golive.error.fell.title": "Your stream dropped",
   "golive.error.help": "Ask for help",
   "golive.error.help.body":
     "Send these codes with the diagnostics file (Settings → General → Export diagnostics). They carry no key or password.",
@@ -935,8 +962,9 @@ export const main: Record<keyof typeof pt, string> = {
     "Missing the server address — open it to fill in",
   "platforms.target.sub.off": "Left out of upcoming streams",
   "platforms.target.sub.ready": "Key saved in your system credential vault",
-  "platforms.target.sub.youtubeAuto":
-    "Automatic YouTube — I create the broadcast when you GO LIVE",
+  "platforms.target.sub.auto":
+    "Automatic {platform} — I create the broadcast when you GO LIVE",
+  "platforms.target.sub.connect": "Sign in or paste the key",
   "chat.source.hint.twitch":
     "Just the channel name — whatever comes after twitch.tv/.",
   "chat.source.hint.youtube": "Your channel (@handle, URL or ID).",
@@ -1250,13 +1278,13 @@ export const main: Record<keyof typeof pt, string> = {
   "core.platform.facebook.note":
     "Only takes an encrypted connection (RTMPS). The old unprotected way is gone — the URL already filled in here is the right one.",
   "core.platform.instagram.note":
-    "Instagram doesn't officially take a stream from outside — use a service that generates an RTMP URL for your profile, then paste the URL and the stream key here. Still experimental, and it can fail.",
+    "You can stream there with a public account and 1,000 followers or more.",
   "core.platform.kick.note":
     "The stream key comes from your Kick creator dashboard. The URL is already filled in with the default server — if your dashboard shows a different one, just swap it here.",
   "core.platform.tagline.custom": "Any RTMP or RTMPS server",
   "core.platform.tagline.facebook": "Go live on a Page or a profile",
   "core.platform.tagline.instagram":
-    "Vertical video — no official way in, so it can drop",
+    "Vertical video — public account with 1,000 followers",
   "core.platform.tagline.kick": "Same deal as Twitch",
   "core.platform.tagline.tiktok":
     "Vertical video — your account has to be approved",
@@ -1614,6 +1642,7 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.stat.uptime": "On air",
   "golive.state.brb": "BE RIGHT BACK on air",
   "golive.state.connecting": "Connecting",
+  "golive.state.ended": "Ended",
   "golive.state.error": "Error",
   "golive.state.idle": "Waiting",
   "golive.state.live": "Live",
@@ -1623,15 +1652,38 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.state.waiting": "Waiting for signal",
   "golive.stop": "Cut the stream",
   "golive.stop.confirm": "Cut for real? (click again)",
-  "golive.streamInfo.applied": "Updated your title on {n} platform(s)",
+  "golive.instagram.endThere":
+    "When you're done, click **End live video** on Instagram first.",
+  "golive.instagram.pressed": "I clicked it",
+  "golive.instagram.pressGoLive":
+    "You still have to click **Go live** on Instagram.",
+  "golive.own.cover.change": "Change cover",
+  "golive.own.cover.pick": "Choose a cover",
+  "golive.own.cover.remove": "Remove cover",
+  "golive.own.has": "has its own",
+  "golive.own.label": "Change only on",
+  "golive.own.tags": "Tags",
+  "golive.own.tags.add": "Type a tag and press Enter",
+  "golive.own.tags.first": "FirstPlaythrough",
+  "golive.own.tags.language": "English",
+  "golive.own.tags.noSpoilers": "NoSpoilers",
+  "golive.own.tags.reading": "Reading the tags already there…",
+  "golive.own.tags.remove": "Remove {tag}",
+  "golive.own.tags.suggest": "Add {tag}",
+  "golive.own.tags.unread":
+    "I couldn't read the tags already there. These will replace them.",
+  "golive.own.title": "{platform} title",
+  "golive.own.title.empty": "Leave it empty to use the main title.",
+  "golive.streamInfo.applied": "Updated {n} platform(s)",
   "golive.streamInfo.apply": "Send it to the platforms",
   "golive.streamInfo.game.placeholder": "Game / category (optional)",
   "golive.streamInfo.game.suggestions": "Matching categories",
   "golive.streamInfo.profile.label": "Profile",
   "golive.streamInfo.profile.locked":
     "You can switch profiles once the stream ends",
-  "golive.streamInfo.needTitle": "Type a title first",
+  "golive.streamInfo.later": "goes out when the live starts",
   "golive.streamInfo.partial": "{ok}/{total} ok — check the details",
+  "golive.streamInfo.saved": "Saved. It goes out when the live starts.",
   "golive.streamInfo.signIn": "Sign in →",
   "golive.streamInfo.teaser":
     "Sign in and set the title (and the game) for every platform right here — no Studio, no dashboard.",
@@ -1644,12 +1696,13 @@ export const main: Record<keyof typeof pt, string> = {
     " — YouTube turns the live chat off. Only tick it if the content is made for kids.",
   "golive.streamInfo.youtubeKids.title": "Made for kids",
   "golive.streamInfo.youtubeNote":
-    "On YouTube you can only change the {titulo} (not the game).",
+    "YouTube doesn't get the game. It gets the title and the cover.",
   "golive.streamInfo.youtubePrivacy.label": "Who can watch",
   "golive.streamInfo.youtubePrivacy.private": "Private (just you)",
   "golive.streamInfo.youtubePrivacy.public": "Public",
   "golive.streamInfo.youtubePrivacy.unlisted":
     "Unlisted (anyone with the link)",
+  "golive.target.openAnother": "Start another live",
   "golive.target.openChannel.aria": "Open your {nome} channel",
   "golive.target.openChannel.title": "Open your channel on the platform",
   "golive.target.pause": "Pause",
@@ -1699,6 +1752,7 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.target.resume": "Resume",
   "golive.target.resume.title": "Resume this platform",
   "golive.target.retry": "Try again",
+  "golive.target.seeAccount": "Check the account →",
   "golive.target.swapKey": "Swap the key →",
   "golive.timer.onAir": "on air",
   "golive.toast.canceled": "Canceled — you never went on air.",
@@ -1759,6 +1813,25 @@ export const main: Record<keyof typeof pt, string> = {
     "Your horn isn't pointed anywhere yet. Want to add the first platform?",
   "platforms.empty.cta": "Add platform",
   "platforms.empty.title": "So, no platforms yet?",
+  "platforms.instagram.connect.needs":
+    "A professional account, linked to a Facebook Page.",
+  "platforms.instagram.connect.title": "Connect once and forget the key",
+  "platforms.instagram.connected": "Account connected",
+  "platforms.instagram.connected.joins": "Joins in when you **GO LIVE**.",
+  "platforms.instagram.connected.limit": "Usually up to 1 hour per live.",
+  "platforms.instagram.open": "Open Instagram",
+  "platforms.instagram.step.create":
+    "On your computer, click **Create**, then **Live video**.",
+  "platforms.instagram.step.goLive":
+    "Once you're live, go back there and click **Go live**.",
+  "platforms.instagram.step.goLive.detail":
+    "Until you click it, nobody sees the stream.",
+  "platforms.instagram.step.paste":
+    "Copy the **URL** and the **key** and paste them here.",
+  "platforms.instagram.step.paste.detail":
+    "The key can change with every stream. Keep the Instagram tab open.",
+  "platforms.instagram.step.public": "Add a title and pick **Public**.",
+  "platforms.instagram.step.public.detail": "In Practice, nobody sees it.",
   "platforms.key.cancelEdit": "Cancel changing the key",
   "platforms.key.change": "Change",
   "platforms.key.fetch": "Fetch from account",
@@ -1874,6 +1947,7 @@ export const main: Record<keyof typeof pt, string> = {
   "platforms.profile.untitled": "Untitled",
   "platforms.subtitle":
     "Pick your platforms, paste each one's stream key, and I'll push your OBS video to all of them at once.",
+  "platforms.target.badge.connect": "Sign in",
   "platforms.target.badge.noName": "No name",
   "platforms.target.badge.noUrl": "No URL",
   "platforms.target.badge.pasteKey": "Paste the key",
@@ -1892,13 +1966,30 @@ export const main: Record<keyof typeof pt, string> = {
     "Vertical crop — drag it or use the arrow keys (Shift = 10%)",
   "platforms.reframe.hint.live": "Grab a frame from OBS to line it up exactly.",
   "platforms.reframe.hint.offline":
-    "💡 Grabbing a frame needs OBS live. Without one, use the grid to line it up.",
+    "💡 With OBS open, its picture shows up here. Without it, use the grid to line it up.",
+  "platforms.reframe.hint.scenes":
+    "Switch scenes in OBS and the vertical crop switches with it.",
   "platforms.reframe.lede":
     "Drag the box to pick which part of your video goes to the **{size}** (vertical).",
   "platforms.reframe.preview": "preview",
   "platforms.reframe.result": "How it'll look",
   "platforms.reframe.save": "Save",
   "platforms.reframe.saved.toast": "Saved your framing.",
+  "platforms.reframe.saved.toastLive":
+    "Saved your framing. It changes on your next stream.",
+  "platforms.reframe.scenes.aria": "OBS scenes",
+  "platforms.reframe.scenes.closed":
+    "Open OBS to give each scene its own crop.",
+  "platforms.reframe.scenes.follows":
+    "**{scene}** uses the shared crop. Drag to give it its own.",
+  "platforms.reframe.scenes.full":
+    "{max} scenes already have their own crop, the most Corneta keeps.",
+  "platforms.reframe.scenes.hasOwn": "**{scene}** has its own crop.",
+  "platforms.reframe.scenes.own": "Own crop",
+  "platforms.reframe.scenes.shared": "Shared crop",
+  "platforms.reframe.scenes.unlinked":
+    "Connect OBS on the Go live screen to give each scene its own crop.",
+  "platforms.reframe.scenes.useShared": "Use the shared one",
   "platforms.reframe.title": "Frame the vertical",
   "platforms.reframe.titleWithTarget": "Frame the vertical · {target}",
   "platforms.reframe.zoom": "Zoom",
@@ -1926,6 +2017,8 @@ export const main: Record<keyof typeof pt, string> = {
   "platforms.target.feed.verticalHint":
     "Point Aitum Vertical or a second OBS canvas to this local server and key. Corneta copies the vertical video straight through (0% GPU).",
   "platforms.target.reframe": "Frame the 9:16",
+  "platforms.target.reframe.scenes.one": "+{count} scene",
+  "platforms.target.reframe.scenes.other": "+{count} scenes",
   "platforms.target.reframeTitle":
     "Crops the 9:16 out of your video for this vertical destination",
   "platforms.target.remove": "Remove",

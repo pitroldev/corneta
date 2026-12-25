@@ -19,7 +19,9 @@ use crate::engine_policy::{
     classify_target_line, target_error_update, TargetErrorUpdate, TargetLine,
 };
 use crate::http_client as ureq;
-use crate::platforms::provider::{AccountProvider, PlatformIssue, ProvisionedIngest};
+use crate::platforms::provider::{
+    AccountProvider, LiveEnd, Opening, PlatformIssue, ProvisionedIngest,
+};
 use crate::AppState;
 
 /// OBS gets this long to deliver its first frame after being asked to start.
@@ -318,9 +320,8 @@ fn private_provider(
                 return None;
             }
             let private = auto.rehearsal_settings(settings)?;
-            let target = enabled.iter().find(|target| {
-                crate::platforms::destination_account(&target.platform_id) == Some(provider.id())
-            })?;
+            let target =
+                crate::platforms::account_destination(provider.id(), enabled.iter().copied())?;
             Some((*provider, target.id.clone(), private))
         })
 }
@@ -329,11 +330,7 @@ fn private_provider(
 pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
     let claim = Claim::take(&app)?;
     let config = crate::config::load(&app);
-    let enabled: Vec<&Target> = config
-        .targets
-        .iter()
-        .filter(|target| target.enabled && !target.ingest_url.is_empty())
-        .collect();
+    let enabled = crate::platforms::reachable_targets(&config);
     let keys: HashMap<String, String> = enabled
         .iter()
         .filter_map(|target| crate::keys::get_key(&target.id).map(|key| (target.id.clone(), key)))
@@ -422,7 +419,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
             let opened = tauri::async_runtime::spawn_blocking(move || {
                 provider
                     .auto_broadcast()
-                    .map(|auto| auto.open(&app2, &settings, generation))
+                    .map(|auto| auto.open(&app2, &settings, generation, Opening::Rehearsal))
             })
             .await
             .ok()
@@ -436,9 +433,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
                 (Some(Err(reason)), Some(entry)) => {
                     log::warn!("rehearsal: private broadcast was not opened: {reason}");
                     entry.outcome = RehearsalOutcome::Failed;
-                    entry.detail = provider
-                        .auto_broadcast()
-                        .map(|auto| auto.open_failure().body);
+                    entry.detail = Some(reason);
                 }
                 (_, Some(entry)) => entry.outcome = RehearsalOutcome::Failed,
                 _ => {}
@@ -653,7 +648,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         let closed = tauri::async_runtime::spawn_blocking(move || {
             provider
                 .auto_broadcast()
-                .map(|auto| auto.close(&app2, generation))
+                .map(|auto| auto.close(&app2, generation, LiveEnd::Finished))
         })
         .await;
         if !matches!(closed, Ok(Some(Ok(())))) {

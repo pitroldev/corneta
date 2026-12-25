@@ -9,10 +9,13 @@ use tauri::{AppHandle, Manager};
 use crate::http_client as ureq;
 use crate::i18n::{self, Locale, Msg};
 use crate::keys;
+use crate::stream_cover::Cover;
+use crate::stream_info::{Sent, StreamInfo};
 use crate::AppState;
 
 use crate::platforms::provider::{
-    IssueSeverity, PlatformHealth, PlatformIssue, PlatformReading, RemoteRevoke, SignOutOutcome,
+    IssueSeverity, LiveEnd, Opening, PlatformHealth, PlatformIssue, PlatformReading, RemoteRevoke,
+    SignOutOutcome, WaitingBroadcast,
 };
 
 use super::broadcast as youtube_broadcast;
@@ -862,75 +865,147 @@ pub(crate) fn youtube_category_id(category: &str) -> Option<&'static str> {
     })
 }
 
-pub(crate) fn youtube_set_title(
-    app: &AppHandle,
-    title: &str,
-    category: &str,
-) -> Result<Option<String>, String> {
+/// The next live opens a broadcast of its own, with the title and cover from the settings.
+fn youtube_broadcast_comes_with_live(app: &AppHandle) -> bool {
+    let config = crate::config::load(app);
+    config.settings.youtube_auto_live
+        && crate::platforms::account_destination("youtube", &config.targets).is_some()
+        && !app.state::<AppState>().engine.lock().unwrap().live
+}
+
+pub(crate) fn youtube_set_info(app: &AppHandle, info: &StreamInfo) -> Result<Sent, String> {
     let token = youtube_token(app).ok_or_else(|| Msg::StreamInfoYoutubeSignIn.now())?;
-    let vid = youtube_active_video_id(&token)
-        .ok_or_else(|| Msg::StreamInfoYoutubeNoActiveBroadcast.now())?;
+    let Some(video) = youtube_active_video_id(&token).map_err(GoogleError::message)? else {
+        return if youtube_broadcast_comes_with_live(app) {
+            Ok(Sent::WithTheLive)
+        } else {
+            Err(Msg::StreamInfoYoutubeNoActiveBroadcast.now())
+        };
+    };
+    let mut warning = None;
+    if info.title.is_some() || info.category.is_some() {
+        warning = youtube_update_video(&token, &video, info)?;
+    }
+    if let Some(cover) = &info.cover {
+        if let Err(reason) = youtube_send_cover(&token, &video, cover) {
+            warning = Some(Msg::StreamInfoCoverFailed { reason: &reason }.now());
+        }
+    }
+    Ok(warning.map_or(Sent::Done, Sent::Warned))
+}
+
+/// The snippet with the new title and category; None when YouTube already shows them.
+fn youtube_snippet_with(current: &Value, info: &StreamInfo) -> Option<Value> {
+    let mut snippet = current.clone();
+    if let Some(title) = &info.title {
+        snippet["title"] = json!(title.chars().take(100).collect::<String>());
+    }
+    // categoryId is required; set it from the category, else preserve it or use Entertainment (24).
+    if let Some(id) = info.category.as_deref().and_then(youtube_category_id) {
+        snippet["categoryId"] = json!(id);
+    } else if snippet
+        .get("categoryId")
+        .and_then(Value::as_str)
+        .is_none_or(str::is_empty)
+    {
+        snippet["categoryId"] = json!("24");
+    }
+    (snippet != *current).then_some(snippet)
+}
+
+/// Ok(Some) carries a warning about the title.
+fn youtube_update_video(
+    token: &str,
+    vid: &str,
+    info: &StreamInfo,
+) -> Result<Option<String>, String> {
     // Updates replace the snippet; preserve description, tags, and other fields.
     let body = google_json(
         "GET",
         &format!("https://www.googleapis.com/youtube/v3/videos?part=snippet&id={vid}"),
-        &token,
+        token,
         None,
     )?;
     let v: Value = serde_json::from_str(&body).map_err(|_| Msg::AuthYoutubeBadResponse.now())?;
-    let mut snippet = v
-        .get("items")
-        .and_then(|i| i.as_array())
-        .and_then(|a| a.first())
-        .and_then(|x| x.get("snippet"))
-        .cloned()
+    let current = v
+        .pointer("/items/0/snippet")
         .ok_or_else(|| Msg::StreamInfoYoutubeVideoNotFound.now())?;
-    let cut = title.chars().count() > 100;
-    snippet["title"] = json!(title.chars().take(100).collect::<String>());
-    // categoryId is required; set it from the category, else preserve it or use Entertainment (24).
-    if let Some(id) = youtube_category_id(category) {
-        snippet["categoryId"] = json!(id);
-    } else if snippet
-        .get("categoryId")
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .is_empty()
-    {
-        snippet["categoryId"] = json!("24");
+    // An update costs fifty times the read, and every user of the official client shares the quota.
+    if let Some(snippet) = youtube_snippet_with(current, info) {
+        google_json(
+            "PUT",
+            "https://www.googleapis.com/youtube/v3/videos?part=snippet",
+            token,
+            Some(&json!({ "id": vid, "snippet": snippet })),
+        )?;
     }
-    let put = json!({ "id": vid, "snippet": snippet });
-    google_json(
-        "PUT",
-        "https://www.googleapis.com/youtube/v3/videos?part=snippet",
-        &token,
-        Some(&put),
-    )
-    .map(|_| {
-        if cut {
-            Some(Msg::StreamInfoYoutubeTitleTruncated.now())
-        } else {
-            None
-        }
-    })
+    Ok(info
+        .title
+        .as_deref()
+        .is_some_and(|title| title.chars().count() > 100)
+        .then(|| Msg::StreamInfoYoutubeTitleTruncated.now()))
 }
 
-fn youtube_active_video_id(token: &str) -> Option<String> {
-    let body = ureq::get(
+fn youtube_active_video_id(token: &str) -> Result<Option<String>, GoogleError> {
+    let body = google_json_typed(
+        "GET",
         "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id&broadcastStatus=active&broadcastType=all",
-    )
+        token,
+        None,
+    )?;
+    let v: Value = serde_json::from_str(&body).map_err(|_| GoogleError::InvalidResponse)?;
+    Ok(v.pointer("/items/0/id")
+        .and_then(Value::as_str)
+        .map(str::to_owned))
+}
+
+// The video that got the last cover, and which one: each upload spends the quota again.
+static YT_COVER: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+fn youtube_send_cover(token: &str, video: &str, cover: &Cover) -> Result<(), String> {
+    let mut last = YT_COVER.lock().unwrap_or_else(|error| error.into_inner());
+    let this = (video.to_owned(), cover.name.clone());
+    if last.as_ref() == Some(&this) {
+        return Ok(());
+    }
+    let picture = std::fs::read(&cover.file).map_err(|e| e.to_string())?;
+    let sent = ureq::post(format!(
+        "https://youtube.googleapis.com/upload/youtube/v3/thumbnails/set?uploadType=media&videoId={}",
+        pct(video)
+    ))
     .set("Authorization", &format!("Bearer {token}"))
-    .timeout(Duration::from_secs(10))
-    .call()
-    .ok()?
-    .into_string()
-    .ok()?;
-    let v: Value = serde_json::from_str(&body).ok()?;
-    v.get("items")?
-        .as_array()?
-        .first()?
-        .get("id")?
-        .as_str()
-        .map(|s| s.to_string())
+    .set("Content-Type", "image/jpeg")
+    .timeout(Duration::from_secs(30))
+    .send_bytes(&picture);
+    match sent {
+        Ok(_) => {
+            *last = Some(this);
+            Ok(())
+        }
+        Err(ureq::Error::Status(c, r)) => {
+            let error = GoogleError::response(c, r.into_reader());
+            Err(if error.is_forbidden() {
+                Msg::StreamInfoYoutubeCoverRefused.now()
+            } else {
+                error.message()
+            })
+        }
+        Err(_) => Err(GoogleError::Transport.message()),
+    }
+}
+
+/// The live does not wait for the picture, which can take seconds on a busy upload.
+pub(crate) fn youtube_cover_in_background(app: &AppHandle, broadcast: String, cover: Cover) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let sent = youtube_token(&app)
+            .ok_or_else(|| Msg::StreamInfoYoutubeSignIn.now())
+            .and_then(|token| youtube_send_cover(&token, &broadcast, &cover));
+        if let Err(reason) = sent {
+            log::warn!("youtube: the broadcast has no cover");
+            crate::commands::notify(&app, &Msg::NotifyYoutubeCoverFailedTitle.now(), &reason);
+        }
+    });
 }
 
 /// UTC conversion uses Howard Hinnant's civil_from_days algorithm.
@@ -951,15 +1026,39 @@ fn rfc3339_utc(secs: u64) -> String {
     format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
 }
 
+/// ID, address and key of the stream this app keeps for every broadcast.
+fn youtube_saved_stream() -> Result<Option<(String, String, String)>, BroadcastError> {
+    let read = |name| {
+        keys::read_key(name)
+            .map(|value| value.filter(|value| !value.is_empty()))
+            .map_err(|_| BroadcastError::Vault)
+    };
+    Ok(
+        match (
+            read("youtube_stream_id")?,
+            read("youtube_ingest_addr")?,
+            read("youtube_stream_key")?,
+        ) {
+            (Some(id), Some(addr), Some(key)) => Some((id, addr, key)),
+            _ => None,
+        },
+    )
+}
+
+fn youtube_ingestion(stream: &Value) -> Result<(String, String), GoogleError> {
+    let text = |field: &str| {
+        stream
+            .pointer(&format!("/cdn/ingestionInfo/{field}"))
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or(GoogleError::InvalidResponse)
+    };
+    Ok((text("ingestionAddress")?, text("streamName")?))
+}
+
 fn youtube_reusable_stream(token: &str) -> Result<(String, String, String), BroadcastError> {
-    if let (Some(id), Some(addr), Some(key)) = (
-        keys::read_key("youtube_stream_id").map_err(|_| BroadcastError::Vault)?,
-        keys::read_key("youtube_ingest_addr").map_err(|_| BroadcastError::Vault)?,
-        keys::read_key("youtube_stream_key").map_err(|_| BroadcastError::Vault)?,
-    ) {
-        if !id.is_empty() && !addr.is_empty() && !key.is_empty() {
-            return Ok((id, addr, key));
-        }
+    if let Some(stream) = youtube_saved_stream()? {
+        return Ok(stream);
     }
     let body = json!({
         "snippet": { "title": "Corneta — ingest" },
@@ -979,20 +1078,7 @@ fn youtube_reusable_stream(token: &str) -> Result<(String, String, String), Broa
         .filter(|id| youtube_broadcast::valid_id(id))
         .ok_or(GoogleError::InvalidResponse)?
         .to_string();
-    let info = v
-        .get("cdn")
-        .and_then(|c| c.get("ingestionInfo"))
-        .ok_or(GoogleError::InvalidResponse)?;
-    let addr = info
-        .get("ingestionAddress")
-        .and_then(|x| x.as_str())
-        .ok_or(GoogleError::InvalidResponse)?
-        .to_string();
-    let key = info
-        .get("streamName")
-        .and_then(|x| x.as_str())
-        .ok_or(GoogleError::InvalidResponse)?
-        .to_string();
+    let (addr, key) = youtube_ingestion(&v)?;
     // ID is the commit marker for the three legacy cache slots; never pair a new key with an old ID.
     keys::clear_key("youtube_stream_id").map_err(|_| BroadcastError::Vault)?;
     keys::set_key("youtube_ingest_addr", &addr).map_err(|_| BroadcastError::Vault)?;
@@ -1153,16 +1239,54 @@ impl youtube_broadcast::Remote for YoutubeBroadcastRemote {
         }
         Ok((addr, key))
     }
+
+    fn reconnect(&mut self, broadcast_id: &str) -> Result<(String, String), BroadcastError> {
+        let token = self.token()?;
+        let read = |url: String| -> Result<Value, BroadcastError> {
+            let body = google_json_typed("GET", &url, token, None)?;
+            serde_json::from_str(&body).map_err(|_| GoogleError::InvalidResponse.into())
+        };
+        let broadcast = read(format!(
+            "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,contentDetails&id={}",
+            pct(broadcast_id)
+        ))?;
+        let bound = broadcast
+            .pointer("/items/0/contentDetails/boundStreamId")
+            .and_then(Value::as_str)
+            .filter(|id| youtube_broadcast::valid_id(id))
+            .ok_or(GoogleError::InvalidResponse)?;
+        if let Some((_, addr, key)) = youtube_saved_stream()?.filter(|(id, ..)| id == bound) {
+            return Ok((addr, key));
+        }
+        let streams = read(format!(
+            "https://www.googleapis.com/youtube/v3/liveStreams?part=id,cdn&id={}",
+            pct(bound)
+        ))?;
+        Ok(youtube_ingestion(
+            streams
+                .pointer("/items/0")
+                .ok_or(GoogleError::InvalidResponse)?,
+        )?)
+    }
+}
+
+pub(crate) struct YoutubeBroadcast {
+    pub id: String,
+    pub url: String,
+    pub key: String,
+    /// Already open, with its own title and cover.
+    pub resumed: bool,
 }
 
 /// Serializes creation/recovery; forgets the ID only after remote and vault acknowledgment.
-pub fn youtube_provision_broadcast(
+pub(crate) fn youtube_provision_broadcast(
     app: &AppHandle,
     title: &str,
     privacy: &str,
     made_for_kids: bool,
     generation: u64,
-) -> Result<(String, String), String> {
+    opening: Opening,
+) -> Result<YoutubeBroadcast, String> {
     let mut recovery = YT_BROADCAST
         .lock()
         .map_err(|_| BroadcastError::Pending.message())?;
@@ -1179,18 +1303,60 @@ pub fn youtube_provision_broadcast(
         privacy: privacy.to_string(),
         made_for_kids,
     };
-    recovery
+    let opened = recovery
         .provision(
             generation,
+            opening,
             current,
             &mut YoutubeBroadcastStore,
             &mut remote,
             title,
         )
-        .map_err(BroadcastError::message)
+        .map_err(BroadcastError::message)?;
+    let (url, key) = opened.ingest;
+    Ok(YoutubeBroadcast {
+        id: opened.id,
+        url,
+        key,
+        resumed: opened.resumed,
+    })
 }
 
-pub fn youtube_complete_active(app: &AppHandle, generation: u64) -> Result<(), String> {
+/// ID of the broadcast a live that fell left open.
+pub(crate) fn youtube_left_open() -> Option<String> {
+    let mut recovery = YT_BROADCAST.lock().ok()?;
+    let id = recovery.waiting(&mut YoutubeBroadcastStore).ok()??;
+    Some(id.to_owned())
+}
+
+pub(crate) fn youtube_waiting_broadcast(app: &AppHandle) -> Option<WaitingBroadcast> {
+    let url = format!(
+        "https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id={}",
+        pct(&youtube_left_open()?)
+    );
+    let body = google_json_typed("GET", &url, &youtube_token(app)?, None).ok()?;
+    parse_waiting_broadcast(&serde_json::from_str(&body).ok()?)
+}
+
+fn parse_waiting_broadcast(videos: &Value) -> Option<WaitingBroadcast> {
+    let live = videos.pointer("/items/0/liveStreamingDetails")?;
+    live.get("actualStartTime")?;
+    if live.get("actualEndTime").is_some() {
+        return None;
+    }
+    // Absent when nobody is watching and when the channel hides the count.
+    let viewers = live
+        .get("concurrentViewers")
+        .and_then(Value::as_str)
+        .and_then(|viewers| viewers.parse().ok());
+    Some(WaitingBroadcast { viewers })
+}
+
+pub fn youtube_complete_active(
+    app: &AppHandle,
+    generation: u64,
+    end: LiveEnd,
+) -> Result<(), String> {
     let mut recovery = YT_BROADCAST
         .lock()
         .map_err(|_| BroadcastError::Pending.message())?;
@@ -1208,7 +1374,7 @@ pub fn youtube_complete_active(app: &AppHandle, generation: u64) -> Result<(), S
     }
     let mut remote = YoutubeBroadcastRemote::without_audience(youtube_token(app));
     recovery
-        .stop(generation, &mut YoutubeBroadcastStore, &mut remote)
+        .stop(generation, end, &mut YoutubeBroadcastStore, &mut remote)
         .map_err(BroadcastError::message)
 }
 
@@ -1296,6 +1462,37 @@ mod tests {
     }
 
     #[test]
+    fn a_video_is_rewritten_only_when_something_changes() {
+        let current = json!({
+            "title": "Antes", "description": "texto", "tags": ["a"], "categoryId": "20"
+        });
+        let title = |title: &str| StreamInfo {
+            title: Some(title.into()),
+            ..Default::default()
+        };
+        assert_eq!(youtube_snippet_with(&current, &title("Antes")), None);
+        assert_eq!(
+            youtube_snippet_with(&current, &title("Depois")),
+            Some(json!({
+                "title": "Depois", "description": "texto", "tags": ["a"], "categoryId": "20"
+            }))
+        );
+        let category = |category: &str| StreamInfo {
+            category: Some(category.into()),
+            ..Default::default()
+        };
+        assert_eq!(youtube_snippet_with(&current, &category("VALORANT")), None);
+        assert_eq!(
+            youtube_snippet_with(&current, &category("Music")).unwrap()["categoryId"],
+            "10"
+        );
+        let long = youtube_snippet_with(&current, &title(&"á".repeat(140))).unwrap();
+        assert_eq!(long["title"], "á".repeat(100));
+        let bare = youtube_snippet_with(&json!({ "title": "Antes" }), &title("Depois")).unwrap();
+        assert_eq!(bare["categoryId"], "24", "YouTube refuses one without it");
+    }
+
+    #[test]
     fn the_destination_stream_carries_youtube_health_and_known_issues() {
         let streams = json!({ "items": [
             { "cdn": { "ingestionInfo": { "streamName": "other-key" } },
@@ -1326,6 +1523,26 @@ mod tests {
         let reading = parse_youtube_stream_health(&waiting, "k").unwrap();
         assert!(!reading.live);
         assert_eq!(reading.health, Some(PlatformHealth::NoData));
+    }
+
+    #[test]
+    fn only_a_broadcast_that_started_and_never_ended_has_viewers_waiting() {
+        let waiting = |details: Value| {
+            parse_waiting_broadcast(&json!({ "items": [{ "liveStreamingDetails": details }] }))
+                .map(|broadcast| broadcast.viewers)
+        };
+        let (start, end) = ("2026-12-24T20:00:00Z", "2026-12-24T21:00:00Z");
+        assert_eq!(
+            waiting(json!({ "actualStartTime": start, "concurrentViewers": "83" })),
+            Some(Some(83))
+        );
+        assert_eq!(waiting(json!({ "actualStartTime": start })), Some(None));
+        assert_eq!(waiting(json!({ "scheduledStartTime": start })), None);
+        assert_eq!(
+            waiting(json!({ "actualStartTime": start, "actualEndTime": end })),
+            None
+        );
+        assert!(parse_waiting_broadcast(&json!({ "items": [] })).is_none());
     }
 
     #[test]

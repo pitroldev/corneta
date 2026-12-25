@@ -4,12 +4,13 @@
 pub mod categories;
 pub mod cinefy;
 pub mod emotes;
+pub mod instagram;
 pub mod kick;
 pub mod provider;
 pub mod twitch;
 pub mod youtube;
 
-use crate::config::VideoPreset;
+use crate::config::{AppConfig, Target, VideoPreset};
 use provider::{AccountProvider, ChatProvider};
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
@@ -21,8 +22,12 @@ static CHAT_PROVIDERS: [&dyn ChatProvider; 4] = [
     &cinefy::Cinefy,
 ];
 
-static ACCOUNT_PROVIDERS: [&dyn AccountProvider; 3] =
-    [&twitch::Twitch, &youtube::Youtube, &kick::Kick];
+static ACCOUNT_PROVIDERS: [&dyn AccountProvider; 4] = [
+    &twitch::Twitch,
+    &youtube::Youtube,
+    &kick::Kick,
+    &instagram::Instagram,
+];
 
 pub fn chat_providers() -> &'static [&'static dyn ChatProvider] {
     &CHAT_PROVIDERS
@@ -235,6 +240,40 @@ pub fn destination_account(id: &str) -> Option<&'static str> {
     destination(id).and_then(|d| d.account.as_deref())
 }
 
+/// The destination an account's broadcast feeds: the first enabled one on its platform.
+pub fn account_destination<'a>(
+    account: &str,
+    targets: impl IntoIterator<Item = &'a Target>,
+) -> Option<&'a Target> {
+    targets
+        .into_iter()
+        .find(|target| target.enabled && destination_account(&target.platform_id) == Some(account))
+}
+
+/// Whether a signed-in account opens the broadcast that feeds this destination.
+pub fn comes_with_account(target: &Target, config: &AppConfig) -> bool {
+    destination_account(&target.platform_id)
+        .and_then(account_provider)
+        .is_some_and(|provider| {
+            provider
+                .auto_broadcast()
+                .is_some_and(|auto| auto.enabled(&config.settings))
+                && account_destination(provider.id(), &config.targets)
+                    .is_some_and(|first| first.id == target.id)
+        })
+}
+
+/// The destinations a live can send to. One without an address of its own needs its account.
+pub fn reachable_targets(config: &AppConfig) -> Vec<&Target> {
+    config
+        .targets
+        .iter()
+        .filter(|target| {
+            target.enabled && (!target.ingest_url.is_empty() || comes_with_account(target, config))
+        })
+        .collect()
+}
+
 pub fn copy_limits(id: &str) -> Option<CopyLimits> {
     destination(id).and_then(|d| d.copy_limits)
 }
@@ -321,6 +360,55 @@ mod tests {
             assert!(accepts_codec(legacy, VideoCodec::H264), "{legacy} h264");
             assert!(!accepts_codec(legacy, VideoCodec::Hevc), "{legacy} hevc");
             assert!(!accepts_codec(legacy, VideoCodec::Av1), "{legacy} av1");
+        }
+    }
+
+    fn target(id: &str, platform: &str, enabled: bool, ingest_url: &str) -> Target {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "platformId": platform, "name": id, "enabled": enabled,
+            "protocol": "rtmp", "ingestUrl": ingest_url, "hasKey": false,
+            "encoding": { "action": "copy", "encoder": "auto" },
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn an_account_feeds_the_first_enabled_destination_of_its_platform() {
+        let targets = [
+            target("off", "youtube", false, "rtmp://example.test/app"),
+            target("other", "twitch", true, "rtmp://example.test/app"),
+            target("first", "youtube", true, "rtmp://example.test/app"),
+            target("second", "youtube", true, "rtmp://example.test/app"),
+        ];
+        let fed = |account| account_destination(account, &targets).map(|t| t.id.as_str());
+        assert_eq!(fed("youtube"), Some("first"));
+        assert_eq!(fed("twitch"), Some("other"));
+        assert_eq!(fed("kick"), None);
+    }
+
+    #[test]
+    fn a_live_leaves_out_what_is_off_and_what_has_no_address() {
+        let config = AppConfig {
+            targets: vec![
+                target("ready", "twitch", true, "rtmp://example.test/app"),
+                target("off", "twitch", false, "rtmp://example.test/app"),
+                target("no-address", "tiktok", true, ""),
+            ],
+            ..Default::default()
+        };
+        let ids: Vec<_> = reachable_targets(&config)
+            .into_iter()
+            .map(|target| target.id.as_str())
+            .collect();
+        assert_eq!(ids, ["ready"]);
+    }
+
+    #[test]
+    fn every_destination_account_has_a_provider() {
+        for destination in catalog() {
+            if let Some(account) = destination.account.as_deref() {
+                assert!(account_provider(account).is_some(), "{account}");
+            }
         }
     }
 

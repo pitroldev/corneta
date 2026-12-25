@@ -20,7 +20,7 @@ import { PLATFORMS, platformName } from "../../lib/platforms";
 import { toast } from "../../lib/toast";
 import { useConfirm } from "../../lib/useConfirm";
 import { cn, errMsg, openExternal, uid } from "../../lib/utils";
-import { sanitizeStreamKey } from "../../lib/validation";
+import { sanitizeStreamKey, type TargetIssue } from "../../lib/validation";
 import { useI18n, useT, type I18n, type Locale } from "../../lib/i18n";
 import type { PlatformId, Target } from "../../lib/types";
 import {
@@ -28,6 +28,7 @@ import {
   finishConnect,
   destinationAccount,
   loginOutcome,
+  quickConnectIsEnough,
   startLogin,
   type AccountPlatform,
 } from "../../lib/connectAccount";
@@ -40,6 +41,21 @@ export function useCanLogin(platformId: PlatformId): boolean {
   const ready = useLoginReady();
   const account = destinationAccount(platformId);
   return !!account && ready[account];
+}
+
+/** Tells whether the quick connect is all a listed destination needs. */
+export function useQuickConnectCheck(): (
+  target: Target,
+  issues: readonly TargetIssue[],
+) => boolean {
+  const ready = useLoginReady();
+  const logins = useStore((s) => s.chatLogin);
+  return (target, issues) => {
+    const account = destinationAccount(target.platformId);
+    const canLogin =
+      !!account && ready[account] && logins[account].state !== "connected";
+    return quickConnectIsEnough(account, issues, canLogin);
+  };
 }
 
 /** "Entrar com a Twitch": the label keeps the Portuguese article next to the platform name. */
@@ -61,7 +77,7 @@ type ConnectPhase = "idle" | "login" | "fetching";
 
 /**
  * Signs in and finishes the platform's setup in one action: Twitch and Kick fetch the stream key,
- * YouTube turns on the automatic broadcast. A login that is already connected skips the browser.
+ * YouTube and Instagram open each live. A login that is already connected skips the browser.
  */
 export function useConnectAccount(target: Target, onDone?: () => void) {
   const { t } = useI18n();
@@ -69,6 +85,7 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
   const account = useStore((s) => (platform ? s.chatLogin[platform] : null));
   const canLogin = useCanLogin(target.platformId);
   const [phase, setPhase] = useState<ConnectPhase>("idle");
+  const [failure, setFailure] = useState("");
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const onDoneRef = useRef(onDone);
@@ -79,13 +96,15 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
     setPhase("fetching");
     try {
       const result = await finishConnect(platform, target.id, {
-        youtubeAutoLive: !!st.config?.settings.youtubeAutoLive,
+        settings: st.config?.settings,
         setSettings: st.setSettings,
         fetchStreamKey: st.fetchStreamKey,
       });
       toast.success(
         result.kind === "autoBroadcast"
-          ? t("components.connect.youtubeReady")
+          ? t("components.connect.autoReady", {
+              platform: accountProvider(platform)!.name,
+            })
           : result.login
             ? t("platforms.key.fetchedToast", { login: result.login })
             : t("platforms.key.fetchedToastAccount"),
@@ -99,6 +118,7 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
   };
 
   const login = async (platform: AccountPlatform) => {
+    setFailure("");
     setPhase("login");
     try {
       await startLogin(platform, useStore.getState());
@@ -119,16 +139,21 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
     if (phaseRef.current !== "login" || !platform) return;
     const outcome = loginOutcome(accountState);
     if (outcome === "finish") void finish(platform);
-    else if (outcome === "cancel") setPhase("idle");
+    else if (outcome === "cancel") {
+      setPhase("idle");
+      setFailure((accountState === "error" && account?.message) || "");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accountState]);
 
   return {
     canLogin: canLogin && !!platform,
-    /** Signing in turns on the automatic broadcast instead of reading a key. */
+    /** Signing in lets the account open each live instead of reading a key. */
     autoBroadcast:
       !!platform && accountProvider(platform)?.connect === "auto-broadcast",
     account,
+    /** Why the last sign-in from here did not work. */
+    failure,
     phase,
     busy: phase !== "idle",
     connect,
@@ -213,12 +238,15 @@ export function useSaveKey(target: Target) {
 export function QuickConnect({
   target,
   onDone,
+  onPaste,
   chatBridge = true,
   size = "sm",
   className,
 }: {
   target: Target;
   onDone?: () => void;
+  /** Where the key is pasted, for a destination that needs more than the field here. */
+  onPaste?: () => void;
   /** Offer to add the platform's chat after connecting; first-run setup handles chat itself. */
   chatBridge?: boolean;
   size?: "sm" | "md";
@@ -271,11 +299,11 @@ export function QuickConnect({
           >
             {!connect.busy && <LogIn className="size-4" />}
             {connect.phase === "fetching"
-              ? t(
-                  connect.autoBroadcast
-                    ? "components.connect.turningOnAuto"
-                    : "components.connect.fetching",
-                )
+              ? connect.autoBroadcast
+                ? t("components.connect.turningOnAuto", {
+                    platform: platformName(target.platformId, t),
+                  })
+                : t("components.connect.fetching")
               : connect.phase === "login"
                 ? t("components.connect.waiting")
                 : loginLabel(target.platformId, t, locale)}
@@ -292,7 +320,7 @@ export function QuickConnect({
             !pasting && (
               <button
                 type="button"
-                onClick={() => setPasting(true)}
+                onClick={onPaste ?? (() => setPasting(true))}
                 className="text-xs font-bold text-brass hover:underline"
               >
                 {t("components.connect.pasteInstead")}
@@ -306,6 +334,11 @@ export function QuickConnect({
           <LoginWaitNotice account={connect.account} />
         )}
       </AnimatePresence>
+      {connect.failure && (
+        <p role="alert" className="text-sm font-semibold text-bad">
+          {connect.failure}
+        </p>
+      )}
       <AnimatePresence initial={false}>
         {pasting && (
           <m.div

@@ -391,6 +391,9 @@ messages! {
     NotifyTargetDownBody { name: &'a str } = "rust.notify.targetDown.body" =>
         pt: "{name} — reconectando…",
         en: "{name} — reconnecting…";
+    NotifyBroadcastEndedTitle { name: &'a str } = "rust.notify.broadcastEnded.title" =>
+        pt: "{name} saiu do ar",
+        en: "{name} is off the air";
     NotifySignalLostTitle = "rust.notify.signalLost.title" =>
         pt: "O sinal do OBS caiu",
         en: "OBS dropped the signal";
@@ -1189,7 +1192,7 @@ messages! {
     AuthKickServerNotEnabled = "rust.auth.kick.serverNotEnabled" =>
         pt: "o servidor ainda não habilitou a Kick oficial",
         en: "the server hasn't switched on the official Kick login yet";
-    AuthKickPortBusy { port: u16 } = "rust.auth.kick.portBusy" =>
+    AuthPortBusy { port: u16 } = "rust.auth.portBusy" =>
         pt: "Porta {port} ocupada",
         en: "Port {port} is taken";
     AuthCallbackPageOk = "rust.auth.callbackPage.ok" =>
@@ -1262,6 +1265,49 @@ messages! {
         pt: "A criação automática no YouTube foi cancelada.",
         en: "Automatic YouTube broadcast creation was cancelled.";
 
+    InstagramLoginUnavailable = "rust.instagram.loginUnavailable" =>
+        pt: "O login do Instagram ainda não está disponível. Por enquanto, use a chave.",
+        en: "Instagram login isn't available yet. Use the stream key for now.";
+    InstagramLoginFailed = "rust.instagram.loginFailed" =>
+        pt: "Não consegui concluir o login do Instagram. Tente de novo.",
+        en: "Couldn't finish the Instagram login. Try again.";
+    InstagramNoAccount = "rust.instagram.noAccount" =>
+        pt: "Não achei uma conta profissional do Instagram ligada a uma Página do Facebook. Ligue as duas e entre de novo.",
+        en: "Couldn't find a professional Instagram account linked to a Facebook Page. Link them and sign in again.";
+    InstagramManyAccounts { count: usize } = "rust.instagram.manyAccounts" =>
+        pt: "Você marcou {count} contas. Entre de novo e marque só a da live.",
+        en: "You picked {count} accounts. Sign in again and pick only the one that goes live.";
+    InstagramUnreachable = "rust.instagram.unreachable" =>
+        pt: "Não consegui falar com o Instagram. Confira a internet e tente de novo.",
+        en: "Couldn't reach Instagram. Check your connection and try again.";
+    InstagramSignInAgain = "rust.instagram.signInAgain" =>
+        pt: "Entre no Instagram de novo.",
+        en: "Sign in to Instagram again.";
+    InstagramPermissionMissing = "rust.instagram.permissionMissing" =>
+        pt: "Faltou permissão no Instagram. Desconecte a conta e conecte de novo.",
+        en: "Instagram is missing a permission. Disconnect the account and connect it again.";
+    InstagramNotEligible = "rust.instagram.notEligible" =>
+        pt: "O Instagram não deixa essa conta abrir live. Confira em Status da conta, no app.",
+        en: "Instagram won't let this account go live. Check Account Status in the app.";
+    InstagramRateLimited = "rust.instagram.rateLimited" =>
+        pt: "O Instagram pediu pra esperar. Tente de novo daqui a pouco.",
+        en: "Instagram asked for a break. Try again in a moment.";
+    InstagramRefused { status: u16 } = "rust.instagram.refused" =>
+        pt: "O Instagram recusou a live ({status}).",
+        en: "Instagram turned down the live ({status}).";
+    InstagramEnded = "rust.instagram.ended" =>
+        pt: "O Instagram encerrou a live. Lá, cada uma costuma durar até 1 hora.",
+        en: "Instagram ended the live. Each one there usually lasts up to 1 hour.";
+    NotifyInstagramOpenFailedTitle = "rust.notify.instagramOpenFailed.title" =>
+        pt: "O Instagram ficou de fora",
+        en: "Instagram was left out";
+    NotifyInstagramCleanupFailedTitle = "rust.notify.instagramCleanupFailed.title" =>
+        pt: "Confira sua live no Instagram",
+        en: "Check your Instagram live";
+    NotifyInstagramCleanupFailedBody = "rust.notify.instagramCleanupFailed.body" =>
+        pt: "Não consegui encerrar a live. Encerre pelo app do Instagram.",
+        en: "Couldn't end the live. End it in the Instagram app.";
+
     ModeratePlatformUnsupported = "rust.moderate.platformUnsupported" =>
         pt: "ainda não sei moderar nessa plataforma",
         en: "I can't moderate on that platform yet";
@@ -1323,6 +1369,27 @@ messages! {
     StreamInfoKickMissingScope = "rust.streamInfo.kick.missingScope" =>
         pt: "entre de novo na Kick (faltou a permissão channel:write)",
         en: "sign in to Kick again (the channel:write permission is missing)";
+    StreamInfoInstagramMidLive = "rust.streamInfo.instagram.midLive" =>
+        pt: "o Instagram não troca o título no meio da live",
+        en: "Instagram doesn't change the title mid-stream";
+    StreamInfoTagsRefused = "rust.streamInfo.tagsRefused" =>
+        pt: "uma das tags não foi aceita",
+        en: "one of the tags was refused";
+    StreamInfoCoverFailed { reason: &'a str } = "rust.streamInfo.coverFailed" =>
+        pt: "a capa não foi ({reason})",
+        en: "the cover didn't go through ({reason})";
+    StreamInfoYoutubeCoverRefused = "rust.streamInfo.youtube.coverRefused" =>
+        pt: "o YouTube só aceita capa de canal com telefone verificado",
+        en: "YouTube only takes covers from channels with a verified phone number";
+    StreamCoverFilter = "rust.streamCover.filter" =>
+        pt: "Imagem",
+        en: "Image";
+    StreamCoverUnreadable = "rust.streamCover.unreadable" =>
+        pt: "Não consegui abrir essa imagem. Tente um JPG ou PNG.",
+        en: "I couldn't open that picture. Try a JPG or PNG.";
+    NotifyYoutubeCoverFailedTitle = "rust.notify.youtubeCoverFailed.title" =>
+        pt: "A capa não foi pro YouTube",
+        en: "The cover didn't reach YouTube";
 }
 
 #[cfg(test)]

@@ -80,10 +80,10 @@ Approval criteria for an official distribution, for maintainers. A release may o
 
 ## Manual and external
 
-- WAF/edge configured and verified for both Kick OAuth POST routes, covering hosts,
-  aliases and normalized paths, with no direct access to the origin and no interactive browser
-  challenge. Validate the `429` block before running multiple instances and record the provider's
-  actual regional scope; the local cache does not impose a global limit.
+- WAF/edge configured and verified for every OAuth route of the Setup API, for Kick and
+  Instagram, covering hosts, aliases and normalized paths, with no direct access to the origin and
+  no interactive browser challenge. Validate the `429` block before running multiple instances and
+  record the provider's actual regional scope; the local cache does not impose a global limit.
 - Authenticode follows the [signing policy](SIGNING.md). The gate accepts
   `NotSigned` with a warning or `Valid`, never an invalid signature. `REQUIRE_WINDOWS_CODE_SIGNING=1`
   requires a signature once signing is adopted. Check the warning on a clean Windows install; a

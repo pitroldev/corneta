@@ -15,6 +15,12 @@ function routeContext(routePath: string): {
   }
   if (routePath.includes("/api/v1/oauth/kick/revoke"))
     return { routeId: "kick_revoke", provider: "kick" };
+  const instagram =
+    /\/api\/v1\/oauth\/instagram\/(start|callback|exchange|refresh)/.exec(
+      routePath,
+    )?.[1] as "start" | "callback" | "exchange" | "refresh" | undefined;
+  if (instagram)
+    return { routeId: `instagram_${instagram}`, provider: "instagram" };
   if (routePath.includes("/api/v1/bootstrap")) {
     return { routeId: "bootstrap", provider: "none" };
   }

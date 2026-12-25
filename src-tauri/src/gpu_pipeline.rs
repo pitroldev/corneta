@@ -349,18 +349,22 @@ fn cuvid_decoder_for(source_codec: &str) -> Option<&'static str> {
     }
 }
 
+/// A camera over the main crop, or a crop for each scene, which cuvid would fix for the whole run.
+fn composes_on_cpu(picture: &str) -> bool {
+    (picture.starts_with("split=2[cam][main];[cam]crop=")
+        && picture.ends_with("[top][bottom]vstack=inputs=2"))
+        || (picture.starts_with("split=") && picture.contains("]streamselect=inputs="))
+}
+
 fn candidate_for(
     args: &[String],
     source: Option<&SourceVideo>,
     unmeasured: bool,
 ) -> Option<Vec<String>> {
-    if args.windows(2).any(|w| {
-        w[0] == "-vf"
-            && split_picker(&w[1])
-                .1
-                .starts_with("split=2[cam][main];[cam]crop=")
-            && w[1].ends_with("[top][bottom]vstack=inputs=2")
-    }) && crate::engine_policy::video_codec(args) == Some("h264_nvenc")
+    if args
+        .windows(2)
+        .any(|w| w[0] == "-vf" && composes_on_cpu(split_picker(&w[1]).1))
+        && crate::engine_policy::video_codec(args) == Some("h264_nvenc")
         && !args.iter().any(|a| a == "-hwaccel")
     {
         // Composing with CUDA falls to half of real time while a game saturates the GPU, so only decode
@@ -690,30 +694,33 @@ mod tests {
     }
 
     #[test]
-    fn split_portrait_keeps_cpu_filters_and_decodes_on_the_gpu() {
+    fn composed_portraits_keep_cpu_filters_and_decode_on_the_gpu() {
+        let scenes = "split=2[i0][i1];[i0]crop=608:1080:0:0[c0];[i1]crop=608:1080:1312:0[c1];[c0][c1]streamselect=inputs=2:map=1,scale=720:1280,setsar=1";
         let split = "split=2[cam][main];[cam]crop=min(ih*0.3000\\,iw/1.6071)*1.6071:min(ih*0.3000\\,iw/1.6071):(iw-min(ih*0.3000\\,iw/1.6071)*1.6071)*1.0000:(ih-min(ih*0.3000\\,iw/1.6071))*1.0000,scale=720:448,setsar=1[top];[main]crop=min(ih*1.0000\\,iw/0.8654)*0.8654:min(ih*1.0000\\,iw/0.8654):(iw-min(ih*1.0000\\,iw/0.8654)*0.8654)*0.5000:(ih-min(ih*1.0000\\,iw/0.8654))*0.5000,scale=720:832,setsar=1[bottom];[top][bottom]vstack=inputs=2";
-        let split = format!("{},{split}", crate::engine::pick_frames(30));
         let sized = |codec: &str, width, height| SourceVideo {
             codec: codec.into(),
             width,
             height,
         };
-        let original = args("h264_nvenc", &split);
-        for (source, decode) in [
-            (Some(h264_1080p()), &["-c:v", "h264_cuvid"][..]),
-            (Some(sized("hevc", 3840, 2160)), &["-c:v", "hevc_cuvid"]),
-            (Some(sized("av1", 1920, 1080)), &SHARED_DECODE),
-            (Some(sized("h264", 5120, 1440)), &SHARED_DECODE),
-            (None, &SHARED_DECODE),
-        ] {
-            let mut nvenc = candidate_for(&original, source.as_ref(), false).unwrap();
-            let input = input_index(&nvenc).unwrap();
-            assert_eq!(&nvenc[..input], decode, "{source:?}");
-            nvenc.drain(..input);
-            assert_eq!(nvenc, original, "only the decoder changes");
+        for filter in [split, scenes] {
+            let filter = format!("{},{filter}", crate::engine::pick_frames(30));
+            let original = args("h264_nvenc", &filter);
+            for (source, decode) in [
+                (Some(h264_1080p()), &["-c:v", "h264_cuvid"][..]),
+                (Some(sized("hevc", 3840, 2160)), &["-c:v", "hevc_cuvid"]),
+                (Some(sized("av1", 1920, 1080)), &SHARED_DECODE),
+                (Some(sized("h264", 5120, 1440)), &SHARED_DECODE),
+                (None, &SHARED_DECODE),
+            ] {
+                let mut nvenc = candidate_for(&original, source.as_ref(), false).unwrap();
+                let input = input_index(&nvenc).unwrap();
+                assert_eq!(&nvenc[..input], decode, "{source:?}");
+                nvenc.drain(..input);
+                assert_eq!(nvenc, original, "only the decoder changes");
+            }
+            assert!(candidate_for(&args("h264_qsv", &filter), Some(&h264_1080p()), true).is_none());
+            assert!(!needs_source_video_for(&original, true));
         }
-        assert!(candidate_for(&args("h264_qsv", &split), Some(&h264_1080p()), true).is_none());
-        assert!(!needs_source_video_for(&original, true));
     }
 
     const SHARED_DECODE: [&str; 4] = ["-hwaccel", "cuda", "-hwaccel_output_format", "nv12"];
@@ -1153,6 +1160,7 @@ Output #0, null, to 'pipe:':
                     top: None,
                     split_ratio: None,
                 }),
+                scene_reframes: Vec::new(),
             },
         };
 

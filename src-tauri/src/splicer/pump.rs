@@ -22,6 +22,7 @@ use crate::compositor::{CompositorOpts, Slate};
 use crate::engine;
 use crate::engine_policy::RestartBudget;
 use crate::platforms::VideoCodec;
+use crate::scene_crops::Program;
 use crate::telemetry::AppError;
 use crate::AppState;
 
@@ -70,6 +71,8 @@ fn short_probe(
 fn spawn_input(ffmpeg: &Path, ingest: &str, codec: Option<VideoCodec>) -> std::io::Result<Child> {
     base_cmd(ffmpeg)
         .args(["-hide_banner", "-loglevel", "error", "-fflags", "+genpts"])
+        // OBS's own timestamps tell which frame a scene change belongs to.
+        .arg("-copyts")
         .args(engine::RTMP_VIDEO_INPUT_OPTIONS)
         .args(short_probe(codec, "2"))
         .args([
@@ -647,6 +650,10 @@ fn setup_and_pump(
     let mut last_respawn = Instant::now();
     let mut need_copy_epoch = true;
     let mut v_epoch: i64 = 0;
+    // Where the timeline of the current publisher starts, once it has written something.
+    let mut published_from = Some(0i64);
+    // OBS's offset, or None for the pause screen.
+    let mut told: Option<Option<i64>> = None;
     let mut primed = false;
     let mut video_ok = true;
     let mut audio_ok = true;
@@ -790,6 +797,29 @@ fn setup_and_pump(
         }
         slate_on.store(showing_slate, Ordering::Relaxed);
 
+        // FFmpeg moves the first timestamp of a new publisher to zero.
+        if published_from.is_none() && publisher_down_since.is_none() {
+            published_from = ops.iter().map(|op| i64::from(op.ts)).min();
+        }
+        let shows = (state == State::Copy).then_some(v_epoch);
+        if let (true, Some(from)) = (shows.is_some() || showing_slate, published_from) {
+            if told != Some(shows) {
+                told = Some(shows);
+                let _ = opts.program.send(match shows {
+                    Some(epoch) => {
+                        let first = ops.iter().find(|op| op.tag_type == 9);
+                        Program::Obs {
+                            from_ms: i64::from(first.map_or(clock.out_dts, |op| op.ts)) - from,
+                            offset_ms: epoch - from,
+                        }
+                    }
+                    None => Program::Pause {
+                        from_ms: i64::from(slate_base_dts) + 1 - from,
+                    },
+                });
+            }
+        }
+
         // Destinations wait on `_program`, so a dead publisher must come back for the live to.
         if publisher_down_since.is_none() && !write_ops(&mut out_stdin, &ops) {
             log::warn!("splicer: output ffmpeg exited (broken pipe); restarting the publisher");
@@ -812,6 +842,8 @@ fn setup_and_pump(
                     out_stdin = BufWriter::with_capacity(64 * 1024, stdin);
                     gen_done = done;
                     publisher_down_since = None;
+                    published_from = None;
+                    told = None;
                     // A new publish must open on a keyframe: run the slate from its IDR until OBS sends one.
                     if state == State::Copy {
                         state = State::Slate;

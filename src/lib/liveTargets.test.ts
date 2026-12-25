@@ -5,6 +5,7 @@ import {
   liveTargetRows,
   liveTargetsSignature,
 } from "./liveTargets";
+import type { ReadinessContext } from "./readiness";
 import type { TargetStatus } from "./types";
 
 const status = (
@@ -78,7 +79,7 @@ describe("destinations left out of the live", () => {
       { ...target("d", "kick"), enabled: true, ingestUrl: "" },
     ];
     expect(
-      leftOutTargets(signature, config, { youtubeAuto: false }).map(
+      leftOutTargets(signature, config, { opensLive: [] }).map(
         ({ target: { id }, issues }) => [id, issues],
       ),
     ).toEqual([
@@ -91,7 +92,7 @@ describe("destinations left out of the live", () => {
   it("needs no key when the account opens the broadcast, but only for the first one", () => {
     const first = { ...target("y", "youtube"), hasKey: false };
     const second = { ...target("z", "youtube"), hasKey: false };
-    const auto = { youtubeAuto: true };
+    const auto: ReadinessContext = { opensLive: ["youtube"] };
     expect(leftOutTargets(signature, [first], auto)[0].issues).toEqual([]);
     const withYoutube = liveTargetsSignature({
       z: status("z", "YouTube", "youtube"),

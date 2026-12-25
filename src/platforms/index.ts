@@ -1,4 +1,5 @@
 import { cinefyChat } from "./cinefy";
+import { instagramAccount } from "./instagram";
 import { kickAccount, kickChat } from "./kick";
 import { twitchAccount, twitchChat } from "./twitch";
 import type {
@@ -29,6 +30,7 @@ export const ACCOUNT_PROVIDERS: readonly AccountProviderSpec[] = [
   twitchAccount,
   youtubeAccount,
   kickAccount,
+  instagramAccount,
 ];
 
 /** Mode switches for accounts that have not reported any. */

@@ -85,8 +85,8 @@ pub async fn set_autostart(enabled: bool) -> Result<(), String> {
 #[tauri::command]
 pub async fn open_external(app: AppHandle, url: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        if url.len() > 2_048 || !url.starts_with("https://") || url.chars().any(char::is_whitespace)
-        {
+        let web = url.starts_with("https://") || crate::auth::is_local_setup_api(&url);
+        if !web || url.len() > 2_048 || url.chars().any(char::is_whitespace) {
             return Err(Msg::OpenExternalRefused.now());
         }
         open_in_default_app(&app, &url).map_err(|e| Msg::OpenExternalFailed { e: &e }.now())
@@ -359,6 +359,7 @@ mod diagnostic_export_tests {
                 encoder: "auto".into(),
                 hybrid_override: None,
                 reframe: None,
+                scene_reframes: Vec::new(),
                 source_feed: crate::config::InputFeed::Primary,
             },
         });

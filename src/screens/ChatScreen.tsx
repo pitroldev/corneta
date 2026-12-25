@@ -314,7 +314,7 @@ export function ChatScreen() {
     sources.some((x) => chatProvider(x.platform)?.account === account.id),
   );
   const canLoginSomewhere = accountsWithChannel.some(
-    (account) => ACCOUNT_UI[account.id].setupAvailable,
+    (account) => ACCOUNT_UI[account.id]?.setupAvailable,
   );
 
   const doConnect = async () => {
@@ -787,8 +787,8 @@ export function ChatScreen() {
                   </p>
                   <div className="flex flex-col gap-2">
                     {accountsWithChannel.map((account) => {
-                      const Panel = ACCOUNT_UI[account.id].AccountPanel;
-                      return <Panel key={account.id} />;
+                      const Panel = ACCOUNT_UI[account.id]?.AccountPanel;
+                      return Panel && <Panel key={account.id} />;
                     })}
                   </div>
                   <p className="mt-3 text-[11px] text-ink-faint">

@@ -1,17 +1,17 @@
 //! Kick login (PKCE through the setup API broker or the user's own app), stream key, moderation and stream info.
 
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpListener};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 use crate::auth::{
     auth_code_event, auth_event, broker_error, byok_active, finish_local_logout,
-    forget_account_channel, oauth, oauth_wait, own_creds, pct, pkce_challenge, post_form,
-    post_revoke_form, post_setup_json, post_setup_revoke, rand_token, record_broker_failure,
-    refresh_broker_config, setup_url, timeout_seconds, AccountChannel, OauthConfig,
+    forget_account_channel, loopback_listeners, oauth, oauth_wait, own_creds, pct, pkce_challenge,
+    post_form, post_revoke_form, post_setup_json, post_setup_revoke, rand_token,
+    record_broker_failure, refresh_broker_config, setup_url, string_list, timeout_seconds,
+    AccountChannel, OauthConfig,
 };
 use crate::http_client as ureq;
 use crate::i18n::Msg;
@@ -19,6 +19,7 @@ use crate::keys;
 use crate::platforms::provider::{
     LoginOptions, PlatformReading, RemoteRevoke, SignOutOutcome, StreamKeyGrant,
 };
+use crate::stream_info::{Sent, StreamInfo};
 use crate::AppState;
 
 const KICK_SCOPES: &str =
@@ -224,27 +225,10 @@ pub(crate) fn kick_login_start(app: AppHandle, options: LoginOptions) {
         let challenge = pkce_challenge(&verifier);
         let state = rand_token();
         let redirect = format!("http://localhost:{KICK_PORT}/callback");
-        // Bind before opening the browser; Windows localhost may resolve to IPv4 or IPv6.
-        let mut listeners = Vec::new();
-        for ip in [
-            IpAddr::V4(Ipv4Addr::LOCALHOST),
-            IpAddr::V6(Ipv6Addr::LOCALHOST),
-        ] {
-            if let Ok(l) = TcpListener::bind(SocketAddr::new(ip, KICK_PORT)) {
-                let _ = l.set_nonblocking(true);
-                listeners.push(l);
-            }
-        }
-        if listeners.is_empty() {
-            return auth_event(
-                &app,
-                "kick",
-                "error",
-                "",
-                "",
-                &Msg::AuthKickPortBusy { port: KICK_PORT }.now(),
-            );
-        }
+        let listeners = match loopback_listeners(KICK_PORT) {
+            Ok(listeners) => listeners,
+            Err(error) => return auth_event(&app, "kick", "error", "", "", &error),
+        };
         let url = format!(
             "https://id.kick.com/oauth/authorize?response_type=code&client_id={}&redirect_uri={}&scope={}&code_challenge={}&code_challenge_method=S256&state={}",
             pct(&cfg.kick_client_id),
@@ -711,31 +695,72 @@ pub(crate) fn kick_moderate(
     }
 }
 
-pub(crate) fn kick_set_info(
-    app: &AppHandle,
-    title: &str,
-    category: &str,
-) -> Result<Option<String>, String> {
-    let mut body = json!({ "stream_title": title.chars().take(255).collect::<String>() });
-    let mut warn = None;
-    if !category.is_empty() {
-        match kick_category_id(app, category) {
-            Some(cid) => body["category_id"] = json!(cid),
-            None => warn = Some(Msg::StreamInfoCategoryNotFound { category }.now()),
+fn kick_channel_body(info: &StreamInfo, category_id: Option<i64>) -> Map<String, Value> {
+    let mut body = Map::new();
+    if let Some(title) = &info.title {
+        body.insert(
+            "stream_title".into(),
+            title.chars().take(255).collect::<String>().into(),
+        );
+    }
+    if let Some(id) = category_id {
+        body.insert("category_id".into(), id.into());
+    }
+    if let Some(tags) = &info.tags {
+        body.insert("custom_tags".into(), json!(tags));
+    }
+    body
+}
+
+pub(crate) fn kick_set_info(app: &AppHandle, info: &StreamInfo) -> Result<Sent, String> {
+    let mut missing = None;
+    let category_id = info.category.as_deref().and_then(|category| {
+        let id = kick_category_id(app, category);
+        if id.is_none() {
+            missing = Some(Msg::StreamInfoCategoryNotFound { category }.now());
         }
+        id
+    });
+    let body = kick_channel_body(info, category_id);
+    if body.is_empty() {
+        return missing.map_or(Ok(Sent::Done), Err);
     }
     match kick_api(
         app,
         "PATCH",
         "https://api.kick.com/public/v1/channels",
-        Some(&body),
+        Some(&Value::Object(body)),
     ) {
-        Ok(_) => Ok(warn),
+        Ok(_) => Ok(missing.map_or(Sent::Done, Sent::Warned)),
         // Classification depends on the language-independent "Kick {status}:" error prefix.
         Err(e) if e.contains("Kick 401") || e.contains("Kick 403") => {
             Err(Msg::StreamInfoKickMissingScope.now())
         }
+        Err(e)
+            if info.tags.is_some()
+                && e.contains("Kick 400")
+                && e.to_lowercase().contains("tag") =>
+        {
+            Err(Msg::StreamInfoTagsRefused.now())
+        }
         Err(e) => Err(e),
+    }
+}
+
+pub(crate) fn kick_tags(app: &AppHandle) -> Result<Vec<String>, String> {
+    let body = kick_api(app, "GET", "https://api.kick.com/public/v1/channels", None)?;
+    serde_json::from_str::<Value>(&body)
+        .ok()
+        .as_ref()
+        .and_then(kick_tags_from)
+        .ok_or_else(|| Msg::AuthKickBadResponse.now())
+}
+
+/// Kick leaves the field out when the channel has no tags.
+fn kick_tags_from(channels: &Value) -> Option<Vec<String>> {
+    match channels.pointer("/data/0/stream")?.get("custom_tags") {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(tags) => string_list(tags),
     }
 }
 
@@ -787,6 +812,45 @@ mod tests {
         assert_eq!(parse_kick_live(&json!({ "data": [] })), None);
         assert_eq!(
             parse_kick_live(&json!({ "data": [{ "slug": "corneta" }] })),
+            None
+        );
+    }
+
+    #[test]
+    fn the_channel_update_carries_only_what_was_sent() {
+        let category = StreamInfo {
+            category: Some("Minecraft".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            Value::Object(kick_channel_body(&category, Some(12))),
+            json!({ "category_id": 12 })
+        );
+        assert!(kick_channel_body(&category, None).is_empty());
+        let full = StreamInfo {
+            title: Some("Ranqueada".into()),
+            tags: Some(vec!["Português".into()]),
+            ..Default::default()
+        };
+        assert_eq!(
+            Value::Object(kick_channel_body(&full, None)),
+            json!({ "stream_title": "Ranqueada", "custom_tags": ["Português"] })
+        );
+    }
+
+    #[test]
+    fn a_channel_without_tags_differs_from_an_answer_without_a_stream() {
+        let channel = |stream: Value| json!({ "data": [{ "slug": "corneta", "stream": stream }] });
+        assert_eq!(
+            kick_tags_from(&channel(json!({ "custom_tags": ["PT", "Difícil"] }))),
+            Some(vec!["PT".to_string(), "Difícil".into()])
+        );
+        for none in [json!({}), json!({ "custom_tags": null })] {
+            assert_eq!(kick_tags_from(&channel(none)), Some(vec![]));
+        }
+        assert_eq!(kick_tags_from(&json!({ "data": [] })), None);
+        assert_eq!(
+            kick_tags_from(&channel(json!({ "custom_tags": [1] }))),
             None
         );
     }

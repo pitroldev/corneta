@@ -188,7 +188,10 @@ impl Hub {
         let enabled: Vec<_> = cfg.targets.iter().filter(|t| t.enabled).collect();
         let ready = enabled
             .iter()
-            .filter(|t| !t.ingest_url.is_empty() && crate::keys::has_key(&t.id))
+            .filter(|t| {
+                crate::platforms::comes_with_account(t, &cfg)
+                    || (!t.ingest_url.is_empty() && crate::keys::has_key(&t.id))
+            })
             .count();
         *self.ready.lock().unwrap() = (ready, enabled.len());
         *self.cfg.lock().unwrap() = cfg;
@@ -1253,6 +1256,14 @@ pub fn config_saved(app: &AppHandle, cfg: &AppConfig) {
     if running_port != wanted_port {
         let app = app.clone();
         tauri::async_runtime::spawn(sync(app));
+    }
+}
+
+/// Signing in or out changes which destinations are ready.
+pub fn account_changed(app: &AppHandle) {
+    if let Some(hub) = hub(app) {
+        hub.refresh_config(hub.config());
+        hub.touch();
     }
 }
 

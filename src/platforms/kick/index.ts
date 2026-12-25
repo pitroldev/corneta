@@ -56,7 +56,12 @@ export const kickAccount: AccountProviderSpec = {
   banScopeNotice: "chat.mod.kickReconnect",
   scopesOnDemand: true,
   connect: "fetch-key",
-  pt: { with: "com a Kick", of: "da Kick" },
+  streamInfo: {
+    titleMax: 140,
+    tags: { max: 10, maxLength: 25 },
+    games: true,
+  },
+  pt: { with: "com a Kick", of: "da Kick", on: "na Kick" },
   readStatus(status) {
     const a = status as AuthStatus & KickStatus;
     return {

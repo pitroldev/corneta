@@ -153,7 +153,7 @@ impl Request {
         self.send_bytes(body.as_bytes())
     }
 
-    fn send_bytes(self, body: &[u8]) -> Result<Response, Error> {
+    pub fn send_bytes(self, body: &[u8]) -> Result<Response, Error> {
         let result = match self.method {
             Method::Get => {
                 let request = self.agent.get(&self.url);

@@ -14,5 +14,6 @@
     "audioBitrateKbps": 128,
     "keyframeSec": 2
   },
+  "account": "instagram",
   "experimental": true
 }
