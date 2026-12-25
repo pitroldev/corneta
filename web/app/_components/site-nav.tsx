@@ -28,9 +28,9 @@ export function SiteNav({
   locale: ReactNode;
 }) {
   return (
-    <div className="flex flex-1 items-center justify-center gap-5 max-[1100px]:gap-3 max-[980px]:contents">
+    <div className="flex flex-1 items-center justify-center gap-5 max-[1180px]:gap-3 max-[1024px]:contents">
       <nav
-        className="flex items-center gap-6 max-[1100px]:gap-4 max-[980px]:hidden"
+        className="flex items-center gap-6 max-[1180px]:gap-4 max-[1024px]:hidden"
         aria-label={copy.aria}
       >
         {copy.items.map((item) => (
@@ -47,9 +47,9 @@ export function SiteNav({
 
       <span
         aria-hidden="true"
-        className="max-[980px]:hidden h-5 w-px shrink-0 bg-border-soft"
+        className="max-[1024px]:hidden h-5 w-px shrink-0 bg-border-soft"
       />
-      <div className="max-[980px]:col-start-2 max-[980px]:row-start-1 max-[980px]:justify-self-end">
+      <div className="max-[1024px]:col-start-2 max-[1024px]:row-start-1 max-[1024px]:justify-self-end">
         {locale}
       </div>
       <MobileMenu>

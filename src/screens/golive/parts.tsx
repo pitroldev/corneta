@@ -4,7 +4,7 @@ import { api } from "../../lib/api";
 import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
 import { cn, errMsg } from "../../lib/utils";
-import { useT } from "../../lib/i18n";
+import { useI18n, useT } from "../../lib/i18n";
 import type { TargetState } from "../../lib/types";
 import { Button } from "../../components/ui";
 
@@ -247,6 +247,7 @@ export function MiniStat({
 }
 
 export function Usage({ label, value }: { label: string; value?: number }) {
+  const { fmt } = useI18n();
   const pct = value ?? 0;
   const tone = pct > 85 ? "bg-bad" : pct > 60 ? "bg-warn" : "bg-ok";
   return (
@@ -264,7 +265,7 @@ export function Usage({ label, value }: { label: string; value?: number }) {
         />
       </div>
       <span className="w-12 font-display text-sm font-bold tabular-nums">
-        {value == null ? "—" : `${value}%`}
+        {value == null ? "—" : `${fmt.num(value)}%`}
       </span>
     </div>
   );

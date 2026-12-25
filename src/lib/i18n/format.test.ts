@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { makeFmt, fileStamp } from "./format";
 
 const pt = makeFmt("pt-BR");
@@ -39,6 +39,34 @@ describe("durations", () => {
   it("includes minute units in English", () => {
     expect(en.dur(3600 + 30 * 60)).toBe("1h30m");
     expect(en.dur(45 * 60)).toBe("45m");
+  });
+});
+
+describe("Spanish", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const from = (...languages: string[]) => {
+    vi.stubGlobal("navigator", { languages });
+    return makeFmt("es");
+  };
+
+  it("writes numbers the way the country does", () => {
+    expect(from("es-ES").num(10868)).toBe("10.868");
+    expect(from("es-ES").dec(6.05)).toBe("6,1");
+    expect(from("es-MX").num(10868)).toBe("10,868");
+    expect(from("es-MX").dec(6.05)).toBe("6.1");
+  });
+
+  it("falls back to neutral Spanish on a system in another language", () => {
+    const es = from("en-US");
+    expect(es.dec(6.05)).toBe("6,1");
+    expect(es.date(T)).toBe("30/07/26");
+    expect(es.time(T)).toBe("20:15");
+    expect(es.day(T)).toBe("30 de julio");
+    expect(es.month(0)).toBe("enero");
+    expect(es.dur(3600 + 30 * 60)).toBe("1h30");
   });
 });
 

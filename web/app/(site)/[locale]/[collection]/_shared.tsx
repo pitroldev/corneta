@@ -5,6 +5,7 @@ import {
 } from "@/app/_components/editorial";
 import { GUIDE_CATEGORIES, HELP_CATEGORIES } from "@/lib/editorial/constants";
 import type {
+  EditorialAlternates,
   EditorialCategory,
   EditorialCollection,
   PublishedEditorialDocument,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/editorial/urls";
 import { revisionDay } from "@/lib/editorial/revision-date";
 import { editorialCopy, formatEditorialDate } from "@/lib/editorial-copy";
-import { localePath, type Locale } from "@/lib/i18n";
+import { LOCALE_LABEL, LOCALES, localePath, type Locale } from "@/lib/i18n";
 
 export {
   buildEditorialMetadata,
@@ -47,16 +48,20 @@ export function isCategoryForCollection(
   );
 }
 
-export function otherLocale(locale: Locale): Locale {
-  return locale === "pt-BR" ? "en" : "pt-BR";
+/** Whether a hub has something published in every language. */
+export function isPublishedEverywhere(
+  documents: readonly PublishedEditorialDocument[],
+) {
+  return LOCALES.every((locale) =>
+    documents.some((document) => document.frontmatter.locale === locale),
+  );
 }
 
 export function editorialChromeLinks(
   locale: Locale,
-  languageHref?: string,
+  translations: EditorialAlternates = {},
 ): EditorialChromeLinks {
   const copy = editorialCopy(locale);
-  const targetLocale = otherLocale(locale);
 
   return {
     home: {
@@ -78,19 +83,12 @@ export function editorialChromeLinks(
       href: editorialSearchHref(locale),
       label: copy.chrome.search,
     },
-    ...(languageHref
-      ? {
-          language: {
-            href: languageHref,
-            label: copy.chrome.languageLabel,
-            ariaLabel:
-              locale === "en"
-                ? "Open this page in Portuguese"
-                : "Abrir esta página em inglês",
-            hrefLang: targetLocale,
-          },
-        }
-      : {}),
+    languages: LOCALES.flatMap((other) => {
+      const href = translations[other];
+      return href && other !== locale
+        ? [{ href, label: LOCALE_LABEL[other], locale: other }]
+        : [];
+    }),
   };
 }
 

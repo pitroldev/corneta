@@ -24,7 +24,7 @@ interface CaptureProvenance {
   capturedAt: string;
   sourceCommit: string;
   productVersion: string;
-  language: "pt-BR" | "en";
+  language: "pt-BR" | "en" | "es";
   width: number;
   height: number;
   scenario: string;
@@ -72,7 +72,7 @@ function expectCaptureMetadata(asset: PublicAssetReview) {
   expect(asset.reviewedAt >= capture.capturedAt.slice(0, 10)).toBe(true);
   expect(capture.sourceCommit).toMatch(/^[a-f0-9]{40}$/);
   expect(capture.productVersion).toMatch(/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/);
-  expect(["pt-BR", "en"]).toContain(capture.language);
+  expect(["pt-BR", "en", "es"]).toContain(capture.language);
   for (const size of [capture.width, capture.height]) {
     expect(Number.isInteger(size)).toBe(true);
     expect(size).toBeGreaterThan(0);

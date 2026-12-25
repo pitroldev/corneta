@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { TELEMETRY_NOTICE_VERSION } from "../../src/lib/telemetry-schema";
 import { pt } from "../../src/lib/i18n/pt";
 import { en } from "../../src/lib/i18n/en";
+import { es } from "../../src/lib/i18n/es";
 
-function privacySource(locale: "pt" | "en") {
+function privacySource(locale: "pt" | "en" | "es") {
   return readFileSync(
     new URL(
       `../app/(legal)/[locale]/legal/_content/privacy.${locale}.tsx`,
@@ -51,7 +52,25 @@ describe("public telemetry disclosure parity", () => {
     expect(source).not.toContain("UUID is created only after you enable");
   });
 
-  it.each(["pt", "en"] as const)(
+  it("describes the same independent choices in Spanish", () => {
+    const source = privacySource("es");
+    expect(source).toContain("los datos de uso solo se envían si los activas");
+    expect(source).toContain(
+      "el uso queda desactivado y los fallos quedan activados",
+    );
+    expect(source).toContain("Tus elecciones anteriores se mantienen");
+    expect(source).toContain(
+      "Activar el uso no envía eventos anteriores a la activación",
+    );
+    expect(source).toContain("Consentimiento para los datos de uso");
+    expect(source).toContain("Interés legítimo para los informes de fallos");
+    expect(source).toContain("cerrar el aviso no activa los datos de uso");
+    expect(source).toContain("no deshace una petición ya iniciada");
+    expect(source).not.toContain("las dos vienen activadas");
+    expect(source).not.toContain("El UUID se crea solo al activar");
+  });
+
+  it.each(["pt", "en", "es"] as const)(
     "keeps the separate website opt-out in %s",
     (locale) => {
       const source = privacySource(locale);
@@ -90,6 +109,15 @@ describe("public telemetry disclosure parity", () => {
       previous: "Your previous choices are kept",
       futureOnly: "or events from before you enabled it",
       obsolete: "I'm already sending",
+    },
+    {
+      locale: "es",
+      dictionary: es,
+      defaults:
+        "los datos de uso quedan desactivados y los informes de fallos, activados",
+      previous: "Tus elecciones anteriores se mantienen",
+      futureOnly: "ni eventos anteriores a la activación",
+      obsolete: "Ya estoy enviando",
     },
   ])(
     "keeps the $locale desktop notice neutral about previous choices",

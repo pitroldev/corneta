@@ -11,7 +11,7 @@ export const sourceImpactSchema = z
     declarations: z.array(
       z
         .object({
-          article: z.string().regex(/^(?:pt-BR|en)\/[^\s]+\.mdx$/u),
+          article: z.string().regex(/^(?:pt-BR|en|es)\/[^\s]+\.mdx$/u),
           source: z.string().regex(/^[^\s\\]+$/u),
           sourceBlob: z.string().regex(/^[0-9a-f]{40}$/u),
           reason: z.string().trim().min(30),

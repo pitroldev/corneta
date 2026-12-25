@@ -603,6 +603,7 @@ pub(crate) fn youtube_logout(app: &AppHandle) -> Result<SignOutOutcome, String> 
             Some(t) => post_revoke_form(
                 "youtube",
                 "https://oauth2.googleapis.com/revoke",
+                None,
                 &[("token", &t)],
             ),
         },
@@ -1597,7 +1598,7 @@ mod tests {
         assert!(google_oauth_err(401, &e, Locale::En).contains("OAuth client"));
         assert!(google_oauth_err(0, &serde_json::json!({}), pt).contains("sem conexão"));
         let e2 = serde_json::json!({ "error": "token=private-fixture", "error_description": "https://user:private-fixture@example.invalid" });
-        for locale in [Locale::PtBr, Locale::En] {
+        for locale in Locale::ALL {
             let message = google_oauth_err(400, &e2, locale);
             assert!(!message.contains("private-fixture"));
             assert!(!message.contains("https://"));

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-// Satori reads WOFF but not WOFF2. The Latin subsets cover Portuguese accents and typographic punctuation.
+// Satori reads WOFF but not WOFF2. The Latin subsets cover Portuguese and Spanish accents and typographic punctuation.
 const FONT_FILES = [
   {
     name: "Baloo 2",

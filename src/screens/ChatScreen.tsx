@@ -78,7 +78,7 @@ import {
   CHAT_PROVIDERS,
   chatProvider,
 } from "../platforms";
-import { ACCOUNT_UI, CHAT_UI } from "../platforms/ui";
+import { ACCOUNT_UI, accountPanels, CHAT_UI } from "../platforms/ui";
 import {
   AlertCountLabel,
   LiveAlertsFeed,
@@ -316,6 +316,7 @@ export function ChatScreen() {
   const canLoginSomewhere = accountsWithChannel.some(
     (account) => ACCOUNT_UI[account.id]?.setupAvailable,
   );
+  const listedAccounts = accountPanels(sources, chatLogin);
 
   const doConnect = async () => {
     if (IS_TAURI && !configured) {
@@ -764,7 +765,7 @@ export function ChatScreen() {
                 <p className="text-xs text-ink-muted">
                   {t("chat.account.desktopOnly")}
                 </p>
-              ) : accountsWithChannel.length === 0 ? (
+              ) : listedAccounts.length === 0 ? (
                 <p className="text-xs text-ink-muted">
                   {bold(t, "chat.account.needChannel")}
                 </p>
@@ -786,9 +787,9 @@ export function ChatScreen() {
                     {privacyAfter}
                   </p>
                   <div className="flex flex-col gap-2">
-                    {accountsWithChannel.map((account) => {
-                      const Panel = ACCOUNT_UI[account.id]?.AccountPanel;
-                      return Panel && <Panel key={account.id} />;
+                    {listedAccounts.map((id) => {
+                      const Panel = ACCOUNT_UI[id]?.AccountPanel;
+                      return Panel && <Panel key={id} />;
                     })}
                   </div>
                   <p className="mt-3 text-[11px] text-ink-faint">

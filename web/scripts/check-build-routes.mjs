@@ -5,11 +5,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // Portuguese collection URLs are public without a prefix and rewritten to the internal locale route;
-// the Portuguese home and English pages are public under their own prefix.
+// the Portuguese home and the English and Spanish pages are public under their own prefix.
 export function internalRoute(pathname) {
   if (pathname === "/") return "/pt-BR";
-  if (pathname === "/pt-BR" || pathname.startsWith("/pt-BR/")) return pathname;
-  if (pathname === "/en" || pathname.startsWith("/en/")) return pathname;
+  if (/^\/(?:pt-BR|en|es)(?:\/|$)/.test(pathname)) return pathname;
   return `/pt-BR${pathname}`;
 }
 

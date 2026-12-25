@@ -142,8 +142,8 @@
     {
       "article": "en/guides/quality/twitch-youtube-kick-bitrate.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
-      "reason": "The upload estimate and quality mode controls still distinguish copied and encoded outputs. The bitrate examples and destination presets cited here are unchanged."
+      "sourceBlob": "ff8e0bc95f2f4ba07aee397b0c62fdeb11589728",
+      "reason": "Only the wording that joins the platform names in the vertical warning changed. The modes, destination overrides, upload estimate and bitrates cited here are the same."
     },
     {
       "article": "en/guides/quality/why-stream-lags.mdx",
@@ -226,8 +226,8 @@
     {
       "article": "en/help/quality/quality-modes.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
-      "reason": "The quality screen still offers the same three modes and per-destination overrides. The changes preserve the described output behavior."
+      "sourceBlob": "ff8e0bc95f2f4ba07aee397b0c62fdeb11589728",
+      "reason": "Only the wording that joins the platform names in the vertical warning changed. The modes, destination overrides, upload estimate and bitrates cited here are the same."
     },
     {
       "article": "en/help/quality/stream-metrics.mdx",
@@ -490,8 +490,8 @@
     {
       "article": "pt-BR/guides/quality/twitch-youtube-kick-bitrate.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
-      "reason": "The upload estimate and quality mode controls still distinguish copied and encoded outputs. The bitrate examples and destination presets cited here are unchanged."
+      "sourceBlob": "ff8e0bc95f2f4ba07aee397b0c62fdeb11589728",
+      "reason": "Only the wording that joins the platform names in the vertical warning changed. The modes, destination overrides, upload estimate and bitrates cited here are the same."
     },
     {
       "article": "pt-BR/guides/quality/why-stream-lags.mdx",
@@ -580,8 +580,8 @@
     {
       "article": "pt-BR/help/quality/quality-modes.mdx",
       "source": "src/screens/EncodingScreen.tsx",
-      "sourceBlob": "116b34934e791e44f24175b5e2dad722e287aa88",
-      "reason": "The quality screen still offers the same three modes and per-destination overrides. The changes preserve the described output behavior."
+      "sourceBlob": "ff8e0bc95f2f4ba07aee397b0c62fdeb11589728",
+      "reason": "Only the wording that joins the platform names in the vertical warning changed. The modes, destination overrides, upload estimate and bitrates cited here are the same."
     },
     {
       "article": "pt-BR/help/quality/stream-metrics.mdx",

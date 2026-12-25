@@ -1,3 +1,4 @@
+import { localePath } from "../i18n/locale";
 import type {
   EditorialCollection,
   EditorialLocale,
@@ -8,12 +9,11 @@ export function editorialCollectionHref(
   locale: EditorialLocale,
   collection: EditorialCollection,
 ): string {
-  const localePrefix = locale === "en" ? "/en" : "";
-  return `${localePrefix}/${collection}`;
+  return localePath(locale, `/${collection}`);
 }
 
 export function editorialSearchHref(locale: EditorialLocale): string {
-  return locale === "en" ? "/en/search" : "/search";
+  return localePath(locale, "/search");
 }
 
 export function editorialCategoryHref(

@@ -45,6 +45,18 @@ it("groups punctuation, accents and equivalent wording but preserves meaningful 
     questionKey("Você não vai jogar?"),
   );
 });
+it("groups the Spanish wordings of a question too", () => {
+  const same = (a: string, b: string) =>
+    expect(questionKey(a)).toBe(questionKey(b));
+  same("¿Cuándo empieza el directo?", "a que hora empieza el stream??");
+  same("¿Cuál es tu config?", "cual es la configuración?");
+  same("¿Cuánto falta?", "cuanto falta");
+  same("¿Qué juego es?", "q juego es?");
+  expect(questionKey("¿Cuándo empieza?")).not.toBe(
+    questionKey("¿Cuándo termina?"),
+  );
+  expect(questionKey("Quem tá lá?")).not.toBe(questionKey("Quem tá?"));
+});
 it("counts messages separately from authors and honors split and moderation", () => {
   const list = [
     make("1"),

@@ -113,7 +113,7 @@ export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
 
   return (
     <header className="sticky top-0 z-60 border-b border-border-soft bg-night/95 backdrop-blur-[8px]">
-      <Shell className="flex min-h-17 items-center gap-5 max-[980px]:grid max-[980px]:grid-cols-[1fr_auto] max-[980px]:gap-y-0 max-[980px]:py-2 max-[980px]:gap-4 max-[420px]:gap-2.5">
+      <Shell className="flex min-h-17 items-center gap-5 max-[1024px]:grid max-[1024px]:grid-cols-[1fr_auto] max-[1024px]:gap-y-0 max-[1024px]:py-2 max-[1024px]:gap-4 max-[420px]:gap-2.5">
         <a
           className="shrink-0"
           href="#topo"
@@ -146,10 +146,10 @@ export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
               },
             ],
           }}
-          locale={<LocaleSwitch current={locale} label={langLabel} />}
+          locale={<LocaleSwitch current={locale} label={langLabel} header />}
         />
 
-        <div className="ml-auto shrink-0 max-[980px]:col-start-2 max-[980px]:row-start-2">
+        <div className="ml-auto shrink-0 max-[1024px]:col-start-2 max-[1024px]:row-start-2">
           <DownloadButton
             t={t}
             locale={locale}
@@ -289,6 +289,7 @@ export function Hero({ t, locale }: { t: T; locale: Locale }) {
             src: media.video.captions,
             lang: locale,
             label: t("hero.video.captions"),
+            on: media.video.language !== locale,
           }}
           copy={{
             play: t("hero.video.play"),

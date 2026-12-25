@@ -26,6 +26,16 @@ const CRASH: Record<Locale, Record<string, string>> = {
     errorId: "Error ID",
     chatTitle: "Couldn't load the chat — close and reopen this window.",
   },
+  es: {
+    title: "Esta pantalla falló",
+    titleApp: "Corneta tropezó",
+    body: "No pude mostrar esta pantalla. Las demás siguen funcionando: cambia de pantalla o inténtalo de nuevo. (Si pasa siempre, envíame el texto de aquí abajo.)",
+    details: "Detalles técnicos",
+    copy: "Copiar el error",
+    retry: "Intentar de nuevo",
+    errorId: "ID del error",
+    chatTitle: "No pude cargar el chat: cierra y vuelve a abrir esta ventana.",
+  },
 };
 
 /** Resolve the fallback locale without hooks or dictionary chunks, including in the chat webview. */

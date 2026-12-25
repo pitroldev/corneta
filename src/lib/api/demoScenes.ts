@@ -1,3 +1,5 @@
+import type { Locale } from "../i18n/locale";
+
 /** Drawn stand-ins for what OBS would show in each scene. */
 const drawing = (body: string) =>
   "data:image/svg+xml;utf8," +
@@ -63,7 +65,9 @@ const BREAK = drawing(
 );
 
 /** Scenes of a pretend OBS, named in the streamer's language. */
-export const demoScenes = (portuguese: boolean): Record<string, string> =>
-  portuguese
-    ? { Jogo: GAME, "Só conversa": TALK, Intervalo: BREAK }
-    : { Game: GAME, "Just chatting": TALK, Break: BREAK };
+export const demoScenes = (locale: Locale): Record<string, string> =>
+  ({
+    "pt-BR": { Jogo: GAME, "Só conversa": TALK, Intervalo: BREAK },
+    en: { Game: GAME, "Just chatting": TALK, Break: BREAK },
+    es: { Juego: GAME, "Solo charla": TALK, Pausa: BREAK },
+  })[locale];

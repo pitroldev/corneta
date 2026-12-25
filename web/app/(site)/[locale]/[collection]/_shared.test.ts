@@ -27,14 +27,21 @@ describe("editorial metadata boundary", () => {
   });
 
   it("omits hreflang for partial translations", () => {
+    const missing = { canonical: "/guides/quality", languages: {} };
     expect(
       completeLanguageAlternates("/guides/quality", {
         "pt-BR": "/guides/quality",
       }),
-    ).toEqual({ canonical: "/guides/quality", languages: {} });
+    ).toEqual(missing);
+    expect(
+      completeLanguageAlternates("/guides/quality", {
+        "pt-BR": "/guides/quality",
+        en: "/en/guides/quality",
+      }),
+    ).toEqual(missing);
   });
 
-  it("emits the complete translation pair and factual article hero in Open Graph", () => {
+  it("emits the complete translation set and factual article hero in Open Graph", () => {
     const metadata = buildEditorialMetadata({
       locale: "en",
       canonical: "/en/guides/quality/choose-bitrate",
@@ -45,6 +52,7 @@ describe("editorial metadata boundary", () => {
       alternates: {
         "pt-BR": "/guides/quality/choose-bitrate",
         en: "/en/guides/quality/choose-bitrate",
+        es: "/es/guides/quality/choose-bitrate",
       },
       image: {
         url: "/images/editorial/guides/choose-bitrate.webp",
@@ -66,6 +74,7 @@ describe("editorial metadata boundary", () => {
         languages: {
           "pt-BR": "/guides/quality/choose-bitrate",
           en: "/en/guides/quality/choose-bitrate",
+          es: "/es/guides/quality/choose-bitrate",
           "x-default": "/en/guides/quality/choose-bitrate",
         },
       },
@@ -73,6 +82,8 @@ describe("editorial metadata boundary", () => {
       other: { "corneta:content-id": "guide_choose_bitrate_en" },
       openGraph: {
         type: "article",
+        locale: "en_US",
+        alternateLocale: ["pt_BR", "es_ES"],
         url: "/en/guides/quality/choose-bitrate",
         images: [
           {
@@ -103,6 +114,13 @@ describe("editorial metadata boundary", () => {
       description: "Direct answers for using Corneta.",
       indexable: false,
     });
+    const spanish = buildEditorialMetadata({
+      locale: "es",
+      canonical: "/es/help",
+      title: "Centro de ayuda",
+      description: "Respuestas directas para usar Corneta.",
+      indexable: false,
+    });
 
     expect(portuguese.title).toEqual({ absolute: longTitle });
     expect(portuguese.openGraph?.images).toEqual([
@@ -116,6 +134,12 @@ describe("editorial metadata boundary", () => {
       expect.objectContaining({
         url: expect.stringMatching(/\/opengraph-image\/en$/),
         alt: expect.stringContaining("one stream"),
+      }),
+    ]);
+    expect(spanish.openGraph?.images).toEqual([
+      expect.objectContaining({
+        url: expect.stringMatching(/\/opengraph-image\/es$/),
+        alt: expect.stringContaining("un stream"),
       }),
     ]);
   });

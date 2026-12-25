@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { PostHogConfig } from "posthog-js/dist/module.no-external";
 import { createTelemetryTransport } from "./telemetry-transport";
-import { detectSystemLocale } from "./i18n/locale";
+import { detectSystemLocale, isLocale } from "./i18n/locale";
 import {
   EMPTY_TELEMETRY_STATUS,
   errorFromWindowEvent,
@@ -721,7 +721,7 @@ function announceTelemetryChange(): void {
 }
 
 export function setTelemetryLocale(value: string): void {
-  locale = value === "pt-BR" ? "pt-BR" : "en";
+  locale = isLocale(value) ? value : "en";
 }
 
 export async function setTelemetryConsent(input: {

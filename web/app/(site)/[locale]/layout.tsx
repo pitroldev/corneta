@@ -6,6 +6,7 @@ import { TITLE_TEMPLATE } from "@/lib/page-title";
 import { socialImage } from "@/lib/social-image";
 import {
   isLocale,
+  languagePaths,
   LOCALES,
   OG_LOCALE,
   localePath,
@@ -49,11 +50,7 @@ function searchVerification(): Metadata["verification"] | undefined {
 function alternatesFor(locale: Locale) {
   return {
     canonical: localePath(locale),
-    languages: {
-      "pt-BR": localePath("pt-BR"),
-      en: localePath("en"),
-      "x-default": "/",
-    },
+    languages: { ...languagePaths(localePath), "x-default": "/" },
   };
 }
 

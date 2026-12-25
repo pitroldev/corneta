@@ -10,21 +10,24 @@ const sitemap = (...paths) =>
     .join("")}</urlset>`;
 
 describe("build route check", () => {
-  it("maps public Portuguese and English URLs to internal locale routes", () => {
+  it("maps public URLs in every language to internal locale routes", () => {
     expect(internalRoute("/")).toBe("/pt-BR");
     expect(internalRoute("/help/getting-started/first-stream")).toBe(
       "/pt-BR/help/getting-started/first-stream",
     );
     expect(internalRoute("/en")).toBe("/en");
     expect(internalRoute("/en/legal/privacy")).toBe("/en/legal/privacy");
+    expect(internalRoute("/es")).toBe("/es");
+    expect(internalRoute("/es/legal/privacy")).toBe("/es/legal/privacy");
+    expect(internalRoute("/essay")).toBe("/pt-BR/essay");
   });
 
   it("accepts a sitemap whose URLs all have prerendered pages", () => {
     const manifest = {
-      routes: { "/pt-BR": {}, "/pt-BR/help": {}, "/en": {} },
+      routes: { "/pt-BR": {}, "/pt-BR/help": {}, "/en": {}, "/es": {} },
     };
     expect(
-      sitemapPathsWithoutPage(sitemap("/", "/help", "/en"), manifest),
+      sitemapPathsWithoutPage(sitemap("/", "/help", "/en", "/es"), manifest),
     ).toEqual([]);
   });
 

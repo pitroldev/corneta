@@ -2,7 +2,7 @@
 import type { MessageKey, T } from "./i18n";
 
 // Content revision date, not build time; used by sitemap lastModified.
-export const CONTENT_UPDATED_ISO = "2026-10-21";
+export const CONTENT_UPDATED_ISO = "2026-12-25";
 
 export type Faq = { question: string; answer: string };
 

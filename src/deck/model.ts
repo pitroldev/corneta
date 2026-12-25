@@ -1,3 +1,4 @@
+import type { LanguageSetting } from "../lib/i18n/locale";
 import { DESTINATIONS } from "../platforms/destinations";
 import type {
   CounterState,
@@ -26,7 +27,7 @@ export interface DeckMark {
 }
 
 export interface DeckState {
-  lang: "auto" | "pt-BR" | "en";
+  lang: LanguageSetting;
   pc: string;
   /** The PC clock when the state was built. */
   now: number;

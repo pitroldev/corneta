@@ -1,0 +1,67 @@
+---
+contentId: help_test_upload_es
+title: "Cómo medir tu velocidad de subida antes de transmitir"
+description: "Mide en Corneta la subida que tienes disponible y compárala con la que piden tu modo de calidad y las plataformas elegidas antes de salir en vivo."
+summary: "Abre Calidad y haz clic en medir ahora. Corneta compara el resultado con el total estimado de las salidas; prueba con la escena y la red en el estado en que las vas a usar."
+locale: es
+collection: help
+kind: help
+category: quality
+slug: test-upload
+translationKey: test-upload
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: medir la subida en Corneta antes de salir en vivo
+related:
+  - guide_multistream_upload_speed_es
+  - guide_twitch_youtube_kick_bitrate_es
+  - help_quality_modes_es
+sources:
+  - title: Corneta upload test
+    kind: internal
+    repoPath: src-tauri/src/commands.rs
+    reviewedAt: 2026-12-01
+images:
+  - baseName: corneta-upload-test-result-es
+    alt: "Pantalla Calidad con 27 Mbps medidos y el ancho de banda que necesita cada modo."
+    caption: "El resultado aparece junto al total necesario; el margen cambia cuando cambias de modo o de plataforma."
+---
+
+## Antes de medir
+
+Vale para Corneta 0.6.0 en Windows 11. Conecta tu PC como va a estar durante el stream, cierra las copias de seguridad que suben archivos y deja que las demás personas de la red la usen como siempre. Una prueba con la red vacía puede prometer un margen que desaparece de noche.
+
+## Haz la prueba
+
+1. Abre **Calidad**.
+2. Elige **Tal cual**, **Inteligente** o **A medida**.
+3. Haz clic en **medir ahora**.
+4. Espera a que aparezca el valor en **Tu internet sube**.
+5. Compáralo con la subida que muestra cada modo.
+
+<ContentImage baseName="corneta-upload-test-result-es" />
+
+Lo esperado es **cabe de sobra en tu subida**. Si el margen queda justo, baja el bitrate, usa menos recodificaciones o prueba con cable.
+
+## Si el resultado no coincide con el stream
+
+| Síntoma                                   | Causa probable          | Cómo confirmarlo                           | Solución                           |
+| ----------------------------------------- | ----------------------- | ------------------------------------------ | ---------------------------------- |
+| prueba alta, el stream pierde la conexión | ruta o variación corta  | mira los fotogramas perdidos en OBS        | cable, otra ingesta, menos bitrate |
+| el resultado cambia mucho                 | Wi-Fi o red compartida  | repite a distintas horas                   | estabiliza la conexión             |
+| solo se cae una plataforma                | la ruta de ese destino  | compara los estados en la pantalla En vivo | prueba otra ingesta                |
+| la prueba no termina                      | firewall o sin internet | prueba otra conexión                       | permite Corneta y repite           |
+
+Si sigue pasando, anota la hora, el modo y el valor medido. No compartas tu clave, tu IP, el nombre de tu PC ni registros completos.

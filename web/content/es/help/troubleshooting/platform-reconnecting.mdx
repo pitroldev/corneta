@@ -1,0 +1,86 @@
+---
+contentId: help_platform_reconnecting_es
+title: "Una plataforma se reconecta sin parar y las demás están bien"
+description: "Prueba la clave, el servidor, el preset y la ruta del destino afectado sin tumbar las plataformas que siguen al aire en tu multistream."
+summary: "Pausa solo la plataforma que se está reconectando, prueba el servidor en su tarjeta y revisa la clave, la ingesta y los límites. Si las demás siguen Al aire, no reinicies todo el stream."
+locale: es
+collection: help
+kind: troubleshooting
+category: troubleshooting
+slug: platform-reconnecting
+translationKey: platform-reconnecting
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: una plataforma se reconecta sin parar en Corneta
+related:
+  - guide_one_platform_disconnected_es
+  - help_stream_statuses_es
+  - help_export_safe_diagnostic_es
+sources:
+  - title: Corneta independent target reconnect
+    kind: internal
+    repoPath: src-tauri/src/engine.rs
+    reviewedAt: 2026-12-20
+  - title: Corneta ingest server recovery and platform checks
+    kind: internal
+    repoPath: src-tauri/src/commands.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta target stall and encoder fallback policy
+    kind: internal
+    repoPath: src-tauri/src/engine_policy.rs
+    reviewedAt: 2026-11-15
+  - title: KICK OBS or Streamlabs not connecting
+    kind: official
+    url: https://help.kick.com/en/articles/14994318-obs-or-streamlabs-not-connecting-to-kick
+    reviewedAt: 2026-08-01
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla Plataformas con tarjetas independientes para Twitch, YouTube y Kick."
+    caption: "Haz la prueba y la corrección en la tarjeta afectada; las demás claves y salidas no tienen por qué cambiar."
+---
+
+## Aísla el destino
+
+1. En la pantalla **En vivo**, confirma que las demás plataformas estén **Al aire**.
+2. Haz clic en **Pausar** en el destino que no deja de reconectarse.
+3. Abre **Plataformas**.
+4. En la tarjeta afectada, haz clic en **Probar el servidor**.
+5. Revisa la clave y la URL en el panel oficial de la plataforma.
+6. Revisa el bitrate, el códec, la resolución y los FPS en **Calidad**.
+7. Vuelve a **En vivo** y haz clic en **Reanudar**.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+## Elige el camino
+
+| Confirmación                                                           | Causa probable                            | Solución                                                       |
+| ---------------------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
+| falla la prueba del servidor                                           | ruta, DNS, firewall o ingesta             | usa una dirección oficial alternativa                          |
+| se autentica y después se cae                                          | clave o regla de la plataforma            | restablece la clave y revisa el preset                         |
+| el bitrate supera el límite                                            | ajustes incompatibles                     | baja solo ese destino                                          |
+| el panel oficial muestra un incidente                                  | plataforma no disponible                  | déjala en pausa y espera                                       |
+| empiezan a caerse todas                                                | subida local                              | baja el total y prueba tu red                                  |
+| se reconectan todas juntas y aparece **El servidor de ingesta volvió** | el servidor de ingesta se cayó en tu PC   | ninguna; Corneta ya lo volvió a levantar                       |
+| Corneta dice **Falló el codificador de la tarjeta gráfica**            | el encoder de la GPU falló en ese destino | ninguna; Corneta pasó a x264 hasta el final del stream         |
+| la plataforma confirma el stream, pero avisa algo                      | un ajuste fuera de lo que recomienda      | **Corregir ahora** en la fila del destino y después ajusta OBS |
+| la plataforma todavía no muestra el stream                             | clave de otro canal                       | usa la clave del canal de la cuenta conectada                  |
+
+El conector intenta volver por su cuenta: si el destino pasa 15 segundos sin enviar nada, o 25 segundos sin que la plataforma termine de abrir la conexión, Corneta lo reconecta. Pero insistir no corrige una credencial que no vale. Si restableciste la clave, cámbiala también en Corneta.
+
+Con la cuenta de la plataforma conectada, la fila del destino dice si la propia plataforma confirma el stream. Mira [qué significa cada estado](/es/help/troubleshooting/stream-statuses) para entender cada aviso.
+
+## Si eso no lo resolvió
+
+Anota la plataforma, la hora, el estado anterior, el mensaje y si pasó la prueba del servidor. Exporta el diagnóstico seguro. Nunca envíes una clave de transmisión, un token ni una URL que lleve una credencial.

@@ -1,7 +1,7 @@
-export const LOCALES = ["pt-BR", "en"] as const;
+export const LOCALES = ["pt-BR", "en", "es"] as const;
 export type Locale = (typeof LOCALES)[number];
 
-/** Visitors get English unless they signal Portuguese. */
+/** Visitors get English unless they signal Portuguese or Spanish. */
 export const DEFAULT_LOCALE: Locale = "en";
 
 // An explicit cookie preference must override automatic language negotiation.
@@ -18,14 +18,25 @@ export function localePath(locale: Locale, path = "/"): string {
   return `/${locale}${clean}`;
 }
 
+/** The same page's address in every language. */
+export function languagePaths(
+  hrefFor: (locale: Locale) => string,
+): Record<Locale, string> {
+  return Object.fromEntries(
+    LOCALES.map((locale) => [locale, hrefFor(locale)]),
+  ) as Record<Locale, string>;
+}
+
 export const LOCALE_LABEL: Record<Locale, string> = {
   "pt-BR": "Português",
   en: "English",
+  es: "Español",
 };
 
 export const OG_LOCALE: Record<Locale, string> = {
   "pt-BR": "pt_BR",
   en: "en_US",
+  es: "es_ES",
 };
 
 interface Preference {
@@ -55,6 +66,7 @@ function matchLocale(tag: string): Locale | null {
   const base = tag.split("-")[0];
   if (base === "pt") return "pt-BR";
   if (base === "en") return "en";
+  if (base === "es") return "es";
   return null;
 }
 

@@ -1,0 +1,71 @@
+---
+contentId: help_brb_screen_es
+title: "Cómo usar y personalizar la pantalla YA VUELVO"
+description: "Activa la protección de Corneta contra las caídas de señal, elige la pantalla predeterminada o un archivo tuyo y pruébala antes de salir en vivo."
+summary: "Activa Protección contra caídas en Ajustes → Seguridad en vivo. La pantalla YA VUELVO entra cuando desaparece la señal después de que el stream empezó, y también puedes activarla a mano."
+locale: es
+collection: help
+kind: help
+category: streaming-software
+slug: brb-screen
+translationKey: brb-screen
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: configurar la pantalla YA VUELVO de Corneta
+related:
+  - guide_obs_closed_during_stream_es
+  - help_stream_statuses_es
+  - help_auto_bitrate_es
+sources:
+  - title: Corneta BE RIGHT BACK settings
+    kind: internal
+    repoPath: src/screens/SettingsScreen.tsx
+    reviewedAt: 2026-12-01
+  - title: Corneta continuity compositor
+    kind: internal
+    repoPath: src-tauri/src/compositor.rs
+    reviewedAt: 2026-12-01
+images:
+  - baseName: corneta-live-safety-settings-es
+    alt: "Ajustes de Seguridad en vivo con la Protección contra caídas y el selector de la pantalla YA VUELVO."
+    caption: "La etiqueta Activo confirma que la protección va a estar disponible cuando empiece el próximo stream."
+---
+
+## Actívala antes del stream
+
+1. Abre **Ajustes**.
+2. Ve a **Seguridad en vivo**.
+3. Activa **Protección contra caídas (YA VUELVO)**.
+4. Confirma la etiqueta **Activo**.
+5. Elige **Usar la predeterminada de Corneta** o **Elegir un archivo mío** (imagen o video).
+
+<ContentImage baseName="corneta-live-safety-settings-es" />
+
+Con tu propio archivo, Corneta copia el contenido elegido a sus ajustes locales. El video se repite en bucle y puede tener sonido. Mira la vista previa antes de ¡VAMOS EN VIVO!
+
+## Prueba el regreso
+
+Haz un stream no listado, espera a que entre la señal y cierra tu programa de transmisión. El destino debería pasar a **YA VUELVO al aire** sin desconectarse. Abre el programa de nuevo y confirma que vuelve tu contenido.
+
+## Síntomas comunes
+
+| Síntoma                                   | Causa probable                                                                           | Solución                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| destino en **Esperando señal**            | el programa todavía no transmitió; YA VUELVO solo entra después de la primera señal real | inicia la transmisión en el programa                     |
+| la pantalla no entra después de una caída | la protección no estaba activa                                                           | termina el stream, actívala y haz otra prueba            |
+| tu archivo no abre                        | el formato, o no se puede acceder al archivo                                             | vuelve a la pantalla predeterminada y elige otro archivo |
+| el contenido vuelve sin audio             | el audio todavía no llegó o hay una pausa manual activa                                  | revisa el programa y haz clic en **¡Volví!**             |
+
+YA VUELVO no cubre fallos de tu internet, de la electricidad ni de todo el equipo. No compartas un archivo con datos personales ni uses un secreto como parte del diseño.

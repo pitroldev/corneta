@@ -91,11 +91,15 @@ export function obsConfigured(
   return obs.reachable ? obs.pointingAtCorneta : manual;
 }
 
+/** Spanish "y" turns into "e" before an /i/ sound: "Kick e Instagram". */
+const STARTS_WITH_I = /^h?i(?![aeou])/i;
+
 /** Names joined as a sentence: "Twitch, YouTube e Kick". */
 export function joinNames(names: string[], t: I18n["t"]): string {
   if (names.length <= 1) return names.join("");
-  return t("golive.list.join", {
-    head: names.slice(0, -1).join(", "),
-    last: names[names.length - 1],
-  });
+  const last = names[names.length - 1];
+  return t(
+    STARTS_WITH_I.test(last) ? "golive.list.joinBeforeI" : "golive.list.join",
+    { head: names.slice(0, -1).join(", "), last },
+  );
 }

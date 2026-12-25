@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishedEditorialDocument } from "./editorial/types";
-import { localePath } from "./i18n";
+import { LOCALES, localePath } from "./i18n";
 import { editorialArticleJsonLd, homeJsonLd } from "./seo";
 import { siteUrl } from "./site";
 
@@ -13,12 +13,12 @@ describe("download structured data", () => {
     "https://example.com/obsolete-installer.exe",
     "https://github.com/pitroldev/corneta/releases/download/v0.1.0/Corneta_0.1.0_x64-setup.exe",
   ])(
-    "ignores the obsolete download setting %s in both locales",
+    "ignores the obsolete download setting %s in every locale",
     async (legacyUrl) => {
       vi.stubEnv("NEXT_PUBLIC_PRIMARY_CTA_URL", legacyUrl);
       vi.resetModules();
       const { homeJsonLd } = await import("./seo");
-      for (const locale of ["pt-BR", "en"] as const) {
+      for (const locale of LOCALES) {
         const downloadUrl = new URL(
           localePath(locale) + "#desktop-downloads",
           siteUrl,
@@ -38,8 +38,8 @@ describe("download structured data", () => {
 });
 
 describe("video structured data", () => {
-  it("dates the upload with a time and a time zone in both locales", () => {
-    for (const locale of ["pt-BR", "en"] as const) {
+  it("dates the upload with a time and a time zone in every locale", () => {
+    for (const locale of LOCALES) {
       const video = homeJsonLd(locale)["@graph"].find(
         (node) => node["@type"] === "VideoObject",
       );
@@ -50,6 +50,16 @@ describe("video structured data", () => {
         ),
       );
     }
+  });
+
+  it("declares the spoken language, which is English on the Spanish page", () => {
+    const spoken = LOCALES.map(
+      (locale) =>
+        homeJsonLd(locale)["@graph"].find(
+          (node) => node["@type"] === "VideoObject",
+        ) as { inLanguage?: string } | undefined,
+    ).map((video) => video?.inLanguage);
+    expect(spoken).toEqual(["pt-BR", "en", "en"]);
   });
 });
 

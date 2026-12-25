@@ -34,7 +34,7 @@ const raw = [
   .join("\n");
 
 describe("report tasks", () => {
-  it.each(["constructor", "toString", "__proto__", "es"])(
+  it.each(["constructor", "toString", "__proto__", "fr"])(
     "rejects unsupported report locale %s before loading messages",
     async (locale) => {
       const run = createReportTaskRunner();

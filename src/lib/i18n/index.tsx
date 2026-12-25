@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   DEFAULT_LOCALE,
+  isLocale,
   resolveLocale,
   type LanguageSetting,
   type Locale,
@@ -38,6 +39,13 @@ const MAIN_LOADERS = {
     ]);
     return { ...part.main, ...common.shared } as Dict;
   },
+  es: async () => {
+    const [part, common] = await Promise.all([
+      import("./main-es"),
+      import("./shared-es"),
+    ]);
+    return { ...part.main, ...common.shared } as Dict;
+  },
 };
 const DECK_LOADERS = {
   "pt-BR": async () => {
@@ -54,6 +62,13 @@ const DECK_LOADERS = {
     ]);
     return { ...part.deck, ...common.shared } as Dict;
   },
+  es: async () => {
+    const [part, common] = await Promise.all([
+      import("./deck-es"),
+      import("./shared-es"),
+    ]);
+    return { ...part.deck, ...common.shared } as Dict;
+  },
 };
 const REPORTS_LOADERS = {
   "pt-BR": async () => {
@@ -67,6 +82,13 @@ const REPORTS_LOADERS = {
     const [part, common] = await Promise.all([
       import("./reports-en"),
       import("./shared-en"),
+    ]);
+    return { ...part.reports, ...common.shared } as Dict;
+  },
+  es: async () => {
+    const [part, common] = await Promise.all([
+      import("./reports-es"),
+      import("./shared-es"),
     ]);
     return { ...part.reports, ...common.shared } as Dict;
   },
@@ -104,7 +126,7 @@ export function I18nProvider({
     if (language === undefined) {
       try {
         const cached = localStorage.getItem("corneta.locale");
-        if (cached === "en" || cached === "pt-BR") return cached;
+        if (cached && isLocale(cached)) return cached;
       } catch {
         /* Storage is optional in restricted webviews. */
       }

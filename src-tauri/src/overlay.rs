@@ -608,6 +608,7 @@ mod tests {
         ] {
             assert_eq!(page.matches(PAGE_LANG).count(), 1);
             assert!(with_lang(page, Locale::PtBr).contains("<html lang=\"pt-BR\">"));
+            assert!(with_lang(page, Locale::Es).contains("<html lang=\"es\">"));
             assert!(with_lang(page, Locale::En).contains(PAGE_LANG));
         }
         for page in [HIGHLIGHT_OVERLAY_HTML, COUNTER_OVERLAY_HTML] {
@@ -697,7 +698,7 @@ mod tests {
             assert!(diagnostic.contains("port=1234 kind=AddrInUse os_code=None"));
             assert!(!diagnostic.contains("privada"));
             assert!(!diagnostic.contains("private-fixture"));
-            for locale in [Locale::PtBr, Locale::En] {
+            for locale in Locale::ALL {
                 let message = error.message(locale);
                 assert!(message.contains("private-fixture"));
                 assert_ne!(message, diagnostic);
@@ -742,6 +743,9 @@ mod tests {
         assert!(error
             .message(Locale::En)
             .starts_with("couldn't open the overlay"));
+        assert!(error
+            .message(Locale::Es)
+            .starts_with("no pude abrir el overlay"));
         assert!(info(&server).is_none());
     }
 }

@@ -23,7 +23,7 @@ for name in "$main" ffmpeg ffmpeg-core mediamtx mediamtx-core; do
     END { exit !found || bad }
   ' || { echo "Unsupported deployment target: $name" >&2; exit 1; }
 done
-plutil -lint "$app/Contents/Resources/pt-BR.lproj/InfoPlist.strings"
+plutil -lint "$app/Contents/Resources/"{pt-BR,es}.lproj/InfoPlist.strings
 node scripts/check-bundle.mjs --macos-app "$app"
 
 ffmpeg="$app/Contents/MacOS/ffmpeg"

@@ -38,6 +38,24 @@
       "productVersion": "0.11.0"
     },
     {
+      "baseName": "corneta-first-live-checklist-es",
+      "originalPath": "assets/originals/getting-started/corneta-first-live-checklist-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/getting-started/corneta-first-live-checklist-es.webp",
+          "width": 1080,
+          "height": 1000,
+          "bytes": 65518
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
+    },
+    {
       "baseName": "corneta-platform-destinations",
       "originalPath": "assets/originals/multistream/corneta-platform-destinations.png",
       "derivatives": [
@@ -72,6 +90,24 @@
       "language": "en",
       "capturedAt": "2026-10-24",
       "productVersion": "0.11.0"
+    },
+    {
+      "baseName": "corneta-platform-destinations-es",
+      "originalPath": "assets/originals/multistream/corneta-platform-destinations-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/multistream/corneta-platform-destinations-es.webp",
+          "width": 1080,
+          "height": 800,
+          "bytes": 40924
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
     },
     {
       "baseName": "corneta-platform-key-setup",
@@ -110,6 +146,24 @@
       "productVersion": "0.11.0"
     },
     {
+      "baseName": "corneta-platform-key-setup-es",
+      "originalPath": "assets/originals/getting-started/corneta-platform-key-setup-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/getting-started/corneta-platform-key-setup-es.webp",
+          "width": 1080,
+          "height": 900,
+          "bytes": 49594
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
+    },
+    {
       "baseName": "corneta-obs-connection-details",
       "originalPath": "assets/originals/getting-started/corneta-obs-connection-details.png",
       "derivatives": [
@@ -144,6 +198,24 @@
       "language": "en",
       "capturedAt": "2026-10-24",
       "productVersion": "0.11.0"
+    },
+    {
+      "baseName": "corneta-obs-connection-details-es",
+      "originalPath": "assets/originals/getting-started/corneta-obs-connection-details-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/getting-started/corneta-obs-connection-details-es.webp",
+          "width": 1080,
+          "height": 900,
+          "bytes": 60306
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
     },
     {
       "baseName": "corneta-quality-modes",
@@ -182,6 +254,24 @@
       "productVersion": "0.11.0"
     },
     {
+      "baseName": "corneta-quality-modes-es",
+      "originalPath": "assets/originals/quality/corneta-quality-modes-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/quality/corneta-quality-modes-es.webp",
+          "width": 1080,
+          "height": 960,
+          "bytes": 75402
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
+    },
+    {
       "baseName": "corneta-live-safety-settings",
       "originalPath": "assets/originals/operations/corneta-live-safety-settings.png",
       "derivatives": [
@@ -216,6 +306,24 @@
       "language": "en",
       "capturedAt": "2026-10-25",
       "productVersion": "0.13.0"
+    },
+    {
+      "baseName": "corneta-live-safety-settings-es",
+      "originalPath": "assets/originals/operations/corneta-live-safety-settings-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/operations/corneta-live-safety-settings-es.webp",
+          "width": 1080,
+          "height": 800,
+          "bytes": 59030
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
     },
     {
       "baseName": "corneta-upload-test-result",
@@ -254,6 +362,24 @@
       "productVersion": "0.11.0"
     },
     {
+      "baseName": "corneta-upload-test-result-es",
+      "originalPath": "assets/originals/quality/corneta-upload-test-result-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/quality/corneta-upload-test-result-es.webp",
+          "width": 1080,
+          "height": 740,
+          "bytes": 64586
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
+    },
+    {
       "baseName": "corneta-unified-chat",
       "originalPath": "assets/originals/chat-and-alerts/corneta-unified-chat.png",
       "derivatives": [
@@ -288,6 +414,24 @@
       "language": "en",
       "capturedAt": "2026-10-24",
       "productVersion": "0.11.0"
+    },
+    {
+      "baseName": "corneta-unified-chat-es",
+      "originalPath": "assets/originals/chat-and-alerts/corneta-unified-chat-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/chat-and-alerts/corneta-unified-chat-es.webp",
+          "width": 1080,
+          "height": 900,
+          "bytes": 66918
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
     },
     {
       "baseName": "corneta-post-live-report",
@@ -326,6 +470,24 @@
       "productVersion": "0.11.0"
     },
     {
+      "baseName": "corneta-post-live-report-es",
+      "originalPath": "assets/originals/reports-and-data/corneta-post-live-report-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/reports-and-data/corneta-post-live-report-es.webp",
+          "width": 1080,
+          "height": 800,
+          "bytes": 54168
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
+    },
+    {
       "baseName": "corneta-vertical-target-settings",
       "originalPath": "assets/originals/multistream/corneta-vertical-target-settings.png",
       "derivatives": [
@@ -362,6 +524,24 @@
       "productVersion": "0.11.0"
     },
     {
+      "baseName": "corneta-vertical-target-settings-es",
+      "originalPath": "assets/originals/multistream/corneta-vertical-target-settings-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/multistream/corneta-vertical-target-settings-es.webp",
+          "width": 1080,
+          "height": 960,
+          "bytes": 66916
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
+    },
+    {
       "baseName": "corneta-vertical-reframe-editor",
       "originalPath": "assets/originals/multistream/corneta-vertical-reframe-editor.png",
       "derivatives": [
@@ -396,6 +576,24 @@
       "language": "en",
       "capturedAt": "2026-10-24",
       "productVersion": "0.11.0"
+    },
+    {
+      "baseName": "corneta-vertical-reframe-editor-es",
+      "originalPath": "assets/originals/multistream/corneta-vertical-reframe-editor-es.png",
+      "derivatives": [
+        {
+          "src": "/images/editorial/multistream/corneta-vertical-reframe-editor-es.webp",
+          "width": 1080,
+          "height": 800,
+          "bytes": 34914
+        }
+      ],
+      "kind": "screenshot",
+      "source": "corneta",
+      "rights": "owned",
+      "language": "es",
+      "capturedAt": "2026-12-25",
+      "productVersion": "0.20.1"
     }
   ]
 }

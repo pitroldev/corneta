@@ -16,7 +16,7 @@ import {
   LEGAL_UPDATED_LABEL_PT,
 } from "@/lib/legal";
 
-// Binding Portuguese text; keep the English translation aligned.
+// Binding Portuguese text; keep the English and Spanish translations aligned.
 
 const L = "pt-BR" as const;
 

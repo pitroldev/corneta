@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { BOM, toCsv, historyCells, historyCsv, seriesCsv } from "./csv";
 import { analyze, parseSession } from "../report";
 import { interpolate, type Vars } from "../i18n/locale";
@@ -14,6 +14,10 @@ const rows = (csv: string) =>
   (csv.startsWith(BOM) ? csv.slice(BOM.length) : csv).trim().split("\r\n");
 
 describe("toCsv", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("uses a BOM and semicolon separator for pt-BR spreadsheets", () => {
     const csv = toCsv([
       ["a", "b"],
@@ -42,6 +46,13 @@ describe("toCsv", () => {
 
   it("uses comma separators and decimal points for English", () => {
     expect(rows(toCsv([["a", "b"], [1.5]], "en"))).toEqual(["a,b", "1.5"]);
+  });
+
+  it("matches the spreadsheet of each Spanish-speaking country", () => {
+    vi.stubGlobal("navigator", { languages: ["es-ES"] });
+    expect(rows(toCsv([["a", "b"], [1.5]], "es"))).toEqual(["a;b", "1,5"]);
+    vi.stubGlobal("navigator", { languages: ["es-MX"] });
+    expect(rows(toCsv([["a", "b"], [1.5]], "es"))).toEqual(["a,b", "1.5"]);
   });
 
   it("escapes the separator selected by locale", () => {

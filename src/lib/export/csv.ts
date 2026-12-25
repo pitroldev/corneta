@@ -1,5 +1,5 @@
 import type { SessionData, SessionMeta, SessionSummary } from "../types";
-import type { Locale } from "../i18n/locale";
+import { formatTag, type Locale } from "../i18n/locale";
 import type { ReportAnalysis } from "../report";
 import { historyTotals, historyTitles, summaryMetrics } from "../reportHistory";
 import type { ReportI18n } from "./html";
@@ -15,10 +15,13 @@ interface Dialect {
   decimal: string;
 }
 
-const DIALECT: Record<Locale, Dialect> = {
-  "pt-BR": { sep: ";", decimal: "," },
-  en: { sep: ",", decimal: "." },
-};
+/** Excel splits columns on ";" wherever the comma is the decimal mark. */
+function dialectOf(locale: Locale): Dialect {
+  const comma = new Intl.NumberFormat(formatTag(locale))
+    .format(0.5)
+    .includes(",");
+  return comma ? { sep: ";", decimal: "," } : { sep: ",", decimal: "." };
+}
 
 /** Prefix formula-like text with an apostrophe to prevent spreadsheet execution. */
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -40,7 +43,7 @@ function cell(v: Cell, dialect: Dialect): string {
 
 /** Use a UTF-8 BOM and CRLF for Windows spreadsheet compatibility. */
 export function toCsv(rows: Cell[][], locale: Locale = "pt-BR"): string {
-  const dialect = DIALECT[locale];
+  const dialect = dialectOf(locale);
   return (
     BOM +
     rows
@@ -204,7 +207,7 @@ export function seriesCsv(
   const lastKnown: (number | null)[] = audienceChannels.map(() => null);
   let vi = 0;
 
-  const dialect = DIALECT[i18n.locale];
+  const dialect = dialectOf(i18n.locale);
   const lines = [toCsv([header], i18n.locale)];
   for (const [i, s] of d.samples.entries()) {
     const dt = i > 0 ? (s.t - d.samples[i - 1].t) / 1000 : 2;

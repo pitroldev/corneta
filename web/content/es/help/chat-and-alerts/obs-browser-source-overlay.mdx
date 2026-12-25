@@ -1,0 +1,77 @@
+---
+contentId: help_obs_overlay_es
+title: "Cómo agregar el overlay de Corneta a OBS (fuente Navegador)"
+description: "Activa el servidor local de overlays de Corneta, lleva las alertas o el chat a OBS como fuente Navegador y prueba posición, tamaño, sonido y mensajes."
+summary: "Abre Chat → Configurar → Overlays, activa la función y usa Agregar en OBS. Corneta crea una fuente Navegador local para el chat o las alertas, sin enviar el feed a un servidor externo."
+locale: es
+collection: help
+kind: help
+category: chat-and-alerts
+slug: obs-browser-source-overlay
+translationKey: obs-browser-source-overlay
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: agregar el overlay de Corneta a OBS con una fuente Navegador
+related:
+  - help_unified_chat_setup_es
+  - guide_unified_chat_rules_es
+  - help_obs_not_found_es
+sources:
+  - title: Corneta local overlay server
+    kind: internal
+    repoPath: src-tauri/src/overlay.rs
+    reviewedAt: 2026-11-20
+  - title: Corneta overlay controls
+    kind: internal
+    repoPath: src/screens/ChatScreen.tsx
+    reviewedAt: 2026-11-20
+images:
+  - baseName: corneta-unified-chat-es
+    alt: "Pantalla Chat conectada a Twitch, YouTube y Kick antes de configurar el overlay."
+    caption: "El overlay usa el mismo feed conectado; primero confirma en el panel privado de dónde vienen los mensajes."
+---
+
+## Activa el overlay
+
+Vale para la app instalada; el modo de demostración en el navegador no abre el servidor local.
+
+1. Abre **Chat → Configurar → Overlays**.
+2. Activa **Overlays para OBS**.
+3. En **Alertas**, **Chat** o **Mensaje destacado**, haz clic en **Agregar en OBS**.
+4. En OBS, confirma la nueva fuente **Navegador** en la escena actual.
+5. Coloca la fuente y ajusta su tamaño.
+6. Vuelve a Corneta y usa el botón de prueba.
+
+<ContentImage baseName="corneta-unified-chat-es" />
+
+## Ajústalo antes del stream
+
+Para las alertas, define posición, escala, duración, sonido y seguidores. Para el chat, ajusta el tamaño de la letra, el máximo de mensajes, las insignias, el icono de la plataforma, los comandos y el tiempo hasta que desaparecen los mensajes. Para **Mensaje destacado**, elige posición, tema, escala y si la tarjeta se queda en pantalla hasta que la quites (`Esc` o el botón de destacar en el Chat, en la ventana aparte o en el deck). Si la moderación borra un mensaje destacado, Corneta lo quita de la pantalla por su cuenta.
+
+La URL usa la dirección local de tu equipo y el puerto configurado. No la cambies por una IP pública ni abras el puerto en tu router.
+
+## Si no aparece
+
+| Síntoma                    | Cómo confirmarlo                         | Solución                                                 |
+| -------------------------- | ---------------------------------------- | -------------------------------------------------------- |
+| la fuente no existe en OBS | mira en la escena actual                 | haz clic de nuevo en **Agregar en OBS**                  |
+| cuadro vacío               | envía una prueba desde Corneta           | actualiza la caché de la fuente Navegador                |
+| la URL no abre             | revisa que el overlay esté activado      | desactívalo y actívalo de nuevo, y revisa el puerto      |
+| sin sonido                 | prueba la monitorización de audio en OBS | activa el sonido y las propiedades de audio de la fuente |
+
+Si sigue fallando, anota el puerto y el mensaje. No compartas los tokens de tus fuentes de alertas.

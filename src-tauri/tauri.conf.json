@@ -57,7 +57,7 @@
     },
     "windows": {
       "nsis": {
-        "languages": ["English", "PortugueseBR"],
+        "languages": ["English", "PortugueseBR", "Spanish"],
         "headerImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp"
       }

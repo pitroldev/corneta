@@ -714,7 +714,7 @@ mod engine_failure_tests {
             assert_eq!(failure.stage(), stage);
             let diagnostic = format!("engine: {failure}");
             assert_eq!(diagnostic, format!("engine: code={code} stage={stage}"));
-            for locale in [Locale::PtBr, Locale::En] {
+            for locale in Locale::ALL {
                 let text = failure.message().text(locale);
                 assert_eq!(text, message.text(locale));
                 assert!(!diagnostic.contains(&text));

@@ -418,7 +418,7 @@ export interface TelemetryContext {
   environment: "development" | "staging" | "production";
   app_version: string;
   build_sha: string;
-  locale: "pt-BR" | "en";
+  locale: "pt-BR" | "en" | "es";
   os_family: "windows" | "macos" | "linux" | "other";
 }
 
@@ -643,7 +643,7 @@ const ENUMS: Record<string, ReadonlySet<string>> = {
   severity: new Set(["error", "fatal"]),
   surface: new Set(["desktop_ui"]),
   environment: new Set(["development", "staging", "production"]),
-  locale: new Set(["pt-BR", "en"]),
+  locale: new Set(["pt-BR", "en", "es"]),
   os_family: new Set(["windows", "macos", "linux", "other"]),
   stage: TELEMETRY_STAGE_SET,
   error_code: TELEMETRY_ERROR_CODE_SET,

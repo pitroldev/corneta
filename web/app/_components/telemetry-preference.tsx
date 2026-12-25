@@ -21,6 +21,12 @@ const COPY = {
     enable: "Enable metrics",
     disable: "Disable metrics",
   },
+  es: {
+    enabled: "Las métricas sin cookies están activas en este navegador.",
+    disabled: "Las métricas están desactivadas en este navegador.",
+    enable: "Activar métricas",
+    disable: "Desactivar métricas",
+  },
 } as const;
 
 export function TelemetryPreference({ locale }: { locale: Locale }) {

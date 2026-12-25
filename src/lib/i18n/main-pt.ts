@@ -348,6 +348,8 @@ export const main = {
   "chat.loginrow.reconnect": "Reconectar",
   "chat.loginrow.signin": "Entrar",
   "chat.loginrow.signout": "Sair",
+  "chat.loginrow.signout.confirmed":
+    "Você saiu. O acesso acabou aqui e {platform}.",
   "chat.loginrow.signout.unconfirmed":
     "Saí da {label} neste PC. Não consegui confirmar a revogação lá no site — se quiser, remova a Corneta nas conexões da sua conta.",
   "chat.loginrow.unavailable": "indisponível nesta versão",
@@ -899,6 +901,7 @@ export const main = {
   "golive.join.out": "Ficou de fora desta live",
   "golive.join.title": "Transmite pra cá também, sem derrubar as outras.",
   "golive.list.join": "{head} e {last}",
+  "golive.list.joinBeforeI": "{head} e {last}",
   "golive.partial.turnedOff":
     "Deixei {names} fora desta live. Liga de novo em Plataformas quando resolver.",
   "golive.rehearsal.cta": "Ensaiar",
@@ -1445,7 +1448,6 @@ export const main = {
   "encoding.vertical.cta.hybrid": "Usar o Esperto — ele arruma isso sozinho",
   "encoding.vertical.warn.copy":
     "Em cópia vai o vídeo deitado pra **{platforms}**, que só aceita vídeo em pé — a live vai sair torta ou nem entrar.",
-  "encoding.vertical.warn.join": " e ",
   "encoding.vertical.warn.passthrough":
     "Na lata manda o vídeo deitado pra **{platforms}**, que só aceita vídeo em pé — a live vai sair torta ou nem entrar.",
   "encoding.wizard.cta.connecting": "Conectando…",

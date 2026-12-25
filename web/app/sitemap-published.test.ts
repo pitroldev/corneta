@@ -23,6 +23,16 @@ const fixtures = vi.hoisted(() => [
     },
   },
   {
+    href: "/es/guides/quality/choose-bitrate",
+    frontmatter: {
+      locale: "es",
+      collection: "guides",
+      category: "quality",
+      title: "Cómo elegir el bitrate",
+      updatedAt: "2026-08-01",
+    },
+  },
+  {
     href: "/guides/security/protect-stream-key",
     frontmatter: {
       locale: "pt-BR",
@@ -45,6 +55,7 @@ vi.mock("../lib/editorial/server", () => ({
       ? {
           "pt-BR": "/guides/quality/choose-bitrate",
           en: "/en/guides/quality/choose-bitrate",
+          es: "/es/guides/quality/choose-bitrate",
         }
       : { "pt-BR": document.href },
 }));
@@ -52,7 +63,7 @@ vi.mock("../lib/editorial/server", () => ({
 import sitemap from "./sitemap";
 
 describe("published editorial sitemap", () => {
-  it("includes hubs, categories, articles, and the hreflang pair", async () => {
+  it("includes hubs, categories, articles, and the hreflang set", async () => {
     const entries = await sitemap();
     const byPath = new Map(
       entries.map((entry) => [new URL(entry.url).pathname, entry]),
@@ -61,10 +72,13 @@ describe("published editorial sitemap", () => {
     for (const path of [
       "/guides",
       "/en/guides",
+      "/es/guides",
       "/guides/quality",
       "/en/guides/quality",
+      "/es/guides/quality",
       "/guides/quality/choose-bitrate",
       "/en/guides/quality/choose-bitrate",
+      "/es/guides/quality/choose-bitrate",
     ]) {
       expect(byPath.has(path), path).toBe(true);
     }
@@ -74,6 +88,7 @@ describe("published editorial sitemap", () => {
     ).toMatchObject({
       "pt-BR": expect.stringMatching(/\/guides\/quality\/choose-bitrate$/),
       en: expect.stringMatching(/\/en\/guides\/quality\/choose-bitrate$/),
+      es: expect.stringMatching(/\/es\/guides\/quality\/choose-bitrate$/),
       "x-default": expect.stringMatching(
         /\/en\/guides\/quality\/choose-bitrate$/,
       ),

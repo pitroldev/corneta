@@ -1,6 +1,12 @@
 import { faqsFor, featuresFor, oneLinerFor, stepsFor } from "./content";
 import { lpMedia } from "./lp-media";
-import { DEFAULT_LOCALE, localePath, translator, type Locale } from "./i18n";
+import {
+  DEFAULT_LOCALE,
+  localePath,
+  LOCALES,
+  translator,
+  type Locale,
+} from "./i18n";
 import { LEGAL_CNPJ, LEGAL_CONTACT, LEGAL_OPERATOR, legalHref } from "./legal";
 import { siteUrl } from "./site";
 import type {
@@ -36,7 +42,7 @@ const website = {
   "@id": abs("/#site"),
   url: siteUrl.toString(),
   name: "Corneta",
-  inLanguage: ["pt-BR", "en"],
+  inLanguage: LOCALES,
   publisher: { "@id": abs("/#empresa") },
 };
 
@@ -127,7 +133,7 @@ const videoFor = (locale: Locale) => {
     uploadDate: "2026-10-21T23:47:31-03:00",
     duration: `PT${Math.floor(media.video.seconds / 60)}M${media.video.seconds % 60}S`,
     contentUrl: abs(media.video.mp4),
-    inLanguage: locale,
+    inLanguage: media.video.language,
     publisher: { "@id": abs("/#empresa") },
   };
 };
@@ -149,6 +155,7 @@ export function homeJsonLd(locale: Locale = DEFAULT_LOCALE) {
 const LEGAL_NAME: Record<Locale, Record<"privacy" | "terms", string>> = {
   "pt-BR": { privacy: "Política de privacidade", terms: "Termos de uso" },
   en: { privacy: "Privacy policy", terms: "Terms of use" },
+  es: { privacy: "Política de privacidad", terms: "Términos de uso" },
 };
 
 export function legalJsonLd(kind: "privacy" | "terms", locale: Locale) {
@@ -177,7 +184,7 @@ export function legalJsonLd(kind: "privacy" | "terms", locale: Locale) {
             "@type": "ListItem",
             position: 1,
             name: "Corneta",
-            item: abs(locale === "en" ? "/en" : "/"),
+            item: abs(locale === "pt-BR" ? "/" : localePath(locale)),
           },
           { "@type": "ListItem", position: 2, name },
         ],

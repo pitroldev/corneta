@@ -185,8 +185,8 @@ export function mockApi(): CornetaApi {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
     return cfg;
   };
-  const demoScenesNow = () =>
-    demoScenes(resolveLocale(loadConfig().settings.language) === "pt-BR");
+  const demoLocale = () => resolveLocale(loadConfig().settings.language);
+  const demoScenesNow = () => demoScenes(demoLocale());
 
   const SESSIONS_KEY = "corneta.sessions";
   const loadSessions = (): Record<string, string> => {
@@ -772,10 +772,12 @@ export function mockApi(): CornetaApi {
         st.state = "error";
         st.platform = undefined;
         st.broadcast = { ended: true };
-        st.message =
-          resolveLocale(loadConfig().settings.language) === "pt-BR"
-            ? "O Instagram encerrou a live. Lá, cada uma costuma durar até 1 hora."
-            : "Instagram ended the live. Each one there usually lasts up to 1 hour.";
+        st.message = {
+          "pt-BR":
+            "O Instagram encerrou a live. Lá, cada uma costuma durar até 1 hora.",
+          en: "Instagram ended the live. Each one there usually lasts up to 1 hour.",
+          es: "Instagram terminó el stream. Ahí, cada uno suele durar hasta 1 hora.",
+        }[demoLocale()];
         continue;
       }
       // Like the native checks, platforms answer once the live has run for a while.
@@ -889,10 +891,11 @@ export function mockApi(): CornetaApi {
       const cfg = loadConfig();
       // Contributor scenario: the first start fails the way a taken ingest port does.
       if (localStorage.getItem(DEMO_START_KEY) === "portInUse") {
-        const message =
-          resolveLocale(cfg.settings.language) === "pt-BR"
-            ? `O servidor de ingestão caiu: a porta ${cfg.ingest.port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.`
-            : `The ingest server crashed: port ${cfg.ingest.port} is taken by another program or reserved by the system. Close whatever's using it and try again.`;
+        const message = {
+          "pt-BR": `O servidor de ingestão caiu: a porta ${cfg.ingest.port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.`,
+          en: `The ingest server crashed: port ${cfg.ingest.port} is taken by another program or reserved by the system. Close whatever's using it and try again.`,
+          es: `El servidor de ingesta se cayó: otro programa está usando el puerto ${cfg.ingest.port} o el sistema lo tiene reservado. Cierra lo que use ese puerto e inténtalo de nuevo.`,
+        }[demoLocale()];
         snapshot = {
           state: "error",
           startedAt: null,
@@ -1474,10 +1477,7 @@ export function mockApi(): CornetaApi {
     },
     async chatSend(text) {
       // The native app localizes its own author name and marks the message as its own.
-      const you =
-        resolveLocale(loadConfig().settings.language) === "pt-BR"
-          ? "você"
-          : "you";
+      const you = { "pt-BR": "você", en: "you", es: "tú" }[demoLocale()];
       chatMsgListeners.forEach((l) =>
         l({
           id: `me-${Date.now()}`,

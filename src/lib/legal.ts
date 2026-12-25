@@ -1,6 +1,8 @@
 // Acceptance belongs to the installation, never exportable AppConfig; imported settings must not accept terms for another user.
 // This local record controls repeat notices, not proof of identity or server-side acceptance.
 
+import type { Locale } from "./i18n/locale";
+
 export const LEGAL_SITE = "https://www.corneta.live";
 
 const LEGAL_PATHS = {
@@ -8,12 +10,18 @@ const LEGAL_PATHS = {
   privacy: "/legal/privacy",
 } as const;
 
+/** The binding Portuguese text keeps the unprefixed address. */
+const LEGAL_PREFIX: Record<Locale, string> = {
+  "pt-BR": "",
+  en: "/en",
+  es: "/es",
+};
+
 export function legalUrl(
-  locale: string,
+  locale: Locale,
   doc: keyof typeof LEGAL_PATHS,
 ): string {
-  const prefix = locale === "en" ? "/en" : "";
-  return `${LEGAL_SITE}${prefix}${LEGAL_PATHS[doc]}`;
+  return `${LEGAL_SITE}${LEGAL_PREFIX[locale]}${LEGAL_PATHS[doc]}`;
 }
 
 /** Increment only for material changes requiring renewed acceptance, independently of editorial review dates. */

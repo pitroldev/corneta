@@ -4,7 +4,7 @@ import { Mascot } from "@/app/_components/decor";
 import { ArrowIcon, CheckIcon, InfoIcon } from "@/app/_components/icons";
 import { Shell } from "@/app/_components/ui";
 import { LocaleLink } from "@/app/_components/locale-switch";
-import { localePath, type Locale } from "@/lib/i18n";
+import { LOCALES, localePath, type Locale } from "@/lib/i18n";
 import {
   LEGAL_CNPJ,
   LEGAL_CONTACT,
@@ -50,7 +50,7 @@ export function LegalHeader({ locale }: { locale: Locale }) {
           <BrandMark />
         </Link>
         <nav
-          className="ml-auto flex items-center gap-6.5 text-[0.88rem] font-[650] text-muted [&_a:hover]:text-cream"
+          className="ml-auto flex flex-wrap items-center justify-end gap-x-6.5 gap-y-1 text-[0.88rem] font-[650] text-muted max-[460px]:gap-x-4 [&_a:hover]:text-cream"
           aria-label={ui.documentsNav}
         >
           <Link href={legalHref(locale, "privacy")}>{ui.privacy}</Link>
@@ -103,13 +103,17 @@ export function LegalHero({
           {ui.version} {version}
         </span>
         <span>{ui.languageChip}</span>
-        <LocaleLink
-          className="inline-flex min-h-[30px] items-center rounded-sm bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
-          href={ui.otherLanguageHref(path)}
-          hrefLang={locale === "en" ? "pt-BR" : "en"}
-        >
-          {ui.otherLanguage}
-        </LocaleLink>
+        {LOCALES.filter((other) => other !== locale).map((other) => (
+          <LocaleLink
+            key={other}
+            className="inline-flex min-h-[30px] items-center rounded-sm bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
+            href={localePath(other, path)}
+            hrefLang={other}
+            lang={other}
+          >
+            {legalUi(other).readHere}
+          </LocaleLink>
+        ))}
       </div>
     </Shell>
   );
@@ -268,7 +272,7 @@ export function Callout({ children }: { children: React.ReactNode }) {
   return (
     <p className="mt-5 flex items-start gap-3 border-l-4 border-brass bg-paper-sunk px-[18px] py-4 text-[0.94rem] leading-[1.6] font-[550] text-ink [&>svg]:mt-0.5 [&>svg]:h-[18px] [&>svg]:w-[18px] [&>svg]:shrink-0 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:text-tomato-ink">
       <InfoIcon />
-      <span>{children}</span>
+      <span className="min-w-0 break-words">{children}</span>
     </p>
   );
 }

@@ -31,11 +31,11 @@ images: []
 ---
 ```
 
-The site publishes every article in `pt-BR` and `en`. Create the file once per
-locale, under `pt-BR/` with `locale: pt-BR` and under `en/` with `locale: en`,
-keeping the same collection, category and slug, and add the same
-`translationKey` (the slug) to both. Each file needs its own `contentId`; the
-`en` one appends `_en`.
+The site publishes every article in `pt-BR`, `en` and `es`. Create the file once
+per locale, under the folder of the same name and with that `locale`, keeping the
+same collection, category and slug, and add the same `translationKey` (the slug)
+to all of them. Each file needs its own `contentId`; the `en` one appends `_en`
+and the `es` one appends `_es`.
 
 The dates and versions are examples. Before publishing, replace them with real
 evidence and fill in `publishedAt`, `author` and `reviewedBy`, following the

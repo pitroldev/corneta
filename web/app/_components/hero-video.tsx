@@ -33,7 +33,7 @@ export function HeroVideo({
   webm: string;
   mp4: string;
   poster: { src: string; width: number; height: number };
-  captions: { src: string; lang: string; label: string };
+  captions: { src: string; lang: string; label: string; on: boolean };
   copy: HeroVideoCopy;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -173,6 +173,7 @@ export function HeroVideo({
           src={captions.src}
           srcLang={captions.lang}
           label={captions.label}
+          default={captions.on}
         />
       </video>
 

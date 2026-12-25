@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   detectSystemLocale,
+  formatTag,
   resolveLocale,
   interpolate,
   pluralSuffix,
@@ -10,16 +11,18 @@ describe("detectSystemLocale", () => {
   it("matches the base language rather than the complete tag", () => {
     expect(detectSystemLocale(["pt-PT"])).toBe("pt-BR");
     expect(detectSystemLocale(["en-GB", "en"])).toBe("en");
+    expect(detectSystemLocale(["es-419"])).toBe("es");
   });
 
   it("respects system preference order", () => {
-    expect(detectSystemLocale(["es-AR", "en-US", "pt-BR"])).toBe("en");
+    expect(detectSystemLocale(["es-AR", "en-US", "pt-BR"])).toBe("es");
+    expect(detectSystemLocale(["fr-FR", "en-US", "pt-BR"])).toBe("en");
   });
 
-  it("uses Portuguese only when the system names it, English otherwise", () => {
+  it("uses Portuguese or Spanish only when the system names it, English otherwise", () => {
     expect(detectSystemLocale(["ja", "ko"])).toBe("en");
-    expect(detectSystemLocale(["es-ES", "de"])).toBe("en");
-    expect(detectSystemLocale(["es-ES", "pt-PT"])).toBe("pt-BR");
+    expect(detectSystemLocale(["fr-FR", "de"])).toBe("en");
+    expect(detectSystemLocale(["fr-FR", "pt-PT"])).toBe("pt-BR");
     expect(detectSystemLocale([])).toBe("en");
   });
 });
@@ -60,6 +63,19 @@ describe("resolveLocale", () => {
   it("missing or invalid config falls back to the system", () => {
     expect(resolveLocale(undefined, "en")).toBe("en");
     expect(resolveLocale("klingon" as never, "en")).toBe("en");
+  });
+});
+
+describe("formatTag", () => {
+  it("keeps the variant of a Spanish-speaking system, whatever else it lists", () => {
+    expect(formatTag("es", ["en-US", "es-MX", "es-ES"])).toBe("es-MX");
+    expect(formatTag("es", ["pt-BR"])).toBe("es");
+    expect(formatTag("es", undefined)).toBe("es");
+  });
+
+  it("does not follow the system in the other languages", () => {
+    expect(formatTag("en", ["en-GB"])).toBe("en");
+    expect(formatTag("pt-BR", ["pt-PT", "es-MX"])).toBe("pt-BR");
   });
 });
 

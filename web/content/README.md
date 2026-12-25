@@ -18,16 +18,20 @@ content/
   en/
     guides/{category}/{slug}.mdx
     help/{category}/{slug}.mdx
+  es/
+    guides/{category}/{slug}.mdx
+    help/{category}/{slug}.mdx
   people.json
 ```
 
 All URL segments, categories, slugs, asset directories and filenames must be in
 English, in lowercase kebab-case. This holds even when the title, text, alt and
-caption are in Portuguese. Examples:
+caption are in Portuguese or Spanish. Examples:
 
 - `/guides/multistream/obs-multistream`;
 - `/help/getting-started/first-stream`;
 - `/en/help/troubleshooting/obs-not-found`;
+- `/es/help/troubleshooting/obs-not-found`;
 - `corneta-platform-status-connected.webp`.
 
 The allowed categories and the versioned registry
@@ -78,10 +82,11 @@ images: []
 ```
 
 The example is the `pt-BR` file, so its `title` and `primaryQuery` are in
-Portuguese. Every article is created for both locales: the `en` file lives under
+Portuguese. Every article is created for every locale: the `en` file lives under
 `en/`, sets `locale: en`, keeps the same `translationKey`, collection, category
 and slug, and needs its own `contentId` (by convention the same id with `_en`,
-here `guide_obs_multistream_en`).
+here `guide_obs_multistream_en`). The `es` file follows the same rule with `es`
+and `_es`.
 
 The dates and versions in the example are illustrative: replace them with the
 review and the tests you actually did. When publishing, add the identities and `publishedAt`. The auditor requires a reviewed source,
@@ -127,15 +132,16 @@ item in `images` must appear exactly once in the body.
 
 ## Translations
 
-The site is bilingual: all published content needs complete `pt-BR` and `en`
-versions, both published and linked by the same `translationKey`, with the same
-collection, category and slug. `content:check` fails a published article without
-that pair. Drafts may exist in a single language while the translation is not
-ready. The loader only exposes alternates when the pair is reciprocal.
+The site has three languages: all published content needs complete `pt-BR`, `en`
+and `es` versions, all published and linked by the same `translationKey`, with
+the same collection, category and slug. `content:check` fails a published article
+without that set. Drafts may exist in a single language while the translations are
+not ready. The loader only exposes alternates when the set is reciprocal.
 
 Translation does not mean copying screenshots in the wrong language. Each image
-declares `language: pt-BR`, `language: en` or `language: none`. Use `none` only
-when the visual contains no text and no localized interface.
+declares `language: pt-BR`, `language: en`, `language: es` or `language: none`.
+Use `none` only when the visual contains no text and no localized interface.
+Spanish articles follow the [Spanish notes and glossary](../../docs/VOICE-AND-TONE.md#61-spanish).
 
 ## Reproducible screenshot protocol
 

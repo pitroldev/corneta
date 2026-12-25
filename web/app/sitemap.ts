@@ -1,7 +1,12 @@
 import type { MetadataRoute } from "next";
 import { CONTENT_UPDATED_ISO } from "../lib/content";
-import { LEGAL_UPDATED_ISO, TERMS_UPDATED_ISO, legalHref } from "../lib/legal";
-import { LOCALES, localePath } from "../lib/i18n";
+import {
+  LEGAL_UPDATED_ISO,
+  TERMS_UPDATED_ISO,
+  legalAlternates,
+  legalHref,
+} from "../lib/legal";
+import { languagePaths, LOCALES, localePath } from "../lib/i18n";
 import { siteUrl } from "../lib/site";
 import {
   getPublishedEditorialAlternates,
@@ -23,14 +28,17 @@ import type {
 const at = (iso: string) => new Date(`${revisionDay(iso)}T00:00:00Z`);
 const abs = (path: string) => new URL(path, siteUrl).toString();
 
+function absolutePaths<T extends Record<string, string>>(paths: T): T {
+  return Object.fromEntries(
+    Object.entries(paths).map(([language, path]) => [language, abs(path)]),
+  ) as T;
+}
+
 function editorialLanguages(paths: Partial<Record<EditorialLocale, string>>) {
-  if (!paths["pt-BR"] || !paths.en) return undefined;
+  if (!LOCALES.every((locale) => paths[locale])) return undefined;
+  const complete = paths as Record<EditorialLocale, string>;
   return {
-    languages: {
-      "pt-BR": abs(paths["pt-BR"]),
-      en: abs(paths.en),
-      "x-default": abs(paths.en),
-    },
+    languages: absolutePaths({ ...complete, "x-default": complete.en }),
   };
 }
 
@@ -53,13 +61,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   };
   const editorial = await listPublishedEditorial();
 
-  // Emit reciprocal alternates only for complete published translation pairs.
+  // Emit reciprocal alternates only for complete published translation sets.
   const home = at(CONTENT_UPDATED_ISO);
-  const languages = {
-    "pt-BR": abs(localePath("pt-BR")),
-    en: abs(localePath("en")),
-    "x-default": abs("/"),
-  };
+  const languages = absolutePaths({
+    ...languagePaths(localePath),
+    "x-default": "/",
+  });
 
   const groupedCollections = new Map<
     EditorialCollection,
@@ -144,28 +151,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
 
   return [
-    {
-      url: abs(localePath("pt-BR")),
+    ...LOCALES.map((locale) => ({
+      url: abs(localePath(locale)),
       lastModified: home,
-      changeFrequency: "weekly",
-      priority: 1,
+      changeFrequency: "weekly" as const,
+      priority: locale === "pt-BR" ? 1 : 0.9,
       alternates: { languages },
-    },
-    {
-      url: abs(localePath("en")),
-      lastModified: home,
-      changeFrequency: "weekly",
-      priority: 0.9,
-      alternates: { languages },
-    },
+    })),
     ...(["privacy", "terms"] as const).flatMap((doc) => {
-      const alternates = {
-        languages: {
-          "pt-BR": abs(legalHref("pt-BR", doc)),
-          en: abs(legalHref("en", doc)),
-          "x-default": abs(legalHref("en", doc)),
-        },
-      };
+      const alternates = { languages: absolutePaths(legalAlternates(doc)) };
       return LOCALES.map((locale) => ({
         url: abs(legalHref(locale, doc)),
         lastModified: legal[doc],

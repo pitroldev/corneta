@@ -1,0 +1,155 @@
+---
+contentId: help_automatic_obs_setup_es
+title: "Cómo conectar y configurar OBS automáticamente"
+description: "Activa el WebSocket de OBS, usa Configúralo por mí y confirma que OBS apunta a Corneta antes de empezar tu stream."
+summary: "Activa el servidor WebSocket en OBS y haz clic en Configúralo por mí en la pantalla En vivo. Corneta se conecta, cambia el servicio de OBS a la dirección local y confirma cuando los dos están listos."
+locale: es
+collection: help
+kind: help
+category: streaming-software
+slug: automatic-obs-setup
+translationKey: automatic-obs-setup
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: WebSocket v5
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo configurar OBS automáticamente con Corneta
+related:
+  - help_first_stream_es
+  - help_streaming_keys_and_urls_es
+sources:
+  - title: Corneta OBS wizard and live screen
+    kind: internal
+    repoPath: src/components/ObsWizard.tsx
+    reviewedAt: 2026-10-20
+  - title: Corneta OBS interface labels
+    kind: internal
+    repoPath: src/lib/i18n/pt.ts
+    reviewedAt: 2026-12-01
+  - title: Corneta OBS video step
+    kind: internal
+    repoPath: src/components/ObsVideoFit.tsx
+    reviewedAt: 2026-10-19
+  - title: Corneta OBS video fit and undo
+    kind: internal
+    repoPath: src-tauri/src/obs.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta OBS settings reader
+    kind: internal
+    repoPath: src-tauri/src/obs_env.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta OBS step lights and program picker
+    kind: internal
+    repoPath: src/components/ObsSetup.tsx
+    reviewedAt: 2026-11-16
+images:
+  - baseName: corneta-obs-connection-details-es
+    alt: "Panel Conexión con OBS con el servidor local, la clave local y el estado de la conexión."
+    caption: "Cuando aparece como configurado, OBS ya apunta a Corneta."
+---
+
+## El resultado esperado
+
+Al final de este paso, la pantalla **En vivo** muestra OBS configurado y apuntando
+a Corneta. Eso todavía no pone ningún video al aire: solo prepara el camino para
+que Corneta le pida a OBS que transmita cuando pulses **¡VAMOS EN VIVO!**
+
+## Antes de hacer clic
+
+En macOS, Corneta lee los ajustes del WebSocket desde la configuración de OBS en Application Support. También respeta la carpeta de configuración que hayas elegido en OBS.
+
+En Linux, Corneta lee los ajustes del WebSocket de la instalación de OBS Studio que tengas abierta, sea nativa o de Flatpak. Si tienes las dos instaladas, abre solo una para que Corneta encuentre su puerto y su contraseña.
+
+- abre OBS Studio antes que Corneta;
+- usa OBS Studio 28 o posterior, que ya trae el WebSocket;
+- cierra cualquier otra app que pueda estar cambiando tus ajustes de transmisión;
+- si el WebSocket pide una contraseña, tenla a mano.
+
+## Configúralo en tres pasos
+
+1. En OBS, abre **Herramientas → Ajustes del servidor WebSocket**.
+2. Marca **Habilitar servidor WebSocket**. El puerto puede quedarse como está:
+   desde la 0.16.0, Corneta lee el puerto y la contraseña de los propios ajustes
+   de OBS.
+3. En Corneta, abre **En vivo → Conexión con OBS** y haz clic en **Configúralo por
+   mí**.
+
+Si Corneta pide la contraseña del WebSocket, haz clic en **Mostrar información de
+conexión** en OBS y pégala. Corneta solo la pide cuando no puede leerla de los
+ajustes de OBS. Es la contraseña del WebSocket, no la clave de transmisión de una
+plataforma.
+
+<ContentImage baseName="corneta-obs-connection-details-es" />
+
+Cuando el estado pasa a **Configurado**, Corneta ya cambió el servicio de OBS a
+**Personalizado...** y puso el servidor y la clave locales en los campos
+correctos.
+
+## En la configuración inicial
+
+Desde la 0.16.0, el paso de OBS en la configuración inicial muestra tres luces:
+**OBS abierto**, **Control remoto de OBS** y **Transmisión apuntada a Corneta**. Se
+encienden solas a medida que resuelves cada punto, y Corneta muestra una
+instrucción a la vez.
+
+En la parte de arriba del mismo paso eliges el programa con el que transmites:
+**OBS Studio**, **Streamlabs** u **Otro programa**. Fuera de OBS Studio, Corneta no
+puede configurar el programa ni iniciar su transmisión: te muestra el servidor y la
+clave para que los pegues ahí, y tú inicias la transmisión en ese programa después
+de **¡VAMOS EN VIVO!**
+
+## Si Corneta sugiere ajustar el video
+
+Desde la 0.9.0, el asistente muestra **Video de OBS** justo debajo de
+**Configurado**. Compara la resolución, los FPS y, en el modo de salida sencillo de
+OBS, el bitrate con lo que aceptan sin recodificar los destinos que reciben la
+copia.
+
+- Si OBS envía más de lo que acepta alguno de esos destinos, haz clic en **Ajustar
+  OBS**. Corneta solo baja valores, conserva la proporción de la pantalla y guarda
+  los ajustes anteriores antes de cambiar nada.
+- **Deshacer** deja OBS como estaba antes del primer ajuste de Corneta.
+- En el modo de salida avanzado, Corneta no puede llegar al ajuste del bitrate. El
+  aviso te dice el máximo para que lo revises en **Ajustes → Salida** en OBS.
+- OBS solo deja cambiar el video con la transmisión y la grabación detenidas. Detén
+  las dos en OBS e inténtalo de nuevo.
+
+## Si no se conecta
+
+| Qué apareció                                     | Causa probable                                                                               | Cómo confirmarlo                                                        | Qué hacer                                                                                                   |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| No encontré OBS para conectarme                  | OBS cerrado, WebSocket desactivado o un firewall que lo bloquea                              | Abre la ventana de OBS y vuelve al menú Herramientas                    | Activa el servidor WebSocket e inténtalo de nuevo                                                           |
+| La contraseña del WebSocket no coincide          | Una contraseña distinta de la que muestra OBS, o Corneta no tiene ninguna cuando OBS la pide | Haz clic en **Mostrar información de conexión** en OBS                  | Copia la contraseña vigente y pégala en Corneta                                                             |
+| No pude configurar OBS sola                      | La conexión se cortó en el medio u OBS rechazó el cambio de ajustes                          | Mira el detalle técnico en la misma ventana                             | Inténtalo de nuevo o usa el plan B de abajo                                                                 |
+| **Falta apuntarlo aquí** en **Conexión con OBS** | El control funciona, pero no se cambió el servicio de transmisión                            | Abre **Ajustes → Emisión** en OBS                                       | Haz clic de nuevo en **Configúralo por mí**                                                                 |
+| El servidor de ingesta se cayó                   | Otro programa usa el puerto local que recibe el video de OBS                                 | Cierra otras apps de transmisión o servidores RTMP e inténtalo de nuevo | Cierra ese programa o cambia el puerto en **Ajustes → OBS → Avanzado** y haz clic en **Configúralo por mí** |
+
+## Plan B: configúralo a mano
+
+Abre **Conexión con OBS**, elige **Prefiero configurarlo a mano** y copia los
+campos **Servidor** y **Clave de retransmisión**. En OBS, ve a **Ajustes →
+Emisión**, elige **Servicio: Personalizado...** y pega los dos.
+
+Sin el WebSocket, Corneta no puede iniciar la transmisión en OBS por su cuenta.
+Después de **¡VAMOS EN VIVO!**, haz clic en **Iniciar Transmisión** en OBS.
+
+<Callout label="No envíes la contraseña del WebSocket" tone="warning">
+  Si todavía no funciona, comparte el mensaje exacto y el puerto que usaste. No
+  envíes una contraseña, una clave de transmisión, un token ni una captura con
+  credenciales.
+</Callout>
+
+¿Todo listo? Sigue con [tu primer stream](/es/help/getting-started/first-stream).

@@ -21,7 +21,7 @@ export function proxy(req: NextRequest) {
       ? saved
       : negotiateLocale(req.headers.get("accept-language"));
 
-  // The root is the language-neutral x-default: English unless the visitor signals Portuguese.
+  // The root is the language-neutral x-default: English unless the visitor signals another language.
   const url = req.nextUrl.clone();
   url.pathname = localePath(chosen);
   const res = NextResponse.redirect(url, 307);

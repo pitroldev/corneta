@@ -75,10 +75,10 @@ fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
 /// language first. Its better versions come after it.
 #[cfg(any(target_os = "macos", test))]
 fn mac_voice<'a>(list: &'a str, locale: &str) -> Option<&'a str> {
-    let (region, standard) = if locale == "en" {
-        ("en_US", "Samantha")
-    } else {
-        ("pt_BR", "Luciana")
+    let (region, standard) = match locale {
+        "en" => ("en_US", "Samantha"),
+        "es" => ("es_MX", "Paulina"),
+        _ => ("pt_BR", "Luciana"),
     };
     let voices = || {
         list.lines().filter_map(|line| {
@@ -96,7 +96,11 @@ fn mac_voice<'a>(list: &'a str, locale: &str) -> Option<&'a str> {
 
 #[cfg(target_os = "linux")]
 fn synthesize(text: &str, locale: &str) -> Result<Vec<u8>, &'static str> {
-    let voice = if locale == "en" { "en-us" } else { "pt-br" };
+    let voice = match locale {
+        "en" => "en-us",
+        "es" => "es",
+        _ => "pt-br",
+    };
     for name in ["espeak-ng", "espeak"] {
         let mut program = std::process::Command::new(name);
         program.args(["-v", voice, "--stdin", "-w"]);
@@ -173,7 +177,7 @@ pub async fn read_question(
 ) -> Result<tauri::ipc::Response, &'static str> {
     if window.label() != "main"
         || !valid_question(&text)
-        || !matches!(locale.as_str(), "pt-BR" | "en")
+        || !matches!(locale.as_str(), "pt-BR" | "en" | "es")
     {
         return Err("invalid-question");
     }
@@ -203,22 +207,32 @@ mod tests {
             "Joana               pt_PT    # Olá! Chamo-me Joana.",
             "Luciana             pt_BR    # Olá! Meu nome é Luciana.",
             "Luciana (Enhanced)  pt_BR    # Olá! Meu nome é Luciana.",
+            "Mónica              es_ES    # ¡Hola! Me llamo Mónica.",
+            "Paulina             es_MX    # ¡Hola! Me llamo Paulina.",
             "Samantha            en_US    # Hello! My name is Samantha.",
         ];
-        for (installed, portuguese, english) in [
-            (&voices[..], Some("Luciana (Enhanced)"), Some("Samantha")),
+        for (installed, portuguese, english, spanish) in [
+            (
+                &voices[..],
+                Some("Luciana (Enhanced)"),
+                Some("Samantha"),
+                Some("Paulina"),
+            ),
             (
                 &voices[..4],
                 Some("Eddy (Português (Brasil))"),
                 Some("Albert"),
+                None,
             ),
-            (&voices[3..4], Some("Joana"), None),
-            (&voices[1..2], None, Some("Daniel")),
-            (&[][..], None, None),
+            (&voices[3..4], Some("Joana"), None, None),
+            (&voices[1..2], None, Some("Daniel"), None),
+            (&voices[6..7], None, None, Some("Mónica")),
+            (&[][..], None, None, None),
         ] {
             let list = installed.join("\n");
             assert_eq!(mac_voice(&list, "pt-BR"), portuguese);
             assert_eq!(mac_voice(&list, "en"), english);
+            assert_eq!(mac_voice(&list, "es"), spanish);
         }
     }
 
@@ -236,6 +250,7 @@ mod tests {
         for (locale, text) in [
             ("pt-BR", "Falta quanto tempo?"),
             ("en", "How much time is left?"),
+            ("es", "¿Cuánto tiempo falta?"),
         ] {
             assert!((0.5..5.0).contains(&seconds(text, locale)), "{locale}");
         }
@@ -290,6 +305,7 @@ mod tests {
         for (locale, language, text) in [
             ("pt-BR", "pt", "Falta quanto tempo?"),
             ("en", "en", "How much time is left?"),
+            ("es", "es", "¿Cuánto tiempo falta?"),
         ] {
             let result = synthesize(text, locale);
             if languages

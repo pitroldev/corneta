@@ -1,0 +1,104 @@
+---
+contentId: help_export_safe_diagnostic_es
+title: "Cómo exportar un diagnóstico seguro para soporte"
+description: "Crea el archivo de diagnóstico de Corneta, revisa qué incluye y compártelo con soporte sin enviar claves, mensajes del chat ni registros completos."
+summary: "Abre Ajustes → General, busca Datos y diagnóstico y usa Exportar diagnóstico. El archivo lleva versiones, un resumen de la configuración y eventos técnicos; las claves, el chat, las rutas y los registros completos quedan fuera."
+locale: es
+collection: help
+kind: help
+category: reports-and-data
+slug: export-safe-diagnostic
+translationKey: export-safe-diagnostic
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: exportar un diagnóstico seguro de Corneta
+related:
+  - guide_why_stream_lags_es
+  - help_first_stream_es
+sources:
+  - title: Corneta diagnostic export command
+    kind: internal
+    repoPath: src-tauri/src/commands.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta diagnostic summary and technical events
+    kind: internal
+    repoPath: src-tauri/src/telemetry.rs
+    reviewedAt: 2026-10-25T10:00
+images: []
+---
+
+## Exporta el archivo
+
+1. Abre **Ajustes**.
+2. En la pestaña **General**, busca la sección **Datos y diagnóstico**.
+3. Haz clic en **Exportar diagnóstico**.
+4. Elige dónde guardar `corneta-diagnostico.txt`.
+5. Abre el archivo y revisa qué contiene antes de adjuntarlo al pedido.
+
+Cancelar la ventana de guardado no crea ni envía ningún diagnóstico. Corneta
+tampoco lo adjunta automáticamente. Los eventos técnicos sobre la operación siguen
+tus preferencias de telemetría, sin incluir el archivo.
+
+## Qué entra
+
+El archivo se arma con un conjunto fijo de campos:
+
+- versión de Corneta, sistema operativo y arquitectura;
+- un resumen de la configuración, sin nombres ni credenciales;
+- el estado de tus preferencias de telemetría;
+- la versión del esquema y el SHA de la compilación;
+- eventos técnicos estructurados, con el código y la etapa del fallo.
+
+## Qué queda fuera
+
+- el ID de telemetría: el archivo marca el campo como omitido;
+- claves de transmisión, tokens y la contraseña del WebSocket;
+- nombres de canales, título del stream y mensajes del chat;
+- imágenes, audio y video del stream;
+- rutas locales, nombre del equipo e IP como propiedad;
+- registros completos.
+
+El ID de telemetría ayuda a relacionar un evento técnico en PostHog, pero no hace
+falta en todos los pedidos. Si soporte lo pide, copia el **ID de telemetría** en
+la misma sección **Datos y diagnóstico** y envíalo en el pedido.
+
+Los registros se quedan en tu equipo y tienen un botón aparte que abre su carpeta.
+No envíes la carpeta completa, salvo que alguien de soporte explique qué archivo
+necesita y por qué.
+
+## Qué escribir junto con el archivo
+
+El diagnóstico no puede adivinar lo que viste. Agrega tres líneas al pedido:
+
+1. qué intentabas hacer;
+2. el mensaje exacto que apareció;
+3. si el fallo afectó a todos los destinos o solo a uno.
+
+Si aparece un **ID del error** o un **ID de la operación** en la pantalla En vivo,
+cópialo como texto. No hace falta enviar una captura de todo el panel.
+
+## Si abriste el archivo y viste algo raro
+
+No lo compartas. Guarda una copia local, envía el pedido sin el adjunto y di que el
+diagnóstico parece tener datos inesperados. Da el nombre del campo, no el valor.
+
+<Callout label="Difuminar no protege secretos" tone="important">
+  Si decides enviar una captura, deja el campo fuera del encuadre antes de
+  hacerla. No confíes en difuminar una clave de transmisión, un token o una
+  contraseña.
+</Callout>
+
+Para acotar la causa antes de abrir un pedido, usa la guía [por qué se traba tu
+stream](/es/guides/quality/why-stream-lags).

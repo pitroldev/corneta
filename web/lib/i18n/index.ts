@@ -1,11 +1,12 @@
 import type { Locale } from "./locale";
 import { pt, type Dict, type MessageKey } from "./pt";
 import { en } from "./en";
+import { es } from "./es";
 
 export * from "./locale";
 export type { Dict, MessageKey };
 
-const DICTS: Record<Locale, Dict> = { "pt-BR": pt, en };
+const DICTS: Record<Locale, Dict> = { "pt-BR": pt, en, es };
 
 export type T = (key: MessageKey) => string;
 

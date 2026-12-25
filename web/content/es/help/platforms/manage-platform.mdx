@@ -1,0 +1,112 @@
+---
+contentId: help_manage_platform_es
+title: "Cómo agregar, probar, pausar y quitar una plataforma"
+description: "Maneja cada destino de Corneta sin tumbar las demás plataformas: agrégalo, prueba el servidor, páusalo, reanúdalo o quítalo, de a uno."
+summary: "Agrega la plataforma, guarda la clave de transmisión en la bóveda del sistema y usa Probar el servidor antes del stream. Con el stream al aire, Pausar y Reanudar afectan solo a ese destino."
+locale: es
+collection: help
+kind: help
+category: platforms
+slug: manage-platform
+translationKey: manage-platform
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo agregar una plataforma en Corneta
+related:
+  - help_streaming_keys_and_urls_es
+  - help_quality_modes_es
+  - help_first_stream_es
+sources:
+  - title: Corneta platforms screen
+    kind: internal
+    repoPath: src/screens/PlatformsScreen.tsx
+    reviewedAt: 2026-10-20
+images:
+  - baseName: corneta-platform-key-setup-es
+    alt: "Destino de Twitch abierto en la pantalla Plataformas, con la clave guardada en la bóveda del sistema y el botón Probar el servidor."
+    caption: "La prueba comprueba si el servidor responde. La clave solo se confirma cuando el stream sale al aire."
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla Plataformas con Twitch y YouTube configurados por separado y listos para el stream."
+    caption: "Cada destino tiene su propio estado. Pausar uno no tumba a los demás."
+---
+
+## Agrega una plataforma
+
+1. Abre **Plataformas**.
+2. Haz clic en **Agregar**.
+3. Elige la plataforma: Twitch, YouTube, Kick, Facebook, TikTok, X, Instagram
+   o **Personalizado** (RTMP). TikTok, X e Instagram todavía son experimentales.
+4. Pega la clave de transmisión y haz clic en **Pegar y guardar**.
+5. Si aparece el campo **URL del servidor**, pega la dirección `rtmp://` o
+   `rtmps://` que muestra el panel de la plataforma.
+
+Corneta guarda la clave en el Administrador de credenciales de Windows, el Llavero de macOS o un llavero con Secret Service en Linux. El archivo
+de configuración no lleva esa clave.
+
+## Prueba el servidor antes del stream
+
+Abre el destino y haz clic en **Probar el servidor**. La prueba comprueba si el
+servidor de la plataforma responde en la dirección que escribiste. No revisa la
+clave: una clave equivocada o vencida solo se nota cuando el stream sale al aire.
+
+<ContentImage baseName="corneta-platform-key-setup-es" />
+
+Si el resultado dice **no encontré** o **sin respuesta**, revisa la URL del
+servidor en el panel de la plataforma y tu red.
+
+La etiqueta **Lista** no depende de la prueba. Aparece cuando el destino tiene un
+nombre, una URL válida y una clave en la bóveda del sistema.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+## Pausa o reanuda durante el stream
+
+En la pantalla **En vivo**, usa **Pausar** en el destino que tiene que salir.
+Twitch puede seguir al aire mientras Kick está en pausa, por ejemplo. Usa
+**Reanudar** para volver a abrir esa salida.
+
+Si la plataforma rechaza la clave, ese destino muestra **Clave rechazada** y los
+demás siguen al aire. Pega la clave nueva en **Plataformas** y haz clic en
+**Intentar de nuevo** en la pantalla **En vivo**.
+
+Pausar no borra la clave ni los ajustes. Quitar es otra cosa: saca el destino del
+perfil activo.
+
+## Quita una plataforma
+
+En la pantalla **Plataformas**, abre el destino y haz clic en **Quitar**. Sale en
+el momento; si fue un error, haz clic en **Deshacer** en el aviso que aparece.
+Hazlo fuera del stream. Si solo no vas a usar la plataforma hoy, desactiva el
+destino en vez de quitarlo.
+
+Para borrar solo la clave de transmisión, usa el botón **Quitar** junto a la clave guardada y confirma en **¿Quitar de verdad?**.
+
+## Si la tarjeta no está lista
+
+| Señal         | Qué suele ser                                 | Siguiente paso                                        |
+| ------------- | --------------------------------------------- | ----------------------------------------------------- |
+| Pega la clave | No hay ninguna clave guardada                 | Consigue una clave nueva en el panel de la plataforma |
+| Sin URL       | El destino no tiene servidor de ingesta       | Pega una URL `rtmp://` o `rtmps://` válida            |
+| URL no válida | Se pegó una página web en el campo de ingesta | Copia el servidor RTMP/RTMPS, no el panel             |
+| Sin nombre    | El destino se quedó sin nombre                | Ponle un nombre directamente en la tarjeta            |
+
+<Callout label="Cada plataforma pone sus propias reglas" tone="limit">
+  La prueba confirma que el servidor responde. No revisa la clave ni habilita tu
+  cuenta para salir en vivo. YouTube, por ejemplo, puede exigir que habilites tu
+  primer stream con anticipación.
+</Callout>
+
+Si todavía se te mezclan los nombres de los campos, consulta [clave de
+transmisión, URL de ingesta y clave de OBS](/es/help/platforms/streaming-keys-and-urls).

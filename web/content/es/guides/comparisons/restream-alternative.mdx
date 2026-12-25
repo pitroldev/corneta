@@ -1,0 +1,109 @@
+---
+contentId: guide_restream_alternative_es
+title: "Alternativa a Restream: cuándo conviene lo local y cuándo no"
+description: "Compara Corneta y Restream en subida, costo, control, privacidad y carga en tu PC antes de elegir entre multistream local y un relay en la nube."
+summary: "Corneta tiene más sentido cuando tu subida aguanta todas las salidas y quieres control local sin mensualidad. Restream lleva ventaja cuando tu conexión solo sostiene una salida o cuando prefieres que la distribución ocurra en la nube."
+locale: es
+collection: guides
+kind: comparison
+category: comparisons
+slug: restream-alternative
+translationKey: restream-alternative
+status: published
+publishedAt: 2026-12-25
+intent: commercial
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11 con OBS Studio 32.2.1
+  - name: Restream
+    version: servicio web al 2026-08-01
+    environment: flujo público hasta el inicio de sesión; ninguna salida ejecutada sin cuenta
+reviewIntervalDays: 60
+experimental: false
+primaryQuery: alternativa a Restream
+related:
+  - guide_local_vs_cloud_es
+  - guide_multistream_tools_es
+  - guide_multistream_upload_speed_es
+sources:
+  - title: Restream free plan
+    kind: official
+    url: https://support.restream.io/en/articles/9127747-can-i-use-restream-for-free-yes
+    reviewedAt: 2026-08-01
+  - title: Restream with streaming software
+    kind: official
+    url: https://support.restream.io/en/articles/9241076-why-use-streaming-software-with-restream
+    reviewedAt: 2026-08-01
+  - title: Restream pricing
+    kind: official
+    url: https://restream.io/pricing
+    reviewedAt: 2026-08-01
+  - title: Corneta product reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-12
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla de Corneta con Twitch, YouTube y Kick configurados como destinos locales independientes."
+    caption: "En Corneta, las conexiones salen de tu PC y cada destino queda bajo su propio control."
+---
+
+## La diferencia que decide casi todo
+
+Restream recibe **un** stream y lo replica en la nube. Corneta recibe la señal de OBS en tu equipo y abre **una conexión por destino**. Eso cambia la subida, las dependencias y el control.
+
+| Si necesitas…                                          | Mejor punto de partida |
+| ------------------------------------------------------ | ---------------------- |
+| ahorrar subida en casa                                 | Restream               |
+| evitar una suscripción para distribuir desde tu equipo | Corneta                |
+| pausar o reconectar un destino sin tocar los demás     | Corneta                |
+| transmitir sin instalar otra app local                 | Restream               |
+| guardar las claves de transmisión en tu equipo         | Corneta                |
+| usar un estudio en el navegador e invitados remotos    | Restream               |
+
+No elijas por la lista de plataformas. Elige por el cuello de botella real de tu configuración.
+
+## La prueba y sus límites
+
+El 1 de agosto de 2026 repetimos el flujo local en Windows 11 con Corneta 0.6.0 y OBS 32.2.1: configurar destinos, estimar el ancho de banda, iniciar el relay y controlar cada salida. En Restream revisamos el registro público, el plan gratuito y la documentación vigente; no creamos una cuenta ni transmitimos por ahí.
+
+Por eso este artículo compara arquitectura, requisitos y funciones documentadas. No mide la latencia ni la estabilidad de Restream, y tampoco finge que lo hizo.
+
+## Cuándo encaja mejor Corneta
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+- tu conexión sostiene la suma de los bitrates con margen;
+- ya usas OBS en Windows, macOS o Linux;
+- quieres probar, pausar y reconectar cada destino por separado;
+- prefieres guardar tus claves en la bóveda local del sistema;
+- quieres chat, alertas, métricas e informe en la misma app;
+- no necesitas un estudio para invitados en el navegador.
+
+La desventaja es física: tres salidas de 6 Mbps usan cerca de 18 Mbps de video, más el audio y el margen. Corneta no inventa ancho de banda.
+
+## Cuándo Restream es la opción más sencilla
+
+- tu subida solo aguanta una buena salida;
+- tu PC ya trabaja al límite con el juego y OBS;
+- quieres manejar todo desde el navegador;
+- las funciones de estudio remoto te importan más que el control local;
+- el plan que elijas cubre todos los destinos e integraciones que necesitas.
+
+El plan gratuito que describe Restream permite dos plataformas e incluye la marca del servicio. Tener más destinos y algunas funciones depende del plan vigente; revisa el precio el día en que te suscribas.
+
+<Callout label="La nube también está en el camino" tone="limit">
+  El relay reduce la subida que sale de tu casa, pero agrega una cuenta, un
+  servicio y una ruta externa. Si se cae la conexión con la nube, todas las
+  réplicas pierden la señal.
+</Callout>
+
+## La decisión en 30 segundos
+
+Haz la [prueba de subida](/es/help/quality/test-upload) con tu escena real. Si la suma de las salidas cabe de sobra, prueba Corneta. Si no cabe, un relay en la nube es la decisión técnicamente correcta, aunque la alternativa local sea gratis.

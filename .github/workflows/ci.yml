@@ -156,7 +156,7 @@ jobs:
         timeout-minutes: 3
         shell: pwsh
         run: |
-          foreach ($locale in @('pt-BR', 'en')) {
+          foreach ($locale in @('pt-BR', 'en', 'es')) {
             $env:CORNETA_SMOKE_LOCALE = $locale
             node scripts/smoke-reports.mjs
             if ($LASTEXITCODE -ne 0) { throw "Browser smoke test failed for $locale." }

@@ -15,12 +15,18 @@ export interface EditorialChromeLink {
   ctaId?: SiteCtaId;
 }
 
+export interface EditorialLanguageLink {
+  href: string;
+  label: string;
+  locale: Locale;
+}
+
 export interface EditorialChromeLinks {
   home: EditorialChromeLink;
   help: EditorialChromeLink;
   guides: EditorialChromeLink;
   search: EditorialChromeLink;
-  language?: EditorialChromeLink;
+  languages: EditorialLanguageLink[];
 }
 
 export interface EditorialHeaderProps {
@@ -72,16 +78,24 @@ export function EditorialHeader({
           </ul>
         </nav>
 
-        {links.language ? (
-          <LanguageLink
-            className="editorial-header__language"
-            href={links.language.href}
-            hrefLang={locale === "en" ? "pt-BR" : "en"}
-            aria-label={links.language.ariaLabel}
-            data-telemetry-cta={links.language.ctaId}
+        {links.languages.length > 0 ? (
+          <div
+            className="editorial-header__languages"
+            role="group"
+            aria-label={translator(locale)("hero.nav.lang")}
           >
-            {links.language.label}
-          </LanguageLink>
+            {links.languages.map((language) => (
+              <LanguageLink
+                key={language.locale}
+                className="editorial-header__language"
+                href={language.href}
+                hrefLang={language.locale}
+                lang={language.locale}
+              >
+                {language.label}
+              </LanguageLink>
+            ))}
+          </div>
         ) : null}
       </div>
     </header>

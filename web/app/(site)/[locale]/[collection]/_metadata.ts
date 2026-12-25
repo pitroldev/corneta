@@ -1,18 +1,16 @@
 import type { Metadata } from "next";
+import { LOCALES, OG_LOCALE, type Locale } from "../../../../lib/i18n/locale";
 import { pageTitle } from "../../../../lib/page-title";
 import { siteUrl } from "../../../../lib/site";
 import { socialImage } from "../../../../lib/social-image";
 
-type MetadataLocale = "pt-BR" | "en";
-type MetadataAlternates = Partial<Record<MetadataLocale, string>>;
+type MetadataAlternates = Partial<Record<Locale, string>>;
 
-const OPEN_GRAPH_LOCALE: Record<MetadataLocale, string> = {
-  "pt-BR": "pt_BR",
-  en: "en_US",
-};
-
-function otherLocale(locale: MetadataLocale): MetadataLocale {
-  return locale === "pt-BR" ? "en" : "pt-BR";
+// hreflang must be reciprocal, so a page names its translations only when every language has one.
+function completeSet(alternates: MetadataAlternates = {}) {
+  return LOCALES.every((locale) => alternates[locale])
+    ? (alternates as Record<Locale, string>)
+    : undefined;
 }
 
 export function metadataRobots(index: boolean): Metadata["robots"] {
@@ -33,30 +31,29 @@ export function completeLanguageAlternates(
   canonical: string,
   alternates?: MetadataAlternates,
 ): Metadata["alternates"] {
-  const portuguese = alternates?.["pt-BR"];
-  const english = alternates?.en;
-
+  const complete = completeSet(alternates);
   return {
     canonical,
-    // Empty alternates clear inherited home links when no published translation pair exists.
-    languages:
-      portuguese && english
-        ? { "pt-BR": portuguese, en: english, "x-default": english }
-        : {},
+    // Empty alternates clear inherited home links when a translation is missing.
+    languages: complete ? { ...complete, "x-default": complete.en } : {},
   };
 }
 
-function openGraphLocales(locale: MetadataLocale, hasCompletePair: boolean) {
+function openGraphLocales(locale: Locale, isTranslated: boolean) {
   return {
-    locale: OPEN_GRAPH_LOCALE[locale],
-    ...(hasCompletePair
-      ? { alternateLocale: [OPEN_GRAPH_LOCALE[otherLocale(locale)]] }
+    locale: OG_LOCALE[locale],
+    ...(isTranslated
+      ? {
+          alternateLocale: LOCALES.filter((other) => other !== locale).map(
+            (other) => OG_LOCALE[other],
+          ),
+        }
       : {}),
   };
 }
 
 interface EditorialMetadataOptions {
-  locale: MetadataLocale;
+  locale: Locale;
   canonical: string;
   title: string;
   description: string;
@@ -87,14 +84,13 @@ export function buildEditorialMetadata({
   image = socialImage(locale),
   article,
 }: EditorialMetadataOptions): Metadata {
-  const hasCompletePair = Boolean(alternates?.["pt-BR"] && alternates.en);
   const socialTitle = `${title} — Corneta`;
   const commonOpenGraph = {
     url: canonical,
     siteName: "Corneta",
     title: socialTitle,
     description,
-    ...openGraphLocales(locale, hasCompletePair),
+    ...openGraphLocales(locale, completeSet(alternates) !== undefined),
     images: [image],
   };
 

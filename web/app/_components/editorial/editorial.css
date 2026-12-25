@@ -116,6 +116,11 @@
   transform-origin: left;
 }
 
+.editorial-header__languages {
+  display: flex;
+  gap: 8px;
+}
+
 .editorial-header__language {
   display: inline-flex;
   min-height: 38px;
@@ -2319,7 +2324,7 @@
     gap: 4px 22px;
   }
 
-  .editorial-header__language {
+  .editorial-header__languages {
     grid-area: language;
     justify-self: end;
   }
@@ -2516,6 +2521,14 @@
 }
 
 @media (max-width: 460px) {
+  .editorial-header__languages {
+    gap: 6px;
+  }
+
+  .editorial-header__language {
+    padding-inline: 9px;
+  }
+
   .editorial-header__nav ul {
     justify-content: space-between;
     gap: 4px 10px;

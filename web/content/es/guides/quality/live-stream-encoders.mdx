@@ -1,0 +1,78 @@
+---
+contentId: guide_live_stream_encoders_es
+title: "NVENC, QSV, AMF o x264: ¿qué encoder usar para transmitir?"
+description: "Elige el encoder según la tarjeta gráfica que tienes, la carga de tu juego y cuántos destinos necesitan recodificación."
+summary: "Corneta prueba tu GPU antes de ofrecer un encoder. En Linux, usa NVENC con una tarjeta NVIDIA compatible o VA-API para H.264 con GPU Intel o AMD compatibles. Usa x264 cuando la CPU tenga margen de sobra."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: live-stream-encoders
+translationKey: live-stream-encoders
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: NVENC QSV AMF o x264
+related:
+  - guide_copy_vs_transcode_es
+  - guide_dropped_frames_es
+  - help_quality_modes_es
+sources:
+  - title: OBS Hardware Encoding
+    kind: official
+    url: https://obsproject.com/kb/hardware-encoding
+    reviewedAt: 2026-08-01
+  - title: Corneta encoder detection
+    kind: internal
+    repoPath: src-tauri/src/commands.rs
+    reviewedAt: 2026-12-01
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad con NVIDIA NVENC y Software x264 disponibles y QSV y AMF no disponibles."
+    caption: "Corneta detecta qué encoders existen en este equipo antes de estimar las recodificaciones."
+---
+
+## Elige según el hardware que tienes
+
+| Encoder      | Dónde corre                              | Cuándo empezar por él                                                      |
+| ------------ | ---------------------------------------- | -------------------------------------------------------------------------- |
+| NVENC        | Windows o Linux con una GPU NVIDIA       | equipo con una tarjeta NVIDIA compatible                                   |
+| QSV          | Windows con Intel Quick Sync             | Intel con Quick Sync visible para el sistema                               |
+| AMF          | Windows con una GPU AMD                  | equipo con una tarjeta AMD compatible                                      |
+| VideoToolbox | macOS                                    | cuando la prueba de hardware confirma que admite el códec elegido          |
+| VA-API       | Linux con una GPU Intel o AMD compatible | cuando Corneta confirma la codificación H.264 con el controlador instalado |
+| x264         | CPU                                      | sin hardware disponible, o con una CPU con margen medido                   |
+
+OBS recomienda un encoder por hardware en equipos modernos porque le quita trabajo a la CPU y usa un bloque hecho para video. Las generaciones viejas pueden dar peor imagen con el mismo bitrate; prueba tu tarjeta real, no solo el nombre de su familia.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## El multistream cambia la cuenta
+
+**Tal cual** copia la señal de tu programa de transmisión y no abre una sesión de encoder nueva por plataforma. **Inteligente** recodifica solo lo que no encaja en el destino. **A medida** puede abrir una sesión para cada salida.
+
+Las tarjetas y los controladores ponen límites distintos de sesiones simultáneas. Corneta muestra la estimación que detectó, pero no promete que tu juego, OBS y varias recodificaciones quepan juntos. La confirmación es un stream de prueba con tu escena más pesada.
+
+## Orden de prueba
+
+1. Elige el hardware que tienes.
+2. Usa tu escena real con los FPS del juego limitados.
+3. Observa el retraso de procesamiento y de codificación en OBS.
+4. Agrega las recodificaciones de a una.
+5. Si empiezas a perder fotogramas, vuelve al último perfil estable.
+
+Si la imagen ya sirve para las tres plataformas, [copiar en vez de recodificar](/es/guides/quality/copy-vs-transcode) ahorra más recursos que cambiar de encoder.

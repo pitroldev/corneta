@@ -1,0 +1,153 @@
+---
+contentId: guide_obs_multistream_es
+title: "Cómo hacer multistream en OBS Studio: guía completa"
+description: "Conoce las formas de enviar un solo stream de OBS Studio a varias plataformas y elige entre distribución local, un plugin de OBS o un relay en la nube."
+summary: "OBS envía una sola señal. A partir de ahí, eliges quién la distribuye: una app local, un plugin o un relay en la nube. La subida y el control deciden el mejor camino."
+locale: es
+collection: guides
+kind: guide
+category: multistream
+slug: obs-multistream
+translationKey: obs-multistream
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo hacer multistream en OBS Studio
+related:
+  - help_first_stream_es
+  - guide_twitch_youtube_simultaneously_es
+  - guide_multistream_upload_speed_es
+  - guide_local_vs_cloud_es
+sources:
+  - title: Corneta product reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-12
+  - title: OBS Studio stream connection troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/stream-connection-troubleshooting
+    reviewedAt: 2026-08-01
+  - title: YouTube live streaming with an encoder
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883?hl=en
+    reviewedAt: 2026-12-05
+  - title: Corneta Facebook Live destination preset
+    kind: internal
+    repoPath: src/platforms/facebook/destination.json
+    reviewedAt: 2026-12-05
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla Plataformas de Corneta con Twitch y YouTube configurados como destinos independientes y listos."
+    caption: "En Corneta, cada destino tiene su propio estado sin esconder el camino de la señal."
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad de Corneta que compara copiar, ajustar solo lo necesario y recodificar por plataforma."
+    caption: "Los modos dejan a la vista el equilibrio entre carga del equipo, calidad y subida."
+  - baseName: corneta-obs-connection-details-es
+    alt: "Pantalla En vivo de Corneta con el servidor y la clave local que se usan para recibir la señal de OBS."
+    caption: "OBS publica en una dirección local; Corneta se encarga de la distribución desde ahí."
+  - baseName: corneta-first-live-checklist-es
+    alt: "Pantalla En vivo de Corneta con plataformas, OBS, internet y protecciones revisados antes de ¡VAMOS EN VIVO!"
+    caption: "Los indicadores de arriba confirman el camino completo antes de que se abran los destinos."
+---
+
+## ¿Qué es el multistream en OBS Studio?
+
+OBS arma las escenas, combina audio y video y entrega una sola señal. Hacer
+multistream es enviar esa señal a dos o más destinos, como Twitch, YouTube y
+Kick.
+
+La diferencia está en quién distribuye. En modo local, cada destino usa una parte
+de tu subida. Con un relay en la nube, tu PC envía una salida y el servicio
+replica la señal desde allá.
+
+## Tres formas de distribuir el stream
+
+### App local
+
+OBS envía la señal a una app en el mismo equipo. La app copia o adapta el stream
+para cada plataforma. Así funciona Corneta: un destino puede caerse, pausarse o
+reconectarse sin arrastrar a los demás.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+### Plugin de OBS
+
+Un plugin agrega nuevas salidas dentro de OBS. Es el camino más corto si solo
+quieres distribuir la señal, pero el control y el diagnóstico por destino
+dependen del plugin que elijas.
+
+### Relay en la nube
+
+OBS envía una sola salida a un servicio externo, que replica el stream. Tiene
+sentido cuando tu subida no aguanta la suma de los destinos o cuando prefieres
+quitarle esa carga a tu PC.
+
+## ¿Cómo elegir sin adivinar?
+
+Haz cuatro comprobaciones:
+
+1. suma el bitrate de cada salida local;
+2. deja margen para las variaciones de tu conexión;
+3. confirma si la señal se va a copiar o a recodificar en cada destino;
+4. decide si necesitas pausar, reconectar y diagnosticar cada plataforma por
+   separado.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+Si la cuenta no cierra, no pelees con el router. Baja la calidad o usa un relay
+en la nube. Si tu PC no aguanta la recodificación, copia una señal compatible o
+baja la resolución y los FPS.
+
+## Dónde entra Corneta
+
+Corneta se ubica entre OBS y las plataformas. OBS sigue a cargo de la producción;
+Corneta distribuye, supervisa y reconecta cada destino.
+
+<ContentImage baseName="corneta-obs-connection-details-es" />
+
+¿Quieres llevar esto al aire? Sigue el paso a paso de tu
+[primer stream](/es/help/getting-started/first-stream).
+
+<ContentImage baseName="corneta-first-live-checklist-es" />
+
+## Transmitir de OBS a YouTube y Facebook Live
+
+Si tu evento ya tiene un canal de YouTube y una página de Facebook, puedes enviar
+una escena de OBS a los dos desde un solo equipo. Deja las cámaras, el audio y
+las diapositivas en OBS. [Descarga Corneta](/es#desktop-downloads) para enviar la
+señal a las dos plataformas.
+
+1. Abre [YouTube Studio](https://studio.youtube.com/) y elige **Transmitir en
+   vivo**. Crea o abre la transmisión que quieras y copia su clave para el
+   codificador.
+2. Abre [Facebook Live Producer](https://www.facebook.com/live/producer), elige
+   la página donde quieres transmitir y selecciona **Software de transmisión**.
+   Copia la clave de esa transmisión.
+3. En Corneta, abre **Plataformas**, haz clic en **Agregar** y agrega YouTube y
+   Facebook. Usa **Pegar y guardar** en cada destino con su propia clave.
+4. Sigue la guía de tu [primer stream](/es/help/getting-started/first-stream)
+   para conectar OBS a Corneta. Activa los dos destinos y revisa la imagen y el
+   sonido en el panel de cada plataforma antes de compartir los enlaces.
+
+A 4 Mbps de video por destino, tu PC sube unos 8 Mbps de video en total. Suma el
+audio y deja algo de margen para las variaciones de la conexión. Con los dos
+destinos al aire, puedes pausar uno en Corneta mientras el otro continúa.
+
+## Las reglas básicas antes de ¡VAMOS EN VIVO!
+
+- cada destino local se come una parte de tu subida;
+- recodificar usa CPU o GPU;
+- cada plataforma pone sus propias reglas y límites;
+- Corneta corre en Windows, macOS o Linux, y OBS sigue produciendo el stream;
+- con poca subida, un relay en la nube puede ser la elección correcta.

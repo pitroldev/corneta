@@ -10,6 +10,7 @@ import {
   imageFormatMatchesExtension,
   inspectPublicEditorialSvg,
 } from "./asset-safety";
+import type { EditorialLocale } from "./types";
 
 sharp.cache(false);
 
@@ -34,7 +35,7 @@ async function auditSingleAsset(options: {
   width?: number;
   height?: number;
   declaredBytes?: number;
-  article?: { locale: "pt-BR" | "en"; imageLanguage: "pt-BR" | "en" };
+  article?: { locale: EditorialLocale; imageLanguage: EditorialLocale };
 }) {
   const root = await mkdtemp(path.join(tmpdir(), "corneta-assets-"));
   temporaryRoots.push(root);

@@ -1,0 +1,67 @@
+---
+contentId: help_auto_bitrate_es
+title: "Qué hace el auto-bitrate y cuándo no interviene"
+description: "Mira qué destinos pueden bajar su bitrate automáticamente, cuándo vuelve la calidad y por qué no cambian las salidas que Corneta solo copia."
+summary: "El auto-bitrate baja por un rato el bitrate de los destinos que Corneta está recodificando cuando el ancho de banda queda justo. Las salidas copiadas siguen igual, porque su bitrate viene del programa de transmisión."
+locale: es
+collection: help
+kind: help
+category: quality
+slug: auto-bitrate
+translationKey: auto-bitrate
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo funciona el auto-bitrate de Corneta
+related:
+  - help_quality_modes_es
+  - guide_copy_vs_transcode_es
+  - help_test_upload_es
+sources:
+  - title: Corneta auto-bitrate controller
+    kind: internal
+    repoPath: src-tauri/src/engine.rs
+    reviewedAt: 2026-12-20
+  - title: Corneta auto-bitrate setting
+    kind: internal
+    repoPath: src-tauri/src/config.rs
+    reviewedAt: 2026-12-01
+images:
+  - baseName: corneta-live-safety-settings-es
+    alt: "Ajustes de Seguridad en vivo con el auto-bitrate activo."
+    caption: "El auto-bitrate viene activado y aparece como Activo; solo puede cambiar los destinos que se están recodificando."
+---
+
+## Actívalo y revisa el alcance
+
+1. Abre **Ajustes → Seguridad en vivo**.
+2. Activa **Sostener el stream cuando internet se pone lenta (auto-bitrate)**.
+3. Confirma que diga **Activo**.
+4. En **Calidad**, mira qué plataformas se van a recodificar.
+
+<ContentImage baseName="corneta-live-safety-settings-es" />
+
+Cuando el envío queda justo, Corneta baja el bitrate de una salida recodificada e intenta subirlo de nuevo cuando la conexión se estabiliza. Prefiere empeorar la imagen por un rato antes que dejar caer ese destino.
+
+## Cuándo no interviene
+
+El ajuste no actúa en los destinos en modo **Tal cual** ni en las copias dentro de **Inteligente**. En esos, el video llega ya codificado. Para bajar esa salida, baja el bitrate en tu programa de transmisión o pasa el destino a recodificación.
+
+## Lo que el ajuste no arregla solo
+
+El control observa si la salida sigue el ritmo del stream; una salida lenta no prueba que la causa sea internet. Bajar el bitrate no corrige una clave o una URL no válidas, no levanta una plataforma caída y no recupera una conexión perdida. Tampoco garantiza que se arregle la sobrecarga del encoder o los problemas de procesamiento en OBS: en esos casos, revisa la carga y los ajustes de tu equipo.
+
+## Cómo confirmarlo
+
+Si un destino se reconecta aun con el auto-bitrate activado, mira si se estaba recodificando y si otras salidas también perdieron la conexión. Exporta la hora y el estado con el diagnóstico; nunca envíes una clave ni una URL con credenciales.

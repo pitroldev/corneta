@@ -1,0 +1,85 @@
+---
+contentId: help_post_live_report_es
+title: "Cómo leer y exportar el informe después del stream"
+description: "Entiende el resumen, el diagnóstico, la audiencia, el chat y la línea de tiempo de cada stream, y descarga los datos en formatos seguros para compartir."
+summary: "Abre Informes y elige un stream. Empieza por el diagnóstico, confirma el minuto en los gráficos y descarga el formato correcto; la causa que aparece es una hipótesis basada en las métricas disponibles."
+locale: es
+collection: help
+kind: help
+category: reports-and-data
+slug: post-live-report
+translationKey: post-live-report
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: informe después del stream en Corneta
+related:
+  - guide_analyze_stream_drop_es
+  - help_stream_metrics_es
+  - help_export_safe_diagnostic_es
+sources:
+  - title: Corneta report renderer and exports
+    kind: internal
+    repoPath: src/screens/ReportsScreen.tsx
+    reviewedAt: 2026-12-20
+  - title: Corneta report analysis
+    kind: internal
+    repoPath: src/lib/report.ts
+    reviewedAt: 2026-12-20
+images:
+  - baseName: corneta-post-live-report-es
+    alt: "Informe después del stream con pico de espectadores, promedio, mensajes, seguidores y subs."
+    caption: "El resumen muestra el tamaño del stream; el diagnóstico y la línea de tiempo explican dónde mirar."
+---
+
+## Abre el stream correcto
+
+1. Ve a **Informes**.
+2. Elige la fecha y la hora.
+3. Revisa las plataformas, la duración y el modo de calidad.
+4. Lee el aviso de diagnóstico antes que los gráficos.
+
+<ContentImage baseName="corneta-post-live-report-es" />
+
+El pico y el promedio de audiencia, los mensajes y las alertas solo aparecen cuando esa fuente entregó datos. Un dato que falta no se convierte en un cero inventado.
+
+Cuando tengas más de un stream guardado, pasa a la vista de tendencias en la parte de arriba de **Informes** para comparar tiempo al aire, pico y promedio de audiencia, ritmo del chat y estado de los streams recientes.
+
+## Exporta clips de una grabación
+
+Los marcadores manuales se seleccionan primero. Si no hay, Corneta puede sugerir hasta cinco momentos de todo el stream. El chat guardado le permite buscar a distintos espectadores que reaccionan juntos o piden un clip. Sin el texto del chat, busca ráfagas sostenidas de mensajes. Un stream tranquilo puede no tener sugerencias.
+
+Mira la vista previa de una reacción para ver hasta 30 segundos previos. Elige **Solo sugerencias** para concentrarte en los picos del chat cuando la lista también incluye otros eventos. El tramo predeterminado de una reacción incluye 30 segundos antes del pico y 15 segundos después. Revisa los tiempos y ajusta el encuadre de cada clip vertical antes de exportar.
+
+## Lee el diagnóstico como una hipótesis
+
+Corneta cruza la CPU, la GPU, las estadísticas de OBS y el estado de cada destino. Puede decir “tirón breve al preparar el video” porque los contadores cambiaron juntos; no puede ver tu router, los equipos de tus espectadores ni todos los fallos de una plataforma.
+
+## Descarga el formato correcto
+
+- **HTML**: un informe legible para abrir o adjuntar.
+- **CSV**: una tabla para comparar streams.
+- **JSON**: datos estructurados para un análisis técnico.
+- **Resumen**: una imagen lista para compartir, después de revisarla.
+
+## Si los números se ven mal
+
+| Síntoma                                  | Revisa                         | Explicación probable                                      |
+| ---------------------------------------- | ------------------------------ | --------------------------------------------------------- |
+| falta la audiencia                       | conexiones de las cuentas      | la fuente no entregó muestras                             |
+| los seguidores no coinciden con el panel | período y atribución           | los eventos externos pueden llegar sin un canal confiable |
+| el gráfico termina antes                 | hora de fin                    | se interrumpió la sesión o la app                         |
+| la causa no coincide con lo que viste    | el minuto y las demás métricas | correlación incompleta                                    |
+
+Antes de compartir, revisa los nombres de canales, los mensajes y cualquier dato personal. Para soporte técnico, usa en su lugar el [archivo de diagnóstico seguro](/es/help/reports-and-data/export-safe-diagnostic).

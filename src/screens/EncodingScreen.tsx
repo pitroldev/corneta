@@ -29,6 +29,7 @@ import {
   lowestCommonDenominator,
   smartHybridAction,
 } from "../lib/estimates";
+import { joinNames } from "../lib/readiness";
 import { toast } from "../lib/toast";
 import { bold, rich, useI18n, type I18n, type MessageKey } from "../lib/i18n";
 import { cn, fmtResolution, readableOn } from "../lib/utils";
@@ -221,11 +222,7 @@ export function EncodingScreen() {
                 config.mode === "passthrough"
                   ? "encoding.vertical.warn.passthrough"
                   : "encoding.vertical.warn.copy",
-                {
-                  platforms: verticalNames.join(
-                    t("encoding.vertical.warn.join"),
-                  ),
-                },
+                { platforms: joinNames(verticalNames, t) },
               )}
             </p>
             {config.mode === "passthrough" ? (

@@ -1,8 +1,10 @@
 import path from "node:path";
 import { linuxDownloadPagePath, macDownloadPagePath } from "../download";
+import { localePath } from "../i18n/locale";
 import {
   EDITORIAL_ENGLISH_ASSET_PATH_APPROVALS,
   EDITORIAL_ENGLISH_PATH_APPROVALS,
+  EDITORIAL_LOCALES,
   GUIDE_CATEGORIES,
   HELP_CATEGORIES,
 } from "./constants";
@@ -23,8 +25,10 @@ import {
   sensitiveQueryKeys,
 } from "./url-security";
 
+// Uppercase only: "todo" is an everyday word in Portuguese and Spanish.
+const PLACEHOLDER_MARKER_PATTERN = /\b(?:TODO|FIXME|TBD)\b/;
 const PLACEHOLDER_PATTERN =
-  /(?:\b(?:TODO|FIXME|TBD)\b|lorem ipsum|\[(?:replace|placeholder|preencher|substituir)[^\]]*\]|<placeholder>)/i;
+  /(?:lorem ipsum|\[(?:replace|placeholder|preencher|substituir|completar|reemplazar)[^\]]*\]|<placeholder>)/i;
 const MARKDOWN_LINK_PATTERN =
   /(?<!!)\[[^\]]*\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
 const HTML_LINK_PATTERN =
@@ -49,17 +53,15 @@ const CONTENT_IMAGE_BASE_NAME_PATTERN =
 const SAFE_BODY_LINK_PROTOCOLS = new Set(["https:", "mailto:", "tel:"]);
 const STATIC_INTERNAL_PAGE_PATHS = new Set([
   "/",
-  "/en",
-  "/pt-BR",
-  "/legal/privacy",
-  "/legal/terms-of-use",
-  "/en/legal/privacy",
-  "/en/legal/terms-of-use",
-  linuxDownloadPagePath("en"),
-  linuxDownloadPagePath("pt-BR"),
-  macDownloadPagePath("en"),
-  macDownloadPagePath("pt-BR"),
+  ...EDITORIAL_LOCALES.flatMap((locale) => [
+    localePath(locale),
+    localePath(locale, "/legal/privacy"),
+    localePath(locale, "/legal/terms-of-use"),
+    linuxDownloadPagePath(locale),
+    macDownloadPagePath(locale),
+  ]),
 ]);
+const LOCALE_PREFIX_PATTERN = /^\/(?:en|es)(?=\/)/;
 const PUBLIC_RESOURCE_PREFIXES = [
   "/images",
   "/assets",
@@ -309,18 +311,20 @@ function splitHref(href: string): { pathname: string; hash?: string } {
   };
 }
 
+function withoutLocalePrefix(pathname: string): string {
+  return pathname.replace(LOCALE_PREFIX_PATTERN, "");
+}
+
 function isEditorialPath(pathname: string): boolean {
-  return /^\/(?:en\/)?(?:help|guides)(?:\/|$)/.test(pathname);
+  return /^\/(?:help|guides)(?:\/|$)/.test(withoutLocalePrefix(pathname));
 }
 
 function isEditorialHub(pathname: string): boolean {
-  const segments = pathname.split("/").filter(Boolean);
-  const offset = segments[0] === "en" ? 1 : 0;
-  const collection = segments[offset];
-  if (segments.length === offset + 1) return true;
-  if (segments.length !== offset + 2) return false;
+  const segments = withoutLocalePrefix(pathname).split("/").filter(Boolean);
+  const [collection, category] = segments;
+  if (segments.length === 1) return true;
+  if (segments.length !== 2) return false;
 
-  const category = segments[offset + 1];
   return collection === "help"
     ? (HELP_CATEGORIES as readonly string[]).includes(category)
     : collection === "guides"
@@ -330,10 +334,6 @@ function isEditorialHub(pathname: string): boolean {
 
 function normalizeAbsolutePath(pathname: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-}
-
-function semanticEditorialPath(href: string): string {
-  return href.startsWith("/en/") ? href.slice(3) : href;
 }
 
 function isPublicResourcePath(pathname: string): boolean {
@@ -672,7 +672,7 @@ export function validateEditorialCatalog(
       );
     }
 
-    if (!approvedEnglishPaths.has(semanticEditorialPath(document.href))) {
+    if (!approvedEnglishPaths.has(withoutLocalePrefix(document.href))) {
       issues.push(
         issue(
           document,
@@ -716,12 +716,12 @@ export function validateEditorialCatalog(
       group.push(document);
       translationGroups.set(frontmatter.translationKey, group);
     } else if (frontmatter.status === "published") {
-      // The site is bilingual: nothing goes live in only one language.
+      // Every language ships together: nothing goes live in only some of them.
       issues.push(
         issue(
           document,
           "missing-translation",
-          "published content needs a translationKey shared with its published version in the other locale",
+          "published content needs a translationKey shared with its published versions in the other locales",
           "translationKey",
         ),
       );
@@ -741,11 +741,11 @@ export function validateEditorialCatalog(
       );
     }
 
+    const publishedText = `${JSON.stringify(frontmatter)}\n${document.source}`;
     if (
       frontmatter.status === "published" &&
-      PLACEHOLDER_PATTERN.test(
-        `${JSON.stringify(frontmatter)}\n${document.source}`,
-      )
+      (PLACEHOLDER_MARKER_PATTERN.test(publishedText) ||
+        PLACEHOLDER_PATTERN.test(publishedText))
     ) {
       issues.push(
         issue(
@@ -826,20 +826,20 @@ export function validateEditorialCatalog(
       (document): document is PublishedEditorialDocument =>
         document.frontmatter.status === "published",
     );
-    if (published.length > 0 && published.length !== 2) {
+    if (published.length > 0 && published.length !== EDITORIAL_LOCALES.length) {
       for (const document of published) {
         issues.push(
           issue(
             document,
             "incomplete-published-translation",
-            `translationKey ${translationKey} requires published pt-BR and en versions`,
+            `translationKey ${translationKey} requires published versions in every locale: ${EDITORIAL_LOCALES.join(", ")}`,
             "translationKey",
           ),
         );
       }
     }
 
-    if (published.length === 2) {
+    if (published.length === EDITORIAL_LOCALES.length) {
       const locales = new Set(
         published.map((document) => document.frontmatter.locale),
       );
@@ -850,8 +850,7 @@ export function validateEditorialCatalog(
         ),
       );
       if (
-        !locales.has("pt-BR") ||
-        !locales.has("en") ||
+        locales.size !== EDITORIAL_LOCALES.length ||
         semanticPaths.size !== 1
       ) {
         for (const document of published) {
@@ -859,7 +858,7 @@ export function validateEditorialCatalog(
             issue(
               document,
               "non-reciprocal-translation",
-              "published translations must use pt-BR/en and the same semantic path",
+              "published translations must cover every locale and use the same semantic path",
               "translationKey",
             ),
           );

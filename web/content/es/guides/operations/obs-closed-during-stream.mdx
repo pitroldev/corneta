@@ -1,0 +1,71 @@
+---
+contentId: guide_obs_closed_during_stream_es
+title: "¿Qué pasa con tu stream cuando se cierra OBS?"
+description: "Mira cuándo la pantalla YA VUELVO mantiene tus destinos conectados después de que OBS se cierra y qué fallos sí terminan el stream."
+summary: "Con la protección activa, Corneta reemplaza la señal perdida por la pantalla YA VUELVO y mantiene los destinos conectados hasta que vuelva OBS. Si se apaga tu PC, se corta tu internet o se cierra la propia Corneta, esa protección no funciona."
+locale: es
+collection: guides
+kind: guide
+category: operations
+slug: obs-closed-during-stream
+translationKey: obs-closed-during-stream
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: qué pasa si se cierra OBS durante el stream
+related:
+  - help_brb_screen_es
+  - help_stream_statuses_es
+  - help_obs_not_found_es
+sources:
+  - title: Corneta continuity compositor
+    kind: internal
+    repoPath: src-tauri/src/compositor.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta copy-mode continuity
+    kind: internal
+    repoPath: src-tauri/src/splicer.rs
+    reviewedAt: 2026-09-07
+images:
+  - baseName: corneta-live-safety-settings-es
+    alt: "Ajustes de Seguridad en vivo con YA VUELVO y auto-bitrate activos."
+    caption: "La protección tiene que estar activa antes del stream; activarla en el medio no recupera una salida que ya se cayó."
+---
+
+## Con YA VUELVO activo
+
+Después de recibir la primera señal real, Corneta puede reemplazar el video que falta por la pantalla **YA VUELVO**. Los destinos siguen conectados y vuelven a tu contenido cuando regresa la señal.
+
+<ContentImage baseName="corneta-live-safety-settings-es" />
+
+Esto cubre el cierre de OBS, su reinicio y una interrupción del RTMP local. También está el botón **YA VUELVO ahora**, que pone la pantalla a mano y corta el audio mientras haces una pausa.
+
+## Sin la protección
+
+Si la señal desaparece en medio del stream y YA VUELVO no estaba activo, Corneta te avisa que perdió la entrada. Las plataformas pueden terminar el stream cuando dejan de recibir contenido.
+
+## Qué no cubre la protección
+
+- un corte total de internet;
+- un equipo apagado o congelado;
+- Corneta cerrada;
+- un corte de luz;
+- un bloqueo o cierre por parte de la plataforma.
+
+Es una red de seguridad dentro de tu propio equipo, no un relay en la nube. Para cubrir un fallo total haría falta otro encoder en otro lugar.
+
+Pruébalo antes con un stream no listado: sal en vivo, cierra OBS, confirma **YA VUELVO al aire** y vuelve a abrir OBS. El procedimiento completo está en [cómo usar y personalizar la pantalla YA VUELVO](/es/help/streaming-software/brb-screen).

@@ -1,0 +1,92 @@
+---
+contentId: help_stream_statuses_es
+title: "Qué significan En espera, Reconectando, En pausa y Error"
+description: "Aprende qué significa cada estado de la pantalla En vivo de Corneta, de Esperando señal a Error, y qué hacer cuando un destino no llega a Al aire."
+summary: "Cada estado te dice dónde se detuvo la señal. Esperando señal mira la entrada; Conectando y Reconectando miran la plataforma; En pausa y YA VUELVO son estados que controlas tú. Con la cuenta conectada, la propia plataforma confirma el stream en la fila del destino."
+locale: es
+collection: help
+kind: troubleshooting
+category: troubleshooting
+slug: stream-statuses
+translationKey: stream-statuses
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: estados del stream en Corneta esperando señal reconectando
+related:
+  - help_platform_reconnecting_es
+  - help_brb_screen_es
+  - help_obs_not_found_es
+sources:
+  - title: Corneta engine state policy
+    kind: internal
+    repoPath: src-tauri/src/engine_policy.rs
+    reviewedAt: 2026-11-15
+  - title: Corneta ingest server recovery and platform checks
+    kind: internal
+    repoPath: src-tauri/src/commands.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta platform warning fixes
+    kind: internal
+    repoPath: src/lib/platformCheck.ts
+    reviewedAt: 2026-11-15
+images:
+  - baseName: corneta-first-live-checklist-es
+    alt: "Pantalla En vivo con los indicadores de plataformas, OBS, internet y protecciones."
+    caption: "Los indicadores muestran qué falta antes de que los destinos pasen a Conectando."
+---
+
+## El mapa de los estados
+
+| Estado                | Qué está pasando                                     | Qué hacer                                                         |
+| --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| **Esperando señal**   | Corneta todavía no recibió la señal                  | revisa la dirección e inicia la transmisión en tu programa        |
+| **Conectando**        | la salida está abriendo una sesión con la plataforma | espera; si no cambia, prueba la clave y el servidor               |
+| **Al aire**           | la plataforma está recibiendo el contenido           | sigue el bitrate y los fotogramas perdidos                        |
+| **Reconectando**      | la salida se cayó y está intentando volver           | investiga solo el destino afectado                                |
+| **En pausa**          | tú detuviste ese destino                             | usa **Reanudar** cuando quieras que vuelva                        |
+| **YA VUELVO al aire** | la pantalla de protección reemplazó la señal         | mira si fue una pausa manual o una caída de OBS                   |
+| **Error**             | el intento se detuvo por una causa conocida          | abre el mensaje y usa **Intentar de nuevo** después de corregirla |
+
+<ContentImage baseName="corneta-first-live-checklist-es" />
+
+## La plataforma también lo confirma
+
+Con tu cuenta de Twitch, Kick o YouTube conectada en Corneta, un destino que está **Al aire** muestra una línea con lo que ve la propia plataforma:
+
+- **“Twitch confirmó que estás al aire”**: el stream aparece en el canal de la cuenta conectada.
+- **“YouTube confirmó el stream, pero avisa: …”**: el stream llegó, pero la plataforma recomienda un cambio, como un intervalo de fotogramas clave de 2 segundos. El stream sigue, y la línea muestra cómo corregirlo.
+- **“Kick todavía no muestra tu stream. Revisa la clave y el canal.”**: Corneta está enviando, pero el canal de la cuenta conectada no muestra el stream. Revisa que la clave del destino sea de ese mismo canal.
+
+Cuando el aviso es por un ajuste, como fotogramas clave, bitrate, FPS, resolución o audio, la línea muestra **Corregir ahora**. Corneta empieza a recodificar solo ese destino hasta el final del stream, con los fotogramas clave, el bitrate y los FPS de su preset. El destino pasa unos segundos en **Reconectando**, y el PC usa más GPU o CPU. Después, la línea dice que Corneta recodifica el destino hasta el final del stream; en YouTube, el aviso puede tardar unos minutos en irse. Para que no vuelva la próxima vez, abre **Cómo evitarlo en OBS**: la línea muestra dónde cambiar el ajuste en OBS. Si Corneta ya recodifica el destino, la línea te pide ajustar su preset en **Calidad**. Un aviso de conexión, como una subida lenta, no trae ese botón, porque recodificar no arregla la red.
+
+La primera consulta sale unos 20 segundos después de que el destino llega a **Al aire**. El aviso de que el stream no aparece solo llega después de 45 segundos, porque las plataformas tardan un poco en listar un stream nuevo. Después, Corneta vuelve a preguntar cada 30 segundos en Twitch y Kick y cada 5 minutos en YouTube, que limita las consultas con una cuota. Por eso, en YouTube, la línea puede tardar unos minutos en cambiar después de una corrección. Si el destino se reconecta, la cuenta empieza de nuevo.
+
+La línea no aparece sin una cuenta conectada ni cuando hay dos destinos en la misma plataforma, porque la cuenta muestra un solo canal.
+
+## Si se cae el servidor de ingesta
+
+El servidor de ingesta es la parte de Corneta que recibe la señal de OBS en tu PC. Si se cae en pleno stream, Corneta lo vuelve a levantar sola: los destinos pasan unos segundos en **Reconectando**, OBS se reconecta y el stream sigue. Con YA VUELVO activado, tus espectadores ven la pantalla YA VUELVO mientras tanto. Corneta y el teléfono emparejado avisan **El servidor de ingesta volvió**. La salida que arma la pantalla YA VUELVO también vuelve sola si se cae.
+
+Si el servidor de ingesta se cae tres veces en dos minutos, el stream termina en **Error** con el mensaje “El servidor de ingesta se cayó: inténtalo de nuevo.” Empieza el stream otra vez. Si vuelve a pasar, pide ayuda con el diagnóstico seguro, como se explica más abajo.
+
+## Esperar señal no significa que OBS esté desconectado del WebSocket
+
+El WebSocket le permite a Corneta configurar y controlar OBS. La señal de video llega por RTMP local. El botón de OBS puede decir **Configurado** mientras Corneta sigue esperando, porque OBS todavía no empezó a transmitir.
+
+## Cuándo pedir ayuda
+
+Anota el estado exacto, la plataforma afectada y el mensaje que apareció. Si hay un ID del error o un ID de la operación, cópialo como texto.
+
+Nunca compartas tu clave de transmisión, la contraseña del WebSocket, un token, una ruta local ni una captura con una credencial. Usa [exportar un diagnóstico seguro](/es/help/reports-and-data/export-safe-diagnostic).

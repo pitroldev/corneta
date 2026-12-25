@@ -478,6 +478,204 @@
     {
       "file": "web/public/images/editorial/reports-and-data/corneta-post-live-report-en.webp",
       "sha256": "a2c1d19cd4ddbbe2eb54be64994709d01effbafb2aedfe2a9a31aab65258bc7b"
+    },
+    {
+      "file": "web/content/assets/originals/chat-and-alerts/corneta-unified-chat-es.png",
+      "sha256": "0c89b3391b739a32b456b20ed10fa48272badcf7708e01592746d01efc8c07c1",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/getting-started/corneta-first-live-checklist-es.png",
+      "sha256": "48b8414b8e2f31d8fe8066bc7a8a853df3bd2878986a211c23d4a8585c5dcc4c",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/getting-started/corneta-obs-connection-details-es.png",
+      "sha256": "9e9b8cae1f1029b6ceba77d6bf5f6d62d165555d40d9842c6ac1a97dbc76992d",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/getting-started/corneta-platform-key-setup-es.png",
+      "sha256": "87bb929c5654365cb6b0257df3f08c3b756747368dbb4f7617d016a71efc4e42",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/multistream/corneta-platform-destinations-es.png",
+      "sha256": "8685eed700600f8969c5808b6e04d3efab3cdd9576db3b7daf7175ba57a2b053",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/multistream/corneta-vertical-reframe-editor-es.png",
+      "sha256": "3459e424a7ca909765aeb156bb555ac3e2417883218083180d94200736ee9d10",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/multistream/corneta-vertical-target-settings-es.png",
+      "sha256": "d3e65253716272ada3e6373522674da90b1f34e96377423e5c01821419903d23",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/operations/corneta-live-safety-settings-es.png",
+      "sha256": "e8cccefd262cd64a8cd0c46bd06e40ca07ad1001c0f220e7964f2a19d5377ee1",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/quality/corneta-quality-modes-es.png",
+      "sha256": "0ded7b156aabf93003d3ddea68a5305b9c6ddf6a752bae9f3521f18a209963ad",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/quality/corneta-upload-test-result-es.png",
+      "sha256": "221c7078e155e65e27b7c2adf18b8953abbae7ea62ec7ca0264fa234ef192823",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/content/assets/originals/reports-and-data/corneta-post-live-report-es.png",
+      "sha256": "3212adb8af70404ce34a184fe712e10c5d3905b1c10add4a7d04a67933840f2f",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/chat-and-alerts/corneta-unified-chat-es.webp",
+      "sha256": "ae41d7c1784368d7f3a3983c1d0d3e9b262eaa19ec4a7cf90aacbd09ab6606db",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/getting-started/corneta-first-live-checklist-es.webp",
+      "sha256": "e0465d45e42531d54b26d85e67d805b9a54d574d2b9c31794abe73988fec40e8",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/getting-started/corneta-obs-connection-details-es.webp",
+      "sha256": "5acbcefede62b3b4cc73c6d39606c53b097bd63739a3a5f8e1f0ef3ff3136823",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/getting-started/corneta-platform-key-setup-es.webp",
+      "sha256": "6db1140e81bd157175587b734fe5e9a189d7527d158126417d4a2902c950b926",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/multistream/corneta-platform-destinations-es.webp",
+      "sha256": "f83bcb74e25e9389a249152caa331ddf64d202e2cdaac56894ded881e6a37cce",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/multistream/corneta-vertical-reframe-editor-es.webp",
+      "sha256": "4065f69c2c748d584decbd8eb9ec5592fdae311c25484d38d2b972b784250d35",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/multistream/corneta-vertical-target-settings-es.webp",
+      "sha256": "5c4481ed1c5309d1beb5b4b17fe36e9a9f8e0ee737b15938fef78750b14c2cc4",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/operations/corneta-live-safety-settings-es.webp",
+      "sha256": "d6fe0b0ad8b70bf384c8f4dfd4b7c51bdc60e7053089b7fc96a743da6c4a9b9b",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/quality/corneta-quality-modes-es.webp",
+      "sha256": "4bd738f1490481d10a7e28432f5a6d462253482a2cb84b2444b6c49ae006106c",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/quality/corneta-upload-test-result-es.webp",
+      "sha256": "8f8e374dd0c214c1ff8648ad8684d9687f541cce6d52369fb45a6e3c41d84287",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/editorial/reports-and-data/corneta-post-live-report-es.webp",
+      "sha256": "63512f7f4f79852e9dd0a96899dbc18196d2ceae56f82430483d185b36fdb555",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-chat.webp",
+      "sha256": "26fad162f51c95b560fa7bcc8dbeb97193408283612c8e9327f79cf413b63cca",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-deck-combo-key.webp",
+      "sha256": "f4507b0282d52d7c770786737050a7c30ad277e0de0fd08d8ba3da5022659456",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-deck-combo-steps.webp",
+      "sha256": "0b190ae2a25363701317997bd52478d9b4bb8649654c65d544762ad66ce2d90b",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-deck-sideways.webp",
+      "sha256": "c9efa633afd51597e44aa2f38a4537bb928634d8b2273d4818b1d7ad9b35d648",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-independent.webp",
+      "sha256": "8b72040f40bc06450f84ac92ce956172a21450ce5375f55694c333f865d0b488",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-protection.webp",
+      "sha256": "bca678fc86d4e9b3a42ebbaf7cb2a830494d89e1d06e319986e292a3726a154b",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-report-moments.webp",
+      "sha256": "48f66865d606f46e9ac1672f60fbdb59ddc6536e42f58aaef2c713b330b7f955",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/feat-report.webp",
+      "sha256": "c195dfeae9a74b059ee5e16ebf367e4db2b6099f3ec7b0924c57729e974e115e",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/honest-mode.webp",
+      "sha256": "323d2a89d0c0fad00817abdd1aec92e5022b8401b8a4c6e49930b0ffcb45852f",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/honest-modes.webp",
+      "sha256": "63b60c2f5f40db1838b71df740ffbaf9f48993dab530a4cb0f8adbebed7c19e2",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/poster.webp",
+      "sha256": "a8c6d1b4f9b2248b07a08de389ae2ad8b7390212d8172dc497363986ae27666c",
+      "reviewedAt": "2026-12-25",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
     }
   ],
   "hashing": "SHA-256 of raw binary bytes; CRLF normalized to LF for UTF-8 SVG and Markdown."

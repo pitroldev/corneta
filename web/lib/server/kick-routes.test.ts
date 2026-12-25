@@ -402,8 +402,20 @@ describe("Kick OAuth revoke route", () => {
     tokenTypeHint: "refresh_token",
   };
 
-  it("posts form-urlencoded credentials to Kick revoke and accepts empty 204 responses", async () => {
-    fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  /** Kick's contract since 2026-12-17: app credentials in the Basic header, token in the form body. */
+  const kick: typeof fetch = async (_url, init) => {
+    const expected = Buffer.from("test-client-id:test-client-secret").toString(
+      "base64",
+    );
+    if (new Headers(init?.headers).get("authorization") !== `Basic ${expected}`)
+      return Response.json({ error: "invalid_client" }, { status: 401 });
+    if (!new URLSearchParams(String(init?.body)).get("token"))
+      return Response.json({ error: "invalid_request" }, { status: 400 });
+    return new Response(null, { status: 200 });
+  };
+
+  it("sends the app credentials in the header and only the token in the form", async () => {
+    fetcher.mockImplementation(kick);
     const response = await revoke(request("revoke", revokeBody));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ revoked: true });
@@ -414,11 +426,42 @@ describe("Kick OAuth revoke route", () => {
     expect(url).toBe("https://id.kick.com/oauth/revoke");
     expect(init?.method).toBe("POST");
     expect(init?.redirect).toBe("error");
-    const form = new URLSearchParams(String(init?.body));
-    expect(form.get("token")).toBe("test-revoke-token");
-    expect(form.get("token_type_hint")).toBe("refresh_token");
-    expect(form.get("client_id")).toBe("test-client-id");
-    expect(form.get("client_secret")).toBe("test-client-secret");
+    expect([...new URLSearchParams(String(init?.body))]).toEqual([
+      ["token", "test-revoke-token"],
+      ["token_type_hint", "refresh_token"],
+    ]);
+  });
+
+  it("never reports an access that Kick kept as revoked", async () => {
+    vi.stubEnv("KICK_CLIENT_SECRET", "rotated-secret");
+    fetcher.mockImplementation(kick);
+    const response = await revoke(request("revoke", revokeBody));
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      error: { code: "PROVIDER_REJECTED_REQUEST", retryable: true },
+    });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks once more when Kick answers that the token was not revoked yet", async () => {
+    fetcher
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockImplementationOnce(kick);
+    const response = await revoke(request("revoke", revokeBody));
+    expect(await response.json()).toEqual({ revoked: true });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+
+    fetcher.mockReset();
+    fetcher.mockImplementation(async () => new Response(null, { status: 503 }));
+    const refused = await revoke(request("revoke", revokeBody));
+    expect(refused.status).toBe(502);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("accepts an empty 204 answer", async () => {
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const response = await revoke(request("revoke", revokeBody));
+    expect(await response.json()).toEqual({ revoked: true });
   });
 
   it("treats RFC 7009 invalid_token 400 as already revoked", async () => {

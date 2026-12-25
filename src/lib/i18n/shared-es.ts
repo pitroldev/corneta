@@ -1,0 +1,42 @@
+import type { shared as pt } from "./shared-pt";
+export const shared: Record<keyof typeof pt, string> = {
+  "analysis.recap.bestMoment": "Mejor momento",
+  "deck.desktop.alreadyLive": "El stream ya está al aire.",
+  "deck.head.brb": "YA VUELVO",
+  "deck.head.elapsed": "Al aire hace {time}",
+  "deck.head.live": "AL AIRE",
+  "deck.head.off": "FUERA DEL AIRE",
+  "deck.head.starting": "SALIENDO AL AIRE…",
+  "deck.head.viewers": "espectadores",
+  "deck.head.viewersHint": "Espectadores sumados de las plataformas",
+  "deck.key.brb": "YA VUELVO",
+  "deck.key.mark": "Marcar momento",
+  "deck.key.mark.last": "Último: {at}",
+  "deck.key.mic": "Micrófono",
+  "deck.key.scene": "Escena",
+  "deck.key.stop": "Cortar",
+  "deck.paired.keys": "Marca momentos y activa YA VUELVO",
+  "deck.paired.keysBody": "Sin salir del juego ni memorizar atajos.",
+  "deck.paired.lede":
+    "Este teléfono ahora controla la Corneta del equipo {pc}. Funciona mientras esté en el mismo Wi-Fi que tu PC.",
+  "deck.paired.open": "Abrir el deck",
+  "deck.paired.secretsBody":
+    "Las claves y las contraseñas nunca llegan al teléfono.",
+  "deck.paired.see": "Mira el stream completo",
+  "deck.paired.seeBody":
+    "Espectadores, chat y avisos de todas las plataformas.",
+  "deck.paired.title": "¡Listo, emparejado!",
+  "deck.prompt.allow": "Permitir",
+  "deck.prompt.allowed": "Emparejé “{name}”. Ya controla el stream.",
+  "deck.prompt.body":
+    "Va a poder marcar momentos, activar YA VUELVO, cambiar de escena, escribir en el chat, salir al aire y cortar la transmisión. Puedes quitarlo cuando quieras en Ajustes.",
+  "deck.prompt.code": "Revisa que el teléfono muestre este código:",
+  "deck.prompt.refuse": "Rechazar",
+  "deck.prompt.title": "¿Dejar que “{name}” controle el stream?",
+  "deck.tabs.chat": "Chat",
+  "deck.tabs.deck": "Deck",
+  "deck.tabs.health": "Estado",
+  "deck.tabs.label": "Secciones del deck",
+  "deck.tabs.unread": "{n} sin leer",
+  "golive.toast.live": "¡Al aire! La corneta está sonando 📣",
+};

@@ -16,6 +16,7 @@ import {
   editorialPeopleRegistrySchema,
   editorialSourceSchema,
 } from "./schema";
+import type { EditorialDocument } from "./types";
 import { buildEditorialHref, editorialSearchHref } from "./urls";
 
 function testAsset(baseName: string, directory = "tests") {
@@ -52,6 +53,14 @@ status: draft
 ${overrides}---
 
 ${body}`;
+}
+
+/** The catalog only needs the status to apply its publication rules. */
+function asPublished(document: EditorialDocument): EditorialDocument {
+  return {
+    ...document,
+    frontmatter: { ...document.frontmatter, status: "published" },
+  } as EditorialDocument;
 }
 
 describe("editorial frontmatter", () => {
@@ -117,7 +126,7 @@ describe("editorial frontmatter", () => {
 });
 
 describe("editorial navigation metadata", () => {
-  it("keeps English URLs and prefixes only the English locale", () => {
+  it("keeps English slugs and prefixes every locale except Portuguese", () => {
     expect(
       buildEditorialHref({
         locale: "pt-BR",
@@ -134,8 +143,17 @@ describe("editorial navigation metadata", () => {
         slug: "first-stream",
       }),
     ).toBe("/en/help/getting-started/first-stream");
+    expect(
+      buildEditorialHref({
+        locale: "es",
+        collection: "help",
+        category: "getting-started",
+        slug: "first-stream",
+      }),
+    ).toBe("/es/help/getting-started/first-stream");
     expect(editorialSearchHref("pt-BR")).toBe("/search");
     expect(editorialSearchHref("en")).toBe("/en/search");
+    expect(editorialSearchHref("es")).toBe("/es/search");
   });
 
   it("builds a hierarchical TOC and ignores fenced-code headings", () => {
@@ -164,6 +182,9 @@ describe("editorial navigation metadata", () => {
       "1 min de leitura",
     );
     expect(calculateReadingTime("short copy", "en").label).toBe("1 min read");
+    expect(calculateReadingTime("texto corto", "es").label).toBe(
+      "1 min de lectura",
+    );
   });
 });
 
@@ -211,15 +232,33 @@ Setext example
     ).toEqual([]);
   });
 
+  it("rejects placeholder markers without mistaking the Spanish word for all", () => {
+    const codes = (body: string) =>
+      validateEditorialCatalog([
+        asPublished(
+          parseEditorialSource(
+            draftSource("", body),
+            "pt-BR/guides/multistream/test-article.mdx",
+          ),
+        ),
+      ]).map((item) => item.code);
+
+    expect(
+      codes("## Inicio\n\nRevisa todo antes de salir al aire."),
+    ).not.toContain("published-placeholder");
+    for (const marker of ["TODO", "FIXME", "TBD"]) {
+      expect(codes(`## Inicio\n\n${marker}: escribir esto.`)).toContain(
+        "published-placeholder",
+      );
+    }
+  });
+
   it("refuses to publish content that exists in only one language", () => {
     const draft = parseEditorialSource(
       draftSource("").replace("test-article", "obs-multistream"),
       "pt-BR/guides/multistream/obs-multistream.mdx",
     );
-    const published = {
-      ...draft,
-      frontmatter: { ...draft.frontmatter, status: "published" },
-    } as unknown as typeof draft;
+    const published = asPublished(draft);
 
     expect(
       validateEditorialCatalog([draft]).map((item) => item.code),
@@ -227,6 +266,31 @@ Setext example
     expect(
       validateEditorialCatalog([published]).map((item) => item.code),
     ).toContain("missing-translation");
+  });
+
+  it("names every locale a published translation set still lacks", () => {
+    const version = (locale: "pt-BR" | "en" | "es") =>
+      asPublished(
+        parseEditorialSource(
+          draftSource("translationKey: obs-multistream\n")
+            .replace("test-article", "obs-multistream")
+            .replace("locale: pt-BR", `locale: ${locale}`)
+            .replace(
+              "guide_test_article",
+              `guide_test_article_${locale.slice(0, 2)}`,
+            ),
+          `${locale}/guides/multistream/obs-multistream.mdx`,
+        ),
+      );
+    const incomplete = (documents: ReturnType<typeof version>[]) =>
+      validateEditorialCatalog(documents).filter(
+        (item) => item.code === "incomplete-published-translation",
+      );
+
+    expect(incomplete([version("pt-BR"), version("en")])).toHaveLength(2);
+    expect(
+      incomplete([version("pt-BR"), version("en"), version("es")]),
+    ).toEqual([]);
   });
 
   it("requires versioned human approval for each English editorial path", () => {

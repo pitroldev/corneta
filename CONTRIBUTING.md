@@ -69,7 +69,7 @@ These commands may read the workspace's public build configuration; run them in 
 - **Secrets stay out of the frontend and public artifacts.** `VITE_`/`NEXT_PUBLIC_` prefixes are public; do not use them for secrets. PKCE, callback validation, the vault and redactors must not be relaxed to make a test pass.
 - **A failure must stay isolated.** Handle cancellation, a disconnected destination, a missing file, an invalid response and shutdown in the appropriate subsystem.
 - **Performance is part of behavior.** Preserve lazy loading, workers, virtualization and retention limits. Measure before/after changes to hot paths; do not claim a gain based only on fewer lines of code.
-- **Consistent interface.** Use the design system components, including `Select`, and keep keyboard navigation working. Update Portuguese and English when you introduce public text.
+- **Consistent interface.** Use the design system components, including `Select`, and keep keyboard navigation working. Update Portuguese, English and Spanish when you introduce public text.
 - **Local data belongs to the user.** Format changes need compatibility/migration and tests; do not reset settings, the vault or reports to fix a problem.
 - **Official gates stay closed.** A local profile does not authorize publishing without the updater signature, the corresponding sources and the other checks.
 

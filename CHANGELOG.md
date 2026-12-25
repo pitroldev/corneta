@@ -10,6 +10,7 @@ in English and Portuguese, with the installers.
 
 ### Added
 
+- **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → General** changes the language right away.
 - **Chat over the game:** on Windows, **Game mode** puts the chat window over your game with no background. Clicks go to the game and viewers do not see the chat. It needs the game in a borderless window. **Ctrl+Alt+H** turns it on and off, and **Ctrl+Alt+Y** moves the chat to the next corner of the screen. Both can be changed or cleared in Settings.
 - **Counter on stream:** count deaths, wins or anything else with a new local Browser Source. Change the number in Corneta, on the phone Deck or with a hotkey. It is kept for the next stream.
 - **Chats shown on stream:** choose which chats the OBS overlay shows. You still read all of them in Corneta.
@@ -40,6 +41,8 @@ in English and Portuguese, with the installers.
 
 ### Fixed
 
+- Signing out of Kick ends Corneta's access on Kick too. Since 17 December, Kick refused the request and the access stayed open there.
+- An account signed in from **Platforms** appears in **Set up the chat → Account** even without a chat channel, so you can sign out of it.
 - Adding the chat overlay to OBS no longer replaces the alerts overlay.
 - The list of connected chats shows both platforms when your channel has the same name on two of them.
 - The preview of a report's recap image fits the window instead of being cut off.

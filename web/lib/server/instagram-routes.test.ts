@@ -10,6 +10,7 @@ import { GET as callback } from "../../app/api/v1/oauth/instagram/callback/route
 import { POST as exchange } from "../../app/api/v1/oauth/instagram/exchange/route";
 import { POST as refresh } from "../../app/api/v1/oauth/instagram/refresh/route";
 import { GET as start } from "../../app/api/v1/oauth/instagram/start/route";
+import { siteUrl } from "../site";
 import { createRateLimiter } from "./rate-limit-core";
 
 const APP_SECRET = "synthetic-meta-app-secret";
@@ -17,7 +18,7 @@ const VERIFIER = "v".repeat(43);
 const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
 const META_CODE = "synthetic.meta-code_1";
 const TOKEN_ENDPOINT = "https://graph.facebook.com/v27.0/oauth/access_token";
-const REDIRECT_URI = "http://localhost:3000/api/v1/oauth/instagram/callback";
+const REDIRECT_URI = new URL("/api/v1/oauth/instagram/callback", siteUrl).href;
 const fetcher = vi.fn<typeof fetch>();
 let previousLimiter: typeof globalThis.cornetaOAuthRateLimiter;
 

@@ -47,7 +47,7 @@ import {
   editorialCopy,
   formatEditorialDate,
 } from "@/lib/editorial-copy";
-import { isLocale, localePath, translator } from "@/lib/i18n";
+import { isLocale, LOCALES, localePath, translator } from "@/lib/i18n";
 import { articleStaticParams } from "@/lib/editorial/static-params";
 import { revisionDateTime } from "@/lib/editorial/revision-date";
 import { editorialArticleJsonLd, jsonLdScript } from "@/lib/seo";
@@ -57,7 +57,6 @@ import {
   editorialChromeLinks,
   isCategoryForCollection,
   isEditorialCollection,
-  otherLocale,
 } from "../../_shared";
 
 type ArticlePageParams = Promise<{
@@ -114,7 +113,7 @@ function completeReciprocalAlternates(
   alternates: EditorialAlternates,
 ): EditorialAlternates | undefined {
   return alternates[document.frontmatter.locale] === document.href &&
-    Boolean(alternates["pt-BR"] && alternates.en)
+    LOCALES.every((locale) => alternates[locale])
     ? alternates
     : undefined;
 }
@@ -180,7 +179,7 @@ function testedWithLabel(document: PublishedEditorialDocument) {
 }
 
 function imageSourceLabel(
-  locale: "pt-BR" | "en",
+  copy: ReturnType<typeof editorialCopy>,
   source: EditorialImageData["source"],
 ) {
   const labels = {
@@ -189,11 +188,8 @@ function imageSourceLabel(
     twitch: "Twitch",
     youtube: "YouTube",
     kick: "Kick",
-    original: locale === "en" ? "Corneta editorial" : "Editorial Corneta",
-    generated:
-      locale === "en"
-        ? "AI-generated illustration"
-        : "Ilustração gerada por IA",
+    original: copy.common.sourceOriginal,
+    generated: copy.common.sourceGenerated,
   } as const;
   return labels[source];
 }
@@ -222,7 +218,6 @@ export default async function EditorialArticlePage({
   const categoryCopy = editorialCategoryCopy(locale, category);
   const collectionPath = editorialCollectionHref(locale, collection);
   const categoryPath = editorialCategoryHref({ locale, collection, category });
-  const alternateHref = alternates?.[otherLocale(locale)];
   const related = relatedDocuments.filter(
     (candidate) => candidate.frontmatter.locale === locale,
   );
@@ -242,7 +237,7 @@ export default async function EditorialArticlePage({
     locale,
     images: frontmatter.images,
     imagePresentation: (contentImage) => ({
-      source: `${copy.common.sourceLabel}: ${imageSourceLabel(locale, contentImage.source)}`,
+      source: `${copy.common.sourceLabel}: ${imageSourceLabel(copy, contentImage.source)}`,
       version: contentImage.productVersion
         ? `${copy.common.productVersion}: ${contentImage.productVersion}`
         : undefined,
@@ -258,7 +253,7 @@ export default async function EditorialArticlePage({
     <EditorialChrome
       locale={locale}
       current={collection}
-      links={editorialChromeLinks(locale, alternateHref)}
+      links={editorialChromeLinks(locale, alternates)}
       navLabel={copy.chrome.navLabel}
       skipLabel={copy.chrome.skipLabel}
     >
@@ -296,21 +291,14 @@ export default async function EditorialArticlePage({
           }
           notice={
             frontmatter.experimental ? (
-              <EditorialCallout
-                tone="warning"
-                label={locale === "en" ? "Experimental" : "Experimental"}
-              >
-                <p>
-                  {locale === "en"
-                    ? "This workflow can change between product versions. Check the tested version below."
-                    : "Este fluxo pode mudar entre versões do produto. Confira abaixo a versão testada."}
-                </p>
+              <EditorialCallout tone="warning" label="Experimental">
+                <p>{copy.common.experimentalNotice}</p>
               </EditorialCallout>
             ) : undefined
           }
           meta={
             <EditorialMeta
-              label={locale === "en" ? "Article details" : "Dados do artigo"}
+              label={copy.common.articleDetails}
               items={[
                 {
                   label: copy.common.published,
@@ -330,7 +318,7 @@ export default async function EditorialArticlePage({
                   value: testedWithLabel(document),
                 },
                 {
-                  label: locale === "en" ? "Author" : "Autoria",
+                  label: copy.common.author,
                   value: author.url ? (
                     <a href={author.url}>{author.name}</a>
                   ) : (

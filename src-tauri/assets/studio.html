@@ -138,24 +138,32 @@
       (() => {
         "use strict";
         // The local server sets <html lang> from the app's language when it serves this page.
-        const TEXT =
-          document.documentElement.lang !== "pt-BR"
-            ? {
-                kicker: "Corneta · Table",
-                brb: "BE RIGHT BACK",
-                brbSub: "back in a moment — hold on to your corneta 📣",
-                guest: "guest",
-                noRoom: "No room",
-                noRoomSub: "open it from Corneta (the code is missing)",
-              }
-            : {
-                kicker: "Corneta · Mesa",
-                brb: "JÁ VOLTO",
-                brbSub: "já já tá de volta — segura a corneta 📣",
-                guest: "convidado",
-                noRoom: "Sem sala",
-                noRoomSub: "abra pela Corneta (faltou o código)",
-              };
+        const TEXT = {
+          en: {
+            kicker: "Corneta · Table",
+            brb: "BE RIGHT BACK",
+            brbSub: "back in a moment — hold on to your corneta 📣",
+            guest: "guest",
+            noRoom: "No room",
+            noRoomSub: "open it from Corneta (the code is missing)",
+          },
+          "pt-BR": {
+            kicker: "Corneta · Mesa",
+            brb: "JÁ VOLTO",
+            brbSub: "já já tá de volta — segura a corneta 📣",
+            guest: "convidado",
+            noRoom: "Sem sala",
+            noRoomSub: "abra pela Corneta (faltou o código)",
+          },
+          es: {
+            kicker: "Corneta · Mesa",
+            brb: "YA VUELVO",
+            brbSub: "vuelvo enseguida — que no pare la corneta 📣",
+            guest: "invitado",
+            noRoom: "Sin sala",
+            noRoomSub: "ábrela desde Corneta (falta el código)",
+          },
+        }[document.documentElement.lang];
         const q = new URLSearchParams(location.search);
         const ROOM = q.get("room") || "";
         const SIGNAL = q.get("signal") || `ws://${location.host}/ws`;

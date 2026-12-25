@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { en } from "./i18n/en";
+import { es } from "./i18n/es";
 import { pt } from "./i18n/pt";
 import { LEGAL_ACCEPT_VERSION, LEGAL_UPDATED_ISO } from "./legal";
 
@@ -12,12 +13,15 @@ function source(relativePath: string) {
 }
 
 describe("public product claims", () => {
-  it("separates uninstalling, disconnecting, revocation and vault cleanup in both languages", () => {
+  it("separates uninstalling, disconnecting, revocation and vault cleanup in every language", () => {
     const ptPrivacy = source(
       "../app/(legal)/[locale]/legal/_content/privacy.pt.tsx",
     );
     const enPrivacy = source(
       "../app/(legal)/[locale]/legal/_content/privacy.en.tsx",
+    );
+    const esPrivacy = source(
+      "../app/(legal)/[locale]/legal/_content/privacy.es.tsx",
     );
     for (const text of [ptPrivacy]) {
       expect(text).toMatch(/desconecte suas contas na Corneta/i);
@@ -33,12 +37,24 @@ describe("public product claims", () => {
       expect(text).not.toMatch(/uninstalling the app wipes|vault goes away/i);
       expect(text).not.toContain("Revocation takes effect immediately");
     }
+    for (const text of [esPrivacy]) {
+      expect(text).toMatch(/desconecta tus cuentas en Corneta/i);
+      expect(text).toMatch(/revoca el acceso en las plataformas/i);
+      expect(text).toMatch(/desinstalar (?:la aplicación )?no garantiza/i);
+      expect(text).not.toMatch(/desinstalar la app (?:borra|elimina)/i);
+      expect(text).not.toMatch(
+        /la revocación (?:vale|surte efecto) de inmediato/i,
+      );
+    }
     expect(ptPrivacy).toContain("Gerenciador de Credenciais do Windows");
     expect(ptPrivacy).toContain("Não apague credenciais de outros aplicativos");
     expect(ptPrivacy).toContain("a limpeza pode estar incompleta");
     expect(enPrivacy).toContain("Windows Credential Manager");
     expect(enPrivacy).toContain("Do not delete other apps’ credentials");
     expect(enPrivacy).toContain("cleanup may be incomplete");
+    expect(esPrivacy).toContain("Administrador de credenciales de Windows");
+    expect(esPrivacy).toContain("No borres credenciales de otras aplicaciones");
+    expect(esPrivacy).toContain("la limpieza puede estar incompleta");
 
     const service = source("../../src-tauri/src/keys.rs").match(
       /const SERVICE: &str = "([^"]+)";/,
@@ -46,6 +62,7 @@ describe("public product claims", () => {
     expect(service).toBe("br.com.pitroldev.corneta");
     expect(ptPrivacy).toContain(`<code>${service}</code>`);
     expect(enPrivacy).toContain(`<code>${service}</code>`);
+    expect(esPrivacy).toContain(`<code>${service}</code>`);
   });
 
   it("keeps the factual privacy correction separate from acceptance versioning", () => {
@@ -56,6 +73,7 @@ describe("public product claims", () => {
   it.each([
     ["pt", pt],
     ["en", en],
+    ["es", es],
   ] as const)(
     "does not claim undocumented platform validation in %s",
     (locale, dict) => {
@@ -66,18 +84,22 @@ describe("public product claims", () => {
 
       for (const text of [copy, terms]) {
         expect(text).not.toMatch(/transmissão real documentada/i);
+        expect(text).not.toMatch(/transmisión real documentada/i);
         expect(text).not.toMatch(/documented (?:real|end-to-end) stream/i);
         expect(text).not.toMatch(/documented a real stream/i);
       }
     },
   );
 
-  it("asks users to verify their own destinations in both languages", () => {
+  it("asks users to verify their own destinations in every language", () => {
     expect(pt["steps.platforms.note.validation"]).toContain(
       "Teste cada destino com a sua conta e configuração",
     );
     expect(en["steps.platforms.note.validation"]).toContain(
       "Test each destination with your account and setup",
+    );
+    expect(es["steps.platforms.note.validation"]).toContain(
+      "Prueba cada destino con tu cuenta y tu configuración",
     );
     expect(
       source("../app/(legal)/[locale]/legal/_content/terms.pt.tsx"),
@@ -85,6 +107,9 @@ describe("public product claims", () => {
     expect(
       source("../app/(legal)/[locale]/legal/_content/terms.en.tsx"),
     ).toContain("Test each destination beforehand");
+    expect(
+      source("../app/(legal)/[locale]/legal/_content/terms.es.tsx"),
+    ).toContain("Haz una prueba previa con cada destino");
   });
 
   it("uses the same platform disclosure in llms.txt and the landing page", () => {
@@ -114,6 +139,11 @@ describe("public product claims", () => {
     expect(ptTerms).not.toContain("depende do OBS para produzir");
     expect(enTerms).toContain("another RTMP-compatible streaming app");
     expect(enTerms).not.toContain("depends on OBS to produce");
+    const esTerms = source(
+      "../app/(legal)/[locale]/legal/_content/terms.es.tsx",
+    );
+    expect(esTerms).toContain("otro programa compatible con RTMP");
+    expect(esTerms).not.toContain("depende de OBS para producir");
   });
 
   it("says the OBS integration reads the WebSocket port from OBS instead of fixing it", () => {

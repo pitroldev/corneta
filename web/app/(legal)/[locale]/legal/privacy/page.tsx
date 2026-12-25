@@ -21,8 +21,14 @@ import {
   privacySectionsEn,
   privacyTldrEn,
 } from "../_content/privacy.en";
-import { isLocale, type Locale } from "@/lib/i18n";
-import { LEGAL_ROUTES, legalHref } from "@/lib/legal";
+import {
+  PrivacyBodyEs,
+  privacyHeroEs,
+  privacySectionsEs,
+  privacyTldrEs,
+} from "../_content/privacy.es";
+import { isLocale, OG_LOCALE, type Locale } from "@/lib/i18n";
+import { LEGAL_ROUTES, legalAlternates, legalHref } from "@/lib/legal";
 import { jsonLdScript, legalJsonLd } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import { socialImage } from "@/lib/social-image";
@@ -46,7 +52,36 @@ const META = {
     ogDescription:
       "What Corneta processes, what stays on your computer only, and what passes through our servers.",
   },
+  es: {
+    title: "Política de privacidad",
+    description:
+      "Qué se queda en tu equipo, la telemetría opcional de la aplicación y las métricas sin cookies del sitio, que puedes desactivar, y todo sin cuenta.",
+    ogTitle: "Política de privacidad — Corneta",
+    ogDescription:
+      "Qué datos trata Corneta, qué se queda solo en tu equipo y qué pasa por nuestros servidores.",
+  },
 } satisfies Record<Locale, Record<string, string>>;
+
+const CONTENT = {
+  "pt-BR": {
+    hero: privacyHeroPt,
+    tldr: privacyTldrPt,
+    sections: privacySectionsPt,
+    Body: PrivacyBodyPt,
+  },
+  en: {
+    hero: privacyHeroEn,
+    tldr: privacyTldrEn,
+    sections: privacySectionsEn,
+    Body: PrivacyBodyEn,
+  },
+  es: {
+    hero: privacyHeroEs,
+    tldr: privacyTldrEs,
+    sections: privacySectionsEs,
+    Body: PrivacyBodyEs,
+  },
+} satisfies Record<Locale, unknown>;
 
 export async function generateMetadata({
   params,
@@ -62,17 +97,13 @@ export async function generateMetadata({
     description: meta.description,
     alternates: {
       canonical: legalHref(locale, "privacy"),
-      languages: {
-        "pt-BR": PATH,
-        en: `/en${PATH}`,
-        "x-default": `/en${PATH}`,
-      },
+      languages: legalAlternates("privacy"),
     },
     openGraph: {
       title: meta.ogTitle,
       description: meta.ogDescription,
       url: legalHref(locale, "privacy"),
-      locale: locale === "en" ? "en_US" : "pt_BR",
+      locale: OG_LOCALE[locale],
       images: [socialImage(locale)],
     },
     twitter: {
@@ -91,9 +122,7 @@ export default async function PrivacyPage({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const pt = locale === "pt-BR";
-  const hero = pt ? privacyHeroPt : privacyHeroEn;
-  const tldr = pt ? privacyTldrPt : privacyTldrEn;
+  const { hero, tldr, sections, Body } = CONTENT[locale];
 
   return (
     <>
@@ -114,15 +143,12 @@ export default async function PrivacyPage({
       />
 
       <LegalLayout>
-        <LegalToc
-          locale={locale}
-          sections={pt ? privacySectionsPt : privacySectionsEn}
-        />
+        <LegalToc locale={locale} sections={sections} />
 
         <LegalBody>
           <LegalBindingNotice locale={locale} path={PATH} />
           <LegalTldr locale={locale} points={tldr.points} note={tldr.note} />
-          {pt ? <PrivacyBodyPt /> : <PrivacyBodyEn />}
+          <Body />
           <LegalFoot locale={locale} other="terms" />
         </LegalBody>
       </LegalLayout>

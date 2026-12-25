@@ -1153,6 +1153,7 @@ fn youtube_language() -> (&'static str, &'static str) {
     match crate::i18n::locale() {
         Locale::PtBr => ("pt-BR", "pt-BR,pt;q=0.9"),
         Locale::En => ("en", "en-US,en;q=0.9"),
+        Locale::Es => ("es", "es,es-419;q=0.9"),
     }
 }
 

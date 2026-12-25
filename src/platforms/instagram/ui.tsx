@@ -5,10 +5,10 @@ import {
   useCanLogin,
 } from "../../components/platforms/TargetConnect";
 import { Button, PlatformGlyph } from "../../components/ui";
-import { bold, useT, type MessageKey } from "../../lib/i18n";
+import { bold, useI18n, useT, type MessageKey } from "../../lib/i18n";
 import { comesWithAccount } from "../../lib/readiness";
+import { announceSignOut } from "../../lib/signOut";
 import { useStore } from "../../lib/store";
-import { toast } from "../../lib/toast";
 import type { Target } from "../../lib/types";
 import { useReadinessContext } from "../../lib/useReadiness";
 import { openExternal } from "../../lib/utils";
@@ -82,17 +82,15 @@ function ConnectCard({
 }
 
 function ConnectedCard() {
-  const t = useT();
+  const { t, locale } = useI18n();
   const username = useStore((s) => s.chatLogin.instagram.login);
   const accountLogout = useStore((s) => s.accountLogout);
   const { busy, run } = useAccountAction();
-  const signOut = async () => {
-    const { remoteRevoke } = await accountLogout("instagram");
-    if (remoteRevoke === "unconfirmed")
-      toast.info(
-        t("chat.loginrow.signout.unconfirmed", { label: "Instagram" }),
-      );
-  };
+  const signOut = async () =>
+    announceSignOut("instagram", await accountLogout("instagram"), {
+      t,
+      locale,
+    });
   return (
     <Card>
       <div className="min-w-0 flex-1">

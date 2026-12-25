@@ -23,6 +23,38 @@ describe("clip suggestions from saved chat", () => {
     ).toMatchObject([{ kind: "reactions", count: 6, t: 63_000 }]);
   });
 
+  it("understands a Spanish-speaking chat", () => {
+    const reactions = [
+      "jajajaj",
+      "¡No puede ser!",
+      "vamooos",
+      "increíble",
+      "qué jugada",
+    ];
+    const excited = reactions.map((m, i) =>
+      line(60_000 + i * 200, "viewer" + i, m),
+    );
+    expect(reactionPeaks([opening, ...excited], [])).toMatchObject([
+      { kind: "reactions", count: 5 },
+    ]);
+    expect(
+      reactionPeaks(
+        [line(100, "a", "clipéalo"), line(900, "b", "hagan un clip")],
+        [],
+      ),
+    ).toMatchObject([{ kind: "requests", count: 2 }]);
+    expect(
+      reactionPeaks(
+        [line(100, "a", "no clipeen eso"), line(900, "b", "clipéalo")],
+        [],
+      ),
+    ).toEqual([]);
+    const greeting = Array.from({ length: 6 }, (_, i) =>
+      line(60_000 + i * 200, "viewer" + i, "vamos a jugar"),
+    );
+    expect(reactionPeaks([opening, ...greeting], [])).toEqual([]);
+  });
+
   it("rejects numeric trends, repeated authors, moderation, commands, links and bots", () => {
     expect(
       reactionPeaks(

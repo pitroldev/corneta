@@ -1,3 +1,5 @@
+import type { LanguageSetting } from "./i18n/locale";
+
 /** A destination id: the folder name of a src/platforms/<id>/destination.json. */
 export type PlatformId = string;
 
@@ -157,7 +159,7 @@ export interface AppSettings {
   chatShowViewers: boolean;
   theme: "dark" | "light";
   /** auto follows the system locale. */
-  language: "auto" | "pt-BR" | "en";
+  language: LanguageSetting;
   /** Chat font size in pixels. */
   chatFontSize: number;
   /** Alert font size in pixels. */

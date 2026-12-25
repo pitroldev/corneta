@@ -1,0 +1,100 @@
+---
+contentId: guide_multistream_low_end_pc_es
+title: "Multistream con un equipo modesto: qué recortar primero"
+description: "Reduce la carga de GPU, encoder, escena, resolución y FPS en el orden correcto, sin inventar requisitos mínimos para el multistream."
+summary: "Primero limita los FPS del juego y copia la señal compatible en vez de recodificarla. Si se sigue trabando, simplifica las escenas, reduce las salidas recodificadas y pasa de 60 a 30 FPS antes de tocar la resolución base de OBS."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: multistream-low-end-pc
+translationKey: multistream-low-end-pc
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.2.1
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: multistream con un PC modesto
+related:
+  - guide_why_stream_lags_es
+  - guide_live_stream_encoders_es
+  - guide_resolution_and_fps_es
+sources:
+  - title: OBS Encoding Performance Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-08-01
+  - title: OBS Hardware Encoding
+    kind: official
+    url: https://obsproject.com/kb/hardware-encoding
+    reviewedAt: 2026-08-01
+  - title: Corneta workload estimates
+    kind: internal
+    repoPath: src/lib/estimates.ts
+    reviewedAt: 2026-08-01
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad de Corneta que compara los modos Tal cual, Inteligente y A medida y los encoders disponibles."
+    caption: "La cantidad de recodificaciones importa más que el nombre del modo: revisa la estimación antes de salir en vivo."
+  - baseName: corneta-upload-test-result-es
+    alt: "Resultado de la prueba de subida de Corneta comparado con el uso estimado de cada modo."
+    caption: "El equipo y la internet son cuellos de botella distintos; revisa los dos antes de sacrificar calidad de imagen."
+---
+
+## Recorta en este orden
+
+1. limita los FPS del juego;
+2. usa un encoder por hardware que tengas;
+3. copia los destinos que aceptan la señal de OBS;
+4. reduce fuentes Navegador, filtros y escenas pesadas;
+5. quita las recodificaciones innecesarias;
+6. pasa las salidas pesadas de 60 a 30 FPS;
+7. baja la resolución de salida;
+8. toca la resolución base de OBS solo como último paso.
+
+Este orden protege lo que nota tu audiencia y ataca primero el trabajo duplicado.
+
+## Empieza por la carga invisible
+
+Un juego sin límite de FPS intenta ocupar toda la GPU. OBS todavía necesita espacio para componer la escena y codificar. Limita el juego a la frecuencia de tu monitor o a un valor estable y mira si baja el **retraso de procesamiento**.
+
+Después apaga por un momento los filtros, las fuentes Navegador y las animaciones. Si el contador mejora, vuelve a encenderlos de a uno. Un overlay bonito no vale un stream que salta fotogramas.
+
+## Copiar cuesta mucho menos que recodificar
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+Si Twitch, YouTube y Kick pueden recibir el mismo 1080p60 a 6 Mbps, **Tal cual** evita nuevas codificaciones. Si solo un destino necesita 720p30 o 9:16, **Inteligente** recodifica únicamente ese. **A medida** es el último modo que conviene probar en un equipo limitado.
+
+No existe un requisito mínimo universal. Una GTX vieja con una escena sencilla puede rendir más que una tarjeta nueva ocupada por un juego sin límite, un navegador, filtros y grabación.
+
+## Los FPS antes que la resolución
+
+Pasar de 60 a 30 FPS reduce a la mitad los fotogramas que hay que procesar y codificar. Para charla, podcast, arte o juegos lentos, eso suele molestar menos que convertir texto fino de 1080p a 720p.
+
+En juegos rápidos, haz lo contrario solo si el movimiento es la prioridad y el texto se sigue leyendo en la resolución más baja.
+
+## No confundas un equipo justo con poca subida
+
+<ContentImage baseName="corneta-upload-test-result-es" />
+
+- el retraso de procesamiento apunta a la GPU o a la escena;
+- el retraso de codificación apunta al encoder, la CPU o la GPU;
+- los fotogramas perdidos por la red apuntan a la conexión;
+- una plataforma mal mientras las demás siguen estables apunta a ese destino o a su ruta.
+
+Bajar la resolución no arregla una ruta inestable. Y pagar más internet no libera una GPU al límite.
+
+Haz una grabación o un stream privado de diez minutos con tu escena más pesada. El perfil correcto es el último que mantiene estables OBS, el juego y todas las salidas, no el número más grande disponible.

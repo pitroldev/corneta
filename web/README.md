@@ -117,8 +117,8 @@ date and `LEGAL_ACCEPT_VERSION`, which is mirrored in the desktop workspace.
 
 ## Editorial content and search engines
 
-The public hubs always use English paths: `/help`, `/guides`, `/en/help` and
-`/en/guides`. The text stays localized. Articles live in `content/`, go through the
+The public hubs always use English paths: `/help` and `/guides` in Portuguese, and
+the same paths under `/en` and `/es`. The text stays localized. Articles live in `content/`, go through the
 `pnpm --dir web content:check` gate (run from the root) and only enter the sitemap, hreflang and llms.txt once they are published. See the [editorial guide](content/README.md).
 
 To complete the external verification after the deploy:

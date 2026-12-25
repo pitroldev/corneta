@@ -1,0 +1,64 @@
+---
+contentId: guide_analyze_stream_drop_es
+title: "Cómo encontrar el minuto en que se trabó tu stream"
+description: "Usa la línea de tiempo del informe para cruzar bitrate, fotogramas perdidos, CPU, GPU y el estado de cada plataforma en el mismo minuto."
+summary: "Abre el informe después del stream, busca el tramo marcado como problema y compara los gráficos en el mismo minuto. Después confirma si el fallo afectó toda la entrada o solo una plataforma."
+locale: es
+collection: guides
+kind: guide
+category: operations
+slug: analyze-stream-drop
+translationKey: analyze-stream-drop
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: encontrar el minuto en que se trabó mi stream
+related:
+  - help_post_live_report_es
+  - help_stream_metrics_es
+  - guide_dropped_frames_es
+sources:
+  - title: Corneta report analysis
+    kind: internal
+    repoPath: src/lib/report.ts
+    reviewedAt: 2026-12-20
+images:
+  - baseName: corneta-post-live-report-es
+    alt: "Informe de Corneta con el resumen del stream: pico de espectadores, promedio, mensajes, seguidores y subs."
+    caption: "El informe señala el tramo probable; los gráficos muestran qué cambió en ese mismo momento."
+---
+
+## Empieza por la hora que te dijeron
+
+Si alguien dijo “se congeló cerca de 1:58”, anota ese punto antes de abrir el informe. Sin una referencia, busca los tramos donde el diagnóstico marcó red, procesamiento o codificación.
+
+<ContentImage baseName="corneta-post-live-report-es" />
+
+## Cruza los gráficos en el mismo minuto
+
+| Qué cambió al mismo tiempo                                | Lectura probable                                       |
+| --------------------------------------------------------- | ------------------------------------------------------ |
+| el bitrate bajó en todos los destinos                     | entrada o subida local                                 |
+| solo una plataforma se reconectó                          | clave, ingesta o ruta de esa salida                    |
+| subió la CPU o la GPU y la codificación se atrasó         | equipo sin margen                                      |
+| subieron los fotogramas perdidos por procesamiento en OBS | la escena o el juego ocuparon la GPU                   |
+| bajó la audiencia sin ningún cambio técnico               | contenido, retraso del reproductor o datos incompletos |
+
+Que dos cosas pasen juntas no prueba la causa. Un pico de CPU en el mismo minuto es una pista; el informe la llama causa probable porque no puede ver el router, el servidor de la plataforma ni el reproductor de cada espectador.
+
+## Márcalo en tu próximo stream
+
+Usa **Marcar momento** cuando notes un tirón, un cambio de escena pesado o una plataforma que se cae. El marcador aparece en la línea de tiempo y después te ahorra búsqueda.
+
+Si necesitas enviar el caso, exporta el informe o un [diagnóstico seguro](/es/help/reports-and-data/export-safe-diagnostic). Nunca envíes una clave de transmisión ni la carpeta completa de registros.

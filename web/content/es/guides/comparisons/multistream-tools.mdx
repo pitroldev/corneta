@@ -1,0 +1,139 @@
+---
+contentId: guide_multistream_tools_es
+title: "Aitum, Multiple RTMP, Restream o Corneta: ¿cuál elegir?"
+description: "Compara cuatro formas de hacer multistream desde OBS: arquitectura, subida, instalación, control, salida vertical, chat y diagnóstico tras el stream."
+summary: "Aitum y Multiple RTMP viven dentro de OBS, Restream replica en la nube y Corneta corre como una app local aparte. Elige según tu cuello de botella: integración con OBS, ahorro de subida o control y diagnóstico por destino."
+locale: es
+collection: guides
+kind: comparison
+category: comparisons
+slug: multistream-tools
+translationKey: multistream-tools
+status: published
+publishedAt: 2026-12-25
+intent: commercial
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11 con OBS Studio 32.2.1
+  - name: Aitum Multistream
+    version: 1.0.8
+    environment: OBS Studio 32.2.1 portátil en Windows 11
+  - name: Multiple RTMP Outputs
+    version: 0.7.4.0
+    environment: OBS Studio 32.2.1 portátil en Windows 11
+  - name: Restream
+    version: servicio web al 2026-08-01
+    environment: flujo público hasta el inicio de sesión; ninguna salida ejecutada sin cuenta
+reviewIntervalDays: 60
+experimental: false
+primaryQuery: Aitum vs Multiple RTMP vs Restream vs Corneta
+related:
+  - guide_restream_alternative_es
+  - guide_obs_multistream_es
+  - guide_horizontal_vertical_live_es
+sources:
+  - title: Aitum Multistream 1.0.8
+    kind: primary
+    url: https://github.com/Aitum/obs-aitum-multistream/releases/tag/1.0.8
+    reviewedAt: 2026-08-01
+  - title: Multiple RTMP Outputs releases
+    kind: primary
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases/latest
+    reviewedAt: 2026-08-01
+  - title: Restream free plan
+    kind: official
+    url: https://support.restream.io/en/articles/9127747-can-i-use-restream-for-free-yes
+    reviewedAt: 2026-08-01
+  - title: OBS Studio 32.2.1
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases/tag/32.2.1
+    reviewedAt: 2026-08-01
+  - title: Corneta product reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-12
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Destinos de Twitch, YouTube y Kick configurados por separado en la app Corneta."
+    caption: "Corneta mantiene cada destino visible y bajo control fuera de la ventana de OBS."
+  - baseName: corneta-quality-modes-es
+    alt: "Modos de calidad de Corneta con la estimación de subida y las sesiones de encoder."
+    caption: "Lo que distingue a Corneta no es solo abrir conexiones RTMP: muestra el costo por adelantado y después diagnostica cada salida."
+---
+
+## Respuesta corta
+
+- **Aitum Multistream:** la mejor si quieres salidas adicionales muy integradas en OBS y usas el ecosistema de Aitum.
+- **Multiple RTMP Outputs:** la mejor si quieres un plugin directo y flexible y ya conoces los detalles del encoder.
+- **Restream:** la mejor para reducir la subida local y manejar todo desde un servicio en la nube.
+- **Corneta:** la mejor si quieres distribución local con control por destino, chat, alertas, métricas e informe en una app aparte.
+
+Ninguna opción gana en todo.
+
+## Cómo hicimos la prueba
+
+El 1 de agosto de 2026 usamos un OBS 32.2.1 portátil en Windows 11. Aitum Multistream 1.0.8 y Multiple RTMP Outputs 0.7.4.0 cargaron juntos y mostraron sus controles en OBS. En Corneta 0.6.0 repetimos la configuración, la estimación de carga y el control de destinos.
+
+Restream exige una cuenta para ejecutar una salida. Revisamos el flujo público, el plan gratuito y la documentación oficial, pero no transmitimos por ahí. Por eso no comparamos la latencia ni la estabilidad de las cuatro.
+
+## Matriz práctica
+
+| Factor                     | Aitum                                 | Multiple RTMP                    | Restream                           | Corneta                                       |
+| -------------------------- | ------------------------------------- | -------------------------------- | ---------------------------------- | --------------------------------------------- |
+| Arquitectura               | plugin local                          | plugin local                     | relay en la nube                   | app local                                     |
+| Dónde se controla          | dentro de OBS                         | dentro de OBS                    | navegador                          | app aparte                                    |
+| Subida local               | suma de las salidas                   | suma de las salidas              | una salida hacia la nube           | suma de las salidas                           |
+| Instalación                | plugin compatible con OBS             | plugin compatible con OBS        | cuenta y configuración web         | app para Windows, macOS o Linux + fuente RTMP |
+| Ajustes por destino        | sí                                    | sí                               | depende del plan y del flujo       | copiar o recodificar por destino              |
+| Vertical                   | se integra con el ecosistema de Aitum | depende de tu composición en OBS | funciones distintas según el plan  | recorte 9:16 manual por destino               |
+| Chat y alertas             | fuera del núcleo del plugin           | fuera del núcleo del plugin      | funciones propias                  | unificados en la app                          |
+| Diagnóstico tras el stream | registros de OBS                      | registros de OBS                 | analíticas del servicio            | informe local por destino                     |
+| Costo del núcleo           | gratis                                | gratis                           | gratis con límites; planes de pago | gratis                                        |
+
+Los precios y límites de Restream cambian. Consulta el plan vigente antes de decidir.
+
+## Dónde es fuerte cada opción
+
+### Aitum Multistream
+
+Se queda donde ya trabajas. Es especialmente atractivo si también usas el lienzo vertical de Aitum y quieres controlar las salidas sin cambiar de app.
+
+### Multiple RTMP Outputs
+
+Es directo y permite compartir el encoder con la salida principal de OBS. Tiene sentido si prefieres armar tu propio flujo y no necesitas una capa de operación ni de informes.
+
+### Restream
+
+Resuelve el cuello de botella estructural de la subida: un stream sale de tu casa y el servicio lo replica. También te evita instalar un plugin, pero pone una cuenta, un plan y la nube en el camino.
+
+### Corneta
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+Separa la distribución de la interfaz de OBS y muestra cada destino como una conexión independiente. Además del video, reúne chat, alertas, estados e informe. El precio de esa visibilidad es abrir otra app y usar subida para cada salida.
+
+OBS es lo recomendado por la configuración automática, el control de inicio y fin y las estadísticas integradas. Corneta también recibe la señal de otros programas compatibles con RTMP, configurados a mano; eso no ofrece la misma integración con esos programas.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## Quédate con tu primer “sí”
+
+1. **¿Tu subida no aguanta la suma?** Empieza por Restream u otro relay en la nube.
+2. **¿Quieres todo dentro de OBS?** Prueba Aitum y Multiple RTMP.
+3. **¿Una salida vertical independiente es el centro de tu configuración?** Mira el ecosistema de Aitum.
+4. **¿Quieres operación y diagnóstico fuera de OBS?** Prueba Corneta.
+5. **¿Solo necesitas duplicar una señal idéntica?** Quizá baste con un plugin sencillo.
+
+<Callout label="Corneta no reemplaza todo el ecosistema" tone="limit">
+  No ofrece un estudio en la nube para invitados ni un lienzo vertical
+  independiente con sus propias escenas. El encuadre vertical actual es un
+  recorte manual de la señal que recibe.
+</Callout>
+
+Si todavía dudas entre lo local y la nube, usa la comparación entre [Corneta y Restream](/es/guides/comparisons/restream-alternative) con tu velocidad de subida a mano.

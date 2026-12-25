@@ -317,7 +317,7 @@ pub struct Settings {
     pub chat_show_viewers: bool,
     #[serde(default = "default_theme")]
     pub theme: String,
-    /// auto | pt-BR | en; auto follows the OS locale, including native user-facing errors.
+    /// auto | pt-BR | en | es; auto follows the OS locale, including native user-facing errors.
     #[serde(default = "default_language")]
     pub language: String,
     /// Pixel size; also accepts persisted legacy sm/md/lg values.
@@ -1396,7 +1396,7 @@ mod tests {
 
     #[test]
     fn config_load_diagnostics_do_not_reuse_localized_validation_or_user_values() {
-        for locale in [Locale::PtBr, Locale::En] {
+        for locale in Locale::ALL {
             let mut config = AppConfig::default();
             config.ingest.host = "private-fixture.invalid".into();
             let message = config

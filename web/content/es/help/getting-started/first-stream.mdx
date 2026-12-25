@@ -1,0 +1,146 @@
+---
+contentId: help_first_stream_es
+title: "Tu primer stream: de cero a ¡VAMOS EN VIVO!"
+description: "Conecta OBS Studio, prepara una plataforma y revisa la subida que necesitas para empezar tu primer stream con Corneta."
+summary: "Conecta OBS, deja al menos un destino listo y revisa tu subida. Después solo queda enviar la señal a Corneta y pulsar ¡VAMOS EN VIVO!"
+locale: es
+collection: help
+kind: help
+category: getting-started
+slug: first-stream
+translationKey: first-stream
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo hacer tu primer stream con Corneta
+related:
+  - guide_obs_multistream_es
+  - help_automatic_obs_setup_es
+  - help_manage_platform_es
+  - help_quality_modes_es
+sources:
+  - title: Corneta product reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-12
+  - title: Corneta live start sequencing
+    kind: internal
+    repoPath: src/lib/store.ts
+    reviewedAt: 2026-09-07
+images:
+  - baseName: corneta-obs-connection-details-es
+    alt: "Pantalla En vivo de Corneta con el panel Conexión con OBS abierto: servidor local, clave local y botones para copiar."
+    caption: "El servidor y la clave de esta pantalla conectan OBS con Corneta; no son credenciales de ninguna plataforma."
+  - baseName: corneta-platform-key-setup-es
+    alt: "Destino de Twitch abierto en la pantalla Plataformas de Corneta, con la clave protegida en la bóveda y el botón Probar el servidor."
+    caption: "Abre el destino para cambiar la clave o probar el servidor antes del stream."
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla Plataformas de Corneta con los destinos de Twitch y YouTube marcados como listos para el stream."
+    caption: "Antes de seguir, revisa que cada destino activado aparezca como listo."
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad de Corneta que compara los modos Tal cual, Inteligente y A medida, con la carga y la subida estimadas."
+    caption: "Compara el costo en tu equipo y la subida antes de elegir cómo recibe la señal cada destino."
+  - baseName: corneta-first-live-checklist-es
+    alt: "Pantalla En vivo de Corneta con plataformas, OBS, subida y protecciones en orden y ¡VAMOS EN VIVO! disponible."
+    caption: "La pantalla En vivo reúne lo que tiene que estar en orden antes de ¡VAMOS EN VIVO!"
+---
+
+## El camino hasta ¡VAMOS EN VIVO!
+
+OBS le envía una sola señal a Corneta. Corneta se encarga del resto y sigue cada
+plataforma por separado. Si un destino tropieza, los demás siguen al aire.
+
+Hazlo en este orden: conecta OBS, deja al menos un destino listo, revisa tu subida
+y solo entonces envía la señal. Así resuelves cualquier problema antes de que el
+stream empiece de verdad.
+
+## Antes de empezar
+
+- [Descarga Corneta](/es#desktop-downloads) e instala OBS Studio en el mismo equipo. En Windows también puedes [instalar Corneta desde Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=es-ES). En Mac, elige el DMG para Apple Silicon o Intel. En Linux, [elige un .deb o AppImage](/es/download/linux) para x86-64 o ARM64.
+- una clave de transmisión de al menos una plataforma;
+- subida suficiente para los destinos que elegiste;
+- ninguna otra app compitiendo por la transmisión o el encoder.
+
+Para guardar las claves de transmisión en Linux, usa GNOME Keyring u otra bóveda compatible con Secret Service, como KWallet con Secret Service activado.
+
+Tu clave de transmisión es una contraseña. No la pongas en un chat, una captura ni
+un pedido de soporte.
+
+## Conecta Corneta con OBS
+
+Abre OBS y después Corneta. Usa la configuración automática cuando esté
+disponible. Si OBS pide confirmación o la contraseña del WebSocket no coincide,
+resuélvelo antes de seguir.
+
+Cuando OBS aparece como conectado, el control está listo. El video todavía no
+llegó: ese es el siguiente paso.
+
+<ContentImage baseName="corneta-obs-connection-details-es" />
+
+## Agrega y prueba una plataforma
+
+Elige la plataforma, completa los datos que pide y haz la prueba antes del stream.
+Si Corneta te avisa que la clave no es válida, corrígela ahora. En vivo no es
+momento de descubrir que una contraseña está mal.
+
+<ContentImage baseName="corneta-platform-key-setup-es" />
+
+¿El destino está listo y sin error de autenticación? Puedes seguir.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+## Revisa tu subida y el modo de calidad
+
+Como la distribución ocurre en tu PC, cada destino usa una parte de tu subida. La
+cuenta empieza con la suma de los bitrates, y todavía hace falta margen para
+cuando varíe tu internet.
+
+Copiar la señal es más ligero para el equipo. Cambiar la resolución o el bitrate
+para cada plataforma exige recodificar y puede usar CPU o GPU.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+Si la estimación supera la capacidad estable de tu conexión, baja la calidad o
+considera un relay en la nube. La [guía de multistream en OBS Studio](/es/guides/multistream/obs-multistream)
+explica esa elección.
+
+<ContentImage baseName="corneta-first-live-checklist-es" />
+
+## Envía la señal desde OBS
+
+En OBS, elige el servicio personalizado y usa la dirección local que muestra
+Corneta. La clave de ese destino local no es tu clave de transmisión de Twitch,
+YouTube ni Kick.
+
+Revisa la escena, la cámara y el audio. En Corneta, haz clic en **¡VAMOS EN
+VIVO!** para preparar la entrada local y los destinos. Si el inicio automático
+está activado, Corneta intentará iniciar la transmisión en OBS. Si el inicio es
+manual o ese intento falla, haz clic en **Iniciar Transmisión** en OBS después de
+¡VAMOS EN VIVO!
+
+Cuando llega la señal, Corneta deja de esperar y conecta los destinos activados.
+
+## Revisa antes de llamar a tu gente
+
+Mira si hay movimiento, audio y bitrate en cada destino. Abre las plataformas en
+otra ventana o en el teléfono y confirma que el canal correcto está en vivo. Que
+una pantalla funcione no prueba que funcionen todas.
+
+## ¿Algo salió mal?
+
+Anota el mensaje exacto, el paso donde se detuvo y si el problema afectó a todos
+los destinos o solo a uno. Esos tres datos valen más que “no funcionó”.
+
+Si pides ayuda, nunca envíes una clave de transmisión, un token, una contraseña ni
+una URL con credenciales.

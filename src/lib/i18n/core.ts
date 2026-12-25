@@ -23,10 +23,14 @@ export function buildI18n(locale: Locale, dict: Dict, fallback?: I18n): I18n {
   };
 }
 
+const REPORT_PARTS = {
+  "pt-BR": () => Promise.all([import("./reports-pt"), import("./shared-pt")]),
+  en: () => Promise.all([import("./reports-en"), import("./shared-en")]),
+  es: () => Promise.all([import("./reports-es"), import("./shared-es")]),
+};
+
 async function loadReportMessages(locale: Locale) {
-  const [part, common] = await (locale === "en"
-    ? Promise.all([import("./reports-en"), import("./shared-en")])
-    : Promise.all([import("./reports-pt"), import("./shared-pt")]));
+  const [part, common] = await REPORT_PARTS[locale]();
   return buildI18n(locale, { ...part.reports, ...common.shared } as Dict);
 }
 

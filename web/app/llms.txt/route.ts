@@ -1,6 +1,7 @@
 import { faqsFor, featuresFor, oneLinerFor, stepsFor } from "@/lib/content";
 import {
   LOCALE_LABEL,
+  LOCALES,
   localePath,
   translator,
   type Locale,
@@ -16,8 +17,6 @@ import { editorialCollectionHref } from "@/lib/editorial/urls";
 export const dynamic = "force-static";
 
 const abs = (path: string) => new URL(path, siteUrl).toString();
-
-const OTHER: Record<Locale, Locale> = { "pt-BR": "en", en: "pt-BR" };
 
 async function section(locale: Locale) {
   const t = translator(locale);
@@ -41,7 +40,9 @@ async function section(locale: Locale) {
         `- [${document.frontmatter.title}](${abs(document.href)}) — ${document.frontmatter.summary}`,
     ),
   ];
-  const other = OTHER[locale];
+  const otherHomes = LOCALES.filter((other) => other !== locale)
+    .map((other) => ` · [${LOCALE_LABEL[other]}](${abs(localePath(other))})`)
+    .join("");
   return `# Corneta
 
 > ${oneLinerFor(t)}
@@ -78,7 +79,7 @@ ${faqsFor(t)
 
 ${t("chrome.llms.heading.pages")}
 
-- [${t("chrome.llms.link.home")}](${abs(localePath(locale))}) · [${LOCALE_LABEL[other]}](${abs(localePath(other))})
+- [${t("chrome.llms.link.home")}](${abs(localePath(locale))})${otherHomes}
 - [${t("chrome.llms.link.privacy")}](${abs(legalHref(locale, "privacy"))})
 - [${t("chrome.llms.link.terms")}](${abs(legalHref(locale, "terms"))})
 ${editorialPages.length > 0 ? `${editorialPages.join("\n")}\n` : ""}- [${t("chrome.llms.link.source")}](https://github.com/pitroldev/corneta)
@@ -89,9 +90,12 @@ ${LEGAL_OPERATOR} — ${t("chrome.llms.contact.label")} ${LEGAL_CONTACT}
 `;
 }
 
-// The site is bilingual, so the file carries both versions in full, English first.
+// The file carries every language in full, English first.
 async function body() {
-  return `${await section("en")}\n---\n\n${await section("pt-BR")}`;
+  const sections = await Promise.all(
+    (["en", "pt-BR", "es"] as const).map(section),
+  );
+  return sections.join("\n---\n\n");
 }
 
 export async function GET() {

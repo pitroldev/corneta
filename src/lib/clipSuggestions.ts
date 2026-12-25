@@ -12,9 +12,9 @@ const WINDOW = 10 * SECOND;
 const BASELINE = 90 * SECOND;
 const STEP = 2 * SECOND;
 const REQUEST =
-  /^(?:!clip(?:a|e)?\b|clip[!. ]*$)|\b(?:clippa+|clipa+|clipem|clip it|clip this|someone clip|faz um clipe|corta essa)\b/iu;
+  /^(?:!clip(?:a|e)?\b|clip[!. ]*$)|\b(?:clippa+|clipa+|clipem|clip it|clip this|someone clip|faz um clipe|corta essa|clipea(?:lo|la)?|clipeen(?:lo|la)?|(?:haz|hagan|saca|saquen) (?:un )?clip)\b/iu;
 const REACTION =
-  /\b(?:k{3,}|(?:ha){2,}h*|(?:rs){2,}|(?:ja){3,}|lmao+|rofl|lol+|pog(?:gers|champ)?|omg+|wtf+|wow+|uau+|mds+|meu deus|caraca+|nossa+|eita+|brabo+|insano+|que isso|nao acredito|que jogada|no way|let'?s go+|incredible|amazing)\b|[😂🤣😱🤯🔥👏💀😮😲🙌]/iu;
+  /\b(?:k{3,}|(?:ha){2,}h*|(?:rs){2,}|jaja(?:ja|j)+|lmao+|rofl|lol+|pog(?:gers|champ)?|omg+|wtf+|wow+|uau+|mds+|meu deus|caraca+|nossa+|eita+|brabo+|insano+|que isso|nao acredito|que jogada|no way|let'?s go+|incredible|amazing|xd+|vamo{2,}s*|dios mio|increible|impresionante|no puede ser|no lo puedo creer|no ma(?:nches|mes)|que jugada|que locura|madre mia)\b|[😂🤣😱🤯🔥👏💀😮😲🙌]/iu;
 const BOT =
   /^(?:nightbot|streamelements|streamlabs|moobot|fossabot|wizebot|botrix)$/i;
 
@@ -71,7 +71,7 @@ export function reactionPeaks(
     if (!text || /https?:\/\/|www\./i.test(text)) continue;
     if (/^[!/]/.test(text) && !/^!clip(?:a|e)?\b/i.test(text)) continue;
     const request =
-      REQUEST.test(text) && !/\b(?:nao|dont|don't)\s+clip/i.test(text);
+      REQUEST.test(text) && !/\b(?:nao|no|dont|don't)\s+clip/i.test(text);
     if (!request && !REACTION.test(text)) continue;
     const { t } = message;
     while (gap < gaps.length && gaps[gap].from <= t) {

@@ -4,7 +4,8 @@
     "targets": ["app", "dmg"],
     "icon": ["icons/icon.icns"],
     "resources": {
-      "macos/pt-BR.lproj/InfoPlist.strings": "pt-BR.lproj/InfoPlist.strings"
+      "macos/pt-BR.lproj/InfoPlist.strings": "pt-BR.lproj/InfoPlist.strings",
+      "macos/es.lproj/InfoPlist.strings": "es.lproj/InfoPlist.strings"
     },
     "externalBin": [
       "binaries/ffmpeg",

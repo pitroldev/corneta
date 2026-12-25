@@ -418,14 +418,15 @@ the navigation goes away and only the compact action remains.
 ### Signature: the video on the desk
 
 The centerpiece is Corneta's intro video (the same "paper on the desk" as the ads), in the
-page's language version. It is a native `<video>` with controls and a poster — the "your PC →
-Corneta → Twitch, YouTube and Kick" frame — that plays without JavaScript; with JavaScript, the
-cover with the brass play button and the duration comes in, along with the steps' "Watch it"
-shortcuts. On the cover, the poster is darkened by a flat 80% night veil, with no blur, and the
-play button sits exactly on the poster's brass logo, with the duration tag over the word
-"Corneta"; the veil disappears on play. There are no chapters or transcript on the page: the
-narration comes as WebVTT captions in the player itself (off by default), generated from the
-real timing of each line. The video does not autoplay and only downloads on click
+page's language version; the Spanish page plays the English one. It is a native `<video>` with
+controls and a poster — the "your PC → Corneta → Twitch, YouTube and Kick" frame — that plays
+without JavaScript; with JavaScript, the cover with the brass play button and the duration comes
+in, along with the steps' "Watch it" shortcuts. On the cover, the poster is darkened by a flat
+80% night veil, with no blur, and the play button sits exactly on the poster's brass logo, with
+the duration tag over the word "Corneta"; the veil disappears on play. There are no chapters or
+transcript on the page: the narration comes as WebVTT captions in the player itself, generated
+from the real timing of each line. They start off, except on a page whose language is not the
+one of the narration. The video does not autoplay and only downloads on click
 (`preload="none"`): AV1/Opus in WebM and, for browsers that cannot decode AV1, H.264/AAC in 720p
 MP4.
 

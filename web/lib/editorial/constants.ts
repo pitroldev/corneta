@@ -1,4 +1,4 @@
-export const EDITORIAL_LOCALES = ["pt-BR", "en"] as const;
+export const EDITORIAL_LOCALES = ["pt-BR", "en", "es"] as const;
 export const EDITORIAL_COLLECTIONS = ["help", "guides"] as const;
 export const EDITORIAL_KINDS = [
   "guide",
@@ -53,7 +53,10 @@ export const EDITORIAL_IMAGE_SOURCES = [
 ] as const;
 
 export const EDITORIAL_IMAGE_RIGHTS = ["owned", "permitted"] as const;
-export const EDITORIAL_IMAGE_LANGUAGES = ["pt-BR", "en", "none"] as const;
+export const EDITORIAL_IMAGE_LANGUAGES = [
+  ...EDITORIAL_LOCALES,
+  "none",
+] as const;
 
 export const EDITORIAL_SOURCE_KINDS = [
   "official",
@@ -121,7 +124,7 @@ export const EDITORIAL_ENGLISH_ASSET_PATH_APPROVALS: {
   readonly version: number;
   readonly paths: readonly string[];
 } = {
-  version: 12,
+  version: 13,
   paths: [
     "/images/editorial/getting-started/corneta-obs-connection-details.webp",
     "/images/editorial/getting-started/corneta-platform-key-setup.webp",
@@ -145,6 +148,17 @@ export const EDITORIAL_ENGLISH_ASSET_PATH_APPROVALS: {
     "/images/editorial/reports-and-data/corneta-post-live-report-en.webp",
     "/images/editorial/multistream/corneta-vertical-target-settings-en.webp",
     "/images/editorial/multistream/corneta-vertical-reframe-editor-en.webp",
+    "/images/editorial/getting-started/corneta-first-live-checklist-es.webp",
+    "/images/editorial/multistream/corneta-platform-destinations-es.webp",
+    "/images/editorial/getting-started/corneta-platform-key-setup-es.webp",
+    "/images/editorial/getting-started/corneta-obs-connection-details-es.webp",
+    "/images/editorial/quality/corneta-quality-modes-es.webp",
+    "/images/editorial/operations/corneta-live-safety-settings-es.webp",
+    "/images/editorial/quality/corneta-upload-test-result-es.webp",
+    "/images/editorial/chat-and-alerts/corneta-unified-chat-es.webp",
+    "/images/editorial/reports-and-data/corneta-post-live-report-es.webp",
+    "/images/editorial/multistream/corneta-vertical-target-settings-es.webp",
+    "/images/editorial/multistream/corneta-vertical-reframe-editor-es.webp",
   ],
 };
 

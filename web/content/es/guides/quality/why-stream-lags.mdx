@@ -1,0 +1,125 @@
+---
+contentId: guide_why_stream_lags_es
+title: "¿Por qué se traba mi stream? Internet, GPU o encoder"
+description: "Usa las métricas de OBS y de Corneta para distinguir los fotogramas perdidos por la red del retraso de procesamiento y de la sobrecarga al codificar."
+summary: "Un stream que se traba puede venir de la red, del procesamiento o del encoder. Mira qué contador subió antes de bajar la calidad o reiniciar todo: cada causa pide una corrección distinta."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: why-stream-lags
+translationKey: why-stream-lags
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: por qué se traba mi stream en OBS
+related:
+  - guide_multistream_upload_speed_es
+  - help_quality_modes_es
+  - help_export_safe_diagnostic_es
+sources:
+  - title: OBS Stream Connection Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/stream-connection-troubleshooting
+    reviewedAt: 2026-08-01
+  - title: OBS Encoding Performance Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-08-01
+  - title: Corneta metrics reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-09-07
+images:
+  - baseName: corneta-first-live-checklist-es
+    alt: "Pantalla En vivo con plataformas, OBS, subida y protecciones antes de que empiece el stream."
+    caption: "Los indicadores muestran que falta ancho de banda o que OBS está mal configurado antes de que el fallo aparezca en el stream."
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad con la carga de recodificación y la subida estimadas."
+    caption: "Antes de salir en vivo, revisa si el perfil pide más sesiones o más subida de lo que aguanta tu equipo."
+---
+
+## Primero: ¿qué contador subió?
+
+Abre **Vista → Estadísticas** en OBS y las métricas de la pantalla **En vivo** de
+Corneta. No cambies el bitrate, el encoder, el servidor y la escena al mismo
+tiempo. Anota el síntoma y cambia una cosa por prueba.
+
+| Métrica que empeoró                                | Dónde suele estar el problema                    |
+| -------------------------------------------------- | ------------------------------------------------ |
+| Fotogramas perdidos (red)                          | Camino entre tu PC y el servidor de ingesta      |
+| Fotogramas perdidos por retraso de procesamiento   | GPU sin tiempo para armar la escena              |
+| Fotogramas omitidos por retraso en la codificación | El encoder, la CPU o la GPU no entregan a tiempo |
+| Solo una plataforma se reconecta                   | La clave, el servidor o la ruta de ese destino   |
+
+## Si es la red
+
+OBS trata los fotogramas perdidos y las desconexiones intermitentes como un
+problema en el camino hasta el servidor de ingesta. Prueba con cable en vez de
+Wi-Fi, cierra la VPN y las apps que suben archivos, elige otro servidor oficial y
+baja el bitrate en pasos controlados.
+
+Si se caen todas las plataformas a la vez, mira primero tu conexión local. Si solo
+se cae una, no tumbes a las demás: revisa la clave, la ingesta y el estado de esa
+plataforma.
+
+## Si es el procesamiento
+
+OBS necesita tiempo de GPU para armar cada escena, incluso cuando el encoder es
+otro chip. Un juego con los FPS sin límite puede ocupar toda la GPU y dejar a OBS
+sin espacio.
+
+Limita los FPS del juego, baja su calidad gráfica y apaga por un momento las
+fuentes Navegador o los filtros pesados. Si las pérdidas por procesamiento se
+detienen, encontraste el lado correcto del problema.
+
+## Si es la codificación
+
+Un aviso de “¡Sobrecarga al codificar!” o fotogramas omitidos por la codificación
+apuntan a la CPU, la GPU o las sesiones de encoder. Baja los FPS o la resolución,
+usa un encoder por hardware que tengas y reduce los destinos recodificados.
+
+Pasar de **A medida** a **Inteligente** puede resolverlo cuando solo una
+plataforma necesita un ajuste. **Tal cual** es todavía más ligero si todas las
+plataformas aceptan la señal de OBS.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## Antes de tu próximo stream
+
+Haz la prueba de subida y revisa el encoder en el panel **Conexión con OBS**.
+Después repite la escena que se trabó: un menú quieto casi nunca reproduce un
+fallo que ocurre en plena partida.
+
+<ContentImage baseName="corneta-first-live-checklist-es" />
+
+## Qué anotar si sigue pasando
+
+- la hora aproximada y el minuto del stream;
+- si afectó a todas las plataformas o solo a una;
+- qué contador subió en OBS;
+- el modo de calidad y la cantidad de recodificaciones;
+- el mensaje exacto y el ID del error, si aparece.
+
+<Callout label="Una prueba de velocidad normal no descarta la red" tone="limit">
+  Un buen pico no muestra pérdidas cortas, una mala ruta hasta la ingesta ni
+  otro tráfico que compita por la subida. Compara la prueba con los fotogramas
+  perdidos durante una escena real.
+</Callout>
+
+Si necesitas compartir el caso, [exporta un diagnóstico
+seguro](/es/help/reports-and-data/export-safe-diagnostic).

@@ -379,12 +379,8 @@ pub(crate) fn kick_logout(app: &AppHandle) -> Result<SignOutOutcome, String> {
                 post_revoke_form(
                     "kick",
                     "https://id.kick.com/oauth/revoke",
-                    &[
-                        ("token", &token),
-                        ("token_type_hint", hint),
-                        ("client_id", &cfg.kick_client_id),
-                        ("client_secret", &cfg.kick_client_secret),
-                    ],
+                    Some((&cfg.kick_client_id, &cfg.kick_client_secret)),
+                    &[("token", &token), ("token_type_hint", hint)],
                 )
             } else {
                 RemoteRevoke::Unconfirmed

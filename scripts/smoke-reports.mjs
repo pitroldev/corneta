@@ -24,31 +24,42 @@ const browser =
     ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
     : "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe");
 const locale = process.env.CORNETA_SMOKE_LOCALE || "pt-BR";
-assert(["pt-BR", "en"].includes(locale), "Smoke locale must be pt-BR or en");
-const labels =
-  locale === "en"
-    ? {
-        consent: "Turn both off",
-        usage: "Send usage data",
-        crashes: "Send crash reports",
-        reports: "Reports",
-        story: "Open the stream story",
-        questions: "Questions",
-        questionPanel: "Questions & audio",
-        download: "Download",
-        noVideo: "This stream was not recorded",
-      }
-    : {
-        consent: "Desligar as duas",
-        usage: "Enviar dados de uso",
-        crashes: "Enviar relatórios de falha",
-        reports: "Relatórios",
-        story: "Abrir a história da live",
-        questions: "Perguntas",
-        questionPanel: "Perguntas e fone",
-        download: "Baixar",
-        noVideo: "Esta live não foi gravada",
-      };
+const labels = {
+  en: {
+    consent: "Turn both off",
+    usage: "Send usage data",
+    crashes: "Send crash reports",
+    reports: "Reports",
+    story: "Open the stream story",
+    questions: "Questions",
+    questionPanel: "Questions & audio",
+    download: "Download",
+    noVideo: "This stream was not recorded",
+  },
+  "pt-BR": {
+    consent: "Desligar as duas",
+    usage: "Enviar dados de uso",
+    crashes: "Enviar relatórios de falha",
+    reports: "Relatórios",
+    story: "Abrir a história da live",
+    questions: "Perguntas",
+    questionPanel: "Perguntas e fone",
+    download: "Baixar",
+    noVideo: "Esta live não foi gravada",
+  },
+  es: {
+    consent: "Desactivar las dos",
+    usage: "Enviar datos de uso",
+    crashes: "Enviar informes de fallos",
+    reports: "Informes",
+    story: "Abrir la historia del stream",
+    questions: "Preguntas",
+    questionPanel: "Preguntas y auriculares",
+    download: "Descargar",
+    noVideo: "Este stream no se grabó",
+  },
+}[locale];
+assert(labels, "Smoke locale must be pt-BR, en or es");
 const output = process.env.CORNETA_SMOKE_OUTPUT_DIR
   ? path.resolve(process.env.CORNETA_SMOKE_OUTPUT_DIR)
   : await mkdtemp(path.join(tmpdir(), "corneta-smoke-result-"));

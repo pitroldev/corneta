@@ -48,18 +48,16 @@ export async function POST(request: Request) {
       tokenTypeHint = body.tokenTypeHint;
     }
 
-    const fields: Record<string, string> = {
-      token,
-      client_id: config.kick.clientId,
-      client_secret: config.kick.clientSecret,
-    };
+    const fields: Record<string, string> = { token };
     if (tokenTypeHint) {
       fields.token_type_hint = tokenTypeHint;
     }
 
+    // Kick revokes the access and refresh tokens together, whichever one is sent.
     const { response, body: provider } = await providerRevokeForm(
       "https://id.kick.com/oauth/revoke",
       fields,
+      { id: config.kick.clientId, secret: config.kick.clientSecret },
     );
     // RFC 7009 treats already-invalid or expired tokens as revoked.
     const alreadyInvalid =

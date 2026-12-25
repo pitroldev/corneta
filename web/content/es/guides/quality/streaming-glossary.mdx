@@ -1,0 +1,139 @@
+---
+contentId: guide_streaming_glossary_es
+title: "Glosario de streaming: RTMP, ingesta, bitrate y keyframe"
+description: "Entiende los términos que aparecen en OBS, en Corneta y en los paneles de Twitch, YouTube y Kick sin memorizar siglas fuera de contexto."
+summary: "RTMP es el protocolo que lleva tu stream hasta un servidor de ingesta; la clave de transmisión identifica tu canal. El bitrate mide los datos por segundo, un fotograma clave empieza de cero con una imagen completa y recodificar crea otra versión del video."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: streaming-glossary
+translationKey: streaming-glossary
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.2.1
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: glosario de streaming RTMP ingesta keyframe bitrate recodificar
+related:
+  - guide_protect_stream_key_es
+  - guide_copy_vs_transcode_es
+  - guide_resolution_and_fps_es
+sources:
+  - title: YouTube live encoder settings
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702?hl=en
+    reviewedAt: 2026-08-01
+  - title: YouTube stream settings and keys
+    kind: official
+    url: https://support.google.com/youtube/answer/9854503?hl=en
+    reviewedAt: 2026-08-01
+  - title: Enhanced RTMP specification
+    kind: primary
+    url: https://github.com/veovera/enhanced-rtmp/blob/main/docs/enhanced/enhanced-rtmp-v2.md
+    reviewedAt: 2026-08-01
+  - title: Corneta platform catalog
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-09-07
+images:
+  - baseName: corneta-platform-key-setup-es
+    alt: "Configuración de una plataforma en Corneta con la URL de ingesta, el campo de la clave de transmisión y la prueba del servidor."
+    caption: "La URL de ingesta y la clave de transmisión trabajan juntas, pero no son lo mismo."
+---
+
+## El camino que recorre un stream
+
+OBS **codifica** el audio y el video, los envía por **RTMP o RTMPS** a un servidor de **ingesta**, y la plataforma distribuye versiones a tus espectadores. En el multistream local, Corneta recibe una señal y abre ese camino para cada destino.
+
+<ContentImage baseName="corneta-platform-key-setup-es" />
+
+## Términos de conexión
+
+### RTMP
+
+Un protocolo muy usado para llevar audio, video y datos del encoder a la plataforma. Describe el transporte; no es la calidad de la imagen.
+
+### RTMPS
+
+RTMP protegido con TLS. Cifra el tramo entre tu encoder y el servidor. Prefiérelo siempre que la plataforma lo ofrezca.
+
+### Ingesta
+
+El servidor que recibe tu stream, también llamado _ingest_. La **URL de ingesta** da la dirección; la **clave de transmisión** dice qué canal debe recibir la señal.
+
+### Clave de transmisión
+
+El secreto que autoriza la transmisión, en inglés _stream key_. Trátala como una contraseña: no la muestres en capturas, videos, registros ni diagnósticos.
+
+## Términos de imagen
+
+### Resolución
+
+La cantidad de píxeles del cuadro, como 1280×720 o 1920×1080. Más píxeles solo se vuelven más detalle cuando el bitrate y el encoder acompañan.
+
+### FPS
+
+Fotogramas por segundo. 60 FPS hacen el movimiento más fluido, pero duplican la cantidad de fotogramas frente a 30 FPS.
+
+### Bitrate
+
+La cantidad de datos que se envía por segundo, también llamada tasa de bits. En vivo suele aparecer en kbps o Mbps. Sumar los bitrates de las salidas ayuda a estimar la subida; por sí solo, no mide la calidad final.
+
+### Fotograma clave
+
+Un fotograma completo que sirve de punto de referencia, en inglés _keyframe_. Entre dos fotogramas clave, el encoder describe los cambios. Twitch, YouTube y Kick suelen trabajar con un intervalo de 2 segundos.
+
+### CBR
+
+Un control que intenta mantener constante el bitrate. Es lo que recomiendan por defecto las grandes plataformas para recibir en vivo.
+
+## Términos de procesamiento
+
+### Encoder
+
+Convierte los fotogramas y el audio en un stream comprimido; también se llama codificador. Puede usar la CPU, como x264, o hardware dedicado, como NVENC, QSV y AMF.
+
+### Códec
+
+El estándar de compresión que usa el encoder, como H.264, HEVC o AV1. El encoder hace el trabajo; el códec es el formato de ese trabajo.
+
+### Copia o passthrough
+
+Copia el stream ya codificado sin volver a crear el video. Ahorra CPU y GPU, pero conserva la resolución, los FPS, el bitrate y la orientación que recibió.
+
+### Recodificar
+
+Decodifica y codifica otra versión, en inglés _transcode_. Permite cambiar la resolución, los FPS, el bitrate o el encuadre, pero cuesta procesamiento y puede perder calidad.
+
+### Relay
+
+Un intermediario que recibe un stream y lo reenvía a otro lugar. Puede ser local, como Corneta, o estar en la nube, como los servicios de restream.
+
+## Términos de diagnóstico
+
+### Fotogramas perdidos
+
+Fotogramas que no llegaron al destino por un problema de red. En OBS, no los confundas con los que se saltan por procesamiento o codificación.
+
+### Retraso de procesamiento
+
+OBS no pudo armar los fotogramas a tiempo, casi siempre por falta de GPU o por una escena pesada. En inglés, _render lag_.
+
+### Retraso de codificación
+
+El encoder no terminó los fotogramas a tiempo. Puede apuntar a la CPU, la GPU, el preset o demasiadas sesiones.
+
+Cuando un contador empeore, usa el árbol de decisión de [fotogramas perdidos, procesamiento y codificación](/es/guides/quality/dropped-frames) antes de cambiar todo a la vez.

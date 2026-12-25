@@ -23,8 +23,6 @@ type EditorialCopy = {
     search: string;
     navLabel: string;
     skipLabel: string;
-    languageLabel: string;
-    languageAria: string;
   };
   search: {
     label: string;
@@ -60,7 +58,12 @@ type EditorialCopy = {
     productVersion: string;
     testedWith: string;
     readingTime: string;
+    author: string;
+    articleDetails: string;
+    experimentalNotice: string;
     sourceLabel: string;
+    sourceOriginal: string;
+    sourceGenerated: string;
     zoomLabel: string;
     zoomCloseLabel: string;
     zoomInLabel: string;
@@ -79,8 +82,6 @@ const COPY: Record<Locale, EditorialCopy> = {
       search: "Buscar",
       navLabel: "Navegação editorial",
       skipLabel: "Pular para o conteúdo",
-      languageLabel: "English",
-      languageAria: "Abrir esta coleção em inglês",
     },
     search: {
       label: "Pesquisa",
@@ -200,7 +201,13 @@ const COPY: Record<Locale, EditorialCopy> = {
       productVersion: "Versão da Corneta",
       testedWith: "Testado com",
       readingTime: "Tempo de leitura",
+      author: "Autoria",
+      articleDetails: "Dados do artigo",
+      experimentalNotice:
+        "Este fluxo pode mudar entre versões do produto. Confira abaixo a versão testada.",
       sourceLabel: "Fonte",
+      sourceOriginal: "Editorial Corneta",
+      sourceGenerated: "Ilustração gerada por IA",
       zoomLabel: "Ampliar imagem",
       zoomCloseLabel: "Fechar imagem ampliada",
       zoomInLabel: "Aumentar zoom",
@@ -222,8 +229,6 @@ const COPY: Record<Locale, EditorialCopy> = {
       search: "Search",
       navLabel: "Editorial navigation",
       skipLabel: "Skip to content",
-      languageLabel: "Português",
-      languageAria: "Open this collection in Portuguese",
     },
     search: {
       label: "Search",
@@ -343,7 +348,13 @@ const COPY: Record<Locale, EditorialCopy> = {
       productVersion: "Corneta version",
       testedWith: "Tested with",
       readingTime: "Reading time",
+      author: "Author",
+      articleDetails: "Article details",
+      experimentalNotice:
+        "This workflow can change between product versions. Check the tested version below.",
       sourceLabel: "Source",
+      sourceOriginal: "Corneta editorial",
+      sourceGenerated: "AI-generated illustration",
       zoomLabel: "Enlarge image",
       zoomCloseLabel: "Close enlarged image",
       zoomInLabel: "Zoom in",
@@ -354,6 +365,155 @@ const COPY: Record<Locale, EditorialCopy> = {
         help: "Help",
         comparison: "Comparison",
         troubleshooting: "Troubleshooting",
+      },
+    },
+  },
+  es: {
+    chrome: {
+      home: "Inicio",
+      help: "Ayuda",
+      guides: "Guías",
+      search: "Buscar",
+      navLabel: "Navegación editorial",
+      skipLabel: "Saltar al contenido",
+    },
+    search: {
+      label: "Búsqueda",
+      title: "¿Qué quieres resolver?",
+      description:
+        "Busca por OBS, subida, clave de transmisión, plataforma o por el mensaje que apareció.",
+      inputLabel: "Buscar en las guías y en la ayuda",
+      placeholder: "Ej.: el stream se traba, configurar OBS...",
+      submit: "Buscar",
+      emptyTitle: "Busca lo que pasó.",
+      emptyDescription:
+        "Usa pocas palabras. Puedes buscar una pantalla, un ajuste o un síntoma.",
+      noResultsTitle: "No encontré eso por aquí.",
+      noResultsDescription:
+        "Prueba con menos palabras o busca el nombre que aparece en la pantalla de Corneta.",
+      all: "Todo",
+      forQuery: "para",
+      topics: ["OBS", "Subida", "Twitch", "YouTube"],
+      resultSingular: "resultado",
+      resultPlural: "resultados",
+    },
+    collections: {
+      help: {
+        label: "Centro de ayuda",
+        metaTitle: "Centro de ayuda: multistream, OBS y plataformas",
+        metaLabel: "Centro de ayuda",
+        categoryMetaSuffix:
+          "Respuestas del centro de ayuda de Corneta para resolverlo y volver al stream.",
+        title: "Resuelve el problema y vuelve al stream.",
+        description:
+          "Respuestas directas, comprobaciones seguras y caminos de diagnóstico para usar Corneta.",
+        emptyTitle: "Los primeros artículos están en revisión.",
+        emptyDescription:
+          "La estructura ya está lista. Solo publicaremos respuestas probadas en la versión indicada del producto.",
+      },
+      guides: {
+        label: "Guías de Corneta",
+        metaTitle: "Guías de multistream, OBS y calidad de stream",
+        metaLabel: "Guías",
+        categoryMetaSuffix:
+          "Guías de Corneta para entender el stream antes de apretar el botón.",
+        title: "Entiende el stream antes de apretar el botón.",
+        description:
+          "Guías completas sobre multistream, OBS Studio, calidad, operación y seguridad.",
+        emptyTitle: "Las primeras guías están en producción.",
+        emptyDescription:
+          "Aparecerán aquí después de la prueba técnica, la revisión editorial y la verificación de las fuentes.",
+      },
+    },
+    categories: {
+      "getting-started": {
+        title: "Primeros pasos",
+        description: "Instalación, primera configuración y primer stream.",
+      },
+      "streaming-software": {
+        title: "Software de transmisión",
+        description:
+          "OBS Studio, Streamlabs Desktop, XSplit y otros programas RTMP.",
+      },
+      platforms: {
+        title: "Plataformas",
+        description:
+          "Cuentas, destinos, claves y particularidades de cada servicio.",
+      },
+      quality: {
+        title: "Calidad y rendimiento",
+        description:
+          "Subida, bitrate, codificador, resolución y carga del equipo.",
+      },
+      "chat-and-alerts": {
+        title: "Chat y alertas",
+        description:
+          "Mensajes reunidos, moderación, notificaciones y overlays.",
+      },
+      "reports-and-data": {
+        title: "Informes y datos",
+        description:
+          "Métricas, historial, exportaciones y diagnóstico para compartir.",
+      },
+      troubleshooting: {
+        title: "Solución de problemas",
+        description:
+          "Árboles de diagnóstico para fallas antes, durante y después del stream.",
+      },
+      multistream: {
+        title: "Multistream",
+        description:
+          "Métodos, destinos, límites y decisiones para transmitir en varios lugares.",
+      },
+      operations: {
+        title: "Operación del stream",
+        description:
+          "Flujos prácticos para seguir y proteger una transmisión en vivo.",
+      },
+      security: {
+        title: "Seguridad",
+        description:
+          "Claves de transmisión, RTMPS, privacidad y cómo compartir sin riesgos.",
+      },
+      comparisons: {
+        title: "Comparaciones",
+        description:
+          "Elecciones probadas entre enfoques, herramientas y configuraciones.",
+      },
+    },
+    common: {
+      breadcrumbLabel: "Ruta de esta página",
+      categoriesLabel: "Busca por tema",
+      categoriesDescription:
+        "Elige el punto de partida más cercano a lo que quieres configurar o resolver.",
+      latestTitle: "Contenido publicado",
+      readArticle: "Leer artículo",
+      backToCollection: "Volver a la colección",
+      tableOfContents: "En esta página",
+      tableOfContentsLabel: "Índice del artículo",
+      relatedTitle: "Sigue por aquí",
+      downloadOptions: "Todas las opciones de descarga",
+      published: "Publicado",
+      productVersion: "Versión de Corneta",
+      testedWith: "Probado con",
+      readingTime: "Tiempo de lectura",
+      author: "Autoría",
+      articleDetails: "Datos del artículo",
+      experimentalNotice:
+        "Este flujo puede cambiar entre versiones del producto. Revisa abajo la versión probada.",
+      sourceLabel: "Fuente",
+      sourceOriginal: "Editorial Corneta",
+      sourceGenerated: "Ilustración generada por IA",
+      zoomLabel: "Ampliar imagen",
+      zoomCloseLabel: "Cerrar imagen ampliada",
+      zoomInLabel: "Acercar",
+      zoomOutLabel: "Alejar",
+      zoomFitLabel: "Ajustar",
+      articleKinds: {
+        guide: "Guía",
+        help: "Ayuda",
+        comparison: "Comparación",
+        troubleshooting: "Diagnóstico",
       },
     },
   },
@@ -372,10 +532,15 @@ export function editorialCategoryCopy(locale: Locale, category: string) {
   );
 }
 
+const ARTICLE_COUNT: Record<Locale, readonly [one: string, many: string]> = {
+  "pt-BR": ["artigo", "artigos"],
+  en: ["article", "articles"],
+  es: ["artículo", "artículos"],
+};
+
 export function editorialCount(locale: Locale, count: number) {
-  if (locale === "en")
-    return `${count} ${count === 1 ? "article" : "articles"}`;
-  return `${count} ${count === 1 ? "artigo" : "artigos"}`;
+  const [one, many] = ARTICLE_COUNT[locale];
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 export function formatEditorialDate(locale: Locale, isoDate: string) {

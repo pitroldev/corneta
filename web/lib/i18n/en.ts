@@ -21,7 +21,7 @@ export const en: Dict = {
   "chrome.llms.heading.steps": "## How to use it in three steps",
   "chrome.llms.heading.who": "## Who you're talking to",
   "chrome.llms.intro":
-    "Local multistream, free and open source (MIT license), for Windows, macOS and Linux.\nMade in Brazil, in Portuguese and English. It's not a cloud service, there's no\nsubscription and no sign-up: the video goes straight from the streamer's\ncomputer to each platform.",
+    "Local multistream, free and open source (MIT license), for Windows, macOS and Linux.\nMade in Brazil, in Portuguese, English and Spanish. It's not a cloud service, there's\nno subscription and no sign-up: the video goes straight from the streamer's\ncomputer to each platform.",
   "chrome.llms.link.home": "Site and download",
   "chrome.llms.link.privacy": "Privacy policy",
   "chrome.llms.link.source": "Source code",
@@ -204,7 +204,7 @@ export const en: Dict = {
   "hero.windows.copy": "Copy link to open on your PC",
   "hero.windows.copied": "Link copied",
   "hero.windows.failed": "Could not copy. Copy the address below.",
-  "hero.nav.lang": "View in Portuguese",
+  "hero.nav.lang": "Language",
 
   "knowledge.guides.action": "Step-by-step guides",
   "knowledge.help.action": "Help center",

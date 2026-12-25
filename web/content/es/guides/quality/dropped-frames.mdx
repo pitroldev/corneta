@@ -1,0 +1,86 @@
+---
+contentId: guide_dropped_frames_es
+title: "Fotogramas perdidos en OBS: ¿red, GPU o codificación?"
+description: "Lee los tres contadores de OBS y descubre si tu stream perdió fotogramas en internet, en la GPU o dentro del encoder."
+summary: "“Fotogramas perdidos” suele apuntar a la red, pero OBS también mide el retraso de procesamiento y el de codificación. Abre Estadísticas y corrige el contador que de verdad subió."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: dropped-frames
+translationKey: dropped-frames
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: fotogramas perdidos en OBS
+related:
+  - guide_why_stream_lags_es
+  - guide_one_platform_disconnected_es
+  - help_stream_metrics_es
+sources:
+  - title: OBS Stream Connection Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/stream-connection-troubleshooting
+    reviewedAt: 2026-10-18
+  - title: OBS Encoding Performance Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-10-18
+  - title: OBS Streaming with x264
+    kind: official
+    url: https://obsproject.com/blog/streaming-with-x264
+    reviewedAt: 2026-10-18
+  - title: Corneta local OBS ingest
+    kind: internal
+    repoPath: src/lib/factory.ts
+    reviewedAt: 2026-10-18
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad con la estimación de subida y los encoders disponibles."
+    caption: "Cuando encuentres la causa, recorta solo el costo que está justo: subida, procesamiento o recodificación."
+---
+
+## Abre el contador correcto
+
+En OBS, abre **Vista → Estadísticas** durante la misma escena que suele trabarse. No saques conclusiones solo de la CPU o de los FPS del juego.
+
+| Qué subió                                          | Cuello de botella probable                                  | Primera prueba                                              |
+| -------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------- |
+| Fotogramas perdidos (Red)                          | con Corneta, un cuello de botella local entre OBS y Corneta | cierra programas pesados y reduce las recodificaciones      |
+| Fotogramas perdidos por retraso de procesamiento   | GPU sin tiempo para armar la escena                         | limita los FPS del juego                                    |
+| Fotogramas omitidos por retraso en la codificación | el encoder no entrega a tiempo                              | baja la resolución y los FPS; después, un preset más rápido |
+| Caídas o reconexiones de una plataforma en Corneta | subida, Wi-Fi, ruta o ingesta                               | cable, sin VPN y con menos bitrate                          |
+
+## Red
+
+Cuando OBS envía directo a la plataforma, **Fotogramas perdidos (Red)** mide tu internet. Con Corneta, OBS entrega el video dentro de tu propio PC (`127.0.0.1`), así que ese contador apunta a un cuello de botella local, no a tu internet.
+
+Los problemas de internet aparecen en Corneta, plataforma por plataforma, como reconexiones y caídas. Ahí sí conviene cerrar las copias de seguridad y la sincronización, probar con cable, apagar la VPN y bajar el bitrate. Si solo se reconecta una plataforma, investiga esa plataforma antes de tocar todo OBS. No cambies el servidor de OBS: tiene que seguir apuntando a Corneta.
+
+## Procesamiento
+
+OBS usa la GPU para armar la escena incluso cuando el video se codifica en la CPU. Un juego con los FPS sin límite, fuentes Navegador pesadas y filtros pueden ocupar el tiempo que faltó. Limita el juego, ejecuta OBS como administrador y apaga una fuente a la vez.
+
+## Codificación
+
+Aquí el fotograma se armó, pero el encoder se atrasó. Baja la resolución y los FPS; si no alcanza, usa un preset más rápido. El encoder por hardware de tu tarjeta gráfica suele quitarle carga a la CPU, y pasar de 60 a 30 FPS reduce a la mitad los fotogramas por codificar. En multistream, reducir las recodificaciones también cuenta.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+Repite la prueba en la misma escena durante unos minutos. Si el contador se estabilizó, el cambio dio en la causa. Si subió otro contador, solo moviste el cuello de botella.
+
+Para el árbol de decisión completo, vuelve a [por qué se traba tu stream](/es/guides/quality/why-stream-lags).

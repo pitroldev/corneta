@@ -1,0 +1,75 @@
+---
+contentId: guide_one_platform_disconnected_es
+title: "¿Se cayó una plataforma? Qué revisar sin cortar las demás"
+description: "Aísla la clave, el servidor de ingesta, la regla y la ruta de la plataforma que se cayó de tu multistream sin interrumpir los destinos que siguen al aire."
+summary: "Si solo una plataforma se está reconectando, no detengas todo el stream. Pausa ese destino, revisa la clave y el servidor, consulta el estado de la plataforma y reanuda cuando hayas aislado la causa."
+locale: es
+collection: guides
+kind: guide
+category: multistream
+slug: one-platform-disconnected
+translationKey: one-platform-disconnected
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: se cayó una plataforma durante el multistream
+related:
+  - help_platform_reconnecting_es
+  - guide_dropped_frames_es
+  - help_export_safe_diagnostic_es
+sources:
+  - title: Corneta independent target engine
+    kind: internal
+    repoPath: src-tauri/src/engine.rs
+    reviewedAt: 2026-12-20
+  - title: Corneta target controls
+    kind: internal
+    repoPath: src/screens/GoLiveScreen.tsx
+    reviewedAt: 2026-10-20
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla Plataformas con los destinos de Twitch, YouTube y Kick configurados por separado."
+    caption: "Cada tarjeta tiene su clave, su servidor y su estado; una corrección no tiene por qué tocar las demás salidas."
+---
+
+## Primero: confirma que es un caso aislado
+
+En la pantalla **En vivo**, mira si Twitch, YouTube o Kick siguen **Al aire** mientras una aparece como **Reconectando** o **Error**. Si se cayeron todas juntas, pasa directo a tu red local o a la señal de entrada.
+
+## No cortes las demás
+
+1. Pausa solo el destino con problemas.
+2. Abre **Plataformas** y usa **Probar el servidor** en esa tarjeta.
+3. Revisa si la clave cambió en el panel de la plataforma.
+4. Compara la URL de ingesta con la documentación oficial vigente.
+5. Consulta la página de estado de la plataforma.
+6. Reanuda el destino y observa su bitrate durante unos minutos.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+## Cómo leer el resultado
+
+| Resultado                      | Causa probable                           | Siguiente paso                        |
+| ------------------------------ | ---------------------------------------- | ------------------------------------- |
+| El servidor no responde        | ruta, DNS, firewall o caída del servicio | prueba la ingesta oficial alternativa |
+| Se conecta y después se cae    | clave, códec o límite de la plataforma   | revisa credenciales y preset          |
+| El bitrate varía solo ahí      | ruta hasta esa ingesta                   | cambia el servidor de ese destino     |
+| Todas empiezan a caerse juntas | subida local saturada                    | baja el bitrate total                 |
+
+<Callout label="No pegues una clave en un pedido de soporte" tone="important">
+  Si la plataforma te pidió restablecer la clave de transmisión, actualízala en
+  la bóveda de Corneta. No la envíes en una captura, un chat ni un diagnóstico.
+</Callout>
+
+El paso a paso para resolverlo está en [una plataforma se reconecta sin parar](/es/help/troubleshooting/platform-reconnecting).

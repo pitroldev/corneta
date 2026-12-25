@@ -1404,7 +1404,7 @@ mod tests {
 
     #[test]
     fn connection_diagnostics_and_ipc_messages_have_separate_contracts() {
-        for locale in [crate::i18n::Locale::PtBr, crate::i18n::Locale::En] {
+        for locale in crate::i18n::Locale::ALL {
             for (failure, message, code, auth) in [
                 (
                     ConnFailure::Connect,

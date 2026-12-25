@@ -13,11 +13,12 @@ import {
 } from "./_components/ui";
 import "./globals.css";
 
-// Multiple root layouts require a standalone document for unmatched routes; it has no locale, so it speaks both.
+// Multiple root layouts require a standalone document for unmatched routes; it has no locale, so it speaks all of them.
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: "Page not found · Página não encontrada | Corneta",
+  title:
+    "Page not found · Página não encontrada · Página no encontrada | Corneta",
   robots: { index: false, follow: true },
 };
 
@@ -45,6 +46,10 @@ export default function GlobalNotFound() {
                 Essa página saiu do ar, mas a transmissão principal continua
                 firme. Volte para o início e tente outro caminho.
               </span>
+              <span lang="es" className="mt-3 block">
+                Esta página salió del aire, pero la transmisión principal sigue
+                firme. Vuelve al inicio y prueba otro camino.
+              </span>
             </p>
             <LocaleLink className={downloadButton} href="/en" hrefLang="en">
               Back to home
@@ -56,6 +61,14 @@ export default function GlobalNotFound() {
               className="mt-5 font-bold text-cream underline decoration-brass decoration-[3px] underline-offset-4"
             >
               Voltar ao início em português
+            </LocaleLink>
+            <LocaleLink
+              hrefLang="es"
+              lang="es"
+              href="/es"
+              className="mt-4 font-bold text-cream underline decoration-brass decoration-[3px] underline-offset-4"
+            >
+              Volver al inicio en español
             </LocaleLink>
           </Shell>
         </main>

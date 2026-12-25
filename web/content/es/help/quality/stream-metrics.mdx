@@ -1,0 +1,80 @@
+---
+contentId: help_stream_metrics_es
+title: "Cómo leer bitrate, FPS, fotogramas perdidos, CPU y GPU"
+description: "Lee el bitrate, los FPS, los fotogramas perdidos, la CPU y la GPU en la pantalla En vivo sin mezclar el síntoma, la causa y la capacidad de tu equipo."
+summary: "El bitrate y los FPS muestran qué salió; los fotogramas perdidos muestran dónde algo no dio abasto; la CPU y la GPU ayudan a confirmar la presión en el equipo. Lee las métricas en el mismo tramo de tiempo."
+locale: es
+collection: help
+kind: help
+category: quality
+slug: stream-metrics
+translationKey: stream-metrics
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: leer bitrate FPS fotogramas perdidos CPU y GPU en un stream
+related:
+  - guide_dropped_frames_es
+  - guide_analyze_stream_drop_es
+  - help_post_live_report_es
+sources:
+  - title: OBS Encoding Performance Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-08-01
+  - title: Corneta runtime metrics
+    kind: internal
+    repoPath: src-tauri/src/engine.rs
+    reviewedAt: 2026-12-20
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad con la subida estimada y los encoders detectados."
+    caption: "Antes de ¡VAMOS EN VIVO!, la estimación muestra la carga prevista; durante el stream, las métricas muestran qué pasó."
+---
+
+## Léelas juntas
+
+| Métrica             | Qué responde                             | Qué no prueba por sí sola                                    |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------ |
+| bitrate             | cuántos datos salen por segundo          | la calidad que se percibe ni la estabilidad futura           |
+| FPS                 | cuántos fotogramas llegan a la salida    | si el juego corre a los mismos FPS                           |
+| fotogramas perdidos | una parte del flujo no dio abasto        | la causa, sin separar red, procesamiento y encoder           |
+| CPU                 | la presión general de procesamiento      | qué proceso tiene la culpa                                   |
+| GPU                 | la presión general de la tarjeta gráfica | si faltó tiempo para armar la escena o una sesión de encoder |
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## Un diagnóstico rápido
+
+1. Anota el minuto del síntoma.
+2. Mira si la caída afectó a todos los destinos.
+3. Abre **Vista → Estadísticas** en OBS.
+4. Compara red, procesamiento y codificación en el mismo tramo.
+5. Cambia una cosa y repite la misma escena.
+
+Una CPU alta con un stream fluido no es un error. Una GPU por debajo del 100 % tampoco garantiza margen para armar una escena a tiempo. Lo que importa es el cambio que acompaña al síntoma.
+
+## Si todavía no queda claro
+
+| Síntoma                                             | Confirma                           | Siguiente paso                          |
+| --------------------------------------------------- | ---------------------------------- | --------------------------------------- |
+| el bitrate cae en todos                             | fotogramas perdidos por la red     | prueba la subida y el cable             |
+| los FPS caen y suben los perdidos por procesamiento | el juego o la escena usan la GPU   | limita los FPS y simplifica las fuentes |
+| suben los omitidos por codificación                 | el encoder se atrasó               | baja FPS, resolución o recodificaciones |
+| solo un destino se reconecta                        | el estado de las demás plataformas | revisa esa ingesta                      |
+
+Exporta el informe o el diagnóstico, nunca credenciales ni registros completos.

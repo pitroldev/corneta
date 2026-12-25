@@ -1,0 +1,122 @@
+---
+contentId: guide_twitch_youtube_simultaneously_es
+title: "Cómo transmitir en Twitch y YouTube al mismo tiempo"
+description: "Configura Twitch y YouTube como salidas independientes desde OBS, calcula la subida que necesitas y revisa las reglas vigentes de transmisión simultánea."
+summary: "Puedes enviar el mismo stream a Twitch y YouTube al mismo tiempo. Prepara las dos cuentas, suma los bitrates y usa un destino distinto para cada clave de transmisión."
+locale: es
+collection: guides
+kind: guide
+category: multistream
+slug: twitch-youtube-simultaneously
+translationKey: twitch-youtube-simultaneously
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo transmitir en Twitch y YouTube al mismo tiempo
+related:
+  - guide_obs_multistream_es
+  - guide_multistream_upload_speed_es
+  - help_manage_platform_es
+sources:
+  - title: Twitch Simulcasting Guidelines FAQ
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-08-01
+  - title: YouTube Stream across platforms
+    kind: official
+    url: https://support.google.com/youtube/answer/16404722
+    reviewedAt: 2026-08-01
+  - title: Corneta product reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-09-07
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Twitch y YouTube configurados como destinos independientes en la pantalla Plataformas."
+    caption: "Las dos plataformas reciben el mismo contenido, pero cada salida conserva su clave, su estado y su reconexión."
+  - baseName: corneta-quality-modes-es
+    alt: "Modos de calidad de Corneta con una estimación de subida para los destinos configurados."
+    caption: "La pantalla muestra cuánto necesitan las dos salidas y cuándo va a haber recodificación."
+---
+
+## ¿Está permitido?
+
+Sí. Twitch permite la transmisión simultánea a quien no tenga un acuerdo
+individual de exclusividad, y YouTube tiene su propia guía para transmitir en
+varias plataformas. Twitch exige que su experiencia no sea peor que en las demás
+y prohíbe usar tu stream de Twitch para mandar a la audiencia a ver el stream de
+la competencia.
+
+Si firmaste un acuerdo individual, ese acuerdo vale más que cualquier guía
+pública. Lee el documento o contacta al soporte de la plataforma antes de salir
+en vivo.
+
+## Prepara las dos cuentas
+
+En YouTube, el canal tiene que estar verificado y con la transmisión en vivo
+habilitada. YouTube avisa que la primera activación puede tardar al menos 24
+horas, así que no lo dejes para el momento de pulsar **¡VAMOS EN VIVO!**
+
+En Twitch, copia la clave de transmisión vigente desde tu panel. No pongas
+ninguna de las dos claves en OBS: OBS le va a enviar una señal local a Corneta.
+
+## Configura Twitch y YouTube
+
+1. En Corneta, abre **Plataformas → Agregar plataforma**.
+2. Agrega Twitch, pega la clave de transmisión y usa **Probar el servidor**.
+3. Agrega YouTube. Con la cuenta conectada, Corneta puede crear la transmisión
+   cuando pulsas **¡VAMOS EN VIVO!**; si no, escribe los datos del evento.
+4. Confirma que los dos destinos aparezcan como **Lista**.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+## Revisa la subida y la calidad
+
+Con distribución local, la subida que necesitas es la suma de las dos salidas. Un
+destino a 6 Mbps y otro a 4 Mbps piden 10 Mbps solo de bitrate; todavía hace
+falta margen para las variaciones de la conexión. YouTube recomienda probar con
+entre 1,5 y 2 veces la suma como referencia de estabilidad.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+Si la misma señal sirve para las dos, **Tal cual** evita una segunda
+recodificación. Si solo un destino tiene que cambiar, **Inteligente** adapta
+únicamente ese.
+
+## Haz un ensayo que valga
+
+Prueba con el juego abierto, más cámara, audio, alertas y una escena con
+movimiento. Abre las dos páginas del stream en otro dispositivo y confirma el
+video y el sonido. Una prueba de velocidad por sí sola no reproduce el trabajo de
+un stream real.
+
+## Durante el stream
+
+- mantén una calidad equivalente en Twitch;
+- no pongas un código QR, un banner ni un comando del chat que mande a la
+  audiencia de Twitch al stream de la competencia;
+- sigue el bitrate y las reconexiones de cada destino;
+- si una plataforma se cae, intenta reconectar solo esa antes de cortar todo.
+
+<Callout label="Cuándo tiene más sentido la nube" tone="limit">
+  Si tu subida no aguanta las dos salidas locales, un relay en la nube recibe
+  una sola señal y la replica desde allá. A cambio, pones un servicio externo en
+  el medio.
+</Callout>
+
+Usa la [calculadora de subida](/es/guides/quality/multistream-upload-speed) antes
+de elegir tus bitrates.

@@ -9,6 +9,9 @@ import {
   targetBlockers,
   type ReadinessContext,
 } from "./readiness";
+import { es } from "./i18n/es";
+import { interpolate, type Vars } from "./i18n/locale";
+import { pt } from "./i18n/pt";
 import type { LoginState } from "./store/types";
 import type { PlatformId, Target } from "./types";
 
@@ -147,16 +150,25 @@ describe("obsConfigured", () => {
 });
 
 describe("joinNames", () => {
-  const t = ((key: string, vars?: Record<string, string>) =>
-    key === "golive.list.join"
-      ? `${vars?.head} e ${vars?.last}`
-      : key) as Parameters<typeof joinNames>[1];
+  const from = (dict: typeof pt | typeof es) =>
+    ((key: keyof typeof pt, vars?: Vars) =>
+      interpolate(dict[key], vars)) as Parameters<typeof joinNames>[1];
+  const t = from(pt);
   it("reads like a sentence", () => {
     expect(joinNames([], t)).toBe("");
     expect(joinNames(["Twitch"], t)).toBe("Twitch");
     expect(joinNames(["Twitch", "YouTube"], t)).toBe("Twitch e YouTube");
     expect(joinNames(["Twitch", "YouTube", "Kick"], t)).toBe(
       "Twitch, YouTube e Kick",
+    );
+  });
+  it("follows the Spanish rule before a name that starts with the same sound", () => {
+    const names = (...list: string[]) => joinNames(list, from(es));
+    expect(names("Twitch", "Kick")).toBe("Twitch y Kick");
+    expect(names("Kick", "Instagram")).toBe("Kick e Instagram");
+    expect(names("Instagram", "Kick")).toBe("Instagram y Kick");
+    expect(names("Twitch", "Kick", "Instagram")).toBe(
+      "Twitch, Kick e Instagram",
     );
   });
 });

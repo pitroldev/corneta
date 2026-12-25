@@ -1,0 +1,97 @@
+---
+contentId: guide_twitch_youtube_kick_bitrate_es
+title: "¿Qué bitrate usar en Twitch, YouTube y Kick?"
+description: "Compara bitrate, resolución, FPS y los límites oficiales de Twitch, YouTube y Kick antes de armar tu perfil de multistream."
+summary: "No hay un bitrate perfecto para las tres plataformas. En H.264, 1080p60 pide 6 Mbps en Twitch, 17 Mbps recomendados en YouTube (6 como mínimo) y hasta 8 Mbps en Kick; usa el perfil común más bajo o recodifica solo los destinos que lo necesiten."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: twitch-youtube-kick-bitrate
+translationKey: twitch-youtube-kick-bitrate
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: qué bitrate usar en Twitch YouTube y Kick
+related:
+  - guide_multistream_upload_speed_es
+  - guide_live_stream_encoders_es
+  - help_quality_modes_es
+sources:
+  - title: Twitch Broadcasting Guidelines
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines?language=en_US
+    reviewedAt: 2026-10-18
+  - title: YouTube live encoder settings, bitrates and resolutions
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702?hl=en
+    reviewedAt: 2026-10-18
+  - title: How to stream on KICK.com
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-10-18
+  - title: Settings and stream quality on the KICK - Go Live app
+    kind: official
+    url: https://help.kick.com/en/articles/15159752-settings-and-stream-quality-on-the-kick-go-live-app
+    reviewedAt: 2026-10-18
+  - title: Corneta quality modes
+    kind: internal
+    repoPath: src/screens/EncodingScreen.tsx
+    reviewedAt: 2026-10-20
+  - title: Corneta upload estimates
+    kind: internal
+    repoPath: src/lib/estimates.ts
+    reviewedAt: 2026-10-18
+  - title: Corneta platform presets
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-10-18
+images:
+  - baseName: corneta-upload-test-result-es
+    alt: "Pantalla Calidad después de la prueba, con 27 Mbps disponibles y el ancho de banda que necesita cada modo."
+    caption: "La cuenta solo cierra cuando tu ancho de banda disponible se mantiene por encima del total del modo que elegiste."
+---
+
+## La matriz que importa
+
+Valores revisados el 18 de octubre de 2026 para video H.264. Son un punto de partida, no una orden de llenar todo el ancho de banda que tienes.
+
+| Salida  |    Twitch |                         YouTube |           Kick |
+| ------- | --------: | ------------------------------: | -------------: |
+| 720p30  | 3000 kbps |   8000 recomendados (mín. 3000) | 2500–4500 kbps |
+| 720p60  | 4500 kbps |   8000 recomendados (mín. 3000) | 3500–5000 kbps |
+| 1080p30 | 4500 kbps | 14 000 recomendados (mín. 5000) | 4500–6000 kbps |
+| 1080p60 | 6000 kbps | 17 000 recomendados (mín. 6000) | 6000–8000 kbps |
+
+Las tres aceptan CBR y un fotograma clave cada 2 s. Kick limita H.264 a 8000 kbps, 1080p y 60 FPS. Los rangos de Kick por resolución vienen de la guía de la app KICK - Go Live; en su guía para OBS, solo fija de 1000 a 8000 kbps. YouTube acepta más bitrate y crea versiones más pequeñas para los espectadores; en AV1 o HEVC, sus valores recomendados son más bajos. En Twitch, 6000 kbps sigue siendo la referencia oficial para 1080p60.
+
+## ¿Una señal o una por plataforma?
+
+Si OBS envía 1080p60 a 6000 kbps, **Tal cual** es el camino más ligero: las tres reciben la misma señal. YouTube queda muy por debajo de sus 17 Mbps recomendados, pero dentro del mínimo que pide para 1080p60 en H.264.
+
+Si quieres más calidad en YouTube sin pasarte de los límites de Twitch y Kick, usa **A medida** y envía una señal más fuerte desde OBS: Corneta recodifica cada plataforma con su propio preset. YouTube sale a 9000 kbps por defecto, y puedes subirlo en el ajuste fino. **Inteligente** no lo hace por su cuenta: copia OBS a Twitch, YouTube y Kick y solo recodifica los destinos que necesitan video vertical, como TikTok e Instagram. Cada modo muestra la subida total y la carga en tu PC; si las recodificaciones superan lo que aguanta tu tarjeta gráfica, la pantalla te avisa.
+
+<ContentImage baseName="corneta-upload-test-result-es" />
+
+## Haz la cuenta antes de pulsar ¡VAMOS EN VIVO!
+
+Suma el video y el audio de cada plataforma activada: copiada o recodificada, cada salida sube por separado. Después compara el total con una prueba mientras la escena tiene movimiento. Como margen práctico, el propio YouTube recomienda una subida de entre 1,5× y 2× el bitrate total al transmitir en varias plataformas.
+
+<Callout label="Más bitrate no arregla una escena pesada" tone="limit">
+  Si OBS está perdiendo fotogramas por procesamiento o codificación, subir el
+  bitrate solo le agrega presión a la red. Primero descubre qué contador
+  empeoró.
+</Callout>
+
+Para elegir un modo sin memorizar esta tabla, consulta [Tal cual, Inteligente o A medida](/es/help/quality/quality-modes).

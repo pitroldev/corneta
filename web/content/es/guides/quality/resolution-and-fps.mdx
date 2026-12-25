@@ -1,0 +1,102 @@
+---
+contentId: guide_resolution_and_fps_es
+title: "720p30, 720p60 o 1080p60: cómo elegir"
+description: "Elige la resolución y los FPS según el tipo de contenido, el bitrate disponible, la capacidad del encoder y el mínimo común de tu multistream."
+summary: "Usa 720p30 para estabilidad y contenido con poco movimiento, 720p60 para movimiento con ancho de banda limitado y 1080p60 cuando el texto, el detalle, la subida y el encoder acompañen. La mejor configuración es la que se mantiene estable en tu escena más pesada."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: resolution-and-fps
+translationKey: resolution-and-fps
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.2.1
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: 720p30 720p60 o 1080p60
+related:
+  - guide_twitch_youtube_kick_bitrate_es
+  - guide_multistream_low_end_pc_es
+  - guide_horizontal_vertical_live_es
+sources:
+  - title: Twitch Broadcasting Guidelines
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines?language=en_US
+    reviewedAt: 2026-10-18
+  - title: YouTube live encoder settings
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702?hl=en
+    reviewedAt: 2026-10-18
+  - title: OBS Encoding Performance Troubleshooting
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-10-18
+  - title: Corneta quality modes
+    kind: internal
+    repoPath: src/lib/estimates.ts
+    reviewedAt: 2026-10-18
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad de Corneta con las estimaciones de subida, recodificación y encoder de cada modo."
+    caption: "La resolución y los FPS solo tienen sentido junto con el bitrate y la cantidad de codificaciones que va a abrir tu equipo."
+---
+
+## Elige por lo que se mueve
+
+| Perfil  | Tiene sentido para                             | Lo que cedes                             |
+| ------- | ---------------------------------------------- | ---------------------------------------- |
+| 720p30  | charla, podcast, dibujo y equipos limitados    | más estabilidad, menos detalle y fluidez |
+| 720p60  | juegos rápidos con bitrate o encoder justos    | movimiento fluido, texto menos nítido    |
+| 1080p30 | cámara, tutoriales y texto con poco movimiento | más detalle, movimiento menos fluido     |
+| 1080p60 | juegos rápidos, texto fino y equipo con margen | la mayor carga y necesidad de bitrate    |
+
+No elijas 1080p60 porque tu monitor es Full HD. La salida tiene que sobrevivir al peor minuto de tu stream.
+
+## El bitrate cambia el resultado
+
+En Twitch, la referencia oficial usa 3000 kbps para 720p30, 4500 para 720p60 y 6000 para 1080p60. En YouTube, la tabla vigente recomienda, en H.264, 8 Mbps para 720p30 y 720p60 y 17 Mbps para 1080p60, con mínimos de 3, 3 y 6 Mbps. En AV1 o HEVC, los valores recomendados bajan a 6, 6 y 12 Mbps.
+
+Con el bitrate justo, más píxeles pueden empeorar la imagen: el encoder reparte la misma cantidad de datos entre más detalle y más fotogramas. Si el movimiento se ve a cuadros, es señal de bajar la resolución, los FPS o la complejidad de la escena.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## En multistream hay tres caminos
+
+1. **Mínimo común:** configura OBS en un perfil que todas las plataformas acepten y copia la señal.
+2. **Una excepción:** copia a los destinos compatibles y recodifica solo el que es distinto.
+3. **Todo separado:** recodifica cada plataforma cuando la calidad por destino valga la carga.
+
+En Corneta, esos caminos son los modos de la pantalla **Calidad**: **Tal cual** (1), **Inteligente** (2, que copia las plataformas horizontales y recodifica solo las verticales) y **A medida** (3). **Configúralo por mí** solo apunta OBS a Corneta, con servidor y clave; la resolución, los FPS y el bitrate los eliges tú en OBS.
+
+Empieza por el primero. Abre una sesión de encoder nueva solo cuando el beneficio se vea.
+
+## Prueba sin engañarte
+
+- usa tu escena más pesada;
+- mueve la cámara y el juego como en un stream real;
+- deja correr la prueba diez minutos;
+- revisa procesamiento, codificación y red por separado;
+- míralo en un teléfono y con una conexión común;
+- prueba todas las plataformas al mismo tiempo.
+
+Una grabación local fluida no prueba que tres salidas de red se mantengan estables. Una prueba de velocidad alta tampoco prueba que tu GPU aguante la recodificación.
+
+<Callout label="Lo vertical cambia la geometría" tone="limit">
+  720×1280 no es un 720p horizontal puesto de lado. El destino 9:16 necesita su
+  propio recorte, su composición y un texto que se pueda leer.
+</Callout>
+
+Si el perfil que elegiste supera tu ancho de banda, calcula el total en la [guía de bitrate y subida](/es/guides/quality/multistream-upload-speed).

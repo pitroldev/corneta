@@ -1,0 +1,70 @@
+---
+contentId: guide_unified_chat_rules_es
+title: "Chat unificado: ¿panel privado u overlay público?"
+description: "Aprende cuándo conviene reunir el chat de todas las plataformas solo para ti y cuándo mostrar mensajes de varias plataformas dentro del propio stream."
+summary: "Reunir Twitch, YouTube y Kick en un panel privado hace más simple manejar el stream. Poner ese feed en el video cambia el contexto: el mensaje también se muestra a quienes están en otras plataformas."
+locale: es
+collection: guides
+kind: guide
+category: operations
+slug: unified-chat-rules
+translationKey: unified-chat-rules
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: chat unificado para multistream en overlay
+related:
+  - help_unified_chat_setup_es
+  - help_obs_overlay_es
+  - guide_simulcasting_rules_es
+sources:
+  - title: Twitch Simulcasting Guidelines FAQ
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US
+    reviewedAt: 2026-08-01
+  - title: Corneta chat behavior
+    kind: internal
+    repoPath: src/screens/ChatScreen.tsx
+    reviewedAt: 2026-12-12
+images:
+  - baseName: corneta-unified-chat-es
+    alt: "Chat de Corneta conectado a Twitch, YouTube y Kick, con la plataforma y el autor en cada mensaje."
+    caption: "En el panel privado, cada mensaje conserva su plataforma de origen y solo tú ves el feed completo."
+---
+
+## El panel privado es la opción segura
+
+Revisa el destino junto al campo de mensaje. Elige un canal o **Todos los canales** para enviar a todos los disponibles. Usa **Responder** en un mensaje para enviar solo a su canal de origen.
+
+<ContentImage baseName="corneta-unified-chat-es" />
+
+En Twitch, la documentación sobre transmisión simultánea permite herramientas que combinan la actividad para uso personal. Ahí entran el panel y la ventana flotante que se quedan solo en tu monitor.
+
+## El overlay es otra decisión
+
+Cuando el feed se convierte en una fuente **Navegador**, un mensaje escrito en una plataforma aparece dentro del video que se transmite a las demás. Antes de activarlo:
+
+- mantén visible el icono de la plataforma;
+- oculta los comandos que empiezan con `!`;
+- define un límite de mensajes y un tiempo para que desaparezcan;
+- prueba la moderación y los nombres largos;
+- avísale a tu comunidad cuando ese contexto importe.
+
+No uses el overlay para mandar a la audiencia de un stream a otro. En Twitch, promover activamente el stream simultáneo en otro lado entra en las restricciones de la transmisión simultánea.
+
+## La moderación no se traslada sola
+
+Borrar un mensaje en Twitch no garantiza que se borre en YouTube o Kick. La acción vale en el canal y la plataforma que aceptan esa operación. El panel reduce el alt-tab; no convierte tres sistemas de moderación en uno.
+
+Para llevar el feed a OBS con estas opciones a la vista, sigue [cómo agregar el overlay de Corneta](/es/help/chat-and-alerts/obs-browser-source-overlay).

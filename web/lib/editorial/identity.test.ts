@@ -119,30 +119,42 @@ describe("editorial attribution", () => {
       contentRoot,
       "pt-BR/guides/multistream/obs-multistream.mdx",
     );
-    // Published content must exist in both languages, so the fixture is a translated pair.
-    const english = path.join(
-      contentRoot,
-      "en/guides/multistream/obs-multistream.mdx",
-    );
-    const pair = { ...published, translationKey: "obs-multistream" };
-    const englishOf = (frontmatter: Record<string, unknown>) => ({
-      ...frontmatter,
-      contentId: "guide_identity_fixture_en",
-      locale: "en",
-    });
+    // Published content must exist in every language, so the fixture has its translations too.
+    const translations = (["en", "es"] as const).map((locale) => ({
+      file: path.join(
+        contentRoot,
+        locale,
+        "guides/multistream/obs-multistream.mdx",
+      ),
+      of: (frontmatter: Record<string, unknown>) => ({
+        ...frontmatter,
+        contentId: `guide_identity_fixture_${locale}`,
+        locale,
+      }),
+    }));
+    const translated = { ...published, translationKey: "obs-multistream" };
+    const writeArticles = async (
+      body: string,
+      frontmatter: Record<string, unknown>,
+    ) => {
+      await writeFile(article, matter.stringify(body, frontmatter));
+      for (const { file, of } of translations)
+        await writeFile(file, matter.stringify(body, of(frontmatter)));
+    };
     try {
       await mkdir(path.dirname(article), { recursive: true });
-      await mkdir(path.dirname(english), { recursive: true });
+      for (const { file } of translations)
+        await mkdir(path.dirname(file), { recursive: true });
       await mkdir(path.join(contentRoot, "assets"), { recursive: true });
       await mkdir(publicRoot, { recursive: true });
       await writeFile(
         path.join(contentRoot, "assets/manifest.json"),
         JSON.stringify({ version: 1, assets: [] }),
       );
-      const fixtureBody =
-        "## Synthetic fixture\n\nThis is not a published article.";
-      await writeFile(article, matter.stringify(fixtureBody, pair));
-      await writeFile(english, matter.stringify(fixtureBody, englishOf(pair)));
+      await writeArticles(
+        "## Synthetic fixture\n\nThis is not a published article.",
+        translated,
+      );
       for (const [person, expectedCode] of [
         [reviewer, undefined],
         [{ ...reviewer, name: "Someone Else" }, "unregistered-person"],
@@ -159,11 +171,7 @@ describe("editorial attribution", () => {
         if (expectedCode) expect(codes).toContain(expectedCode);
         else expect(result.issues).toEqual([]);
       }
-      await writeFile(article, matter.stringify("## Unassigned draft", draft));
-      await writeFile(
-        english,
-        matter.stringify("## Unassigned draft", englishOf(draft)),
-      );
+      await writeArticles("## Unassigned draft", draft);
       const result = await auditEditorialContent({ contentRoot, publicRoot });
       expect(result.issues).toEqual([]);
     } finally {

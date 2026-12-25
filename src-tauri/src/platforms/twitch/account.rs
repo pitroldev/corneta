@@ -339,6 +339,7 @@ pub(crate) fn twitch_logout(app: &AppHandle) -> Result<SignOutOutcome, String> {
             Some(access) => post_revoke_form(
                 "twitch",
                 "https://id.twitch.tv/oauth2/revoke",
+                None,
                 &[("client_id", &client_id), ("token", &access)],
             ),
         },

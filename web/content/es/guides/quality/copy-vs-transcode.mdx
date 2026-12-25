@@ -1,0 +1,77 @@
+---
+contentId: guide_copy_vs_transcode_es
+title: "¿Copiar o recodificar el stream? Cómo elegir por plataforma"
+description: "Decide cuándo reutilizar la señal que recibes y cuándo crear otra resolución, otro bitrate u otro encuadre para un destino."
+summary: "Copia cuando el mismo H.264, la resolución, los FPS y el bitrate sirven para todas las plataformas. Recodifica solo el destino que exige otro límite u otro formato."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: copy-vs-transcode
+translationKey: copy-vs-transcode
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: copiar o recodificar un multistream en vivo
+related:
+  - help_quality_modes_es
+  - guide_live_stream_encoders_es
+  - guide_twitch_youtube_kick_bitrate_es
+sources:
+  - title: Corneta encoding modes
+    kind: internal
+    repoPath: src-tauri/src/config.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta engine pipeline
+    kind: internal
+    repoPath: src-tauri/src/engine.rs
+    reviewedAt: 2026-12-20
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad que compara los modos Tal cual, Inteligente y A medida."
+    caption: "Tal cual copia todo; Inteligente recodifica solo lo necesario; A medida prepara cada destino."
+---
+
+## Copiar conserva lo que llegó
+
+Al copiar, Corneta reenvía el video que recibe sin volver a crear sus fotogramas. Eso reduce el trabajo de CPU y GPU, pero no cambia la resolución, los FPS, el bitrate de video ni el encuadre.
+
+El audio se puede convertir al formato de salida o pasar por el normalizador cuando está activado. El modo de video por sí solo no decide si el audio se recodifica.
+
+## Recodificar crea una salida nueva
+
+Recodificar decodifica el video y produce una salida en vivo aparte. Es el camino cuando:
+
+- una plataforma acepta menos bitrate;
+- un destino necesita otra resolución u otros FPS;
+- un stream vertical exige un recorte 9:16;
+- el códec que llega no funciona en la plataforma.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## La decisión en tres preguntas
+
+1. ¿Todas aceptan exactamente la señal que llegó? Usa **Tal cual**.
+2. ¿Solo una o dos necesitan un ajuste? Usa **Inteligente**.
+3. ¿Quieres un preset independiente por plataforma y tu equipo lo aguanta? Usa **A medida**.
+
+No elijas A medida solo porque el nombre suena mejor. Si tres salidas ya aceptan el mismo 1080p60, recodificar tres veces puede quemar GPU sin ninguna diferencia visible.
+
+<Callout label="Copiar no arregla una mala señal" tone="limit">
+  Si tu programa de transmisión ya envía una imagen borrosa, un audio saturado o
+  un intervalo de fotogramas clave equivocado, Tal cual replica el problema.
+  Corrige el origen o recodifica con un objetivo claro.
+</Callout>
+
+Mira los nombres y la estimación en la Ayuda: [qué modo de calidad elegir](/es/help/quality/quality-modes).

@@ -1,0 +1,80 @@
+---
+contentId: help_obs_not_found_es
+title: "Corneta no encuentra OBS: WebSocket, contraseña y puerto"
+description: "Corrige una conexión rechazada, una contraseña equivocada o un puerto distinto cuando la configuración automática no encuentra OBS por el WebSocket."
+summary: "En OBS, abre Herramientas → Ajustes del servidor WebSocket y deja el servidor activado. Desde la 0.16.0, Corneta lee el puerto y la contraseña de los propios ajustes de OBS; pega la contraseña en Corneta solo si te la pide."
+locale: es
+collection: help
+kind: troubleshooting
+category: troubleshooting
+slug: obs-not-found
+translationKey: obs-not-found
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: Corneta no encuentra OBS WebSocket
+related:
+  - help_automatic_obs_setup_es
+  - help_stream_statuses_es
+  - guide_obs_closed_during_stream_es
+sources:
+  - title: OBS Remote Control Guide
+    kind: official
+    url: https://obsproject.com/kb/remote-control-guide
+    reviewedAt: 2026-10-18
+  - title: Corneta OBS WebSocket client
+    kind: internal
+    repoPath: src-tauri/src/obs.rs
+    reviewedAt: 2026-12-01
+  - title: Corneta OBS settings reader
+    kind: internal
+    repoPath: src-tauri/src/obs_env.rs
+    reviewedAt: 2026-12-01
+images:
+  - baseName: corneta-obs-connection-details-es
+    alt: "Pantalla de Corneta con la conexión con OBS configurada y los datos de la entrada local."
+    caption: "El WebSocket controla OBS; la dirección RTMP local recibe el video. Son dos caminos distintos."
+---
+
+## Primera prueba
+
+En OBS 28 o posterior, abre **Herramientas → Ajustes del servidor WebSocket**. El WebSocket ya viene incluido; no instales un plugin aparte si no hace falta.
+
+1. Activa el servidor WebSocket.
+2. **Puerto del servidor** puede quedarse como está. Desde la 0.16.0, Corneta lee el puerto de los ajustes de OBS; hasta la 0.15.1, solo buscaba en el `4455`.
+3. Deja activado **Habilitar autenticación**.
+4. Corneta también lee la contraseña de los ajustes de OBS. Si dice que OBS pidió una contraseña que no pudo leer, haz clic en **Mostrar información de conexión**, copia la contraseña y pégala en el campo que muestra Corneta o en **Ajustes → OBS**.
+5. Haz clic en **Probar conexión** o vuelve a **Conexión con OBS**.
+
+En Linux, si están abiertas la versión nativa y la de Flatpak de OBS, cierra una antes de probar la conexión. Así Corneta puede leer los ajustes de la que estás usando.
+
+<ContentImage baseName="corneta-obs-connection-details-es" />
+
+## Según el síntoma
+
+| Mensaje en Corneta                      | Causa probable                                                                                                                                                        | Solución                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| No encontré OBS                         | OBS está cerrado o el WebSocket está desactivado. Hasta la 0.15.1, un puerto distinto del 4455 también aparece así; hasta la 0.8.5, también una contraseña equivocada | abre OBS y activa el servidor; hasta la 0.15.1, vuelve a poner el puerto en 4455 |
+| Contraseña rechazada                    | OBS pide una contraseña y Corneta no tiene ninguna o, después de la 0.8.5, tiene otra                                                                                 | pega la contraseña en **Ajustes → OBS**                                          |
+| Conectado, pero OBS no apunta a Corneta | OBS está transmitiendo a otro servidor                                                                                                                                | haz clic en **Configúralo por mí** en la pantalla **En vivo**                    |
+| Conectado, pero **Esperando señal**     | el WebSocket está bien; el video todavía no llegó                                                                                                                     | inicia la transmisión en OBS                                                     |
+
+Si OBS se congeló, ciérralo y ábrelo de nuevo. Un antivirus con su propio firewall también puede bloquear la conexión: permite OBS y Corneta en él.
+
+No desactives la contraseña solo para “ver si funciona” en una red compartida. La documentación de OBS recomienda proteger el WebSocket.
+
+Si sigue pasando, anota el mensaje y las versiones. Nunca envíes la contraseña del WebSocket.

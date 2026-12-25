@@ -208,6 +208,12 @@ function textForWordCount(source: string): string {
     .trim();
 }
 
+const READING_TIME_LABEL: Record<EditorialLocale, string> = {
+  "pt-BR": "min de leitura",
+  en: "min read",
+  es: "min de lectura",
+};
+
 export function calculateReadingTime(
   source: string,
   locale: EditorialLocale,
@@ -216,8 +222,7 @@ export function calculateReadingTime(
   const text = textForWordCount(source);
   const words = text ? text.split(/\s+/u).length : 0;
   const minutes = Math.max(1, Math.ceil(words / wordsPerMinute));
-  const label =
-    locale === "pt-BR" ? `${minutes} min de leitura` : `${minutes} min read`;
+  const label = `${minutes} ${READING_TIME_LABEL[locale]}`;
 
   return { words, minutes, label };
 }

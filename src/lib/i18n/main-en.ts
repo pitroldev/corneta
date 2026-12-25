@@ -356,6 +356,8 @@ export const main: Record<keyof typeof pt, string> = {
   "chat.loginrow.reconnect": "Reconnect",
   "chat.loginrow.signin": "Sign in",
   "chat.loginrow.signout": "Sign out",
+  "chat.loginrow.signout.confirmed":
+    "Signed out. Access ended here and on {platform}.",
   "chat.loginrow.signout.unconfirmed":
     "Signed out of {label} on this PC. Couldn't confirm remote revocation — you can also remove Corneta in your account's connected apps.",
   "chat.loginrow.unavailable": "not available in this build",
@@ -908,6 +910,7 @@ export const main: Record<keyof typeof pt, string> = {
   "golive.join.out": "Left out of this live",
   "golive.join.title": "Streams here too, without dropping the others.",
   "golive.list.join": "{head} and {last}",
+  "golive.list.joinBeforeI": "{head} and {last}",
   "golive.partial.turnedOff":
     "I left {names} out of this stream. Turn it back on in Platforms once it's fixed.",
   "golive.rehearsal.cta": "Rehearse",
@@ -1456,7 +1459,6 @@ export const main: Record<keyof typeof pt, string> = {
   "encoding.vertical.cta.hybrid": "Switch to Smart — it fixes this on its own",
   "encoding.vertical.warn.copy":
     "On copy, landscape video goes to **{platforms}**, and vertical is the only thing that works there — your stream goes out sideways or doesn't go out at all.",
-  "encoding.vertical.warn.join": " and ",
   "encoding.vertical.warn.passthrough":
     "On Straight up, landscape video goes to **{platforms}**, and vertical is the only thing that works there — your stream goes out sideways or doesn't go out at all.",
   "encoding.wizard.cta.connecting": "Connecting…",

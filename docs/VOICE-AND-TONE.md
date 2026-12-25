@@ -6,17 +6,18 @@ action. For product limits, see [the public reference](../web/PRODUCT.md); for
 tokens and components, see [the app design](../DESIGN.md) and [the site
 design](../web/DESIGN.md).
 
-The guide applies to both dictionaries. English is the default locale; the
+The guide applies to the three dictionaries. English is the default locale; the
 examples below are pt-BR because they show the Brazilian register, and the
-English copy follows the same principles in natural English.
+English and Spanish copy follow the same principles in natural language. Spanish
+has its own notes and glossary in [6.1](#61-spanish).
 
 ## 1. Who we write for
 
 Talk to someone who sets up scenes in OBS but does not need to know Docker,
 FFmpeg or Corneta's architecture to go live. Address the reader directly
-(“você” in Portuguese, “you” in English) and explain the result before the
-technology. Technical text for contributors can use the module and protocol
-names the subject requires.
+(“você” in Portuguese, “you” in English, “tú” in Spanish) and explain the
+result before the technology. Technical text for contributors can use the module
+and protocol names the subject requires.
 
 ## 2. Say the specific thing
 
@@ -42,8 +43,9 @@ present it as a hypothesis and explain how to check.
   demands.
 - State limits and costs before the decision: upload, load, delay, experimental
   feature or unsupported platform. A safety net is not a guarantee.
-- English keeps the same fact and the same register, without translating
-  Brazilian expressions literally. Keep the localized names of the controls.
+- English and Spanish keep the same fact and the same register, without
+  translating Brazilian expressions literally. Keep the localized names of the
+  controls.
 
 ## 4. What to avoid
 
@@ -93,27 +95,75 @@ evidence, dates, authorship and care with screenshots.
 
 ## 6. Mechanics
 
-| Item                     | Rule                                                                                                                             |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Person                   | “você” in the Portuguese interface, “you” in English; technical or legal language when the context needs it.                     |
-| Platform                 | Use “plataforma” (en: “platform”), not a generic name that hides which destination is meant.                                     |
-| Gender (pt)              | a Twitch, a Kick, o YouTube.                                                                                                     |
-| Contraction              | “pra” in the Portuguese interface; “para” when a formal register is required.                                                    |
-| Button                   | A verb that names the action: “Atualizar agora”, “Copiar imagem”, “Abrir pasta” (en: “Update now”, “Copy image”, “Open folder”). |
-| Error                    | What could not be done, a hypothesis when there is one, and a safe next step.                                                    |
-| `aria-label` and `title` | Functional, no jokes: “Fechar o aviso da atualização” (en: “Close the update notice”).                                           |
-| Number                   | A verifiable value with its unit; do not invent precision.                                                                       |
-| Ellipsis                 | Waiting state, such as “Baixando…” (en: “Downloading…”).                                                                         |
-| CAPS                     | Names of controls/states such as BORA AO VIVO and JÁ VOLTO (en: GO LIVE and BE RIGHT BACK), not generic emphasis.                |
-| Emoji                    | Rare and functional; never the only carrier of a piece of information.                                                           |
-| Punctuation              | Supporting sentences end with a period; short titles can skip it.                                                                |
+| Item                     | Rule                                                                                                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Person                   | “você” in the Portuguese interface, “you” in English, “tú” in Spanish; technical or legal language when the context needs it.                  |
+| Platform                 | Use “plataforma” (en: “platform”), not a generic name that hides which destination is meant.                                                   |
+| Gender (pt)              | a Twitch, a Kick, o YouTube.                                                                                                                   |
+| Contraction              | “pra” in the Portuguese interface; “para” when a formal register is required.                                                                  |
+| Button                   | A verb that names the action: “Atualizar agora”, “Copiar imagem”, “Abrir pasta” (en: “Update now”, “Copy image”, “Open folder”).               |
+| Error                    | What could not be done, a hypothesis when there is one, and a safe next step.                                                                  |
+| `aria-label` and `title` | Functional, no jokes: “Fechar o aviso da atualização” (en: “Close the update notice”).                                                         |
+| Number                   | A verifiable value with its unit; do not invent precision.                                                                                     |
+| Ellipsis                 | Waiting state, such as “Baixando…” (en: “Downloading…”).                                                                                       |
+| CAPS                     | Names of controls/states such as BORA AO VIVO and JÁ VOLTO (en: GO LIVE, BE RIGHT BACK; es: ¡VAMOS EN VIVO!, YA VUELVO), not generic emphasis. |
+| Emoji                    | Rare and functional; never the only carrier of a piece of information.                                                                         |
+| Punctuation              | Supporting sentences end with a period; short titles can skip it.                                                                              |
+
+### 6.1 Spanish
+
+One neutral Spanish serves Spain and Latin America. Use “tú”, never “vos”,
+“vosotros” or “ustedes”, and avoid words that only one country uses.
+
+- Corneta and the platforms take no article: “Corneta lee el puerto”, “en
+  Twitch”, “tu canal de Kick”.
+- The computer is “tu PC” or “este equipo”; “ordenador” and “computadora” each
+  belong to one side of the Atlantic. “Video” has no accent and “internet” is
+  feminine.
+- Questions and exclamations open and close: “¿Quieres volver?”, “¡VAMOS EN
+  VIVO!”. Prefer a colon to the em dash that Portuguese and English use.
+- In the app, numbers and dates follow the region of the computer. Fixed text on
+  the site uses a decimal comma (“4,5 Mbps”), a space before the percent sign
+  (“50 %”) and a space in numbers of five digits or more (“14 000”).
+- Quote a control exactly as Corneta shows it in Spanish. Quote OBS by its own
+  Spanish labels, which differ from ours: **Ajustes → Emisión**, “Clave de
+  retransmisión”, “Habilitar servidor WebSocket”, source “Navegador”.
+- Legal pages in Spanish are a courtesy translation. The Portuguese text is the
+  binding one.
+
+| English                     | Portuguese                   | Spanish                            |
+| --------------------------- | ---------------------------- | ---------------------------------- |
+| GO LIVE                     | BORA AO VIVO                 | ¡VAMOS EN VIVO!                    |
+| BE RIGHT BACK / I'm back!   | JÁ VOLTO / Voltei!           | YA VUELVO / ¡Volví!                |
+| Table                       | Mesa                         | Mesa                               |
+| Smart, Straight up, All out | Esperto, Na lata, Caprichado | Inteligente, Tal cual, A medida    |
+| Set it up for me            | Configura pra mim            | Configúralo por mí                 |
+| Fetch from account          | Pegar da conta               | Traer de la cuenta                 |
+| Settings / About            | Configurações / Sobre        | Ajustes / Acerca de                |
+| the stream                  | a live                       | el stream                          |
+| live / on air / off air     | ao vivo / no ar / fora do ar | en vivo / al aire / fuera del aire |
+| stream key                  | chave de transmissão         | clave de transmisión               |
+| system vault                | cofre do sistema             | bóveda del sistema                 |
+| report                      | relatório                    | informe                            |
+| crash report                | relato de falha              | informe de fallos                  |
+| cover / tags                | capa / tags                  | miniatura / etiquetas              |
+| replay / clip               | replay / corte               | repetición / clip                  |
+| hotkey                      | atalho                       | atajo                              |
+| phone                       | celular                      | teléfono                           |
+| headphones                  | fones                        | auriculares                        |
+| graphics card               | placa de vídeo               | tarjeta gráfica                    |
+| frame / keyframe            | quadro / quadro-chave        | fotograma / fotograma clave        |
+| upload (internet)           | upload                       | subida                             |
+| re-encode                   | recodificar                  | recodificar                        |
+| to stutter / a hiccup       | travar / travada             | trabarse / tirón                   |
+| to drop / a drop            | cair / queda                 | caerse / caída                     |
 
 ## 7. Before you submit the change
 
 - Check that the names match the version of the interface being described.
 - Confirm facts and numbers; if you do not know the cause, do not state a
   diagnosis.
-- Keep the meaning and the caveats in both languages.
+- Keep the meaning and the caveats in every language.
 - Check the waiting, failure, missing-data and completion states separately.
 - Do not expose keys, personal paths, chat content or internal terms.
 - Read the text aloud and reread the neighboring sections.

@@ -1,0 +1,135 @@
+---
+contentId: guide_twitch_youtube_kick_es
+title: "Cómo transmitir en Twitch, YouTube y Kick al mismo tiempo"
+description: "Configura tres destinos independientes, revisa tu subida y la carga del encoder y sigue las reglas vigentes de Twitch, YouTube y Kick para transmitir a la vez."
+summary: "Configura una clave de transmisión por plataforma, suma los tres bitrates y prueba tu escena más pesada. En Kick, los partners tienen que activar Multistreaming, y su pago cambia durante ese tiempo."
+locale: es
+collection: guides
+kind: guide
+category: multistream
+slug: twitch-youtube-kick
+translationKey: twitch-youtube-kick
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+  - name: OBS Studio
+    version: 32.x
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: cómo transmitir en Twitch YouTube y Kick al mismo tiempo
+related:
+  - guide_twitch_youtube_simultaneously_es
+  - guide_multistream_upload_speed_es
+  - help_manage_platform_es
+sources:
+  - title: Twitch Simulcasting Guidelines FAQ
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-08-01
+  - title: YouTube Stream across platforms
+    kind: official
+    url: https://support.google.com/youtube/answer/16404722
+    reviewedAt: 2026-08-01
+  - title: Multistreaming on the KICK partner program
+    kind: official
+    url: https://help.kick.com/en/articles/11091744-multistreaming-on-the-kick-partner-program
+    reviewedAt: 2026-08-01
+  - title: Corneta product reference
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-09-07
+images:
+  - baseName: corneta-platform-destinations-es
+    alt: "Pantalla Plataformas de Corneta con destinos independientes listos para el stream."
+    caption: "Abre cada tarjeta y prueba la clave antes de activar las tres salidas."
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad con los modos y una estimación de carga para varias plataformas."
+    caption: "Tres destinos pueden ser tres bitrates y hasta tres recodificaciones. Revísalo antes de salir en vivo."
+---
+
+## Antes de configurar: revisa tus cuentas
+
+Twitch permite la transmisión simultánea, salvo que tengas un acuerdo individual
+de exclusividad. La experiencia en Twitch no puede ser peor, y no puedes usar tu
+stream de Twitch para empujar a la audiencia a otro stream de la competencia.
+
+El canal de YouTube tiene que estar verificado y con la transmisión en vivo
+habilitada. La primera activación puede tardar al menos 24 horas.
+
+Si estás en el **programa de partners de Kick**, Kick pide activar el control
+**Multistreaming** después de iniciar el stream o usar `/multi on`. Durante ese
+tiempo, el pago del programa se reduce un 50 %. Esta regla es propia del programa
+y puede cambiar; revisa tu panel antes de salir en vivo.
+
+## Agrega los tres destinos
+
+1. Abre **Plataformas** en Corneta.
+2. Agrega Twitch, pega la clave de transmisión y haz clic en **Probar el
+   servidor**.
+3. Haz lo mismo con YouTube.
+4. Agrega Kick y confirma la URL que muestra su panel.
+5. Deja las tres tarjetas en **Lista**.
+
+<ContentImage baseName="corneta-platform-destinations-es" />
+
+No reutilices una clave entre plataformas. Cada clave identifica una cuenta y
+puede vencer o anularse sin afectar a las demás.
+
+## Haz la cuenta de la subida
+
+Suma el bitrate de video y audio de las tres salidas. Si cada una usa 6 Mbps, el
+mínimo ya está cerca de 18 Mbps antes del margen. YouTube sugiere apuntar a entre
+1,5 y 2 veces el bitrate total para transmitir a la vez con estabilidad.
+
+Si la cuenta no cierra, baja los bitrates o usa un relay. Recortar el margen para
+que “quepa” suele acabar en fotogramas perdidos cuando la escena se mueve.
+
+## Mira cuántas recodificaciones se van a abrir
+
+**Tal cual** copia la misma señal a las tres y es el modo más ligero para tu
+equipo, siempre que las tres acepten la salida de OBS. **Inteligente** adapta solo
+los destinos incompatibles. **A medida** recodifica cada una y puede abrir tres
+sesiones de encoder.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+Haz una prueba con el juego, la cámara y las alertas. Si la GPU, la CPU o el
+encoder llega al límite, reduce la carga antes de recortar calidad a ciegas.
+
+## A la hora de pulsar ¡VAMOS EN VIVO!
+
+1. Confirma el control Multistreaming en Kick si tu cuenta está en el programa de
+   partners.
+2. Pulsa **¡VAMOS EN VIVO!** y espera a que los tres estados pasen de
+   **Conectando**.
+3. Abre cada canal en otro dispositivo y revisa la imagen y el audio.
+4. Si un destino se reconecta, deja los demás al aire y ocúpate solo de la salida
+   con el problema.
+
+## Una lista que evita el susto más común
+
+- ninguna clave aparece en una captura ni en la pantalla compartida;
+- Twitch recibe una calidad equivalente;
+- en Twitch no hay ningún llamado que mande a la gente a otro stream de la
+  competencia;
+- YouTube ya estaba habilitado antes de la hora;
+- revisaste la regla vigente para tu cuenta de Kick;
+- la subida y las sesiones de encoder tienen margen.
+
+<Callout label="Las plataformas pueden cambiar las reglas" tone="limit">
+  Esta guía se revisó el 1 de agosto de 2026. Los acuerdos individuales y el
+  panel de tu cuenta valen más que cualquier resumen público.
+</Callout>
+
+¿Quieres probar la cuenta primero? Abre la
+[calculadora de subida](/es/guides/quality/multistream-upload-speed).

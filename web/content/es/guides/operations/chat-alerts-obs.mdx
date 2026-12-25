@@ -1,0 +1,91 @@
+---
+contentId: guide_chat_alerts_obs_es
+title: "Cómo poner chat y alertas de varias plataformas en OBS"
+description: "Lleva el chat y las alertas de Twitch, YouTube y Kick a fuentes Navegador locales de OBS, con prueba, posición y límites claros."
+summary: "Corneta te da dos URL locales: una para las alertas y otra para el chat unificado. Agrega cada URL como una fuente Navegador en OBS, pruébalas por separado y deja visible la plataforma de origen."
+locale: es
+collection: guides
+kind: guide
+category: operations
+slug: chat-alerts-obs
+translationKey: chat-alerts-obs
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11, app instalada
+  - name: OBS Studio
+    version: 32.2.1
+    environment: Windows 11 con una fuente Navegador
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: poner chat y alertas de varias plataformas en OBS
+related:
+  - help_obs_overlay_es
+  - help_unified_chat_setup_es
+  - guide_unified_chat_rules_es
+sources:
+  - title: OBS Browser Source
+    kind: official
+    url: https://obsproject.com/kb/browser-source
+    reviewedAt: 2026-08-01
+  - title: Twitch Simulcasting Guidelines FAQ
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US
+    reviewedAt: 2026-08-01
+  - title: Corneta overlay controls
+    kind: internal
+    repoPath: src/screens/ChatScreen.tsx
+    reviewedAt: 2026-10-20
+images:
+  - baseName: corneta-unified-chat-es
+    alt: "Chat unificado de Corneta con mensajes y su origen en Twitch, YouTube y Kick."
+    caption: "El panel deja visible el origen de cada mensaje antes de que decidas qué entra en el video."
+---
+
+## Separa lo que lees de lo que ve la audiencia
+
+El panel unificado es privado. El overlay es público, porque entra en el video. No actives todo por costumbre: decide si la escena necesita chat, alertas o las dos cosas.
+
+<ContentImage baseName="corneta-unified-chat-es" />
+
+En la app Corneta instalada, abre **Chat → Configurar → Overlays** y activa el servidor local. Genera una URL para las alertas y otra para el chat. El modo de demostración en el navegador no inicia ese servidor.
+
+## Agrégalos en OBS
+
+1. Copia la URL del bloque que quieras.
+2. En OBS, agrega una fuente **Navegador** a la escena.
+3. Pega la URL y define el ancho y el alto del área que usas.
+4. Activa el sonido solo en la fuente de alertas, si quieres que se oiga en el stream.
+5. Vuelve a Corneta y usa **Probar**.
+6. Repite con el segundo bloque, sin reutilizar la misma fuente.
+
+La acción **Agregar en OBS** automatiza este paso cuando el WebSocket está conectado. Si después cambias la posición, la duración o el tamaño, quita la fuente y agrégala de nuevo para no quedarte con una URL vieja.
+
+## Un diseño que no se vuelve un desorden
+
+- deja el chat lejos del HUD, los subtítulos y la webcam;
+- limita la cantidad de mensajes;
+- usa la desaparición automática cuando el feed tape contenido;
+- mantén visibles los iconos de las plataformas;
+- oculta los comandos que empiezan con `!`;
+- prueba nombres largos, emotes y mensajes de dos líneas.
+
+## Las reglas y la moderación siguen valiendo
+
+Un mensaje que aparece en el overlay cruza la frontera visual entre plataformas. No recibe una moderación unificada: borrarlo en su origen no garantiza que el texto desaparezca de un fotograma que ya se transmitió.
+
+<Callout label="La URL es local" tone="note">
+  La dirección `127.0.0.1` funciona porque OBS y Corneta están en el mismo
+  equipo. Si Corneta se cierra o el servidor de overlays se detiene, la fuente
+  Navegador se queda sin contenido.
+</Callout>
+
+Para resolver una pantalla transparente, un puerto ocupado o un problema de caché, sigue [la solución de problemas del overlay en OBS](/es/help/chat-and-alerts/obs-browser-source-overlay).

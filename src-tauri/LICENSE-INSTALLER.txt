@@ -47,6 +47,32 @@ CNPJ 44.638.580/0001-12. Contato: contact@corneta.live
 
 -------------------------------------------------------------------------------
 
+CORNETA — LICENCIA Y CONDICIONES DE USO
+
+Corneta es software libre, distribuido con la licencia MIT. Puedes usarlo,
+copiarlo, modificarlo y redistribuirlo libremente. El texto completo de la
+licencia está al final de este documento, en inglés: las licencias no se
+traducen, para no cambiar el sentido jurídico del original.
+
+Esa licencia trata del CÓDIGO. El uso de la aplicación, del sitio y del servicio
+de inicio de sesión oficial se rige por dos documentos publicados en internet:
+
+    Términos de uso ............ https://www.corneta.live/es/legal/terms-of-use
+    Política de privacidad ..... https://www.corneta.live/es/legal/privacy
+
+Vale la pena leer los dos. Explican, entre otras cosas, que Corneta corre por
+completo en tu equipo, que tu video no pasa por ningún servidor nuestro y que
+sigues siendo responsable de cumplir las reglas de cada plataforma a la que
+transmites. La versión en portugués es la que tiene validez legal.
+
+Los dos están siempre a un clic dentro de la aplicación, en la pantalla
+"Acerca de".
+
+Aplicación y servicio de inicio de sesión ofrecidos por PCL DE SOUZA TECNOLOGIA,
+CNPJ 44.638.580/0001-12. Contacto: contact@corneta.live
+
+-------------------------------------------------------------------------------
+
 MIT License
 
 Copyright (c) 2026 Petro Cardoso (Pitrol)

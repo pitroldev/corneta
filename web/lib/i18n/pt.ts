@@ -205,7 +205,7 @@ export const pt = {
   "hero.windows.copy": "Copiar link para abrir no PC",
   "hero.windows.copied": "Link copiado",
   "hero.windows.failed": "Não foi possível copiar. Copie o endereço abaixo.",
-  "hero.nav.lang": "Ver em inglês",
+  "hero.nav.lang": "Idioma",
 
   "knowledge.guides.action": "Guias passo a passo",
   "knowledge.help.action": "Central de ajuda",

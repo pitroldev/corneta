@@ -100,6 +100,7 @@ describe("website download links", () => {
     }
     expect(macDownloadPagePath("en")).toBe("/en/download/mac");
     expect(macDownloadPagePath("pt-BR")).toBe("/pt-BR/download/mac");
+    expect(macDownloadPagePath("es")).toBe("/es/download/mac");
   });
 
   it("links to localized Linux availability without logging a download", () => {
@@ -116,6 +117,7 @@ describe("website download links", () => {
     }
     expect(linuxDownloadPagePath("en")).toBe("/en/download/linux");
     expect(linuxDownloadPagePath("pt-BR")).toBe("/pt-BR/download/linux");
+    expect(linuxDownloadPagePath("es")).toBe("/es/download/linux");
   });
 
   it("shares the same primary button across the header, hero, FAQ and final call to action", () => {

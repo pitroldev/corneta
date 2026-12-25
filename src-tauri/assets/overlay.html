@@ -179,60 +179,86 @@
           cyan: "#3ad1c8",
         };
         // The local server sets <html lang> from the app's language when it serves this page.
-        const EN = document.documentElement.lang !== "pt-BR";
-        const TEXT = EN
-          ? {
-              someone: "someone",
-              followers: (n) => n + " new followers!",
-              follow: (U) => `${U} followed the channel!`,
-              sub: (U) => `${U} subscribed!`,
-              resub: (U) => `${U} subscribed again!`,
-              months: (n) => `${n} months in a row`,
-              subgift: (U, n, many) =>
-                `${U} gifted ${n} ${many ? "subs" : "sub"}!`,
-              bits: (U, n) => `${U} sent ${n} bits!`,
-              tip: (U, m) => `${U} tipped ${m}!`,
-              raid: (U, n) => `${U} raided with ${n || "the whole crew"}!`,
-              member: (U) => `${U} became a member!`,
-              superchat: (U, m) => `${U} — super chat ${m}`,
-              upgrade: (U) => `${U} kept their gifted sub going!`,
-              payforward: (U) => `${U} paid the gift forward!`,
-              streak: (U, n) =>
-                `${U} has been here ${n || "several"} streams in a row!`,
-              charity: (U, m) => `${U} donated ${m} to charity!`,
-              gift: (U, what) => `${U} sent ${what || "a gift"}!`,
-              kicks: (U, n) => `${U} sent ${n} KICKs!`,
-              reward: (U, what) => `${U} redeemed ${what || "a reward"}!`,
-              milestone: (U) => `${U} hit a milestone!`,
-            }
-          : {
-              someone: "alguém",
-              followers: (n) => n + " novos seguidores!",
-              follow: (U) => `${U} seguiu o canal!`,
-              sub: (U) => `${U} assinou!`,
-              resub: (U) => `${U} assinou de novo!`,
-              months: (n) => `${n} meses seguidos`,
-              subgift: (U, n, many) =>
-                `${U} presenteou ${n} ${many ? "subs" : "sub"}!`,
-              bits: (U, n) => `${U} mandou ${n} bits!`,
-              tip: (U, m) => `${U} doou ${m}!`,
-              raid: (U, n) => `${U} chegou com ${n || "a galera"} na raid!`,
-              member: (U) => `${U} virou membro!`,
-              superchat: (U, m) => `${U} — super chat ${m}`,
-              upgrade: (U) => `${U} continuou a assinatura de presente!`,
-              payforward: (U) => `${U} passou o presente adiante!`,
-              streak: (U, n) =>
-                `${U} tá há ${n || "várias"} lives seguidas aqui!`,
-              charity: (U, m) => `${U} doou ${m} pra caridade!`,
-              gift: (U, what) => `${U} mandou ${what || "um presente"}!`,
-              kicks: (U, n) => `${U} mandou ${n} KICKs!`,
-              reward: (U, what) => `${U} resgatou ${what || "uma recompensa"}!`,
-              milestone: (U) => `${U} chegou a um marco!`,
-            };
+        const LANG = document.documentElement.lang;
+        const TEXT = {
+          en: {
+            someone: "someone",
+            followers: (n) => n + " new followers!",
+            follow: (U) => `${U} followed the channel!`,
+            sub: (U) => `${U} subscribed!`,
+            resub: (U) => `${U} subscribed again!`,
+            months: (n) => `${n} months in a row`,
+            subgift: (U, n, many) =>
+              `${U} gifted ${n} ${many ? "subs" : "sub"}!`,
+            bits: (U, n) => `${U} sent ${n} bits!`,
+            tip: (U, m) => `${U} tipped ${m}!`,
+            raid: (U, n) => `${U} raided with ${n || "the whole crew"}!`,
+            member: (U) => `${U} became a member!`,
+            superchat: (U, m) => `${U} — super chat ${m}`,
+            upgrade: (U) => `${U} kept their gifted sub going!`,
+            payforward: (U) => `${U} paid the gift forward!`,
+            streak: (U, n) =>
+              `${U} has been here ${n || "several"} streams in a row!`,
+            charity: (U, m) => `${U} donated ${m} to charity!`,
+            gift: (U, what) => `${U} sent ${what || "a gift"}!`,
+            kicks: (U, n) => `${U} sent ${n} KICKs!`,
+            reward: (U, what) => `${U} redeemed ${what || "a reward"}!`,
+            milestone: (U) => `${U} hit a milestone!`,
+          },
+          "pt-BR": {
+            someone: "alguém",
+            followers: (n) => n + " novos seguidores!",
+            follow: (U) => `${U} seguiu o canal!`,
+            sub: (U) => `${U} assinou!`,
+            resub: (U) => `${U} assinou de novo!`,
+            months: (n) => `${n} meses seguidos`,
+            subgift: (U, n, many) =>
+              `${U} presenteou ${n} ${many ? "subs" : "sub"}!`,
+            bits: (U, n) => `${U} mandou ${n} bits!`,
+            tip: (U, m) => `${U} doou ${m}!`,
+            raid: (U, n) => `${U} chegou com ${n || "a galera"} na raid!`,
+            member: (U) => `${U} virou membro!`,
+            superchat: (U, m) => `${U} — super chat ${m}`,
+            upgrade: (U) => `${U} continuou a assinatura de presente!`,
+            payforward: (U) => `${U} passou o presente adiante!`,
+            streak: (U, n) =>
+              `${U} tá há ${n || "várias"} lives seguidas aqui!`,
+            charity: (U, m) => `${U} doou ${m} pra caridade!`,
+            gift: (U, what) => `${U} mandou ${what || "um presente"}!`,
+            kicks: (U, n) => `${U} mandou ${n} KICKs!`,
+            reward: (U, what) => `${U} resgatou ${what || "uma recompensa"}!`,
+            milestone: (U) => `${U} chegou a um marco!`,
+          },
+          es: {
+            someone: "alguien",
+            followers: (n) => "¡" + n + " seguidores nuevos!",
+            follow: (U) => `¡${U} ahora sigue el canal!`,
+            sub: (U) => `¡${U} se suscribió!`,
+            resub: (U) => `¡${U} se suscribió de nuevo!`,
+            months: (n) => `${n} meses seguidos`,
+            subgift: (U, n, many) =>
+              `¡${U} regaló ${n} ${many ? "subs" : "sub"}!`,
+            bits: (U, n) => `¡${U} envió ${n} bits!`,
+            tip: (U, m) => `¡${U} donó ${m}!`,
+            raid: (U, n) =>
+              `¡${U} llegó con ${n || "toda su gente"} en una raid!`,
+            member: (U) => `¡${U} se hizo miembro!`,
+            superchat: (U, m) => `${U} — super chat ${m}`,
+            upgrade: (U) => `¡${U} continuó la suscripción de regalo!`,
+            payforward: (U) => `¡${U} le pasó el regalo a alguien más!`,
+            streak: (U, n) =>
+              `¡${U} lleva ${n || "varios"} streams seguidos aquí!`,
+            charity: (U, m) => `¡${U} donó ${m} a una causa benéfica!`,
+            gift: (U, what) => `¡${U} envió ${what || "un regalo"}!`,
+            kicks: (U, n) => `¡${U} envió ${n} KICKs!`,
+            reward: (U, what) => `¡${U} canjeó ${what || "una recompensa"}!`,
+            milestone: (U) => `¡${U} alcanzó un hito!`,
+          },
+        }[LANG];
         function fmtAmount(n) {
           if (n == null || isNaN(n)) return "";
           if (Number.isInteger(n)) return String(n);
-          return EN ? n.toFixed(2) : n.toFixed(2).replace(".", ",");
+          return LANG === "en" ? n.toFixed(2) : n.toFixed(2).replace(".", ",");
         }
         function money(a) {
           const cur = (raw.currency || "").toString().trim();
@@ -512,7 +538,11 @@
               user: "maria",
               amount: 15,
               currency: "BRL",
-              message: EN ? "great stream today!" : "arrasou hoje!",
+              message: {
+                en: "great stream today!",
+                "pt-BR": "arrasou hoje!",
+                es: "¡qué buen stream hoy!",
+              }[LANG],
             },
             {
               kind: "raid",
@@ -532,7 +562,11 @@
               user: "ana",
               amount: 20,
               currency: "BRL",
-              message: EN ? "first time here 🎉" : "primeira vez aqui 🎉",
+              message: {
+                en: "first time here 🎉",
+                "pt-BR": "primeira vez aqui 🎉",
+                es: "primera vez aquí 🎉",
+              }[LANG],
             },
             { kind: "follow", platform: "kick", user: "novato99" },
           ];

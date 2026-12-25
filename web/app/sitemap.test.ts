@@ -5,8 +5,8 @@ vi.mock("server-only", () => ({}));
 import sitemap from "./sitemap";
 
 describe("editorial sitemap", () => {
-  // Reads and validates the whole bilingual catalog, which takes longer under a full parallel run.
-  it("publishes the complete editorial catalog in both languages", async () => {
+  // Reads and validates the whole catalog, which takes longer under a full parallel run.
+  it("publishes the complete editorial catalog in every language", async () => {
     const entries = await sitemap();
     const paths = entries.map((entry) => new URL(entry.url).pathname);
 
@@ -67,19 +67,34 @@ describe("editorial sitemap", () => {
     expect(
       paths.filter((path) => publishedPhasePaths.includes(path)),
     ).toHaveLength(publishedPhasePaths.length);
-    expect(paths).toEqual(
-      expect.arrayContaining(publishedPhasePaths.map((path) => `/en${path}`)),
-    );
-    expect(paths).toContain("/guides");
-    expect(paths).toContain("/help");
-    expect(paths).toContain("/en/guides");
-    expect(paths).toContain("/en/help");
-    expect(paths).not.toContain("/help/obs/automatic-obs-setup");
-    expect(paths).not.toContain("/en/help/obs/automatic-obs-setup");
+    for (const prefix of ["", "/en", "/es"]) {
+      expect(paths).toEqual(
+        expect.arrayContaining(
+          publishedPhasePaths.map((path) => prefix + path),
+        ),
+      );
+      expect(paths).toContain(`${prefix}/guides`);
+      expect(paths).toContain(`${prefix}/help`);
+      expect(paths).toContain(`${prefix}/legal/privacy`);
+      expect(paths).not.toContain(`${prefix}/help/obs/automatic-obs-setup`);
+    }
     expect(paths).not.toContain("/guides/obs/why-stream-lags");
     // The root only negotiates the language; each home has its own address.
     expect(paths).not.toContain("/");
     expect(paths).toContain("/pt-BR");
     expect(paths).toContain("/en");
+    expect(paths).toContain("/es");
+    const homes = entries.filter((entry) =>
+      /^\/(?:pt-BR|en|es)$/.test(new URL(entry.url).pathname),
+    );
+    expect(homes).toHaveLength(3);
+    for (const { alternates } of homes) {
+      expect(Object.keys(alternates?.languages ?? {}).sort()).toEqual([
+        "en",
+        "es",
+        "pt-BR",
+        "x-default",
+      ]);
+    }
   }, 30_000);
 });

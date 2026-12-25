@@ -1,0 +1,116 @@
+---
+contentId: help_quality_modes_es
+title: "Tal cual, Inteligente o A medida: ¿qué modo elegir?"
+description: "Compara los tres modos de calidad de Corneta, Tal cual, Inteligente y A medida, por subida, carga de recodificación y compatibilidad con cada plataforma."
+summary: "Usa Tal cual cuando la señal de OBS ya sirve para todas las plataformas. Inteligente copia OBS y recodifica solo las plataformas verticales. A medida recodifica todos los destinos y le pide más a tu equipo."
+locale: es
+collection: help
+kind: help
+category: quality
+slug: quality-modes
+translationKey: quality-modes
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: Tal cual Inteligente o A medida en Corneta
+related:
+  - guide_multistream_upload_speed_es
+  - help_first_stream_es
+  - guide_why_stream_lags_es
+sources:
+  - title: Corneta encoding screen
+    kind: internal
+    repoPath: src/screens/EncodingScreen.tsx
+    reviewedAt: 2026-10-20
+  - title: Corneta platform estimates
+    kind: internal
+    repoPath: src/lib/estimates.ts
+    reviewedAt: 2026-10-18
+images:
+  - baseName: corneta-quality-modes-es
+    alt: "Pantalla Calidad que compara Tal cual, Inteligente y A medida con la subida y la carga estimadas."
+    caption: "La estimación cambia con los destinos, los bitrates y los ajustes del perfil actual."
+---
+
+## La respuesta corta
+
+- **Tal cual:** cuando OBS ya entrega una resolución, unos FPS y un bitrate que
+  aceptan todas las plataformas.
+- **Inteligente:** cuando las plataformas horizontales aceptan la señal de OBS y
+  solo las verticales, como TikTok e Instagram, necesitan otro formato.
+- **A medida:** cuando cada plataforma tiene que recibir su propio preset y tu GPU
+  o CPU aguanta una recodificación por destino.
+
+<ContentImage baseName="corneta-quality-modes-es" />
+
+## Tal cual
+
+Corneta copia el video comprimido de OBS a todos los destinos. No abre una
+recodificación de video nueva por plataforma, así que es el modo más ligero.
+
+El límite aparece pronto: todas las plataformas reciben el mismo video. Si la
+configuración que va bien en YouTube supera lo que acepta otro destino, configura
+OBS en el límite más bajo o cambia de modo. Una plataforma vertical, como TikTok o
+Instagram, sale acostada si solo se copia.
+
+## Inteligente
+
+Corneta copia OBS a las plataformas horizontales, como Twitch, YouTube y Kick, y
+recodifica por su cuenta solo las verticales. No compara la señal de OBS con el
+límite de cada plataforma: en las copias, sale el bitrate de OBS. La pantalla
+**Calidad** muestra el máximo que aceptan las plataformas copiadas.
+
+Solo Inteligente te deja elegir, en **Ajuste fino por plataforma**, entre
+**Auto**, **Copiar** y **Recodificar** para cada destino.
+
+Mira las tarjetas de los modos: muestran la **Subida** total y la **Carga en tu
+PC** estimada. Si las recodificaciones superan lo que aguanta la tarjeta gráfica,
+la pantalla te avisa.
+
+## A medida
+
+Cada destino recibe su propia recodificación, con el preset de la plataforma. En
+**Ajuste fino por plataforma** eliges la calidad de imagen (**Económico**,
+**Estándar** o **Nítido**), el bitrate y **Quién recodifica**: la tarjeta gráfica
+o el procesador. La resolución y los FPS siguen el preset de cada plataforma. Es
+el modo que más carga la CPU o la GPU. En tarjetas con un límite de sesiones
+simultáneas, la cuenta puede no cerrar.
+
+## Cómo decidir en tu PC
+
+1. Empieza en **Tal cual** si todas las plataformas aceptan la salida de OBS.
+2. Pasa a **Inteligente** cuando tengas una plataforma vertical o cuando solo un
+   destino tenga que cambiar. En ese caso, elige **Recodificar** únicamente en
+   ese.
+3. Usa **A medida** cuando el ajuste por plataforma valga la carga adicional.
+4. Haz un stream de prueba con tu juego, tu cámara, tus alertas y tu movimiento
+   reales.
+5. En la pantalla **En vivo**, observa la CPU y la GPU en el panel **Máquina** y
+   los **FPS** y las **Caídas** de cada plataforma durante el tramo más pesado.
+
+| Síntoma                         | Prueba rápida                             | Siguiente cambio                           |
+| ------------------------------- | ----------------------------------------- | ------------------------------------------ |
+| Encoder sobrecargado            | Pasa de A medida a Inteligente            | Reduce la cantidad de recodificaciones     |
+| GPU al límite con el juego      | Limita los FPS del juego                  | Deja tiempo de GPU para OBS y el encoder   |
+| Subida al límite                | Mira la **Subida** en la tarjeta del modo | Baja el bitrate o usa un relay en la nube  |
+| Una plataforma rechaza la señal | Compara su preset                         | Recodifica solo ese destino en Inteligente |
+
+<Callout label="La estimación no reemplaza un stream de prueba" tone="limit">
+  Que haya un encoder disponible no significa un juego estable. Prueba la escena
+  más pesada y deja abierta la pantalla **En vivo** antes de llamar a tu
+  audiencia.
+</Callout>
+
+Haz la cuenta en la [guía de subida para
+multistream](/es/guides/quality/multistream-upload-speed).

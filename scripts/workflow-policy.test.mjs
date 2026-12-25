@@ -339,7 +339,7 @@ describe("workflow safety contracts", () => {
   it("runs both browser locales without app secrets and retains only smoke artifacts", () => {
     const ci = workflow("ci");
     expect(ci).toContain("node scripts/smoke-reports.mjs");
-    expect(ci).toContain("@('pt-BR', 'en')");
+    expect(ci).toContain("@('pt-BR', 'en', 'es')");
     expect(ci).toContain("path: .artifacts/browser-smoke/");
     expect(ci).toContain("retention-days: 7");
   });

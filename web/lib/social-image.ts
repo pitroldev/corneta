@@ -12,6 +12,10 @@ const SOCIAL_IMAGE: Record<Locale, { path: string; alt: string }> = {
     path: "/opengraph-image/en",
     alt: "Corneta — one stream, many communities, you stay in control",
   },
+  es: {
+    path: "/opengraph-image/es",
+    alt: "Corneta — un stream, muchas comunidades, todo bajo tu control",
+  },
 };
 
 /** The share card in the page's language, ready for Open Graph and X. */

@@ -1,4 +1,4 @@
-import type { Locale } from "./locale";
+import { formatTag, type Locale } from "./locale";
 
 export interface Fmt {
   date: (ms: number) => string;
@@ -22,30 +22,31 @@ export function fileStamp(ms: number): string {
 }
 
 export function makeFmt(locale: Locale): Fmt {
-  const collator = new Intl.Collator(locale);
-  const dateFmt = new Intl.DateTimeFormat(locale, {
+  const tag = formatTag(locale);
+  const collator = new Intl.Collator(tag);
+  const dateFmt = new Intl.DateTimeFormat(tag, {
     day: "2-digit",
     month: "2-digit",
     year: "2-digit",
   });
-  const timeFmt = new Intl.DateTimeFormat(locale, {
+  const timeFmt = new Intl.DateTimeFormat(tag, {
     hour: "2-digit",
     minute: "2-digit",
     // Use a 24-hour clock to keep report time columns aligned.
     hour12: false,
   });
 
-  const dayFmt = new Intl.DateTimeFormat(locale, {
+  const dayFmt = new Intl.DateTimeFormat(tag, {
     day: "numeric",
     month: "long",
   });
 
-  const numFmt = new Intl.NumberFormat(locale);
+  const numFmt = new Intl.NumberFormat(tag);
   const decimals = new Map<number, Intl.NumberFormat>();
   const dec = (v: number, digits = 1) => {
     let formatter = decimals.get(digits);
     if (!formatter) {
-      formatter = new Intl.NumberFormat(locale, {
+      formatter = new Intl.NumberFormat(tag, {
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       });
@@ -59,7 +60,7 @@ export function makeFmt(locale: Locale): Fmt {
     time: (ms) => timeFmt.format(ms),
     day: (ms) => dayFmt.format(ms),
     month: (month, style = "long") =>
-      new Date(2026, month, 1).toLocaleDateString(locale, { month: style }),
+      new Date(2026, month, 1).toLocaleDateString(tag, { month: style }),
     num: (v) => numFmt.format(v),
     dec,
     bitrate: (kbps) =>
@@ -68,7 +69,7 @@ export function makeFmt(locale: Locale): Fmt {
       const total = Math.round(seconds / 60);
       const h = Math.floor(total / 60);
       const m = total % 60;
-      // Portuguese omits the minute suffix after hours; English includes it.
+      // Portuguese and Spanish omit the minute suffix after hours; English includes it.
       const mm = String(m).padStart(2, "0");
       if (locale === "en") return h > 0 ? `${h}h${mm}m` : `${m}m`;
       return h > 0 ? `${h}h${mm}` : `${m}min`;

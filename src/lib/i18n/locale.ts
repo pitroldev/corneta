@@ -1,9 +1,9 @@
-export const LOCALES = ["pt-BR", "en"] as const;
+export const LOCALES = ["pt-BR", "en", "es"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export type LanguageSetting = "auto" | Locale;
 
-/** English unless the system names Portuguese. */
+/** English unless the system names another supported language. */
 export const DEFAULT_LOCALE: Locale = "en";
 
 export const isLocale = (v: string): v is Locale =>
@@ -13,6 +13,7 @@ export const isLocale = (v: string): v is Locale =>
 export const LOCALE_LABEL: Record<Locale, string> = {
   "pt-BR": "Português",
   en: "English",
+  es: "Español",
 };
 
 /** Match base BCP-47 language tags, including regional variants. */
@@ -20,6 +21,7 @@ function matchLocale(tag: string): Locale | null {
   const base = tag.toLowerCase().split("-")[0];
   if (base === "pt") return "pt-BR";
   if (base === "en") return "en";
+  if (base === "es") return "es";
   return null;
 }
 
@@ -33,6 +35,20 @@ export function detectSystemLocale(
     if (hit) return hit;
   }
   return DEFAULT_LOCALE;
+}
+
+/**
+ * Tag for Intl. Spanish-speaking countries disagree on the decimal mark, so numbers, dates and
+ * spreadsheets follow the system's own variant when it names one.
+ */
+export function formatTag(
+  locale: Locale,
+  tags: readonly string[] | undefined = typeof navigator === "undefined"
+    ? undefined
+    : navigator.languages,
+): string {
+  if (locale !== "es") return locale;
+  return tags?.find((tag) => /^es-/i.test(tag)) ?? locale;
 }
 
 export function resolveLocale(

@@ -48,6 +48,34 @@ const equivalents: Record<string, string> = {
   pra: "para",
   stream: "live",
   streaming: "live",
+  ajustes: "config",
+  configuracion: "config",
+  cuando: "horario",
+  empieza: "comecar",
+  empiezas: "comecar",
+  comienza: "comecar",
+  comienzas: "comecar",
+  faltan: "resta",
+  tiempo: "tempo",
+  cuanto: "quantos",
+  cuantos: "quantos",
+  cuanta: "quantos",
+  cuantas: "quantos",
+  donde: "onde",
+  estoy: "estou",
+  cual: "que",
+  cuales: "que",
+  xq: "porque",
+  tambien: "tambem",
+  ordenador: "computador",
+  computadora: "computador",
+  compu: "computador",
+  juego: "jogo",
+  juegos: "jogos",
+  usas: "usa",
+  utilizas: "usa",
+  directo: "live",
+  transmision: "live",
 };
 const fillers = new Set([
   "o",
@@ -76,10 +104,25 @@ const fillers = new Set([
   "an",
   "your",
   "please",
+  "el",
+  "la",
+  "los",
+  "las",
+  "un",
+  "una",
+  "del",
+  "al",
+  "en",
+  "y",
+  "tu",
+  "tus",
+  "porfa",
 ]);
 export function questionKey(text: string) {
   const words =
     text
+      // Without its accent, the Portuguese "lá" (there) would pass for the Spanish article.
+      .replace(/(?<!\p{L})lá(?!\p{L})/giu, "ali")
       .normalize("NFD")
       .replace(/\p{M}/gu, "")
       .toLowerCase()

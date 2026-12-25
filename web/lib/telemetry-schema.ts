@@ -1,3 +1,5 @@
+import type { Locale } from "./i18n/locale";
+
 export const TELEMETRY_SCHEMA_VERSION = 1;
 
 export const SITE_ROUTE_IDS = [
@@ -226,7 +228,7 @@ const SITE_CTAS = new Set<string>(SITE_CTA_IDS);
 const API_ROUTES = new Set<string>(API_ROUTE_IDS);
 const PROVIDERS = new Set<string>(TELEMETRY_PROVIDERS);
 const ERROR_CODES = new Set<string>(API_ERROR_CODES);
-const LOCALES = new Set(["pt-BR", "en", "unknown"]);
+const LOCALES = new Set(["pt-BR", "en", "es", "unknown"]);
 const ENVIRONMENTS = new Set([
   "production",
   "preview",
@@ -412,7 +414,7 @@ export function normalizeContentId(value: unknown) {
 
 export function siteRoute(pathOrUrl: string): {
   routeId: SiteRouteId;
-  locale: "pt-BR" | "en" | "unknown";
+  locale: Locale | "unknown";
 } {
   let pathname = pathOrUrl;
   try {
@@ -421,15 +423,12 @@ export function siteRoute(pathOrUrl: string): {
     pathname = pathOrUrl.split(/[?#]/, 1)[0] ?? "/";
   }
   pathname = `/${pathname}`.replace(/\/{2,}/g, "/").replace(/\/$/, "") || "/";
-  const isEnglish = pathname === "/en" || pathname.startsWith("/en/");
-  const isInternalPortuguese =
-    pathname === "/pt-BR" || pathname.startsWith("/pt-BR/");
-  const locale = isEnglish ? "en" : "pt-BR";
-  const withoutLocale = isEnglish
-    ? pathname.slice(3) || "/"
-    : isInternalPortuguese
-      ? pathname.slice(6) || "/"
-      : pathname;
+  // Portuguese collections are public without a prefix.
+  const prefix = /^\/(pt-BR|en|es)(?=\/|$)/.exec(pathname);
+  const locale = (prefix?.[1] ?? "pt-BR") as Locale;
+  const withoutLocale = prefix
+    ? pathname.slice(prefix[0].length) || "/"
+    : pathname;
 
   if (withoutLocale === "/") return { routeId: "home", locale };
   if (withoutLocale === "/legal/privacy") {

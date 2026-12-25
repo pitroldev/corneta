@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { EDITORIAL_LOCALES } from "./constants";
 import type {
   editorialFrontmatterSchema,
   editorialAssetManifestEntrySchema,
@@ -9,7 +10,7 @@ import type {
   publishedEditorialFrontmatterSchema,
 } from "./schema";
 
-export type EditorialLocale = "pt-BR" | "en";
+export type EditorialLocale = (typeof EDITORIAL_LOCALES)[number];
 export type EditorialCollection = "help" | "guides";
 export type EditorialCategory =
   | "getting-started"

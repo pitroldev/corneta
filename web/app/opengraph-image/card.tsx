@@ -29,6 +29,15 @@ const COPY: Record<
     live: "LIVE",
     cta: "Download free",
   },
+  es: {
+    badge: "Windows · macOS · Linux",
+    line1: "Un stream.",
+    line2: "Muchas comunidades.",
+    line3: "Todo bajo tu control.",
+    panel: "1 SEÑAL DE OBS · 3 SALIDAS",
+    live: "AL AIRE",
+    cta: "Descargar gratis",
+  },
 };
 
 const headline = {

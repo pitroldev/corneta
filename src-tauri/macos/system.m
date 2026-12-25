@@ -21,6 +21,7 @@ int corneta_preferred_language(void) {
         for (NSString *tag in NSLocale.preferredLanguages) {
             NSString *language = [NSLocale componentsFromLocaleIdentifier:tag][NSLocaleLanguageCode];
             if ([language isEqualToString:@"pt"]) return 1;
+            if ([language isEqualToString:@"es"]) return 2;
             if ([language isEqualToString:@"en"]) return 0;
         }
         return 0;

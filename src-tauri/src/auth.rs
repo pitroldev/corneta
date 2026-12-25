@@ -1,6 +1,9 @@
 //! OAuth for chat and broadcasts: direct Twitch/YouTube flows, brokered Kick, and vault-only BYOK secrets.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::{
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    Engine,
+};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
@@ -20,6 +23,7 @@ use crate::platforms::provider::{
 use crate::platforms::{account_provider, account_providers, chat_provider};
 
 pub(crate) const GRANT_DEVICE: &str = "urn:ietf:params:oauth:grant-type:device_code";
+const REVOKE_RETRY_DELAY: Duration = Duration::from_millis(300);
 /// Twitch's own timeout ceiling; YouTube and Kick are clamped further by their APIs.
 pub(crate) const MAX_TIMEOUT_SECONDS: u64 = 1_209_600;
 /// Official IDs survive BYOK switches; active IDs select either the official client or vault credentials.
@@ -338,12 +342,32 @@ pub fn set_oauth_config(
 }
 
 /// Best-effort RFC 7009 form-POST revocation; tokens stay in the POST body and are never logged.
-pub(crate) fn post_revoke_form(who: &str, url: &str, form: &[(&str, &str)]) -> RemoteRevoke {
+/// `client` holds the app ID and secret for providers that only accept them in the Basic header.
+pub(crate) fn post_revoke_form(
+    who: &str,
+    url: &str,
+    client: Option<(&str, &str)>,
+    form: &[(&str, &str)],
+) -> RemoteRevoke {
     let parse = |s: String| serde_json::from_str::<Value>(&s).unwrap_or(Value::Null);
-    match ureq::post(url)
-        .timeout(Duration::from_secs(5))
+    let attempt = || {
+        let request = ureq::post(url).timeout(Duration::from_secs(5));
+        match client {
+            Some((id, secret)) => request.set(
+                "Authorization",
+                &format!("Basic {}", STANDARD.encode(format!("{id}:{secret}"))),
+            ),
+            None => request,
+        }
         .send_form(form)
-    {
+    };
+    let mut answer = attempt();
+    // A 503 means the token is still valid and the same request may be sent again.
+    if matches!(answer, Err(ureq::Error::Status(503, _))) {
+        std::thread::sleep(REVOKE_RETRY_DELAY);
+        answer = attempt();
+    }
+    match answer {
         Ok(_) => RemoteRevoke::Confirmed,
         Err(ureq::Error::Status(400, r)) => {
             let body = parse(r.into_string().unwrap_or_default());
@@ -1050,6 +1074,77 @@ mod tests {
         assert_eq!(timeout_seconds(None), 600);
         assert_eq!(timeout_seconds(Some(0)), 1);
         assert_eq!(timeout_seconds(Some(u64::MAX)), MAX_TIMEOUT_SECONDS);
+    }
+
+    /// Answers one request per entry and returns what each one asked for.
+    fn revoke_server(
+        answers: &'static [&'static str],
+    ) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind local test server");
+        let url = format!("http://{}/oauth/revoke", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            answers
+                .iter()
+                .map(|answer| {
+                    let (mut stream, _) = listener.accept().expect("accept local request");
+                    stream
+                        .set_read_timeout(Some(Duration::from_secs(2)))
+                        .unwrap();
+                    let mut request = String::new();
+                    let mut chunk = [0_u8; 2048];
+                    while !request.ends_with("refresh_token") {
+                        let read = stream.read(&mut chunk).expect("read local request");
+                        assert!(read > 0, "the request ended early: {request}");
+                        request.push_str(&String::from_utf8_lossy(&chunk[..read]));
+                    }
+                    write!(stream, "HTTP/1.1 {answer}\r\nConnection: close\r\n\r\n").unwrap();
+                    request
+                })
+                .collect()
+        });
+        (url, server)
+    }
+
+    #[test]
+    fn revocation_can_carry_the_app_credentials_in_the_header() {
+        let form = [("token", "a-token"), ("token_type_hint", "refresh_token")];
+        let (url, server) = revoke_server(&["200 OK\r\nContent-Length: 0"]);
+        assert_eq!(
+            post_revoke_form("kick", &url, Some(("app-id", "app-secret")), &form),
+            RemoteRevoke::Confirmed
+        );
+        let request = &server.join().unwrap()[0];
+        let (head, body) = request.split_once("\r\n\r\n").unwrap();
+        let authorization = head
+            .lines()
+            .find(|line| line.to_lowercase().starts_with("authorization:"))
+            .unwrap();
+        // "app-id:app-secret" in base64.
+        assert!(authorization.ends_with(" Basic YXBwLWlkOmFwcC1zZWNyZXQ="));
+        assert_eq!(body, "token=a-token&token_type_hint=refresh_token");
+    }
+
+    #[test]
+    fn revocation_is_confirmed_only_by_the_platform() {
+        let form = [("token", "a-token"), ("token_type_hint", "refresh_token")];
+        let retried = revoke_server(&[
+            "503 Service Unavailable\r\nContent-Length: 0",
+            "200 OK\r\nContent-Length: 0",
+        ]);
+        assert_eq!(
+            post_revoke_form("kick", &retried.0, None, &form),
+            RemoteRevoke::Confirmed
+        );
+        assert_eq!(retried.1.join().unwrap().len(), 2);
+
+        let refused = revoke_server(&["401 Unauthorized\r\nContent-Length: 0"]);
+        assert_eq!(
+            post_revoke_form("kick", &refused.0, None, &form),
+            RemoteRevoke::Unconfirmed
+        );
+        assert!(!refused.1.join().unwrap()[0]
+            .to_lowercase()
+            .contains("authorization:"));
     }
 
     #[test]

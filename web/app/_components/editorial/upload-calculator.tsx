@@ -32,6 +32,20 @@ const COPY = {
     range: (low: string, high: string) => `${low} to ${high} Mb/s`,
     note: "This range uses the 1.5× to 2× margin YouTube recommends for multistreaming. Test with real audio, camera and motion before going live.",
   },
+  es: {
+    extra: "Agregar destino",
+    vertical: "Salida vertical",
+    remove: "Quitar",
+    kicker: "Haz la cuenta",
+    title: "¿Cuánto va a pedir tu stream?",
+    hint: "Usa el bitrate de video + audio de cada salida local.",
+    input: (platform: string) =>
+      `Bitrate de ${platform} en megabits por segundo`,
+    total: "Bitrate sumado",
+    upload: "Subida estable recomendada",
+    range: (low: string, high: string) => `${low} a ${high} Mb/s`,
+    note: "Este rango usa el margen de 1,5× a 2× que YouTube recomienda para el multistream. Prueba con audio, cámara y movimiento reales antes del stream.",
+  },
 } as const;
 
 const DESTINATIONS = [

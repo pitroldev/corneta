@@ -10,6 +10,7 @@ import { Badge, BrandMark, CARD_COLORS, DESTINATIONS } from "./parts";
 const TAGLINE: Record<Locale, string> = {
   "pt-BR": "Multistream local e gratuito · Windows, macOS e Linux",
   en: "Free local multistream · Windows, macOS and Linux",
+  es: "Multistream local y gratuito · Windows, macOS y Linux",
 };
 
 export type ArticleCardParams = Promise<{

@@ -1,0 +1,103 @@
+---
+contentId: help_streaming_keys_and_urls_es
+title: "Clave de transmisión, URL de ingesta y clave de OBS"
+description: "Aprende dónde va la clave de transmisión, la URL de ingesta RTMP o RTMPS de la plataforma y la clave local que conecta OBS con Corneta en tu propio PC."
+summary: "La URL de ingesta es la dirección del servidor de la plataforma. La clave de transmisión es la contraseña de tu canal. La clave que aparece en Conexión con OBS solo une OBS con Corneta en tu PC."
+locale: es
+collection: help
+kind: help
+category: platforms
+slug: streaming-keys-and-urls
+translationKey: streaming-keys-and-urls
+status: published
+publishedAt: 2026-12-25
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: diferencia entre clave de transmisión URL de ingesta y clave de OBS
+related:
+  - help_manage_platform_es
+  - help_automatic_obs_setup_es
+sources:
+  - title: Corneta target validation
+    kind: internal
+    repoPath: src/lib/validation.ts
+    reviewedAt: 2026-10-18
+  - title: Corneta platform presets
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-10-18
+  - title: Twitch Stream Key FAQ
+    kind: official
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq
+    reviewedAt: 2026-10-18
+images:
+  - baseName: corneta-platform-key-setup-es
+    alt: "Campos de la URL de ingesta y la clave de transmisión dentro de un destino de Corneta."
+    caption: "La URL y la clave de la plataforma viven en el destino; Corneta guarda la clave en la bóveda de credenciales del sistema operativo."
+  - baseName: corneta-obs-connection-details-es
+    alt: "Panel Conexión con OBS con el servidor y la clave que se usan solo para la conexión local."
+    caption: "Estos dos campos van en el servicio Personalizado de OBS; ninguno es tu clave de transmisión de Twitch."
+---
+
+## La diferencia en una tabla
+
+| Campo                    | Qué es                                            | De dónde sale                                       | Dónde se pega                              |
+| ------------------------ | ------------------------------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| URL de ingesta           | Dirección del servidor que recibe el stream       | Panel o documentación de la plataforma              | En el destino de Corneta                   |
+| Clave de transmisión     | Contraseña que dirige el stream a tu canal        | Panel de Twitch, YouTube, Kick u otra plataforma    | En el destino de Corneta                   |
+| Clave local de OBS       | Identificador del enlace entre OBS y Corneta      | Pantalla En vivo → Conexión con OBS                 | OBS → Ajustes → Emisión                    |
+| Contraseña del WebSocket | Contraseña que le permite a Corneta controlar OBS | OBS → Herramientas → Ajustes del servidor WebSocket | Configuración inicial o Ajustes de Corneta |
+
+## URL de ingesta
+
+Empieza con `rtmp://` o `rtmps://`. Es una dirección de transmisión, no una página
+que se abre en el navegador. Twitch, YouTube, Facebook y Kick ya vienen con el
+servidor predeterminado en Corneta. En TikTok, X, Instagram y **Personalizado**,
+pegas la dirección completa que te muestra la plataforma.
+
+## Clave de transmisión
+
+Funciona como la contraseña de tu canal. Quien tenga esa clave puede intentar
+transmitir en tu cuenta. Si apareció en una captura o en el chat, anúlala en el
+panel de la plataforma y genera una nueva: borrar el mensaje no deshace la
+filtración.
+
+<ContentImage baseName="corneta-platform-key-setup-es" />
+
+Si pegas una URL completa en el campo de la clave, Corneta intenta separar la
+dirección y guardar solo la clave. Aun así, revisa los dos campos. El botón
+**Probar el servidor** solo comprueba si la dirección responde; no revisa la
+clave. La clave solo se confirma cuando el stream sale al aire.
+
+## La clave local que aparece en Conexión con OBS
+
+Esta clave solo funciona en tu equipo. Hace que OBS publique en el servidor local
+de Corneta, normalmente en la dirección `127.0.0.1`. Después Corneta abre una
+salida aparte para cada plataforma.
+
+<ContentImage baseName="corneta-obs-connection-details-es" />
+
+## La contraseña del WebSocket
+
+El WebSocket no lleva el video. Le permite a Corneta revisar, configurar, iniciar
+y detener OBS. Si configuras todo a mano, el stream funciona sin esa contraseña,
+pero Corneta no va a controlar OBS por ti.
+
+<Callout label="Lo que nunca hay que enviar a soporte" tone="important">
+  No envíes una clave de transmisión, la contraseña del WebSocket, un token, una
+  URL con credenciales ni una captura donde se vea alguno de esos campos. El
+  mensaje de error y el nombre del paso alcanzan para empezar el diagnóstico.
+</Callout>
+
+Ahora que los campos están claros, [agrega y prueba la
+plataforma](/es/help/platforms/manage-platform).

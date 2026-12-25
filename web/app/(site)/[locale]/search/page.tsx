@@ -14,11 +14,10 @@ import { editorialSearchHref } from "@/lib/editorial/urls";
 import { revisionDay } from "@/lib/editorial/revision-date";
 import { SearchPanel } from "@/app/_components/editorial/search-panel";
 import { editorialCopy, formatEditorialDate } from "@/lib/editorial-copy";
-import { isLocale, localePath } from "@/lib/i18n";
+import { isLocale, languagePaths, localePath } from "@/lib/i18n";
 import {
   buildEditorialMetadata,
   editorialChromeLinks,
-  otherLocale,
 } from "../[collection]/_shared";
 
 type SearchPageParams = Promise<{ locale: string }>;
@@ -47,10 +46,7 @@ export async function generateMetadata({
     title: copy.search.label,
     description: copy.search.description,
     indexable: false,
-    alternates: {
-      "pt-BR": editorialSearchHref("pt-BR"),
-      en: editorialSearchHref("en"),
-    },
+    alternates: languagePaths(editorialSearchHref),
   });
 }
 
@@ -65,7 +61,6 @@ export default async function EditorialSearchPage({
   const query = sanitizeEditorialSearchQuery((await searchParams).q);
   const copy = editorialCopy(locale);
   const searchPath = editorialSearchHref(locale);
-  const otherSearchPath = editorialSearchHref(otherLocale(locale));
   const documents = await listPublishedEditorial({ locale });
   const { section } = await searchParams;
   const filter = section === "help" || section === "guides" ? section : "all";
@@ -103,13 +98,16 @@ export default async function EditorialSearchPage({
   const filters = new URLSearchParams();
   if (query) filters.set("q", query);
   if (filter !== "all") filters.set("section", filter);
-  const languageHref =
-    otherSearchPath + (filters.size ? "?" + filters.toString() : "");
+  const translations = languagePaths(
+    (other) =>
+      editorialSearchHref(other) +
+      (filters.size ? "?" + filters.toString() : ""),
+  );
   return (
     <EditorialChrome
       locale={locale}
       current="search"
-      links={editorialChromeLinks(locale, languageHref)}
+      links={editorialChromeLinks(locale, translations)}
       navLabel={copy.chrome.navLabel}
       skipLabel={copy.chrome.skipLabel}
     >

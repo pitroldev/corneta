@@ -14,6 +14,8 @@ describe("negotiateLocale", () => {
     expect(negotiateLocale("pt")).toBe("pt-BR");
     expect(negotiateLocale("en-GB")).toBe("en");
     expect(negotiateLocale("en-US,en;q=0.9")).toBe("en");
+    expect(negotiateLocale("es-AR,es;q=0.9")).toBe("es");
+    expect(negotiateLocale("es-419")).toBe("es");
   });
 
   it("respects quality order rather than textual order", () => {
@@ -25,11 +27,11 @@ describe("negotiateLocale", () => {
     expect(negotiateLocale("pt-BR;q=0,en;q=0.5")).toBe("en");
   });
 
-  it("uses Portuguese only when the visitor names it", () => {
-    expect(negotiateLocale("es-AR,es;q=0.9")).toBe("en");
+  it("leaves English only when the visitor names another language", () => {
     expect(negotiateLocale("ja")).toBe("en");
     expect(negotiateLocale("*")).toBe("en");
-    expect(negotiateLocale("es-AR,pt;q=0.5")).toBe("pt-BR");
+    expect(negotiateLocale("fr-FR,pt;q=0.5")).toBe("pt-BR");
+    expect(negotiateLocale("ca-ES,es;q=0.9,en;q=0.8")).toBe("es");
   });
 
   it("skips unknown languages and keeps looking", () => {
@@ -48,9 +50,11 @@ describe("localePath", () => {
     expect(localePath("pt-BR", "/legal/privacy")).toBe("/legal/privacy");
   });
 
-  it("prefixes English routes", () => {
+  it("prefixes English and Spanish routes", () => {
     expect(localePath("en")).toBe("/en");
     expect(localePath("en", "/legal/privacy")).toBe("/en/legal/privacy");
+    expect(localePath("es")).toBe("/es");
+    expect(localePath("es", "/legal/privacy")).toBe("/es/legal/privacy");
   });
 
   it("removes trailing slashes", () => {

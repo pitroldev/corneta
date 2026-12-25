@@ -59,24 +59,7 @@ async function findMdxFiles(directory: string): Promise<string[]> {
   return nested.flat().sort((left, right) => left.localeCompare(right, "en"));
 }
 
-let productionCatalog: Promise<EditorialDocument[]> | undefined;
-
-const readEditorialCatalog = cache(async (): Promise<EditorialDocument[]> => {
-  if (process.env.NODE_ENV === "production") {
-    productionCatalog ??= (async () => {
-      const contentRoot = await resolveContentRoot();
-      return readEditorialManifest(
-        await readFile(
-          path.join(contentRoot, "..", ".generated", "editorial.json"),
-          "utf8",
-        ),
-      );
-    })().catch((error) => {
-      productionCatalog = undefined;
-      throw error;
-    });
-    return productionCatalog;
-  }
+async function readCatalogFiles(): Promise<EditorialDocument[]> {
   const contentRoot = await resolveContentRoot();
   const { assets } = editorialAssetManifestSchema.parse(
     JSON.parse(
@@ -96,6 +79,33 @@ const readEditorialCatalog = cache(async (): Promise<EditorialDocument[]> => {
 
   assertValidEditorialCatalog(documents);
   return documents;
+}
+
+let productionCatalog: Promise<EditorialDocument[]> | undefined;
+let ongoingRead: Promise<EditorialDocument[]> | undefined;
+
+const readEditorialCatalog = cache(async (): Promise<EditorialDocument[]> => {
+  if (process.env.NODE_ENV === "production") {
+    productionCatalog ??= (async () => {
+      const contentRoot = await resolveContentRoot();
+      return readEditorialManifest(
+        await readFile(
+          path.join(contentRoot, "..", ".generated", "editorial.json"),
+          "utf8",
+        ),
+      );
+    })().catch((error) => {
+      productionCatalog = undefined;
+      throw error;
+    });
+    return productionCatalog;
+  }
+  // The sitemap asks once per article, all at the same time: separate reads would open more files
+  // than Windows allows. The result is not kept, so an edited article shows up on the next request.
+  ongoingRead ??= readCatalogFiles().finally(() => {
+    ongoingRead = undefined;
+  });
+  return ongoingRead;
 });
 
 const readEditorialPeople = cache(async (): Promise<EditorialPerson[]> => {
@@ -156,35 +166,36 @@ export async function getPublishedEditorial(
   );
 }
 
-async function getPublishedTranslation(
+async function listPublishedTranslations(
   document: PublishedEditorialDocument,
-): Promise<PublishedEditorialDocument | null> {
+): Promise<PublishedEditorialDocument[]> {
   const translationKey = document.frontmatter.translationKey;
-  if (!translationKey) return null;
+  if (!translationKey) return [];
 
   const documents = await listPublishedEditorial({
     collection: document.frontmatter.collection,
   });
-  const counterpart = documents.find(
+  return documents.filter(
     (candidate) =>
       candidate.frontmatter.translationKey === translationKey &&
       candidate.frontmatter.locale !== document.frontmatter.locale &&
       candidate.frontmatter.category === document.frontmatter.category &&
       candidate.frontmatter.slug === document.frontmatter.slug,
   );
-  return counterpart ?? null;
 }
 
 export async function getPublishedEditorialAlternates(
   document: PublishedEditorialDocument,
 ): Promise<EditorialAlternates> {
-  const translation = await getPublishedTranslation(document);
-  if (!translation) return {};
+  const translations = await listPublishedTranslations(document);
+  if (translations.length === 0) return {};
 
-  return {
-    [document.frontmatter.locale]: document.href,
-    [translation.frontmatter.locale]: translation.href,
-  };
+  return Object.fromEntries(
+    [document, ...translations].map(({ frontmatter, href }) => [
+      frontmatter.locale,
+      href,
+    ]),
+  );
 }
 
 export async function getPublishedRelated(

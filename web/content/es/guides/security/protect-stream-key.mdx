@@ -1,0 +1,83 @@
+---
+contentId: guide_protect_stream_key_es
+title: "¿La clave de transmisión es una contraseña? RTMP y seguridad"
+description: "Aprende por qué una clave de transmisión autoriza un stream en tu canal, cuándo usar RTMPS y qué hacer después de que una clave quedó expuesta."
+summary: "Trata tu clave de transmisión como una contraseña: quien la tenga puede transmitir en tu canal. Prefiere RTMPS, guarda las credenciales en la bóveda del sistema y restablece la clave en cuanto sospeches que quedó expuesta."
+locale: es
+collection: guides
+kind: guide
+category: security
+slug: protect-stream-key
+translationKey: protect-stream-key
+status: published
+publishedAt: 2026-12-25
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-25
+reviewedAt: 2026-12-25
+productVersion: 0.20.1
+testedWith:
+  - name: Corneta
+    version: 0.6.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: la clave de transmisión es una contraseña
+related:
+  - help_streaming_keys_and_urls_es
+  - help_export_safe_diagnostic_es
+  - guide_simulcasting_rules_es
+sources:
+  - title: Twitch Stream Key FAQ
+    kind: official
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq?language=en_US
+    reviewedAt: 2026-08-01
+  - title: YouTube Manage live stream settings
+    kind: official
+    url: https://support.google.com/youtube/answer/9854503?hl=en
+    reviewedAt: 2026-08-01
+  - title: YouTube Encrypt your stream using RTMPS
+    kind: official
+    url: https://support.google.com/youtube/answer/10349430?hl=en
+    reviewedAt: 2026-08-01
+  - title: Corneta native key vault
+    kind: internal
+    repoPath: src-tauri/src/keys.rs
+    reviewedAt: 2026-12-01
+images:
+  - baseName: corneta-platform-key-setup-es
+    alt: "Tarjeta de una plataforma en Corneta con los campos de URL y clave llenos con datos ficticios."
+    caption: "La URL ubica el servidor. La clave autoriza el canal y se queda en la bóveda de tu sistema."
+---
+
+## La clave autoriza el stream
+
+Una clave de transmisión no es la contraseña de tu cuenta, pero merece el mismo cuidado. Twitch la define como la autorización que identifica tu canal en la ingesta. En YouTube, vincula el encoder con el stream que elegiste.
+
+<ContentImage baseName="corneta-platform-key-setup-es" />
+
+Corneta guarda las claves en el Administrador de credenciales de Windows, en el Llavero de macOS y en un llavero con Secret Service en Linux.
+
+Quien consiga esa clave puede intentar enviar video a tu canal sin conocer tu contraseña. Por eso nunca va en una captura, un registro pegado, una copia de seguridad de los ajustes ni un pedido de soporte.
+
+## RTMP y RTMPS
+
+RTMP lleva la señal hasta la ingesta. RTMPS agrega TLS en ese camino. YouTube recomienda RTMPS porque el envío queda cifrado hasta la infraestructura de la plataforma. Cuando el panel ofrezca los dos, prefiere `rtmps://`.
+
+RTMPS no arregla una clave que ya se filtró. Protege el transporte; no impide que la use quien copió la credencial.
+
+## Si la clave apareció en pantalla
+
+1. Corta el stream sospechoso.
+2. Restablece la clave en el panel de la plataforma.
+3. Actualiza la clave en Corneta.
+4. Revisa el video guardado, el clip, la captura y la grabación local donde apareció.
+5. Cambia la contraseña de tu cuenta si hay alguna señal de intrusión, y activa la verificación en dos pasos.
+
+<Callout label="Difuminar no es anular" tone="important">
+  Si una clave real apareció en un archivo, trátala como expuesta aunque después
+  la difumines. Primero restablécela; la imagen se edita más tarde.
+</Callout>
+
+Para saber qué campo copiar sin confundir las direcciones, consulta [clave de transmisión, URL de ingesta y clave de OBS](/es/help/platforms/streaming-keys-and-urls).

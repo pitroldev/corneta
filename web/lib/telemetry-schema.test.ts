@@ -99,6 +99,19 @@ describe("telemetry catalog", () => {
     ).toBeNull();
   });
 
+  it("accepts only the site's own languages", () => {
+    const viewed = (locale: string) =>
+      sanitizeTelemetryProperties("site_page_viewed", {
+        surface: "marketing_site",
+        route_id: "home",
+        locale,
+      });
+    for (const locale of ["pt-BR", "en", "es"])
+      expect(viewed(locale)).toMatchObject({ locale });
+    for (const locale of ["fr", "es-MX", "Español"])
+      expect(viewed(locale)).toBeNull();
+  });
+
   it("keeps only validated transport fields for ingestion", () => {
     const safe = redactPostHogMessage({
       event: "site_page_viewed",
@@ -443,6 +456,10 @@ describe("telemetry normalization", () => {
     expect(siteRoute("/en/legal/privacy?email=a@b.com#cookies")).toEqual({
       routeId: "privacy",
       locale: "en",
+    });
+    expect(siteRoute("https://corneta.live/es?utm_source=private")).toEqual({
+      routeId: "home",
+      locale: "es",
     });
   });
 

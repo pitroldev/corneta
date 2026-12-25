@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Button, PlatformGlyph } from "../../components/ui";
 import type { SignOutOutcome } from "../../lib/api";
-import { useT } from "../../lib/i18n";
+import { useI18n, useT } from "../../lib/i18n";
+import { announceSignOut } from "../../lib/signOut";
 import type { ChatPlatform } from "../../lib/types";
 import { toast } from "../../lib/toast";
 import { errMsg, openExternal } from "../../lib/utils";
@@ -106,14 +107,12 @@ export function LoginRow({
   /** Platform-specific status below the row, such as a broadcast left to clean up. */
   extra?: ReactNode;
 }) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const [copied, setCopied] = useState(false);
   const { busy, run: act } = useAccountAction();
   const handleLogout = async () => {
     const outcome = await onLogout();
-    if (outcome?.remoteRevoke === "unconfirmed") {
-      toast.info(t("chat.loginrow.signout.unconfirmed", { label }));
-    }
+    if (outcome) announceSignOut(platform, outcome, { t, locale });
   };
   const openPage = () => {
     const url = state.verifyUriComplete || state.verifyUri;

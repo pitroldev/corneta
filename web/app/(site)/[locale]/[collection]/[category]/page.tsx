@@ -9,13 +9,12 @@ import {
   EditorialHubHero,
 } from "@/app/_components/editorial";
 import { listPublishedEditorial } from "@/lib/editorial/server";
-import type { EditorialAlternates } from "@/lib/editorial/types";
 import {
   editorialCategoryHref,
   editorialCollectionHref,
 } from "@/lib/editorial/urls";
 import { editorialCategoryCopy, editorialCopy } from "@/lib/editorial-copy";
-import { isLocale, localePath } from "@/lib/i18n";
+import { isLocale, languagePaths, localePath } from "@/lib/i18n";
 import { editorialCollectionJsonLd, jsonLdScript } from "@/lib/seo";
 import {
   buildEditorialMetadata,
@@ -25,7 +24,7 @@ import {
   editorialChromeLinks,
   isCategoryForCollection,
   isEditorialCollection,
-  otherLocale,
+  isPublishedEverywhere,
 } from "../_shared";
 
 type CategoryPageParams = Promise<{
@@ -56,39 +55,25 @@ export async function generateMetadata({
     raw.collection,
     raw.category,
   );
-  const alternateLocale = otherLocale(locale);
-  const [documents, alternateDocuments] = await Promise.all([
-    listPublishedEditorial({ locale, collection, category }),
-    listPublishedEditorial({
-      locale: alternateLocale,
-      collection,
-      category,
-    }),
-  ]);
+  const documents = await listPublishedEditorial({ collection, category });
   const copy = editorialCopy(locale);
   const collectionCopy = copy.collections[collection];
   const categoryCopy = editorialCategoryCopy(locale, category);
-  const canonical = editorialCategoryHref({ locale, collection, category });
-  const hasCompletePair = documents.length > 0 && alternateDocuments.length > 0;
-  const alternates: EditorialAlternates | undefined = hasCompletePair
-    ? {
-        [locale]: canonical,
-        [alternateLocale]: editorialCategoryHref({
-          locale: alternateLocale,
-          collection,
-          category,
-        }),
-      }
-    : undefined;
   const title = `${categoryCopy.title} — ${collectionCopy.metaLabel}`;
 
   return buildEditorialMetadata({
     locale,
-    canonical,
+    canonical: editorialCategoryHref({ locale, collection, category }),
     title,
     description: `${categoryCopy.description} ${collectionCopy.categoryMetaSuffix}`,
-    indexable: documents.length > 0,
-    alternates,
+    indexable: documents.some(
+      (document) => document.frontmatter.locale === locale,
+    ),
+    alternates: isPublishedEverywhere(documents)
+      ? languagePaths((other) =>
+          editorialCategoryHref({ locale: other, collection, category }),
+        )
+      : undefined,
   });
 }
 
@@ -118,11 +103,9 @@ export default async function EditorialCategoryPage({
     collection,
     category,
   });
-  const languageHref = editorialCategoryHref({
-    locale: otherLocale(locale),
-    collection,
-    category,
-  });
+  const translations = languagePaths((other) =>
+    editorialCategoryHref({ locale: other, collection, category }),
+  );
   const breadcrumbData = [
     { name: "Corneta", path: localePath(locale) },
     { name: collectionCopy.label, path: collectionPath },
@@ -133,7 +116,7 @@ export default async function EditorialCategoryPage({
     <EditorialChrome
       locale={locale}
       current={collection}
-      links={editorialChromeLinks(locale, languageHref)}
+      links={editorialChromeLinks(locale, translations)}
       navLabel={copy.chrome.navLabel}
       skipLabel={copy.chrome.skipLabel}
     >

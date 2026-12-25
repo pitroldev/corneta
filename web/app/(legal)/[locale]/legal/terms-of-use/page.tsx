@@ -21,12 +21,20 @@ import {
   termsSectionsEn,
   termsTldrEn,
 } from "../_content/terms.en";
-import { isLocale, type Locale } from "@/lib/i18n";
+import {
+  TermsBodyEs,
+  termsHeroEs,
+  termsSectionsEs,
+  termsTldrEs,
+} from "../_content/terms.es";
+import { isLocale, OG_LOCALE, type Locale } from "@/lib/i18n";
 import {
   LEGAL_ROUTES,
   TERMS_UPDATED_ISO,
   TERMS_UPDATED_LABEL_EN,
+  TERMS_UPDATED_LABEL_ES,
   TERMS_UPDATED_LABEL_PT,
+  legalAlternates,
   legalHref,
 } from "@/lib/legal";
 import { jsonLdScript, legalJsonLd } from "@/lib/seo";
@@ -52,7 +60,39 @@ const META = {
     ogDescription:
       "Licence, what's on you when you stream, experimental features and warranty limits.",
   },
+  es: {
+    title: "Términos de uso",
+    description:
+      "Las reglas de uso de Corneta: licencia MIT, componentes de terceros, responsabilidades de quien transmite, funciones experimentales y límites de garantía.",
+    ogTitle: "Términos de uso — Corneta",
+    ogDescription:
+      "Licencia, responsabilidades de quien transmite, funciones experimentales y límites de garantía.",
+  },
 } satisfies Record<Locale, Record<string, string>>;
+
+const CONTENT = {
+  "pt-BR": {
+    hero: termsHeroPt,
+    tldr: termsTldrPt,
+    sections: termsSectionsPt,
+    updatedLabel: TERMS_UPDATED_LABEL_PT,
+    Body: TermsBodyPt,
+  },
+  en: {
+    hero: termsHeroEn,
+    tldr: termsTldrEn,
+    sections: termsSectionsEn,
+    updatedLabel: TERMS_UPDATED_LABEL_EN,
+    Body: TermsBodyEn,
+  },
+  es: {
+    hero: termsHeroEs,
+    tldr: termsTldrEs,
+    sections: termsSectionsEs,
+    updatedLabel: TERMS_UPDATED_LABEL_ES,
+    Body: TermsBodyEs,
+  },
+} satisfies Record<Locale, unknown>;
 
 export async function generateMetadata({
   params,
@@ -68,17 +108,13 @@ export async function generateMetadata({
     description: meta.description,
     alternates: {
       canonical: legalHref(locale, "terms"),
-      languages: {
-        "pt-BR": PATH,
-        en: `/en${PATH}`,
-        "x-default": `/en${PATH}`,
-      },
+      languages: legalAlternates("terms"),
     },
     openGraph: {
       title: meta.ogTitle,
       description: meta.ogDescription,
       url: legalHref(locale, "terms"),
-      locale: locale === "en" ? "en_US" : "pt_BR",
+      locale: OG_LOCALE[locale],
       images: [socialImage(locale)],
     },
     twitter: {
@@ -97,9 +133,7 @@ export default async function TermsPage({
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const pt = locale === "pt-BR";
-  const hero = pt ? termsHeroPt : termsHeroEn;
-  const tldr = pt ? termsTldrPt : termsTldrEn;
+  const { hero, tldr, sections, updatedLabel, Body } = CONTENT[locale];
 
   return (
     <>
@@ -116,23 +150,17 @@ export default async function TermsPage({
         title={hero.title}
         intro={hero.intro}
         version="1.1"
-        updated={{
-          iso: TERMS_UPDATED_ISO,
-          label: pt ? TERMS_UPDATED_LABEL_PT : TERMS_UPDATED_LABEL_EN,
-        }}
+        updated={{ iso: TERMS_UPDATED_ISO, label: updatedLabel }}
         path={PATH}
       />
 
       <LegalLayout>
-        <LegalToc
-          locale={locale}
-          sections={pt ? termsSectionsPt : termsSectionsEn}
-        />
+        <LegalToc locale={locale} sections={sections} />
 
         <LegalBody>
           <LegalBindingNotice locale={locale} path={PATH} />
           <LegalTldr locale={locale} points={tldr.points} note={tldr.note} />
-          {pt ? <TermsBodyPt /> : <TermsBodyEn />}
+          <Body />
           <LegalFoot locale={locale} other="privacy" />
         </LegalBody>
       </LegalLayout>

@@ -196,17 +196,26 @@ export async function providerForm(
   return { response, body };
 }
 
-/** Form-POST helper for OAuth revocation endpoints, which may legitimately return an empty 200/204 body. */
+const REVOKE_RETRY_DELAY_MS = 300;
+
+/**
+ * Form-POST helper for OAuth revocation endpoints, which may legitimately return an empty 200/204 body.
+ * The app credentials go in the Basic header: Kick refuses them in the body since 2026-12-17.
+ */
 export async function providerRevokeForm(
   url: string,
   fields: Record<string, string>,
+  client: { id: string; secret: string },
 ) {
-  let response: Response;
-  try {
-    response = await fetch(url, {
+  const credentials = Buffer.from(`${client.id}:${client.secret}`).toString(
+    "base64",
+  );
+  const attempt = () =>
+    fetch(url, {
       method: "POST",
       headers: {
         Accept: "application/json",
+        Authorization: `Basic ${credentials}`,
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: new URLSearchParams(fields),
@@ -214,6 +223,16 @@ export async function providerRevokeForm(
       redirect: "error",
       signal: AbortSignal.timeout(12_000),
     });
+  let response: Response;
+  try {
+    response = await attempt();
+    // A 503 means the token is still valid and the same request may be sent again.
+    if (response.status === 503) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, REVOKE_RETRY_DELAY_MS),
+      );
+      response = await attempt();
+    }
   } catch {
     throw new ApiError(
       503,
