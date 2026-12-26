@@ -17,9 +17,14 @@ import {
   buildStudioUrl,
 } from "./mesa";
 
+/** By then OBS has opened a page it was given, unless it has to start again first. */
+const OBS_OPENS_MS = 5500;
+const ASLEEP_EVERY_MS = 2000;
+
 // Keep mutable client and MediaStream objects outside reactive state.
 let client: MesaClient | null = null;
 let localStream: MediaStream | null = null;
+let obsWatch: ReturnType<typeof setTimeout> | undefined;
 
 type MesaMode = "host" | "guest";
 
@@ -44,6 +49,8 @@ interface MesaState {
   localStream: MediaStream | null;
   hideSelf: boolean;
   obsAdded: boolean;
+  /** OBS has the Mesa and only shows it after it starts again. */
+  obsAsleep: boolean;
   camError: string | null;
   serverError: string | null;
   lastError: string | null;
@@ -96,6 +103,20 @@ export const useMesa = create<MesaState>((set, get) => {
     set({ localStream: null });
   };
 
+  const watchObs = (wait: number) => {
+    clearTimeout(obsWatch);
+    obsWatch = setTimeout(() => {
+      api.mesaObsAsleep().then(
+        (obsAsleep) => {
+          if (!get().obsAdded) return;
+          set({ obsAsleep });
+          if (obsAsleep) watchObs(ASLEEP_EVERY_MS);
+        },
+        (e) => console.warn("[mesa] obs page:", e),
+      );
+    }, wait);
+  };
+
   return {
     active: false,
     mode: null,
@@ -112,6 +133,7 @@ export const useMesa = create<MesaState>((set, get) => {
     localStream: null,
     hideSelf: false,
     obsAdded: false,
+    obsAsleep: false,
     camError: null,
     serverError: null,
     lastError: null,
@@ -196,7 +218,7 @@ export const useMesa = create<MesaState>((set, get) => {
         selfId: myId,
         hideSelf: v,
       });
-      api.mesaObsAddSource(url, 1920, 1080).then(
+      api.mesaObsAddSource(url).then(
         () => toast.success(t("core.mesa.obs.layoutUpdated")),
         (e) => {
           console.warn("[mesa] obs update:", e);
@@ -309,6 +331,7 @@ export const useMesa = create<MesaState>((set, get) => {
       client?.stop();
       client = null;
       closeLocal();
+      clearTimeout(obsWatch);
       if (IS_TAURI) {
         try {
           await api.mesaObsRemoveSource();
@@ -333,6 +356,7 @@ export const useMesa = create<MesaState>((set, get) => {
         peers: [],
         localStream: null,
         obsAdded: false,
+        obsAsleep: false,
         camError: null,
         serverError: null,
         lastError: null,
@@ -354,8 +378,9 @@ export const useMesa = create<MesaState>((set, get) => {
         hideSelf,
       });
       try {
-        await api.mesaObsAddSource(url, 1920, 1080);
+        await api.mesaObsAddSource(url);
         set({ obsAdded: true });
+        watchObs(OBS_OPENS_MS);
         toast.success(t("core.mesa.obs.added"));
       } catch (e) {
         console.warn("[mesa] obs add:", e);
@@ -366,7 +391,8 @@ export const useMesa = create<MesaState>((set, get) => {
     async removeFromObs(t) {
       try {
         await api.mesaObsRemoveSource();
-        set({ obsAdded: false });
+        clearTimeout(obsWatch);
+        set({ obsAdded: false, obsAsleep: false });
         toast.info(t("core.mesa.obs.removed"));
       } catch (e) {
         console.warn("[mesa] obs remove:", e);

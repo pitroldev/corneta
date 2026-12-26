@@ -971,9 +971,13 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("mesa_stop_server");
     },
-    async mesaObsAddSource(url, width, height) {
+    async mesaObsAddSource(url) {
       const { invoke } = await core();
-      await invoke("mesa_obs_add_source", { url, width, height });
+      await invoke("mesa_obs_add_source", { url });
+    },
+    async mesaObsAsleep() {
+      const { invoke } = await core();
+      return invoke<boolean>("mesa_obs_asleep");
     },
     async mesaObsRemoveSource() {
       const { invoke } = await core();

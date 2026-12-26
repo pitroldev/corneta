@@ -406,15 +406,7 @@ pub async fn overlay_obs_add_source(
                 &path,
             )?;
         }
-        crate::obs::add_or_update_browser_source(
-            OBS_WS_HOST,
-            port,
-            &password,
-            &name,
-            &url,
-            1920,
-            1080,
-        )
+        crate::obs::add_or_update_browser_source(OBS_WS_HOST, port, &password, &name, &url)
     })
     .await
     .map_err(|e| format!("join: {e}"))??;

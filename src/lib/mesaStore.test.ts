@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   mesaStartServer: vi.fn(),
   mesaStopServer: vi.fn(),
   mesaObsAddSource: vi.fn(),
+  mesaObsAsleep: vi.fn(),
   mesaObsRemoveSource: vi.fn(),
   openPrivacySettings: vi.fn(),
 }));
@@ -91,11 +92,15 @@ describe("Mesa store", () => {
     });
     api.mesaStopServer.mockResolvedValue(undefined);
     api.mesaObsAddSource.mockResolvedValue(undefined);
+    api.mesaObsAsleep.mockResolvedValue(false);
     api.mesaObsRemoveSource.mockResolvedValue(undefined);
     vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   const joinGuest = async (room = newRoomKey()) => {
     const code = encodeInvite({ addr: GUEST_ADDR, room, title: "Host" });
@@ -292,7 +297,7 @@ describe("Mesa store", () => {
   it("adds this seat's studio page to OBS over loopback", async () => {
     const { room, client } = await joinGuest();
     await useMesa.getState().addToObs(t);
-    const [url, width, height] = api.mesaObsAddSource.mock.calls[0];
+    const [url] = api.mesaObsAddSource.mock.calls[0];
     const studio = new URL(url);
     expect(`${studio.origin}${studio.pathname}`).toBe(
       "http://127.0.0.1:7000/studio",
@@ -300,10 +305,47 @@ describe("Mesa store", () => {
     expect(studio.searchParams.get("signal")).toBe(`ws://${GUEST_ADDR}/ws`);
     expect(studio.searchParams.get("room")).toBe(room);
     expect(studio.searchParams.get("self")).toBe(client.myId);
-    expect([width, height]).toEqual([1920, 1080]);
     expect(useMesa.getState().obsAdded).toBe(true);
     expect(toast.success).toHaveBeenCalledWith("core.mesa.obs.added");
   });
+
+  it("says that OBS has to start again until it opens the page", async () => {
+    vi.useFakeTimers();
+    await joinGuest();
+    api.mesaObsAsleep.mockResolvedValue(true);
+    await useMesa.getState().addToObs(t);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(useMesa.getState().obsAsleep).toBe(false);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(useMesa.getState().obsAsleep).toBe(true);
+
+    api.mesaObsAsleep.mockResolvedValue(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(useMesa.getState().obsAsleep).toBe(false);
+    api.mesaObsAsleep.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(api.mesaObsAsleep).not.toHaveBeenCalled();
+  });
+
+  it.each(["removeFromObs", "leave"] as const)(
+    "forgets a page that OBS did not open (%s)",
+    async (ending) => {
+      vi.useFakeTimers();
+      await joinGuest();
+      api.mesaObsAsleep.mockResolvedValue(true);
+      await useMesa.getState().addToObs(t);
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(useMesa.getState().obsAsleep).toBe(true);
+      await useMesa.getState()[ending](t);
+      expect(useMesa.getState()).toMatchObject({
+        obsAdded: false,
+        obsAsleep: false,
+      });
+      api.mesaObsAsleep.mockClear();
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(api.mesaObsAsleep).not.toHaveBeenCalled();
+    },
+  );
 
   it("leave releases the client, camera, OBS source and server", async () => {
     const { stream, video, audio } = fakeStream();

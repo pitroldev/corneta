@@ -5,9 +5,11 @@ use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::State;
+use axum::http::HeaderMap;
 use axum::response::{Html, IntoResponse};
 use axum::routing::get;
 use axum::Router;
@@ -42,15 +44,32 @@ struct Rooms {
 
 type SharedRooms = Arc<Mutex<Rooms>>;
 
+/// The page that Corneta puts in OBS.
+#[derive(Default)]
+struct ObsPage {
+    added: Option<Instant>,
+    opened: bool,
+}
+
+impl ObsPage {
+    fn is_asleep(&self, patience: Duration) -> bool {
+        !self.opened && self.added.is_some_and(|at| at.elapsed() >= patience)
+    }
+}
+
 #[derive(Clone)]
 struct Ctx {
     rooms: SharedRooms,
+    obs_page: Arc<Mutex<ObsPage>>,
     /// Close existing connections as well as the accept loop.
     shutdown: watch::Receiver<bool>,
 }
 
 /// Guests see this page in OBS, so it follows the app's language like the overlays.
-async fn studio_page() -> Html<String> {
+async fn studio_page(State(ctx): State<Ctx>, headers: HeaderMap) -> Html<String> {
+    if crate::overlay::is_in_obs(&headers) {
+        ctx.obs_page.lock().unwrap().opened = true;
+    }
     let lang = format!("<html lang=\"{}\">", crate::i18n::locale().tag());
     Html(STUDIO_HTML.replacen("<html lang=\"en\">", &lang, 1))
 }
@@ -235,6 +254,7 @@ pub struct StudioServer {
     handle: Option<JoinHandle<()>>,
     shutdown: Option<oneshot::Sender<()>>, // Stop accepting new connections.
     disconnect: Option<watch::Sender<bool>>, // Close existing connections.
+    obs_page: Arc<Mutex<ObsPage>>,
     pub port: u16,
 }
 
@@ -252,7 +272,7 @@ fn current_lan_ip() -> String {
 }
 
 pub async fn start(server: &Mutex<StudioServer>) -> Result<MesaServerInfo, String> {
-    {
+    let obs_page = {
         let s = server.lock().unwrap();
         if s.handle.is_some() && s.port != 0 {
             return Ok(MesaServerInfo {
@@ -260,7 +280,8 @@ pub async fn start(server: &Mutex<StudioServer>) -> Result<MesaServerInfo, Strin
                 lan_ip: current_lan_ip(),
             });
         }
-    }
+        s.obs_page.clone()
+    };
 
     // Bind an ephemeral LAN port; OBS connects over loopback and guests use the invitation address.
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0))
@@ -272,6 +293,7 @@ pub async fn start(server: &Mutex<StudioServer>) -> Result<MesaServerInfo, Strin
     let (kick_tx, kick_rx) = watch::channel(false);
     let ctx = Ctx {
         rooms: Arc::new(Mutex::new(Rooms::default())),
+        obs_page,
         shutdown: kick_rx,
     };
     let app = Router::new()
@@ -308,6 +330,26 @@ pub fn stop(server: &Mutex<StudioServer>) {
     }
     s.handle = None; // Dropping the handle detaches; graceful shutdown drains the task and releases the port.
     s.port = 0;
+    *s.obs_page.lock().unwrap() = ObsPage::default();
+}
+
+/// OBS may leave it closed for the reason in [`crate::overlay::added_to_obs`].
+pub fn added_to_obs(server: &Mutex<StudioServer>) {
+    let server = server.lock().unwrap();
+    let mut page = server.obs_page.lock().unwrap();
+    page.added.get_or_insert_with(Instant::now);
+}
+
+pub fn removed_from_obs(server: &Mutex<StudioServer>) {
+    let server = server.lock().unwrap();
+    *server.obs_page.lock().unwrap() = ObsPage::default();
+}
+
+/// OBS has the page and only opens it after it starts again.
+pub fn is_asleep_in_obs(server: &Mutex<StudioServer>) -> bool {
+    let server = server.lock().unwrap();
+    let page = server.obs_page.lock().unwrap();
+    page.is_asleep(crate::overlay::TIME_TO_OPEN)
 }
 
 pub(crate) fn lan_ipv4() -> Option<Ipv4Addr> {
@@ -354,4 +396,46 @@ fn linux_interface_ipv4() -> Option<Ipv4Addr> {
         }
     }
     link_local
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{header, HeaderValue};
+
+    #[tokio::test]
+    async fn a_mesa_added_to_obs_sleeps_until_obs_opens_its_page() {
+        let server = Mutex::new(StudioServer::default());
+        let page = server.lock().unwrap().obs_page.clone();
+        let ctx = Ctx {
+            rooms: Arc::default(),
+            obs_page: page.clone(),
+            shutdown: watch::channel(false).1,
+        };
+        let open = |browser| {
+            let agent = (header::USER_AGENT, HeaderValue::from_static(browser));
+            studio_page(State(ctx.clone()), HeaderMap::from_iter([agent]))
+        };
+        let asleep = || page.lock().unwrap().is_asleep(Duration::ZERO);
+        assert!(!asleep(), "nobody added it");
+
+        added_to_obs(&server);
+        assert!(asleep());
+        assert!(!is_asleep_in_obs(&server), "OBS had no time");
+        // The streamer may look at the same page in a browser.
+        let _ = open("Mozilla/5.0 Chrome/150.0.0.0 Safari/537.36").await;
+        assert!(asleep());
+        let _ = open("Mozilla/5.0 Chrome/150.0.7871.287 OBS/33.0.3 Safari/537.36").await;
+        assert!(!asleep());
+        // Changing who appears in it adds it again.
+        added_to_obs(&server);
+        assert!(!asleep());
+
+        // By the next time OBS may have no Browser source left.
+        removed_from_obs(&server);
+        added_to_obs(&server);
+        assert!(asleep());
+        stop(&server);
+        assert!(!asleep());
+    }
 }

@@ -1945,6 +1945,9 @@ export function mockApi(): CornetaApi {
     async mesaObsAddSource() {
       /* No OBS connection in browser previews. */
     },
+    async mesaObsAsleep() {
+      return false;
+    },
     async mesaObsRemoveSource() {
       /* No OBS connection in browser previews. */
     },

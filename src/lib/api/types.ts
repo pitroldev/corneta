@@ -441,7 +441,9 @@ export interface CornetaApi {
   captureFrame(t: I18n["t"]): Promise<string>;
   mesaStartServer(): Promise<MesaServerInfo>;
   mesaStopServer(): Promise<void>;
-  mesaObsAddSource(url: string, width: number, height: number): Promise<void>;
+  mesaObsAddSource(url: string): Promise<void>;
+  /** OBS has the page of the Mesa and only opens it after it starts again. */
+  mesaObsAsleep(): Promise<boolean>;
   mesaObsRemoveSource(): Promise<void>;
   overlayStart(): Promise<OverlayInfo>;
   overlayStop(): Promise<void>;

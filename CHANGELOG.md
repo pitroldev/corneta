@@ -52,6 +52,7 @@ in English and Portuguese, with the installers.
 - An account signed in from **Platforms** appears in **Set up the chat → Account** even without a chat channel, so you can sign out of it.
 - Adding the chat overlay to OBS no longer replaces the alerts overlay.
 - In OBS 30, alerts no longer leave a black box on the stream, and the platform's name can be read.
+- Overlays fit the OBS canvas, whatever its size. On a canvas smaller than 1080p they went past the edges, and on a larger one they left part of it empty. If you already have one, press **Add to OBS** again. Anything you arranged by hand stays as it is.
 - On macOS, Corneta says when an overlay it added needs OBS to be closed and reopened to appear, which happens with the first Browser source of an OBS.
 - The list of connected chats shows both platforms when your channel has the same name on two of them.
 - The preview of a report's recap image fits the window instead of being cut off.

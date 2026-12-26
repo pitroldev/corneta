@@ -16,10 +16,11 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useMesa } from "../lib/mesaStore";
+import { useStore } from "../lib/store";
 import { IS_TAURI } from "../lib/api";
 import { MESA_MAX_SEATS, type MesaPeer } from "../lib/mesa";
 import { cn } from "../lib/utils";
-import { useT, type MessageKey } from "../lib/i18n";
+import { bold, useT, type MessageKey } from "../lib/i18n";
 import {
   Badge,
   Button,
@@ -314,6 +315,9 @@ function MeshArt() {
 export function MesaScreen() {
   const t = useT();
   const mesa = useMesa();
+  const live = useStore(
+    (s) => s.snapshot.state === "live" || s.snapshot.state === "starting",
+  );
   const [name, setName] = useState(() => {
     try {
       return localStorage.getItem("corneta.mesa.name") || "";
@@ -731,6 +735,16 @@ export function MesaScreen() {
                 </label>
               </div>
             </div>
+            {mesa.obsAsleep && (
+              <p className="mt-4 rounded-md border-l-4 border-warn bg-warn/10 p-3 text-sm">
+                {bold(
+                  t,
+                  live
+                    ? "platforms.mesa.obs.asleep.live"
+                    : "platforms.mesa.obs.asleep",
+                )}
+              </p>
+            )}
           </Card>
 
           <div>

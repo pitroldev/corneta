@@ -1981,6 +1981,10 @@ export const main: Record<keyof typeof pt, string> = {
   "platforms.mesa.nameLabel": "Tu nombre en la Mesa",
   "platforms.mesa.namePlaceholder": "ej.: Pitrol",
   "platforms.mesa.obs.add": "Agregar en OBS",
+  "platforms.mesa.obs.asleep":
+    "**Cierra y abre OBS** para que aparezca la Mesa.",
+  "platforms.mesa.obs.asleep.live":
+    "**Después del directo, cierra y abre OBS** para que aparezca la Mesa.",
   "platforms.mesa.obs.body":
     "Entra como fuente Navegador en tu escena actual, cada persona en un lugar fijo. Solo tienes que acomodarlas.",
   "platforms.mesa.obs.remove": "Quitar de OBS",

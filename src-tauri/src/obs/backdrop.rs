@@ -1,7 +1,7 @@
 //! A scene as it is without Corneta's overlays, for the editor that draws them again on top.
 //! OBS only photographs a whole scene or a single source, so the sources are put together here.
 
-use super::{checked, request, request_with, ConnErr, Socket};
+use super::{canvas, checked, request_with, ConnErr, Socket};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{codecs::jpeg::JpegEncoder, ImageFormat, Rgb, Rgb32FImage, RgbImage, RgbaImage};
 use serde_json::{json, Value};
@@ -260,11 +260,10 @@ pub(super) fn picture(
     if !collect(socket, top, Place::SCREEN, MAX_DEPTH, overlays, &mut layers)? {
         return Ok(None);
     }
-    let video = request(socket, "GetVideoSettings", "corneta-backdrop-video")?;
-    let side = |key: &str| video[key].as_f64().filter(|side| *side > 0.0);
-    let (Some(width), Some(height)) = (side("baseWidth"), side("baseHeight")) else {
+    let Some(size) = canvas::size(socket)? else {
         return Ok(None);
     };
+    let [width, height] = size.map(f64::from);
     let zoom = f64::from(WIDTH) / width;
     let mut screen = Rgb32FImage::new(WIDTH, (height * zoom).round() as u32);
     for layer in &layers {

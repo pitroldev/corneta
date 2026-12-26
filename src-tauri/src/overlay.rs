@@ -150,7 +150,7 @@ struct Page {
 }
 
 /// More than an OBS that has its browser running takes to open a new page.
-const TIME_TO_OPEN: Duration = Duration::from_secs(5);
+pub(crate) const TIME_TO_OPEN: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 struct Pages {
@@ -370,7 +370,7 @@ fn is_own_page(ctx: &Ctx, headers: &HeaderMap) -> bool {
 }
 
 /// OBS adds its name to the browser of its sources.
-fn is_in_obs(headers: &HeaderMap) -> bool {
+pub(crate) fn is_in_obs(headers: &HeaderMap) -> bool {
     headers
         .get(header::USER_AGENT)
         .and_then(|value| value.to_str().ok())

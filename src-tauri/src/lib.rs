@@ -580,6 +580,7 @@ pub fn run() {
             commands::mesa_start_server,
             commands::mesa_stop_server,
             commands::mesa_obs_add_source,
+            commands::mesa_obs_asleep,
             commands::mesa_obs_remove_source,
             commands::overlay_start,
             commands::overlay_stop,

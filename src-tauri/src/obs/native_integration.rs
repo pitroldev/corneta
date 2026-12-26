@@ -242,11 +242,40 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     let overlay = "Fixture alerts";
     let kinds = request(&mut socket, "GetInputKindList", "kinds")?;
     let supported = has(&kinds["inputKinds"], "browser_source");
-    let url = "http://127.0.0.1:19402/overlay";
-    let added = add_or_update_browser_source(HOST, port, &password, overlay, url, 320, 180);
+    let studio = Default::default();
+    let mesa = tauri::async_runtime::block_on(crate::studio::start(&studio))?;
+    let url = format!("http://127.0.0.1:{}/studio", mesa.port);
+    let added = add_or_update_browser_source(HOST, port, &password, overlay, &url);
     println!("OBS with the Browser source: {supported}, alerts added: {added:?}");
     assert_eq!(added.is_ok(), supported);
     let inputs = request(&mut socket, "GetInputList", "inputs")?;
     assert_eq!(has(&inputs["inputs"], overlay), supported);
+    if supported {
+        let scene = "Corneta fixture";
+        let item = find_item(&mut socket, scene, overlay)?.expect("the page is in the scene");
+        wait_for("the page to cover the canvas", || {
+            request_with(
+                &mut socket,
+                "GetSceneItemTransform",
+                "place",
+                json!({ "sceneName": scene, "sceneItemId": item }),
+            )
+            .is_ok_and(|answer| {
+                let place = &answer["d"]["responseData"]["sceneItemTransform"];
+                place["boundsType"] == "OBS_BOUNDS_SCALE_INNER"
+                    && ["boundsWidth", "boundsHeight", "sourceWidth", "sourceHeight"]
+                        .map(|key| place[key].as_f64().unwrap_or(0.0).round())
+                        == [320.0, 180.0, 1920.0, 1080.0]
+            })
+        });
+        crate::studio::added_to_obs(&studio);
+        // The first Browser source of an OBS on macOS: the reason for the note in the app.
+        if cfg!(target_os = "macos") {
+            wait_for("Corneta to notice the closed page", || {
+                crate::studio::is_asleep_in_obs(&studio)
+            });
+        }
+    }
+    crate::studio::stop(&studio);
     Ok(())
 }

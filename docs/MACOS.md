@@ -12,7 +12,7 @@ Reading questions aloud uses a macOS voice in the language of the app. If there 
 
 While its pin is on, the floating chat stays over other windows, over games and apps in full screen and on every desktop. **Game mode** also takes its background away and sends clicks to the game. In OBS, capture only the game: a capture of the whole screen can show the chat. macOS asks once whether Corneta may send notifications. They appear even while Corneta is in front, and you can change the answer in System Settings → Notifications.
 
-OBS on macOS only opens the pages of its first Browser source when it starts with that source in a scene. If Corneta adds the first one, the overlay stays empty until you close and reopen OBS, and Corneta asks for that in the overlay's settings. The next ones appear right away.
+OBS on macOS only opens the pages of its first Browser source when it starts with that source in a scene. If Corneta adds the first one, the overlay, or the experimental Mesa feature, stays empty until you close and reopen OBS, and Corneta asks for that next to the button that added it. The next ones appear right away.
 
 The desktop updater selects a signed application archive for the installed architecture. Finish streaming and recording before installing. The application contains its own media tools and ships the corresponding FFmpeg sources and build recipe in `Corneta.app/Contents/Resources/third-party/`.
 

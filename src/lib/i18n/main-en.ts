@@ -1956,6 +1956,9 @@ export const main: Record<keyof typeof pt, string> = {
   "platforms.mesa.nameLabel": "Your name at the Table",
   "platforms.mesa.namePlaceholder": "e.g. Pitrol",
   "platforms.mesa.obs.add": "Add to OBS",
+  "platforms.mesa.obs.asleep": "**Close and reopen OBS** to see the Table.",
+  "platforms.mesa.obs.asleep.live":
+    "**After the stream, close and reopen OBS** to see the Table.",
   "platforms.mesa.obs.body":
     "It goes into your current scene as a Browser Source, everybody in a fixed slot. All you do is drag it where you want it.",
   "platforms.mesa.obs.remove": "Take it out of OBS",

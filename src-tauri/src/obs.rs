@@ -11,6 +11,7 @@ use crate::engine::ObsStats;
 use crate::i18n::Msg;
 
 mod backdrop;
+mod canvas;
 mod game;
 mod scene;
 pub use game::captured_game;
@@ -816,15 +817,49 @@ pub fn update_browser_sources(
     Ok(updated)
 }
 
-/// Updating an existing source preserves its user-adjusted position.
+fn item_id(answer: &Value) -> Option<Value> {
+    answer.pointer("/d/responseData/sceneItemId").cloned()
+}
+
+/// None when the scene does not have the source.
+fn find_item(socket: &mut Socket, scene: &str, source: &str) -> Result<Option<Value>, String> {
+    let found = request_with(
+        socket,
+        "GetSceneItemId",
+        "corneta-itemid",
+        json!({ "sceneName": scene, "sourceName": source }),
+    )?;
+    Ok(item_id(&found))
+}
+
+/// Inputs are global but scene items are not; attach an existing input to the current scene.
+fn attached_item(socket: &mut Socket, scene: &str, source: &str) -> Result<Option<Value>, String> {
+    let item = find_item(socket, scene, source)?;
+    if item.is_some() {
+        return Ok(item);
+    }
+    let added = request_with(
+        socket,
+        "CreateSceneItem",
+        "corneta-additem",
+        json!({ "sceneName": scene, "sourceName": source, "sceneItemEnabled": true }),
+    )?;
+    if !req_ok(&added) {
+        return Err(Msg::ObsRefusedSceneItem {
+            added: &added.to_string(),
+        }
+        .now());
+    }
+    Ok(item_id(&added))
+}
+
+/// A new page covers the canvas. One that OBS already has keeps how the streamer arranged it.
 pub fn add_or_update_browser_source(
     host: &str,
     port: u16,
     password: &str,
     input_name: &str,
     url: &str,
-    width: u32,
-    height: u32,
 ) -> Result<(), String> {
     let mut socket = connect_identify(host, port, password)?;
 
@@ -835,14 +870,6 @@ pub fn add_or_update_browser_source(
         let _ = socket.close(None);
         return Err(Msg::ObsWithoutBrowserSource.now());
     }
-
-    let settings = json!({
-        "url": url,
-        "width": width,
-        "height": height,
-        // Route guest audio through OBS's mixer so it reaches the stream.
-        "reroute_audio": true,
-    });
 
     // OBS input names are global across scenes and types; reject collisions with non-browser inputs.
     let list = request(&mut socket, "GetInputList", "corneta-inputs")?;
@@ -865,6 +892,7 @@ pub fn add_or_update_browser_source(
             return Err(Msg::ObsSourceNameTaken { input_name, kind }.now());
         }
     }
+    let exists = existing_kind.is_some();
 
     let scene_resp = request(&mut socket, "GetCurrentProgramScene", "corneta-scene")?;
     let scene = scene_resp
@@ -874,33 +902,27 @@ pub fn add_or_update_browser_source(
         .ok_or_else(|| Msg::ObsCurrentSceneUnknown.now())?
         .to_string();
 
-    let resp = if existing_kind.is_some() {
-        // Inputs are global but scene items are not; attach an existing input to the current scene.
-        let item = request_with(
-            &mut socket,
-            "GetSceneItemId",
-            "corneta-itemid",
-            json!({ "sceneName": scene, "sourceName": input_name }),
-        )?;
-        let missing = item
-            .pointer("/d/requestStatus/code")
-            .and_then(|v| v.as_u64())
-            == Some(600);
-        if missing {
-            let added = request_with(
-                &mut socket,
-                "CreateSceneItem",
-                "corneta-additem",
-                json!({ "sceneName": scene, "sourceName": input_name, "sceneItemEnabled": true }),
-            )?;
-            if !req_ok(&added) {
-                let _ = socket.close(None);
-                return Err(Msg::ObsRefusedSceneItem {
-                    added: &added.to_string(),
-                }
-                .now());
-            }
-        }
+    let canvas = canvas::size(&mut socket)?.unwrap_or(canvas::FULL_HD);
+    let mut item = None;
+    let mut page = Some(canvas::page_for(canvas));
+    if exists {
+        item = attached_item(&mut socket, &scene, input_name)?;
+        page = match &item {
+            Some(item) => canvas::refit(&mut socket, (&scene, item, input_name), canvas)?,
+            None => None,
+        };
+    }
+    let mut settings = json!({
+        "url": url,
+        // Route guest audio through OBS's mixer so it reaches the stream.
+        "reroute_audio": true,
+    });
+    if let Some([width, height]) = page {
+        settings["width"] = width.into();
+        settings["height"] = height.into();
+    }
+
+    let resp = if exists {
         request_with(
             &mut socket,
             "SetInputSettings",
@@ -908,7 +930,7 @@ pub fn add_or_update_browser_source(
             json!({ "inputName": input_name, "inputSettings": settings, "overlay": true }),
         )?
     } else {
-        request_with(
+        let created = request_with(
             &mut socket,
             "CreateInput",
             "corneta-create",
@@ -919,8 +941,13 @@ pub fn add_or_update_browser_source(
                 "inputSettings": settings,
                 "sceneItemEnabled": true,
             }),
-        )?
+        )?;
+        item = item_id(&created);
+        created
     };
+    if let (Some(item), true) = (&item, page.is_some_and(|page| page != canvas)) {
+        canvas::cover(&mut socket, (&scene, item), canvas)?;
+    }
 
     let _ = socket.close(None);
     if req_ok(&resp) {
@@ -1585,7 +1612,7 @@ mod tests {
     fn an_obs_without_the_browser_source_is_explained_before_the_scene_changes() {
         let add = |port| {
             let url = "http://127.0.0.1:9/overlay";
-            add_or_update_browser_source("127.0.0.1", port, "", "Fixture alerts", url, 320, 180)
+            add_or_update_browser_source("127.0.0.1", port, "", "Fixture alerts", url)
         };
         let with_kinds = |kinds: Value| {
             fake_obs(json!({

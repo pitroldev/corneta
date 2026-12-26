@@ -348,9 +348,8 @@ pub fn mesa_stop_server(state: State<'_, AppState>) {
 #[tauri::command]
 pub async fn mesa_obs_add_source(
     app: AppHandle,
+    state: State<'_, AppState>,
     url: String,
-    width: u32,
-    height: u32,
 ) -> Result<(), String> {
     let configured = crate::config::load(&app).settings.obs_password;
     tauri::async_runtime::spawn_blocking(move || {
@@ -361,21 +360,34 @@ pub async fn mesa_obs_add_source(
             &password,
             MESA_OBS_SOURCE,
             &url,
-            width,
-            height,
         )
     })
     .await
-    .map_err(|e| format!("join: {e}"))?
+    .map_err(|e| format!("join: {e}"))??;
+    if cfg!(target_os = "macos") {
+        crate::studio::added_to_obs(&state.studio);
+    }
+    Ok(())
+}
+
+/// Whether OBS has to start again before the Mesa appears in it.
+#[tauri::command]
+pub fn mesa_obs_asleep(state: State<'_, AppState>) -> bool {
+    crate::studio::is_asleep_in_obs(&state.studio)
 }
 
 #[tauri::command]
-pub async fn mesa_obs_remove_source(app: AppHandle) -> Result<(), String> {
+pub async fn mesa_obs_remove_source(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
     let configured = crate::config::load(&app).settings.obs_password;
     tauri::async_runtime::spawn_blocking(move || {
         let (port, password) = crate::obs_env::connection(&configured);
         crate::obs::remove_input(OBS_WS_HOST, port, &password, MESA_OBS_SOURCE)
     })
     .await
-    .map_err(|e| format!("join: {e}"))?
+    .map_err(|e| format!("join: {e}"))??;
+    crate::studio::removed_from_obs(&state.studio);
+    Ok(())
 }

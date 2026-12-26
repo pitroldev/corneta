@@ -1945,6 +1945,9 @@ export const main = {
   "platforms.mesa.nameLabel": "Seu nome na Mesa",
   "platforms.mesa.namePlaceholder": "ex.: Pitrol",
   "platforms.mesa.obs.add": "Adicionar no OBS",
+  "platforms.mesa.obs.asleep": "**Feche e abra o OBS** pra Mesa aparecer.",
+  "platforms.mesa.obs.asleep.live":
+    "**Depois da live, feche e abra o OBS** pra Mesa aparecer.",
   "platforms.mesa.obs.body":
     "Entra como Browser Source na sua cena atual, cada um num slot fixo. É só posicionar.",
   "platforms.mesa.obs.remove": "Tirar do OBS",
