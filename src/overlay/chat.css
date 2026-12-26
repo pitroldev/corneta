@@ -1,0 +1,599 @@
+:root,
+:host {
+  --brass: #ffb323;
+}
+#feed {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px;
+  overflow: hidden;
+}
+[data-pos="bottom"] #feed {
+  justify-content: flex-end;
+}
+[data-pos="top"] #feed {
+  justify-content: flex-start;
+}
+.list,
+.who {
+  display: contents;
+}
+
+.msg {
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 12px;
+  background: rgba(14, 11, 6, 0.72);
+  border-radius: 12px;
+  line-height: 1.35;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  overflow-wrap: anywhere;
+  animation: pop 0.28s cubic-bezier(0.18, 0.9, 0.28, 1.2);
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg {
+    animation: none;
+  }
+}
+
+.msg .dot {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 999px;
+  margin-right: 0.4em;
+  vertical-align: 0.05em;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+.msg .badge {
+  display: inline-block;
+  margin-right: 0.35em;
+  padding: 0 0.4em;
+  border-radius: 5px;
+  font-size: 0.62em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  vertical-align: 0.15em;
+}
+.msg .author {
+  font-weight: 800;
+}
+.msg .author::after {
+  content: ":";
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 700;
+}
+.msg .body {
+  margin-left: 0.35em;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.95);
+}
+.msg .emote {
+  height: 1.5em;
+  width: auto;
+  vertical-align: -0.4em;
+  margin: 0 1px;
+}
+.msg .emote.giant {
+  height: 4em;
+}
+.msg .stack {
+  display: inline-grid;
+  vertical-align: -0.4em;
+}
+.msg .stack > img {
+  grid-area: 1 / 1;
+  margin: auto;
+  vertical-align: 0;
+}
+.msg .gif {
+  max-height: 6em;
+  max-width: 100%;
+  border-radius: 8px;
+  vertical-align: middle;
+}
+.msg .cheer {
+  font-weight: 800;
+}
+.msg .mention {
+  font-weight: 800;
+}
+.msg img.badge {
+  height: 1em;
+  width: auto;
+  padding: 0;
+  vertical-align: -0.12em;
+}
+.msg.hl {
+  border-left: 4px solid var(--hl, #ffb323);
+}
+.msg .reply {
+  display: block;
+  font-size: 0.72em;
+  opacity: 0.75;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.msg.action .body {
+  font-style: italic;
+}
+.msg.system .body {
+  margin-left: 0;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* With a look. The list becomes a box of its own, pushed to its edge by the margin it does not use. */
+#feed:where([data-look]) {
+  gap: 0;
+  padding: var(--margin);
+  transform: translate(var(--nudge-x), var(--nudge-y));
+}
+#feed:where([data-look][data-flow="up"]) {
+  justify-content: flex-end;
+}
+#feed:where([data-look][data-flow="down"]) {
+  justify-content: flex-start;
+}
+/* Lines fade before they reach the limit they stop at. */
+#feed:where([data-edge="true"]) {
+  -webkit-mask-image: linear-gradient(
+    var(--away, 0deg),
+    #000 var(--fades),
+    transparent var(--height)
+  );
+  mask-image: linear-gradient(
+    var(--away, 0deg),
+    #000 var(--fades),
+    transparent var(--height)
+  );
+}
+#feed:where([data-pos="top"] [data-look]) {
+  --away: 180deg;
+}
+#feed:where([data-look][data-flow="row"]) {
+  --away: 270deg;
+}
+.list:where([data-look] > *) {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  gap: var(--gap);
+  width: var(--width);
+  margin: auto auto 0 0;
+}
+.list:where([data-flow="down"] > *) {
+  flex-direction: column-reverse;
+}
+.list:where([data-pos="top"] [data-look] > *) {
+  margin-top: 0;
+  margin-bottom: auto;
+}
+.list:where([data-look][data-align="center"] > *) {
+  margin-left: auto;
+}
+.list:where([data-look][data-align="right"] > *) {
+  margin-right: 0;
+  margin-left: auto;
+}
+.list:where([data-shape="panel"] > *) {
+  width: fit-content;
+  min-width: min(16em, 100%);
+  max-width: var(--width);
+}
+.list:where([data-shape="panel"][data-stretch="true"] > *) {
+  width: var(--width);
+}
+.list:where([data-empty]) {
+  display: none;
+}
+.msg:where([data-stretch="true"] *) {
+  width: 100%;
+}
+.msg.ov-box:where([data-dim="true"] *) {
+  opacity: max(0.4, 1 - var(--age, 0) * 0.07);
+}
+
+/* A single line that new messages push to the left. */
+#feed:where([data-flow="row"]) {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+#feed:where([data-pos="top"] [data-flow="row"]) {
+  align-items: flex-start;
+}
+.list:where([data-flow="row"] > *) {
+  flex-direction: row;
+  align-items: stretch;
+  width: auto;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.msg:where([data-flow="row"] *) {
+  flex: none;
+  width: auto;
+  max-width: calc(92 * var(--vw, 1vw));
+}
+.list:where([data-flow="row"][data-stretch="true"] > *) {
+  justify-content: flex-end;
+  width: 100%;
+  max-width: none;
+}
+
+/* Room for what sticks out of a box, so it never covers the next one. */
+.msg.ov-box {
+  flex: none;
+  margin: calc(var(--over) + var(--name-room, 0em) + var(--tail-over, 0em))
+    calc(var(--beside) + var(--face-right, 0em) + var(--tail-right, 0em))
+    calc(var(--under) + var(--tail-under, 0em))
+    calc(var(--beside) + var(--face-left, 0em) + var(--tail-left, 0em));
+}
+.msg:where([data-lean="center"]) {
+  align-self: center;
+  text-align: center;
+}
+.msg:where([data-lean="right"]) {
+  align-self: flex-end;
+  text-align: right;
+}
+.msg:where([data-flow="row"] *) {
+  align-self: auto;
+}
+.msg:where([data-special]) {
+  font-size: calc(1em * var(--role-size));
+}
+.ov-box:where([data-tail="down"], [data-tail="thought"]) {
+  --tail-under: calc(var(--unit) * 0.62);
+}
+.ov-box:where([data-tail="up"]) {
+  --tail-over: calc(var(--unit) * 0.62);
+}
+.ov-box:where([data-tail="side"]) {
+  --tail-left: calc(var(--unit) * 0.8);
+}
+.ov-box:where([data-tail="side"][data-hang="right"]) {
+  --tail-left: 0em;
+  --tail-right: calc(var(--unit) * 0.8);
+}
+.msg.ov-box:where([data-shape="inside"]) {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  transform: none;
+}
+
+/* In a panel, somebody with a part in the channel gets a strip of it. */
+.msg.ov-box:where([data-role]) {
+  width: calc(100% + 0.8em);
+  max-width: none;
+  margin: 0 -0.4em;
+  padding: 0.12em 0.4em;
+  border-radius: 0.4em;
+}
+.msg.ov-box:where([data-role="fill"]) {
+  background: var(--fill);
+}
+.msg.ov-box:where([data-role="border"], [data-role="all"]) {
+  box-shadow: inset 0 0 0 0.11em var(--line);
+}
+.msg.ov-box:where([data-role="glow"]) {
+  box-shadow: var(--lift);
+}
+
+/* A line between one message and the next. */
+.msg.ov-box:where([data-look]:not([data-divider="none"]) .msg + *)::before {
+  position: absolute;
+  top: calc(var(--gap) / -2);
+  right: calc(var(--px) * 0.5);
+  left: calc(var(--px) * 0.5);
+  border-top: 0.08em solid var(--rule);
+  content: "";
+}
+.msg.ov-box:where([data-divider="dashed"] *)::before {
+  border-top-style: dashed;
+}
+.msg.ov-box:where([data-divider="dotted"] *)::before {
+  border-top: 0.13em dotted var(--rule);
+}
+.msg.ov-box:where([data-divider="fade"] *)::before {
+  height: 0.1em;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--rule), transparent);
+}
+.msg.ov-box:where([data-flow="down"]:not([data-divider="none"]) *)::before {
+  top: auto;
+  bottom: calc(var(--gap) / -2);
+}
+.msg.ov-box:where([data-flow="row"]:not([data-divider="none"]) *)::before {
+  top: 15%;
+  right: auto;
+  bottom: 15%;
+  left: calc(var(--gap) / -2);
+  height: auto;
+  border-top: 0;
+  border-left: 0.08em solid var(--rule);
+}
+
+.ov-box .body {
+  margin-left: 0;
+  color: inherit;
+  font-weight: var(--weight);
+  font-style: var(--slant);
+  text-transform: var(--case);
+}
+.ov-box .body:where(.ov-coat) {
+  color: transparent;
+}
+.ov-box.action .body {
+  color: var(--name);
+}
+.ov-box.system .body {
+  color: inherit;
+  opacity: var(--quiet, 0.85);
+}
+/* The gap goes after the name: before the text it would push the next line when it wraps. */
+.ov-box .author {
+  margin-right: 0.35em;
+  font-weight: var(--name-weight);
+}
+.ov-box .author::after {
+  color: var(--ink);
+  font-weight: inherit;
+  opacity: var(--quiet, 0.55);
+  content: var(--after);
+}
+/* Said again where the letters are smaller, so the lines around them shrink too. */
+.ov-box .reply {
+  font-weight: inherit;
+  opacity: var(--quiet, 0.75);
+  text-shadow: var(--text-shadow);
+}
+.ov-box .dot {
+  background: var(--plat);
+}
+.ov-box .icon {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.35em;
+  color: var(--plat);
+  filter: var(--icon-shadow, none);
+  vertical-align: -0.12em;
+}
+.ov-box .badge {
+  font-size: calc(0.62em * var(--badge-size));
+  font-variant-caps: normal;
+  text-shadow: none;
+}
+.ov-box .badge:where([data-badge="pill"] *) {
+  border-radius: 99em;
+  padding: 0 0.6em;
+}
+.ov-box .badge:where([data-badge="square"] *) {
+  border-radius: 0;
+}
+.ov-box .badge:where([data-badge="slant"] *) {
+  padding: 0 0.75em;
+  border-radius: 0;
+  clip-path: polygon(0.4em 0, 100% 0, calc(100% - 0.4em) 100%, 0 100%);
+}
+.ov-box .badge:where([data-badge="plain"] *) {
+  padding: 0;
+  background: none !important;
+  color: var(--name) !important;
+}
+.ov-box img.badge {
+  padding: 0;
+  clip-path: none;
+}
+.ov-box .time {
+  margin-right: 0.45em;
+  font-size: 0.68em;
+  font-variant-numeric: tabular-nums;
+  opacity: var(--quiet, 0.65);
+  text-shadow: var(--text-shadow);
+}
+.ov-box .emote {
+  height: calc(1.5em * var(--emote-size));
+}
+.ov-box .emote.giant {
+  height: calc(4em * var(--emote-size));
+}
+.ov-box.emotes .emote {
+  height: calc(3em * var(--emote-size));
+}
+.ov-box .gif {
+  max-height: calc(6em * var(--emote-size));
+}
+.ov-box .mention:where([data-mention="color"] *) {
+  color: var(--accent);
+}
+.ov-box .mention:where([data-mention="tag"] *) {
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  background: var(--soft);
+  color: var(--accent);
+}
+
+/* Where the name goes. */
+.ov-box:where([data-place="above"], [data-place="below"]) > .who:not(.ov-bar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
+}
+.ov-box:where([data-place="below"]) > .who:not(.ov-bar) {
+  margin-top: 0.15em;
+}
+:where([data-lean="center"]) > .who {
+  justify-content: center;
+}
+:where([data-lean="right"]) > .who {
+  justify-content: flex-end;
+}
+.ov-box:where(
+    [data-place="above"],
+    [data-place="below"],
+    [data-place="outside"]
+  )
+  .body {
+  display: block;
+}
+.ov-box:where(:not([data-place="inline"], [data-place="none"])) .who > * {
+  margin-right: 0;
+  margin-left: 0;
+}
+.msg:where([data-place="column"]) {
+  display: grid;
+  grid-template-columns: var(--column) minmax(0, 1fr);
+  column-gap: 0.7em;
+}
+.ov-box:where([data-place="column"]) > .who {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.3em;
+  min-width: 0;
+  white-space: nowrap;
+}
+.ov-box:where([data-place="column"]) > .who > * {
+  flex: none;
+}
+.ov-box:where([data-place="column"]) .author {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.said {
+  min-width: 0;
+}
+.ov-box:where([data-place="outside"]) {
+  --name-room: calc(1.32em * var(--name-wide));
+}
+.ov-box:where([data-place="outside"]) > .who {
+  position: absolute;
+  bottom: calc(100% + 0.08em);
+  left: calc(var(--px) * 0.4);
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  line-height: 1.2;
+  text-shadow: var(--name-shadow);
+  white-space: nowrap;
+}
+.ov-box:where([data-place="outside"][data-lean="right"]) > .who {
+  right: calc(var(--px) * 0.4);
+  left: auto;
+}
+.ov-box:where([data-place="outside"][data-lean="center"]) > .who {
+  right: 0;
+  left: 0;
+}
+.ov-bar .author {
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-bar .icon {
+  color: inherit;
+}
+.ov-bar .time {
+  text-shadow: none;
+}
+/* The strip may have the platform's own colour. */
+.ov-bar .dot {
+  box-shadow: 0 0 0 2px var(--bar-ink);
+}
+
+/* A face with a place of its own, on the side the message leans to. */
+.msg.ov-box:where([data-face]) {
+  --face: calc(2.3em * var(--avatar-size) + 0.5em);
+  min-height: calc(2.3em * var(--avatar-size));
+}
+.msg.ov-box > .avatar {
+  position: absolute;
+  top: calc(var(--lt) + var(--py));
+  left: calc(var(--ll) + var(--px));
+  width: 1.667em;
+  height: 1.667em;
+  margin: 0;
+  font-size: calc(1.38em * var(--avatar-size));
+}
+.msg.ov-box:where([data-face="side"]) {
+  min-height: calc(
+    2.3em * var(--avatar-size) + var(--py) * 2 + var(--lt) + var(--lb)
+  );
+  padding-left: calc(var(--px) + var(--ll) + var(--face));
+}
+.msg.ov-box:where([data-face="side"][data-lean="right"]) {
+  padding-right: calc(var(--px) + var(--lr) + var(--face));
+  padding-left: calc(var(--px) + var(--ll));
+}
+.msg.ov-box:where([data-lean="right"]) > .avatar {
+  right: calc(var(--lr) + var(--px));
+  left: auto;
+}
+.msg.ov-box:where([data-face="outside"]) {
+  --face-left: var(--face);
+}
+.msg.ov-box:where([data-face="outside"][data-lean="right"]) {
+  --face-left: 0em;
+  --face-right: var(--face);
+}
+.msg.ov-box:where([data-face="outside"]) > .avatar {
+  top: 0;
+  right: calc(100% + 0.362em);
+  left: auto;
+}
+.msg.ov-box:where([data-face="outside"][data-lean="right"]) > .avatar {
+  right: auto;
+  left: calc(100% + 0.362em);
+}
+/* The tail of a balloon points at whoever is talking. */
+.msg.ov-box:where([data-face="outside"][data-tail="side"]) > .avatar {
+  top: auto;
+  bottom: 0;
+}
+
+/* Highlighted lines, and the platform as a stripe. */
+.ov-box.hl {
+  border: 0;
+}
+.ov-stripe {
+  position: absolute;
+  top: calc(var(--lt) + var(--py) * 0.7);
+  bottom: calc(var(--lb) + var(--py) * 0.7);
+  left: calc(var(--ll) + var(--px) - 0.1em);
+  width: 0.17em;
+  border-radius: 1em;
+  background: var(--stripe);
+}
+.msg.ov-box.striped:where(:not([data-face="side"])) {
+  padding-left: calc(var(--px) + var(--ll) + 0.42em);
+}
+.msg.ov-box.striped:where([data-shape="inside"]) {
+  padding-left: 0.55em;
+}
+.ov-box:where([data-shape="inside"], [data-face="side"]) > .ov-stripe {
+  left: 0;
+}
+
+.ov-box .body:where(.ov-lines) {
+  display: -webkit-box;
+  margin-left: -0.2em;
+}

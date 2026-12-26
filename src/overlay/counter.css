@@ -1,0 +1,395 @@
+#stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 48px;
+}
+[data-position$="left"] #stage {
+  justify-content: flex-start;
+}
+[data-position="top"] #stage,
+[data-position="bottom"] #stage {
+  justify-content: center;
+}
+[data-position^="bottom"] #stage {
+  align-items: flex-end;
+}
+#counters {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 100%;
+}
+
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.35em 0.75em;
+  border: 0.1em solid #ffb323;
+  border-radius: 0.35em;
+  background: #14100ae6;
+  color: #ffffff;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  animation: enter 0.25s ease-out;
+}
+[data-scale="sm"] .counter {
+  font-size: 30px;
+}
+[data-scale="lg"] .counter {
+  font-size: 54px;
+}
+.counter svg {
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  color: #ffb323;
+}
+.name {
+  overflow: hidden;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+.value {
+  min-width: 1.15em;
+  margin-left: auto;
+  color: #ffb323;
+  font-size: 2.4em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.value.changed {
+  animation: bump 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes bump {
+  from {
+    transform: scale(1.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .counter,
+  .value.changed {
+    animation: none;
+  }
+}
+
+/* With a look: sizes come from the stage, so one number scales everything. */
+.ov-party {
+  position: fixed;
+  inset: 0;
+}
+#stage:where([data-look]) {
+  padding: var(--margin);
+  transform: translate(var(--nudge-x), var(--nudge-y));
+}
+#stage:where([data-look]) #counters {
+  gap: var(--gap);
+}
+#stage:where([data-look][data-row="true"]) #counters {
+  flex-direction: row;
+  align-items: center;
+}
+.counter.ov-box {
+  margin: calc(var(--over) + var(--tail-over, 0em))
+    calc(var(--beside) + var(--tail-right, 0em))
+    calc(var(--under) + var(--tail-under, 0em))
+    calc(var(--beside) + var(--tail-left, 0em));
+}
+.ov-box:where([data-tail="down"], [data-tail="thought"]) {
+  --tail-under: calc(var(--unit) * 0.62);
+}
+.ov-box:where([data-tail="up"]) {
+  --tail-over: calc(var(--unit) * 0.62);
+}
+.ov-box:where([data-tail="side"]) {
+  --tail-left: calc(var(--unit) * 0.8);
+}
+.ov-box:where([data-tail="side"][data-hang="right"]) {
+  --tail-left: 0em;
+  --tail-right: calc(var(--unit) * 0.8);
+}
+.ov-box.counter {
+  font-size: 1em;
+  font-weight: var(--weight);
+  font-style: var(--slant);
+  line-height: 1;
+}
+.pic {
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+.ov-box svg:where(.pic > *) {
+  width: calc(1.6em * var(--icon-size));
+  height: calc(1.6em * var(--icon-size));
+  color: var(--sign);
+  filter: var(--icon-shadow, none);
+}
+.ov-box .name {
+  /* Room for shadows and outlines that the cut at the end of a long name would remove. */
+  margin: -0.35em;
+  padding: 0.35em;
+  font-family: var(--name-font);
+  font-size: calc(1em * var(--name-wide));
+  font-style: var(--name-slant);
+  font-variant-caps: var(--name-variant);
+  font-weight: var(--name-weight);
+  letter-spacing: var(--name-spacing);
+  line-height: var(--leading);
+  text-transform: var(--name-case);
+}
+.ov-box .value {
+  font-family: var(--number-font);
+  flex: none;
+  color: var(--number);
+  font-size: calc(2.4em * var(--number-size));
+}
+.ov-box .value:where([data-coat]) {
+  color: transparent;
+  filter: var(--number-shadow);
+  text-shadow: none;
+}
+/* Paint does not reach the letters of a part that moves by itself. */
+.value:where([data-coat]) :where(.digit > b, .affix) {
+  background: var(--number-coat);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.digit,
+.digit > b {
+  display: inline-block;
+  font-style: inherit;
+  font-weight: inherit;
+}
+.digit > b {
+  position: relative;
+}
+.affix {
+  margin: 0 0.12em;
+  font-size: 0.62em;
+  font-style: inherit;
+  vertical-align: 0.12em;
+}
+/* Only the digits that changed move; the old one leaves by the other side. */
+.ov-box .value.changed {
+  animation: none;
+}
+.ov-box .value.changed:where([data-change="bump"]) {
+  animation: bump calc(0.45s * var(--pace)) cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.ov-box .value.changed:where([data-change="shake"]) {
+  animation: ov-tremble calc(0.12s * var(--pace)) linear 5;
+}
+.ov-box .value.changed:where([data-change="flash"]) {
+  animation: ov-flash calc(0.7s * var(--pace)) steps(1, end);
+}
+.ov-box .value.changed:where([data-change="glitch"]) {
+  animation: ov-broken calc(0.5s * var(--pace)) steps(1, end);
+}
+.changed:where([data-change="roll"]) > .digit[data-fresh] {
+  animation: ov-window calc(0.5s * var(--pace)) both;
+}
+.changed:where([data-change="roll"]) > .digit[data-fresh] > b {
+  animation: ov-roll calc(0.5s * var(--pace)) cubic-bezier(0.3, 1.2, 0.4, 1);
+}
+.changed:where([data-change="roll"]) > .digit[data-fresh] > b::before {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  content: attr(data-old);
+}
+.changed:where([data-change="drop"]) > .digit[data-fresh] > b {
+  animation: ov-land calc(0.65s * var(--pace)) ease-in;
+}
+.changed:where([data-change="flip"]) > .digit[data-fresh] > b {
+  animation: ov-card calc(0.55s * var(--pace)) ease-out;
+}
+.changed:where([data-change="spin"]) > .digit[data-fresh] > b {
+  animation: ov-whirl calc(0.7s * var(--pace)) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.changed:where([data-change="zoom"]) > .digit[data-fresh] > b {
+  animation: ov-near calc(0.45s * var(--pace)) cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes ov-window {
+  from,
+  99% {
+    clip-path: inset(0 -1em);
+  }
+}
+@keyframes ov-roll {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes ov-land {
+  from {
+    opacity: 0;
+    transform: translateY(-130%);
+  }
+  45% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  65% {
+    transform: translateY(-26%);
+    animation-timing-function: ease-in;
+  }
+  85% {
+    transform: none;
+  }
+}
+@keyframes ov-card {
+  from {
+    transform: perspective(4em) rotateX(-90deg);
+  }
+  65% {
+    transform: perspective(4em) rotateX(18deg);
+  }
+}
+@keyframes ov-whirl {
+  from {
+    transform: rotateY(-720deg);
+  }
+}
+@keyframes ov-near {
+  from {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@keyframes ov-flash {
+  0%,
+  30%,
+  60% {
+    filter: brightness(2.4) saturate(0.2);
+  }
+  15%,
+  45%,
+  75% {
+    filter: none;
+  }
+}
+@keyframes ov-broken {
+  0% {
+    text-shadow:
+      0.08em 0 #ff2e63,
+      -0.08em 0 #21e6ff;
+    transform: translateX(-0.1em) skewX(18deg);
+  }
+  20% {
+    text-shadow:
+      -0.1em 0.03em #ff2e63,
+      0.1em -0.03em #21e6ff;
+    transform: translateX(0.12em) skewX(-12deg);
+  }
+  45% {
+    text-shadow: 0.05em 0 #21e6ff;
+    transform: translateY(-0.06em) skewX(6deg);
+  }
+  70% {
+    text-shadow: -0.06em 0 #ff2e63;
+    transform: skewX(-4deg);
+  }
+}
+
+/* How it is put together. */
+.counter:where([data-layout="stack"], [data-layout="over"]) {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.35em;
+}
+.ov-box:where([data-layout="stack"], [data-layout="over"]) .value {
+  flex: 1 0 100%;
+}
+.ov-box:where([data-layout="first"]) .value {
+  margin-left: 0;
+}
+.counter:where([data-layout="tag"]) {
+  gap: 0.6em;
+}
+.ov-box:where([data-layout="tag"]) .name {
+  margin: 0;
+  padding: 0.12em 0.5em;
+  border-radius: 0.25em;
+  background: var(--accent);
+  color: var(--tag-ink);
+  text-shadow: none;
+}
+.counter.ov-box:where([data-layout="split"]) {
+  gap: 0.6em;
+  padding-right: calc(var(--lr) + 0.7em);
+}
+.ov-box:where([data-layout="split"]) .value {
+  margin-left: auto;
+  padding-left: 0.3em;
+  color: var(--frame-ink);
+  text-shadow: none;
+}
+.counter.ov-box:where([data-layout="round"]) {
+  flex-direction: column;
+  align-content: center;
+  justify-content: center;
+  gap: 0;
+  width: 6.4em;
+  height: 6.4em;
+  padding: 0.4em;
+}
+.ov-box:where([data-layout="round"]) .name {
+  max-width: 100%;
+  font-size: calc(0.72em * var(--name-wide));
+}
+.ov-box:where([data-layout="round"]) .value {
+  margin: 0;
+}
+.ov-box:where([data-layout="board"]) .digit {
+  position: relative;
+  min-width: 0.86em;
+  margin: 0 0.04em;
+  padding: 0.06em 0;
+  overflow: hidden;
+  border-radius: 0.1em;
+  background: linear-gradient(
+    var(--soft) 49%,
+    rgba(0, 0, 0, 0.5) 49% 51%,
+    var(--softer) 51%
+  );
+  text-align: center;
+}
+.ov-box:where([data-layout="plain"]) .name {
+  display: none;
+}
+.counter:where([data-shape="card"], [data-shape="window"]) {
+  display: grid;
+  gap: 0;
+}
+.ov-box .ov-bar {
+  margin-bottom: calc(var(--py) * 0.4);
+  background: var(--accent);
+  color: var(--tag-ink);
+  line-height: var(--leading);
+}
+.ov-box .ov-bar .name {
+  overflow: hidden;
+}
+.ov-box .ov-bar svg {
+  width: 1.1em;
+  height: 1.1em;
+  color: inherit;
+}
+.ov-box .ov-bar ~ .value {
+  margin: 0;
+}

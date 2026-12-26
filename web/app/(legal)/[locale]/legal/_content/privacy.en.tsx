@@ -606,7 +606,7 @@ export function PrivacyBodyEn() {
             Instagram/Meta, for sign-in, chat, viewer counts, alerts, the title,
             tags, category and cover of the stream, and broadcast creation. When
             OBS captures a game’s window, the app looks up its category on
-            Twitch and Kick by that window’s title.
+            Twitch and Kick by that window’s title or by the game’s name.
           </li>
           <li>
             <strong>Emote services</strong> — BetterTTV, FrankerFaceZ and 7TV,

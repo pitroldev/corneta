@@ -15,7 +15,6 @@ import { useCounters } from "../../lib/useCounters";
 import { useConfirm } from "../../lib/useConfirm";
 import { draftInputProps, useDraft } from "../../lib/useDraft";
 import { cn } from "../../lib/utils";
-import { PreviewFrame } from "./primitives";
 
 function CounterRow({
   counter,
@@ -162,56 +161,5 @@ export function Counters({
         </div>
       )}
     </section>
-  );
-}
-
-const PREVIEW_SIZE: Record<string, number> = { sm: 9, md: 12, lg: 16 };
-
-export function CounterPreview({ settings }: { settings: AppSettings }) {
-  const t = useT();
-  const shown = useCounters().filter((counter) => counter.shown);
-  const sample = shown.length
-    ? shown
-    : [
-        {
-          id: "sample",
-          icon: COUNTER_PRESETS[0]!.icon,
-          name: t(COUNTER_PRESETS[0]!.name),
-          value: 27,
-        },
-      ];
-  return (
-    <PreviewFrame position={settings.overlayCounterPosition}>
-      <div
-        className={cn(
-          "flex max-w-[80%] flex-col gap-1",
-          settings.overlayCounterPosition.endsWith("left")
-            ? "items-start"
-            : settings.overlayCounterPosition.endsWith("right")
-              ? "items-end"
-              : "items-center",
-        )}
-        style={{ fontSize: PREVIEW_SIZE[settings.overlayCounterScale] }}
-      >
-        {sample.map((counter) => {
-          const Icon = COUNTER_ICONS[counter.icon];
-          return (
-            <span
-              key={counter.id}
-              className="flex max-w-full items-center gap-[0.5em] rounded-[0.35em] border border-[#ffb323] bg-[#14100ae6] px-[0.75em] py-[0.25em] font-display font-extrabold leading-none text-white"
-            >
-              <Icon
-                className="size-[1.4em] shrink-0 text-[#ffb323]"
-                aria-hidden
-              />
-              <span className="truncate uppercase">{counter.name}</span>
-              <span className="text-[1.8em] tabular-nums text-[#ffb323]">
-                {counter.value}
-              </span>
-            </span>
-          );
-        })}
-      </div>
-    </PreviewFrame>
   );
 }

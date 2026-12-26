@@ -1,9 +1,7 @@
 //! Atomic-style replacement of the app's global shortcuts, one per action, with typed IPC errors.
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
-use tauri::Emitter;
-#[cfg(windows)]
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
 
 #[cfg(target_os = "linux")]
@@ -59,13 +57,11 @@ pub enum Action {
     Brb,
     CounterUp,
     CounterDown,
-    #[cfg(windows)]
     GameChat,
-    #[cfg(windows)]
     ChatCorner,
 }
 
-pub const ACTIONS: usize = if cfg!(windows) { 7 } else { 5 };
+pub const ACTIONS: usize = 7;
 
 impl Action {
     const ALL: [Self; ACTIONS] = [
@@ -74,11 +70,19 @@ impl Action {
         Self::Brb,
         Self::CounterUp,
         Self::CounterDown,
-        #[cfg(windows)]
         Self::GameChat,
-        #[cfg(windows)]
         Self::ChatCorner,
     ];
+
+    /// GNOME on Wayland leaves out the ones about the chat over a game.
+    #[cfg(target_os = "linux")]
+    fn offered() -> Vec<Self> {
+        let over_game = crate::game_chat::available();
+        let chat = [Self::GameChat, Self::ChatCorner];
+        let mut offered = Self::ALL.to_vec();
+        offered.retain(|action| over_game || !chat.contains(action));
+        offered
+    }
 
     fn slot(self) -> usize {
         self as usize
@@ -92,6 +96,8 @@ impl Action {
             Self::Brb => "brb",
             Self::CounterUp => "counter-up",
             Self::CounterDown => "counter-down",
+            Self::GameChat => "game-chat",
+            Self::ChatCorner => "chat-corner",
         }
     }
 
@@ -137,9 +143,7 @@ pub fn dispatch(app: &tauri::AppHandle, action: Action) {
     match action {
         Action::CounterUp => crate::counters::change_first(app, 1),
         Action::CounterDown => crate::counters::change_first(app, -1),
-        #[cfg(windows)]
         Action::GameChat => crate::game_chat::toggle(app),
-        #[cfg(windows)]
         Action::ChatCorner => crate::game_chat::next_corner(app),
         Action::ToggleLive | Action::MarkMoment | Action::Brb => {
             let _ = app.emit("shortcut://action", action);
@@ -177,7 +181,6 @@ pub fn register(app: &tauri::AppHandle, action: Action, value: &str) -> Result<(
     let release = |shortcut: Shortcut| manager.unregister(shortcut).map_err(|_| ());
     replace(held, value, hold, release)?;
     // No other program gets a key while it is held, and this one does nothing without the chat.
-    #[cfg(windows)]
     if action == Action::ChatCorner && app.get_webview_window("chat").is_none() {
         replace(held, "", hold, release)?;
     }

@@ -20,6 +20,8 @@ Packages are built on Ubuntu 24.04. Both formats were verified on Ubuntu 24.04 a
 
 **Always on top.** Only the desktop can keep a window on top on Wayland. There, the pin of the floating chat opens the desktop's window menu.
 
+**Chat over the game.** **Game mode** puts the floating chat over the game with no background, and clicks go to the game. It works on X11 and on Wayland desktops with the layer shell protocol, such as KDE Plasma, COSMIC, Sway and Hyprland. GNOME does not have it, so the first use of the button there asks to reopen Corneta through X11, with `GDK_BACKEND=x11,wayland`. From then on it opens that way, until you turn off **Chat over the game** in **Settings → General → System**: GNOME can draw X11 programs blurry on a display with a fractional scale. On X11, a window manager without a compositor draws the chat on black. In OBS, capture only the game: a capture of the whole screen shows the chat.
+
 **Reading questions aloud.** Install `espeak-ng`. The voice plays on the default output of the system.
 
 **Emoji.** Chat messages need a color emoji font. The `.deb` recommends `fonts-noto-color-emoji`; on Arch Linux, install `noto-fonts-emoji`.
@@ -50,7 +52,8 @@ Install the additional desktop and media test dependencies:
 
 ```sh
 sudo apt-get install -y dbus-x11 espeak-ng fakeroot gnome-keyring gstreamer1.0-libav \
-  gstreamer1.0-plugins-good libfuse2t64 librsvg2-bin obs-studio patchelf weston xauth xdotool xvfb
+  gstreamer1.0-plugins-good libfuse2t64 libgtk-layer-shell0 librsvg2-bin obs-studio patchelf weston \
+  xauth xdotool xvfb
 CORNETA_CONTRIBUTOR=1 bash scripts/check-linux.sh
 ```
 
@@ -72,6 +75,8 @@ corneta --shortcut-action mark-moment
 corneta --shortcut-action brb
 corneta --shortcut-action counter-up
 corneta --shortcut-action counter-down
+corneta --shortcut-action game-chat
+corneta --shortcut-action chat-corner
 ```
 
 For an AppImage, use the absolute path to the executable AppImage in place of `corneta`. The actions follow the same live-state controls as other Corneta shortcuts.

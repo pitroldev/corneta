@@ -140,7 +140,7 @@ impl Fixture {
                 (id, properties)
             })
             .collect();
-        assert_eq!(rows.len(), ACTIONS);
+        assert_eq!(rows.len(), Action::offered().len());
         let request = path_for("request", &header, &options["handle_token"]);
         respond(
             connection,
@@ -208,7 +208,16 @@ async fn portal_dispatches_only_actions_from_its_session_and_stops_after_close()
         move |action| {
             let _ = send.send(action);
         },
-        ["Live", "Moment", "BRB", "Count up", "Count down"].map(Into::into),
+        [
+            "Live",
+            "Moment",
+            "BRB",
+            "Count up",
+            "Count down",
+            "Game chat",
+            "Corner",
+        ]
+        .map(Into::into),
         false,
     )
     .await

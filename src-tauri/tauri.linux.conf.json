@@ -27,7 +27,8 @@
         "recommends": [
           "espeak-ng",
           "fonts-noto-color-emoji",
-          "gnome-keyring | kwallet6 | libkf5wallet-bin"
+          "gnome-keyring | kwallet6 | libkf5wallet-bin",
+          "libgtk-layer-shell0"
         ]
       }
     }

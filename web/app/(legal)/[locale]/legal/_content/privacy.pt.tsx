@@ -607,7 +607,8 @@ export function PrivacyBodyPt() {
             e Instagram/Meta, para login, chat, contagem de audiência, alertas,
             título, tags, categoria e capa da live e criação da transmissão.
             Quando o OBS captura a janela de um jogo, o aplicativo procura a
-            categoria dele na Twitch e na Kick pelo título dessa janela.
+            categoria dele na Twitch e na Kick pelo título dessa janela ou pelo
+            nome do jogo.
           </li>
           <li>
             <strong>Serviços de emotes</strong> — BetterTTV, FrankerFaceZ e 7TV,

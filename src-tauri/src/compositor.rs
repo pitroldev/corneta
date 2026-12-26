@@ -56,6 +56,8 @@ pub struct CompositorOpts {
     pub config: crate::config::AppConfig,
     /// Used only by the splicer, which keeps the timing of OBS.
     pub program: std::sync::mpsc::Sender<crate::scene_crops::Program>,
+    /// Some encoder changes crops with the scenes, so it needs that news before the picture.
+    pub scene_crops: Arc<AtomicBool>,
 }
 
 enum GenExit {

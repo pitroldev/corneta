@@ -1,17 +1,34 @@
-import { Bell, Check, Copy, MonitorPlay, RefreshCw, Tv2 } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import {
+  Bell,
+  Check,
+  Copy,
+  MonitorPlay,
+  Palette,
+  RefreshCw,
+  Tv2,
+} from "lucide-react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Select } from "../../components/Select";
 import { Slider } from "../../components/Slider";
 import { Button, Toggle } from "../../components/ui";
-import { api, IS_TAURI, type OverlayInfo } from "../../lib/api";
+import { api, type OverlayInfo } from "../../lib/api";
 import { useStore } from "../../lib/store";
-import { useChatStore } from "../../lib/store/chat";
-import { shownOnStream } from "../../lib/streamChats";
 import { Modal } from "../../components/Modal";
 import { bold, useT } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import type { AppSettings } from "../../lib/types";
+import { useCounters } from "../../lib/useCounters";
 import { errMsg } from "../../lib/utils";
+import { SURFACES, type Surface } from "../../overlay/look";
 import {
   chatPosOpts,
   counterPosOpts,
@@ -21,33 +38,53 @@ import {
   overlayPosOpts,
   scaleOpts,
 } from "./constants";
-import { CounterPreview, Counters } from "./Counters";
-import { OptRow, PreviewFrame } from "./primitives";
+import { Counters } from "./Counters";
+import { regionOf, SCENES } from "./look/scenes";
+import type { SectionId } from "./look/parts";
+import { OverlayLook } from "./OverlayLook";
+import { OptRow } from "./primitives";
 import { StreamChats } from "./StreamChats";
+
+const OverlayPreview = lazy(() => import("./look/OverlayPreview"));
+const OverlayStudio = lazy(() => import("./look/OverlayStudio"));
+
+/** OBS takes a moment to open a page again after its address changes, and some only after it restarts. */
+const REOPENED_MS = [1500, 4000, 5500];
 
 function OverlayBlock({
   title,
   url,
   sourceName,
+  outdated,
+  asleep,
+  onAdded,
   onTest,
   testMsg,
+  onLook,
   children,
 }: {
   title: string;
   url: string;
   sourceName?: string;
+  /** OBS has it open in a way that ignores some of these settings. */
+  outdated: boolean;
+  /** OBS has it and only shows it after it starts again. */
+  asleep: boolean;
+  onAdded: () => void;
   /** Sends an example to OBS; the counter already shows its real number there. */
   onTest?: () => Promise<void>;
   testMsg?: string;
+  /** Opens the style editor, where the block has no card of its own for it. */
+  onLook?: () => void;
   children?: ReactNode;
 }) {
   const t = useT();
-  const [installed, setInstalled] = useState(url);
   const live = useStore(
     (s) => s.snapshot.state === "live" || s.snapshot.state === "starting",
   );
   const [confirm, setConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
+  const install = useRef<HTMLDetailsElement>(null);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
@@ -60,13 +97,29 @@ function OverlayBlock({
   const addToObs = () =>
     api
       .overlayObsAddSource(url, sourceName)
-      .then(() => setInstalled(url))
-      .then(() =>
+      .then(() => {
         toast.success(
           t("chat.overlay.added.toast", { block: title.toLowerCase() }),
-        ),
-      )
+        );
+        onAdded();
+      })
       .catch((e) => toast.error(errMsg(e)));
+  const update = async () => {
+    try {
+      if (await api.overlayObsUpdateSource(url)) {
+        toast.success(
+          t("chat.overlay.updated.toast", { block: title.toLowerCase() }),
+        );
+        onAdded();
+        return;
+      }
+      // Another program may have it, or an OBS that Corneta is not linked to.
+      toast.error(t("chat.overlay.updated.none"));
+    } catch (e) {
+      toast.error(errMsg(e));
+    }
+    install.current?.setAttribute("open", "");
+  };
   const test = () =>
     onTest?.()
       .then(() => testMsg && toast.success(testMsg))
@@ -76,7 +129,22 @@ function OverlayBlock({
       <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-brass">
         {title}
       </div>
-      <details className="mb-2">
+      {outdated && (
+        <div className="mb-2 flex items-center gap-3 rounded-md border-l-4 border-warn bg-surface px-3 py-2.5">
+          <p className="min-w-0 flex-1 text-xs">
+            {bold(t, "chat.overlay.outdated")}
+          </p>
+          <Button variant="primary" size="sm" onClick={() => void update()}>
+            <RefreshCw className="size-3.5" /> {t("overlay.update")}
+          </Button>
+        </div>
+      )}
+      {asleep && (
+        <p className="mb-2 rounded-md border-l-4 border-warn bg-surface px-3 py-2.5 text-xs">
+          {bold(t, live ? "chat.overlay.asleep.live" : "chat.overlay.asleep")}
+        </p>
+      )}
+      <details ref={install} className="mb-2">
         <summary className="cursor-pointer py-2 text-sm font-semibold">
           {t("overlay.install")}
         </summary>
@@ -99,8 +167,7 @@ function OverlayBlock({
       </details>
       <div className="mt-2 flex flex-wrap gap-2">
         <Button variant="subtle" size="sm" onClick={() => void addToObs()}>
-          <Tv2 className="size-3.5" />{" "}
-          {t(installed === url ? "chat.overlay.addToObs" : "overlay.update")}
+          <Tv2 className="size-3.5" /> {t("chat.overlay.addToObs")}
         </Button>
         {onTest && (
           <Button
@@ -109,6 +176,16 @@ function OverlayBlock({
             onClick={() => (live ? setConfirm(true) : void test())}
           >
             <Bell className="size-3.5" /> {t("overlay.test")}
+          </Button>
+        )}
+        {onLook && (
+          <Button
+            variant="primary"
+            size="sm"
+            className="ml-auto"
+            onClick={onLook}
+          >
+            <Palette className="size-4" /> {t("chat.look.open")}
           </Button>
         )}
       </div>
@@ -141,70 +218,41 @@ function OverlayBlock({
           {children}
         </div>
       )}
-      {installed !== url && (
-        <p className="mt-1.5 text-[11px] text-ink-faint">
-          {bold(t, "chat.overlay.reAddNote")}
-        </p>
-      )}
     </div>
   );
 }
 
-type Source = "alerts" | "chat" | "highlight" | "counter";
-function LocalPreview({
-  source,
-  settings: s,
+/** Wide and low, so the choices under it stay on screen. */
+const FRAME = { width: 960, height: 380 };
+
+/** The corner of the stream where the overlay is, as OBS draws it. */
+function LivePreview({
+  surface,
+  settings,
 }: {
-  source: Exclude<Source, "counter">;
+  surface: Surface;
   settings: AppSettings;
 }) {
-  const t = useT();
-  const [sample] = useState(() => {
-    const state = useChatStore.getState();
-    const chat = state.chatMessages.filter((m) => !m.deleted && !m.system);
-    const alert = state.alerts[state.alerts.length - 1];
-    return { chat, alert };
-  });
-  const pos =
-    source === "alerts"
-      ? s.overlayPosition || "top"
-      : source === "chat"
-        ? s.overlayChatPosition || "bottom"
-        : s.overlayHighlightPosition || "bottom";
-  const light = source === "highlight" && s.overlayHighlightTheme === "light";
-  const scale =
-    s.overlayScale === "sm" ? 0.8 : s.overlayScale === "lg" ? 1.25 : 1;
-  const rows =
-    source === "alerts"
-      ? [sample.alert?.user ?? t("chat.overlay.block.alerts")]
-      : sample.chat
-          .filter((m) => source !== "chat" || shownOnStream(s, m))
-          .slice(source === "chat" ? -Math.min(3, s.overlayChatMax || 12) : -1)
-          .map((m) => m.author + " · " + m.text);
+  const all = useCounters();
+  const counters = useMemo(() => all.filter(({ shown }) => shown), [all]);
   return (
-    <PreviewFrame position={pos} left={source === "chat"}>
-      <div
-        className="max-w-[80%] space-y-0.5 overflow-hidden rounded p-1.5"
-        style={{
-          background: light ? "#fff" : "#21180e",
-          color: light ? "#21180e" : "#fff",
-          fontSize:
-            source === "chat"
-              ? Math.max(9, (s.overlayChatSize || 22) * 0.55)
-              : 13 * scale,
-        }}
-      >
-        {rows.length
-          ? rows.map((row, i) => (
-              <div key={i} className="truncate">
-                {row}
-              </div>
-            ))
-          : t(`chat.overlay.block.${source}`)}
-      </div>
-    </PreviewFrame>
+    <div
+      className="overflow-hidden rounded-md bg-night"
+      style={{ aspectRatio: `${FRAME.width} / ${FRAME.height}` }}
+    >
+      <Suspense>
+        <OverlayPreview
+          surface={surface}
+          settings={settings}
+          region={regionOf(settings, surface, FRAME)}
+          picture={SCENES.night}
+          counters={counters}
+        />
+      </Suspense>
+    </div>
   );
 }
+
 export function OverlayCard({
   settings,
   setSettings,
@@ -213,7 +261,8 @@ export function OverlayCard({
   setSettings: (patch: Partial<AppSettings>) => void;
 }) {
   const t = useT();
-  const [source, select] = useState<Source>("alerts");
+  const [source, select] = useState<Surface>("chat");
+  const [studio, setStudio] = useState<{ section?: SectionId } | null>(null);
   const enabled = settings.overlayEnabled ?? false;
   const [info, setInfo] = useState<OverlayInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -221,7 +270,6 @@ export function OverlayCard({
   const [fetchFailed, setFetchFailed] = useState(false);
 
   const fetchInfo = useCallback(async () => {
-    if (!IS_TAURI) return;
     setFetching(true);
     try {
       const i = await api.overlayStatus();
@@ -235,39 +283,31 @@ export function OverlayCard({
   }, []);
   // Retry on enable and focus because the local server may still be starting.
   useEffect(() => {
-    if (!IS_TAURI || !enabled) return;
+    if (!enabled) return;
     void fetchInfo();
     const onFocus = () => void fetchInfo();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, [enabled, fetchInfo]);
 
-  const alertUrl = info
-    ? `${info.url}?sound=${(settings.overlaySound ?? true) ? 1 : 0}` +
-      `&pos=${settings.overlayPosition || "top"}` +
-      `&dur=${settings.overlayDurationSecs ?? 6}` +
-      `&scale=${settings.overlayScale || "md"}` +
-      `&follows=${(settings.overlayShowFollows ?? true) ? 1 : 0}`
-    : "";
-  const chatUrl = info
-    ? `${info.chatUrl}?pos=${settings.overlayChatPosition || "bottom"}` +
-      `&size=${settings.overlayChatSize ?? 22}` +
-      `&max=${settings.overlayChatMax ?? 12}` +
-      `&badges=${(settings.overlayChatBadges ?? true) ? 1 : 0}` +
-      `&platform=${(settings.overlayChatPlatform ?? true) ? 1 : 0}` +
-      `&nocmd=${(settings.overlayChatHideCommands ?? false) ? 1 : 0}` +
-      `&fade=${settings.overlayChatFadeSecs ?? 0}`
-    : "";
-  const highlightUrl = info
-    ? `${info.highlightUrl}?pos=${settings.overlayHighlightPosition || "bottom"}` +
-      `&dur=${settings.overlayHighlightDurationSecs ?? 0}` +
-      `&theme=${settings.overlayHighlightTheme || "dark"}` +
-      `&scale=${settings.overlayScale || "md"}`
-    : "";
+  const asleep = !!info?.asleep.length;
+  useEffect(() => {
+    if (!asleep) return;
+    const waiting = setInterval(() => void fetchInfo(), 2000);
+    return () => clearInterval(waiting);
+  }, [asleep, fetchInfo]);
+
+  const refresh = () =>
+    REOPENED_MS.forEach((ms) => setTimeout(() => void fetchInfo(), ms));
+  const block = (surface: Surface) => ({
+    title: t(`chat.overlay.block.${surface}`),
+    outdated: info?.outdated.includes(surface) ?? false,
+    asleep: info?.asleep.includes(surface) ?? false,
+    onAdded: refresh,
+  });
 
   const toggle = async (on: boolean) => {
     setSettings({ overlayEnabled: on });
-    if (!IS_TAURI) return;
     setBusy(true);
     try {
       if (on) {
@@ -306,11 +346,7 @@ export function OverlayCard({
       </p>
 
       {enabled &&
-        (!IS_TAURI ? (
-          <p className="text-xs text-ink-muted">
-            {t("chat.account.desktopOnly")}
-          </p>
-        ) : !info ? (
+        (!info ? (
           <div className="flex flex-col items-center gap-2 rounded-md border-2 border-dashed border-border bg-surface-2 px-3 py-3 text-center text-xs text-ink-muted">
             {busy || fetching || !fetchFailed ? (
               t("chat.overlay.starting")
@@ -330,29 +366,24 @@ export function OverlayCard({
         ) : (
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap gap-1">
-              {(["alerts", "chat", "highlight", "counter"] as const).map(
-                (key) => (
-                  <Button
-                    key={key}
-                    size="sm"
-                    aria-pressed={source === key}
-                    variant={source === key ? "primary" : "subtle"}
-                    onClick={() => select(key)}
-                  >
-                    {t(`chat.overlay.block.${key}`)}
-                  </Button>
-                ),
-              )}
+              {SURFACES.map((key) => (
+                <Button
+                  key={key}
+                  size="sm"
+                  aria-pressed={source === key}
+                  variant={source === key ? "primary" : "subtle"}
+                  onClick={() => select(key)}
+                >
+                  {t(`chat.overlay.block.${key}`)}
+                </Button>
+              ))}
             </div>
-            {source === "counter" ? (
-              <CounterPreview settings={settings} />
-            ) : (
-              <LocalPreview key={source} settings={settings} source={source} />
-            )}
+            <LivePreview surface={source} settings={settings} />
             <div hidden={source !== "alerts"}>
               <OverlayBlock
-                title={t("chat.overlay.block.alerts")}
-                url={alertUrl}
+                {...block("alerts")}
+                url={info.url}
+                onLook={() => setStudio({})}
                 onTest={() => api.overlayTest()}
                 testMsg={t("chat.overlay.test.alerts")}
               >
@@ -402,10 +433,15 @@ export function OverlayCard({
               </OverlayBlock>
             </div>
             <div hidden={source !== "chat"} className="space-y-3">
+              <OverlayLook
+                settings={settings}
+                setSettings={setSettings}
+                onOpen={(section) => setStudio({ section })}
+              />
               <StreamChats settings={settings} setSettings={setSettings} />
               <OverlayBlock
-                title={t("chat.overlay.block.chat")}
-                url={chatUrl}
+                {...block("chat")}
+                url={info.chatUrl}
                 sourceName={t("chat.overlay.source.chat")}
                 onTest={() => api.overlayChatTest()}
                 testMsg={t("chat.overlay.test.chat")}
@@ -478,8 +514,9 @@ export function OverlayCard({
             </div>
             <div hidden={source !== "highlight"}>
               <OverlayBlock
-                title={t("chat.overlay.block.highlight")}
-                url={highlightUrl}
+                {...block("highlight")}
+                url={info.highlightUrl}
+                onLook={() => setStudio({})}
                 sourceName={t("chat.overlay.source.highlight")}
                 onTest={() => api.overlayHighlightTest()}
                 testMsg={t("chat.overlay.test.highlight")}
@@ -524,8 +561,9 @@ export function OverlayCard({
             <div hidden={source !== "counter"} className="space-y-3">
               <Counters settings={settings} setSettings={setSettings} />
               <OverlayBlock
-                title={t("chat.overlay.block.counter")}
+                {...block("counter")}
                 url={info.counterUrl}
+                onLook={() => setStudio({})}
                 sourceName={t("chat.overlay.source.counter")}
               >
                 <OptRow label={t("chat.overlay.opt.position")}>
@@ -550,6 +588,17 @@ export function OverlayCard({
             </div>
           </div>
         ))}
+      {studio && (
+        <Suspense>
+          <OverlayStudio
+            settings={settings}
+            setSettings={setSettings}
+            surface={source}
+            section={studio.section}
+            onClose={() => setStudio(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

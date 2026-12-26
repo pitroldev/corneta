@@ -2,6 +2,12 @@
 
 declare const __APP_VERSION__: string;
 
+/** Only lent to the themes of the streamer; nothing of Corneta's calls it. */
+declare module "jquery" {
+  const jQuery: { easing: Record<string, (at: number) => number> };
+  export default jQuery;
+}
+
 interface ImportMetaEnv {
   readonly VITE_STORE?: "1";
   readonly VITE_TWITCH_CLIENT_ID?: string;

@@ -49,7 +49,7 @@ import { DesktopShortcutSettings } from "./settings/DesktopShortcutSettings";
 import { addStep } from "../lib/telemetry";
 import { toast } from "../lib/toast";
 import type { AppSettings } from "../lib/types";
-import { cn } from "../lib/utils";
+import { cn, errMsg } from "../lib/utils";
 import { sanitizeHost } from "../lib/validation";
 import { draftInputProps, useDraft } from "../lib/useDraft";
 import { useHasTray } from "../lib/desktop";
@@ -128,7 +128,8 @@ export function SettingsScreen() {
   const [portDraft, setPortDraft] = useState<string | null>(null);
   const [shortcutBusy, setShortcutBusy] = useState(false);
   const [desktopShortcuts, setDesktopShortcuts] = useState<boolean>();
-  const appShortcuts = shortcuts(useGameChat().available);
+  const gameChat = useGameChat();
+  const appShortcuts = shortcuts(gameChat.available);
   const hasTray = useHasTray();
   const shortcutPending = useRef(false);
   useEffect(() => {
@@ -289,6 +290,15 @@ export function SettingsScreen() {
       section: "system.autostart",
       key: "settings.system.autostart.title",
     },
+    ...(gameChat.x11 === null
+      ? []
+      : [
+          {
+            tab: "general" as const,
+            section: "system.x11",
+            key: "settings.system.x11.title" as const,
+          },
+        ]),
     { tab: "general", section: "appearance", key: "settings.appearance.title" },
     { tab: "general", section: "language", key: "settings.language.title" },
     { tab: "general", section: "data", key: "settings.data.title" },
@@ -721,7 +731,7 @@ export function SettingsScreen() {
               </span>
             </h3>
             {desktopShortcuts ? (
-              <DesktopShortcutSettings />
+              <DesktopShortcutSettings shortcuts={appShortcuts} />
             ) : (
               desktopShortcuts === false && (
                 <>
@@ -816,6 +826,26 @@ export function SettingsScreen() {
                   label={t("settings.system.autostart.toggle")}
                 />
               </SettingRow>
+              {gameChat.x11 !== null && (
+                <SettingRow
+                  title={
+                    <span id="system.x11" tabIndex={-1}>
+                      {t("settings.system.x11.title")}
+                    </span>
+                  }
+                  desc={t("settings.system.x11.desc")}
+                >
+                  <Toggle
+                    checked={gameChat.x11}
+                    onChange={(on) =>
+                      void api
+                        .openThroughX11(on)
+                        .catch((error: unknown) => toast.error(errMsg(error)))
+                    }
+                    label={t("settings.system.x11.title")}
+                  />
+                </SettingRow>
+              )}
             </div>
           </Card>
 

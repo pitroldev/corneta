@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { findGameCategory, gameNames, sameCategory } from "./gameCategory";
+import {
+  findFirstCategory,
+  findGameCategory,
+  gameNames,
+  sameCategory,
+} from "./gameCategory";
 
 const CATALOG = [
   "Call of Duty",
@@ -93,6 +98,15 @@ it("asks without the number when the numbered name is unknown", async () => {
     "Counter-Strike",
   );
   expect(await findGameCategory("Diablo 4", strict)).toBeNull();
+});
+
+it("takes the first name that a platform knows", async () => {
+  const first = async (...names: string[]) =>
+    (await findFirstCategory(names, search))?.name ?? null;
+  expect(await first("Minecraft 1.21.4", "java")).toBe("Minecraft");
+  expect(await first("Window", "Terraria")).toBe("Terraria");
+  expect(await first("Window", "java")).toBeNull();
+  expect(await first()).toBeNull();
 });
 
 it("treats spellings of one game as the same category", () => {

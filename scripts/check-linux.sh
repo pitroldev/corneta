@@ -12,9 +12,11 @@ work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/corneta-linux-check.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
 pnpm contrib:app:build
+layer_shell=$(bash scripts/appimage-layer-shell.sh)
 node node_modules/@tauri-apps/cli/tauri.js bundle --bundles deb appimage \
   --config src-tauri/tauri.contributor.conf.json \
-  --config '{"bundle":{"active":true,"createUpdaterArtifacts":false}}'
+  --config '{"bundle":{"active":true,"createUpdaterArtifacts":false}}' \
+  --config "$layer_shell"
 shopt -s nullglob
 packages=("$CARGO_TARGET_DIR"/release/bundle/deb/*.deb)
 images=("$CARGO_TARGET_DIR"/release/bundle/appimage/*.AppImage)
@@ -38,6 +40,12 @@ done
 "$binaries/corneta-ffmpeg" -version
 "$binaries/corneta-mediamtx" --version
 python3 scripts/check-media-sidecar.py "$binaries/corneta-ffmpeg"
+[[ $(dpkg-deb -f "${packages[0]}" Recommends) == *libgtk-layer-shell0* ]]
+( cd "$work"; "${images[0]}" --appimage-extract usr/lib/libgtk-layer-shell.so.0 >/dev/null )
+[[ -f "$work/squashfs-root/usr/lib/libgtk-layer-shell.so.0" ]] || {
+  echo 'The AppImage cannot keep the chat over a game on Wayland.' >&2
+  exit 1
+}
 dbus-run-session -- xvfb-run -a bash scripts/check-linux-window.sh "$binaries/corneta" x11
 dbus-run-session -- bash scripts/check-linux-window.sh "$binaries/corneta" wayland
 dbus-run-session -- xvfb-run -a bash scripts/check-linux-window.sh "${images[0]}" x11

@@ -15,6 +15,7 @@ export function Modal({
   children,
   className,
   lockOutside = false,
+  onEscape,
   initialFocusRef,
 }: {
   title: string;
@@ -22,6 +23,8 @@ export function Modal({
   children: ReactNode;
   className?: string;
   lockOutside?: boolean;
+  /** Returns true when Escape was for something inside the dialog, which then stays open. */
+  onEscape?: () => boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -45,7 +48,7 @@ export function Modal({
               e.preventDefault();
           }}
           onEscapeKeyDown={(e) => {
-            if (lockOutside) e.preventDefault();
+            if (lockOutside || onEscape?.()) e.preventDefault();
           }}
           onOpenAutoFocus={(e) => {
             const active = document.activeElement;

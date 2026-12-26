@@ -48,7 +48,8 @@ fn folder(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-fn store(dir: &Path, bytes: &[u8]) -> std::io::Result<String> {
+/// Writes the bytes under a name made from them and returns it, without the extension.
+pub(crate) fn store(dir: &Path, bytes: &[u8], ext: &str) -> std::io::Result<String> {
     use std::io::Write;
     let name: String = Sha256::digest(bytes)
         .iter()
@@ -56,7 +57,7 @@ fn store(dir: &Path, bytes: &[u8]) -> std::io::Result<String> {
         .map(|byte| format!("{byte:02x}"))
         .collect();
     std::fs::create_dir_all(dir)?;
-    crate::config::replace_file(&dir.join(format!("{name}.jpg")), |file| {
+    crate::config::replace_file(&dir.join(format!("{name}.{ext}")), |file| {
         file.write_all(bytes)
     })?;
     Ok(name)
@@ -65,21 +66,11 @@ fn store(dir: &Path, bytes: &[u8]) -> std::io::Result<String> {
 /// None means the picker was cancelled.
 #[tauri::command]
 pub async fn pick_stream_cover(app: AppHandle) -> Result<Option<String>, String> {
-    use tauri_plugin_dialog::DialogExt;
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    app.dialog()
-        .file()
-        .add_filter(
-            Msg::StreamCoverFilter.now(),
-            &["png", "jpg", "jpeg", "webp", "bmp"],
-        )
-        .pick_file(move |file| {
-            let _ = tx.send(file);
-        });
-    let Some(file) = rx.await.map_err(|e| format!("join: {e}"))? else {
+    let label = Msg::StreamCoverFilter.now();
+    let pictures = &["png", "jpg", "jpeg", "webp", "bmp"];
+    let Some(picture) = crate::commands::choose_file(&app, &label, pictures).await? else {
         return Ok(None);
     };
-    let picture = file.into_path().map_err(|e| e.to_string())?;
     // A picture with another shape keeps its middle; coarser JPEG only when it would not fit.
     for quality in ["2", "6", "12"] {
         let command = app
@@ -106,7 +97,7 @@ pub async fn pick_stream_cover(app: AppHandle) -> Result<Option<String>, String>
             .ok_or_else(|| Msg::StreamCoverUnreadable.now())?;
         if bytes.len() <= MAX_BYTES {
             return tauri::async_runtime::spawn_blocking(move || {
-                store(&folder(&app)?, &bytes)
+                store(&folder(&app)?, &bytes, "jpg")
                     .map(Some)
                     .map_err(|e| e.to_string())
             })
@@ -140,20 +131,23 @@ fn in_use(config: &AppConfig, name: &str) -> bool {
 /// Covers no profile uses anymore. Only files this module wrote are touched.
 pub(crate) fn remove_unused(app: &AppHandle, config: &AppConfig) {
     if let Ok(dir) = folder(app) {
-        prune(&dir, SystemTime::now(), |name| in_use(config, name));
+        prune(&dir, SystemTime::now(), |file| {
+            file.strip_suffix(".jpg")
+                .is_some_and(|name| !in_use(config, name))
+        });
     }
 }
 
-fn prune(dir: &Path, now: SystemTime, in_use: impl Fn(&str) -> bool) {
+/// Deletes the stored files that `unused` points out by their file names.
+pub(crate) fn prune(dir: &Path, now: SystemTime, unused: impl Fn(&str) -> bool) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
     for path in entries.flatten().map(|entry| entry.path()) {
-        let ours = path.extension().is_some_and(|ext| ext == "jpg")
-            && path
-                .file_stem()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| valid_name(name) && !in_use(name));
+        let ours = path
+            .file_name()
+            .and_then(|file| file.to_str())
+            .is_some_and(|file| file.split('.').next().is_some_and(valid_name) && unused(file));
         let old = std::fs::metadata(&path)
             .and_then(|info| info.modified())
             .is_ok_and(|at| now.duration_since(at).is_ok_and(|age| age > KEEP_NEW));
@@ -171,10 +165,10 @@ mod tests {
     fn the_same_picture_always_has_the_same_name() {
         let dir = tempfile::tempdir().unwrap();
         let covers = dir.path().join("covers");
-        let name = store(&covers, b"picture").unwrap();
+        let name = store(&covers, b"picture", "jpg").unwrap();
         assert!(valid_name(&name), "{name}");
-        assert_eq!(store(&covers, b"picture").unwrap(), name);
-        assert_ne!(store(&covers, b"another").unwrap(), name);
+        assert_eq!(store(&covers, b"picture", "jpg").unwrap(), name);
+        assert_ne!(store(&covers, b"another", "jpg").unwrap(), name);
         assert_eq!(
             std::fs::read(covers.join(format!("{name}.jpg"))).unwrap(),
             b"picture"
@@ -198,16 +192,17 @@ mod tests {
     #[test]
     fn cleaning_keeps_covers_in_use_new_ones_and_files_from_elsewhere() {
         let dir = tempfile::tempdir().unwrap();
-        let used = store(dir.path(), b"used").unwrap();
-        let unused = store(dir.path(), b"unused").unwrap();
+        let used = store(dir.path(), b"used", "jpg").unwrap();
+        let unused = store(dir.path(), b"unused", "jpg").unwrap();
+        let unwanted = |file: &str| file != format!("{used}.jpg");
         std::fs::write(dir.path().join("photo.jpg"), b"not ours").unwrap();
         let exists = |name: &str| dir.path().join(format!("{name}.jpg")).is_file();
 
-        prune(dir.path(), SystemTime::now(), |name| name == used);
+        prune(dir.path(), SystemTime::now(), unwanted);
         assert!(exists(&used) && exists(&unused), "both were just written");
 
         let later = SystemTime::now() + KEEP_NEW * 2;
-        prune(dir.path(), later, |name| name == used);
+        prune(dir.path(), later, unwanted);
         assert!(exists(&used) && !exists(&unused));
         assert!(exists("photo"));
     }

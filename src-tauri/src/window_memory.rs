@@ -22,11 +22,11 @@ static CHANGED: Mutex<BTreeMap<String, Instant>> = Mutex::new(BTreeMap::new());
 
 /// Counts in points, which mean the same on every display.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-struct Frame {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
+pub struct Frame {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
 }
 
 /// `frame` is the one that a maximized window goes back to.
@@ -166,14 +166,24 @@ fn current(window: &WebviewWindow) -> Option<Place> {
         return None;
     }
     let maximized = window.is_maximized().ok()?;
-    Some(Place {
-        frame: if maximized { None } else { frame(window) },
-        maximized,
-    })
+    let frame = if maximized { None } else { frame(window) };
+    // Wayland does not tell where a window is. Out of every display, it opens in the middle once Corneta
+    // goes through X11, instead of in a corner.
+    #[cfg(target_os = "linux")]
+    let frame = if crate::linux_desktop::uses_wayland() {
+        frame.map(|frame| Frame {
+            x: -frame.width,
+            y: -frame.height,
+            ..frame
+        })
+    } else {
+        frame
+    };
+    Some(Place { frame, maximized })
 }
 
 #[cfg(target_os = "macos")]
-fn frame(window: &WebviewWindow) -> Option<Frame> {
+pub fn frame(window: &WebviewWindow) -> Option<Frame> {
     let scale = window.scale_factor().ok()?;
     let place = window.outer_position().ok()?.to_logical::<f64>(scale);
     let size = window.inner_size().ok()?.to_logical::<f64>(scale);
@@ -188,7 +198,7 @@ fn frame(window: &WebviewWindow) -> Option<Frame> {
 /// Tauri answers with what GTK told it during the last change, which can come before the window manager
 /// puts the window in its place.
 #[cfg(target_os = "linux")]
-fn frame(window: &WebviewWindow) -> Option<Frame> {
+pub fn frame(window: &WebviewWindow) -> Option<Frame> {
     use gtk::prelude::GtkWindowExt as _;
 
     let window = window.gtk_window().ok()?;

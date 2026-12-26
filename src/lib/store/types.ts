@@ -144,6 +144,8 @@ export interface State {
   bindChatRunning: () => () => void;
   connectChat: (t: T) => Promise<void>;
   disconnectChat: () => Promise<void>;
+  /** Opens Corneta again so that the chat can stay over the game. Only a refusal answers. */
+  reopenForGameChat: () => Promise<void>;
 
   alertStatuses: Record<string, { status: string }>;
   bindAlertStatus: () => () => void;

@@ -51,7 +51,7 @@ export const GAME_CHAT_SHORTCUTS = [
   },
 ] as const satisfies readonly AppShortcut[];
 
-/** Settings travel between systems, so one that a system lacks can still hold a key. */
+/** Settings travel between systems, so one that cannot put the chat over a game may still have its keys. */
 export function shortcuts(gameChat: boolean): readonly AppShortcut[] {
   return gameChat ? [...EVERYWHERE, ...GAME_CHAT_SHORTCUTS] : EVERYWHERE;
 }
@@ -131,12 +131,15 @@ export function desktopShortcutLabels(
   translate: (key: MessageKey) => string,
 ): DesktopShortcutLabels {
   const [live, mark, brb, up, down] = EVERYWHERE;
+  const [gameChat, corner] = GAME_CHAT_SHORTCUTS;
   return [
     translate(live.label),
     translate(mark.label),
     translate(brb.label),
     translate(up.label),
     translate(down.label),
+    translate(gameChat.label),
+    translate(corner.label),
   ];
 }
 

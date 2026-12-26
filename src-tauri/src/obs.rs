@@ -10,6 +10,7 @@ use tungstenite::Message;
 use crate::engine::ObsStats;
 use crate::i18n::Msg;
 
+mod backdrop;
 mod game;
 mod scene;
 pub use game::captured_game;
@@ -768,6 +769,53 @@ pub fn rename_browser_source(
     Ok(())
 }
 
+/// Gives every browser source that shows this overlay its new address, whatever the streamer called
+/// it, and returns how many there were.
+pub fn update_browser_sources(
+    host: &str,
+    port: u16,
+    password: &str,
+    url: &str,
+) -> Result<usize, String> {
+    let overlays = tauri::Url::parse(url)
+        .ok()
+        .and_then(|url| url.port_or_known_default())
+        .ok_or("invalid overlay address")?;
+    let page = crate::overlay::page_at(url, overlays);
+    let mut socket = connect_identify(host, port, password)?;
+    let list = request(&mut socket, "GetInputList", "corneta-inputs")?;
+    let mut updated = 0;
+    for input in list["inputs"].as_array().into_iter().flatten() {
+        if input["inputKind"] != "browser_source" {
+            continue;
+        }
+        let name = &input["inputName"];
+        let settings = request_with(
+            &mut socket,
+            "GetInputSettings",
+            "corneta-settings",
+            json!({ "inputName": name }),
+        )?;
+        let shown = settings
+            .pointer("/d/responseData/inputSettings/url")
+            .and_then(Value::as_str)
+            .and_then(|shown| crate::overlay::page_at(shown, overlays))
+            .is_some_and(|shown| Some(shown) == page);
+        if !shown {
+            continue;
+        }
+        let answer = request_with(
+            &mut socket,
+            "SetInputSettings",
+            "corneta-update",
+            json!({ "inputName": name, "inputSettings": { "url": url }, "overlay": true }),
+        )?;
+        updated += usize::from(req_ok(&answer));
+    }
+    let _ = socket.close(None);
+    Ok(updated)
+}
+
 /// Updating an existing source preserves its user-adjusted position.
 pub fn add_or_update_browser_source(
     host: &str,
@@ -920,7 +968,7 @@ pub fn poll_stats(
     password: &str,
     running: &Arc<AtomicBool>,
     mut on_stats: impl FnMut(ObsStats),
-    mut on_game: impl FnMut(Option<String>),
+    mut on_game: impl FnMut(Vec<String>),
 ) {
     let mut socket = match connect_identify(host, port, password) {
         Ok(s) => s,
@@ -941,7 +989,7 @@ pub fn poll_stats(
             break;
         }
         if round.is_multiple_of(GAME_EVERY) {
-            on_game(game::read(&mut socket).ok().flatten());
+            on_game(game::read(&mut socket).unwrap_or_default());
         }
         let stats = request(&mut socket, "GetStats", "corneta-stats");
         let status = request(&mut socket, "GetStreamStatus", "corneta-status");
@@ -1506,7 +1554,7 @@ mod tests {
     }
 
     /// Accepts one connection as an OBS that answers by request type and returns the requests it got.
-    fn fake_obs(answers: Value) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
+    pub(super) fn fake_obs(answers: Value) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
@@ -1584,6 +1632,42 @@ mod tests {
                     json!({ "inputName": "Alerts", "newInputName": "Chat" })
                 );
             }
+        }
+    }
+
+    #[test]
+    fn an_overlay_gets_its_new_address_under_any_name() {
+        let update = |shown: &str| {
+            let (port, obs) = fake_obs(json!({
+                "GetInputList": { "inputs": [
+                    { "inputName": "Camera", "inputKind": "dshow_input" },
+                    { "inputName": "my chat", "inputKind": "browser_source" },
+                ] },
+                "GetInputSettings": { "inputSettings": { "url": shown, "width": 600 } },
+            }));
+            let new = "http://127.0.0.1:7393/chat";
+            let updated = update_browser_sources("127.0.0.1", port, "", new).unwrap();
+            (updated, obs.join().unwrap().pop().unwrap())
+        };
+        let (updated, last) = update("http://localhost:7393/chat?pos=top&size=30");
+        assert_eq!(updated, 1);
+        assert_eq!(last["requestType"], "SetInputSettings");
+        assert_eq!(
+            last["requestData"],
+            json!({
+                "inputName": "my chat",
+                "inputSettings": { "url": "http://127.0.0.1:7393/chat" },
+                "overlay": true,
+            })
+        );
+        for other in [
+            "http://127.0.0.1:7393/alerts",
+            "http://localhost:8080/chat",
+            "https://example.invalid/chat",
+        ] {
+            let (updated, last) = update(other);
+            assert_eq!(updated, 0);
+            assert_eq!(last["requestType"], "GetInputSettings", "{other}");
         }
     }
 

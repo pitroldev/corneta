@@ -1,7 +1,6 @@
 import { Smile } from "lucide-react";
 import { type ReactNode } from "react";
 import { PlatformGlyph, Toggle } from "../../components/ui";
-import { useT } from "../../lib/i18n";
 import type { ChatPlatform } from "../../lib/types";
 import { cn } from "../../lib/utils";
 
@@ -52,44 +51,6 @@ export function FilterChip({
         </span>
       )}
     </button>
-  );
-}
-
-/** A small stream screen with an overlay in its place. */
-export function PreviewFrame({
-  position,
-  left,
-  children,
-}: {
-  position: string;
-  left?: boolean;
-  children: ReactNode;
-}) {
-  const t = useT();
-  return (
-    <div>
-      <p className="mb-1 text-xs font-bold text-ink-muted">
-        {t("overlay.preview")}
-      </p>
-      <div
-        className="flex aspect-video max-h-40 w-full rounded-md bg-black/60 p-2"
-        style={{
-          alignItems: position.startsWith("top")
-            ? "flex-start"
-            : position.startsWith("bottom")
-              ? "flex-end"
-              : "center",
-          justifyContent:
-            position.endsWith("left") || left
-              ? "flex-start"
-              : position.endsWith("right")
-                ? "flex-end"
-                : "center",
-        }}
-      >
-        {children}
-      </div>
-    </div>
   );
 }
 

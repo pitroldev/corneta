@@ -74,6 +74,7 @@ tauri = { version = "2.11.5", features = ["test"] }
 ashpd = { version = "0.13.13", default-features = false, features = ["global_shortcuts", "async-io"] }
 futures-util = { version = "0.3.33", default-features = false }
 # Keep GTK bindings aligned with Tauri.
+gdkx11 = "0.18"
 gtk = "0.18"
 libc = "0.2"
 nix = { version = "0.31.3", default-features = false, features = ["net"] }
@@ -90,7 +91,7 @@ zbus = { version = "5.18.0", default-features = false }
 tauri-plugin-window-state = "2.4.1"
 winreg = "0.55"
 windows-future = "0.3.2"
-windows = { version = "0.62.2", features = ["ApplicationModel", "Media_Core", "Media_SpeechSynthesis", "Storage_Streams", "Services_Store", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Globalization", "Win32_Storage_FileSystem", "Win32_System_Performance", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows = { version = "0.62.2", features = ["ApplicationModel", "Media_Core", "Media_SpeechSynthesis", "Storage_Streams", "Services_Store", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Globalization", "Win32_Graphics_DirectWrite", "Win32_Storage_FileSystem", "Win32_System_Performance", "Win32_System_IO", "Win32_System_Ioctl", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
 # Keep COM bindings aligned with Wry; mixing versions produces incompatible interfaces.
 webview2-com = "=0.39.1"
 

@@ -8,7 +8,6 @@ export const main: Record<keyof typeof pt, string> = {
   "settings.deck.terms": "celular teléfono móvil emparejar control remoto",
   "settings.log.terms": "registros logs diagnóstico registro de errores",
   "settings.hotkey.terms": "marcador marcar momento atajo tecla",
-  "overlay.preview": "Vista previa local",
   "overlay.install": "Instalación y URL",
   "overlay.update": "Actualizar en OBS",
   "overlay.test": "Enviar prueba a OBS",
@@ -367,6 +366,11 @@ export const main: Record<keyof typeof pt, string> = {
     "Cerré tu sesión de {label} en este equipo, pero no pude confirmar que el acceso terminó allá. Si quieres, quita Corneta en las conexiones de tu cuenta.",
   "chat.loginrow.unavailable": "no disponible en esta versión",
   "chat.loginrow.waiting": "esperando…",
+  "chat.game.button": "Usa el botón de la pantalla Chat de Corneta.",
+  "chat.game.button.or": "O usa el botón de la pantalla Chat de Corneta.",
+  "chat.game.capture": "En OBS, captura solo el juego",
+  "chat.game.capture.how":
+    "Si capturas toda la pantalla, el chat sale en el stream.",
   "chat.game.clicks": "Los clics van al juego.",
   "chat.game.corner": "Cambiar de esquina",
   "chat.game.enter": "Modo juego",
@@ -375,10 +379,17 @@ export const main: Record<keyof typeof pt, string> = {
   "chat.game.move.how": "Sal y arrastra la ventana.",
   "chat.game.on": "Modo juego activado",
   "chat.game.quiet": "Los mensajes aparecen aquí.",
+  "chat.game.reopen.body":
+    "Es un momento, y vuelve con el chat por encima del juego.",
+  "chat.game.reopen.later": "Ahora no",
+  "chat.game.reopen.now": "Abrir de nuevo",
+  "chat.game.reopen.title": "Corneta necesita reabrirse",
   "chat.game.taskbar": "Haz clic en el chat en la barra de tareas.",
   "chat.game.taskbar.or": "O haz clic en el chat en la barra de tareas.",
   "chat.game.title":
     "Pone el chat por encima del juego, sin fondo. Los clics van al juego y tu audiencia no lo ve. El juego tiene que estar en ventana sin bordes. Antes, arrastra la ventana al lugar que quieras.",
+  "chat.game.title.captured":
+    "Pone el chat por encima del juego, sin fondo. Los clics van al juego. En OBS, captura solo el juego: si capturas toda la pantalla, el chat sale en el stream. Antes, arrastra la ventana al lugar que quieras.",
   "chat.mod.action.ban": "Banear",
   "chat.mod.action.delete": "Borrar",
   "chat.mod.action.timeout": "Timeout 10 min",
@@ -387,6 +398,34 @@ export const main: Record<keyof typeof pt, string> = {
   "chat.mod.kickReconnect":
     "Para dar timeout y banear en Kick, Corneta necesita un permiso más.",
   "chat.mod.timeout": "Di 10 min de timeout",
+  "chat.color.black": "negro",
+  "chat.color.blue": "azul",
+  "chat.color.brown": "marrón",
+  "chat.color.gray": "gris",
+  "chat.color.green": "verde",
+  "chat.color.lime": "lima",
+  "chat.color.orange": "naranja",
+  "chat.color.pink": "rosa",
+  "chat.color.purple": "violeta",
+  "chat.color.red": "rojo",
+  "chat.color.sky": "celeste",
+  "chat.color.teal": "turquesa",
+  "chat.color.white": "blanco",
+  "chat.color.yellow": "amarillo",
+  "chat.look.alerts": "Usarlo también en las alertas",
+  "chat.look.color": "Color",
+  "chat.look.color.own": "Otro color",
+  "chat.look.fill": "Fondo",
+  "chat.look.fill.balloon": "Globo",
+  "chat.look.fill.band": "Franja",
+  "chat.look.fill.box": "Caja",
+  "chat.look.fill.none": "Sin",
+  "chat.look.letters": "Letra",
+  "chat.look.letters.base": "Normal",
+  "chat.look.letters.pixel": "Píxel",
+  "chat.look.letters.round": "Redonda",
+  "chat.look.open": "Personalizar",
+  "chat.look.title": "El estilo de tu canal",
   "chat.overlay.addToObs": "Agregar en OBS",
   "chat.overlay.added.toast": "Puse el overlay de {block} en OBS",
   "chat.overlay.aria.alertPosition": "Posición del overlay de alertas",
@@ -401,6 +440,10 @@ export const main: Record<keyof typeof pt, string> = {
   "chat.overlay.aria.highlightPosition": "Posición del mensaje destacado",
   "chat.overlay.aria.highlightTheme": "Tema del mensaje destacado",
   "chat.overlay.aria.maxMessages": "Máximo de mensajes",
+  "chat.overlay.asleep":
+    "**Cierra y abre OBS** para que aparezca este overlay.",
+  "chat.overlay.asleep.live":
+    "**Después del directo, cierra y abre OBS** para que aparezca este overlay.",
   "chat.overlay.block.alerts": "Alertas",
   "chat.overlay.block.chat": "Chat",
   "chat.overlay.block.counter": "Contador",
@@ -443,8 +486,10 @@ export const main: Record<keyof typeof pt, string> = {
   "chat.overlay.pos.top": "Arriba",
   "chat.overlay.pos.topLeft": "Esquina sup. izquierda",
   "chat.overlay.pos.topRight": "Esquina sup. derecha",
-  "chat.overlay.reAddNote":
-    "¿Cambiaste una opción? Haz clic en **Agregar en OBS** otra vez (o actualiza la URL de la fuente allá).",
+  "chat.overlay.outdated":
+    "OBS todavía usa la dirección antigua de este overlay. Parte de lo que cambias aquí no llega.",
+  "chat.overlay.preview.closed":
+    "No pude abrir la vista previa de tu código. Cierra el editor y ábrelo de nuevo.",
   "chat.overlay.reopenTab":
     "Overlay activo: vuelve a abrir esta pestaña para ver las URLs.",
   "chat.overlay.scale.lg": "Grande",
@@ -458,6 +503,10 @@ export const main: Record<keyof typeof pt, string> = {
   "chat.overlay.test.alerts": "Envié una alerta de prueba: mírala en OBS 📣",
   "chat.overlay.test.chat": "Envié un mensaje de prueba: míralo en OBS",
   "chat.overlay.test.highlight": "Envié un destacado de prueba: míralo en OBS",
+  "chat.overlay.updated.none":
+    "No encontré este overlay en OBS. Copia la dirección nueva y pégala en lugar de la anterior.",
+  "chat.overlay.updated.toast":
+    "El overlay de {block} ya usa la dirección nueva",
   "chat.popout.alertFont": "Letra de las alertas",
   "chat.popout.alertsFirst": "Alertas antes del chat",
   "chat.popout.bothLayout.arrangement": "Disposición",
@@ -2384,6 +2433,9 @@ export const main: Record<keyof typeof pt, string> = {
     "Tu sistema no muestra iconos en la bandeja, así que al cerrar la ventana sales de Corneta. En GNOME, la extensión AppIndicator trae los iconos de vuelta.",
   "settings.system.tray.title": "Minimizar a la bandeja al cerrar",
   "settings.system.tray.toggle": "Minimizar a la bandeja",
+  "settings.system.x11.desc":
+    "Abre Corneta con X11, la única forma de que el chat quede por encima del juego en tu sistema. Si la imagen se ve borrosa, desactívalo. Se aplica la próxima vez que se abra.",
+  "settings.system.x11.title": "Chat por encima del juego",
   "settings.record.chat.hint":
     "Guarda quién dijo qué, para que revises el chat junto con el video. Se queda solo en tu equipo: Corneta no recibe copia.",
   "settings.record.chat.label": "Grabar el chat",

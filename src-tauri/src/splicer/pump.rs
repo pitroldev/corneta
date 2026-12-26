@@ -31,6 +31,9 @@ const PUBLISHER_MAX_WAIT_MS: u64 = 4_000;
 const PUBLISHER_QUIET_MS: u64 = 60_000;
 /// Balance transient-stall tolerance against visible freezes before switching to the slate.
 const HOLD_MS: u64 = 600;
+/// OBS sends at once what it held back, and FFmpeg reads a command each tenth of a second. Without
+/// this wait, the first frames back keep the crop of the pause screen.
+const CROP_LEAD: Duration = Duration::from_millis(150);
 const RESPAWN_MS: u64 = 1500;
 const INPUT_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
 const SETUP_DEADLINE_MS: u64 = 8_000;
@@ -804,6 +807,7 @@ fn setup_and_pump(
         let shows = (state == State::Copy).then_some(v_epoch);
         if let (true, Some(from)) = (shows.is_some() || showing_slate, published_from) {
             if told != Some(shows) {
+                let back = told == Some(None);
                 told = Some(shows);
                 let _ = opts.program.send(match shows {
                     Some(epoch) => {
@@ -817,6 +821,9 @@ fn setup_and_pump(
                         from_ms: i64::from(slate_base_dts) + 1 - from,
                     },
                 });
+                if back && opts.scene_crops.load(Ordering::Relaxed) {
+                    std::thread::sleep(CROP_LEAD);
+                }
             }
         }
 

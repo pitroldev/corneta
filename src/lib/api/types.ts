@@ -1,4 +1,6 @@
 import type { I18n } from "../i18n";
+import type { Surface } from "../../overlay/look";
+import type { OwnFile } from "../../overlay/media";
 import type { AccountPlatform } from "../../platforms";
 
 /** Matches the native `shortcut::Action`. */
@@ -12,17 +14,32 @@ export type ShortcutAction =
   | "chatCorner";
 /** Matches the native `game_chat::GameChat`. */
 export type GameChatState = {
-  /** Whether this system can leave the chat out of every capture. */
+  /** Whether the chat can stay over a game now. */
   available: boolean;
   on: boolean;
   /** In the upper half of the screen, where the messages start at the top of the window. */
   upper: boolean;
+  /** Over a game it stays where the streamer left the window, instead of only in the corners. */
+  draggable: boolean;
+  /**
+   * Whether Corneta opens through X11, on a desktop where only that keeps the chat over a game, such as
+   * GNOME on Wayland. Null everywhere else.
+   */
+  x11: boolean | null;
 };
 export type DesktopShortcutOperation =
   "status" | "restore" | "enable" | "configure" | "disable";
 export type DesktopShortcutStatus = { active: boolean; canConfigure: boolean };
-/** One name per action that Linux desktops offer, in the order of the native `Action::ALL`. */
-export type DesktopShortcutLabels = [string, string, string, string, string];
+/** One name per action, in the order of the native `Action::ALL`. */
+export type DesktopShortcutLabels = [
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+  string,
+];
 import {
   type TelemetryChoice,
   type TelemetryStatus,
@@ -57,6 +74,7 @@ import type {
   SessionMeta,
   StreamOverrides,
   Viewers,
+  StreamAlert,
 } from "../types";
 
 /** How a platform took a title, category, tags or cover. */
@@ -277,8 +295,8 @@ export interface CornetaApi {
   streamCover(name: string): Promise<string>;
   /** Best effort: a platform that fails only leaves its matches out. */
   searchStreamCategories(query: string): Promise<CategorySuggestion[]>;
-  /** Title of the game window the OBS scene on air captures; null when OBS cannot tell. */
-  capturedGame(): Promise<string | null>;
+  /** What the game in the OBS scene on air may be called, best name first; empty when nobody can tell. */
+  capturedGame(): Promise<string[]>;
   /** Saves the user's own OAuth app for an account and switches to it. */
   accountSaveOwnCredentials(
     platform: AccountPlatform,
@@ -316,6 +334,10 @@ export interface CornetaApi {
   gameChat(): Promise<GameChatState>;
   /** Opens the floating chat when it is closed. */
   setGameChat(on: boolean): Promise<void>;
+  /** Applies the next time Corneta opens. */
+  openThroughX11(on: boolean): Promise<void>;
+  /** Opens Corneta again through X11, with the chat over the game. Only a refusal answers. */
+  reopenForGameChat(): Promise<void>;
   subscribeGameChat(cb: (state: GameChatState) => void): () => void;
   accountChatChannels(): Promise<AccountChatChannel[]>;
   subscribeChat(
@@ -388,6 +410,8 @@ export interface CornetaApi {
   obsScenePictures(
     scenes: string[],
     onPicture: (scene: string, picture: string) => void,
+    /** False leaves out the overlays that Corneta itself draws. */
+    overlays?: boolean,
   ): Promise<void>;
   /** Restores the OBS video saved before Corneta's first adjustment. */
   obsVideoUndo(): Promise<void>;
@@ -422,7 +446,12 @@ export interface CornetaApi {
   overlayStart(): Promise<OverlayInfo>;
   overlayStop(): Promise<void>;
   overlayStatus(): Promise<OverlayInfo | null>;
-  overlayTest(): Promise<void>;
+  /**
+   * The page of an overlay, for a preview to tell it what to draw. Null while the overlays are off.
+   */
+  overlayPage(surface: Surface): Promise<string | null>;
+  /** Sends an example to the alerts in OBS. */
+  overlayTest(alert?: StreamAlert): Promise<void>;
   overlayChatTest(): Promise<void>;
   overlayHighlightMessage(message: ChatMessage): Promise<ChatMessage>;
   overlayClearHighlight(): Promise<void>;
@@ -430,6 +459,14 @@ export interface CornetaApi {
   overlayHighlightTest(): Promise<void>;
   subscribeHighlight(cb: (message: ChatMessage | null) => void): () => void;
   overlayObsAddSource(url: string, sourceName?: string): Promise<void>;
+  /** Changes the address of an overlay already in OBS; returns how many sources showed it. */
+  overlayObsUpdateSource(url: string): Promise<number>;
+  /** Copies a picture or a sound of the streamer into Corneta; null means they cancelled. */
+  overlayMediaPick(sound: boolean): Promise<OwnFile | null>;
+  /** Null means the copy is gone. */
+  overlayMedia(file: string): Promise<Blob | null>;
+  /** Font families installed on this computer. */
+  installedFonts(): Promise<string[]>;
   /** Calls back with every counter now and after each change, wherever it was made. */
   subscribeCounters(cb: (counters: CounterState[]) => void): () => void;
   /** Resolves with the new value. */
@@ -478,4 +515,8 @@ export interface OverlayInfo {
   highlightUrl: string;
   /** Counter overlay URL; the page gets its position and size from Corneta. */
   counterUrl: string;
+  /** Overlays open in OBS with an old address or page, which ignore some settings. */
+  outdated: Surface[];
+  /** Overlays that OBS has and only opens after it starts again. */
+  asleep: Surface[];
 }

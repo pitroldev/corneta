@@ -18,9 +18,10 @@ env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
   bash scripts/prepare-appimage-tools.sh
 runtime="$XDG_CACHE_HOME/tauri/runtime-$arch"
 cli=node_modules/@tauri-apps/cli/tauri.js
+layer_shell=$(bash scripts/appimage-layer-shell.sh)
 env -u TAURI_SIGNING_PRIVATE_KEY -u TAURI_SIGNING_PRIVATE_KEY_PASSWORD \
   LDAI_RUNTIME_FILE="$runtime" node "$cli" build --bundles deb appimage --config src-tauri/tauri.release.conf.json \
-    --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked
+    --config '{"bundle":{"createUpdaterArtifacts":false}}' --config "$layer_shell" -- --locked
 
 bundle=$(realpath "${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle")
 deb="$bundle/deb/Corneta_${version}_${deb_arch}.deb"

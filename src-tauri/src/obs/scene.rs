@@ -420,19 +420,33 @@ pub fn scenes(
     Ok((scene_names(&list), on_air))
 }
 
+/// OBS stops drawing while it takes one, and it may be live.
+pub(super) fn pause_between_pictures() {
+    std::thread::sleep(Duration::from_millis(50));
+}
+
 /// A small picture of each scene, on air or not, as a data URL. `deliver` returns false to stop.
 pub fn scene_pictures(
     host: &str,
     port: u16,
     password: &str,
     scenes: &[String],
+    without_overlays: Option<u16>,
     mut deliver: impl FnMut(&str, &str) -> bool,
 ) -> Result<(), super::ConnErr> {
     let mut socket = super::connect_identify(host, port, password)?;
     for (index, scene) in scenes.iter().enumerate() {
         if index > 0 {
-            // OBS stops drawing while it takes one, and it may be live.
-            std::thread::sleep(Duration::from_millis(50));
+            pause_between_pictures();
+        }
+        if let Some(overlays) = without_overlays {
+            let bare = super::backdrop::picture(&mut socket, scene, overlays);
+            if let Some(picture) = bare.ok().flatten() {
+                if !deliver(scene, &picture) {
+                    break;
+                }
+                continue;
+            }
         }
         let answer = super::request_with(
             &mut socket,

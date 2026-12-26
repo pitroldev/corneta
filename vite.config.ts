@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { posthogSourceMaps } from "./scripts/posthog-source-maps.ts";
@@ -32,6 +32,23 @@ const shouldUploadSourceMaps = Boolean(
   !telemetryBuildDisabled && sourceMapCredentialsValid,
 );
 
+/**
+ * The streamer's code runs in a page without an origin, which reads even its own scripts as another
+ * site's. Only that page gets this answer, and only for the files a build would publish.
+ */
+const PUBLIC = /^\/(?:@vite\/|@id\/|src\/|assets\/|node_modules\/)/;
+const forTheFrame: Connect.NextHandleFunction = (request, response, next) => {
+  if (request.headers.origin === "null" && PUBLIC.test(request.url ?? ""))
+    response.setHeader("Access-Control-Allow-Origin", "*");
+  next();
+};
+const frameOrigin: Plugin = {
+  name: "corneta-frame-origin",
+  configureServer: ({ middlewares }) => void middlewares.use(forTheFrame),
+  configurePreviewServer: ({ middlewares }) =>
+    void middlewares.use(forTheFrame),
+};
+
 export default defineConfig(({ command }) => ({
   // Isolated build profiles must never compile the maintainer's .env.
   envDir:
@@ -41,6 +58,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    frameOrigin,
     ...(command === "build" && shouldUploadSourceMaps
       ? [
           posthogSourceMaps({
@@ -120,6 +138,8 @@ export default defineConfig(({ command }) => ({
         main: "index.html",
         chat: "chat.html",
         deck: "deck.html",
+        overlay: "overlay.html",
+        frame: "overlay-frame.html",
       },
     },
   },

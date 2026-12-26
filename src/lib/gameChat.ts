@@ -1,4 +1,11 @@
+import { IS_WINDOWS } from "./api/runtime";
+import type { MessageKey } from "./i18n";
 import type { Alert, ChatMessage, ChatPlatform } from "./types";
+
+/** Only Windows leaves the chat over a game out of a capture of the whole screen. */
+export const GAME_CHAT_TITLE: MessageKey = IS_WINDOWS
+  ? "chat.game.title"
+  : "chat.game.title.captured";
 
 export type GameLine =
   | { kind: "chat"; id: string; message: ChatMessage }

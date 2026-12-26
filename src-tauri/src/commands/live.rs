@@ -921,6 +921,7 @@ async fn start_engine_inner(
             force_slate: force_brb,
             config: config.clone(),
             program,
+            scene_crops: follow_scenes.clone(),
         };
         let (app_c, run_c, sig_c, slate_c) = (
             app.clone(),

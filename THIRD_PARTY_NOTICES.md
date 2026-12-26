@@ -62,12 +62,17 @@ The exact dependencies are in `src-tauri/Cargo.lock` and `pnpm-lock.yaml`. CI ru
 `cargo audit` and `cargo deny check`; a release must attach the license inventory generated
 for the published version.
 
+The overlay pages carry jQuery 3 and Animate.css 3, both under the **MIT License**, because themes
+made for Streamlabs count on them.
+
 ## Fonts and icons
 
-The Inter and Baloo 2 families come from the `@fontsource-variable/inter`
-and `@fontsource/baloo-2` packages, under the **SIL Open Font License 1.1**, with their
-authors' notices in the `LICENSE` files of the installed packages. Preserve those
-files and notices when distributing the assets; do not associate the fonts with the code's MIT license.
+The Inter and Baloo 2 families of the interface and the 119 families offered for the overlays
+come from the `@fontsource-variable/*` and `@fontsource/*` packages listed in `package.json`.
+They are under the **SIL Open Font License 1.1**, except Chewy, Luckiest Guy, Permanent Marker,
+Rock Salt, Satisfy, Special Elite and Ultra, which are under the **Apache License 2.0**. Their
+authors' notices are in the `LICENSE` files of the installed packages. Preserve those files and
+notices when distributing the assets; do not associate the fonts with the code's MIT license.
 
 Lucide declares **ISC** and includes **MIT** notices for the icons derived from Feather.
 Simple Icons declares **CC0-1.0**, which does not remove trademark and other rights

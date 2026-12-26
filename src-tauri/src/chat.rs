@@ -772,8 +772,8 @@ pub(crate) fn emit_poll(
     }
 }
 
-#[derive(Serialize, Clone, Debug, Default)]
-#[serde(rename_all = "camelCase")]
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Alert {
     pub id: String,
     pub platform: String, // A chat provider id, or an alert service such as streamlabs.
@@ -1632,6 +1632,15 @@ mod tests {
         assert_eq!(bounded.seen.len(), NATIVE_DEDUP_CAP);
 
         assert!(bounded.accept(&native_message("canal", Some("id-0"))));
+    }
+
+    #[test]
+    fn an_example_alert_brings_only_what_viewers_see() {
+        let alert: Alert = serde_json::from_value(serde_json::json!({
+            "kind": "tip", "user": "maria", "platform": "streamlabs", "amount": 25,
+        }))
+        .expect("the example the style editor sends");
+        assert_eq!((alert.kind.as_str(), alert.amount), ("tip", Some(25.0)));
     }
 
     use super::parse_amount;

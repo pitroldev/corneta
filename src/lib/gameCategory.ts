@@ -61,7 +61,7 @@ function fit(names: string[], category: string): number {
   return 0;
 }
 
-/** The category of the game in that window; null when no platform has one that fits. */
+/** The category of the game with that name; null when no platform has one that fits. */
 export async function findGameCategory(
   title: string,
   search: (query: string) => Promise<CategorySuggestion[]>,
@@ -80,6 +80,18 @@ export async function findGameCategory(
     if (best && best.score >= EXACT - asked) break;
   }
   return best?.category ?? null;
+}
+
+/** On macOS and Linux a game can show under the name of what runs it, such as Java, or under its own. */
+export async function findFirstCategory(
+  names: string[],
+  search: (query: string) => Promise<CategorySuggestion[]>,
+): Promise<CategorySuggestion | null> {
+  for (const name of names) {
+    const category = await findGameCategory(name, search);
+    if (category) return category;
+  }
+  return null;
 }
 
 export const sameCategory = (a: string, b: string) =>

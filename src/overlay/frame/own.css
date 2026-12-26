@@ -1,0 +1,65 @@
+/* What a page of the streamer starts from. Everything here loses to whatever the page says. */
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--size);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+[hidden] {
+  display: none !important;
+}
+:where(.emote, .badge, .gif, .logo, .icon, .stack) {
+  width: auto;
+  vertical-align: -0.2em;
+}
+:where(.emote) {
+  height: 1.5em;
+  margin: 0 1px;
+  vertical-align: -0.4em;
+}
+:where(.emote.giant) {
+  height: 4em;
+}
+:where(.gif) {
+  max-height: 6em;
+  max-width: 100%;
+}
+:where(.stack) {
+  display: inline-grid;
+}
+:where(.stack > *) {
+  grid-area: 1 / 1;
+}
+:where(img.badge) {
+  height: 1em;
+  margin-right: 0.25em;
+}
+:where(span.badge) {
+  display: inline-block;
+  margin-right: 0.35em;
+  padding: 0 0.4em;
+  border-radius: 0.4em;
+  font-size: 0.62em;
+  font-weight: 800;
+}
+:where(.logo, .icon) {
+  height: 1em;
+}
+:where(.picture) {
+  max-width: 100%;
+}

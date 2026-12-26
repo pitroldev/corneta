@@ -13,9 +13,16 @@ export interface ChatProviderSpec {
   name: string;
   /** Brand color for platforms without a destination preset. */
   color: string;
+  /** Lighter brand color for the small marks viewers see over a dark game. */
+  overlayColor?: string;
   /** SVG path for platforms without a destination preset, in a 24×24 box. */
   icon?: string;
   experimental?: boolean;
+  /**
+   * How themes made for Streamlabs know this chat: the name of the account, and whether a message
+   * arrives with the fields of the YouTube API. The others come with the tags of Twitch.
+   */
+  themes: { account: string; api?: boolean };
   /** Account whose login lets this source send and moderate. */
   account?: AccountPlatform;
   /** "session": over the source's own chat connection (Twitch IRC); "account": through the signed-in API. */

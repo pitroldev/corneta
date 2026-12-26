@@ -33,10 +33,50 @@ struct Encoder {
     slots: SceneSlots,
     /// The crop its filters have whenever FFmpeg builds them.
     first: usize,
-    /// The last crop asked for, on screen or about to be.
-    slot: usize,
+    /// The crops asked for since then and the time each one is for, on the clock of its input.
+    asked: VecDeque<(f64, usize)>,
     /// Where its timeline starts on the one of its input and when it said so; commands wait for it.
     start: Option<(f64, Instant)>,
+}
+
+impl Encoder {
+    fn slot_at(&self, at_ms: f64) -> usize {
+        let asked = self.asked.iter().rev().find(|(at, _)| *at <= at_ms);
+        asked.map_or(self.first, |(_, slot)| *slot)
+    }
+
+    /// The commands that make it follow `shown` from `from_ms` on, which is `now` or still to come.
+    ///
+    /// FFmpeg cannot take a command back, so one that is no longer wanted is answered in its time. It
+    /// reads one each tenth of a second, so the first ones to matter go first and none goes in vain.
+    fn follow(&mut self, shown: &VecDeque<Shown>, from_ms: f64, now: bool) -> Vec<String> {
+        let Some((start_ms, _)) = self.start else {
+            return Vec::new();
+        };
+        let changes = shown.iter().filter_map(|shown| shown.at_ms);
+        let asked = self.asked.iter().map(|(at, _)| *at);
+        let later = changes.chain(asked).filter(|at| *at > from_ms);
+        let mut times: Vec<_> = std::iter::once(from_ms).chain(later).collect();
+        times.sort_by(f64::total_cmp);
+        let mut commands = Vec::new();
+        for at_ms in times {
+            let on_screen = shown.iter().rev().find(|shown| there(shown.at_ms, at_ms));
+            let Some(on_screen) = on_screen else {
+                continue;
+            };
+            let slot = self.slots.slot(on_screen.scene.as_deref());
+            if slot != self.slot_at(at_ms) {
+                let at = (!now || at_ms > from_ms).then_some(at_ms - start_ms);
+                commands.push(crop_command(slot, at));
+                let next = self.asked.partition_point(|(at, _)| *at <= at_ms);
+                self.asked.insert(next, (at_ms, slot));
+            }
+        }
+        while self.asked.len() > KEPT {
+            self.asked.pop_front();
+        }
+        commands
+    }
 }
 
 /// The encoders of one live that change crops, by the key of their process.
@@ -77,7 +117,7 @@ impl SceneCrops {
         let encoder = Encoder {
             slots,
             first: slot,
-            slot,
+            asked: VecDeque::new(),
             start: None,
         };
         self.encoders.insert(id, encoder);
@@ -88,29 +128,23 @@ impl SceneCrops {
     }
 
     /// Fills the picture from `at_ms` on.
-    fn show(&mut self, scene: Option<String>, at_ms: Option<f64>) -> Commands {
-        let after = |shown: &Shown| at_ms.is_some_and(|at| shown.at_ms.is_some_and(|t| t > at));
-        // FFmpeg cannot take a command back, so the ones this comes before are answered in their time.
-        let overtaken = self.shown.iter().filter(|shown| after(shown));
-        let times: Vec<_> = std::iter::once(at_ms)
-            .chain(overtaken.map(|shown| shown.at_ms))
-            .collect();
+    fn show(&mut self, scene: Option<String>, at_ms: Option<f64>) {
+        self.shown.retain(|shown| {
+            let times = shown.at_ms.zip(at_ms);
+            times.is_none_or(|(before, at)| before <= at)
+        });
+        keep(&mut self.shown, Shown { scene, at_ms });
+    }
+
+    /// Tells every encoder what is shown from `from_ms` on.
+    fn follow(&mut self, from_ms: Option<f64>) -> Commands {
         let mut commands = Vec::new();
         for (id, encoder) in &mut self.encoders {
-            let Some((start_ms, _)) = encoder.start else {
-                continue;
-            };
-            let slot = encoder.slots.slot(scene.as_deref());
-            if slot != encoder.slot || times.len() > 1 {
-                encoder.slot = slot;
-                commands.extend(times.iter().map(|at| {
-                    let local_ms = at.map(|at| at - start_ms);
-                    (id.clone(), crop_command(slot, local_ms))
-                }));
-            }
+            // Without a time it comes after everything asked for.
+            let last = encoder.asked.back().map_or(f64::MIN, |(at, _)| *at);
+            let own = encoder.follow(&self.shown, from_ms.unwrap_or(last), from_ms.is_none());
+            commands.extend(own.into_iter().map(|command| (id.clone(), command)));
         }
-        self.shown.retain(|shown| !after(shown));
-        keep(&mut self.shown, Shown { scene, at_ms });
         commands
     }
 
@@ -126,14 +160,16 @@ impl SceneCrops {
             Some(0)
         };
         let at_ms = change.at_ms.zip(offset).map(|(at, ms)| at + ms as f64);
-        self.show(Some(change.scene), at_ms)
+        self.show(Some(change.scene), at_ms);
+        self.follow(at_ms)
     }
 
     fn program(&mut self, shows: Program) -> Commands {
         let (from_ms, offset_ms) = match shows {
             Program::Pause { from_ms } => {
                 self.paused = true;
-                return self.show(None, Some(from_ms as f64));
+                self.show(None, Some(from_ms as f64));
+                return self.follow(Some(from_ms as f64));
             }
             Program::Obs { from_ms, offset_ms } => (from_ms, offset_ms),
         };
@@ -142,12 +178,11 @@ impl SceneCrops {
         let first = (from_ms - offset_ms) as f64;
         let on_air = self.scenes.iter().rposition(|s| there(s.at_ms, first));
         let scenes = self.scenes.iter().skip(on_air.unwrap_or(0));
-        let mut commands = Vec::new();
         for SceneChange { scene, at_ms } in scenes.cloned().collect::<Vec<_>>() {
             let obs_ms = at_ms.map_or(first, |at| at.max(first));
-            commands.extend(self.show(Some(scene), Some(obs_ms + offset_ms as f64)));
+            self.show(Some(scene), Some(obs_ms + offset_ms as f64));
         }
-        commands
+        self.follow(Some(from_ms as f64))
     }
 
     /// The commands that take filters just built to what their input shows.
@@ -155,21 +190,8 @@ impl SceneCrops {
         let Some(encoder) = self.encoders.get_mut(id) else {
             return Vec::new();
         };
-        let Some((start_ms, _)) = encoder.start else {
-            return Vec::new();
-        };
-        let on_screen = self.shown.iter().rposition(|s| there(s.at_ms, now_ms));
-        let mut commands = Vec::new();
-        for shown in self.shown.iter().skip(on_screen.unwrap_or(0)) {
-            let slot = encoder.slots.slot(shown.scene.as_deref());
-            if slot != encoder.slot {
-                encoder.slot = slot;
-                let at_ms = shown.at_ms.filter(|at| *at > now_ms);
-                let command = crop_command(slot, at_ms.map(|at| at - start_ms));
-                commands.push((id.to_owned(), command));
-            }
-        }
-        commands
+        let own = encoder.follow(&self.shown, now_ms, true).into_iter();
+        own.map(|command| (id.to_owned(), command)).collect()
     }
 
     /// The encoder says where its timeline starts.
@@ -186,7 +208,7 @@ impl SceneCrops {
         let Some(encoder) = self.encoders.get_mut(id) else {
             return Vec::new();
         };
-        encoder.slot = encoder.first;
+        encoder.asked.clear();
         let Some((start_ms, at)) = encoder.start else {
             return Vec::new();
         };
@@ -409,12 +431,37 @@ mod tests {
         live.change(to("Sem recorte", Some(4_000.0)));
         live.change(to("Papo", Some(5_000.0)));
         let pause = live.program(Program::Pause { from_ms: 3_000 });
-        assert_eq!(of(pause, "a"), ["3.000 0", "4.000 0", "5.000 0"]);
+        assert_eq!(of(pause, "a"), ["3.000 0", "5.000 0"]);
         let back = live.program(Program::Obs {
             from_ms: 9_000,
             offset_ms: 0,
         });
         assert_eq!(of(back, "a"), ["9.000 2"]);
+    }
+
+    #[test]
+    fn a_pause_shorter_than_the_change_it_overtook_leaves_no_old_crop() {
+        let paused = || {
+            let mut live = spliced(0);
+            live.change(to("Jogo", None));
+            run(&mut live, "a", 1, 0.0);
+            live.change(to("Papo", Some(5_000.0)));
+            let pause = live.program(Program::Pause { from_ms: 4_200 });
+            assert_eq!(of(pause, "a"), ["4.200 0", "5.000 0"]);
+            live
+        };
+        let back = |live: &mut SceneCrops, offset_ms| {
+            let from_ms = 4_700;
+            of(live.program(Program::Obs { from_ms, offset_ms }), "a")
+        };
+        let mut live = paused();
+        assert_eq!(back(&mut live, -400), ["4.700 2", "5.000 2"]);
+        let again = live.program(Program::Pause { from_ms: 4_900 });
+        assert_eq!(of(again, "a"), ["4.900 0", "5.000 0"]);
+        assert_eq!(live.slot(&slots()), 0);
+        // The first frame back is still from before the change.
+        let both = ["4.700 1", "4.800 2", "5.000 2"];
+        assert_eq!(back(&mut paused(), -200), both);
     }
 
     #[test]

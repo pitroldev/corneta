@@ -1,4 +1,6 @@
 import { type TelemetryStatus } from "../telemetry-schema";
+import type { Surface } from "../../overlay/look";
+import { mediaType, type OwnFile } from "../../overlay/media";
 import { ACCOUNT_PLATFORMS } from "../../platforms";
 import type {
   Alert,
@@ -47,6 +49,14 @@ function integerArg(value: number, name: string, unsigned = false): number {
   }
   return rounded;
 }
+
+/** What each overlay calls its address. */
+const PAGES = {
+  alerts: "url",
+  chat: "chatUrl",
+  highlight: "highlightUrl",
+  counter: "counterUrl",
+} as const satisfies Record<Surface, keyof OverlayInfo>;
 
 export function tauriApi(): CornetaApi {
   let corePromise: Promise<typeof import("@tauri-apps/api/core")> | undefined;
@@ -549,6 +559,14 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("set_game_chat", { on });
     },
+    async openThroughX11(on) {
+      const { invoke } = await core();
+      await invoke("open_through_x11", { on });
+    },
+    async reopenForGameChat() {
+      const { invoke } = await core();
+      await invoke("reopen_for_game_chat");
+    },
     subscribeGameChat(cb) {
       let cancelled = false;
       let unlisten: (() => void) | null = null;
@@ -823,11 +841,15 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<ObsScenes>("obs_scenes");
     },
-    async obsScenePictures(scenes, onPicture) {
+    async obsScenePictures(scenes, onPicture, overlays = true) {
       const { invoke, Channel } = await core();
       const channel = new Channel<{ scene: string; picture: string }>();
       channel.onmessage = (still) => onPicture(still.scene, still.picture);
-      await invoke("obs_scene_pictures", { scenes, onPicture: channel });
+      await invoke("obs_scene_pictures", {
+        scenes,
+        overlays,
+        onPicture: channel,
+      });
     },
     async obsVideoCheck() {
       const { invoke } = await core();
@@ -969,9 +991,14 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<OverlayInfo | null>("overlay_status");
     },
-    async overlayTest() {
+    async overlayPage(surface) {
       const { invoke } = await core();
-      await invoke("overlay_test");
+      const info = await invoke<OverlayInfo | null>("overlay_status");
+      return info && `${info[PAGES[surface]]}?preview=1`;
+    },
+    async overlayTest(alert) {
+      const { invoke } = await core();
+      await invoke("overlay_test", { alert: alert ?? null });
     },
     async overlayChatTest() {
       const { invoke } = await core();
@@ -1016,6 +1043,25 @@ export function tauriApi(): CornetaApi {
         url,
         ...(sourceName ? { sourceName } : {}),
       });
+    },
+    async overlayObsUpdateSource(url) {
+      const { invoke } = await core();
+      return invoke<number>("overlay_obs_update_source", { url });
+    },
+    async overlayMediaPick(sound) {
+      const { invoke } = await core();
+      return invoke<OwnFile | null>("overlay_media_pick", { sound });
+    },
+    async overlayMedia(file) {
+      const { invoke } = await core();
+      const bytes = await invoke<ArrayBuffer>("overlay_media", { file });
+      return bytes.byteLength
+        ? new Blob([bytes], { type: mediaType(file) })
+        : null;
+    },
+    async installedFonts() {
+      const { invoke } = await core();
+      return invoke<string[]>("installed_fonts");
     },
     subscribeCounters(cb) {
       let cancelled = false;

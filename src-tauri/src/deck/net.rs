@@ -43,17 +43,6 @@ pub fn origin_allowed(origin: Option<&str>, host: &str) -> bool {
     origin.is_some_and(|origin| origin == format!("http://{host}"))
 }
 
-/// A served asset name: one path segment from the build output, never an HTML page.
-pub fn asset_name_allowed(name: &str) -> bool {
-    !name.is_empty()
-        && name.len() <= 120
-        && !name.starts_with('.')
-        && !name.ends_with(".html")
-        && name
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,21 +98,5 @@ mod tests {
             "192.168.0.12:7394"
         ));
         assert!(!origin_allowed(None, "192.168.0.12:7394"));
-    }
-
-    #[test]
-    fn asset_names_stay_inside_the_build_output() {
-        assert!(asset_name_allowed("deck-Bx81_qQ.js"));
-        assert!(asset_name_allowed("inter-latin-wght-normal-Dx4kXJAl.woff2"));
-        for name in [
-            "",
-            "../config.json",
-            "a/b.js",
-            ".env",
-            "index.html",
-            "x?y.js",
-        ] {
-            assert!(!asset_name_allowed(name), "{name}");
-        }
     }
 }

@@ -31,6 +31,7 @@ export const cinefyChat: ChatProviderSpec = {
   id: "cinefy",
   name: "Cinefy",
   color: "#FFD200",
+  themes: { account: "cinefy_account" },
   icon: "M8 5.14v13.72L19 12 8 5.14z",
   experimental: true,
   repliesNeedNativeId: true,

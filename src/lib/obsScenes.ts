@@ -5,8 +5,11 @@ import type { ObsScenes } from "./types";
 
 const LOOK_AGAIN_MS = 3_000;
 
-/** OBS's scenes with a picture of each. It looks again when the streamer comes back from OBS. */
-export function useObsScenes(enabled: boolean) {
+/**
+ * OBS's scenes with a picture of each. It looks again when the streamer comes back from OBS.
+ * As a backdrop, only the one on air gets a picture, without Corneta's overlays.
+ */
+export function useObsScenes(enabled: boolean, backdrop = false) {
   const [list, setList] = useState<ObsScenes | null>(null);
   const [problem, setProblem] = useState<"closed" | "unlinked" | null>(null);
   const [pictures, setPictures] = useState<Record<string, string>>({});
@@ -14,11 +17,15 @@ export function useObsScenes(enabled: boolean) {
 
   const takePictures = useCallback(
     (scenes: string[]) =>
-      api.obsScenePictures(scenes, (scene, picture) => {
-        if (mounted.current)
-          setPictures((all) => ({ ...all, [scene]: picture }));
-      }),
-    [],
+      api.obsScenePictures(
+        scenes,
+        (scene, picture) => {
+          if (mounted.current)
+            setPictures((all) => ({ ...all, [scene]: picture }));
+        },
+        !backdrop,
+      ),
+    [backdrop],
   );
 
   useEffect(() => {
@@ -38,7 +45,9 @@ export function useObsScenes(enabled: boolean) {
         // OBS answers before it finishes opening the collection, which always has a scene.
         if (!next.scenes.length)
           timer = setTimeout(() => void look(), LOOK_AGAIN_MS);
-        const rest = next.scenes.filter((scene) => scene !== next.onAir);
+        const rest = backdrop
+          ? []
+          : next.scenes.filter((scene) => scene !== next.onAir);
         const first = next.onAir === null ? [] : [next.onAir];
         // The list is worth showing without its pictures.
         await takePictures([...first, ...rest]).catch(() => {});
@@ -61,7 +70,7 @@ export function useObsScenes(enabled: boolean) {
       clearTimeout(timer);
       window.removeEventListener("focus", onFocus);
     };
-  }, [enabled, takePictures]);
+  }, [enabled, backdrop, takePictures]);
 
   return { list, problem, pictures, takePictures };
 }

@@ -15,6 +15,7 @@ import {
 import { defaultConfig } from "../src/lib/factory";
 import { PLATFORMS } from "../src/lib/platforms";
 import type { AppConfig, PlatformId } from "../src/lib/types";
+import { OPTIONS, type Look } from "../src/overlay/options";
 
 const ids = vi.hoisted(() => ({ next: 0 }));
 vi.mock("../src/lib/utils", async (importOriginal) => ({
@@ -96,6 +97,100 @@ function scenarios(): { name: string; config: AppConfig }[] {
         : t,
     ),
   };
+  const everyOption = Object.fromEntries(
+    Object.entries(OPTIONS).map(([key, { base }]) => [key, base]),
+  ) as Look;
+  const picture = "0123456789abcdef0123456789abcdef.webm";
+  const jingle = "fedcba9876543210fedcba9876543210.mp3";
+  const dressed: AppConfig = {
+    ...base,
+    settings: {
+      ...base.settings,
+      overlayLook: everyOption,
+      overlaySurfaceLooks: {
+        alerts: { apart: true, look: everyOption },
+        highlight: { apart: false, look: { shape: "ticket", tilt: -2.5 } },
+        counter: { apart: false, look: {} },
+      },
+      overlaySavedLooks: [
+        {
+          id: "look_channel",
+          name: "Minha cara",
+          look: { accent: "#ff4fa3", font: "local:Comic Sans MS" },
+          surfaces: { alerts: { apart: false, look: { party: "confetti" } } },
+        },
+      ],
+      overlayAlertRules: {
+        raid: {
+          emoji: "🏴‍☠️",
+          image: picture,
+          text: "{nome} trouxe {quantia} pessoas!",
+          color: "#7c5cff",
+          min: 5,
+          secs: 12,
+          sound: "video",
+        },
+        sub: { sound: `file:${jingle}` },
+        tip: {
+          look: { shape: "ticket", tilt: -2.5 },
+          size: 120,
+          enter: "drop",
+          party: "coins",
+          volume: 80,
+          big: {
+            from: 50,
+            look: everyOption,
+            emoji: "💎",
+            image: picture,
+            text: "{nome} doou {valor}!!!",
+            color: "#ffd23f",
+            size: 200,
+            enter: "spin",
+            party: "fireworks",
+            secs: 15,
+            sound: "video",
+            volume: 150,
+          },
+        },
+        follow: { off: true },
+      },
+      overlayAlertSound: `file:${jingle}`,
+      overlayAlertVolume: 60,
+      overlayMedia: [
+        { file: picture, name: "invasão.webm" },
+        { file: jingle, name: "corneta.mp3" },
+      ],
+      overlayChatHideBots: true,
+      overlayChatHiddenNames: ["nightbot"],
+      overlayCode: {
+        chat: {
+          use: "streamlabs",
+          css: ".msg {\n  rotate: 2deg;\n}\n",
+          streamlabs: {
+            html: '<div id="log">{message}</div>',
+            css: "#log { color: {cor} }",
+            js: "document.addEventListener('onLoad', () => {});",
+            fields: '{ "cor": { "type": "colorpicker", "value": "#fff" } }',
+          },
+          width: 500,
+          height: 700,
+        },
+        alerts: {
+          use: "html",
+          html: { html: "<h1>{frase}</h1>", css: "h1 {}", js: "// é ação" },
+        },
+        "alerts.raid": {
+          use: "streamlabs",
+          streamlabs: { css: "body {}" },
+          show: "bounceInDown",
+          hide: "zoomOut",
+          letters: "wiggle",
+        },
+        "alerts.tip": { use: "none" },
+        counter: { use: "css", css: ".counter {}" },
+      },
+    },
+  };
   return [
     { name: "default", config: base },
     { name: "every platform added", config: everyPlatform },
@@ -108,6 +203,7 @@ function scenarios(): { name: string; config: AppConfig }[] {
       name: "vertical destination split into camera and game, with a scene of its own",
       config: reframed,
     },
+    { name: "overlays dressed as the channel", config: dressed },
   ];
 }
 

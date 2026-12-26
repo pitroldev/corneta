@@ -8,6 +8,12 @@ export const PLATFORM_LIST: readonly PlatformPreset[] = DESTINATIONS;
 export const PLATFORMS: Readonly<Record<PlatformId, PlatformPreset>> =
   Object.fromEntries(PLATFORM_LIST.map((p) => [p.id, p]));
 
+/** Where alerts come from that are neither a chat nor a destination. */
+export const TIP_SERVICES: Readonly<Record<string, string>> = {
+  streamlabs: "Streamlabs",
+  streamelements: "StreamElements",
+};
+
 /** What first-run setup offers, in its own order. */
 export const SETUP_PLATFORMS: readonly PlatformId[] = PLATFORM_LIST.filter(
   (p) => p.setupRank !== undefined,

@@ -1,6 +1,7 @@
 import { useChatStore } from "../lib/store/chat";
 import * as RTabs from "@radix-ui/react-tabs";
 import { useConfirm } from "../lib/useConfirm";
+import { GAME_CHAT_TITLE } from "../lib/gameChat";
 import { useGameChat } from "../lib/useGameChat";
 import {
   AtSign,
@@ -29,6 +30,7 @@ import { LegalLink } from "../components/legal";
 import { Modal } from "../components/Modal";
 import { ChatComposer } from "./chat/ChatComposer";
 import { DisconnectChat } from "./chat/DisconnectChat";
+import { ReopenForGame } from "./chat/ReopenForGame";
 import { QuestionsPanel } from "./chat/QuestionsPanel";
 import { useQuestions } from "./chat/questionSession";
 import { MessagesSquare, Headphones } from "lucide-react";
@@ -398,6 +400,7 @@ export function ChatScreen() {
                 {t("chat.action.popout")}
               </Button>
             )}
+            {!gameChat.available && gameChat.x11 !== null && <ReopenForGame />}
             {gameChat.available && (
               <Button
                 variant={gameChat.on ? "primary" : "subtle"}
@@ -407,7 +410,7 @@ export function ChatScreen() {
                     .setGameChat(!gameChat.on)
                     .catch((error: unknown) => toast.error(errMsg(error)))
                 }
-                title={t("chat.game.title")}
+                title={t(GAME_CHAT_TITLE)}
               >
                 <Gamepad2 className="size-4" />{" "}
                 {t(gameChat.on ? "chat.game.leave" : "chat.game.enter")}

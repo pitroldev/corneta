@@ -42,6 +42,7 @@ import { useConfirm } from "../lib/useConfirm";
 import { api, IS_TAURI } from "../lib/api";
 import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { useCanPinWindows } from "../lib/desktop";
+import { GAME_CHAT_TITLE } from "../lib/gameChat";
 import { useGameChat, useGameChatKeys } from "../lib/useGameChat";
 import { useStore } from "../lib/store";
 import { type Translate } from "../lib/chatSend";
@@ -563,7 +564,7 @@ export function ChatPopout() {
                       .setGameChat(true)
                       .catch((error) => toast.error(errMsg(error)))
                   }
-                  title={t("chat.game.title")}
+                  title={t(GAME_CHAT_TITLE)}
                   aria-label={t("chat.game.enter")}
                   data-on-brass=""
                   className="mr-1 inline-flex h-6 items-center gap-1 rounded bg-brass px-2 font-display text-[11px] font-extrabold text-brass-ink hover:bg-brass-strong"
@@ -898,6 +899,7 @@ export function ChatPopout() {
           view={view}
           platformFilter={platformFilter}
           upper={gameChat.upper}
+          draggable={gameChat.draggable}
           shortcut={gameKeys.leave}
           cornerShortcut={gameKeys.corner}
           emptyHint={t(

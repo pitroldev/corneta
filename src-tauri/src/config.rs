@@ -1,7 +1,11 @@
 //! Persisted configuration contract shared with src/lib/types.ts.
 use crate::i18n::{self, Locale, Msg};
+use crate::overlay_code::OverlayCode;
+use crate::overlay_look::{AlertRule, Look, SavedLook, SurfaceLook};
+use crate::overlay_media::MediaFile;
 use crate::stream_info::StreamOverrides;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::io::{self, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
@@ -50,7 +54,7 @@ pub(crate) fn read_config_file(path: &std::path::Path) -> Result<String, ConfigR
     read_config_bytes(std::fs::File::open(path).map_err(ConfigReadError::Io)?)
 }
 
-fn valid_id(value: &str) -> bool {
+pub(crate) fn valid_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= 80
         && value
@@ -434,6 +438,32 @@ pub struct Settings {
     pub overlay_highlight_duration_secs: u32,
     #[serde(default = "default_theme")]
     pub overlay_highlight_theme: String,
+    /// What the streamer changed in how the chat is drawn on stream; empty is Corneta's own drawing.
+    #[serde(default)]
+    pub overlay_look: Look,
+    /// The other overlays wear the chat's look with their own changes: alerts | highlight | counter.
+    #[serde(default)]
+    pub overlay_surface_looks: BTreeMap<String, SurfaceLook>,
+    #[serde(default)]
+    pub overlay_saved_looks: Vec<SavedLook>,
+    /// By alert kind.
+    #[serde(default)]
+    pub overlay_alert_rules: BTreeMap<String, AlertRule>,
+    #[serde(default)]
+    pub overlay_code: OverlayCode,
+    /// A sound of `src/overlay/sounds.ts`, or `file:` and a name in `overlay_media`.
+    #[serde(default = "crate::overlay_look::default_sound")]
+    pub overlay_alert_sound: String,
+    #[serde(default = "default_overlay_volume")]
+    pub overlay_alert_volume: u32,
+    #[serde(default)]
+    pub overlay_chat_hide_bots: bool,
+    /// People whose messages stay off the stream; the app still shows them.
+    #[serde(default)]
+    pub overlay_chat_hidden_names: Vec<String>,
+    /// Pictures and sounds of the streamer; the files stay in `overlay-media`.
+    #[serde(default)]
+    pub overlay_media: Vec<MediaFile>,
     #[serde(default)]
     pub counters: Vec<Counter>,
     /// top-left | top | top-right | bottom-left | bottom | bottom-right
@@ -510,6 +540,9 @@ fn default_overlay_chat_size() -> u32 {
 }
 fn default_overlay_chat_max() -> u32 {
     12
+}
+fn default_overlay_volume() -> u32 {
+    100
 }
 fn default_brb_slate_kind() -> String {
     "auto".to_string()
@@ -660,6 +693,16 @@ impl Default for Settings {
             overlay_highlight_position: default_overlay_chat_position(),
             overlay_highlight_duration_secs: 0,
             overlay_highlight_theme: default_theme(),
+            overlay_look: Look::new(),
+            overlay_surface_looks: BTreeMap::new(),
+            overlay_saved_looks: Vec::new(),
+            overlay_alert_rules: BTreeMap::new(),
+            overlay_code: OverlayCode::new(),
+            overlay_alert_sound: crate::overlay_look::default_sound(),
+            overlay_alert_volume: default_overlay_volume(),
+            overlay_chat_hide_bots: false,
+            overlay_chat_hidden_names: Vec::new(),
+            overlay_media: Vec::new(),
             counters: Vec::new(),
             overlay_counter_position: default_overlay_counter_position(),
             overlay_counter_scale: default_overlay_scale(),
@@ -897,6 +940,8 @@ impl AppConfig {
         if !matches!(s.overlay_highlight_theme.as_str(), "dark" | "light") {
             s.overlay_highlight_theme = default_theme();
         }
+        crate::overlay_look::normalize(s);
+        crate::overlay_code::normalize(&mut s.overlay_code);
         s.chat_font_size = s.chat_font_size.clamp(8, 44);
         s.alert_font_size = s.alert_font_size.clamp(8, 44);
         s.chat_both_split = s.chat_both_split.clamp(15, 75);
@@ -1247,6 +1292,7 @@ fn stored(app: &AppHandle, config: &AppConfig) {
     *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(config.clone());
     crate::deck::config_saved(app, config);
     crate::chat::config_saved(app, config);
+    crate::overlay::publish_style(&config.settings);
     crate::counters::publish(app, config);
 }
 

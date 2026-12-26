@@ -102,6 +102,7 @@ export function createChatSlice({
   | "bindChatRunning"
   | "connectChat"
   | "disconnectChat"
+  | "reopenForGameChat"
   | "bindAlertStatus"
   | "setAlertToken"
   | "clearAlertToken"
@@ -269,6 +270,11 @@ export function createChatSlice({
         alertStatuses: {},
         chatAuth: {},
       });
+    },
+    async reopenForGameChat() {
+      // The restart would drop an edit that is still on its way to the file.
+      await flushSave();
+      await api.reopenForGameChat();
     },
     bindAlertStatus() {
       return api.subscribeAlertStatus((st) =>

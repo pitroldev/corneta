@@ -55,6 +55,8 @@ export const twitchChat: ChatProviderSpec = {
   id: "twitch",
   name: "Twitch",
   color: "#9146FF",
+  overlayColor: "#a970ff",
+  themes: { account: "twitch_account" },
   account: "twitch",
   send: "session",
   echoesOwnMessages: true,

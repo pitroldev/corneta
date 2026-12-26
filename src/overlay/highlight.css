@@ -1,0 +1,381 @@
+:root,
+:host {
+  --bg: #1a130c;
+  --border: #ffb323;
+  --ink: #fcf3e3;
+  --shadow: #0b0805;
+  --brass: #ffb323;
+  --scale: 1;
+}
+[data-theme="light"] {
+  --bg: #fffaf0;
+  --border: #2a1c0a;
+  --ink: #241707;
+  --shadow: #241a0d;
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  padding: 32px;
+  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  pointer-events: none;
+}
+[data-pos="bottom"] #stage {
+  align-items: flex-end;
+  justify-content: center;
+}
+[data-pos="bottom-left"] #stage {
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+[data-pos="bottom-right"] #stage {
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+[data-pos="top"] #stage {
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: min(860px, calc(92 * var(--vw, 1vw)));
+  min-width: 340px;
+  padding: 18px 24px;
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 3px solid var(--border);
+  box-shadow: 6px 6px 0 0 var(--shadow);
+  transform-origin: bottom center;
+  font-size: calc(22px * var(--scale));
+  animation: enter 0.28s cubic-bezier(0.18, 0.9, 0.28, 1.15);
+}
+[data-pos="top"] .card {
+  transform-origin: top center;
+}
+.card.leaving {
+  animation: leave 0.2s ease-in forwards;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .card.leaving {
+    animation: none;
+  }
+}
+
+.glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 3px 3px 0 0 var(--shadow);
+  margin-top: 2px;
+}
+.glyph svg {
+  width: 24px;
+  height: 24px;
+}
+.content {
+  min-width: 0;
+  flex: 1;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.author {
+  font-family: "Baloo 2", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 1.05em;
+  line-height: 1.1;
+}
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 0.56em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+img.badge {
+  height: 1em;
+  width: auto;
+  padding: 0;
+  vertical-align: middle;
+}
+.body {
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.body.action {
+  font-style: italic;
+}
+.emote {
+  height: 1.45em;
+  width: auto;
+  vertical-align: -0.35em;
+  margin: 0 2px;
+}
+.emote.giant {
+  height: 3.4em;
+}
+.stack {
+  display: inline-grid;
+  vertical-align: -0.35em;
+}
+.stack > img {
+  grid-area: 1 / 1;
+  margin: auto;
+  vertical-align: 0;
+}
+.gif {
+  max-height: 5.5em;
+  max-width: 100%;
+  border-radius: 8px;
+  vertical-align: middle;
+  margin: 2px 0;
+}
+.mention {
+  font-weight: 800;
+  color: var(--brass);
+}
+[data-theme="light"] .mention {
+  color: #7a4f00;
+}
+.cheer {
+  font-weight: 800;
+}
+
+/* With a look. */
+.ov-party {
+  position: fixed;
+  inset: 0;
+}
+#stage:where([data-look]) {
+  padding: var(--margin);
+  transform: translate(var(--nudge-x), var(--nudge-y));
+}
+.card:where(.ov-box) {
+  gap: calc(var(--unit) * 0.73);
+  max-width: min(var(--width), 100%);
+  min-width: min(15.5em, 100%);
+}
+.card.ov-box {
+  font-size: 1em;
+  margin: var(--over) var(--beside) var(--under);
+}
+.ov-box .glyph {
+  width: calc(2em * var(--icon-size));
+  height: calc(2em * var(--icon-size));
+  margin-top: 0.1em;
+  border-radius: calc(0.4em * var(--icon-size));
+  box-shadow: none;
+}
+.ov-box .glyph svg {
+  width: 55%;
+  height: 55%;
+}
+.ov-box .glyph.face {
+  width: auto;
+  height: auto;
+}
+.ov-box .face > .avatar {
+  width: 1.667em;
+  height: 1.667em;
+  margin: 0;
+  font-size: calc(1.5em * var(--avatar-size));
+}
+.ov-box .meta .avatar,
+.ov-box .meta .sign {
+  margin-right: 0;
+}
+.ov-box .author {
+  font-size: calc(var(--name-size) * 1.05);
+}
+.ov-box .author::after {
+  color: var(--ink);
+  opacity: var(--quiet, 0.55);
+  content: var(--after);
+}
+.ov-box .badge {
+  font-size: calc(0.56em * var(--badge-size));
+  font-variant-caps: normal;
+  text-shadow: none;
+}
+.ov-box .badge:where([data-badge="pill"] *) {
+  border-radius: 99em;
+}
+.ov-box .badge:where([data-badge="square"] *) {
+  border-radius: 0;
+}
+.ov-box .badge:where([data-badge="slant"] *) {
+  padding: 1px 0.9em;
+  border-radius: 0;
+  clip-path: polygon(0.45em 0, 100% 0, calc(100% - 0.45em) 100%, 0 100%);
+}
+.ov-box .badge:where([data-badge="plain"] *) {
+  padding: 0;
+  background: none !important;
+  color: var(--name) !important;
+}
+.ov-box img.badge {
+  padding: 0;
+  clip-path: none;
+}
+.ov-box .body {
+  color: inherit;
+  font-size: calc(1em * var(--msg-size));
+  font-weight: var(--weight);
+  font-style: var(--slant);
+  line-height: inherit;
+  text-transform: var(--case);
+}
+.ov-box .body:where(.ov-coat) {
+  color: transparent;
+}
+.ov-box .body.action {
+  font-style: italic;
+}
+.ov-box .mention {
+  color: var(--accent);
+}
+.ov-box .mention:where([data-mention="tag"] *) {
+  padding: 0 0.3em;
+  border-radius: 0.3em;
+  background: var(--soft);
+}
+.ov-box .emote {
+  height: calc(1.45em * var(--emote-size));
+}
+.ov-box .emote.giant {
+  height: calc(3.4em * var(--emote-size));
+}
+.ov-box .gif {
+  max-height: calc(5.5em * var(--emote-size));
+}
+.card:where([data-shape="card"], [data-shape="window"]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+.ov-box .meta.ov-bar {
+  grid-column: 1 / -1;
+  gap: 0.4em;
+  margin: 0 calc(var(--px) * -1) calc(var(--py) * -0.2);
+}
+.ov-bar .author {
+  color: inherit;
+}
+.ov-box .meta.ov-bar + .content {
+  grid-column: 1 / -1;
+}
+
+/* How it is put together. */
+.card:where([data-layout="right"]) {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.ov-box:where([data-layout="right"]) .meta {
+  justify-content: flex-end;
+}
+.card:where(
+  [data-layout="right"][data-shape="card"],
+  [data-layout="right"][data-shape="window"]
+) {
+  grid-template-columns: 1fr auto;
+}
+.ov-box:where([data-layout="right"]) .ov-bar ~ .glyph {
+  order: 1;
+}
+.card:where([data-layout="top"], [data-layout="quote"]) {
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.card:where([data-shape="card"], [data-shape="window"]):where(
+    [data-layout="top"],
+    [data-layout="quote"]
+  ) {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.ov-box:where([data-layout="top"], [data-layout="quote"]) .meta {
+  justify-content: center;
+}
+.ov-box:where([data-layout="top"], [data-layout="quote"]) .ov-bar {
+  justify-self: stretch;
+}
+.ov-box:where([data-layout="quote"]) .content {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.ov-box:where([data-layout="quote"]) .meta:where(:not(.ov-bar)) {
+  margin: 0.5em 0 0;
+}
+.ov-box:where([data-layout="quote"]) .meta:where(:not(.ov-bar))::before {
+  color: var(--accent);
+  content: "\2014";
+}
+.ov-box:where([data-layout="quote"]) .glyph {
+  display: none;
+}
+.ov-box:where([data-layout="quote"]) .body {
+  font-size: calc(1.2em * var(--msg-size));
+}
+.ov-box:where([data-layout="quote"]) .content::after {
+  display: block;
+  height: 0.42em;
+  color: var(--accent);
+  font-family: Georgia, serif;
+  font-size: 3.6em;
+  font-weight: 700;
+  line-height: 1;
+  content: "\201c";
+}
+.ov-box:where([data-layout="tab"]) > .meta:where(:not(.ov-bar)) {
+  position: absolute;
+  bottom: calc(100% - var(--lt) - 0.2em);
+  left: calc(var(--ll) + var(--px));
+  margin: 0;
+  padding: 0.22em 0.75em;
+  border-radius: 0.55em 0.55em 0 0;
+  background: var(--name);
+  color: var(--name-ink);
+  text-shadow: none;
+  white-space: nowrap;
+}
+.ov-box:where([data-layout="tab"]) > .meta:where(:not(.ov-bar)) .author {
+  color: inherit;
+}
+.ov-box:where([data-layout="tab"]) > .meta:where(:not(.ov-bar)) .author::after {
+  color: inherit;
+}
+.card.ov-box:where([data-layout="tab"]):where(
+    :not([data-shape="card"], [data-shape="window"])
+  ) {
+  margin-top: calc(1.9em * var(--name-wide) + var(--over));
+}

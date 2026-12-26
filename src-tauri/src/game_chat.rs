@@ -1,5 +1,5 @@
-//! The floating chat drawn over a game: only the messages show, clicks reach the game and viewers do
-//! not see it. Only Windows can leave one window out of every capture, so the others do not offer it.
+//! The floating chat drawn over a game: only the messages show and clicks reach the game. Windows also
+//! leaves it out of every capture; elsewhere, viewers see it when OBS captures the whole screen.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -10,8 +10,26 @@ use tauri::{AppHandle, Emitter, Manager, Webview, WebviewWindow};
 
 use crate::commands::chat_window;
 
-#[cfg(windows)]
 mod corner;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "macos")]
+mod mac;
+#[cfg(windows)]
+mod win;
+
+#[cfg(target_os = "linux")]
+use linux as system;
+#[cfg(target_os = "macos")]
+use mac as system;
+#[cfg(windows)]
+use win as system;
+
+#[cfg(target_os = "linux")]
+pub use linux::look_at_desktop;
+#[cfg(target_os = "macos")]
+pub use mac::Behind;
+pub use system::available;
 
 /// Same tone as the page behind the normal chat.
 const PANEL: Color = Color(11, 8, 5, 255);
@@ -34,6 +52,10 @@ pub struct GameChat {
     on: bool,
     /// In the upper half of the screen, where the messages start at the top of the window.
     upper: bool,
+    /// Over a game it stays where the streamer left the window, instead of only in the corners.
+    draggable: bool,
+    /// Whether Corneta opens through X11, on a desktop where only that keeps the chat over a game.
+    x11: Option<bool>,
 }
 
 pub fn state() -> GameChat {
@@ -42,32 +64,16 @@ pub fn state() -> GameChat {
         available: available(),
         on: over.is_some(),
         upper: over.as_ref().is_some_and(|over| over.upper),
+        draggable: system::draggable(),
+        #[cfg(target_os = "linux")]
+        x11: linux::opens_through_x11(),
+        #[cfg(not(target_os = "linux"))]
+        x11: None,
     }
 }
 
 pub fn is_on() -> bool {
     OVER.lock().unwrap().is_some()
-}
-
-/// Windows 10 2004 was the first to hide a window from captures instead of painting it black.
-#[cfg(windows)]
-fn available() -> bool {
-    use std::sync::LazyLock;
-    use winreg::{enums::HKEY_LOCAL_MACHINE, RegKey};
-    static BUILD: LazyLock<Option<u32>> = LazyLock::new(|| {
-        RegKey::predef(HKEY_LOCAL_MACHINE)
-            .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
-            .and_then(|key| key.get_value::<String, _>("CurrentBuildNumber"))
-            .ok()?
-            .parse()
-            .ok()
-    });
-    BUILD.is_some_and(|build| build >= 19041)
-}
-
-#[cfg(not(windows))]
-fn available() -> bool {
-    false
 }
 
 /// Puts the chat over the game, opening it without taking the keyboard from the game, or brings the
@@ -108,14 +114,14 @@ async fn apply(window: &WebviewWindow, on: bool, on_top: bool) -> Result<(), Str
     if on {
         window.set_content_protected(true).map_err(text)?;
     }
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    let target = window.clone();
-    window
-        .run_on_main_thread(move || {
-            let _ = tx.send(restyle(&target, on, on_top));
-        })
-        .map_err(text)?;
-    rx.await.map_err(text)?.map_err(text)?;
+    #[cfg(target_os = "linux")]
+    linux::withdraw(window).await?;
+    on_main_thread(window, move |window| {
+        system::restyle(window, on, on_top)?;
+        note_change(system::in_upper_half(window)?);
+        Ok(())
+    })
+    .await?;
     if !on {
         window.set_content_protected(false).map_err(text)?;
     }
@@ -126,30 +132,25 @@ fn text(error: impl std::fmt::Display) -> String {
     error.to_string()
 }
 
-fn restyle(window: &WebviewWindow, on: bool, on_top: bool) -> tauri::Result<()> {
-    #[cfg(windows)]
-    let _keep = keyboard::Keep::on(window);
-    if on && window.is_minimized()? {
-        window.unminimize()?;
-    }
-    paint(window, !on)?;
-    window.set_always_on_top(on || on_top)?;
-    window.set_shadow(!on)?;
-    window.set_focusable(!on)?;
-    window.set_ignore_cursor_events(on)?;
-    #[cfg(windows)]
-    note_change(window)?;
-    Ok(())
+async fn on_main_thread<T: Send + 'static>(
+    window: &WebviewWindow,
+    work: impl FnOnce(&WebviewWindow) -> tauri::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let target = window.clone();
+    window
+        .run_on_main_thread(move || {
+            let _ = tx.send(work(&target));
+        })
+        .map_err(text)?;
+    rx.await.map_err(text)?.map_err(text)
 }
 
-#[cfg(windows)]
-fn note_change(window: &WebviewWindow) -> tauri::Result<()> {
-    let upper = corner::in_upper_half(window)?;
+fn note_change(upper: bool) {
     if let Some(over) = OVER.lock().unwrap().as_mut() {
         over.upper = upper;
         over.changed = Instant::now();
     }
-    Ok(())
 }
 
 /// An opaque page lets the browser smooth its text for the screen, so only the chat over a game goes
@@ -165,7 +166,6 @@ pub fn paint(window: &WebviewWindow, opaque: bool) -> tauri::Result<()> {
 }
 
 /// For the keyboard shortcut: creating a window must not happen on the thread that runs it.
-#[cfg(windows)]
 pub fn toggle(app: &AppHandle) {
     change(app, !is_on());
 }
@@ -180,23 +180,24 @@ fn change(app: &AppHandle, on: bool) {
 }
 
 /// For the keyboard shortcut, so the game keeps the keyboard here too.
-#[cfg(windows)]
 pub fn next_corner(app: &AppHandle) {
     let Some(window) = app.get_webview_window("chat") else {
         return;
     };
     let target = window.clone();
     let _ = window.run_on_main_thread(move || {
-        let _keep = keyboard::Keep::on(&target);
-        if let Err(error) = corner::next(&target, is_on()).and_then(|()| note_change(&target)) {
-            log::warn!("game chat: could not move the window: {error}");
+        #[cfg(windows)]
+        let _keep = win::Keep::on(&target);
+        match system::next_corner(&target, is_on()) {
+            Ok(upper) => note_change(upper),
+            Err(error) => log::warn!("game chat: could not move the window: {error}"),
         }
         let _ = target.emit("chat://game", state());
     });
 }
 
 /// Over a game the window never takes the keyboard by itself, so this is the streamer choosing it in
-/// the taskbar.
+/// the taskbar of Windows.
 pub fn focused(app: &AppHandle) {
     let settled = OVER
         .lock()
@@ -209,7 +210,6 @@ pub fn focused(app: &AppHandle) {
 }
 
 pub fn closed(app: &AppHandle) {
-    #[cfg(windows)]
     let _ = crate::shortcut::register(app, crate::shortcut::Action::ChatCorner, "");
     if OVER.lock().unwrap().take().is_some() {
         let _ = app.emit("chat://game", state());
@@ -218,8 +218,11 @@ pub fn closed(app: &AppHandle) {
 
 /// Before the window closes or the app quits, on the main thread. The size kept for the next time is
 /// the one of the page, and over a game the page also covers the frame of the window: the chat would
-/// come back larger each time.
+/// come back larger each time. Only Windows gives this window a frame.
 pub fn restore_frame(app: &AppHandle) {
+    if !cfg!(windows) {
+        return;
+    }
     if let (true, Some(window)) = (is_on(), app.get_webview_window("chat")) {
         let _ = window.hide();
         let _ = window.set_shadow(true);
@@ -231,56 +234,8 @@ pub fn close(app: &AppHandle) {
     restore_frame(app);
     closed(app);
     if let Some(window) = app.get_webview_window("chat") {
+        #[cfg(target_os = "linux")]
+        linux::before_close(&window);
         let _ = window.close();
-    }
-}
-
-/// The window library shows the window again after each change of style. Windows would then give it
-/// the keyboard, and some games minimize when they lose it.
-#[cfg(windows)]
-mod keyboard {
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SWP_NOACTIVATE, WINDOWPOS, WM_WINDOWPOSCHANGING,
-    };
-
-    const ID: usize = 0x6743;
-
-    pub struct Keep(HWND);
-
-    impl Keep {
-        /// Must run on the window's own thread, like the changes it covers.
-        pub fn on(window: &tauri::WebviewWindow) -> Option<Self> {
-            let hwnd = window.hwnd().ok()?;
-            // SAFETY: the window is alive, belongs to this thread, and `drop` removes the hook before
-            // the thread handles anything else.
-            unsafe { SetWindowSubclass(hwnd, Some(without_activation), ID, 0) }
-                .as_bool()
-                .then_some(Self(hwnd))
-        }
-    }
-
-    impl Drop for Keep {
-        fn drop(&mut self) {
-            // SAFETY: same window, thread and hook as in `on`.
-            let _ = unsafe { RemoveWindowSubclass(self.0, Some(without_activation), ID) };
-        }
-    }
-
-    unsafe extern "system" fn without_activation(
-        hwnd: HWND,
-        message: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-        _id: usize,
-        _data: usize,
-    ) -> LRESULT {
-        if message == WM_WINDOWPOSCHANGING {
-            // SAFETY: this message always carries a WINDOWPOS that the receiver may change.
-            unsafe { (*(lparam.0 as *mut WINDOWPOS)).flags |= SWP_NOACTIVATE };
-        }
-        // SAFETY: hands the untouched arguments to the window's own procedure.
-        unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
     }
 }

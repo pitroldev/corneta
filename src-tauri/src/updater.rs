@@ -226,6 +226,15 @@ pub async fn install_update(
     app.restart();
 }
 
+/// Restarts Corneta for something else than an update, with the same care for a live or a recording.
+#[cfg(target_os = "linux")]
+pub fn reopen(app: &AppHandle, prepare: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let _lease = InstallLease::acquire(&state.engine).map_err(|_| Msg::ReopenAfterLive.now())?;
+    prepare()?;
+    app.restart()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

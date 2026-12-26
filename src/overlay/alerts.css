@@ -1,0 +1,510 @@
+:root,
+:host {
+  --ink: #fff;
+  --card: rgba(14, 11, 6, 0.82);
+}
+#stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 48px;
+  gap: 14px;
+  pointer-events: none;
+}
+[data-pos^="top"] #stage {
+  justify-content: flex-start;
+}
+[data-pos^="bottom"] #stage {
+  justify-content: flex-end;
+}
+[data-pos="center"] #stage {
+  justify-content: center;
+}
+[data-pos$="left"] #stage {
+  align-items: flex-start;
+}
+[data-pos$="right"] #stage {
+  align-items: flex-end;
+}
+[data-pos="top"] #stage,
+[data-pos="bottom"] #stage,
+[data-pos="center"] #stage {
+  align-items: center;
+}
+
+/* em units let the stage font size scale the entire card. */
+.alert {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  max-width: min(560px, calc(80 * var(--vw, 1vw)));
+  padding: 1em 1.375em 1em 1.125em;
+  background: var(--card);
+  border-left: 0.375em solid var(--accent);
+  border-radius: 0.875em;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  opacity: 0;
+  transform: translateY(var(--slide, -22px)) scale(0.96);
+  transition:
+    opacity 0.32s ease,
+    transform 0.42s cubic-bezier(0.18, 0.9, 0.28, 1.2);
+}
+[data-pos^="bottom"] .alert {
+  --slide: 22px;
+}
+.alert.in {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.alert .emoji {
+  font-size: 2.5em;
+  line-height: 1;
+  filter: drop-shadow(
+    0 0 10px color-mix(in srgb, var(--accent) 55%, transparent)
+  );
+  flex-shrink: 0;
+}
+.alert .figure {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+.alert .figure > * {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: calc(var(--picture, 7.5) * 1em);
+  object-fit: contain;
+}
+.alert .body {
+  min-width: 0;
+}
+.alert .head {
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 1.375em;
+  line-height: 1.15;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+}
+.alert .head b {
+  color: var(--accent);
+}
+.alert .msg {
+  margin-top: 0.25em;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+  font-size: 0.9375em;
+  line-height: 1.25;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.alert .msg .emote {
+  height: 1.4em;
+  width: auto;
+  vertical-align: -0.35em;
+  margin: 0 1px;
+}
+.alert .art {
+  display: block;
+  max-height: 5em;
+  width: auto;
+  margin-top: 0.3em;
+  border-radius: 8px;
+}
+.alert .plat {
+  margin-top: 0.375em;
+  font-size: 0.6875em;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: 0.85;
+}
+@supports (color: color-mix(in srgb, red, red)) {
+  .alert .plat {
+    color: color-mix(in srgb, var(--accent) 80%, #fff 20%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .alert {
+    transition: opacity 0.2s ease;
+    transform: none;
+  }
+  .alert.in {
+    transform: none;
+  }
+}
+
+/* With a look. */
+.ov-party {
+  position: fixed;
+  inset: 0;
+}
+#stage:where([data-look]) {
+  padding: var(--margin);
+  transform: translate(var(--nudge-x), var(--nudge-y));
+}
+.alert:where(.ov-box) {
+  max-width: min(var(--width), 100%);
+}
+.alert.ov-box {
+  margin: var(--over) var(--beside) var(--under);
+}
+.alert > .ov-bar {
+  grid-column: 1 / -1;
+  min-height: 1.35em;
+  margin: 0 calc(var(--px) * -1) calc(var(--py) * -0.15);
+  padding: 0.2em calc(var(--px) * 0.8);
+}
+.alert > .ov-bar + .body {
+  grid-column: 1 / -1;
+}
+.ov-box .emoji {
+  font-size: calc(2.5em * var(--icon-size));
+  filter: drop-shadow(0 0 0.25em var(--halo));
+}
+.ov-box .emoji > i {
+  display: inline-block;
+  font-style: normal;
+}
+.ov-box .head {
+  color: inherit;
+  font-size: calc(1.375em * var(--head-size));
+  font-weight: var(--weight);
+  font-style: var(--slant);
+  line-height: inherit;
+  text-shadow: inherit;
+  text-transform: var(--case);
+}
+.ov-box .head:where(.ov-coat) {
+  color: transparent;
+  text-shadow: none;
+}
+.ov-box .head b:where(:not([data-coat], [data-motion])) {
+  color: var(--name);
+}
+.ov-box
+  .head
+  b:where(
+    [data-name="tag"],
+    [data-name="pill"],
+    [data-name="slant"],
+    [data-name="ribbon"],
+    [data-name="marker"]
+  ) {
+  color: var(--name-ink);
+}
+.ov-box .amount {
+  color: var(--amount);
+  font-size: calc(1em * var(--amount-size));
+}
+.ov-box .msg {
+  font-family: var(--msg-font);
+  color: inherit;
+  font-size: calc(0.9375em * var(--msg-size));
+  line-height: calc(var(--leading) + 0.1);
+  opacity: var(--quiet, 0.85);
+  text-shadow: var(--text-shadow);
+  -webkit-line-clamp: var(--said-lines);
+}
+.ov-box .msg:where(.ov-coat) {
+  color: transparent;
+  text-shadow: none;
+}
+.ov-box .msg .emote {
+  height: calc(1.4em * var(--emote-size));
+}
+.ov-box .plat {
+  color: var(--accent);
+  opacity: var(--quiet, 0.85);
+  text-shadow: none;
+}
+.ov-box:where([data-bare="true"]) .plat {
+  color: var(--ink);
+  text-shadow: var(--text-shadow);
+}
+.ov-box .ov-bar .plat {
+  margin-top: 0;
+  color: inherit;
+  opacity: 1;
+}
+/* An alert's name is part of a sentence, so nothing goes around it. */
+.ov-box .head b::before {
+  content: none;
+}
+
+/* What the person wrote. */
+.ov-box:where([data-said="quote"]) .msg {
+  font-style: italic;
+}
+.ov-box:where([data-said="quote"]) .msg::before {
+  color: var(--accent);
+  font-size: 1.5em;
+  line-height: 0;
+  vertical-align: -0.22em;
+  content: "\201c\2009";
+}
+.ov-box:where([data-said="quote"]) .msg::after {
+  color: var(--accent);
+  font-size: 1.5em;
+  line-height: 0;
+  vertical-align: -0.22em;
+  content: "\2009\201d";
+}
+.ov-box:where([data-said="bubble"]) .msg {
+  margin-top: 0.45em;
+  padding: 0.3em 0.7em;
+  border-radius: 0.8em;
+  background: var(--soft);
+}
+.ov-box:where([data-said="line"]) .msg {
+  margin-top: 0.45em;
+  padding-left: 0.6em;
+  border-left: 0.2em solid var(--accent);
+  text-align: left;
+}
+
+/* What is behind the icon. */
+.emoji:where([data-frame]:not([data-frame="none"])) {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  font-size: calc(2em * var(--icon-size));
+}
+.emoji:where([data-frame]:not([data-frame="none"]))::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--frame);
+  content: "";
+}
+.emoji:where([data-frame="circle"])::before {
+  border-radius: 50%;
+}
+.emoji:where([data-frame="ring"])::before {
+  border: 0.13em solid var(--frame);
+  border-radius: 50%;
+  background: none;
+}
+.emoji:where([data-frame="square"])::before {
+  border-radius: 24%;
+}
+.emoji:where([data-frame="diamond"])::before {
+  inset: 12%;
+  border-radius: 12%;
+  transform: rotate(45deg);
+}
+.emoji:where([data-frame="hexagon"])::before {
+  clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+.emoji:where([data-frame="shield"])::before {
+  clip-path: polygon(
+    50% 0,
+    94% 12%,
+    94% 50%,
+    84% 74%,
+    50% 100%,
+    16% 74%,
+    6% 50%,
+    6% 12%
+  );
+}
+.emoji:where([data-frame="burst"])::before {
+  inset: -8%;
+  clip-path: polygon(
+    50% 0,
+    59% 14%,
+    75% 7%,
+    77% 23%,
+    93% 25%,
+    86% 41%,
+    100% 50%,
+    86% 59%,
+    93% 75%,
+    77% 77%,
+    75% 93%,
+    59% 86%,
+    50% 100%,
+    41% 86%,
+    25% 93%,
+    23% 77%,
+    7% 75%,
+    14% 59%,
+    0 50%,
+    14% 41%,
+    7% 25%,
+    23% 23%,
+    25% 7%,
+    41% 14%
+  );
+}
+
+.ov-box:where([data-picture="rounded"]) .figure > * {
+  border-radius: calc(var(--picture) * 0.12em);
+}
+.ov-box:where(
+    [data-picture="circle"],
+    [data-picture="hexagon"],
+    [data-picture="star"]
+  )
+  .figure
+  > * {
+  width: calc(var(--picture) * 1em);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ov-box:where([data-picture="hexagon"]) .figure > * {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+.ov-box:where([data-picture="star"]) .figure > * {
+  border-radius: 0;
+  clip-path: polygon(
+    50% 0,
+    63% 33%,
+    98% 36%,
+    71% 59%,
+    80% 94%,
+    50% 75%,
+    20% 94%,
+    29% 59%,
+    2% 36%,
+    37% 33%
+  );
+}
+
+/* How an alert is put together. */
+.alert:where([data-layout="right"]) {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.alert:where([data-layout="both"]) {
+  text-align: center;
+}
+.alert:where([data-layout="top"], [data-layout="pop"], [data-layout="poster"]) {
+  flex-direction: column;
+  gap: 0.35em;
+  text-align: center;
+}
+.alert.ov-box:where([data-layout="pop"]) {
+  margin-top: calc(1.9em * var(--icon-size) + var(--over));
+  padding-top: calc(1.35em * var(--icon-size) + var(--py) + var(--lt));
+}
+.ov-box:where([data-layout="pop"]) .emoji {
+  position: absolute;
+  bottom: calc(100% - 0.56em);
+  font-size: calc(3.1em * var(--icon-size));
+}
+.ov-box:where([data-layout="pop"]) .figure {
+  margin-top: calc(var(--picture) * -0.62em);
+}
+.ov-box:where([data-layout="poster"]) .head b {
+  display: block;
+  font-size: calc(var(--name-size) * 1.9);
+  line-height: 1.05;
+}
+.ov-box:where([data-layout="poster"])
+  .head
+  b:where(
+    [data-name="tag"],
+    [data-name="pill"],
+    [data-name="slant"],
+    [data-name="ribbon"],
+    [data-name="marker"],
+    [data-name="outline"]
+  ) {
+  width: fit-content;
+  margin: 0.1em auto;
+}
+.alert:where([data-strip]) {
+  display: grid;
+  grid-template-columns: auto 1fr;
+}
+.alert:where([data-strip][data-layout="right"]) {
+  grid-template-columns: 1fr auto;
+}
+.alert:where([data-strip][data-layout="both"]) {
+  grid-template-columns: auto 1fr auto;
+}
+.alert:where([data-strip][data-layout="right"]) > .body {
+  order: -1;
+}
+.alert:where([data-strip][data-layout="right"]) > .ov-bar {
+  order: -2;
+}
+.alert:where([data-strip]):where(
+    [data-layout="top"],
+    [data-layout="pop"],
+    [data-layout="poster"]
+  ) {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.alert:where([data-layout="top"], [data-layout="pop"], [data-layout="poster"])
+  > .ov-bar {
+  justify-self: stretch;
+}
+.ov-box:where(
+    [data-layout="top"],
+    [data-layout="pop"],
+    [data-layout="poster"],
+    [data-layout="both"]
+  )
+  .art {
+  margin-right: auto;
+  margin-left: auto;
+}
+.alert.ov-box:where([data-layout="split"]) {
+  gap: 1.5em;
+  padding-left: calc(var(--ll) + 0.85em);
+}
+.alert.ov-box:where([data-layout="banner"]) {
+  align-self: stretch;
+  justify-content: center;
+  max-width: none;
+  margin-right: calc(var(--margin) * -1);
+  margin-left: calc(var(--margin) * -1);
+}
+.alert:where([data-layout="tag"]) {
+  gap: 0.5em;
+}
+.ov-box:where([data-layout="tag"]) .emoji {
+  font-size: calc(1.5em * var(--icon-size));
+}
+.ov-box:where([data-layout="tag"])
+  .emoji:where([data-frame]:not([data-frame="none"])) {
+  font-size: calc(1.1em * var(--icon-size));
+}
+.ov-box:where([data-layout="tag"]) .figure {
+  font-size: 0.35em;
+}
+.ov-box:where([data-layout="tag"]) .head {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ov-box:where([data-layout="tag"]) .msg,
+.ov-box:where([data-layout="tag"]) .art,
+.ov-box:where([data-layout="tag"]) .plat,
+.ov-box:where([data-layout="text"]) .emoji {
+  display: none;
+}
+.alert:where([data-layout="text"]) {
+  flex-direction: column;
+  text-align: center;
+}
+.ov-box:where([data-layout="text"]) .head {
+  font-size: calc(2em * var(--head-size));
+}

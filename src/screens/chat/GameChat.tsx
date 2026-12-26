@@ -75,6 +75,7 @@ export function GameChat({
   view,
   platformFilter,
   upper,
+  draggable,
   shortcut,
   cornerShortcut,
   emptyHint,
@@ -84,6 +85,7 @@ export function GameChat({
   platformFilter: Record<ChatPlatform, boolean> | null;
   /** Messages start at the top of the window instead of ending at the bottom. */
   upper: boolean;
+  draggable: boolean;
   shortcut: string;
   cornerShortcut: string;
   /** Shown while there is no message, when the window would otherwise be invisible. */
@@ -145,6 +147,7 @@ export function GameChat({
             <GameNotice
               shortcut={shortcut}
               cornerShortcut={cornerShortcut}
+              draggable={draggable}
               fontSize={view.fontSize}
             />
           </m.div>

@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import type {
   DesktopShortcutOperation,
   DesktopShortcutStatus,
+  ShortcutAction,
 } from "../../lib/api/types";
 import { useT } from "../../lib/i18n";
 import {
@@ -11,24 +12,31 @@ import {
   desktopShortcutsEnabled,
   rememberDesktopShortcuts,
   shortcutErrorKey,
+  type AppShortcut,
 } from "../../lib/shortcuts";
 import { toast } from "../../lib/toast";
 
-const commands = [
-  "toggle-live",
-  "mark-moment",
-  "brb",
-  "counter-up",
-  "counter-down",
-] as const;
+/** Matches the native `Action::desktop_id`. */
+const COMMANDS: Record<ShortcutAction, string> = {
+  toggleLive: "toggle-live",
+  markMoment: "mark-moment",
+  brb: "brb",
+  counterUp: "counter-up",
+  counterDown: "counter-down",
+  gameChat: "game-chat",
+  chatCorner: "chat-corner",
+};
 
-export function DesktopShortcutSettings() {
+export function DesktopShortcutSettings({
+  shortcuts,
+}: {
+  shortcuts: readonly AppShortcut[];
+}) {
   const t = useT();
   const [enabled, setEnabled] = useState(desktopShortcutsEnabled);
   const [status, setStatus] = useState<DesktopShortcutStatus>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const labels = desktopShortcutLabels(t);
 
   useEffect(() => {
     let open = true;
@@ -109,10 +117,12 @@ export function DesktopShortcutSettings() {
           {t("settings.hotkey.desktop.manualHelp")}
         </p>
         <ul className="mt-2 space-y-1">
-          {commands.map((command, index) => (
-            <li key={command} className="flex flex-wrap gap-x-2">
-              <span>{labels[index]}</span>
-              <code data-selectable>corneta --shortcut-action {command}</code>
+          {shortcuts.map(({ action, label }) => (
+            <li key={action} className="flex flex-wrap gap-x-2">
+              <span>{t(label)}</span>
+              <code data-selectable>
+                corneta --shortcut-action {COMMANDS[action]}
+              </code>
             </li>
           ))}
         </ul>

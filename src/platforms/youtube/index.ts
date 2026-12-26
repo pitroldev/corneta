@@ -64,6 +64,8 @@ export const youtubeChat: ChatProviderSpec = {
   id: "youtube",
   name: "YouTube",
   color: "#FF0000",
+  overlayColor: "#ff4e45",
+  themes: { account: "youtube_account", api: true },
   account: "youtube",
   send: "account",
   bansNeedAuthorId: true,

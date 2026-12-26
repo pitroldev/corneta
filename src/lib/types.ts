@@ -1,3 +1,11 @@
+import type { Look } from "../overlay/options";
+import type { OwnFile } from "../overlay/media";
+import type {
+  AlertRules,
+  OverlayCode,
+  SavedLook,
+  SurfaceLooks,
+} from "../overlay/saved";
 import type { LanguageSetting } from "./i18n/locale";
 
 /** A destination id: the folder name of a src/platforms/<id>/destination.json. */
@@ -237,6 +245,20 @@ export interface AppSettings {
   counters: Counter[];
   overlayCounterPosition: string;
   overlayCounterScale: string;
+  /** What the streamer changed in the chat's look, which the other overlays follow. */
+  overlayLook: Look;
+  overlaySurfaceLooks: SurfaceLooks;
+  overlaySavedLooks: SavedLook[];
+  overlayAlertRules: AlertRules;
+  /** What the streamer wrote, or pasted, to draw an overlay with. */
+  overlayCode: OverlayCode;
+  /** A built-in sound or one of the streamer's; `overlaySound` turns them all off. */
+  overlayAlertSound: string;
+  overlayAlertVolume: number;
+  /** Pictures and sounds the streamer brought, newest first. */
+  overlayMedia: OwnFile[];
+  overlayChatHideBots: boolean;
+  overlayChatHiddenNames: string[];
   /** Change the first counter viewers see. Empty until chosen, like the shortcuts above. */
   counterUpShortcut: string;
   counterDownShortcut: string;
@@ -544,6 +566,8 @@ export interface Alert {
   /** What was given or redeemed: a reward, a gift, a charity or a membership level. */
   title?: string;
 }
+/** What an overlay needs to draw an alert. */
+export type StreamAlert = Partial<Alert> & Pick<Alert, "kind">;
 
 export interface Profile {
   id: string;

@@ -641,7 +641,8 @@ export function PrivacyBodyEs() {
             cantidad de espectadores, las alertas, el título, las etiquetas, la
             categoría y la miniatura del stream y la creación de la transmisión.
             Cuando OBS captura la ventana de un juego, la aplicación busca su
-            categoría en Twitch y en Kick por el título de esa ventana.
+            categoría en Twitch y en Kick por el título de esa ventana o por el
+            nombre del juego.
           </li>
           <li>
             <strong>Servicios de emotes</strong>: BetterTTV, FrankerFaceZ y 7TV,

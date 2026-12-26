@@ -13,10 +13,10 @@ export const LEGAL_VENUE = "Rio de Janeiro, RJ";
 export const LEGAL_HOST = "Vercel Inc.";
 
 // Informational revision date, not an acceptance reset. Keep labels static for SSR.
-export const LEGAL_UPDATED_ISO = "2026-12-25";
-export const LEGAL_UPDATED_LABEL_PT = "25 de dezembro de 2026";
-export const LEGAL_UPDATED_LABEL_EN = "December 25, 2026";
-export const LEGAL_UPDATED_LABEL_ES = "25 de diciembre de 2026";
+export const LEGAL_UPDATED_ISO = "2026-12-26";
+export const LEGAL_UPDATED_LABEL_PT = "26 de dezembro de 2026";
+export const LEGAL_UPDATED_LABEL_EN = "December 26, 2026";
+export const LEGAL_UPDATED_LABEL_ES = "26 de diciembre de 2026";
 
 // The terms and the privacy policy keep their own dates; neither is the telemetry notice version.
 export const TERMS_UPDATED_ISO = "2026-12-25";

@@ -5,4 +5,13 @@ import { main } from "./main-en";
 import { shared } from "./shared-en";
 import { deck } from "./deck-en";
 import { reports } from "./reports-en";
-export const en: Dict = { ...main, ...deck, ...reports, ...shared };
+import { overlay } from "./overlay-en";
+import { look } from "./look-en";
+export const en: Dict = {
+  ...main,
+  ...deck,
+  ...reports,
+  ...overlay,
+  ...look,
+  ...shared,
+};

@@ -31,37 +31,35 @@ pub async fn open_obs(app: AppHandle) -> Result<(), String> {
 }
 
 /// What the running live's own connection to OBS last read, and when.
-static LIVE_GAME: Mutex<Option<(Instant, Option<String>)>> = Mutex::new(None);
+static LIVE_GAME: Mutex<Option<(Instant, Vec<String>)>> = Mutex::new(None);
 const LIVE_GAME_TTL: Duration = Duration::from_secs(30);
 
-fn live_game() -> std::sync::MutexGuard<'static, Option<(Instant, Option<String>)>> {
+fn live_game() -> std::sync::MutexGuard<'static, Option<(Instant, Vec<String>)>> {
     LIVE_GAME
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-pub(super) fn remember_game(title: Option<String>) {
-    *live_game() = Some((Instant::now(), title));
+pub(super) fn remember_game(names: Vec<String>) {
+    *live_game() = Some((Instant::now(), names));
 }
 
-/// Title of the game window the scene on air captures. None when OBS cannot tell.
+/// What the game that the scene on air captures may be called, best name first. Empty when nobody can
+/// tell.
 #[tauri::command]
-pub async fn obs_captured_game(app: AppHandle) -> Option<String> {
-    if let Some((at, title)) = &*live_game() {
+pub async fn obs_captured_game(app: AppHandle) -> Vec<String> {
+    if let Some((at, names)) = &*live_game() {
         if at.elapsed() < LIVE_GAME_TTL {
-            return title.clone();
+            return names.clone();
         }
     }
     tauri::async_runtime::spawn_blocking(move || {
         let config = crate::config::load(&app);
         let (port, password) = crate::obs_env::connection(&config.settings.obs_password);
-        crate::obs::captured_game(OBS_WS_HOST, port, &password)
-            .ok()
-            .flatten()
+        crate::obs::captured_game(OBS_WS_HOST, port, &password).unwrap_or_default()
     })
     .await
-    .ok()
-    .flatten()
+    .unwrap_or_default()
 }
 
 #[derive(Serialize)]
@@ -100,21 +98,24 @@ pub struct ScenePicture {
 }
 
 /// A still of each scene as a data URL, so a crop can be drawn over scenes that are not on air.
+/// `overlays` says whether Corneta's own show in it.
 #[tauri::command]
 pub async fn obs_scene_pictures(
     app: AppHandle,
     scenes: Vec<String>,
+    overlays: bool,
     on_picture: Channel<ScenePicture>,
 ) -> Result<(), crate::obs::ObsFailure> {
+    let without = (!overlays).then(|| crate::config::load(&app).settings.overlay_port as u16);
     ask_obs(app, move |port, password| {
-        crate::obs::scene_pictures(OBS_WS_HOST, port, password, &scenes, |scene, picture| {
-            on_picture
-                .send(ScenePicture {
-                    scene: scene.to_owned(),
-                    picture: picture.to_owned(),
-                })
-                .is_ok()
-        })
+        let deliver = |scene: &str, picture: &str| {
+            let still = ScenePicture {
+                scene: scene.to_owned(),
+                picture: picture.to_owned(),
+            };
+            on_picture.send(still).is_ok()
+        };
+        crate::obs::scene_pictures(OBS_WS_HOST, port, password, &scenes, without, deliver)
     })
     .await
 }

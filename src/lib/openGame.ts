@@ -3,13 +3,13 @@ import { ACCOUNT_PLATFORMS, accountProvider } from "../platforms";
 import type { AccountPlatform } from "../platforms";
 import { api } from "./api";
 import { encoderApp } from "./encoder";
-import { findGameCategory, sameCategory } from "./gameCategory";
+import { findFirstCategory, sameCategory } from "./gameCategory";
 import { runWhenIdle } from "./idle";
 import { useStore } from "./store";
 import type { CategorySuggestion } from "./types";
 
 const LOOK_EVERY_MS = 15_000;
-/** A title no platform knew may only have met one that was offline. */
+/** A name no platform knew may only have met one that was offline. */
 const SEARCH_AGAIN_MS = 5 * 60_000;
 const SHOW_CHANGED_MS = 6_000;
 
@@ -29,18 +29,19 @@ export const useOpenGame = create<OpenGame>(() => ({
 /** The last game the streamer answered about; it is asked about again only after another one. */
 let answered: string | null = null;
 let searched: {
-  title: string;
+  names: string;
   category: CategorySuggestion | null;
   at: number;
 } | null = null;
 
-async function categoryOf(title: string): Promise<CategorySuggestion | null> {
+async function categoryOf(names: string[]): Promise<CategorySuggestion | null> {
+  const all = names.join("\n");
   const fresh =
-    searched?.title === title &&
+    searched?.names === all &&
     (searched.category || Date.now() - searched.at < SEARCH_AGAIN_MS);
   if (!fresh) {
-    const category = await findGameCategory(title, api.searchStreamCategories);
-    searched = { title, category, at: Date.now() };
+    const category = await findFirstCategory(names, api.searchStreamCategories);
+    searched = { names: all, category, at: Date.now() };
   }
   return searched?.category ?? null;
 }
@@ -56,8 +57,8 @@ async function look(): Promise<void> {
     useOpenGame.setState({ offer: null });
     return;
   }
-  const title = await api.capturedGame();
-  const category = title ? await categoryOf(title) : null;
+  const names = await api.capturedGame();
+  const category = names.length > 0 ? await categoryOf(names) : null;
   if (useOpenGame.getState().busy) return;
   if (category && category.name !== answered) answered = null;
   const current = useStore.getState().config?.settings.streamCategory ?? "";

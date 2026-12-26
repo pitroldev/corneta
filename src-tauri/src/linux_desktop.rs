@@ -5,20 +5,97 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 use x11rb::protocol::xproto::ConnectionExt as _;
 
 const AUTOSTART_ENTRY: &str = "Corneta.desktop";
 
-/// Holds the name of the variable that Corneta set. An update restarts Corneta with both of them.
+/// Holds the name of the variable that Corneta set. A restart passes both of them on.
 const GRAPHICS_CHOICE: &str = "CORNETA_GRAPHICS";
+const NO_GPU_BUFFERS: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+const NO_EXPLICIT_SYNC: &str = "__NV_DISABLE_EXPLICIT_SYNC";
 
-/// Must run before the first thread, because it changes the environment.
+/// Holds that Corneta set `GDK_BACKEND`. A restart passes both of them on.
+const X11_CHOICE: &str = "CORNETA_X11";
+const BACKENDS: &str = "GDK_BACKEND";
+
+/// While this file exists, Corneta opens through X11 on Wayland.
+static X11_FILE: OnceLock<PathBuf> = OnceLock::new();
+/// What the file says when the next Corneta starts with the chat over the game.
+const WITH_GAME_CHAT: &str = "game-chat";
+
+/// GNOME only lets the chat stay over a game through X11, which the streamer accepts once. Must run
+/// before GTK and the first thread, because it changes the environment. Answers whether Corneta opened
+/// again to put the chat over the game.
+pub fn prepare_display(identifier: &str) -> bool {
+    if env::var_os(X11_CHOICE).is_some() {
+        env::remove_var(X11_CHOICE);
+        env::remove_var(BACKENDS);
+    }
+    let file = X11_FILE.get_or_init(|| {
+        let config = gtk::glib::user_config_dir();
+        config.join(identifier).join("x11")
+    });
+    let request = x11_request(file);
+    if request.is_none() || !offers_x11(|name| env::var_os(name)) {
+        return false;
+    }
+    // If X11 does not answer, GTK goes on to the second one.
+    env::set_var(BACKENDS, "x11,wayland");
+    env::set_var(X11_CHOICE, "1");
+    request == Some(true)
+}
+
+/// Whether the file asks for X11, and if so, whether it wants the chat over the game this time.
+fn x11_request(file: &Path) -> Option<bool> {
+    let with_game_chat = fs::read_to_string(file).ok()? == WITH_GAME_CHAT;
+    if with_game_chat {
+        let _ = fs::write(file, "");
+    }
+    Some(with_game_chat)
+}
+
+/// Whether Corneta opens on Wayland, could open through X11, and nobody chose one of them.
+fn offers_x11(variable: impl Fn(&str) -> Option<OsString>) -> bool {
+    let filled = |name| variable(name).is_some_and(|value| !value.is_empty());
+    filled("WAYLAND_DISPLAY") && filled("DISPLAY") && variable(BACKENDS).is_none()
+}
+
+/// Whether the next Corneta opens through X11, or `None` where that is not up to Corneta.
+pub fn opens_through_x11() -> Option<bool> {
+    let chosen = env::var_os(X11_CHOICE).is_some();
+    (chosen || offers_x11(|name| env::var_os(name)))
+        .then(|| X11_FILE.get().is_some_and(|file| file.exists()))
+}
+
+/// Applies the next time Corneta opens. The request is what `x11_request` answers then.
+pub fn request_x11(request: Option<bool>) -> io::Result<()> {
+    write_x11_request(X11_FILE.get().ok_or(io::ErrorKind::NotFound)?, request)
+}
+
+fn write_x11_request(file: &Path, request: Option<bool>) -> io::Result<()> {
+    let Some(with_game_chat) = request else {
+        return remove_entry(file);
+    };
+    fs::create_dir_all(file.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
+    fs::write(file, if with_game_chat { WITH_GAME_CHAT } else { "" })
+}
+
+/// Must run after `prepare_display`, whose choice it depends on, and before the first thread.
 pub fn prepare_graphics() {
     if !Path::new("/proc/driver/nvidia/version").exists() {
         return;
     }
+    // The Corneta that restarted this one may have opened on another kind of display.
+    let inherited = graphics_variable();
+    for name in [NO_GPU_BUFFERS, NO_EXPLICIT_SYNC] {
+        if inherited.as_deref() == Some(name) {
+            env::remove_var(name);
+        }
+    }
+    env::remove_var(GRAPHICS_CHOICE);
     let webkit = tauri::webview_version().unwrap_or_default();
     if let Some(name) = nvidia_variable(|name| env::var_os(name), &webkit) {
         env::set_var(name, "1");
@@ -36,8 +113,6 @@ fn nvidia_variable(
     variable: impl Fn(&str) -> Option<OsString>,
     webkit: &str,
 ) -> Option<&'static str> {
-    const NO_GPU_BUFFERS: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
-    const NO_EXPLICIT_SYNC: &str = "__NV_DISABLE_EXPLICIT_SYNC";
     let chosen_by_the_user = [
         NO_GPU_BUFFERS,
         NO_EXPLICIT_SYNC,
@@ -51,7 +126,7 @@ fn nvidia_variable(
         return None;
     }
     // GDK opens the first backend of this list that it can, and prefers Wayland without one.
-    let backends = variable("GDK_BACKEND").unwrap_or_default();
+    let backends = variable(BACKENDS).unwrap_or_default();
     let x11 = backends
         .to_string_lossy()
         .split(',')
@@ -77,6 +152,9 @@ pub fn executable(app: &AppHandle) -> io::Result<PathBuf> {
 pub fn restore_environment(command: &mut Command) {
     if let Some(name) = graphics_variable() {
         command.env_remove(name).env_remove(GRAPHICS_CHOICE);
+    }
+    if env::var_os(X11_CHOICE).is_some() {
+        command.env_remove(BACKENDS).env_remove(X11_CHOICE);
     }
     let Some(appdir) = env::var_os("APPDIR").filter(|dir| !dir.is_empty()) else {
         return;
@@ -371,15 +449,50 @@ mod tests {
         assert!(!entry.exists());
     }
 
+    /// Reads from a list instead of the environment, which every test shares.
+    fn given<'a>(variables: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
+        move |name: &str| {
+            let found = variables.iter().find(|(known, _)| *known == name);
+            found.map(|(_, value)| OsString::from(value))
+        }
+    }
+
+    #[test]
+    fn corneta_opens_through_x11_until_told_otherwise_but_with_the_chat_only_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("live.corneta.app/x11");
+        assert_eq!(x11_request(&file), None);
+        write_x11_request(&file, None).unwrap();
+        write_x11_request(&file, Some(true)).unwrap();
+        for with_game_chat in [true, false, false] {
+            assert_eq!(x11_request(&file), Some(with_game_chat));
+        }
+        write_x11_request(&file, None).unwrap();
+        assert_eq!(x11_request(&file), None);
+        write_x11_request(&file, Some(false)).unwrap();
+        assert_eq!(x11_request(&file), Some(false));
+    }
+
+    #[test]
+    fn x11_is_an_offer_only_on_wayland_and_only_if_nobody_chose() {
+        let (wayland, x11) = (("WAYLAND_DISPLAY", "wayland-0"), ("DISPLAY", ":0"));
+        assert!(offers_x11(given(&[wayland, x11])));
+        for others in [
+            &[x11] as &[_],
+            &[wayland],
+            &[wayland, ("DISPLAY", "")],
+            &[("WAYLAND_DISPLAY", ""), x11],
+            &[wayland, x11, ("GDK_BACKEND", "wayland")],
+            &[wayland, x11, ("GDK_BACKEND", "x11")],
+        ] {
+            assert!(!offers_x11(given(others)), "{others:?}");
+        }
+    }
+
     #[test]
     fn nvidia_gets_the_change_that_costs_least_on_each_desktop() {
-        let picked = |variables: &[(&str, &str)], webkit: &str| {
-            let variable = |name: &str| {
-                let found = variables.iter().find(|(given, _)| *given == name);
-                found.map(|(_, value)| OsString::from(value))
-            };
-            nvidia_variable(variable, webkit)
-        };
+        let picked =
+            |variables: &[(&str, &str)], webkit: &str| nvidia_variable(given(variables), webkit);
         let wayland = ("WAYLAND_DISPLAY", "wayland-0");
         let (no_gpu, no_sync) = (
             Some("WEBKIT_DISABLE_DMABUF_RENDERER"),
@@ -387,7 +500,10 @@ mod tests {
         );
         assert_eq!(picked(&[], "2.54.5"), no_gpu);
         assert_eq!(picked(&[("GDK_BACKEND", "wayland")], "2.54.5"), no_gpu);
-        assert_eq!(picked(&[wayland, ("GDK_BACKEND", "x11")], "2.52.6"), no_gpu);
+        for backend in ["x11", "x11,wayland"] {
+            let session = [wayland, ("GDK_BACKEND", backend)];
+            assert_eq!(picked(&session, "2.52.6"), no_gpu, "{backend}");
+        }
         for backend in ["", "wayland", "wayland,x11", "*"] {
             let session = [wayland, ("GDK_BACKEND", backend)];
             assert_eq!(picked(&session, "2.52.6"), no_sync, "{backend}");

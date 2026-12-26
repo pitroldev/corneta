@@ -347,7 +347,7 @@
 }
 /* Headings and the routed screen take focus from script only so screen readers follow along;
    they are not controls, and the next Tab shows the ring on the first control. */
-:is(h1, h2, h3)[tabindex="-1"]:focus-visible,
+:is(h1, h2, h3, h4)[tabindex="-1"]:focus-visible,
 #screen-scroll > [tabindex="-1"]:focus-visible {
   outline: none;
 }

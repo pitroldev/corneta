@@ -675,6 +675,11 @@ messages! {
         pt: "Encerre a live e espere a gravação terminar antes de atualizar.",
         en: "End your stream and wait for the recording to finish before updating.",
         es: "Termina el stream y espera a que acabe la grabación antes de actualizar.";
+    #[cfg(any(target_os = "linux", test))]
+    ReopenAfterLive = "rust.reopen.afterLive" =>
+        pt: "Encerre a live e espere a gravação terminar antes de reabrir a Corneta.",
+        en: "End your stream and wait for the recording to finish before reopening Corneta.",
+        es: "Termina el stream y espera a que acabe la grabación antes de abrir Corneta de nuevo.";
     UpdateUnavailable = "rust.update.unavailable" =>
         pt: "A atualização não está disponível nesta janela ou versão da Corneta.",
         en: "Updates are not available in this Corneta window or build.",
@@ -910,6 +915,27 @@ messages! {
         pt: "teste",
         en: "test",
         es: "prueba";
+
+    OverlayPictureFilter = "rust.overlay.picture.filter" =>
+        pt: "Imagem, GIF ou vídeo",
+        en: "Image, GIF or video",
+        es: "Imagen, GIF o video";
+    OverlayPictureUnreadable = "rust.overlay.picture.unreadable" =>
+        pt: "O OBS não abre esse arquivo. Tente um PNG, JPG, GIF, WebP, WebM ou MP4.",
+        en: "OBS can't open that file. Try a PNG, JPG, GIF, WebP, WebM or MP4.",
+        es: "OBS no abre ese archivo. Prueba con un PNG, JPG, GIF, WebP, WebM o MP4.";
+    OverlaySoundFilter = "rust.overlay.sound.filter" =>
+        pt: "Som",
+        en: "Sound",
+        es: "Sonido";
+    OverlaySoundUnreadable = "rust.overlay.sound.unreadable" =>
+        pt: "O OBS não toca esse arquivo. Tente um MP3, OGG ou WAV.",
+        en: "OBS can't play that file. Try an MP3, OGG or WAV.",
+        es: "OBS no reproduce ese archivo. Prueba con un MP3, OGG o WAV.";
+    OverlayMediaTooBig { max: u32 } = "rust.overlay.media.tooBig" =>
+        pt: "Esse arquivo é grande demais. Escolha um de até {max} MB.",
+        en: "That file is too big. Pick one up to {max} MB.",
+        es: "Ese archivo es demasiado grande. Elige uno de hasta {max} MB.";
 
     CounterDefaultName = "rust.counter.defaultName" =>
         pt: "Contador",

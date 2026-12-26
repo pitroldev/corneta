@@ -193,7 +193,7 @@ async fn bind(
     labels: [String; ACTIONS],
     restore: bool,
 ) -> Result<JoinHandle<()>, ErrorCode> {
-    let mut wanted = Action::ALL.to_vec();
+    let mut wanted = Action::offered();
     if restore {
         let request = timeout(
             CONNECT_TIMEOUT,

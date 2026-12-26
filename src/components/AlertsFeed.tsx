@@ -11,14 +11,10 @@ import { attention, useAttention } from "../lib/liveAttention";
 import { cn } from "../lib/utils";
 import { useI18n } from "../lib/i18n";
 import { ALERT_KIND_META, alertDetail } from "../lib/alertText";
+import { TIP_SERVICES } from "../lib/platforms";
 import { PlatformGlyph } from "./ui";
 import { ChatFragments } from "./ChatFragments";
 import type { Alert, PlatformId } from "../lib/types";
-
-const ORIGIN: Record<string, string> = {
-  streamlabs: "Streamlabs",
-  streamelements: "StreamElements",
-};
 
 const ACCENT: Record<string, { bar: string }> = {
   brass: { bar: "border-brass" },
@@ -56,9 +52,9 @@ const AlertRow = memo(function AlertRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          {ORIGIN[a.platform] ? (
+          {TIP_SERVICES[a.platform] ? (
             <span className="shrink-0 rounded-sm bg-surface-3 px-1 text-[0.62em] font-bold uppercase tracking-wide text-ink-faint">
-              {ORIGIN[a.platform]}
+              {TIP_SERVICES[a.platform]}
             </span>
           ) : (
             <PlatformGlyph id={a.platform as PlatformId} size={13} />

@@ -12,6 +12,7 @@ export function Slider({
   suffix,
   showValue = true,
   formatValue,
+  track,
   disabled = false,
   "aria-label": ariaLabel,
   className,
@@ -27,6 +28,8 @@ export function Slider({
   suffix?: string;
   showValue?: boolean;
   formatValue?: (value: number) => string;
+  /** CSS background of the whole track, for sliders whose positions mean a color. */
+  track?: string;
   disabled?: boolean;
   "aria-label"?: string;
   className?: string;
@@ -71,8 +74,16 @@ export function Slider({
         }}
         className="relative flex h-4 flex-1 cursor-pointer touch-none select-none items-center disabled:cursor-not-allowed"
       >
-        <RSlider.Track className="relative h-1.5 flex-1 rounded-full bg-surface-3">
-          <RSlider.Range className="absolute h-full rounded-full bg-brass-text" />
+        <RSlider.Track
+          style={{ background: track }}
+          className={cn(
+            "relative flex-1 rounded-full bg-surface-3",
+            track ? "h-3" : "h-1.5",
+          )}
+        >
+          {!track && (
+            <RSlider.Range className="absolute h-full rounded-full bg-brass-text" />
+          )}
         </RSlider.Track>
         <RSlider.Thumb
           aria-label={ariaLabel}

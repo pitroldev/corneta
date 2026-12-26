@@ -15,6 +15,8 @@ export function useGameChat(): GameChatState {
     // A chat opened over a game must not paint its background while it waits for the answer.
     on: new URLSearchParams(window.location.search).has("game"),
     upper: false,
+    draggable: true,
+    x11: null,
   }));
   useEffect(() => {
     let open = true;

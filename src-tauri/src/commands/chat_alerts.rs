@@ -77,6 +77,28 @@ pub async fn set_game_chat(app: AppHandle, on: bool) -> Result<(), String> {
     crate::game_chat::set(&app, on).await
 }
 
+/// Takes effect the next time Corneta opens.
+#[tauri::command]
+pub fn open_through_x11(app: AppHandle, on: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    crate::linux_desktop::request_x11(on.then_some(false)).map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = on;
+    app.emit("chat://game", crate::game_chat::state())
+        .map_err(|e| e.to_string())
+}
+
+/// Opens Corneta again through X11, with the chat already over the game.
+#[tauri::command]
+pub async fn reopen_for_game_chat(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    crate::updater::reopen(&app, || {
+        crate::linux_desktop::request_x11(Some(true)).map_err(|e| e.to_string())
+    })?;
+    let _ = app;
+    Ok(())
+}
+
 /// Over a game the window opens without taking the keyboard and already hidden from captures.
 pub(crate) fn chat_window(
     app: &AppHandle,
@@ -105,9 +127,13 @@ pub(crate) fn chat_window(
     if let Some(args) = main.and_then(|main| main.additional_browser_args.as_deref()) {
         window = window.additional_browser_args(args);
     }
-    // A window can only become see-through over a game if it was created that way.
+    // A window can only become see-through over a game if it was created that way, except on macOS.
+    #[cfg(not(target_os = "macos"))]
+    let window = window.transparent(crate::game_chat::available());
     #[cfg(windows)]
-    let window = window.transparent(true).content_protected(over_game);
+    let window = window.content_protected(over_game);
+    #[cfg(target_os = "macos")]
+    let behind = over_game.then(crate::game_chat::Behind::stay);
     // On Wayland, GTK takes its own frame out of the size of a window that opens visible.
     let show_later = cfg!(target_os = "linux");
     let window = window
@@ -120,13 +146,18 @@ pub(crate) fn chat_window(
     #[cfg(not(windows))]
     crate::window_memory::restore(&window, least);
     #[cfg(target_os = "macos")]
-    float_over_full_screen(&window);
-    if show_later {
-        window.show().map_err(|e| e.to_string())?;
+    {
+        float_over_full_screen(&window);
+        // The page is created only when the main thread gets there, which is before this.
+        let _ = window.run_on_main_thread(move || drop(behind));
     }
-    #[cfg(windows)]
-    if !over_game {
+    #[cfg(not(target_os = "macos"))]
+    if !over_game && crate::game_chat::available() {
         crate::game_chat::paint(&window, true).map_err(|e| e.to_string())?;
+    }
+    // Over a game it appears as the change of its style ends.
+    if show_later && !over_game {
+        window.show().map_err(|e| e.to_string())?;
     }
     Ok(window)
 }
@@ -172,7 +203,7 @@ pub async fn overlay_start(
     state: State<'_, AppState>,
 ) -> Result<crate::overlay::OverlayInfo, String> {
     let port = crate::config::load(&app).settings.overlay_port as u16;
-    crate::overlay::start(&state.overlay, port)
+    crate::overlay::start(&state.overlay, Some(&app), port)
         .await
         .map_err(|error| error.message(crate::i18n::locale()))
 }
@@ -189,8 +220,8 @@ pub fn overlay_status(state: State<'_, AppState>) -> Option<crate::overlay::Over
 
 // Preview alerts bypass session recording and the main alert panel.
 #[tauri::command]
-pub fn overlay_test(state: State<'_, AppState>) {
-    let demo = chat::Alert {
+pub fn overlay_test(state: State<'_, AppState>, alert: Option<chat::Alert>) {
+    let demo = alert.unwrap_or_else(|| chat::Alert {
         id: "overlay-test".into(),
         platform: "twitch".into(),
         source: Msg::OverlayDemoSource.now(),
@@ -203,14 +234,16 @@ pub fn overlay_test(state: State<'_, AppState>) {
         fragments: Vec::new(),
         ts: 0,
         ..Default::default()
-    };
+    });
     crate::overlay::push(&state.overlay, &demo);
 }
 
 #[tauri::command]
 pub fn overlay_chat_test(state: State<'_, AppState>) {
+    let ts = chat::now_ms();
     let demo = chat::ChatMessage {
-        id: "overlay-chat-test".into(),
+        // A page shows each message once, and the streamer tests again after every change.
+        id: format!("overlay-chat-test-{ts}"),
         platform: "twitch".into(),
         source: Msg::OverlayDemoSource.now(),
         author: "fulano_dtal".into(),
@@ -237,7 +270,7 @@ pub fn overlay_chat_test(state: State<'_, AppState>) {
             kind: "subscriber".into(),
             ..Default::default()
         }],
-        ts: 0,
+        ts,
         ..Default::default()
     };
     crate::overlay::push_chat(&state.overlay, &demo);
@@ -333,9 +366,22 @@ async fn update_counter(
         .map_err(|e| e.to_string())?
 }
 
+/// How many sources in OBS had this overlay under an older address.
+#[tauri::command]
+pub async fn overlay_obs_update_source(app: AppHandle, url: String) -> Result<usize, String> {
+    let configured = crate::config::load(&app).settings.obs_password;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (port, password) = crate::obs_env::connection(&configured);
+        crate::obs::update_browser_sources(OBS_WS_HOST, port, &password, &url)
+    })
+    .await
+    .map_err(|e| format!("join: {e}"))?
+}
+
 #[tauri::command]
 pub async fn overlay_obs_add_source(
     app: AppHandle,
+    state: State<'_, AppState>,
     url: String,
     source_name: Option<String>,
 ) -> Result<(), String> {
@@ -343,6 +389,7 @@ pub async fn overlay_obs_add_source(
     let name = source_name
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| OVERLAY_OBS_SOURCE.to_string());
+    let page = url.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let (port, password) = crate::obs_env::connection(&configured);
         // The chat overlay used to be added under the alerts' name.
@@ -370,5 +417,9 @@ pub async fn overlay_obs_add_source(
         )
     })
     .await
-    .map_err(|e| format!("join: {e}"))?
+    .map_err(|e| format!("join: {e}"))??;
+    if cfg!(target_os = "macos") {
+        crate::overlay::added_to_obs(&state.overlay, &page);
+    }
+    Ok(())
 }

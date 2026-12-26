@@ -1,0 +1,1063 @@
+/*
+ * The browser only downloads the fonts a page really uses. `size-adjust` makes them look as large as
+ * the letters the overlays have without one, so a change of font does not change the size.
+ */
+@font-face {
+  font-family: "Corneta Inter";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 93%;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Montserrat";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 91%;
+  src: url("@fontsource-variable/montserrat/files/montserrat-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Rubik";
+  font-weight: 300 900;
+  font-display: swap;
+  size-adjust: 96%;
+  src: url("@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Space Grotesk";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Oswald";
+  font-weight: 200 700;
+  font-display: swap;
+  src: url("@fontsource-variable/oswald/files/oswald-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Unbounded";
+  font-weight: 200 900;
+  font-display: swap;
+  size-adjust: 80%;
+  src: url("@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Baloo 2";
+  font-weight: 400 800;
+  font-display: swap;
+  size-adjust: 104%;
+  src: url("@fontsource-variable/baloo-2/files/baloo-2-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Fredoka";
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("@fontsource-variable/fredoka/files/fredoka-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Nunito";
+  font-weight: 200 900;
+  font-display: swap;
+  src: url("@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Quicksand";
+  font-weight: 300 700;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url("@fontsource-variable/quicksand/files/quicksand-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Comfortaa";
+  font-weight: 300 700;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource-variable/comfortaa/files/comfortaa-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Chewy";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 104%;
+  src: url("@fontsource/chewy/files/chewy-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Cherry Bomb One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 106%;
+  src: url("@fontsource/cherry-bomb-one/files/cherry-bomb-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Anton";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 88%;
+  src: url("@fontsource/anton/files/anton-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Bebas Neue";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Bangers";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 93%;
+  src: url("@fontsource/bangers/files/bangers-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Luckiest Guy";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 82%;
+  src: url("@fontsource/luckiest-guy/files/luckiest-guy-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Titan One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 86%;
+  src: url("@fontsource/titan-one/files/titan-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Lilita One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 105%;
+  src: url("@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Alfa Slab One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 88%;
+  src: url("@fontsource/alfa-slab-one/files/alfa-slab-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Passion One";
+  font-weight: 100 599;
+  font-display: swap;
+  size-adjust: 108%;
+  src: url("@fontsource/passion-one/files/passion-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Passion One";
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 108%;
+  src: url("@fontsource/passion-one/files/passion-one-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Boogaloo";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 119%;
+  src: url("@fontsource/boogaloo/files/boogaloo-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Orbitron";
+  font-weight: 400 900;
+  font-display: swap;
+  size-adjust: 85%;
+  src: url("@fontsource-variable/orbitron/files/orbitron-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Exo 2";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/exo-2/files/exo-2-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Rajdhani";
+  font-weight: 100 599;
+  font-display: swap;
+  size-adjust: 105%;
+  src: url("@fontsource/rajdhani/files/rajdhani-latin-500-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rajdhani";
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 105%;
+  src: url("@fontsource/rajdhani/files/rajdhani-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Chakra Petch";
+  font-weight: 100 599;
+  font-display: swap;
+  src: url("@fontsource/chakra-petch/files/chakra-petch-latin-500-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Chakra Petch";
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Audiowide";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 90%;
+  src: url("@fontsource/audiowide/files/audiowide-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Russo One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 92%;
+  src: url("@fontsource/russo-one/files/russo-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Black Ops One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 91%;
+  src: url("@fontsource/black-ops-one/files/black-ops-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Teko";
+  font-weight: 300 700;
+  font-display: swap;
+  size-adjust: 115%;
+  src: url("@fontsource-variable/teko/files/teko-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Bungee";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 75%;
+  src: url("@fontsource/bungee/files/bungee-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Faster One";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 87%;
+  src: url("@fontsource/faster-one/files/faster-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Press Start 2P";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 58%;
+  src: url("@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta VT323";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 125%;
+  src: url("@fontsource/vt323/files/vt323-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Silkscreen";
+  font-weight: 100 599;
+  font-display: swap;
+  size-adjust: 71%;
+  src: url("@fontsource/silkscreen/files/silkscreen-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Silkscreen";
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 71%;
+  src: url("@fontsource/silkscreen/files/silkscreen-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Pixelify Sans";
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("@fontsource-variable/pixelify-sans/files/pixelify-sans-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Permanent Marker";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Caveat";
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 136%;
+  src: url("@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Patrick Hand";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 118%;
+  src: url("@fontsource/patrick-hand/files/patrick-hand-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Kalam";
+  font-weight: 100 599;
+  font-display: swap;
+  src: url("@fontsource/kalam/files/kalam-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Kalam";
+  font-weight: 600 900;
+  font-display: swap;
+  src: url("@fontsource/kalam/files/kalam-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Gochi Hand";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 116%;
+  src: url("@fontsource/gochi-hand/files/gochi-hand-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Pacifico";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 112%;
+  src: url("@fontsource/pacifico/files/pacifico-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Lobster";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 110%;
+  src: url("@fontsource/lobster/files/lobster-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Sedgwick Ave Display";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url("@fontsource/sedgwick-ave-display/files/sedgwick-ave-display-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Architects Daughter";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource/architects-daughter/files/architects-daughter-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Creepster";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 91%;
+  src: url("@fontsource/creepster/files/creepster-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Nosifer";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 68%;
+  src: url("@fontsource/nosifer/files/nosifer-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Metal Mania";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource/metal-mania/files/metal-mania-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rubik Wet Paint";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 93%;
+  src: url("@fontsource/rubik-wet-paint/files/rubik-wet-paint-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rubik Glitch";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 93%;
+  src: url("@fontsource/rubik-glitch/files/rubik-glitch-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Uncial Antiqua";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/uncial-antiqua/files/uncial-antiqua-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta MedievalSharp";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 96%;
+  src: url("@fontsource/medievalsharp/files/medievalsharp-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Cinzel";
+  font-weight: 400 900;
+  font-display: swap;
+  size-adjust: 84%;
+  src: url("@fontsource-variable/cinzel/files/cinzel-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Grenze Gotisch";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 117%;
+  src: url("@fontsource-variable/grenze-gotisch/files/grenze-gotisch-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Special Elite";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource/special-elite/files/special-elite-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Courier Prime";
+  font-weight: 100 599;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource/courier-prime/files/courier-prime-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Courier Prime";
+  font-weight: 600 900;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource/courier-prime/files/courier-prime-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta JetBrains Mono";
+  font-weight: 100 800;
+  font-display: swap;
+  size-adjust: 86%;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Playfair Display";
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("@fontsource-variable/playfair-display/files/playfair-display-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Abril Fatface";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 104%;
+  src: url("@fontsource/abril-fatface/files/abril-fatface-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Monoton";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 73%;
+  src: url("@fontsource/monoton/files/monoton-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Poppins";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/poppins/files/poppins-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Poppins";
+  font-weight: 500;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/poppins/files/poppins-latin-500-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Poppins";
+  font-weight: 600;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/poppins/files/poppins-latin-600-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Poppins";
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/poppins/files/poppins-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Poppins";
+  font-weight: 800;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/poppins/files/poppins-latin-800-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Poppins";
+  font-weight: 900;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/poppins/files/poppins-latin-900-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Outfit";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Lexend";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 92%;
+  src: url("@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Sora";
+  font-weight: 100 800;
+  font-display: swap;
+  size-adjust: 90%;
+  src: url("@fontsource-variable/sora/files/sora-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Kanit";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/kanit/files/kanit-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Kanit";
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/kanit/files/kanit-latin-600-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Kanit";
+  font-weight: 800;
+  font-display: swap;
+  src: url("@fontsource/kanit/files/kanit-latin-800-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Dosis";
+  font-weight: 200 800;
+  font-display: swap;
+  size-adjust: 111%;
+  src: url("@fontsource-variable/dosis/files/dosis-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Bricolage Grotesque";
+  font-weight: 200 800;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Varela Round";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource/varela-round/files/varela-round-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Sniglet";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/sniglet/files/sniglet-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Sniglet";
+  font-weight: 800;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/sniglet/files/sniglet-latin-800-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta DynaPuff";
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 86%;
+  src: url("@fontsource-variable/dynapuff/files/dynapuff-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Grandstander";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 93%;
+  src: url("@fontsource-variable/grandstander/files/grandstander-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Concert One";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/concert-one/files/concert-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Archivo Black";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 89%;
+  src: url("@fontsource/archivo-black/files/archivo-black-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Bowlby One";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 77%;
+  src: url("@fontsource/bowlby-one/files/bowlby-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Staatliches";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 96%;
+  src: url("@fontsource/staatliches/files/staatliches-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Shrikhand";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 91%;
+  src: url("@fontsource/shrikhand/files/shrikhand-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rubik Mono One";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 64%;
+  src: url("@fontsource/rubik-mono-one/files/rubik-mono-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Sigmar One";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 82%;
+  src: url("@fontsource/sigmar-one/files/sigmar-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Carter One";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 92%;
+  src: url("@fontsource/carter-one/files/carter-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Righteous";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource/righteous/files/righteous-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Paytone One";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource/paytone-one/files/paytone-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Londrina Solid";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 110%;
+  src: url("@fontsource/londrina-solid/files/londrina-solid-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Londrina Solid";
+  font-weight: 900;
+  font-display: swap;
+  size-adjust: 110%;
+  src: url("@fontsource/londrina-solid/files/londrina-solid-latin-900-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Chango";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 80%;
+  src: url("@fontsource/chango/files/chango-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Fugaz One";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/fugaz-one/files/fugaz-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Oxanium";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/oxanium/files/oxanium-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Michroma";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 80%;
+  src: url("@fontsource/michroma/files/michroma-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Tektur";
+  font-weight: 400 900;
+  font-display: swap;
+  size-adjust: 92%;
+  src: url("@fontsource-variable/tektur/files/tektur-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Zen Dots";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 84%;
+  src: url("@fontsource/zen-dots/files/zen-dots-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Goldman";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/goldman/files/goldman-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Goldman";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/goldman/files/goldman-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Share Tech Mono";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 94%;
+  src: url("@fontsource/share-tech-mono/files/share-tech-mono-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Wallpoet";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 92%;
+  src: url("@fontsource/wallpoet/files/wallpoet-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Jersey 10";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 122%;
+  src: url("@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Tiny5";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/tiny5/files/tiny5-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Handjet";
+  font-weight: 100 900;
+  font-display: swap;
+  size-adjust: 121%;
+  src: url("@fontsource-variable/handjet/files/handjet-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Sixtyfour";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 63%;
+  src: url("@fontsource/sixtyfour/files/sixtyfour-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Shadows Into Light";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 104%;
+  src: url("@fontsource/shadows-into-light/files/shadows-into-light-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Indie Flower";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 106%;
+  src: url("@fontsource/indie-flower/files/indie-flower-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Amatic SC";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 111%;
+  src: url("@fontsource/amatic-sc/files/amatic-sc-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Amatic SC";
+  font-weight: 700;
+  font-display: swap;
+  size-adjust: 111%;
+  src: url("@fontsource/amatic-sc/files/amatic-sc-latin-700-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rock Salt";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 73%;
+  src: url("@fontsource/rock-salt/files/rock-salt-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Satisfy";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 122%;
+  src: url("@fontsource/satisfy/files/satisfy-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Dancing Script";
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 140%;
+  src: url("@fontsource-variable/dancing-script/files/dancing-script-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Kaushan Script";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 111%;
+  src: url("@fontsource/kaushan-script/files/kaushan-script-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Gloria Hallelujah";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 95%;
+  src: url("@fontsource/gloria-hallelujah/files/gloria-hallelujah-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Caveat Brush";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 126%;
+  src: url("@fontsource/caveat-brush/files/caveat-brush-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Knewave";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/knewave/files/knewave-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Pirata One";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 106%;
+  src: url("@fontsource/pirata-one/files/pirata-one-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta New Rocker";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 105%;
+  src: url("@fontsource/new-rocker/files/new-rocker-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Frijole";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 69%;
+  src: url("@fontsource/frijole/files/frijole-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Jacquard 24";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 127%;
+  src: url("@fontsource/jacquard-24/files/jacquard-24-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Eater";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 69%;
+  src: url("@fontsource/eater/files/eater-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rubik Bubbles";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 91%;
+  src: url("@fontsource/rubik-bubbles/files/rubik-bubbles-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Henny Penny";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 96%;
+  src: url("@fontsource/henny-penny/files/henny-penny-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Rye";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 87%;
+  src: url("@fontsource/rye/files/rye-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Corneta Limelight";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 90%;
+  src: url("@fontsource/limelight/files/limelight-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta DM Serif Display";
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/dm-serif-display/files/dm-serif-display-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Fraunces";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+@font-face {
+  font-family: "Corneta Fascinate Inline";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 93%;
+  src: url("@fontsource/fascinate-inline/files/fascinate-inline-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Bungee Shade";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 68%;
+  src: url("@fontsource/bungee-shade/files/bungee-shade-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "Corneta Ultra";
+  font-weight: 400;
+  font-display: swap;
+  size-adjust: 81%;
+  src: url("@fontsource/ultra/files/ultra-latin-400-normal.woff2")
+    format("woff2");
+}

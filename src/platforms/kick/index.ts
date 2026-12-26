@@ -33,6 +33,7 @@ export const kickChat: ChatProviderSpec = {
   id: "kick",
   name: "Kick",
   color: "#53FC18",
+  themes: { account: "kick_account" },
   account: "kick",
   send: "account",
   bansNeedAuthorId: true,

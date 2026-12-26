@@ -11,7 +11,13 @@ in English and Portuguese, with the installers.
 ### Added
 
 - **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → General** changes the language right away.
-- **Chat over the game:** on Windows, **Game mode** puts the chat window over your game with no background. Clicks go to the game and viewers do not see the chat. It needs the game in a borderless window. **Ctrl+Alt+H** turns it on and off, and **Ctrl+Alt+Y** moves the chat to the next corner of the screen. Both can be changed or cleared in Settings.
+- **Chat over the game:** **Game mode** puts the chat window over your game with no background, and clicks go to the game. **Ctrl+Alt+H** turns it on and off, and **Ctrl+Alt+Y** moves the chat to the next corner of the screen. Both can be changed or cleared in Settings. On Windows the game needs a borderless window, and viewers do not see the chat. On macOS and Linux, capture only the game in OBS, because a capture of the whole screen shows the chat. On Linux it works on X11 and on Wayland desktops. GNOME only lets a window stay over a game through X11, so there Corneta asks to reopen the first time.
+- **Overlays that look like your channel:** give the chat, alerts, highlights and counters the colors, font and style of your stream. Start from one of 61 ready-made styles or from your logo's colors and change whatever you want: 179 options cover 119 fonts or any font on your computer, message shapes, borders, shadows, gradients, patterns, a background picture of yours, decorations such as crowns, cat ears and Christmas lights, names, avatars and badges. The preview shows what OBS will show, and a search finds any option. Each overlay follows the chat or gets a look of its own, and looks can be saved, undone and passed on with a code.
+- **Overlays that move:** 31 ways to come in and 22 to leave, movements for names, letters, emotes, icons, numbers, backgrounds and borders, and 19 effects that fill the screen, from confetti to coins. Each one plays under the mouse before you choose it.
+- **Alerts your way:** for each kind of alert, choose the text, emoji, style, color, size, entrance, effect, time on screen, smallest amount and one of 35 sounds, or use your own picture, GIF, video or sound. Large amounts can look and sound different.
+- **Your own HTML and CSS:** adjust any style with CSS, or draw the chat, alerts, highlights and counters yourself with HTML, CSS and JavaScript. The new **Code** section has ready-made templates and recipes, shows the result while you type and points at the line with a mistake. Nothing changes in OBS until you press **Apply to OBS**.
+- **Streamlabs themes:** paste the HTML, CSS, JS and custom fields of a Chat Box or Alert Box theme, or open its files, and it draws the chat or the alerts of every platform. The theme's custom fields become controls.
+- The chat overlay can leave out bots and the people you choose.
 - **Counter on stream:** count deaths, wins or anything else with a new local Browser Source. Change the number in Corneta, on the phone Deck or with a hotkey. It is kept for the next stream.
 - **Chats shown on stream:** choose which chats the OBS overlay shows. You still read all of them in Corneta.
 - **Join a platform mid-stream:** a destination left out when you went live can enter with **Join now**, without dropping the others.
@@ -20,13 +26,14 @@ in English and Portuguese, with the installers.
 - **Title, tags and cover for each platform:** keep one general title and change it only where you want. Twitch and Kick take tags, and YouTube takes a title and a cover of its own.
 - **Back to the same YouTube live:** when a live drops, Corneta shows that it is still open on YouTube and how many people are waiting. **Go back to it** goes on in the same video. You can also start another one or end it. Going live again within an hour goes back by itself, and after that hour Corneta ends it.
 - **A crop for each OBS scene:** the vertical version can frame each scene in its own way, and it changes together with the scene during the stream. It needs OBS connected to Corneta.
-- **Category that follows the game:** when the game capture in OBS is set to one window, Corneta notices the game and offers to change the category on Twitch and Kick. Nothing changes until you accept. Windows only.
+- **Category that follows the game:** when OBS captures one window, or one app on macOS, Corneta notices the game and offers to change the category on Twitch and Kick. Nothing changes until you accept. On Linux, where a capture may not say what it shows, Corneta goes by the Steam game that is running.
 - **Instagram without the key:** a professional account linked to a Facebook Page signs in once, and its live opens and ends together with the others. Instagram usually allows up to an hour per live. The sign-in appears once Meta approves it for Corneta.
 - Repeated questions can be read aloud on macOS, with a voice from the system, and on Linux, with the `espeak-ng` package.
 - On Linux, Corneta finds and opens OBS installed as a snap. When OBS comes without the Browser source, as in the Ubuntu and Debian packages, Corneta explains which one to install for alerts and chat on screen.
 
 ### Changed
 
+- Changes to the overlays reach OBS by themselves, without a new address or a refresh. Sources added before this version keep the position, size and time written in their address. Corneta shows which ones, and **Update in OBS** changes them where they are, whatever their name.
 - Lives keep going when a game or a shader compilation uses the whole CPU, instead of falling behind or switching to the pause screen. On Windows, Corneta and the programs that carry the stream run one priority step above normal while you are live.
 - On Linux, NVIDIA cards also resize converted destinations, which takes less CPU. Those destinations no longer fail once and start again at the beginning of every live.
 - Going live is quicker. Corneta is ready for OBS about two seconds sooner, and the first picture reaches your destinations about four seconds sooner after that, or up to six for vertical and shared versions. The picture also returns about a second sooner after the pause screen.
@@ -44,6 +51,8 @@ in English and Portuguese, with the installers.
 - Signing out of Kick ends Corneta's access on Kick too. Since 17 December, Kick refused the request and the access stayed open there.
 - An account signed in from **Platforms** appears in **Set up the chat → Account** even without a chat channel, so you can sign out of it.
 - Adding the chat overlay to OBS no longer replaces the alerts overlay.
+- In OBS 30, alerts no longer leave a black box on the stream, and the platform's name can be read.
+- On macOS, Corneta says when an overlay it added needs OBS to be closed and reopened to appear, which happens with the first Browser source of an OBS.
 - The list of connected chats shows both platforms when your channel has the same name on two of them.
 - The preview of a report's recap image fits the window instead of being cut off.
 - Trying a destination again right after it fails no longer leaves it stopped.

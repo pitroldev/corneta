@@ -29,7 +29,12 @@ mod media_tools;
 mod obs;
 mod obs_env;
 mod overlay;
+mod overlay_code;
+mod overlay_fonts;
+mod overlay_look;
+mod overlay_media;
 mod page_visibility;
+mod pages;
 mod permissions;
 mod platforms;
 mod question_voice;
@@ -340,6 +345,11 @@ fn install_tls_provider() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let startup_started = std::time::Instant::now();
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "linux")]
+    let with_game_chat = linux_desktop::prepare_display(&context.config().identifier);
+    #[cfg(not(target_os = "linux"))]
+    let with_game_chat = false;
     #[cfg(target_os = "linux")]
     linux_desktop::prepare_graphics();
     install_tls_provider();
@@ -427,7 +437,9 @@ pub fn run() {
             config_edits: Default::default(),
             recovery: Default::default(),
             active_session: Default::default(),
-            show_main_on_startup: AtomicBool::new(!is_login_launch(std::env::args_os())),
+            show_main_on_startup: AtomicBool::new(
+                with_game_chat || !is_login_launch(std::env::args_os()),
+            ),
             quit_dialog_open: AtomicBool::new(false),
             engine: Mutex::new(engine::EngineRuntime::default()),
             chat: Mutex::new(chat::ChatRuntime::default()),
@@ -535,6 +547,8 @@ pub fn run() {
             commands::open_chat_window,
             commands::game_chat,
             commands::set_game_chat,
+            commands::open_through_x11,
+            commands::reopen_for_game_chat,
             commands::obs_set_stream,
             commands::test_target,
             platforms::youtube::chat::youtube_key_check,
@@ -577,6 +591,10 @@ pub fn run() {
             commands::overlay_active_highlight,
             commands::overlay_highlight_test,
             commands::overlay_obs_add_source,
+            commands::overlay_obs_update_source,
+            overlay_fonts::installed_fonts,
+            overlay_media::overlay_media_pick,
+            overlay_media::overlay_media,
             commands::list_counters,
             commands::change_counter,
             commands::set_counter,
@@ -586,6 +604,8 @@ pub fn run() {
             telemetry::telemetry_regenerate_id,
         ])
         .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            game_chat::look_at_desktop();
             i18n::apply_setting(&config::load(app.handle()).settings.language);
             let previous_exit = telemetry::mark_boot_started(app.handle());
             let telemetry_state = &app.state::<AppState>().telemetry;
@@ -601,6 +621,7 @@ pub fn run() {
                     remove_retired_ocr_models(&handle);
                     let cfg = config::load(&handle);
                     stream_cover::remove_unused(&handle, &cfg);
+                    overlay_media::remove_unused(&handle, &cfg);
                     let dir = recorder::resolve_dir(&handle, &cfg.settings.record_video_dir);
                     if let Some(dir) = dir.as_deref() {
                         recorder::remove_orphan_temporaries(dir);
@@ -619,6 +640,13 @@ pub fn run() {
             #[cfg(target_os = "linux")]
             if let Some(name) = linux_desktop::graphics_variable() {
                 log::info!("graphics: {name}=1 because of the NVIDIA driver");
+            }
+            #[cfg(target_os = "linux")]
+            if linux_desktop::opens_through_x11() == Some(true) {
+                let wayland = linux_desktop::uses_wayland();
+                log::info!(
+                    "display: asked for X11, to keep the chat over a game; Wayland: {wayland}"
+                );
             }
             if let Some(w) = app.get_webview_window("main") {
                 permissions::grant_page_permissions(&w);
@@ -670,13 +698,14 @@ pub fn run() {
             // Start enabled overlays at boot so persisted OBS sources reconnect before a stream begins.
             {
                 let cfg = config::load(app.handle());
+                overlay::publish_style(&cfg.settings);
                 counters::publish(app.handle(), &cfg);
                 if cfg.settings.overlay_enabled {
                     let handle = app.handle().clone();
                     let port = cfg.settings.overlay_port as u16;
                     tauri::async_runtime::spawn(async move {
                         let st = handle.state::<AppState>();
-                        if let Err(e) = overlay::start(&st.overlay, port).await {
+                        if let Err(e) = overlay::start(&st.overlay, Some(&handle), port).await {
                             log::warn!("overlay: {e}");
                         }
                     });
@@ -712,6 +741,9 @@ pub fn run() {
                         }
                     })
                     .build(app)?;
+            }
+            if with_game_chat {
+                game_chat::toggle(app.handle());
             }
             Ok(())
         })
@@ -771,7 +803,7 @@ pub fn run() {
                 }
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to start Corneta")
         .run(|app, event| match event {
             #[cfg(target_os = "macos")]

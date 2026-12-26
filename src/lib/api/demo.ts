@@ -32,7 +32,7 @@ import type {
   RehearsalReport,
 } from "../types";
 import { demoScenes } from "./demoScenes";
-import { CornetaApi } from "./types";
+import { CornetaApi, type OverlayInfo } from "./types";
 
 /** Real Twitch and Kick category names, so the demo autocomplete looks like the live one. */
 const DEMO_CATEGORIES = [
@@ -61,6 +61,9 @@ export function mockApi(): CornetaApi {
   const DEMO_GAME_KEY = "corneta.demo.game";
   /** Seconds on the air until Instagram ends the live its account opened. */
   const DEMO_INSTAGRAM_LASTS_KEY = "corneta.demo.instagramLasts";
+  /** `["chat"]`: overlays that OBS would have open with an old address. */
+  const DEMO_OUTDATED_KEY = "corneta.demo.outdatedOverlays";
+  const DEMO_ASLEEP_KEY = "corneta.demo.asleepOverlays";
   const rehearsalListeners = new Set<(report: RehearsalReport) => void>();
   let rehearsalCancelled = false;
   // Colour bars stand in for the frame a real rehearsal grabs from OBS.
@@ -583,6 +586,16 @@ export function mockApi(): CornetaApi {
   const chatMsgListeners = new Set<(m: ChatMessage) => void>();
   const highlightListeners = new Set<(m: ChatMessage | null) => void>();
   let demoHighlighted: ChatMessage | null = null;
+  const demoFiles = new Map<string, File>();
+  const demoOverlay = (): OverlayInfo => ({
+    port: 7393,
+    url: "http://127.0.0.1:7393/alerts",
+    chatUrl: "http://127.0.0.1:7393/chat",
+    highlightUrl: "http://127.0.0.1:7393/highlight",
+    counterUrl: "http://127.0.0.1:7393/counter",
+    outdated: JSON.parse(localStorage.getItem(DEMO_OUTDATED_KEY) ?? "[]"),
+    asleep: JSON.parse(localStorage.getItem(DEMO_ASLEEP_KEY) ?? "[]"),
+  });
   const clipsProgressListeners = new Set<
     (p: { done: number; total: number; currentName: string }) => void
   >();
@@ -1455,9 +1468,17 @@ export function mockApi(): CornetaApi {
       // A browser cannot leave a window out of captures; `chat.html?game` and `?game=upper` still
       // show the look.
       const game = new URLSearchParams(window.location.search).get("game");
-      return { available: false, on: game !== null, upper: game === "upper" };
+      return {
+        available: false,
+        on: game !== null,
+        upper: game === "upper",
+        draggable: true,
+        x11: null,
+      };
     },
     async setGameChat() {},
+    async openThroughX11() {},
+    async reopenForGameChat() {},
     subscribeGameChat() {
       return () => {};
     },
@@ -1567,7 +1588,8 @@ export function mockApi(): CornetaApi {
         .map((c) => ({ ...c, platforms: [...c.platforms] }));
     },
     async capturedGame() {
-      return localStorage.getItem(DEMO_GAME_KEY);
+      const game = localStorage.getItem(DEMO_GAME_KEY);
+      return game ? [game] : [];
     },
     async accountSaveOwnCredentials() {},
     async accountClearOwnCredentials() {},
@@ -1927,20 +1949,20 @@ export function mockApi(): CornetaApi {
       /* No OBS connection in browser previews. */
     },
     async overlayStart() {
-      return {
-        port: 7393,
-        url: "http://127.0.0.1:7393/alerts",
-        chatUrl: "http://127.0.0.1:7393/chat",
-        highlightUrl: "http://127.0.0.1:7393/highlight",
-        counterUrl: "http://127.0.0.1:7393/counter",
-      };
+      return demoOverlay();
     },
     async overlayStop() {
       demoHighlighted = null;
       for (const fn of highlightListeners) fn(null);
     },
     async overlayStatus() {
-      return null;
+      return demoOverlay();
+    },
+    async overlayPage(surface) {
+      return new URL(
+        `overlay.html?preview=1&surface=${surface}`,
+        document.baseURI,
+      ).href;
     },
     async overlayTest() {
       /* No native overlay server in browser previews. */
@@ -1967,8 +1989,44 @@ export function mockApi(): CornetaApi {
       highlightListeners.add(cb);
       return () => highlightListeners.delete(cb);
     },
-    async overlayObsAddSource() {
-      /* No OBS connection in browser previews. */
+    async overlayObsAddSource() {},
+    async overlayObsUpdateSource() {
+      localStorage.removeItem(DEMO_OUTDATED_KEY);
+      return 1;
+    },
+    async overlayMediaPick(sound) {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = sound ? "audio/*" : "image/*,video/*";
+      const picked = await new Promise<File | undefined>((resolve) => {
+        input.onchange = () => resolve(input.files?.[0]);
+        input.oncancel = () => resolve(undefined);
+        input.click();
+      });
+      if (!picked) return null;
+      const digest = await crypto.subtle.digest(
+        "SHA-256",
+        await picked.arrayBuffer(),
+      );
+      const id = [...new Uint8Array(digest).slice(0, 16)]
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+      const file = `${id}.${picked.name.split(".").pop()!.toLowerCase().replace("jpeg", "jpg")}`;
+      demoFiles.set(file, picked);
+      return { file, name: picked.name };
+    },
+    async overlayMedia(file) {
+      return demoFiles.get(file) ?? null;
+    },
+    async installedFonts() {
+      return [
+        "Arial",
+        "Comic Sans MS",
+        "Georgia",
+        "Impact",
+        "Trebuchet MS",
+        "Verdana",
+      ];
     },
     subscribeCounters(cb) {
       counterListeners.add(cb);

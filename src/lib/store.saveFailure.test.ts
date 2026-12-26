@@ -7,6 +7,7 @@ const api = vi.hoisted(() => ({
   saveConfig: vi.fn(),
   getConfig: vi.fn(),
   start: vi.fn(),
+  reopenForGameChat: vi.fn(),
   subscribeConfigChanged: vi.fn(),
 }));
 vi.mock("./api", () => ({ api, IS_TAURI: true, START_CANCELLED: "cancelled" }));
@@ -49,5 +50,24 @@ describe("going live after a failed settings save", () => {
     await store.getState().start();
     expect(api.saveConfig.mock.calls[1][0].settings.brbEnabled).toBe(true);
     expect(api.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens Corneta again for the game chat only once the edits are in the file", async () => {
+    let saved = () => {};
+    api.saveConfig.mockImplementation(
+      (config: AppConfig) =>
+        new Promise((resolve) => {
+          saved = () => resolve({ ...config, revision: config.revision + 1 });
+        }),
+    );
+    store.getState().setSettings({ brbEnabled: true });
+    await vi.waitFor(() => expect(api.saveConfig).toHaveBeenCalledTimes(1));
+
+    const reopened = store.getState().reopenForGameChat();
+    await Promise.resolve();
+    expect(api.reopenForGameChat).not.toHaveBeenCalled();
+    saved();
+    await reopened;
+    expect(api.reopenForGameChat).toHaveBeenCalledTimes(1);
   });
 });

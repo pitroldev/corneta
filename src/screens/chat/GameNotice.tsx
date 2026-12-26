@@ -1,9 +1,11 @@
 import {
+  AppWindow,
   Gamepad2,
   LogOut,
   PictureInPicture2,
   type LucideIcon,
 } from "lucide-react";
+import { IS_WINDOWS } from "../../lib/api/runtime";
 import { useT } from "../../lib/i18n";
 import { shortcutLabel } from "../../lib/shortcuts";
 import { cn } from "../../lib/utils";
@@ -64,10 +66,13 @@ function Way({
 export function GameNotice({
   shortcut,
   cornerShortcut,
+  draggable,
   fontSize,
 }: {
   shortcut: string;
   cornerShortcut: string;
+  /** Whether the chat goes to where the streamer drags its window. */
+  draggable: boolean;
   /** The size of the messages, which the notice follows. */
   fontSize: number;
 }) {
@@ -93,14 +98,33 @@ export function GameNotice({
         icon={LogOut}
         label={t("chat.game.leave")}
         shortcut={shortcut}
-        how={t(shortcut ? "chat.game.taskbar.or" : "chat.game.taskbar")}
+        how={t(
+          // Only the taskbar of Windows lists a window that is over a game.
+          IS_WINDOWS
+            ? shortcut
+              ? "chat.game.taskbar.or"
+              : "chat.game.taskbar"
+            : shortcut
+              ? "chat.game.button.or"
+              : "chat.game.button",
+        )}
       />
-      <Way
-        icon={PictureInPicture2}
-        label={t(cornerShortcut ? "chat.game.corner" : "chat.game.move")}
-        shortcut={cornerShortcut}
-        how={cornerShortcut ? undefined : t("chat.game.move.how")}
-      />
+      {(cornerShortcut || draggable) && (
+        <Way
+          icon={PictureInPicture2}
+          label={t(cornerShortcut ? "chat.game.corner" : "chat.game.move")}
+          shortcut={cornerShortcut}
+          how={cornerShortcut ? undefined : t("chat.game.move.how")}
+        />
+      )}
+      {!IS_WINDOWS && (
+        <Way
+          icon={AppWindow}
+          label={t("chat.game.capture")}
+          shortcut=""
+          how={t("chat.game.capture.how")}
+        />
+      )}
     </div>
   );
 }

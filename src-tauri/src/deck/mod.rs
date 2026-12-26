@@ -31,6 +31,7 @@ use tokio::sync::{mpsc, oneshot, watch, Notify};
 use crate::config::AppConfig;
 use crate::i18n::Msg;
 use crate::obs::{LinkRequest, LinkState};
+use crate::pages::{self, Build};
 use crate::AppState;
 
 pub use actions::{desktop_done, is_action};
@@ -105,8 +106,7 @@ pub struct Hub {
     obs_alive: Arc<AtomicBool>,
     desktop_requests: Mutex<HashMap<String, oneshot::Sender<Result<(), String>>>>,
     failures: Mutex<HashMap<IpAddr, (usize, Instant)>>,
-    /// Built frontend files; empty in development, where Tauri reads them from disk instead.
-    assets: HashSet<String>,
+    build: Build,
 }
 
 /// Plaintext handshake messages accepted only while a connection is in `ClientPhase::Init`.
@@ -748,24 +748,6 @@ async fn root() -> Redirect {
     Redirect::temporary("/deck")
 }
 
-/// The desktop CSP baked into the page names loopback sockets; the deck needs its own LAN origin.
-fn strip_csp_meta(html: &str) -> String {
-    let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(start) = rest.find("<meta http-equiv=\"Content-Security-Policy\"") {
-        out.push_str(&rest[..start]);
-        match rest[start..].find('>') {
-            Some(end) => rest = &rest[start + end + 1..],
-            None => {
-                rest = "";
-                break;
-            }
-        }
-    }
-    out.push_str(rest);
-    out
-}
-
 async fn page(
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
@@ -774,7 +756,7 @@ async fn page(
     if !allowed(&hub, peer, &headers) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let Some(asset) = hub.app.asset_resolver().get("deck.html".into()) else {
+    let Some(html) = hub.build.page("deck.html") else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let host = header_str(&headers, header::HOST).unwrap_or_default();
@@ -783,18 +765,8 @@ async fn page(
          img-src 'self' data: https:; media-src 'self' data:; connect-src 'self' ws://{host}; base-uri 'none'; \
          object-src 'none'; frame-ancestors 'none'; form-action 'none'"
     );
-    let html = strip_csp_meta(&String::from_utf8_lossy(&asset.bytes));
-    let mut response = compressed(&headers, html.into_bytes(), "text/html").await;
-    let h = response.headers_mut();
-    h.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/html; charset=utf-8"),
-    );
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    if let Ok(value) = HeaderValue::from_str(&csp) {
-        h.insert(header::CONTENT_SECURITY_POLICY, value);
-    }
-    hardened(response)
+    let response = compressed(&headers, html.into_bytes(), "text/html").await;
+    hardened(pages::html(response, &csp))
 }
 
 async fn compressed(headers: &HeaderMap, bytes: Vec<u8>, mime: &str) -> Response {
@@ -862,26 +834,15 @@ async fn asset(
     headers: HeaderMap,
     State(hub): State<Arc<Hub>>,
 ) -> Response {
-    let key = format!("assets/{file}");
-    // Tauri answers unknown paths with index.html, so only files from the build are served.
-    let known = hub.assets.is_empty() || hub.assets.contains(&key);
-    if !allowed(&hub, peer, &headers) || !net::asset_name_allowed(&file) || !known {
+    if !allowed(&hub, peer, &headers) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let Some(asset) = hub.app.asset_resolver().get(key) else {
+    let Some(asset) = hub.build.asset(&file) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let mime = asset.mime_type.clone();
-    let mut response = compressed(&headers, asset.bytes.to_vec(), &mime).await;
-    let h = response.headers_mut();
-    if let Ok(value) = HeaderValue::from_str(&mime) {
-        h.insert(header::CONTENT_TYPE, value);
-    }
-    h.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("public, max-age=31536000, immutable"),
-    );
-    hardened(response)
+    let response = compressed(&headers, asset.bytes, &mime).await;
+    hardened(pages::keep_forever(response, &mime))
 }
 
 async fn ws_route(
@@ -989,11 +950,6 @@ async fn start_hub(app: &AppHandle, cfg: AppConfig) {
     let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
     let (kick_tx, _) = watch::channel(false);
     let (obs_tx, obs_rx) = std::sync::mpsc::channel();
-    let assets = app
-        .asset_resolver()
-        .iter()
-        .map(|(key, _)| key.trim_start_matches('/').to_string())
-        .collect();
     let hub = Arc::new(Hub {
         app: app.clone(),
         port,
@@ -1013,7 +969,7 @@ async fn start_hub(app: &AppHandle, cfg: AppConfig) {
         obs_alive: Arc::new(AtomicBool::new(true)),
         desktop_requests: Mutex::new(HashMap::new()),
         failures: Mutex::new(HashMap::new()),
-        assets,
+        build: Build::new(app),
     });
     let initial = hub.clone();
     if tauri::async_runtime::spawn_blocking(move || initial.refresh_config(cfg))
@@ -1427,14 +1383,6 @@ mod tests {
             &json!({ "platform": "p" }),
             &json!({ "scope": "message", "platform": "p" })
         ));
-    }
-
-    #[test]
-    fn the_desktop_csp_is_replaced_on_the_deck_page() {
-        let html = r#"<head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src ipc:"><title>x</title></head>"#;
-        let out = strip_csp_meta(html);
-        assert!(!out.contains("Content-Security-Policy"));
-        assert!(out.contains("<title>x</title>") && out.contains(r#"<meta charset="utf-8">"#));
     }
 
     #[test]

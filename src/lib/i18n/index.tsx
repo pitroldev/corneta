@@ -94,6 +94,20 @@ const REPORTS_LOADERS = {
   },
 };
 
+const LOOK_LOADERS = {
+  "pt-BR": async () => (await import("./look-pt")).look as unknown as Dict,
+  en: async () => (await import("./look-en")).look as unknown as Dict,
+  es: async () => (await import("./look-es")).look as unknown as Dict,
+};
+const LOADERS = {
+  main: MAIN_LOADERS,
+  deck: DECK_LOADERS,
+  reports: REPORTS_LOADERS,
+  look: LOOK_LOADERS,
+};
+/** Parts of the app that add their own texts to the ones already loaded. */
+const NESTED = ["reports", "look"];
+
 export interface I18n {
   locale: Locale;
   t: (key: MessageKey, vars?: Vars) => string;
@@ -117,7 +131,7 @@ export function I18nProvider({
   scope = "main",
   children,
 }: {
-  scope?: "main" | "deck" | "reports";
+  scope?: keyof typeof LOADERS;
   language: LanguageSetting | undefined;
   children: ReactNode;
 }) {
@@ -137,15 +151,9 @@ export function I18nProvider({
 
   useEffect(() => {
     let alive = true;
-    const loaders =
-      scope === "deck"
-        ? DECK_LOADERS
-        : scope === "reports"
-          ? REPORTS_LOADERS
-          : MAIN_LOADERS;
-    void loaders[locale]().then((d) => {
+    void LOADERS[scope][locale]().then((d) => {
       if (alive) {
-        if (scope !== "reports") document.documentElement.lang = locale;
+        if (!NESTED.includes(scope)) document.documentElement.lang = locale;
         setDict({ locale, dict: d });
         try {
           localStorage.setItem("corneta.locale", locale);
@@ -165,7 +173,7 @@ export function I18nProvider({
         ? buildI18n(
             dict.locale,
             dict.dict,
-            scope === "reports" ? parent : undefined,
+            NESTED.includes(scope) ? parent : undefined,
           )
         : LOADING,
     [dict, parent, scope],
