@@ -358,17 +358,20 @@ pub(crate) fn video_matrix(probe: &str) -> &'static str {
 /// Width over height of a video as players show it, turned the way the phone was held, from what FFmpeg
 /// says of the file.
 pub(crate) fn video_shape(probe: &str) -> Option<f64> {
-    let ratio = |word: &str, between| {
-        let (width, height) = word.split_once(between)?;
-        let ratio = width.parse::<f64>().ok()? / height.parse::<f64>().ok()?;
-        // The number of the stream also has an "x".
+    let ratio = |width: f64, height: f64| {
+        let ratio = width / height;
         (0.05..=20.0).contains(&ratio).then_some(ratio)
     };
     let mut lines = probe.lines().skip_while(|line| !line.contains(": Video: "));
-    let words: Vec<&str> = lines.next()?.split([' ', ',', '[', ']']).collect();
     // The proportion the container gives comes last and wins over the one of the codec.
-    let named = words.iter().rev().find_map(|word| ratio(word, ':'));
-    let shape = named.or_else(|| words.iter().find_map(|word| ratio(word, 'x')))?;
+    let named = lines.next()?.rsplit([' ', ',', '[', ']']).find_map(|word| {
+        let (width, height) = word.split_once(':')?;
+        ratio(width.parse().ok()?, height.parse().ok()?)
+    });
+    let shape = named.or_else(|| {
+        let video = crate::gpu_pipeline::parse_source_video(probe)?;
+        ratio(video.width.into(), video.height.into())
+    })?;
     let on_its_side = lines
         .take_while(|line| !line.contains("Stream #"))
         .find_map(|line| line.split_once("rotation of ")?.1.split(' ').next())
