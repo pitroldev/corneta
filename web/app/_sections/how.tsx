@@ -1,61 +1,93 @@
-import { fill, type Locale, type T } from "@/lib/i18n";
+import type { Locale, MessageKey, T } from "@/lib/i18n";
 import { stepsFor } from "@/lib/content";
+import { howCopy } from "@/lib/live-copy";
 import { clock, lpMedia } from "@/lib/lp-media";
+import { HowDemo } from "../_bars/how-demo";
+import { Lines } from "../_bars/lines";
+import { Slots } from "../_bars/slots";
+import { HeroVideo } from "../_components/hero-video";
 import { PlayIcon } from "../_components/icons";
-import { Shell } from "../_components/ui";
 
-const STEP_CHAPTERS = ["obs", "platforms", "golive", "chat"] as const;
+const FACTS = [1, 2, 3] as const;
 
+/** One press in the app's own window, and every platform goes on air. */
 export function How({ t, locale }: { t: T; locale: Locale }) {
-  const { chapters } = lpMedia(locale);
-
   return (
-    <section
-      id="como-funciona"
-      aria-labelledby="como-funciona-titulo"
-      className="below-fold border-y-[3px] border-ink bg-charcoal bg-[image:var(--halftone-dark)] bg-[length:20px_20px] py-[clamp(56px,6vw,88px)] text-cream"
-    >
-      <Shell>
-        <h2
-          id="como-funciona-titulo"
-          className="text-[clamp(2rem,3.4vw,3rem)] leading-none tracking-[-0.03em]"
-        >
-          {t("how.title")}
-        </h2>
+    <section id="como-funciona" className="b-how">
+      <h2 className="b-h2">
+        <Lines text={t("how.title")} tones={["cream", "night"]} />
+      </h2>
+      <HowDemo copy={howCopy(t)} locale={locale} />
+      <ol role="list" className="b-facts">
+        {FACTS.map((n) => (
+          <li key={n}>
+            <h3>{t(`how.${n}.title` as MessageKey)}</h3>
+            <p>{t(`how.${n}.text` as MessageKey)}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
-        <ol className="mt-[clamp(32px,4vw,52px)] grid grid-cols-4 gap-[clamp(22px,2.8vw,40px)] max-[980px]:grid-cols-2 max-[560px]:grid-cols-1">
-          {stepsFor(t).map((step, i) => {
-            const at = chapters[STEP_CHAPTERS[i]];
-            return (
-              <li
-                key={step.title}
-                className="grid grid-rows-[auto_auto_1fr_auto] border-t-2 border-border-dry pt-5 max-[560px]:grid-cols-[34px_minmax(0,1fr)] max-[560px]:grid-rows-none max-[560px]:gap-x-3 max-[560px]:pt-4"
-              >
-                <span
-                  aria-hidden="true"
-                  className="font-display text-[2.8rem] leading-none font-extrabold text-brass max-[560px]:row-span-3 max-[560px]:text-[2rem]"
-                >
-                  {i + 1}
-                </span>
-                <h3 className="mt-3 text-[clamp(1.2rem,1.6vw,1.4rem)] leading-[1.12] max-[560px]:mt-0.5">
-                  {step.title}
-                </h3>
-                <p className="mt-2 mb-4 text-[0.95rem] leading-[1.55] font-medium text-muted max-[560px]:mb-1">
-                  {step.text}
-                </p>
-                <a
-                  href="#video"
-                  data-video-seek={at}
-                  className="inline-flex min-h-11 w-fit self-end items-center gap-2 font-display text-[0.92rem] font-extrabold text-brass underline decoration-2 underline-offset-4 transition-colors hover:text-cream focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-brass [&>svg]:size-4 [&>svg]:fill-current"
-                >
+const CHAPTERS = ["obs", "platforms", "golive", "chat"] as const;
+
+/** The video of the real app, on a test card. */
+export function Film({
+  t,
+  locale,
+  soon,
+}: {
+  t: T;
+  locale: Locale;
+  soon: boolean;
+}) {
+  const media = lpMedia(locale);
+  return (
+    <section className="b-film">
+      <div className="b-wall" data-dock="film" data-face="flat">
+        <Slots />
+      </div>
+      <h2 className="b-h2">
+        <Lines text={t("film.title")} tones={["ink"]} />
+      </h2>
+      <HeroVideo
+        webm={media.video.webm}
+        mp4={media.video.mp4}
+        poster={media.poster}
+        captions={{
+          src: media.video.captions,
+          lang: locale,
+          label: t("hero.video.captions"),
+        }}
+        copy={{
+          play: t("hero.video.play"),
+          retry: t("hero.video.retry"),
+          blocked: t("hero.video.blocked"),
+          failed: t("hero.video.failed"),
+          duration: clock(media.video.seconds),
+          videoLabel: t("hero.video.label"),
+          waiting: t("hero.video.wait"),
+        }}
+      />
+      {soon && <small>{t("soon.page")}</small>}
+      <ol role="list" className="b-steps" aria-label={t("film.text")}>
+        {stepsFor(t).map((step, index) => {
+          const at = media.chapters[CHAPTERS[index]];
+          return (
+            <li key={step.title}>
+              <a href="#video" data-video-seek={at}>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+                <em>
                   <PlayIcon />
-                  {fill(t("how.watch"), { time: clock(at) })}
-                </a>
-              </li>
-            );
-          })}
-        </ol>
-      </Shell>
+                  {t("how.watch").replace("{time}", clock(at))}
+                </em>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }

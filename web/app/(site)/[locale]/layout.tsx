@@ -114,8 +114,8 @@ export async function generateMetadata({
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#100b07",
-  colorScheme: "dark",
+  themeColor: "#fff3da",
+  colorScheme: "light",
 };
 
 export default async function SiteLayout({

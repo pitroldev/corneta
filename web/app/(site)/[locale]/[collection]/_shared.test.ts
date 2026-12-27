@@ -126,20 +126,20 @@ describe("editorial metadata boundary", () => {
     expect(portuguese.openGraph?.images).toEqual([
       expect.objectContaining({
         url: expect.stringMatching(/\/opengraph-image$/),
-        alt: expect.stringContaining("uma live"),
+        alt: expect.stringContaining("sua live"),
       }),
     ]);
     expect(english.title).toBe("Help center");
     expect(english.openGraph?.images).toEqual([
       expect.objectContaining({
         url: expect.stringMatching(/\/opengraph-image\/en$/),
-        alt: expect.stringContaining("one stream"),
+        alt: expect.stringContaining("your stream"),
       }),
     ]);
     expect(spanish.openGraph?.images).toEqual([
       expect.objectContaining({
         url: expect.stringMatching(/\/opengraph-image\/es$/),
-        alt: expect.stringContaining("un stream"),
+        alt: expect.stringContaining("tu stream"),
       }),
     ]);
   });

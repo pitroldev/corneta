@@ -54,11 +54,11 @@ function manifestDownloadUrl(
   return download.url;
 }
 
-async function latestManifest(): Promise<unknown> {
+async function latestManifest(revalidate = 300): Promise<unknown> {
   try {
     const response = await fetch(MANIFEST_URL, {
       headers: { Accept: "application/json" },
-      next: { revalidate: 300 },
+      next: { revalidate },
       signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -74,6 +74,20 @@ async function latestManifest(): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+/** The last version without everything that the home page and its film show. */
+const LAST_BEHIND = [0, 20, 1];
+
+/** Whether the home page is ahead of the installer it links to. An unknown version counts as yes. */
+export async function showsNextVersion(): Promise<boolean> {
+  const manifest = await latestManifest(3600);
+  const version = isRecord(manifest) ? manifest.version : null;
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version))
+    return true;
+  const parts = version.split(".").map(Number);
+  const at = parts.findIndex((part, i) => part !== LAST_BEHIND[i]);
+  return at < 0 || parts[at] < LAST_BEHIND[at];
 }
 
 export async function latestInstallerUrl(

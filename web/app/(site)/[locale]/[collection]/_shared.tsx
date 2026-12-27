@@ -17,7 +17,13 @@ import {
 } from "@/lib/editorial/urls";
 import { revisionDay } from "@/lib/editorial/revision-date";
 import { editorialCopy, formatEditorialDate } from "@/lib/editorial-copy";
-import { LOCALE_LABEL, LOCALES, localePath, type Locale } from "@/lib/i18n";
+import {
+  LOCALE_LABEL,
+  LOCALES,
+  localePath,
+  translator,
+  type Locale,
+} from "@/lib/i18n";
 
 export {
   buildEditorialMetadata,
@@ -82,6 +88,11 @@ export function editorialChromeLinks(
     search: {
       href: editorialSearchHref(locale),
       label: copy.chrome.search,
+    },
+    // The home section offers the build for the visitor's system, or a link to share on phones.
+    download: {
+      href: `${localePath(locale)}#download`,
+      label: translator(locale)("hero.header.download"),
     },
     languages: LOCALES.flatMap((other) => {
       const href = translations[other];

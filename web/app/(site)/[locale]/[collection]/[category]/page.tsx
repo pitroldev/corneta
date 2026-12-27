@@ -139,7 +139,6 @@ export default async function EditorialCategoryPage({
       ) : null}
 
       <EditorialHubHero
-        label={collectionCopy.label}
         title={categoryCopy.title}
         description={categoryCopy.description}
         breadcrumbs={

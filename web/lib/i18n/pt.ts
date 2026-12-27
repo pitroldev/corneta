@@ -1,5 +1,7 @@
 // Message keys define Dict; keep copy changes aligned with docs/VOICE-AND-TONE.md.
 
+import { homePt } from "./home-pt";
+
 export const pt = {
   "seo.howto.name":
     "Como transmitir para várias plataformas ao mesmo tempo com a Corneta",
@@ -41,7 +43,7 @@ export const pt = {
     "Multistream local para streamers, com saídas independentes e controle no seu PC.",
   "chrome.manifest.lang": "pt-BR",
   "chrome.meta.description":
-    "Multistream no seu PC para Twitch, YouTube, Kick e mais — com chat reunido, a live de pé quando o sinal cai e um relatório com os números de cada uma. Grátis.",
+    "Manda a live do seu OBS pra Twitch, YouTube, Kick, TikTok e mais ao mesmo tempo, direto do seu PC. Chat reunido, tela de pausa se o OBS cair e zero mensalidade.",
   "chrome.meta.keywords.1": "multistream",
   "chrome.meta.keywords.10": "Kick",
   "chrome.meta.keywords.11": "open source",
@@ -54,7 +56,7 @@ export const pt = {
   "chrome.meta.keywords.8": "chat unificado streamer",
   "chrome.meta.keywords.9": "overlay de alertas OBS",
   "chrome.meta.title.default":
-    "Corneta — multistream: uma live, três plataformas",
+    "Corneta: multistream grátis em todas as plataformas",
   "chrome.notfound.body":
     "A transmissão principal continua firme. Volte para o início e tente\n    outro caminho.",
   "chrome.notfound.cta": "Voltar ao início",
@@ -62,18 +64,15 @@ export const pt = {
   "chrome.notfound.title.line1": "Essa página",
   "chrome.notfound.title.line2": "saiu do ar.",
   "chrome.og.description":
-    "Multistream que roda no seu PC: cada plataforma independente, chat reunido e um relatório com a audiência de cada canal. Grátis para Windows, macOS e Linux.",
+    "A Corneta pega a live do seu OBS e manda pra Twitch, YouTube, Kick, TikTok e mais. Tudo ao mesmo tempo, direto do seu PC. Pra Windows, macOS e Linux.",
   "chrome.og.locale": "pt_BR",
-  "chrome.og.title": "Corneta — uma live, três plataformas, um só chat",
+  "chrome.og.title": "Corneta: sua live em todas as plataformas. De graça.",
   "chrome.twitter.description":
-    "Uma live em várias plataformas ao mesmo tempo — e um app que segura a transmissão e guarda os números de cada uma.",
-  "chrome.twitter.title": "Corneta — uma live, três plataformas, um só chat",
+    "A Corneta pega a live do seu OBS e manda pra Twitch, YouTube, Kick, TikTok e mais. Tudo ao mesmo tempo, direto do seu PC.",
+  "chrome.twitter.title":
+    "Corneta: sua live em todas as plataformas. De graça.",
 
-  "closing.cta.title": "Bora cornetar?",
   "closing.faq.cta": "Baixar grátis",
-  "closing.faq.kicker": "Antes de baixar",
-  "closing.faq.subtitle": "Inclusive as que não pegam bem pra gente responder.",
-  "closing.faq.title": "O que todo mundo pergunta antes de instalar.",
   "closing.footer.download": "Baixar para Windows",
   "closing.footer.group.content": "Conteúdo",
   "closing.footer.group.legal": "Legal",
@@ -86,7 +85,7 @@ export const pt = {
   "closing.footer.link.terms": "Termos de uso",
   "closing.footer.nav.ariaLabel": "Links do rodapé",
   "closing.footer.tagline":
-    "Multistream que roda no seu PC — não na nuvem de ninguém.",
+    "Multistream que roda no seu PC, não na nuvem de ninguém.",
   "closing.footer.productHunt": "Avalia a Corneta no Product Hunt",
 
   "content.faq.free.answer":
@@ -111,7 +110,7 @@ export const pt = {
     "Não. Você continua montando cenas, câmera e áudio no seu programa de sempre. A Corneta entra depois: pega esse sinal e cuida das plataformas, do acompanhamento e das proteções da transmissão.",
   "content.faq.replaces_obs.question": "A Corneta substitui o OBS?",
   "content.faq.streamlabs_xsplit.answer":
-    "Funciona. A Corneta aceita qualquer programa que transmita por RTMP — é só apontar ele pro endereço que o app mostra, igual você faria com uma plataforma. No OBS tem um atalho a mais: a Corneta configura sozinha e ainda dá play nele quando você aperta o BORA.",
+    "Funciona. A Corneta aceita qualquer programa que transmita por RTMP: é só apontar ele pro endereço que o app mostra, igual você faria com uma plataforma. No OBS tem um atalho a mais: a Corneta configura sozinha e ainda dá play nele quando você aperta o BORA.",
   "content.faq.streamlabs_xsplit.question":
     "Uso Streamlabs (ou XSplit). Funciona?",
   "content.faq.upload.answer":
@@ -128,13 +127,23 @@ export const pt = {
   "content.features.keys_in_vault":
     "Chaves de transmissão guardadas no cofre de credenciais do sistema",
   "content.features.deck_mode":
-    "Modo deck: o celular vira o painel da live pelo Wi-Fi de casa, com marcar momento, JÁ VOLTO, cena, microfone, avisos, chat e saúde da live, sem instalar app",
+    "Modo deck: o celular vira o painel da live pelo Wi-Fi de casa, com marcar momento, JÁ VOLTO, contador, cena, microfone, avisos, chat e saúde da live, sem instalar app",
   "content.features.load_estimate":
     "Estimativa de upload somado e de carga na placa antes de entrar ao vivo",
   "content.features.multistream":
     "Multistream de um sinal só para Twitch, YouTube, Kick, Facebook e qualquer servidor RTMP",
   "content.features.overlay":
-    "Overlay de alertas e chat para OBS servido localmente como Browser Source",
+    "Overlay de chat, alertas e contador para OBS, servido localmente como Browser Source, com 61 estilos prontos, HTML e CSS próprios e temas do Streamlabs",
+  "content.features.game_chat":
+    "Chat por cima do jogo, com atalho para mostrar e esconder",
+  "content.features.join_midstream":
+    "Plataforma que ficou de fora entra no meio da live sem derrubar as outras",
+  "content.features.counter":
+    "Contador de mortes, vitórias ou do que você quiser na live, mudado no app, no celular ou por atalho",
+  "content.features.recap":
+    "Resumo do mês e do ano com todas as plataformas somadas e uma imagem pronta para postar",
+  "content.features.titles":
+    "Título próprio em cada plataforma, com tags na Twitch e na Kick e capa no YouTube",
   "content.features.post_live_report":
     "Relatório pós-live com audiência, chat, alertas e seguidores por canal, comparação com a live anterior e exportação em HTML, CSV e JSON",
   "content.features.quality_modes":
@@ -144,7 +153,7 @@ export const pt = {
   "content.features.unified_chat":
     "Chat unificado de Twitch, Kick e YouTube com emotes, envio e moderação",
   "content.features.vertical_crop":
-    "Recorte vertical 9:16 com enquadramento manual para TikTok e Instagram",
+    "Recorte vertical 9:16 com enquadramento manual, também por cena do OBS, para TikTok e Instagram",
   "content.one_liner":
     "A Corneta é um aplicativo gratuito e de código aberto para Windows, macOS e Linux que recebe um único sinal de vídeo do OBS (ou de qualquer programa que transmita por RTMP) e o retransmite ao mesmo tempo para Twitch, YouTube, Kick, Facebook e outros destinos, com cada plataforma em conexão independente. Além do envio, ela cuida da live inteira: reúne chat e alertas de todas as plataformas, mantém a transmissão de pé quando o sinal do programa cai e gera um relatório pós-live que cruza máquina, OBS e plataformas para apontar a causa provável de cada instabilidade — tudo processado no computador do streamer.",
   "content.steps.1.text":
@@ -157,11 +166,7 @@ export const pt = {
     "Cada plataforma entra no ar por conta própria, e você acompanha todas no mesmo painel.",
   "content.steps.3.title": "Aperte BORA AO VIVO",
 
-  "hero.cta.footnote": "Sem cadastro · sem assinatura",
-  "hero.download.compact": "Baixar",
-  "hero.download.full": "Baixar grátis para Windows",
   "hero.download.mac": "Versões para Mac",
-  "hero.cta.platforms": "Windows · macOS · Linux",
   "hero.download.linux": "Baixar para Linux",
   "download.linux.x64": "x86-64 (Intel ou AMD)",
   "download.linux.arm64": "ARM64 (aarch64)",
@@ -188,7 +193,6 @@ export const pt = {
   "download.mac.arm": "Baixar para Apple Silicon",
   "download.mac.intel": "Baixar para Intel",
   "hero.download.store": "Baixar na Microsoft Store",
-  "hero.shareInstall.share": "Compartilhar link de instalação",
   "hero.shareInstall.copied": "Link de instalação copiado.",
   "hero.shareInstall.manual": "Copie este link para abrir no seu PC.",
   "hero.shareInstall.link": "Link de instalação",
@@ -209,12 +213,8 @@ export const pt = {
 
   "knowledge.guides.action": "Guias passo a passo",
   "knowledge.help.action": "Central de ajuda",
-  "hero.pitch":
-    "Do seu OBS pra Twitch, YouTube e Kick ao mesmo tempo, com um chat só. Grátis e rodando no seu PC.",
+  "hero.download.installer": "Baixar o instalador",
   "hero.skiplink.label": "Pular para o conteúdo",
-  "hero.sticker": "Multistream que roda no seu PC",
-  "hero.title.line1": "Uma live.",
-  "hero.title.line2": "Todas as plataformas.",
   "hero.trust.opensource": "Código aberto",
 
   "page-data.destinations.custom.name": "RTMP personalizado",
@@ -225,89 +225,18 @@ export const pt = {
   "page-data.destinations.twitch.name": "Twitch",
   "page-data.destinations.x.name": "X (Twitter)",
   "page-data.destinations.youtube.name": "YouTube",
-  "page-data.tiny.backup.title": "Backup dos ajustes",
-  "page-data.tiny.chatwindow.title": "Janelinha do chat",
-  "page-data.tiny.hotkey.title": "Atalho global",
-  "page-data.tiny.profiles.title": "Perfis salvos",
-  "page-data.tiny.startup.title": "Abre ao iniciar a sessão",
-  "page-data.tiny.theme.title": "Tema claro e escuro",
-  "page-data.tiny.tray.title": "Vive na bandeja",
-  "page-data.tiny.youtube.title": "YouTube automático",
-
-  "steps.accounts.lede":
-    "Conectar a conta é opcional. Com ela, a Corneta cria a live no YouTube, pega a chave e traz o chat; o que ela faz com cada permissão está na",
   "steps.accounts.privacy.link": "política de privacidade",
   "steps.local.body":
-    "A live sai do seu computador direto pra cada plataforma, e chaves, ajustes e relatórios ficam com você.",
-  "steps.local.check.free": "Grátis, sem cadastro",
-  "steps.local.check.keys": "Chaves no cofre de credenciais do sistema",
-  "steps.local.check.license": "Código aberto",
-  "steps.local.honest.body":
-    "E recodificar pesa na placa ou no processador. A Corneta mede sua internet e mostra, modo por modo, quanto de upload e de PC a live vai pedir, antes de você entrar no ar.",
-  "steps.local.honest.label": "A conta honesta",
-  "steps.local.honest.title": "Cada plataforma come um pedaço do seu upload.",
-  "steps.local.kicker": "Roda no seu PC",
+    "Nenhum servidor nosso recebe o seu vídeo, então não tem mensalidade pra pagar. A live sai do seu computador direto pra cada plataforma, e chaves, ajustes e relatórios ficam com você.",
   "steps.local.proof.link": "Ver o código",
-  "steps.local.title": "Sem servidor no meio. Sem mensalidade.",
-  "steps.platforms.kicker": "Plataformas",
-  "steps.platforms.lede": "E dá pra somar qualquer servidor RTMP.",
   "steps.platforms.note.experimental.strong":
     "TikTok, Instagram e X são experimentais.",
   "steps.platforms.note.validation":
     "Teste cada destino com a sua conta e configuração antes de uma live importante: estar no app não garante que a plataforma aceite.",
-  "steps.platforms.title": "As quatro grandes já vêm prontas.",
-  "closing.cta.replay": "Rever o vídeo",
-  "feat.tiny.title": "E mais",
-  "feat.report.alt":
-    "Gráfico de audiência da live por plataforma, com Twitch, YouTube e Kick e as marcas dos momentos de destaque",
-  "feat.report.text":
-    "A audiência de cada plataforma e os melhores momentos da live, com o minuto certo pra clipar.",
-  "feat.report.title": "O relatório depois da live",
-  "feat.chat.alt":
-    "Chat unificado da Corneta com mensagens da Twitch, do YouTube e da Kick",
-  "feat.chat.text":
-    "Twitch, YouTube e Kick no mesmo feed, com alertas e overlay pro OBS.",
-  "feat.chat.title": "Chat, alertas e overlay",
-  "feat.deck.title": "Um Stream Deck que já tá no seu bolso",
-  // U+2060 keeps "alt-tab" from breaking at its hyphen.
-  "feat.deck.text":
-    "Deixa o celular deitado do lado do teclado e marca o momento, liga o JÁ VOLTO ou troca de cena sem dar alt-\u2060tab.",
-  "feat.deck.sticker": "Sem comprar hardware",
-  "feat.deck.cost":
-    "Vem desligado, só funciona no mesmo Wi-Fi do PC e a conexão não é criptografada: nada de rede pública.",
-  "feat.deck.keys.alt":
-    "Modo deck no celular deitado durante a live, com os botões de marcar momento, JÁ VOLTO, microfone, cena, título e jogo, recado no chat e cortar",
-  "feat.deck.key.mark.title": "Marcar momento",
-  "feat.deck.key.mark.text": "Fica no relatório, com o minuto pra clipar.",
-  "feat.deck.key.brb.title": "JÁ VOLTO",
-  "feat.deck.key.brb.text": "Põe a tela de pausa em todas as plataformas.",
-  "feat.deck.key.scene.title": "Cena",
-  "feat.deck.key.scene.text": "Troca a cena do OBS.",
-  "feat.deck.combo.title": "E um botão faz vários passos",
-  "feat.deck.combo.text":
-    "Um combo como o Patrocínio troca a cena, marca o momento, espera 5 s e manda o link em todos os chats.",
-  "feat.deck.combo.steps.alt":
-    "Editor do combo Patrocínio com quatro passos: trocar pra cena Conversa, marcar Patrocínio, esperar 5 s e mandar o link em todos os chats",
-  "feat.deck.combo.key.alt":
-    "Botão Patrocínio no deck com o aviso de que o combo rodou",
-  "feat.protection.alt":
-    "Gaveta de proteções da Corneta com o JÁ VOLTO e o auto-bitrate ligados",
-  "feat.protection.text":
-    "Se o OBS cair, a tela JÁ VOLTO entra sem derrubar a live. Se a internet apertar, o auto-bitrate alivia os destinos recodificados.",
-  "feat.protection.title": "Rede de proteção",
-  "feat.independent.alt":
-    "Painel ao vivo da Corneta: Twitch e YouTube no ar, Kick reconectando",
-  "feat.independent.text":
-    "Cada plataforma tem a própria conexão: se uma cai, só ela reconecta.",
-  "feat.independent.title": "Se uma cair, as outras seguem",
-  "feat.title": "Feito pra live não cair.",
-  "feat.kicker": "O que vem junto",
   "content.steps.4.text":
     "Twitch, YouTube e Kick no mesmo feed: você responde e modera dali.",
   "content.steps.4.title": "Um chat só pra todas",
   "how.watch": "Ver no vídeo ({time})",
-  "how.title": "Do OBS pro ar em quatro passos.",
-  "hero.video.real": "As telas são do app",
   "hero.video.label":
     "Vídeo: uma live, todas as plataformas — como a Corneta funciona",
   "hero.video.retry": "Tentar de novo",
@@ -316,20 +245,10 @@ export const pt = {
   "hero.video.play": "Ver a Corneta em ação",
   "hero.nav.features": "Recursos",
   "hero.nav.how": "Como funciona",
-  "feat.sample": "Telas do app com dados de exemplo.",
-  "feat.more.quality": "3 modos de qualidade",
-  "feat.more.vertical": "Recorte vertical 9:16",
   "steps.platforms.tag.experimental": "experimental",
   "closing.faq.more": "Não achou a sua?",
-  "feat.report.moments.alt":
-    "Momentos de destaque pra clipar: picos de audiência e o minuto em que o chat explodiu",
-  "feat.report.export.label": "Exporta como",
-  "feat.report.export.chapters": "capítulos do YouTube",
-  "feat.report.export.csv": "planilha (CSV)",
-  "feat.report.export.edl": "EDL pro editor",
   "hero.video.captions": "Português",
-  "steps.local.honest.alt":
-    "Tela Qualidade da Corneta: os modos Na lata, Esperto e Caprichado com o peso no PC e o upload de cada um, e a internet medida em 24 Mbps",
+  ...homePt,
 } as const;
 
 export type Dict = Record<keyof typeof pt, string>;

@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function MobileMenu({ children }: { children: ReactNode }) {
   return (
     <details
-      className="relative col-start-1 row-start-2 min-[1024px]:hidden"
+      className="b-menu"
       onBlur={(event) => {
         if (
           event.relatedTarget &&

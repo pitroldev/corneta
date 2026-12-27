@@ -260,136 +260,16 @@
       "sha256": "4f163ea057e65fa04d35e774026200aca30e1ed672eabb5694acc0a6904c4302"
     },
     {
-      "file": "web/public/images/lp/en/feat-chat.webp",
-      "sha256": "a1ca25c7339ae50cf6cc4c46a05a98359b014f163efdc9193478d6c23293afcf",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/film.webp",
+      "sha256": "4e2a085c6e3e82afc4c341ff6dee8283d1b3c17e327563465d1f0d73a56e03fc",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of a still of the home film, all of it drawn (invented characters and stream, platform names and logos); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/en/feat-deck-combo-key.webp",
-      "sha256": "eb8e3e4752b0d78624d5e40fff23599b5cd571ee2bd0452f55412a996c2aab95",
-      "reviewedAt": "2026-11-07",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/feat-deck-combo-steps.webp",
-      "sha256": "bb292d6f0285b228c15dde8e8b1aadfb1f3e02b1f947d2040606100be0742cd4",
-      "reviewedAt": "2026-11-07",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/feat-deck-sideways.webp",
-      "sha256": "78240cfc071387654a1fe10d08b985abb7a0d453ed827ffb00b85ad5cfd39718",
-      "reviewedAt": "2026-11-07",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/feat-independent.webp",
-      "sha256": "6675a8384ddec79601e5f736059ef8503b2d245c6354800b14d85f7bc45ee909",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/feat-protection.webp",
-      "sha256": "fe39154336438ee09daa5b35ca41e10bcf2ca45ae0fa38f06cec909ac84c8b84",
-      "reviewedAt": "2026-10-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/feat-report-moments.webp",
-      "sha256": "622888821ca2d5f10e548dcd5e10c43ac4450507446f477d0842d1061df18782",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/feat-report.webp",
-      "sha256": "606a4f779a8c40499d0370945f56053de21a61579ddaa2c7a5931047361d5330",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/honest-mode.webp",
-      "sha256": "76118fdb09d1791f73500eac9f6559f77aba72fee4b0f3363062bf3d9bab92b8",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/honest-modes.webp",
-      "sha256": "4db625dc93b7fdb24002d3f2133e90ec6f20d95d243ad104d75e3cd6897f9681",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/en/poster.webp",
-      "sha256": "f13c26ad9beb53d03ab726e97d376c15d83ef693d8759230e231310cb20e12f3",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-chat.webp",
-      "sha256": "dc2effc99881616b50d102578ec2ba24ee7f69305bc4db8245ccbf9dc5d4026d",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-deck-combo-key.webp",
-      "sha256": "8f2806b4fa53f2ced08157b2797d437238654a3d7b501392f728c564cbf24e7a",
-      "reviewedAt": "2026-11-07",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-deck-combo-steps.webp",
-      "sha256": "fba362e41cb20d6e896586d8c637be8db6cf7a892ac79bca1d745a34d7233c9b",
-      "reviewedAt": "2026-11-07",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-deck-sideways.webp",
-      "sha256": "88e6ecb6646ae22b411119297ce386afed9f26c99a8cb92c58c4ab421411316c",
-      "reviewedAt": "2026-11-07",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-independent.webp",
-      "sha256": "31cad3e4fc5692590539e3ec8d97b646c6368d73827cacca69bfbd8995c7273b",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-protection.webp",
-      "sha256": "912aa7326f287118c0a1a3eefa2a4ad9ce18ae802f6559f7f00e5b8a21b989a9",
-      "reviewedAt": "2026-10-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-report-moments.webp",
-      "sha256": "d2dd494cae9507b4880ded1477d5cc2ac4673b1f1889bf4f09fb86dbce6267f6",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/feat-report.webp",
-      "sha256": "2d4b1abd603ad31263233146c6bd6f77f463172d9159a994c5ad73fa89bb700b",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/honest-mode.webp",
-      "sha256": "b4af823e1b5a82c55dce9e39c3c1ca97839ca293f67350bd17cb64b4834d8ee8",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/honest-modes.webp",
-      "sha256": "c43cfdf09b27f0381dbc5ce4b08be4a0ed35358793b585936778273ba5d947d0",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
-    },
-    {
-      "file": "web/public/images/lp/pt-BR/poster.webp",
-      "sha256": "5f684e2a4fdd327e18bcdf0031cd551a92776b3417ba639df9080611f1d83b3c",
-      "reviewedAt": "2026-10-22",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/pt-BR/film.webp",
+      "sha256": "c80198c1bfd1600b4c8e58445f9d0fb4079c29f41dd378402146d63337c74501",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of a still of the home film, all of it drawn (invented characters and stream, platform names and logos); not a human sign-off or legal approval."
     },
     {
       "file": "web/content/assets/originals/chat-and-alerts/corneta-unified-chat-en.png",
@@ -612,70 +492,208 @@
       "reviewScope": "Visual privacy inspection by a coding agent of this article capture of the contributor demo (synthetic personas, accounts and numbers); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-chat.webp",
-      "sha256": "26fad162f51c95b560fa7bcc8dbeb97193408283612c8e9327f79cf413b63cca",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/caio.webp",
+      "sha256": "af815d4b9d78f688e57fbe353c5fa5728f87129c7b76b51496173b1c3f6f7bc1",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "Visual privacy inspection by a coding agent of an AI-generated illustrative still (fictional streamer, no screen contents or real person), also the poster of web/public/video/caio.mp4; not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-deck-combo-key.webp",
-      "sha256": "f4507b0282d52d7c770786737050a7c30ad277e0de0fd08d8ba3da5022659456",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-comic.webp",
+      "sha256": "e1bd0fffebf3c591a250c75e20977fb31159eafcf797c12dec8a102c9c34e90a",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-deck-combo-steps.webp",
-      "sha256": "0b190ae2a25363701317997bd52478d9b4bb8649654c65d544762ad66ce2d90b",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-corneta.webp",
+      "sha256": "205c216a6294c7c05ec0debd1bead63cea2f6658a93ddafa10e140a475ddbf07",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-deck-sideways.webp",
-      "sha256": "c9efa633afd51597e44aa2f38a4537bb928634d8b2273d4818b1d7ad9b35d648",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-horror.webp",
+      "sha256": "f4fec6869b77be7f22074e011f0c808dd37219d844e6ecc7b971000c95f98e25",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-independent.webp",
-      "sha256": "8b72040f40bc06450f84ac92ce956172a21450ce5375f55694c333f865d0b488",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-june.webp",
+      "sha256": "9797b2396846b96cd45bd5c02bc72bfd1a77e6626bd1b1a807fcdce2adb7ffcd",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-protection.webp",
-      "sha256": "bca678fc86d4e9b3a42ebbaf7cb2a830494d89e1d06e319986e292a3726a154b",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-kitty.webp",
+      "sha256": "215dd5f7974fbab451e0624c059979c3155e8afd11bf66907c2a527f84939ae2",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-report-moments.webp",
-      "sha256": "48f66865d606f46e9ac1672f60fbdb59ddc6536e42f58aaef2c713b330b7f955",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-note.webp",
+      "sha256": "74b30c8ea8cf0060943fd636d63f3c5d63e600b96b24f3e3d68cbd42aebbb226",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/feat-report.webp",
-      "sha256": "c195dfeae9a74b059ee5e16ebf367e4db2b6099f3ec7b0924c57729e974e115e",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-pocket.webp",
+      "sha256": "591af2d76a3200beb5ae834754cc5d11d6b0d732ca3686858da1c532c727749e",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/honest-mode.webp",
-      "sha256": "323d2a89d0c0fad00817abdd1aec92e5022b8401b8a4c6e49930b0ffcb45852f",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/look-window.webp",
+      "sha256": "5e30896017244cf7af586f4eb88cdc4a2589a5d80c3500fe617ed3c4cd613239",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/honest-modes.webp",
-      "sha256": "63b60c2f5f40db1838b71df740ffbaf9f48993dab530a4cb0f8adbebed7c19e2",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/recap-year.webp",
+      "sha256": "457e3f480f5b6cf67d8c27f9da1442f729d6b95b8aeea8e23cc41b20ddfa2103",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture (synthetic demo personas and numbers, an invented game, platform logos); not a human sign-off or legal approval."
     },
     {
-      "file": "web/public/images/lp/es/poster.webp",
-      "sha256": "a8c6d1b4f9b2248b07a08de389ae2ad8b7390212d8172dc497363986ae27666c",
-      "reviewedAt": "2026-12-25",
-      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture or poster (synthetic demo personas and numbers, illustrative photo without an identifiable face, platform logos); not a human sign-off or legal approval."
+      "file": "web/public/images/lp/en/recap.webp",
+      "sha256": "430b65ae65de3d289405ef75703409e2eb71dfdaf9390e5ac36d2f3be7b7e349",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture (synthetic demo personas and numbers, an invented game, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-comic.webp",
+      "sha256": "680346060d5fffa1f29e8275aaed16d933a3bae747d36f4888bae803a6f1b431",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-corneta.webp",
+      "sha256": "30fabcd703a373a2f882f903ef271c823fe074861d786eb8328818c3f915fec1",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-horror.webp",
+      "sha256": "76d2a2bc0d93206296699619c8bc471da8bc2c61c8fffae5e6c7ae94442a8019",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-june.webp",
+      "sha256": "dd7323db44250798aaf1a0dd8cd60995865c13125caac609e8bc733d6aaeb774",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-kitty.webp",
+      "sha256": "c42835cd640f586de4912e21f4e9bf4d77ce760924a292182595f8f0fe959d3f",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-note.webp",
+      "sha256": "e983b0724593425ed83a2a3530a24512168de143156531fa91055f1c612f4013",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-pocket.webp",
+      "sha256": "337b81a636031ab495eb4baa69dd507b6c62bfefeef71e52763478c45a7d4b70",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/look-window.webp",
+      "sha256": "15de3c3b787c0a48346759cbbab28b67bc33128adbe5d2782294f43de9001f4b",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/film.webp",
+      "sha256": "f6dd1a0e4f00cc1963eb815bacc6d9ad29e28a1bd89bc14021a50efbbae2b2ad",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of a still of the home film, all of it drawn (invented characters and stream, platform names and logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/recap-year.webp",
+      "sha256": "a2313bc4df20b6b8af6620b3bc84120481b989eb707e1dd43abe5e70664b9c96",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture (synthetic demo personas and numbers, an invented game, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/es/recap.webp",
+      "sha256": "ea446b287d1a2e3366138a9aafb811a34eb63e1451a569d32736dc47fb818926",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture (synthetic demo personas and numbers, an invented game, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/game.webp",
+      "sha256": "4bd73748a103a123dce375e31e628e959ec34d2c350672f93789f73e41f36f29",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of an AI-generated still of an invented game (no real person, brand or screen contents), also the poster of web/public/video/game.mp4; not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/nina.webp",
+      "sha256": "4449d17cc0e0fa98924fa929c26e2c3157d2429ba914cfd357530fa8f06fd0e6",
+      "reviewedAt": "2026-12-24",
+      "reviewScope": "Visual privacy inspection by a coding agent of an AI-generated illustrative still (fictional streamer, no screen contents or real person), also the poster of web/public/video/nina.mp4; not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-comic.webp",
+      "sha256": "ef978abb40d081002ba2ca28381b29434ec4156456d8a793486b7f57b5573491",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-corneta.webp",
+      "sha256": "992b672b504a7ea6301d0849ff641eec64753b51fdfe8a5958c06877d64ed9cb",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-horror.webp",
+      "sha256": "6af34bfa910d522e50bcb805998af7f6ee483f9c50f932b9257b5a8c1ab33911",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-june.webp",
+      "sha256": "a40fe8af2af3be73d6667d8f5254467853216d82760c869ca7a2803473235a18",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-kitty.webp",
+      "sha256": "86b378c648368d14e4edc5f8a38cf020a38fa9a751d24b262c439defc6b91cd2",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-note.webp",
+      "sha256": "18dbe3af9836aa0c96a50dce3d04e8e4814b5931dd5a1a2cb548ababbe94cec9",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-pocket.webp",
+      "sha256": "92ee9dceff37eaa4179afbe8d57d33300022cecb92ef9a26c3a2d2cc9dac6569",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/look-window.webp",
+      "sha256": "5be2026716919da80082a3eb5a1699dacbe10a59357ab5feb6441219b1da5086",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture of the app's own overlay in one of its styles (synthetic demo personas and messages, transparent background); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/recap-year.webp",
+      "sha256": "0016015faeb5f364572c07183cbba849defd98d92901fba194b64080d4380d28",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture (synthetic demo personas and numbers, an invented game, platform logos); not a human sign-off or legal approval."
+    },
+    {
+      "file": "web/public/images/lp/pt-BR/recap.webp",
+      "sha256": "70a480077639ad20447c59bf7204a13ec9ee4935e9c347120e5d6c8d1a2cad7d",
+      "reviewedAt": "2026-12-27",
+      "reviewScope": "Visual privacy inspection by a coding agent of this landing-page capture (synthetic demo personas and numbers, an invented game, platform logos); not a human sign-off or legal approval."
     }
   ],
   "hashing": "SHA-256 of raw binary bytes; CRLF normalized to LF for UTF-8 SVG and Markdown."

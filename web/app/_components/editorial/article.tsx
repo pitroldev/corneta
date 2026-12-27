@@ -1,7 +1,6 @@
 import { TocDetails } from "./toc-details";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Mascot, SoundWaves } from "@/app/_components/decor";
 import { InfoIcon } from "@/app/_components/icons";
 import { cn } from "@/app/_components/ui";
 import type { TocItem } from "@/lib/editorial/types";
@@ -211,19 +210,11 @@ export function EditorialEmptyState({
 }) {
   return (
     <section className="editorial-empty-state">
-      <div className="editorial-empty-state__signal" aria-hidden="true">
-        <SoundWaves count={3} />
-        <span>
-          <Mascot />
-        </span>
-      </div>
-      <div>
-        <h2>{title}</h2>
-        <p>{description}</p>
-        {action ? (
-          <div className="editorial-empty-state__action">{action}</div>
-        ) : null}
-      </div>
+      <h2>{title}</h2>
+      <p>{description}</p>
+      {action ? (
+        <div className="editorial-empty-state__action">{action}</div>
+      ) : null}
     </section>
   );
 }

@@ -1,36 +1,26 @@
 import { Mascot } from "./decor";
 
-type BrandMarkProps = {
-  className?: string;
-  showName?: boolean;
-  tag?: boolean;
-  /** Compact spacing is reserved for narrow headers. */
-  tight?: boolean;
-};
-
+/** The tile of `app/icon.svg` with the name beside it. */
 export function BrandMark({
-  className = "",
-  showName = true,
-  tag = true,
+  onInk = false,
   tight = false,
-}: BrandMarkProps) {
+}: {
+  onInk?: boolean;
+  /** Drops the name on very narrow screens. */
+  tight?: boolean;
+}) {
   return (
-    <span className={`flex items-center gap-2.5 ${className}`.trim()}>
-      <span className="brand-tile grid size-10 place-items-center rounded-lg bg-brass text-brass-ink [&>svg]:size-[25px]">
+    <span className="flex items-center gap-3">
+      <span
+        className={`grid size-[35px] shrink-0 -rotate-6 place-items-center rounded-md bg-brass text-ink [&>svg]:size-[27px] ${onInk ? "" : "outline-2 -outline-offset-2 outline-ink [box-shadow:3px_4px_0_var(--ink)]"}`}
+      >
         <Mascot />
       </span>
-      {showName && (
-        <span className={tight ? "max-[400px]:hidden" : undefined}>
-          <span className="block font-display text-[1.32rem] leading-none font-extrabold tracking-[-0.02em]">
-            Corneta
-          </span>
-          {tag && (
-            <span className="mt-0.5 block text-[0.62rem] font-bold tracking-[0.22em] text-faint uppercase max-[420px]:hidden">
-              multi-stream
-            </span>
-          )}
-        </span>
-      )}
+      <span
+        className={`pt-[0.12em] font-display text-[1.62rem] leading-none font-extrabold tracking-[-0.02em] ${tight ? "max-[400px]:hidden" : ""}`}
+      >
+        Corneta
+      </span>
     </span>
   );
 }

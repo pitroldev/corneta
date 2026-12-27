@@ -4,7 +4,11 @@ vi.mock("server-only", () => ({}));
 
 import { GET } from "../../app/download/route";
 import { RELEASES_URL } from "../download";
-import { latestLinuxInstallers, latestMacInstallers } from "./download";
+import {
+  latestLinuxInstallers,
+  latestMacInstallers,
+  showsNextVersion,
+} from "./download";
 
 const installerUrl =
   "https://github.com/pitroldev/corneta/releases/download/v0.8.1/Corneta_0.8.1_x64-setup.exe";
@@ -33,6 +37,29 @@ async function expectFallback() {
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).toBe("");
 }
+
+describe("home page ahead of the published version", () => {
+  it.each([
+    ["0.8.1", true],
+    ["0.20.0", true],
+    ["0.20.1", true],
+    ["0.20.2", false],
+    ["0.21.0", false],
+    ["1.0.0", false],
+    ["0.21.0-beta.1", true],
+    [null, true],
+  ])("reads version %s as behind: %s", async (version, behind) => {
+    fetcher.mockResolvedValueOnce(Response.json({ ...manifest, version }));
+    expect(await showsNextVersion()).toBe(behind);
+  });
+
+  it("keeps the notice when the version cannot be read", async () => {
+    fetcher.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    expect(await showsNextVersion()).toBe(true);
+    fetcher.mockRejectedValueOnce(new TypeError("Network unavailable"));
+    expect(await showsNextVersion()).toBe(true);
+  });
+});
 
 describe("latest Mac installers", () => {
   it("returns both Mac architectures as unavailable for a Windows-only release", async () => {

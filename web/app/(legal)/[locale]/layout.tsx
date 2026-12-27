@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f3ead7",
+  themeColor: "#fff3da",
   colorScheme: "light",
 };
 
@@ -40,9 +40,9 @@ export default async function LegalLayout({
   return (
     <html lang={locale} className={fontVars}>
       <body>
-        <div className="min-h-screen bg-paper-raised bg-[image:var(--halftone-light)] bg-[length:20px_20px] text-ink">
+        <div className="min-h-screen bg-paper-raised">
           <a
-            className="fixed top-3 left-3 z-100 -translate-y-[180%] rounded-md bg-brass px-[18px] py-[13px] font-display text-[0.88rem] font-extrabold text-brass-ink shadow-pop-brass transition-transform duration-140 focus:translate-y-0"
+            className="fixed top-3 left-3 z-100 -translate-y-[180%] bg-ink px-[18px] py-[14px] font-extrabold text-cream focus:translate-y-0"
             href="#documento"
           >
             {ui.skipToDocument}

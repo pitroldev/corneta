@@ -52,14 +52,14 @@ describe("video structured data", () => {
     }
   });
 
-  it("declares the spoken language, which is English on the Spanish page", () => {
+  it("declares the spoken language, which is the page's own", () => {
     const spoken = LOCALES.map(
       (locale) =>
         homeJsonLd(locale)["@graph"].find(
           (node) => node["@type"] === "VideoObject",
         ) as { inLanguage?: string } | undefined,
     ).map((video) => video?.inLanguage);
-    expect(spoken).toEqual(["pt-BR", "en", "en"]);
+    expect(spoken).toEqual([...LOCALES]);
   });
 });
 

@@ -6,15 +6,15 @@ export const SOCIAL_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 const SOCIAL_IMAGE: Record<Locale, { path: string; alt: string }> = {
   "pt-BR": {
     path: "/opengraph-image",
-    alt: "Corneta — uma live, várias comunidades, tudo no seu controle",
+    alt: "Corneta: sua live em todas as plataformas. De graça.",
   },
   en: {
     path: "/opengraph-image/en",
-    alt: "Corneta — one stream, many communities, you stay in control",
+    alt: "Corneta: your stream on every platform. For free.",
   },
   es: {
     path: "/opengraph-image/es",
-    alt: "Corneta — un stream, muchas comunidades, todo bajo tu control",
+    alt: "Corneta: tu stream en todas las plataformas. Gratis.",
   },
 };
 

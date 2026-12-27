@@ -1,142 +1,121 @@
 @import "tailwindcss";
 
 :root {
-  --charcoal: #100b07;
-  --surface: #1a130c;
-  --surface-2: #221a10;
-  --surface-3: #2e2314;
-  --border: #3d301c;
-  --border-soft: #281f12;
-  --panel: #0b0805;
-  --night: #0b0805;
-  --ink-on-dark: #fcf3e3;
-  --muted-on-dark: #c6b69b;
-  --faint-on-dark: #8c7a60;
-  /* Raised surfaces need a lighter muted token to maintain text contrast. */
-  --faint-on-raised: #a08d70;
+  --ink: #17110a;
+  --ink-muted: #55462f;
+  --ink-faint: #6b593c;
+  --ink-raised: #2b2218;
 
-  --paper: #f3ead7;
+  --paper: #fff3da;
   --paper-raised: #fffaf0;
-  --paper-sunk: #efe4cd;
-  --paper-line: #cbb88f;
-  --ink: #2a1c0a;
-  --ink-muted: #5f4e36;
-  --ink-faint: #6f5d3f;
+  --paper-sunk: #f7e6c4;
+  --paper-line: #d8c294;
+
+  --ink-on-dark: #fff3da;
+  --muted-on-dark: #d0bf9f;
+  --faint-on-dark: #a08d70;
+  --line-on-dark: #453827;
 
   --brass: #ffb323;
-  --brass-strong: #ffc857;
-  --brass-ink: #2a1c00;
-  --tomato: #ff5a36;
-  --tomato-strong: #ff7a55;
-  --tomato-ink: #b83218;
-  --live: #ff4733;
-  --ok: #56e39b;
-  --ok-ink: #1f9d57;
-  --warn: #ffc23d;
-  --bad: #ff5e57;
+  --tomato: #ff4a2b;
+  --tomato-ink: #b5290f;
 
-  --twitch: #9146ff;
-  --youtube: #ff0000;
-  --kick: #53fc18;
-  --facebook: #1877f2;
+  --x: #17110a;
   --tiktok: #25f4ee;
-  --x: #1d9bf0;
-  --instagram: #e1306c;
-  --custom: #8b93a7;
+  --kick: #53fc18;
+  --instagram: #ff3d8b;
+  --youtube: #ff0000;
+  --facebook: #1877f2;
+  --twitch: #9146ff;
 
-  --r-sm: 4px;
-  --r-md: 7px;
-  --r-lg: 10px;
-  --r-xl: 14px;
-
-  --pop: 4px 4px 0 0 var(--night);
-  --pop-sm: 3px 3px 0 0 var(--night);
-  --pop-lg: 8px 8px 0 0 var(--night);
-  --pop-brass: 4px 4px 0 0 var(--brass-ink);
-  --pop-ink: 4px 4px 0 0 var(--ink);
-  --pop-ink-lg: 7px 7px 0 0 var(--ink);
-  --pop-cream: 4px 4px 0 0 var(--ink-on-dark);
-
-  --halftone-dark: radial-gradient(rgb(255 179 35 / 5%) 1px, transparent 1.5px);
-  --halftone-light: radial-gradient(rgb(42 28 10 / 6%) 1px, transparent 1.5px);
+  /* Same order as the bars of the home page. */
+  --bars: linear-gradient(
+    90deg,
+    var(--x) calc(100% / 7),
+    var(--tiktok) 0 calc(200% / 7),
+    var(--kick) 0 calc(300% / 7),
+    var(--instagram) 0 calc(400% / 7),
+    var(--youtube) 0 calc(500% / 7),
+    var(--facebook) 0 calc(600% / 7),
+    var(--twitch) 0
+  );
 }
 
 @theme inline {
   --font-display: var(--font-baloo);
   --font-sans: var(--font-inter);
 
-  --color-charcoal: var(--charcoal);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-surface-3: var(--surface-3);
-  --color-border-dry: var(--border);
-  --color-border-soft: var(--border-soft);
-  --color-panel: var(--panel);
-  --color-night: var(--night);
-  --color-cream: var(--ink-on-dark);
-  --color-muted: var(--muted-on-dark);
-  --color-faint: var(--faint-on-dark);
-  --color-faint-raised: var(--faint-on-raised);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-ink-raised: var(--ink-raised);
 
   --color-paper: var(--paper);
   --color-paper-raised: var(--paper-raised);
   --color-paper-sunk: var(--paper-sunk);
   --color-paper-line: var(--paper-line);
-  --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
-  --color-ink-faint: var(--ink-faint);
+
+  --color-cream: var(--ink-on-dark);
+  --color-muted: var(--muted-on-dark);
+  --color-faint: var(--faint-on-dark);
+  --color-line-on-dark: var(--line-on-dark);
 
   --color-brass: var(--brass);
-  --color-brass-strong: var(--brass-strong);
-  --color-brass-ink: var(--brass-ink);
   --color-tomato: var(--tomato);
-  --color-tomato-strong: var(--tomato-strong);
   --color-tomato-ink: var(--tomato-ink);
-  --color-live: var(--live);
-  --color-ok: var(--ok);
-  --color-ok-ink: var(--ok-ink);
-  --color-warn: var(--warn);
-  --color-bad: var(--bad);
-
-  --color-twitch: var(--twitch);
-  --color-youtube: var(--youtube);
-  --color-kick: var(--kick);
-  --color-facebook: var(--facebook);
-  --color-tiktok: var(--tiktok);
-  --color-x: var(--x);
-  --color-instagram: var(--instagram);
-
-  --radius-sm: var(--r-sm);
-  --radius-md: var(--r-md);
-  --radius-lg: var(--r-lg);
-  --radius-xl: var(--r-xl);
-
-  --shadow-pop: var(--pop);
-  --shadow-pop-sm: var(--pop-sm);
-  --shadow-pop-lg: var(--pop-lg);
-  --shadow-pop-brass: var(--pop-brass);
-  --shadow-pop-ink: var(--pop-ink);
-  --shadow-pop-ink-lg: var(--pop-ink-lg);
-  --shadow-pop-cream: var(--pop-cream);
 }
 
 @layer components {
-  .brand-tile {
-    flex-shrink: 0;
-    rotate: -6deg;
-    border: var(--brand-tile-border, 2px) solid var(--brass-ink);
-    box-shadow: var(--brand-tile-shadow, 4px) var(--brand-tile-shadow, 4px) 0
-      var(--brass-ink);
-  }
-
-  .brand-tile--small {
-    --brand-tile-border: 1px;
-    --brand-tile-shadow: 2px;
-  }
-
   .below-fold:not([id]):not(:has([id])) {
     content-visibility: auto;
     contain-intrinsic-size: auto 900px;
+  }
+
+  /* The home page's opening staircase, drawn without the engine. */
+  .bar-steps {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    align-items: end;
+
+    > i {
+      height: calc(var(--step) * 100% / 7);
+      background: var(--color);
+    }
+
+    > :nth-child(1) {
+      --step: 1;
+      --color: var(--x);
+    }
+
+    > :nth-child(2) {
+      --step: 2;
+      --color: var(--tiktok);
+    }
+
+    > :nth-child(3) {
+      --step: 3;
+      --color: var(--kick);
+    }
+
+    > :nth-child(4) {
+      --step: 4;
+      --color: var(--instagram);
+    }
+
+    > :nth-child(5) {
+      --step: 5;
+      --color: var(--youtube);
+    }
+
+    > :nth-child(6) {
+      --step: 6;
+      --color: var(--facebook);
+    }
+
+    > :nth-child(7) {
+      --step: 7;
+      --color: var(--twitch);
+    }
   }
 }
 
@@ -147,7 +126,7 @@
   }
 
   html {
-    background: var(--charcoal);
+    background: var(--paper);
     scroll-padding-top: 5rem;
     @media (width < 1024px) {
       scroll-padding-top: 7rem;
@@ -157,10 +136,8 @@
   body {
     margin: 0;
     overflow-x: clip;
-    color: var(--ink-on-dark);
-    background-color: var(--charcoal);
-    background-image: var(--halftone-dark);
-    background-size: 20px 20px;
+    color: var(--ink);
+    background: var(--paper);
     font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif;
     font-size: 16px;
     font-weight: 450;
@@ -199,51 +176,13 @@
   }
 
   ::selection {
-    color: var(--brass-ink);
+    color: var(--ink);
     background: var(--brass);
   }
 
   :focus-visible {
-    outline: 3px solid var(--brass);
+    outline: 3px solid var(--focus, var(--ink));
     outline-offset: 3px;
-    border-radius: 2px;
-  }
-
-  [data-on-brass]:focus-visible {
-    outline-color: var(--brass-ink);
-  }
-}
-
-@keyframes copy-in {
-  from {
-    opacity: 0.2;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.hero-marker path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: marker-draw 720ms 520ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
-}
-
-@keyframes marker-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes shout {
-  0%,
-  100% {
-    transform: rotate(-3deg) scale(1);
-  }
-  50% {
-    transform: rotate(-3deg) scale(1.06);
   }
 }
 

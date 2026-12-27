@@ -42,9 +42,9 @@ export function LocaleSwitch({
       aria-label={label}
       // A plain join keeps tailwind-merge out of the browser bundle; these classes never conflict.
       className={[
-        "flex w-fit shrink-0 items-start text-[0.84rem] font-[650] whitespace-nowrap text-muted",
+        "flex w-fit shrink-0 items-start text-[0.84rem] font-[650] whitespace-nowrap",
         "[&>svg]:mr-1 [&>svg]:h-9 [&>svg]:w-[15px] [&>svg]:shrink-0 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:[stroke-linecap:round] [&>svg]:[stroke-linejoin:round] [&>svg]:[stroke-width:1.9]",
-        "[&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center [&_a]:rounded-md [&_a]:px-2 [&_a]:outline-offset-2 [&_a]:transition-colors [&_a]:duration-150 [&_a]:hover:bg-surface-2 [&_a]:hover:text-cream [&_a]:focus-visible:outline-[3px] [&_a]:focus-visible:outline-brass",
+        "[&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center [&_a]:px-2 [&_a]:decoration-tomato [&_a]:decoration-[3px] [&_a]:underline-offset-6 [&_a:hover]:underline",
         "[@media(pointer:coarse)]:[&_a]:min-h-11 [@media(pointer:coarse)]:[&>svg]:h-11",
       ].join(" ")}
     >

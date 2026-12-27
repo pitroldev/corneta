@@ -47,7 +47,7 @@ export function ShareInstallLink({
         type="button"
         onClick={share}
         disabled={feedback === "pending"}
-        className="min-h-11 rounded-md px-3 text-sm font-bold text-ink-muted underline underline-offset-4 hover:text-tomato-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60"
+        className="min-h-11 px-3 text-sm font-bold text-ink-muted underline underline-offset-4 hover:text-tomato-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60"
       >
         {copy.share}
       </button>
@@ -62,7 +62,7 @@ export function ShareInstallLink({
           value={href}
           readOnly
           onFocus={(event) => event.currentTarget.select()}
-          className="mt-2 min-h-11 w-full rounded-md border border-paper-line bg-paper-raised px-3 text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
+          className="mt-2 min-h-11 w-full border border-paper-line bg-paper-raised px-3 text-ink focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
         />
       )}
     </div>

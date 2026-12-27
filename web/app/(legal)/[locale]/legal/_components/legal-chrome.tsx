@@ -23,7 +23,7 @@ export function Todo({
 }) {
   return (
     <span
-      className="rounded-sm bg-tomato-ink px-1.5 py-px text-[0.82em] font-extrabold tracking-[0.02em] whitespace-nowrap text-white"
+      className="bg-tomato-ink px-1.5 py-px text-[0.82em] font-extrabold tracking-[0.02em] whitespace-nowrap text-white"
       data-placeholder-legal="replace-me"
     >
       {legalUi(locale).todo(children)}
@@ -40,17 +40,17 @@ export function Contact({ locale }: { locale: Locale }) {
 export function LegalHeader({ locale }: { locale: Locale }) {
   const ui = legalUi(locale);
   return (
-    <header className="border-b-2 border-paper-line bg-panel text-cream">
-      <Shell className="flex min-h-17 items-center justify-between gap-7">
+    <header className="border-b-[10px] bg-paper [border-image:var(--bars)_1]">
+      <Shell className="flex min-h-16 items-center justify-between gap-7">
         <Link
           className="shrink-0"
           href={localePath(locale)}
           aria-label={ui.brandHome}
         >
-          <BrandMark />
+          <BrandMark tight />
         </Link>
         <nav
-          className="ml-auto flex flex-wrap items-center justify-end gap-x-6.5 gap-y-1 text-[0.88rem] font-[650] text-muted max-[460px]:gap-x-4 [&_a:hover]:text-cream"
+          className="ml-auto flex flex-wrap items-center justify-end gap-x-6.5 gap-y-1 text-[15px] font-[650] max-[460px]:gap-x-4 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:decoration-tomato [&_a]:decoration-[3px] [&_a]:underline-offset-6 [&_a:hover]:underline"
           aria-label={ui.documentsNav}
         >
           <Link href={legalHref(locale, "privacy")}>{ui.privacy}</Link>
@@ -83,16 +83,14 @@ export function LegalHero({
   const ui = legalUi(locale);
   return (
     <Shell className="pt-[clamp(46px,5vw,74px)] pb-[clamp(30px,3.5vw,44px)]">
-      <span className="mb-5 inline-flex items-center gap-2.5 text-[0.78rem] font-extrabold tracking-[0.1em] text-tomato-ink uppercase before:h-1 before:w-[26px] before:bg-brass before:content-['']">
-        {kicker}
-      </span>
+      <p className="mb-4 font-extrabold text-tomato-ink">{kicker}</p>
       <h1 className="max-w-[22ch] text-[clamp(2.4rem,5vw,3.6rem)] leading-[0.98] tracking-[-0.03em]">
         {title}
       </h1>
       <p className="mt-5 max-w-[62ch] text-[1.05rem] leading-[1.68] font-medium text-ink-muted">
         {intro}
       </p>
-      <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-2 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-[7px] [&>span]:rounded-sm [&>span]:bg-paper-sunk [&>span]:px-2.5 [&>span]:py-1.5 [&>span]:text-[0.74rem] [&>span]:font-bold [&>span]:text-ink">
+      <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-2 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-[7px] [&>span]:bg-paper-sunk [&>span]:px-2.5 [&>span]:py-1.5 [&>span]:text-[0.74rem] [&>span]:font-bold [&>span]:text-ink">
         <span>
           {ui.updatedAt}{" "}
           <time dateTime={updated?.iso ?? LEGAL_UPDATED_ISO}>
@@ -106,7 +104,7 @@ export function LegalHero({
         {LOCALES.filter((other) => other !== locale).map((other) => (
           <LocaleLink
             key={other}
-            className="inline-flex min-h-[30px] items-center rounded-sm bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
+            className="inline-flex min-h-[30px] items-center bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
             href={localePath(other, path)}
             hrefLang={other}
             lang={other}
@@ -129,7 +127,7 @@ export function LegalBindingNotice({
   const notice = legalUi(locale).binding;
   if (!notice) return null;
   return (
-    <aside className="mb-[clamp(22px,2.6vw,30px)] rounded-xl border-l-4 border-tomato bg-paper-sunk px-[clamp(18px,2.2vw,26px)] py-[clamp(16px,2vw,22px)]">
+    <aside className="mb-[clamp(22px,2.6vw,30px)] border-l-4 border-tomato bg-paper px-[clamp(18px,2.2vw,26px)] py-[clamp(16px,2vw,22px)]">
       <strong className="block font-display text-[1.02rem] leading-[1.2] font-extrabold text-ink">
         {notice.title}
       </strong>
@@ -157,8 +155,8 @@ export function LegalTldr({
   note: string;
 }) {
   return (
-    <div className="rounded-xl bg-brass p-[clamp(22px,2.6vw,32px)] text-brass-ink shadow-pop-ink-lg">
-      <span className="mb-3.5 inline-flex items-center gap-2 text-[0.72rem] font-extrabold tracking-[0.1em] uppercase [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-current">
+    <div className="bg-brass p-[clamp(22px,2.6vw,32px)]">
+      <span className="mb-3.5 inline-flex items-center gap-2 font-extrabold [&>svg]:h-4 [&>svg]:w-4 [&>svg]:fill-current">
         <Mascot /> {legalUi(locale).tldrLabel}
       </span>
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0 [&>li]:flex [&>li]:items-start [&>li]:gap-2.5 [&>li]:text-[0.95rem] [&>li]:leading-[1.5] [&>li]:font-[550] [&_svg]:mt-[3px] [&_svg]:h-[17px] [&_svg]:w-[17px] [&_svg]:shrink-0 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round] [&_svg]:[stroke-width:3]">
@@ -192,10 +190,11 @@ export function LegalToc({
 }) {
   const ui = legalUi(locale);
   return (
-    <nav className="sticky top-23" aria-label={ui.tocLabel}>
-      <strong className="mb-3.5 block text-[0.72rem] font-extrabold tracking-[0.1em] text-tomato-ink uppercase">
-        {ui.tocTitle}
-      </strong>
+    <nav
+      className="min-[981px]:sticky min-[981px]:top-23"
+      aria-label={ui.tocLabel}
+    >
+      <strong className="mb-3.5 block font-extrabold">{ui.tocTitle}</strong>
       <ol className={TOC_LIST}>
         {sections.map((section) => (
           <li key={section.id}>
@@ -240,7 +239,7 @@ export function LegalBody({ children }: { children: React.ReactNode }) {
 // Tables own their scrolling, so route tokens can remain intact.
 export function LegalTable({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-5 overflow-x-auto [&_code]:font-mono [&_code]:text-[0.82rem] [&_code]:whitespace-nowrap [&_code]:[overflow-wrap:normal] [&_table]:w-full [&_table]:border-collapse [&_table]:text-[0.9rem] [&_td]:border-b-2 [&_td]:border-paper-line [&_td]:px-[13px] [&_td]:py-[11px] [&_td]:text-left [&_td]:align-top [&_td]:leading-[1.55] [&_td]:font-medium [&_td]:text-ink-muted [&_th]:border-b-[3px] [&_th]:border-paper-line [&_th]:px-[13px] [&_th]:py-[11px] [&_th]:text-left [&_th]:align-top [&_th]:text-[0.72rem] [&_th]:font-extrabold [&_th]:tracking-[0.08em] [&_th]:whitespace-nowrap [&_th]:text-ink [&_th]:uppercase [&_td:first-child]:min-w-[21ch] [&_th:first-child]:min-w-[21ch]">
+    <div className="mt-5 overflow-x-auto [&_code]:font-mono [&_code]:text-[0.82rem] [&_code]:whitespace-nowrap [&_code]:[overflow-wrap:normal] [&_table]:w-full [&_table]:border-collapse [&_table]:text-[0.9rem] [&_td]:border-b-2 [&_td]:border-paper-line [&_td]:px-[13px] [&_td]:py-[11px] [&_td]:text-left [&_td]:align-top [&_td]:leading-[1.55] [&_td]:font-medium [&_td]:text-ink-muted [&_th]:border-b-[3px] [&_th]:border-paper-line [&_th]:px-[13px] [&_th]:py-[11px] [&_th]:text-left [&_th]:align-top [&_th]:font-extrabold [&_th]:whitespace-nowrap [&_th]:text-ink [&_td:first-child]:min-w-[21ch] [&_th:first-child]:min-w-[21ch]">
       {children}
     </div>
   );
@@ -278,7 +277,7 @@ export function Callout({ children }: { children: React.ReactNode }) {
 }
 
 const PAIR_LINK =
-  "inline-flex min-h-[30px] items-center rounded-sm bg-paper-sunk px-3 py-1.5 text-[0.8rem] font-bold text-ink hover:bg-brass";
+  "inline-flex min-h-[30px] items-center bg-paper-sunk px-3 py-1.5 text-[0.8rem] font-bold text-ink hover:bg-brass";
 
 export function LegalFoot({
   locale,

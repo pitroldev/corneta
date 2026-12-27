@@ -1,510 +1,371 @@
 ---
 name: Corneta
-description: One stream. Many communities. All under your control.
+description: Your stream on every platform. For free.
 colors:
-  charcoal: "#100b07"
-  surface: "#1a130c"
-  surface-raised: "#221a10"
-  surface-high: "#2e2314"
-  panel: "#0b0805"
-  border: "#3d301c"
-  border-soft: "#281f12"
-  ink-on-dark: "#fcf3e3"
-  muted-on-dark: "#c6b69b"
-  faint-on-dark: "#8c7a60"
-  faint-on-raised: "#a08d70"
-  paper: "#f3ead7"
+  ink: "#17110a"
+  ink-muted: "#55462f"
+  ink-faint: "#6b593c"
+  ink-raised: "#2b2218"
+  paper: "#fff3da"
   paper-raised: "#fffaf0"
-  paper-line: "#cbb88f"
-  ink: "#2a1c0a"
-  ink-muted: "#5f4e36"
-  ink-faint: "#6f5d3f"
+  paper-sunk: "#f7e6c4"
+  paper-line: "#d8c294"
+  ink-on-dark: "#fff3da"
+  muted-on-dark: "#d0bf9f"
+  faint-on-dark: "#a08d70"
+  line-on-dark: "#453827"
   brass: "#ffb323"
-  brass-strong: "#ffc857"
-  brass-ink: "#2a1c00"
-  tomato: "#ff5a36"
-  tomato-strong: "#ff7a55"
-  tomato-ink: "#b83218"
-  live: "#ff4733"
-  ok: "#56e39b"
-  warn: "#ffc23d"
-  bad: "#ff5e57"
-  slate-brb: "#14100a"
-  white: "#ffffff"
-  twitch: "#9146ff"
-  youtube: "#ff0000"
-  kick: "#53fc18"
-  facebook: "#1877f2"
+  tomato: "#ff4a2b"
+  tomato-ink: "#b5290f"
+  live: "#e4002b"
+  x: "#17110a"
   tiktok: "#25f4ee"
-  instagram: "#e1306c"
-  x: "#1d9bf0"
-  custom: "#8b93a7"
+  kick: "#53fc18"
+  instagram: "#ff3d8b"
+  youtube: "#ff0000"
+  facebook: "#1877f2"
+  twitch: "#9146ff"
 typography:
   display:
     fontFamily: "var(--font-baloo), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "clamp(3rem, 6.4vw, 5.7rem)"
+    fontSize: "min(8.3vw, 15.4svh)"
     fontWeight: 800
-    lineHeight: 0.92
-    letterSpacing: "-0.035em"
+    lineHeight: 0.86
+    letterSpacing: "-0.03em"
   headline:
     fontFamily: "var(--font-baloo), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "clamp(2.35rem, 4.2vw, 3.9rem)"
+    fontSize: "min(7.2vw, 13.6svh)"
     fontWeight: 800
-    lineHeight: 0.98
+    lineHeight: 0.92
     letterSpacing: "-0.03em"
   title:
     fontFamily: "var(--font-baloo), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "clamp(1.3rem, 2.1vw, 1.8rem)"
+    fontSize: "clamp(1.375rem, 1.95vw, 2.125rem)"
     fontWeight: 800
-    lineHeight: 1.08
-    letterSpacing: "-0.025em"
+    lineHeight: 1.05
   body:
     fontFamily: "var(--font-inter), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "1rem"
+    fontSize: "clamp(1rem, 1.25vw, 1.25rem)"
     fontWeight: 500
-    lineHeight: 1.68
-  label:
+    lineHeight: 1.4
+  reading:
     fontFamily: "var(--font-inter), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "0.72rem"
-    fontWeight: 800
-    lineHeight: 1
-    letterSpacing: "0.1em"
+    fontSize: "1.0625rem"
+    fontWeight: 500
+    lineHeight: 1.78
   action:
     fontFamily: "var(--font-baloo), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "1.24rem"
+    fontSize: "1.1875rem"
     fontWeight: 800
     lineHeight: 1
-  ui:
+    letterSpacing: "-0.01em"
+  cap:
     fontFamily: "var(--font-baloo), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "0.9rem"
-    fontWeight: 700
-    lineHeight: 1.15
-  micro:
+    fontSize: "1.0625rem"
+    fontWeight: 800
+    lineHeight: 1
+  pill:
     fontFamily: "var(--font-inter), 'Segoe UI', system-ui, sans-serif"
-    fontSize: "0.62rem"
-    fontWeight: 550
-    lineHeight: 1.3
-  mono:
-    fontFamily: "ui-monospace, 'Cascadia Mono', monospace"
-    fontSize: "0.7rem"
-    fontWeight: 400
-    lineHeight: 1.4
+    fontSize: "0.72rem"
+    fontWeight: 850
+    lineHeight: 1
 rounded:
-  sm: "4px"
-  md: "7px"
-  lg: "10px"
-  xl: "14px"
-  pill: "999px"
+  none: "0px"
+  app: "12px"
+  dot: "50%"
 spacing:
-  control: "8px"
-  compact: "10px"
-  snug: "14px"
-  component: "18px"
-  panel: "22px"
-  group: "26px"
-  row: "46px"
-  section: "clamp(78px, 8vw, 122px)"
+  page: "clamp(16px, 2.8vw, 48px)"
+  header: "64px"
+  cap: "46px"
 components:
-  button-download:
+  button-primary:
     backgroundColor: "{colors.tomato}"
-    textColor: "{colors.brass-ink}"
+    textColor: "{colors.ink}"
     typography: "{typography.action}"
-    rounded: "{rounded.md}"
-    padding: "0 26px"
-    height: "70px"
-  button-download-hover:
-    backgroundColor: "{colors.tomato-strong}"
-    textColor: "{colors.brass-ink}"
-    typography: "{typography.action}"
-    rounded: "{rounded.md}"
-    padding: "0 26px"
-    height: "70px"
-  button-download-compact:
-    backgroundColor: "{colors.tomato}"
-    textColor: "{colors.brass-ink}"
-    rounded: "{rounded.sm}"
-    padding: "0 15px"
+    rounded: "{rounded.none}"
+    padding: "0 24px"
+    height: "62px"
+  button-primary-hover:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+  button-header:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.paper}"
+    rounded: "{rounded.none}"
+    padding: "0 18px"
     height: "44px"
-  sticker:
+  button-demo:
     backgroundColor: "{colors.brass}"
-    textColor: "{colors.brass-ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    padding: "7px 12px"
-  sticker-tomato:
-    backgroundColor: "{colors.tomato}"
-    textColor: "{colors.brass-ink}"
-    typography: "{typography.label}"
-    rounded: "{rounded.sm}"
-    padding: "7px 12px"
-  chip-state:
-    backgroundColor: "{colors.brass}"
-    textColor: "{colors.brass-ink}"
-    rounded: "{rounded.sm}"
-    padding: "4px 8px"
-  panel-dark:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink-on-dark}"
-    rounded: "{rounded.lg}"
-    padding: "20px"
-  panel-brass:
-    backgroundColor: "{colors.brass}"
-    textColor: "{colors.brass-ink}"
-    rounded: "{rounded.xl}"
-    padding: "clamp(26px, 3.5vw, 42px)"
-  destination-row:
-    backgroundColor: "{colors.surface-raised}"
-    textColor: "{colors.ink-on-dark}"
-    rounded: "{rounded.md}"
-    padding: "12px 13px"
-  app-window:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink-on-dark}"
-    rounded: "{rounded.xl}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.none}"
+    padding: "0 30px"
+    height: "72px"
+  bar-cap:
+    textColor: "{colors.ink}"
+    typography: "{typography.cap}"
+    rounded: "{rounded.none}"
+    padding: "0 8px 0 14px"
+    height: "46px"
+  bar-pill:
+    backgroundColor: "{colors.live}"
+    textColor: "#ffffff"
+    typography: "{typography.pill}"
+    rounded: "{rounded.none}"
+    padding: "0 9px 0 8px"
+    height: "22px"
+  highlight:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.brass}"
+    rounded: "{rounded.none}"
+    padding: "0.08em 0.18em 0.05em 0.15em"
 ---
 
 # Design System: Corneta
 
 ## Design file policy
 
-This document guides the site's visual work; the styles and components in `app/` implement the interface. [PRODUCT.md](PRODUCT.md) defines what the product may claim. To implement changes, check this document and the code first. The design tool is not required to contribute, test or build, and its state is not versioned.
+This document guides the site's visual work; the styles and components in `app/` implement the
+interface. [PRODUCT.md](PRODUCT.md) defines what the product may claim. To implement changes, check
+this document and the code first. The design tool is not required to contribute, test or build, and
+its state is not versioned.
 
 ## Overview
 
-**Creative North Star: "The megaphone poster"**
+**Creative North Star: "Seven bars, one stream"**
 
-Corneta is a desktop app drawn like a printed comic-book poster, and the landing page comes off
-the same press: solid blocks of color, **hard** shadows (offset, no blur), dry corners and fat
-type that speaks loudly. The world is not invented for the page — it is inherited from the
-app's `src/index.css`. Whoever downloads recognizes the screen; whoever arrives through the
-landing page has already seen the product.
+The site is a TV test card. Each of its seven color bars is a platform, always in the same order:
+X, TikTok, Kick, Instagram, YouTube, Facebook, Twitch. The picture behind them is one stream, and
+each bar shows its own slice of it, which is what Corneta does.
 
-The landing page opens on the **desk**: paper (`#f3ead7`, the app's light theme) with the dot
-grid, the same setting as Corneta's videos, with the intro video taped to it in the center.
-After that it alternates the desk with the stage, the app's Warm Pitch (`#100b07`) with printed
-halftone. Brass leads: it is the title's highlighter stroke, the video's play button, the active
-item, the tilted sticker and the bar above the numbers. Tomato is the call to action —
-download. Mint reports health, amber reports reconnection. No blue, no glow, no decorative
-diffuse shadow: these effects do not belong to the site's visual language.
+On the home page the same seven bars go down with the reader. They leave one section, cross the
+page and settle in the next one with another job: slices of a live picture, rows of the app, chat
+columns, letters of a word, books on a shelf. The sections are demonstrations to use, not
+illustrations to look at. Press the button and all seven go on air; tap one and only that one drops.
 
-The voice is Brazilian and direct, without turning childish. Baloo 2 speaks; Inter explains and
-operates. The app screens on the page are real crops with sample data, labeled as such, and the
-photo in the video carries the "imagem ilustrativa" (illustrative image) seal in the frame itself — honesty is part of the brand's tone. Copy follows the
-[voice and tone guide](../docs/VOICE-AND-TONE.md).
+Everything is flat: solid color, square corners and the brand's own letters. The interface of the
+app may look like the app, with its rounded corners, because it shows a real thing.
 
 **Key Characteristics:**
 
-- The paper desk with a dot grid in the hero; a dark stage with halftone in the product bands.
-- Hard 3–10px shadows with no blur; each piece looks like a stuck-on sticker, not a floating element.
-- Solid brass blocks with dark ink — including the video's play button.
-- Dry corners (4–14px). Pills only for status dots and sound waves.
-- Official platform logos in brand chips, the same as in the app.
-- Corneta's video in the center and crops of the real app screens as proof, not a generic mockup.
+- Seven bars, one order, one color per platform, on every page.
+- Cream paper, ink type. Dark sections are whole blocks of the same ink.
+- Headings big enough to share the first screen with nothing but the demonstration.
+- The letters of the brand: Baloo 2 speaks, Inter explains.
+- Motion belongs to the bars. Everything else is still.
+- The copy says what happens and what it costs, in the [voice and tone guide](../docs/VOICE-AND-TONE.md).
 
 ## Colors
 
-A two-temperature palette: the studio's pitch black and the print shop's paper, with brass and
-tomato carrying brand and action.
-
 ### Primary
 
-- **Warm Pitch** (`#100b07`): stage background — the four-step strip, platforms, closing CTA,
-  footer and the app's darkest surfaces. Always with the brass halftone at 5%.
-- **Brass** (`#ffb323`): the brand color. The title's highlighter stroke, the video's play
-  button, the active item, stickers, bars above numbers, the "honest math" panel and the
-  horn icon.
+- **Ink** (`#17110a`): text, dark sections, the header button and the X bar.
+- **Paper** (`#fff3da`): the ground of every page.
 
 ### Secondary
 
-- **Tomato** (`#ff5a36`): reserved for the main download action and for the sticker on
-  what is experimental. It never decorates a block that does not ask for a click; the video's
-  play button is brass.
-- **Brass Ink** (`#2a1c00`): the dark ink that always goes with brass (text on brass, hard
-  shadow on a dark panel).
+- **Brass** (`#ffb323`): the brand color. Emphasis inside headings, BE RIGHT BACK, the button that
+  runs a demonstration, the current item.
+- **Tomato** (`#ff4a2b`): the main action, which is downloading or going live. **Tomato Ink**
+  (`#b5290f`) is the same color with enough contrast for text on paper.
 
-### Tertiary
+### Platforms
 
-- **Mint** (`#56e39b`): destination live, upload headroom, confirmed items. It does not compete with the action.
-- **Warning Amber** (`#ffc23d`): reconnecting, "may fail". The color of the honest caveat.
-- **LIVE Red** (`#ff4733`): only the pulsing on-air dot.
+The seven colors belong to the platforms. They are used for a bar, a chip with the platform's
+logo or the strip with all seven, and never to decorate something else. Text on TikTok, Kick and
+Instagram is ink; on X, YouTube, Facebook and Twitch it is white.
+
+### State
+
+- **Live** (`#e4002b`, white text): on air.
+- **Ink** pill: down or muted.
+- **Brass** pill: connecting, on break or replaying.
 
 ### Neutral
 
-- **Surface** (`#1a130c`): default panel on the stage and the platform tile.
-- **Raised Surface** (`#221a10`): rows and controls inside dark panels.
-- **High Surface** (`#2e2314`): off state (switch turned off, destination down).
-- **Deep Panel** (`#0b0805`): titlebar, sidebar, chat column, header and footer. It is also the
-  color of every hard shadow on a dark background.
-- **Cream** (`#fcf3e3`) / **Muted Cream** (`#c6b69b`) / **Faint Cream** (`#8c7a60`): text on
-  dark, in three levels. On a raised surface (`#1a130c`/`#221a10`) the faint level moves up to
-  **Raised Faint Cream** (`#a08d70`); otherwise contrast drops below AA.
-- **Paper** (`#f3ead7`) and **Light Paper** (`#fffaf0`): reading bands; they alternate when two
-  light sections touch.
-- **Ink** (`#2a1c0a`) / **Muted Ink** (`#5f4e36`) / **Faint Ink** (`#6f5d3f`): text on paper.
-  **Paper Line** (`#cbb88f`) separates light rows.
-- **Tomato Ink** (`#b83218`): kicker on paper, where plain tomato would not have enough contrast.
+- **Muted Ink** (`#55462f`) and **Faint Ink** (`#6b593c`): secondary text on paper.
+- **Raised Paper** (`#fffaf0`), **Sunk Paper** (`#f7e6c4`) and **Paper Line** (`#d8c294`): cards,
+  quiet panels and separators on the reading pages.
+- **Cream** (`#fff3da`), **Muted Cream** (`#d0bf9f`) and **Faint Cream** (`#a08d70`): text on ink.
+  **Raised Ink** (`#2b2218`) and **Line on Dark** (`#453827`) separate things there.
 
 ### Named Rules
 
-**The Two Jobs Rule.** Brass is brand and emphasis; tomato is action. If a tomato block neither
-starts a download nor goes live, it is wrong. Mint reports health, amber reports caveats —
-never the other way around.
+**The Two Jobs Rule.** Tomato asks for a click that downloads or goes live. Brass is emphasis.
 
-**The No Blue Rule.** The system has no blue. Routing, links and states use brass, mint or
-amber.
-
-**The Ink on Color Rule.** Every saturated block (brass, tomato, mint, amber) gets text in dark
-ink (`#2a1c00` or `#0b0805`), not white. The app screen crops stay as the app is, so they do
-not follow this rule.
+**The Borrowed Color Rule.** If something is purple, it is about Twitch.
 
 ## Typography
 
-**Display Font:** Baloo 2 (with `Segoe UI`, system-ui, sans-serif)
-**Body Font:** Inter (with `Segoe UI`, system-ui, sans-serif)
-
-**Character:** Baloo 2 is fat, round and spoken — it is the horn shouting. Inter is the voice
-that explains the upload math without drama. Both are exactly the app's fonts, so the landing
-page and the product sound the same.
+**Display:** Baloo 2, the letter of the logo and of the app. It is for what speaks out loud:
+headings, buttons, platform names and the words the bars spell. **Text:** Inter, for everything
+that has to be read. Share images use the static WOFF files of both families, because the image
+renderer reads neither variable fonts nor WOFF2.
 
 ### Hierarchy
 
-- **Display** (800, `clamp(3rem, 6.4vw, 5.7rem)`, 0.92, -0.035em): only the hero promise, on
-  two centered lines, the second underlined by a brass highlighter stroke.
-- **Headline** (800, `clamp(2.35rem, 4.2vw, 3.9rem)`, 0.98): section turns and the closing CTA.
-  In a narrow column (two-column layout) it drops to `clamp(2.1rem, 3.2vw, 3.05rem)`.
-- **Title** (800, `clamp(1.3rem, 2.1vw, 1.8rem)`, 1.08): step and feature titles.
-- **Body** (500, `1rem`, 1.68): explanations and caveats; measure between 46ch and 68ch.
-- **Label** (800, `0.72rem`, `0.1em`, uppercase): kicker, panel label, sticker and state.
-- **Action** (Baloo 800, `1.24rem`): download button. The button speaks in the brand font, not
-  the body font.
-- **UI** (Baloo 700, `0.9rem`) and **Micro** (Inter 550, `0.62rem`): the app's internal scale.
-  It only appears on product surfaces drawn on the site; the landing page shows the product
-  through crops of the real screens, so page text never goes down to that scale.
+- **Display** (Baloo 2 800, `min(8.3vw, 15.4svh)`, 0.86, -0.03em): the promise in the hero. On phones
+  it takes the width of the screen.
+- **Headline** (`.b-h2`, same voice, up to `min(7.2vw, 13.6svh)`; `13.2vw` on phones): one per
+  section, in two short lines. The second line usually sits on a highlight.
+- **Title** (Baloo 2 800): items inside a section and every heading of the reading pages.
+- **Body** (Inter 500, `clamp(16px, 1.25vw, 20px)`, 1.4): one or two sentences under a headline.
+- **Reading** (Inter 500, `17px`, 1.78): articles and legal pages, at most 72 characters per line.
 
-- **Mono** (`ui-monospace`, `0.7rem`): copyable values only. Monospace here is data, not a
-  "techy" costume.
+Baloo 2 sits high in its line, so a block of color behind it needs more padding above than below.
+
+Sizes follow the smaller side of the window. A headline and its demonstration fit one screen
+together, buttons included, even on a small laptop.
 
 ### Named Rules
 
-**The Who Speaks Rule.** Baloo 2 for promises, names and buttons; Inter for everything the
-streamer needs to understand or operate. A paragraph in Baloo is a mistake.
+**The Brand Letter Rule.** The name is always written in Baloo 2, beside or without the mark, and
+neither is ever stretched or redrawn.
+
+**The Highlight Rule.** Emphasis in a heading is a solid block behind the words, in ink, brass or
+cream. It also keeps the words readable when a bar passes behind them.
+
+**The No Label Rule.** Nothing sits above a headline: no eyebrow, no number, no category. Capitals
+are for the names of controls (GO LIVE, BE RIGHT BACK) and for the state of a stream.
 
 ## Layout
 
-A central shell of at most 1220px with a 3rem gutter, tightening to 2.5rem below 980px and 2rem
-below 760px. Sections breathe `clamp(78px, 8vw, 122px)`; panels and product surfaces work with
-8–26px of internal spacing.
+The page margin is `clamp(16px, 2.8vw, 48px)`; there is no central column on the home page.
+Demonstrations use the whole width and most of the height of the window, and the copy sits on them
+or beside them. Reading pages use a shell of at most 1220px.
 
-The first viewport uses a sticker, centered two-line title, short pitch and download buttons.
-Keep the other desktop downloads visible below the primary action. The large video sits below
-the download choices, centered and taped down (up to 1140px). On mobile the video takes the
-full width and the tape disappears.
+The header is 64px tall (60px on phones), cream, and stays at the top. Below 1100px the links move
+into a menu that opens over the full width of a phone.
 
-After the hero, in this order: the dark four-step strip (brass number, title, one sentence and
-the shortcut to that part of the video); the feature mosaic on paper, with real crops and a row
-of "Plus" chips; the platform wall on the dark stage; on the desk, what runs on your PC (title,
-one sentence and three trust chips), the brass "honest math" panel with the crop of the app's
-Quality screen (on mobile, only the recommended mode) and a line about the accounts with the
-privacy policy link, where each permission is detailed; the FAQ — eight numbered questions, all
-collapsed, with the title column sticky while scrolling and the guide and help cards in it (on
-mobile they come after the questions); and the closing CTA. Below 980px the two-column layouts
-and the mosaic collapse into one column; on mobile, each step becomes a row with the number
-beside it.
+The order of the home page: hero, how it works, the video, one platform drops, BE RIGHT BACK, chat,
+chat over the game, overlay styles, phone, vertical video and clips, recap, upload, price,
+questions, download. The hero names the result, the price and the download before any
+demonstration.
 
-**The One Sentence Rule.** Steps and feature cards get a title and one sentence; the screen
-crop does the rest. A caveat fits in one line; what really needs more words — the account
-permissions — goes in the privacy policy, with one line and the link on the page, never in a
-sales paragraph. The FAQ does not repeat what the page already shows (platforms, overlay,
-vertical video). If the page repeats the same promise in two sections, one of them goes.
+## The bars
 
-**The Stage Before Grid Rule.** Start with a working product scene — the video — or with an
-ordered sequence. Never with a grid of icon + title + text cards.
+| Section                  | What the bars are                                                  |
+| ------------------------ | ------------------------------------------------------------------ |
+| Hero                     | A staircase, each step a slice of the streamer                     |
+| How it works             | Rows of the app window, entering one by one after GO LIVE          |
+| Video                    | The test card behind the player                                    |
+| One drops                | A wall; the bar that is tapped falls and comes back                |
+| BE RIGHT BACK            | Seven pieces of the pause screen                                   |
+| Chat                     | Three columns with messages, which land in one window              |
+| Chat over the game       | The stream without the chat, beside the streamer's screen with it  |
+| Overlay styles           | The stream, which changes style from bar to bar                    |
+| Phone                    | A meter that follows the voice; each key of the phone changes them |
+| Vertical video and clips | A wide picture and a standing one, with a frame to drag            |
+| Recap                    | A chart of the days that closes into the poster of the month       |
+| Upload                   | Books on a shelf; the bookend is the upload of the visitor         |
+| Price                    | The words DE GRAÇA / FOR FREE / NO PAGAS, over the receipt         |
+| Questions                | The test card behind the heading, still while someone reads        |
+| Download                 | The name of the app; each letter plays a note                      |
 
-**The Alternating Rhythm Rule.** Two adjacent light sections switch tone (`#f3ead7` ↔
-`#fffaf0`); two adjacent dark ones get a brass or tomato band between them.
+`app/_bars/engine.ts` moves them. A section declares a dock with `data-dock`, one slot per platform
+(`data-bar`) and, for pictures, a `data-frame` where the whole image would sit. The slots are plain
+CSS, and the engine measures them on every frame. The attributes a dock accepts are listed at the
+top of that file.
 
-## Elevation & Depth
+A bar shows footage or a picture that the demonstration draws over it with `useScene`: the webcam in
+a corner, the counter, the chat in one of the app's styles, the pause screen. Whatever has to be
+seen whole goes in the part that `data-view` marks, because bars and captions cover the rest.
 
-Depth is print, not light: all relief is a **hard** offset shadow with no blur, like
-out-of-register ink — including the video frame. Reading surfaces are flat and are separated by
-a hairline or a change of tone.
+When the bars spell a word, each one is as wide as its letter, so the word reads as the font would
+write it. The widths are in `app/_bars/letters.ts`; a new word needs the widths of its letters there.
 
-### Shadow Vocabulary
-
-- **Pop** (`box-shadow: 4px 4px 0 0 #0b0805`): default piece on a dark surface — stickers, the
-  LIVE banner, stat blocks, the GO LIVE button.
-- **Pop Small** (`box-shadow: 3px 3px 0 0 #0b0805`): trust chips and platform glyphs.
-- **Pop Brass** (`box-shadow: 4px 4px 0 0 #2a1c00`): brass pieces on a dark panel (brand mark,
-  active item, sticker, compact header button).
-- **Pop Ink** (`box-shadow: 4px 4px 0 0 #2a1c0a` / `7px 7px` in the large version): dark panels
-  and blocks resting on paper.
-- **Pop Cream** (`box-shadow: 4px 4px 0 0 #fcf3e3`): only the download button on the dark
-  stage, where a dark shadow would disappear.
-- **Title Misregistration** (`box-shadow: 7px 7px 0 0 #ff5a36`): exclusive to the brass slab
-  (`Slab`, on the 404 page) — the tomato behind the brass imitates out-of-register printing.
-- **Video Frame** (`box-shadow: 10px 10px 0 0 #2a1c0a`): the largest shadow in the system, only
-  for the video on the desk; drops to 6px on mobile.
+To paint early on a slow phone, the page first lays out only the hero and the section after it. The
+engine unfolds the others right away, one at a time.
 
 ### Named Rules
 
-**The Dry Shadow Rule.** A shadow has an offset and no blur. If `blur` shows up, it has become
-glow — and glow is the old world. The tape holding the video is flat paper, with no shadow.
+**The Rest Rule.** Bars rest while one section fills the screen and travel only while two share it.
 
-**The Visible Offset Rule.** The shadow color depends on the background: `#0b0805` on dark,
-`#2a1c0a` on paper, `#fcf3e3` for the action button on the stage. An invisible shadow is a wrong
-shadow.
+**The Solid Ground Rule.** Text that a bar can pass behind sits on a solid block.
+
+**The One Picture Rule.** Bars that show the stream are windows onto a single frame, so the picture
+lines up across all of them.
+
+## Elevation & Depth
+
+There is none: no shadows, blur, gradients, glass or perspective. Things are in front because they
+cover what is behind. The site does not use 3D. The solid edge under the mark is part of the logo.
 
 ## Shapes
 
-Dry geometry: 4px on indicators and stickers, 7px on controls, rows and buttons, 10px on
-panels, 14px on windows and highlighted fields. Nothing above 14px. Pill (`999px`) only on
-status dots, switch thumbs and sound waves. Borders exist to separate app zones (1px `#3d301c`
-/ `#281f12`), for the editorial rules on paper (2–3px of solid ink) and as the 3px ink frame of
-a piece resting on the desk (video, feature card), always together with Pop Ink. A colored
-border never outlines anything.
-
-Tilt is part of the system's material: stickers rotate between -3° and +2°. The brand mark uses
-a brass square tilted -6°, with an outline and a solid shadow in brass ink, no blur. The horn
-follows the tilt; the name stays straight. In exported icons, the transparent margin preserves
-the corners and the shadow. Always on a small, solid piece — running text never rotates.
-
-**The Dry Corner Rule.** If the radius goes past 14px, the drawing has left the world. A pill is
-a state, not a silhouette.
+Square corners. The exceptions are the mark of the brand, a drawing of the app or of a phone (12px
+windows, 7px rows) and status dots. Nothing is tilted, except the mark, the board of the pause
+screen, as the app draws it, and a book that does not fit on the shelf.
 
 ## Components
 
 ### Buttons
 
-- **Shape:** dry-cornered rectangle (7px), 70px tall in the hero dock, 64px in the closing CTA,
-  44px with a 4px corner in the compact header version.
-- **Primary (download):** tomato `#ff5a36` with `#2a1c00` ink, Baloo font, Pop Cream shadow on
-  the stage (Pop Brass in the compact header version).
-- **Hover / Active:** hover lightens to `#ff7a55`; the click **sinks** — `translate(4px, 4px)`
-  and the shadow goes to zero, in 90ms. It is the same gesture as the app's button.
-- **Video play button:** brass square with a 14px corner, 3px ink border, rotated -6° like the
-  brand mark, hard ink shadow; it straightens on hover and sinks on click.
-- **Focus:** 3px brass outline with a 3px offset; on brass the outline turns dark ink. On the
-  desk, where brass disappears against the paper, the outline is tomato.
+- **Primary:** tomato with ink text, 62px, and the icon of the visitor's system. It turns ink on
+  hover. On Windows it leads to the Microsoft Store and the installer is a link beside the other
+  systems. On a phone, sending the link to the computer comes first.
+- **Header:** ink, 44px. It is the only button in the header.
+- **Demonstration:** brass, 72px, with the verb of what it does (“Reopen OBS”).
+- **Link:** underlined, 2px. The background turns brass on hover.
+- **Focus:** 3px outline, 3px away, in ink on paper and in brass on ink (`--focus`).
 
-### Chips
+### Inner pages
 
-- **Sticker (`.sticker`):** brass block with dark ink, 0.72rem uppercase, Pop Brass shadow and
-  a -2.2° rotation. The tomato variant rotates +1.8° and keeps the dark ink.
-- **State chip (`.chip`):** small solid block; mint = tested/live, amber = may fail, high
-  surface = neutral. Text always in dark ink.
-- **Destination tile:** surface with the platform's official glyph in the brand color (44px,
-  4px corner, Pop Small shadow) and the name in Baloo. TikTok, Instagram and X carry the same
-  "experimental" sticker the app shows on them, and the caveat comes in a single line below the
-  wall. The page does **not** classify destinations by internal validation status: no “tested”,
-  “pending” or “may fail” badge appears on them.
+Guides, articles, help, search, download and legal pages share the cream header, a strip with the
+seven colors under it, and square cards on raised paper. Collection pages open with the staircase in
+flat color (`BarSteps`). The 404 page is seven full bars with the message in the three languages.
 
-### Cards / Containers
+### Share images
 
-- **Corner Style:** 10px on panels and crops, 14px on cards, the video frame and the brass panel.
-- **Background:** `#1a130c` for a dark panel on paper, `#221a10` for inner rows, brass for the
-  "honest math" panel.
-- **Shadow Strategy:** one hard shadow per piece, colored according to the background (see
-  Elevation).
-- **Border:** between app zones (1px), as an editorial rule on paper (2–3px) and as the 3px ink
-  frame of a piece resting on the desk.
-- **Internal Padding:** 18–26px is the recurring range.
+Cream ground, heading in ink, price in ink and brass, and the staircase with the seven logos.
+Article cards use the title of the article.
 
-### Navigation
+## Motion
 
-Header sticky at the top in translucent `#0b0805` with a `#281f12` hairline. Links in Inter 650,
-muted cream; on hover the text turns cream and a 3px brass bar grows from the left. Below 760px
-the navigation goes away and only the compact action remains.
+- The scroll moves the bars; it never moves the page. There is no smooth scrolling and no pinned
+  section that takes the wheel away.
+- The receipt comes out of the printer with the scroll too, through a CSS scroll timeline. In a
+  browser without them it is already out.
+- Demonstrations play by themselves once they are seen and stop when the visitor takes over.
+- The header has a button that stops everything that moves by itself. It starts pressed when the
+  system asks for reduced motion; bars then stay in their sections and pictures are still.
+- Video plays only on screen and only when visible. Nothing makes a sound before a click.
+- Without JavaScript the slots are the bars: every section keeps its text, its colors and the names
+  of the platforms, and the video is a native `<video>`.
 
-### Signature: the video on the desk
+## Honesty
 
-The centerpiece is Corneta's intro video (the same "paper on the desk" as the ads), in the
-page's language version; the Spanish page plays the English one. It is a native `<video>` with
-controls and a poster — the "your PC → Corneta → Twitch, YouTube and Kick" frame — that plays
-without JavaScript; with JavaScript, the cover with the brass play button and the duration comes
-in, along with the steps' "Watch it" shortcuts. On the cover, the poster is darkened by a flat
-80% night veil, with no blur, and the play button sits exactly on the poster's brass logo, with
-the duration tag over the word "Corneta"; the veil disappears on play. There are no chapters or
-transcript on the page: the narration comes as WebVTT captions in the player itself, generated
-from the real timing of each line. They start off, except on a page whose language is not the
-one of the narration. The video does not autoplay and only downloads on click
-(`preload="none"`): AV1/Opus in WebM and, for browsers that cannot decode AV1, H.264/AAC in 720p
-MP4.
-
-### Signature: app screen crops
-
-The screens shown in the features are crops of the real app screens at 2×, taken from the
-contributor demo mode, with the same sample data as the video and labeled "App screens with
-sample data." They sit inside the mosaic's paper cards, in a 2px ink frame with a 10px corner,
-below the title and the sentence. Since the Quality screen was only captured in Portuguese, the English crop replaces each string with
-the one from the app's own dictionary, key by key. Two wide cards stack pieces. In the report,
-the "Highlights (worth clipping)" list rests on the right edge of the per-platform audience
-curve, with Pop Ink, and the three exports (YouTube chapters, CSV, EDL) sit in chips below the
-curve. In Deck mode, which comes before the report because it is the "during" of the stream,
-the phone lies sideways like a deck next to the keyboard: one landscape screen in a 5px ink
-frame with a 14px corner and Pop Ink, so it reads as a device and not as a crop. Brass number
-pins sit on the corners of three keys (mark, BE RIGHT BACK, scene) and a numbered list under the
-phone says what each one does on stream; the pins are decoration and the list carries the
-meaning. A brass sticker on the frame's lower edge says no hardware is needed. The text sits
-beside it: title, sentence and the network caveat in one line. Below a 2px ink rule, the combo
-is the card's second piece: a smaller title, one sentence and two cropped phone screens (the
-combo's steps, and its key after it ran), the second one lower and leaning on the first. The app interface is never
-redrawn in HTML for the page: when the app changes, the crops are redone.
-
-### Accent stripe
-
-Inherited from the app (`.accent-l`): a 4px brass bar on the left edge of a block on a deeper
-surface. It is the only place where a thick colored border is allowed, and it exists to
-highlight a note within running text (the callout on the legal pages). Outside that role, a
-thick colored border remains forbidden.
-
-### Safety net block
-
-The safety net is the tall card in the feature mosaic: title in Baloo, one sentence in Inter,
-and the crop of the app's Safety nets drawer (with the switches as the app shows them).
-
-**The Visible Cost Rule.** No safety net block ends without saying what it costs (delay, load,
-conflict with OBS). Selling the net without the price is the opposite of the brand's tone.
-
-### Motion
-
-One orchestrated entrance and nothing more: sticker, title, pitch and video rise 16px with
-`cubic-bezier(0.16, 1, 0.3, 1)` over staggered 500–720ms, starting from an already visible
-state (opacity 0.2). Right after, the highlighter stroke draws itself once under the second
-line of the title (720ms). The only continuous motion is the mascot's "shout" in the CTA
-(2.4s); what moves on the page is the video, and only when the person presses play.
-`prefers-reduced-motion` cuts all of them and makes the video shortcuts jump without smooth
-scrolling.
+- The streamers in the bars are AI-generated footage and are labeled as a simulation. The game they
+  play does not exist.
+- Demonstrations only do what the app does. The upload numbers come from the same presets as the
+  app, and a test compares them with `../src/lib/estimates.ts`.
+- The chat, the alert and the counter in the overlay styles are not drawn for the page. The app's own
+  overlay code (`../src/overlay/`) renders them over a transparent background, one sheet per style
+  and language (`public/images/lp/<locale>/look-<style>.webp`, cells in `lib/looks.ts`). Redo the
+  sheets when those styles change. A test compares their names and the number of styles with the app.
+- The recap posters are the pictures the app exports, with the data of the contributor demo.
+- Chat over the game says next to the headline what macOS and Linux cannot hide from the stream.
+- The limit goes next to the promise: if the whole internet drops, the stream drops.
+- TikTok, Instagram and X are marked as experimental.
 
 ## Do's and Don'ts
 
 ### Do:
 
-- **Do** inherit tokens from `../src/index.css`: if it changes in the app, it changes here.
-- **Do** use a hard shadow with an offset and no blur, with the color chosen by the background.
-- **Do** keep brass as brand/emphasis and tomato as the only action color.
-- **Do** show the app working (the video and the crops of the real screens) instead of
-  illustrating a concept.
-- **Do** label the screens as sample data; the photo in the video already carries the "imagem
-  ilustrativa" (illustrative image) seal.
-- **Do** show bandwidth and load only through the crop of the app's Quality screen (which
-  computes with `src/lib/estimates.ts`), never with made-up values.
-- **Do** keep the page usable without JavaScript: the video is a native `<video>`, and the cover
-  and shortcuts only enhance what already works.
-- **Do** state the cost of each feature in the same piece that sells it.
-- **Do** use the platforms' official logos in their real colors, as the app does.
-- **Do** alternate the dark stage and paper bands to give the reading a rhythm.
+- **Do** keep the order and the colors of the bars everywhere.
+- **Do** let the visitor use the feature before reading about it.
+- **Do** give each section one headline, one or two sentences and one demonstration.
+- **Do** check every section at 1366×650, 1440×810, 1920×950, 820×1180, 390×844 and 320×640.
+- **Do** test with the keyboard, with reduced motion and without JavaScript.
 
 ### Don't:
 
-- **Don't** use blue, gradients, glow, glass or decorative diffuse shadows.
-- **Don't** go past a 14px radius or use a pill as the silhouette of a button, chip or panel.
-- **Don't** turn the page into a grid of identical icon + title + text cards.
-- **Don't** rotate running text; tilt is only for stickers and small solid blocks.
-- **Don't** paint the video's play button or an ornament tomato: tomato means download.
-- **Don't** redraw app screens in HTML for the page; use crops of the real screens.
-- **Don't** put white text on brass, mint or amber.
+- **Don't** use 3D, shadows, gradients, glow or glass.
+- **Don't** round corners outside a drawing of the app or of a phone.
+- **Don't** use a platform color for something that is not that platform.
+- **Don't** put a label, a number or an icon above a heading.
+- **Don't** build a grid of identical icon, title and text cards.
 - **Don't** invent metrics, testimonials or customer logos: there are none.
-- **Don't** show a feature that is turned off by a feature flag (the co-stream “Table” is out).
-- **Don't** organize the page by internal QA status (“validated”, “pending”): that is project
-  paperwork. The caveat goes with the item, in the words of the person using it.
-- **Don't** use monospace outside copyable values.
+- **Don't** show a feature that is turned off by a feature flag (the co-stream “Table” is out) or that
+  has not been released.
+- **Don't** organize the page by internal QA status (“validated”, “pending”). The caveat goes with
+  the item, in the words of the person using it.

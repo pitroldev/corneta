@@ -55,13 +55,13 @@ export default function GlobalError({
           minHeight: "100vh",
           display: "grid",
           placeItems: "center",
-          background: "#100b07",
-          color: "#f3ead7",
+          background: "#fff3da",
+          color: "#17110a",
           fontFamily: "system-ui, sans-serif",
         }}
       >
         <main style={{ maxWidth: 560, padding: 32, textAlign: "center" }}>
-          <p style={{ color: "#ffb323", fontWeight: 800 }}>Corneta</p>
+          <p style={{ color: "#b5290f", fontWeight: 800 }}>Corneta</p>
           <h1>{copy.title}</h1>
           <p>{copy.body}</p>
           <button
@@ -70,11 +70,11 @@ export default function GlobalError({
             style={{
               minHeight: 44,
               marginTop: 16,
-              border: "2px solid #100b07",
-              borderRadius: 6,
+              border: 0,
               padding: "10px 18px",
-              background: "#ffb323",
-              color: "#100b07",
+              background: "#ff4a2b",
+              color: "#17110a",
+              font: "inherit",
               cursor: "pointer",
               fontWeight: 800,
             }}

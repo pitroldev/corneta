@@ -2,7 +2,7 @@
 import type { MessageKey, T } from "./i18n";
 
 // Content revision date, not build time; used by sitemap lastModified.
-export const CONTENT_UPDATED_ISO = "2026-12-25";
+export const CONTENT_UPDATED_ISO = "2026-12-27";
 
 export type Faq = { question: string; answer: string };
 
@@ -34,17 +34,22 @@ export const stepsFor = (t: T): Step[] =>
 const FEATURE_IDS = [
   "multistream",
   "independent_connections",
+  "join_midstream",
   "quality_modes",
   "load_estimate",
   "vertical_crop",
+  "titles",
   "unified_chat",
+  "game_chat",
   "alerts",
   "overlay",
+  "counter",
   "brb_screen",
   "deck_mode",
   "auto_bitrate",
   "post_live_report",
   "report_per_channel",
+  "recap",
   "keys_in_vault",
 ] as const;
 

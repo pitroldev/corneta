@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Mascot, SoundWaves } from "@/app/_components/decor";
-
+import { BarSteps } from "@/app/_components/decor";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
 
 export interface EditorialHubLink {
@@ -9,39 +8,6 @@ export interface EditorialHubLink {
   label: string;
   current?: boolean;
   ctaId?: SiteCtaId;
-}
-
-export function EditorialCollectionHero({
-  label,
-  title,
-  description,
-  breadcrumbs,
-  headingId = "editorial-collection-title",
-}: {
-  label: string;
-  title: string;
-  description: string;
-  breadcrumbs: ReactNode;
-  headingId?: string;
-}) {
-  return (
-    <section className="editorial-collection-hero" aria-labelledby={headingId}>
-      <div className="editorial-collection-hero__inner">
-        <div className="editorial-collection-hero__breadcrumbs">
-          {breadcrumbs}
-        </div>
-        <div className="editorial-collection-hero__heading">
-          <h1 id={headingId}>{title}</h1>
-          <div className="editorial-collection-hero__summary">
-            <p className="editorial-collection-hero__label">{label}</p>
-            <p className="editorial-collection-hero__description">
-              {description}
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
 }
 
 export function EditorialTopicDirectory({
@@ -68,7 +34,7 @@ export function EditorialTopicDirectory({
           <p className="editorial-topic-directory__eyebrow">{title}</p>
           <h2 id={headingId}>{description}</h2>
         </header>
-        <ol className="editorial-topic-directory__list">{children}</ol>
+        <ul className="editorial-topic-directory__list">{children}</ul>
       </div>
     </section>
   );
@@ -76,13 +42,11 @@ export function EditorialTopicDirectory({
 
 export function EditorialTopicLink({
   href,
-  index,
   title,
   description,
   countLabel,
 }: {
   href: string;
-  index: number;
   title: string;
   description: string;
   countLabel?: string;
@@ -90,9 +54,6 @@ export function EditorialTopicLink({
   return (
     <li className="editorial-topic-directory__item">
       <Link href={href} className="editorial-topic-directory__link">
-        <span className="editorial-topic-directory__number" aria-hidden="true">
-          {String(index).padStart(2, "0")}
-        </span>
         <span className="editorial-topic-directory__copy">
           <span className="editorial-topic-directory__title">{title}</span>
           <span className="editorial-topic-directory__description">
@@ -111,73 +72,46 @@ export function EditorialTopicLink({
 }
 
 export function EditorialHubHero({
-  label,
   title,
   description,
   breadcrumbs,
   navigationLabel,
   links = [],
-  children,
   headingId = "editorial-hub-title",
 }: {
-  label: string;
   title: string;
   description: string;
-  breadcrumbs?: ReactNode;
+  breadcrumbs: ReactNode;
   navigationLabel?: string;
   links?: readonly EditorialHubLink[];
-  children?: ReactNode;
   headingId?: string;
 }) {
   return (
     <section className="editorial-hub-hero" aria-labelledby={headingId}>
       <div className="editorial-hub-hero__inner">
-        <div className="editorial-hub-hero__copy">
-          {breadcrumbs ? (
-            <div className="editorial-hub-hero__breadcrumbs">{breadcrumbs}</div>
-          ) : null}
-          <p className="editorial-hub-hero__label">{label}</p>
-          <h1 id={headingId}>{title}</h1>
-          <p className="editorial-hub-hero__description">{description}</p>
+        {breadcrumbs}
+        <h1 id={headingId}>{title}</h1>
+        <p className="editorial-hub-hero__description">{description}</p>
 
-          {links.length > 0 && navigationLabel ? (
-            <nav
-              className="editorial-hub-hero__nav"
-              aria-label={navigationLabel}
-            >
-              <ul>
-                {links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      href={link.href}
-                      aria-current={link.current ? "page" : undefined}
-                      data-telemetry-cta={link.ctaId}
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ) : null}
-        </div>
-
-        {children ? (
-          <aside className="editorial-hub-hero__aside">{children}</aside>
-        ) : (
-          <div className="editorial-hub-hero__signal" aria-hidden="true">
-            <SoundWaves className="editorial-hub-hero__waves" count={4} />
-            <span className="editorial-hub-hero__mark">
-              <Mascot />
-            </span>
-            <span className="editorial-hub-hero__sheet">
-              <i />
-              <i />
-              <i />
-            </span>
-          </div>
-        )}
+        {links.length > 0 && navigationLabel ? (
+          <nav className="editorial-hub-hero__nav" aria-label={navigationLabel}>
+            <ul>
+              {links.map((link) => (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    aria-current={link.current ? "page" : undefined}
+                    data-telemetry-cta={link.ctaId}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
       </div>
+      <BarSteps className="editorial-hub-hero__bars" />
     </section>
   );
 }

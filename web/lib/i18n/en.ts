@@ -1,6 +1,8 @@
 // Use natural English with the register defined in docs/VOICE-AND-TONE.md, not literal Portuguese phrasing.
 import type { Dict } from "./pt";
 
+import { homeEn } from "./home-en";
+
 export const en: Dict = {
   "seo.howto.name": "How to stream to several platforms at once with Corneta",
   "seo.howto.description":
@@ -37,10 +39,10 @@ export const en: Dict = {
   "chrome.llms.platforms.body":
     "Available in the app: Twitch, YouTube, Kick, Facebook and custom RTMP or\nRTMPS destinations. TikTok, Instagram and X are experimental: access depends\non approval from the platform itself.",
   "chrome.manifest.description":
-    "Local multistream for streamers — one output per platform, all running on your PC.",
+    "Local multistream for streamers, with one output per platform, all running on your PC.",
   "chrome.manifest.lang": "en-US",
   "chrome.meta.description":
-    "Multistream from your PC to Twitch, YouTube, Kick and more — one chat, a stream that stays up when the signal drops, and a report for each platform. Free.",
+    "Send your OBS stream to Twitch, YouTube, Kick, TikTok and more at once, straight from your PC. One chat, a break screen if OBS goes down and no monthly fee.",
   "chrome.meta.keywords.1": "multistream",
   "chrome.meta.keywords.10": "Kick",
   "chrome.meta.keywords.11": "open source",
@@ -52,8 +54,7 @@ export const en: Dict = {
   "chrome.meta.keywords.7": "Restream alternative",
   "chrome.meta.keywords.8": "unified chat for streamers",
   "chrome.meta.keywords.9": "OBS alert overlay",
-  "chrome.meta.title.default":
-    "Corneta — multistream: one stream, three platforms",
+  "chrome.meta.title.default": "Corneta: free multistreaming to every platform",
   "chrome.notfound.body":
     "The main stream is still up. Head back home and try another way.",
   "chrome.notfound.cta": "Go to the homepage",
@@ -61,18 +62,14 @@ export const en: Dict = {
   "chrome.notfound.title.line1": "This page",
   "chrome.notfound.title.line2": "went off the air.",
   "chrome.og.description":
-    "Multistream that runs on your PC: each platform on its own connection, chat in one place, and a report with the audience for each channel. Free for Windows, macOS and Linux.",
+    "Corneta sends your OBS stream to Twitch, YouTube, Kick, TikTok and more. All at once, straight from your PC. For Windows, macOS and Linux.",
   "chrome.og.locale": "en_US",
-  "chrome.og.title": "Corneta — one stream, three platforms, one chat",
+  "chrome.og.title": "Corneta: your stream on every platform. For free.",
   "chrome.twitter.description":
-    "One stream, several platforms at once — and an app that keeps it up when the signal drops, then keeps the numbers for each one.",
-  "chrome.twitter.title": "Corneta — one stream, three platforms, one chat",
+    "Corneta sends your OBS stream to Twitch, YouTube, Kick, TikTok and more. All at once, straight from your PC.",
+  "chrome.twitter.title": "Corneta: your stream on every platform. For free.",
 
-  "closing.cta.title": "Go live everywhere.",
   "closing.faq.cta": "Download for free",
-  "closing.faq.kicker": "Before you download",
-  "closing.faq.subtitle": "Including the ones that don't make us look good.",
-  "closing.faq.title": "What everybody asks before installing.",
   "closing.footer.download": "Download for Windows",
   "closing.footer.group.content": "Content",
   "closing.footer.group.legal": "Legal",
@@ -85,7 +82,7 @@ export const en: Dict = {
   "closing.footer.link.terms": "Terms of use",
   "closing.footer.nav.ariaLabel": "Footer links",
   "closing.footer.tagline":
-    "Multistream that runs on your PC — not in somebody else's cloud.",
+    "Multistream that runs on your PC, not in somebody else's cloud.",
   "closing.footer.productHunt": "Review Corneta on Product Hunt",
 
   "content.faq.free.answer":
@@ -111,7 +108,7 @@ export const en: Dict = {
     "No. You keep building scenes, camera and audio in the program you already use. Corneta picks up from there: it takes that signal, pushes it to the platforms, watches how each one is holding up, and keeps the stream's safety nets running.",
   "content.faq.replaces_obs.question": "Does Corneta replace OBS?",
   "content.faq.streamlabs_xsplit.answer":
-    "It works. Corneta takes any program that streams over RTMP — just point it at the address the app shows you, same as you'd do with a platform. With OBS you get one extra shortcut: Corneta sets it up for you, and hits play when you press GO LIVE.",
+    "It works. Corneta takes any program that streams over RTMP: just point it at the address the app shows you, same as you'd do with a platform. With OBS you get one extra shortcut: Corneta sets it up for you, and hits play when you press GO LIVE.",
   "content.faq.streamlabs_xsplit.question":
     "I use Streamlabs (or XSplit). Does it work?",
   "content.faq.upload.answer":
@@ -128,13 +125,23 @@ export const en: Dict = {
   "content.features.keys_in_vault":
     "Stream keys kept in your system’s credential vault",
   "content.features.deck_mode":
-    "Deck mode: your phone becomes the stream panel over your home Wi-Fi, with mark a moment, BE RIGHT BACK, scene, mic, warnings, chat and stream health, no app to install",
+    "Deck mode: your phone becomes the stream panel over your home Wi-Fi, with mark a moment, BE RIGHT BACK, counter, scene, mic, warnings, chat and stream health, no app to install",
   "content.features.load_estimate":
     "Estimate of your total upload and of the load on your graphics card before you go live",
   "content.features.multistream":
     "Multistream from a single signal to Twitch, YouTube, Kick, Facebook and any RTMP server",
   "content.features.overlay":
-    "Alert and chat overlay for OBS, served from your own machine as a Browser Source",
+    "Chat, alert and counter overlay for OBS, served from your own machine as a Browser Source, with 61 ready-made styles, your own HTML and CSS, and Streamlabs themes",
+  "content.features.game_chat":
+    "Chat on top of your game, with a hotkey that shows and hides it",
+  "content.features.join_midstream":
+    "A platform left out can join mid-stream without dropping the others",
+  "content.features.counter":
+    "Counter of deaths, wins or anything you want on stream, changed in the app, on your phone or with a hotkey",
+  "content.features.recap":
+    "Month and year recap with every platform added up and a picture ready to post",
+  "content.features.titles":
+    "A title of its own on each platform, with tags on Twitch and Kick and a cover on YouTube",
   "content.features.post_live_report":
     "Post-stream report with audience, chat, alerts and followers per channel, comparison with your previous stream and export to HTML, CSV and JSON",
   "content.features.quality_modes":
@@ -144,7 +151,7 @@ export const en: Dict = {
   "content.features.unified_chat":
     "One chat for Twitch, Kick and YouTube, with emotes — you reply and moderate right there",
   "content.features.vertical_crop":
-    "Vertical 9:16 crop with manual framing for TikTok and Instagram",
+    "Vertical 9:16 crop with manual framing, also per OBS scene, for TikTok and Instagram",
   "content.one_liner":
     "Corneta is a free, open source app for Windows, macOS and Linux that takes a single video signal from OBS (or from any program that streams over RTMP) and sends it at the same time to Twitch, YouTube, Kick, Facebook and other destinations, each platform on its own connection. Beyond just sending the video, it handles the whole stream: it gathers chat and alerts from every platform, keeps the stream up when the program's signal drops, and builds a post-stream report that cross-checks the machine, OBS and the platforms to point at the likely cause of each instability — all of it processed on the streamer's own computer.",
   "content.steps.1.text":
@@ -157,11 +164,7 @@ export const en: Dict = {
     "Each platform goes live on its own, and you watch them all on one panel.",
   "content.steps.3.title": "Hit GO LIVE",
 
-  "hero.cta.footnote": "No sign-up · no subscription",
-  "hero.download.compact": "Download",
-  "hero.download.full": "Download free for Windows",
   "hero.download.mac": "Mac downloads",
-  "hero.cta.platforms": "Windows · macOS · Linux",
   "hero.download.linux": "Download for Linux",
   "download.linux.x64": "x86-64 (Intel or AMD)",
   "download.linux.arm64": "ARM64 (aarch64)",
@@ -187,7 +190,6 @@ export const en: Dict = {
   "download.mac.arm": "Download for Apple Silicon",
   "download.mac.intel": "Download for Intel",
   "hero.download.store": "Get it from Microsoft Store",
-  "hero.shareInstall.share": "Share install link",
   "hero.shareInstall.copied": "Install link copied.",
   "hero.shareInstall.manual": "Copy this link to open on your PC.",
   "hero.shareInstall.link": "Install link",
@@ -208,12 +210,8 @@ export const en: Dict = {
 
   "knowledge.guides.action": "Step-by-step guides",
   "knowledge.help.action": "Help center",
-  "hero.pitch":
-    "From your OBS to Twitch, YouTube and Kick at the same time, with one chat. Free, and it runs on your PC.",
+  "hero.download.installer": "Download the installer",
   "hero.skiplink.label": "Skip to content",
-  "hero.sticker": "Multistreaming that runs on your PC",
-  "hero.title.line1": "One stream.",
-  "hero.title.line2": "Every platform.",
   "hero.trust.opensource": "Open source",
 
   "page-data.destinations.custom.name": "Custom RTMP",
@@ -224,89 +222,18 @@ export const en: Dict = {
   "page-data.destinations.twitch.name": "Twitch",
   "page-data.destinations.x.name": "X (Twitter)",
   "page-data.destinations.youtube.name": "YouTube",
-  "page-data.tiny.backup.title": "Settings backup",
-  "page-data.tiny.chatwindow.title": "Little chat window",
-  "page-data.tiny.hotkey.title": "Global hotkey",
-  "page-data.tiny.profiles.title": "Saved profiles",
-  "page-data.tiny.startup.title": "Opens at login",
-  "page-data.tiny.theme.title": "Light and dark theme",
-  "page-data.tiny.tray.title": "Lives in the tray",
-  "page-data.tiny.youtube.title": "YouTube on autopilot",
-
-  "steps.accounts.lede":
-    "Connecting your account is optional. With it, Corneta creates the YouTube broadcast, gets the key and brings in the chat; what it does with each permission is in the",
   "steps.accounts.privacy.link": "privacy policy",
   "steps.local.body":
-    "The stream goes from your computer straight to each platform, and your keys, settings and reports stay with you.",
-  "steps.local.check.free": "Free, no sign-up",
-  "steps.local.check.keys": "Keys stored in your system’s credential vault",
-  "steps.local.check.license": "Open source",
-  "steps.local.honest.body":
-    "And re-encoding loads your GPU or CPU. Corneta measures your connection and shows, mode by mode, how much upload and PC the stream will take, before you go live.",
-  "steps.local.honest.label": "The honest math",
-  "steps.local.honest.title": "Every platform eats a chunk of your upload.",
-  "steps.local.kicker": "Runs on your PC",
+    "No server of ours receives your video, so there's no monthly fee to pay. The stream goes from your computer straight to each platform, and your keys, settings and reports stay with you.",
   "steps.local.proof.link": "See the code",
-  "steps.local.title": "No server in the middle. No monthly fee.",
-  "steps.platforms.kicker": "Platforms",
-  "steps.platforms.lede": "And you can add any RTMP server.",
   "steps.platforms.note.experimental.strong":
     "TikTok, Instagram and X are experimental.",
   "steps.platforms.note.validation":
     "Test each destination with your account and setup before an important stream: being in the app doesn't guarantee the platform will accept it.",
-  "steps.platforms.title": "The big four come ready.",
-  "closing.cta.replay": "Watch the video again",
-  "feat.tiny.title": "Plus",
-  "feat.report.alt":
-    "Stream audience chart by platform, with Twitch, YouTube and Kick and the highlight markers",
-  "feat.report.text":
-    "Each platform's audience and the stream's best moments, with the exact minute to clip.",
-  "feat.report.title": "The report after the stream",
-  "feat.chat.alt":
-    "Corneta unified chat with messages from Twitch, YouTube and Kick",
-  "feat.chat.text":
-    "Twitch, YouTube and Kick in one feed, plus alerts and an OBS overlay.",
-  "feat.chat.title": "Chat, alerts and overlay",
-  "feat.deck.title": "A Stream Deck that's already in your pocket",
-  // U+2060 keeps "alt-tab" from breaking at its hyphen.
-  "feat.deck.text":
-    "Lay your phone next to the keyboard and mark the moment, turn on BE RIGHT BACK or switch scenes without alt-\u2060tabbing.",
-  "feat.deck.sticker": "No hardware to buy",
-  "feat.deck.cost":
-    "Off by default, works only on the PC's Wi-Fi, and the connection isn't encrypted: skip public networks.",
-  "feat.deck.keys.alt":
-    "Deck mode on a phone lying sideways mid-stream, with mark a moment, BE RIGHT BACK, mic, scene, title and game, chat message and end stream",
-  "feat.deck.key.mark.title": "Mark this moment",
-  "feat.deck.key.mark.text": "Goes into the report with the minute to clip.",
-  "feat.deck.key.brb.title": "BE RIGHT BACK",
-  "feat.deck.key.brb.text": "Puts the break screen on every platform.",
-  "feat.deck.key.scene.title": "Scene",
-  "feat.deck.key.scene.text": "Switches your OBS scene.",
-  "feat.deck.combo.title": "And one button can do several steps",
-  "feat.deck.combo.text":
-    "A combo like Sponsor switches the scene, marks the moment, waits 5 s and posts the link in every chat.",
-  "feat.deck.combo.steps.alt":
-    "Editor for the Sponsor combo with four steps: switch to the Just Chatting scene, mark Sponsor, wait 5 s and post the link in every chat",
-  "feat.deck.combo.key.alt":
-    "Sponsor button on the deck with the notice that the combo ran",
-  "feat.protection.alt":
-    "Corneta's safety nets drawer with BE RIGHT BACK and auto-bitrate turned on",
-  "feat.protection.text":
-    "If OBS drops, BE RIGHT BACK goes on air without ending the stream. If your internet chokes, auto-bitrate eases the re-encoded destinations.",
-  "feat.protection.title": "Safety nets",
-  "feat.independent.alt":
-    "Corneta live panel: Twitch and YouTube live, Kick reconnecting",
-  "feat.independent.text":
-    "Each platform has its own connection: if one drops, only that one reconnects.",
-  "feat.independent.title": "If one drops, the rest keep going",
-  "feat.title": "Built to keep the stream up.",
-  "feat.kicker": "What comes with it",
   "content.steps.4.text":
     "Twitch, YouTube and Kick in one feed: reply and moderate from there.",
   "content.steps.4.title": "One chat for all",
   "how.watch": "Watch it ({time})",
-  "how.title": "From OBS to live in four steps.",
-  "hero.video.real": "Real app screens",
   "hero.video.label": "Video: one stream, every platform — how Corneta works",
   "hero.video.retry": "Retry",
   "hero.video.blocked": "Playback was blocked by your browser.",
@@ -314,18 +241,8 @@ export const en: Dict = {
   "hero.video.play": "Watch Corneta in action",
   "hero.nav.features": "Features",
   "hero.nav.how": "How it works",
-  "feat.sample": "App screens with sample data.",
-  "feat.more.quality": "3 quality modes",
-  "feat.more.vertical": "9:16 vertical crop",
   "steps.platforms.tag.experimental": "experimental",
   "closing.faq.more": "Didn't find yours?",
-  "feat.report.moments.alt":
-    "Highlights worth clipping: audience spikes and the minute the chat blew up",
-  "feat.report.export.label": "Exports as",
-  "feat.report.export.chapters": "YouTube chapters",
-  "feat.report.export.csv": "spreadsheet (CSV)",
-  "feat.report.export.edl": "EDL for your editor",
   "hero.video.captions": "English",
-  "steps.local.honest.alt":
-    "Corneta Quality screen: the Straight up, Smart and All out modes with each one's PC load and upload, and the connection measured at 24 Mbps",
+  ...homeEn,
 };

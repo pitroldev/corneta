@@ -46,10 +46,10 @@ export function TelemetryPreference({ locale }: { locale: Locale }) {
   };
 
   return (
-    <div className="mt-5 rounded-md border-2 border-ink/20 bg-white/55 p-4">
+    <div className="mt-5 bg-paper p-5">
       <p aria-live="polite">{optedOut ? copy.disabled : copy.enabled}</p>
       <button
-        className="mt-3 min-h-11 rounded-sm border-2 border-ink bg-brass px-4 py-2 font-display text-sm font-extrabold text-brass-ink shadow-[3px_3px_0_0_var(--ink)] disabled:cursor-wait disabled:opacity-60"
+        className="mt-3 min-h-11 bg-brass px-4 py-2 font-extrabold text-ink hover:bg-ink hover:text-cream disabled:cursor-wait disabled:opacity-60"
         type="button"
         disabled={saving}
         aria-pressed={optedOut === false}

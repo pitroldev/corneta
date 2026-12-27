@@ -27,6 +27,7 @@ export interface EditorialChromeLinks {
   guides: EditorialChromeLink;
   search: EditorialChromeLink;
   languages: EditorialLanguageLink[];
+  download: EditorialChromeLink;
 }
 
 export interface EditorialHeaderProps {
@@ -58,7 +59,7 @@ export function EditorialHeader({
           href={links.home.href}
           aria-label={links.home.ariaLabel ?? links.home.label}
         >
-          <BrandMark tag={false} />
+          <BrandMark tight />
         </Link>
 
         <nav className="editorial-header__nav" aria-label={navLabel}>
@@ -97,6 +98,14 @@ export function EditorialHeader({
             ))}
           </div>
         ) : null}
+
+        <a
+          className="editorial-header__download"
+          href={links.download.href}
+          hrefLang={links.download.hrefLang}
+        >
+          {links.download.label}
+        </a>
       </div>
     </header>
   );

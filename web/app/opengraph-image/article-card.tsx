@@ -4,8 +4,8 @@ import type { PublishedEditorialDocument } from "@/lib/editorial/types";
 import { editorialCategoryCopy, editorialCopy } from "@/lib/editorial-copy";
 import type { Locale } from "@/lib/i18n";
 import { SOCIAL_IMAGE_SIZE } from "@/lib/social-image";
-import { cardFonts, DISPLAY_FONT, LABEL_FONT } from "./fonts";
-import { Badge, BrandMark, CARD_COLORS, DESTINATIONS } from "./parts";
+import { cardFonts } from "./fonts";
+import { BrandMark, CardBars, CardFrame, Words } from "./parts";
 
 const TAGLINE: Record<Locale, string> = {
   "pt-BR": "Multistream local e gratuito · Windows, macOS e Linux",
@@ -21,10 +21,10 @@ export type ArticleCardParams = Promise<{
 
 // Longer titles step down so up to ~80 characters still fit in three lines.
 function titleSize(title: string) {
-  if (title.length <= 36) return 84;
-  if (title.length <= 56) return 72;
-  if (title.length <= 76) return 62;
-  return 56;
+  if (title.length <= 36) return 90;
+  if (title.length <= 56) return 76;
+  if (title.length <= 76) return 66;
+  return 58;
 }
 
 export async function articleCardParams(locale: Locale) {
@@ -52,95 +52,34 @@ export async function articleCardResponse(
 }
 
 async function articleCard({ frontmatter }: PublishedEditorialDocument) {
-  const locale = frontmatter.locale;
-  const section = [
-    editorialCopy(locale).chrome[frontmatter.collection],
-    editorialCategoryCopy(locale, frontmatter.category).title,
-  ]
-    .join(" · ")
-    .toLocaleUpperCase(locale);
+  const { locale, collection, category, title } = frontmatter;
+  const section = `${editorialCopy(locale).chrome[collection]} · ${editorialCategoryCopy(locale, category).title}`;
 
   return new ImageResponse(
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        padding: "48px 60px 44px",
-        color: CARD_COLORS.cream,
-        background: CARD_COLORS.night,
-        fontFamily: LABEL_FONT,
-      }}
-    >
+    <CardFrame>
+      <CardBars heights={[20, 28, 36, 44, 52, 60, 68]} />
       <div
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          fontSize: 26,
         }}
       >
         <BrandMark />
-        <Badge>{section}</Badge>
+        <span>{section}</span>
       </div>
-
       <div
         style={{
           display: "flex",
           flex: 1,
-          flexDirection: "column",
-          justifyContent: "center",
-        }}
-      >
-        <span
-          style={{
-            fontFamily: DISPLAY_FONT,
-            fontSize: titleSize(frontmatter.title),
-            lineHeight: 1.08,
-            letterSpacing: -1,
-          }}
-        >
-          {frontmatter.title}
-        </span>
-        <div
-          style={{
-            width: 160,
-            height: 12,
-            marginTop: 26,
-            display: "flex",
-            background: CARD_COLORS.brass,
-            boxShadow: `6px 6px 0 0 ${CARD_COLORS.coral}`,
-            transform: "rotate(-1.4deg)",
-          }}
-        />
-      </div>
-
-      <div
-        style={{
-          display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
-          color: CARD_COLORS.muted,
-          fontSize: 22,
         }}
       >
-        <span>{TAGLINE[locale]}</span>
-        <div style={{ display: "flex", gap: 10 }}>
-          {DESTINATIONS.map((destination) => (
-            <span
-              key={destination.name}
-              style={{
-                width: 26,
-                height: 26,
-                display: "flex",
-                borderRadius: 5,
-                background: destination.color,
-              }}
-            />
-          ))}
-        </div>
+        <Words text={title} size={titleSize(title)} wrap />
       </div>
-    </div>,
+      <span style={{ marginBottom: 40, fontSize: 24 }}>{TAGLINE[locale]}</span>
+    </CardFrame>,
     { ...SOCIAL_IMAGE_SIZE, fonts: await cardFonts() },
   );
 }

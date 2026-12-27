@@ -4,7 +4,7 @@ import {
   EditorialBreadcrumbs,
   EditorialCategorySection,
   EditorialChrome,
-  EditorialCollectionHero,
+  EditorialHubHero,
   EditorialTopicDirectory,
   EditorialTopicLink,
 } from "@/app/_components/editorial";
@@ -108,8 +108,7 @@ export default async function EditorialCollectionPage({
         />
       ) : null}
 
-      <EditorialCollectionHero
-        label={collectionCopy.label}
+      <EditorialHubHero
         title={collectionCopy.title}
         description={collectionCopy.description}
         breadcrumbs={
@@ -127,7 +126,7 @@ export default async function EditorialCollectionPage({
         title={copy.common.categoriesLabel}
         description={copy.common.categoriesDescription}
       >
-        {categories.map((category, index) => {
+        {categories.map((category) => {
           const categoryCopy = editorialCategoryCopy(locale, category);
           const count = documents.filter(
             (document) => document.frontmatter.category === category,
@@ -136,7 +135,6 @@ export default async function EditorialCollectionPage({
             <EditorialTopicLink
               key={category}
               href={categoryHref(locale, collection, category)}
-              index={index + 1}
               title={categoryCopy.title}
               description={categoryCopy.description}
               countLabel={count > 0 ? editorialCount(locale, count) : undefined}

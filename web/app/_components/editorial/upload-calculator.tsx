@@ -169,7 +169,7 @@ export function UploadCalculator({
             <button
               type="button"
               key={d.id}
-              className="min-h-11 rounded-md border-2 border-current px-3 text-sm font-bold"
+              className="min-h-11 border-2 border-current px-3 text-sm font-bold"
               aria-label={copy.extra + " " + d.label}
               onClick={() =>
                 setBitrates((current) => ({ ...current, [d.id]: "" }))

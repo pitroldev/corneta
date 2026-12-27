@@ -134,7 +134,6 @@ export default async function EditorialSearchPage({
         />
 
         <div className="editorial-search-hero__copy">
-          <p>{copy.search.label}</p>
           <h1>{copy.search.title}</h1>
           <span>{copy.search.description}</span>
         </div>

@@ -126,15 +126,16 @@ export function SearchPanel({
               />
               <button type="submit">{copy.submit}</button>
             </div>
-            <fieldset className="mt-5 flex flex-wrap gap-2 text-cream">
+            <fieldset className="mt-4 flex flex-wrap gap-2">
               <legend className="sr-only">{copy.inputLabel}</legend>
               {Object.entries(labels).map(([key, label]) => (
                 <label
                   key={key}
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 font-bold has-checked:border-brass has-checked:bg-brass has-checked:text-brass-ink"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 bg-ink px-3 font-bold text-cream has-checked:bg-brass has-checked:text-ink"
                 >
                   <input
                     type="radio"
+                    className="size-4 accent-current"
                     name="section"
                     value={key}
                     checked={section === key}

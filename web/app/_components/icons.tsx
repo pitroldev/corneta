@@ -1,27 +1,9 @@
 import {
   ArrowRight,
-  BellRing,
   Check,
-  Clapperboard,
-  Crop,
   Download,
-  Gauge,
   Info,
-  Keyboard,
-  Layers,
-  ListOrdered,
-  Lock,
-  MapPin,
-  MessagesSquare,
-  Minimize2,
-  Palette,
-  Pause,
-  PictureInPicture2,
   Play,
-  Power,
-  Save,
-  Sheet,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -43,25 +25,7 @@ export function WindowsIcon() {
 }
 
 export const ArrowIcon = wrap(ArrowRight);
-export const BellIcon = wrap(BellRing);
-export const BoltIcon = wrap(Zap);
-export const ChatIcon = wrap(MessagesSquare);
 export const CheckIcon = wrap(Check);
-export const ClapperIcon = wrap(Clapperboard);
-export const CropIcon = wrap(Crop);
 export const DownloadIcon = wrap(Download);
-export const GaugeIcon = wrap(Gauge);
 export const InfoIcon = wrap(Info);
-export const KeyboardIcon = wrap(Keyboard);
-export const LayersIcon = wrap(Layers);
-export const LockIcon = wrap(Lock);
-export const PauseIcon = wrap(Pause);
-export const PinIcon = wrap(MapPin);
 export const PlayIcon = wrap(Play);
-export const PopoutIcon = wrap(PictureInPicture2);
-export const PowerIcon = wrap(Power);
-export const SaveIcon = wrap(Save);
-export const SequenceIcon = wrap(ListOrdered);
-export const SheetIcon = wrap(Sheet);
-export const TrayIcon = wrap(Minimize2);
-export const ThemeIcon = wrap(Palette);

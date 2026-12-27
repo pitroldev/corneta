@@ -130,10 +130,10 @@ const videoFor = (locale: Locale) => {
     description: t("hero.pitch"),
     thumbnailUrl: abs(media.poster.src),
     // Google rejects a bare date here: it needs the time and the time zone.
-    uploadDate: "2026-10-21T23:47:31-03:00",
+    uploadDate: "2026-12-27T18:30:00-03:00",
     duration: `PT${Math.floor(media.video.seconds / 60)}M${media.video.seconds % 60}S`,
     contentUrl: abs(media.video.mp4),
-    inLanguage: media.video.language,
+    inLanguage: locale,
     publisher: { "@id": abs("/#empresa") },
   };
 };

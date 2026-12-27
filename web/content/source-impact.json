@@ -4,14 +4,14 @@
     {
       "article": "en/guides/comparisons/multistream-tools.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. What this comparison says about Corneta, including the manual 9:16 crop and the chat and alerts in one place, is still right."
     },
     {
       "article": "en/guides/comparisons/restream-alternative.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. What this comparison says about Corneta, including the manual 9:16 crop and the chat and alerts in one place, is still right."
     },
     {
       "article": "en/guides/multistream/horizontal-and-vertical-live.mdx",
@@ -28,14 +28,14 @@
     {
       "article": "en/guides/multistream/local-vs-cloud.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "en/guides/multistream/obs-multistream.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "en/guides/multistream/one-platform-disconnected.mdx",
@@ -52,14 +52,14 @@
     {
       "article": "en/guides/multistream/twitch-youtube-kick.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
-      "reason": "Desktop coverage and encoder discovery changed in the product reference. This guide still correctly describes per-destination mode selection, encoder session load and the three-platform setup."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "en/guides/multistream/twitch-youtube-simultaneously.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
-      "reason": "Linux download and encoder availability updates do not change the local OBS signal path, independent destinations or simulcasting setup described here."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "en/guides/operations/analyze-stream-drop.mdx",
@@ -148,8 +148,8 @@
     {
       "article": "en/guides/quality/why-stream-lags.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
-      "reason": "The desktop and encoder matrix expanded. The guide already recommends choosing an available hardware encoder, and its network, rendering and encoding checks are unchanged."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "en/guides/security/protect-stream-key.mdx",
@@ -196,8 +196,8 @@
     {
       "article": "en/help/getting-started/first-stream.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "en/help/platforms/manage-platform.mdx",
@@ -255,14 +255,14 @@
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
-      "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
       "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "en/help/streaming-software/automatic-obs-setup.mdx",
-      "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "source": "src-tauri/src/obs_env.rs",
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
       "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
@@ -291,26 +291,20 @@
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
-      "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
       "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "en/help/troubleshooting/obs-not-found.mdx",
-      "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "source": "src-tauri/src/obs_env.rs",
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
       "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "en/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/commands.rs",
       "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
-      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
-    },
-    {
-      "article": "en/help/troubleshooting/platform-reconnecting.mdx",
-      "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
       "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
     },
     {
@@ -320,6 +314,12 @@
       "reason": "Automatic RTMP probing preserves the 25-second opening timeout, the 15-second stall threshold and the retry controls."
     },
     {
+      "article": "en/help/troubleshooting/platform-reconnecting.mdx",
+      "source": "src-tauri/src/engine_policy.rs",
+      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
+      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
+    },
+    {
       "article": "en/help/troubleshooting/stream-statuses.mdx",
       "source": "src-tauri/src/commands.rs",
       "sourceBlob": "004408fbb53207d3a1c99571e7f54cc0b4805c34",
@@ -332,16 +332,64 @@
       "reason": "Parsing and status update changes preserve the documented meanings of waiting, connecting, live, paused, reconnecting and loss of input."
     },
     {
+      "article": "es/guides/comparisons/multistream-tools.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. What this comparison says about Corneta, including the manual 9:16 crop and the chat and alerts in one place, is still right."
+    },
+    {
+      "article": "es/guides/comparisons/restream-alternative.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. What this comparison says about Corneta, including the manual 9:16 crop and the chat and alerts in one place, is still right."
+    },
+    {
+      "article": "es/guides/multistream/local-vs-cloud.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
+    },
+    {
+      "article": "es/guides/multistream/obs-multistream.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
+    },
+    {
+      "article": "es/guides/multistream/twitch-youtube-kick.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
+    },
+    {
+      "article": "es/guides/multistream/twitch-youtube-simultaneously.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
+    },
+    {
+      "article": "es/guides/quality/why-stream-lags.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
+    },
+    {
+      "article": "es/help/getting-started/first-stream.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
+    },
+    {
       "article": "pt-BR/guides/comparisons/multistream-tools.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. What this comparison says about Corneta, including the manual 9:16 crop and the chat and alerts in one place, is still right."
     },
     {
       "article": "pt-BR/guides/comparisons/restream-alternative.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. What this comparison says about Corneta, including the manual 9:16 crop and the chat and alerts in one place, is still right."
     },
     {
       "article": "pt-BR/guides/multistream/horizontal-and-vertical-live.mdx",
@@ -364,14 +412,14 @@
     {
       "article": "pt-BR/guides/multistream/local-vs-cloud.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "pt-BR/guides/multistream/obs-multistream.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "pt-BR/guides/multistream/one-platform-disconnected.mdx",
@@ -388,14 +436,14 @@
     {
       "article": "pt-BR/guides/multistream/twitch-youtube-kick.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
-      "reason": "Desktop coverage and encoder discovery changed in the product reference. This guide still correctly describes per-destination mode selection, encoder session load and the three-platform setup."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "pt-BR/guides/multistream/twitch-youtube-simultaneously.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
-      "reason": "Linux download and encoder availability updates do not change the local OBS signal path, independent destinations or simulcasting setup described here."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "pt-BR/guides/operations/analyze-stream-drop.mdx",
@@ -496,8 +544,8 @@
     {
       "article": "pt-BR/guides/quality/why-stream-lags.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "f2f72b5e2b1d72662a781aa5bd94db50535200cb",
-      "reason": "The desktop and encoder matrix expanded. The guide already recommends choosing an available hardware encoder, and its network, rendering and encoding checks are unchanged."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "pt-BR/guides/security/protect-stream-key.mdx",
@@ -544,8 +592,8 @@
     {
       "article": "pt-BR/help/getting-started/first-stream.mdx",
       "source": "web/PRODUCT.md",
-      "sourceBlob": "8ca58100adc94761a48af1b82f3cf672db19b7c3",
-      "reason": "PRODUCT.md was translated into English with the same capabilities and limits; nothing the article states changed."
+      "sourceBlob": "fcb3fe91a945accfe74de3a4a2ad34575360dd39",
+      "reason": "The product reference now also lists joining mid-stream, a crop per scene, the chat over the game, overlay styles, counters, titles per platform and the recap, and describes the film and the demonstrations on the landing page. This article mentions none of them, and the capabilities it relies on are the same."
     },
     {
       "article": "pt-BR/help/platforms/manage-platform.mdx",
@@ -615,14 +663,14 @@
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
-      "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
       "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
       "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
-      "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "source": "src-tauri/src/obs_env.rs",
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
       "reason": "The setup UI and WebSocket connection still use the configured OBS profile, detected port and password override. Splitting the dictionary does not change these instructions."
     },
     {
@@ -657,14 +705,14 @@
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
-      "source": "src-tauri/src/obs_env.rs",
-      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
       "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
       "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
-      "source": "src-tauri/src/obs.rs",
-      "sourceBlob": "05622171b453fbcf080084efd85ed1eee11d086d",
+      "source": "src-tauri/src/obs_env.rs",
+      "sourceBlob": "832a9946e99f3089f1721e9891795d8679232858",
       "reason": "The OBS connection helper still uses the detected WebSocket port and saved password override. The documented connection checks remain applicable."
     },
     {
@@ -675,15 +723,15 @@
     },
     {
       "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
-      "source": "src-tauri/src/engine_policy.rs",
-      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
-      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
-    },
-    {
-      "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
       "source": "src-tauri/src/engine.rs",
       "sourceBlob": "f28ddc7bf091929ca64d1ba9188c77170244abcd",
       "reason": "Automatic RTMP probing preserves the 25-second opening timeout, the 15-second stall threshold and the retry controls."
+    },
+    {
+      "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
+      "source": "src-tauri/src/engine_policy.rs",
+      "sourceBlob": "c9388c315dd1527bcf33a03cd7ae9be95ce37dba",
+      "reason": "The destination controls and retry policy retain the same visible states and actions for a single reconnecting platform."
     },
     {
       "article": "pt-BR/help/troubleshooting/stream-statuses.mdx",
