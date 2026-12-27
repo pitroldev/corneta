@@ -1294,47 +1294,58 @@ fn the_pause_screen_is_encoded_in_the_colours_of_obs() {
         (Some(false), Some([1, 13, 1]), 63),
         (None, None, 63),
     ] {
-        obs.info.colours = Colours { full_range, codes };
-        let encoder = slate_encoder_candidates(&obs, None, "60", 3000).unwrap();
-        let red = "color=red:size=1280x720:rate=30,scale=out_color_matrix=bt709,format=yuv420p,setparams=colorspace=unknown";
-        let filter = like_obs(&obs.info, "bt709");
-        let result = encode_slate(
-            PCommand::new("ffmpeg")
-                .args([
-                    "-y",
-                    "-f",
-                    "lavfi",
-                    "-i",
-                    red,
-                    "-frames:v",
-                    "1",
-                    "-vf",
-                    &filter,
-                ])
-                .args(&encoder[0])
-                .args(["-f", "flv"]),
-            &output,
-            &AtomicBool::new(true),
-            ENCODER_STALL_TIMEOUT,
-            crate::job::adopt,
-        );
-        assert!(result.expect("pause screen").success());
-        let flv = std::fs::read(&output).unwrap();
-        let mut tags = &flv[..];
-        read_flv_header(&mut tags).unwrap();
-        let header = std::iter::from_fn(|| read_tag(&mut tags).ok().flatten())
-            .find(|tag| tag_is_video_seqhdr(&tag.data))
-            .and_then(|tag| parse_video_seqhdr(&tag.data))
-            .expect("H.264 header");
-        assert_eq!(header.info.colours, obs.info.colours);
-        let picture = PCommand::new("ffmpeg")
-            .args(["-loglevel", "error", "-i"])
-            .arg(&output)
-            .args(["-f", "rawvideo", "-"])
-            .output()
-            .unwrap();
-        let luma = i32::from(picture.stdout[0]);
-        assert!((luma - luma_of_red).abs() <= 2, "{luma} for {filter}");
+        // The second one is not as wide as OBS, so it goes over a dark blur of itself.
+        for (size, shape) in [("1280x720", None), ("720x720", Some(1.0))] {
+            obs.info.colours = Colours { full_range, codes };
+            let encoder = slate_encoder_candidates(&obs, None, "60", 3000).unwrap();
+            let red = format!("color=red:size={size}:rate=30,scale=out_color_matrix=bt709,format=yuv420p,setparams=colorspace=unknown");
+            let filter = like_obs(&obs.info, shape, "bt709");
+            let result = encode_slate(
+                PCommand::new("ffmpeg")
+                    .args([
+                        "-y",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        &red,
+                        "-frames:v",
+                        "1",
+                        "-vf",
+                        &filter,
+                    ])
+                    .args(&encoder[0])
+                    .args(["-f", "flv"]),
+                &output,
+                &AtomicBool::new(true),
+                ENCODER_STALL_TIMEOUT,
+                crate::job::adopt,
+            );
+            assert!(result.expect("pause screen").success());
+            let flv = std::fs::read(&output).unwrap();
+            let mut tags = &flv[..];
+            read_flv_header(&mut tags).unwrap();
+            let header = std::iter::from_fn(|| read_tag(&mut tags).ok().flatten())
+                .find(|tag| tag_is_video_seqhdr(&tag.data))
+                .and_then(|tag| parse_video_seqhdr(&tag.data))
+                .expect("H.264 header");
+            assert_eq!(header.info.colours, obs.info.colours);
+            let picture = PCommand::new("ffmpeg")
+                .args(["-loglevel", "error", "-i"])
+                .arg(&output)
+                .args(["-f", "rawvideo", "-"])
+                .output()
+                .unwrap();
+            let (width, height) = (obs.info.width as usize, obs.info.height as usize);
+            let luma = |x| i32::from(picture.stdout[height / 2 * width + x]);
+            let (middle, side) = (luma(width / 2), luma(0));
+            assert!((middle - luma_of_red).abs() <= 2, "{middle} for {filter}");
+            let expected = if shape.is_some() {
+                luma_of_red * 2 / 5 + 10
+            } else {
+                luma_of_red
+            };
+            assert!((side - expected).abs() <= 3, "{side} for {filter}");
+        }
     }
 }
 

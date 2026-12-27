@@ -1,6 +1,6 @@
 //! One crop per OBS scene in a single encoder: every crop stays loaded in the filter graph and a
 //! command on FFmpeg's stdin picks the one on screen, so no destination loses its connection.
-use super::args::{layout, reframe_filter, Layout};
+use super::args::{layout, reframe_filter, same_shape, Layout};
 use super::hybrid::effective_preset;
 use crate::config::{InputFeed, Target, TargetEncoding};
 use std::collections::BTreeMap;
@@ -13,15 +13,16 @@ use std::time::{Duration, Instant};
 pub(crate) enum PauseView {
     /// A still made for portrait frames.
     Card(PathBuf),
-    /// The whole pause screen between two bars, because a video has to keep moving.
-    Whole,
+    /// The whole pause screen between two bars, because a video has to keep moving. With the shape of the
+    /// video, the part of the main canvas it takes, which can fill the frame.
+    Whole(Option<f64>),
 }
 
 impl PauseView {
     /// An encoder that cannot open its card never starts, so a card that is gone does not count.
     pub fn usable(&self) -> &Self {
         match self {
-            Self::Card(path) if !path.is_file() => &Self::Whole,
+            Self::Card(path) if !path.is_file() => &Self::Whole(None),
             view => view,
         }
     }
@@ -206,12 +207,19 @@ fn scene_graph(layouts: &[Layout], pause: Option<&PauseView>, out_w: u32, out_h:
                 "movie=filename={}:f=png_pipe,scale={out_w}:{out_h}:force_original_aspect_ratio=increase,crop={out_w}:{out_h},setsar=1,{CARD_FORMAT},{STAY}{slot}",
                 escaped(path)
             ),
-            PauseView::Whole => {
+            PauseView::Whole(shape) => {
                 inputs += 1;
-                format!(
-                    "[i{}]scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear,pad={out_w}:{out_h}:-1:-1,setsar=1{slot}",
-                    inputs - 1
-                )
+                // Where `fit_frame` leaves it, in a canvas of any size.
+                let part = shape.map_or_else(String::new, |shape| {
+                    format!("crop=min(iw\\,ih*{shape}):min(ih\\,iw/{shape}),")
+                });
+                let frame = f64::from(out_w) / f64::from(out_h);
+                let fit = if shape.is_some_and(|shape| same_shape(shape, frame)) {
+                    format!("scale={out_w}:{out_h}:flags=bilinear")
+                } else {
+                    format!("scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear,pad={out_w}:{out_h}:-1:-1")
+                };
+                format!("[i{}]{part}{fit},setsar=1{slot}", inputs - 1)
             }
         });
         shown.push(slot);
@@ -410,10 +418,10 @@ mod tests {
         assert!(SceneSlots::of(&target(None, &own), None).is_some());
         let mut landscape = target(None, &own);
         landscape.encoding.preset.as_mut().unwrap().width = 1920;
-        assert!(SceneSlots::of(&landscape, Some(&PauseView::Whole)).is_none());
+        assert!(SceneSlots::of(&landscape, Some(&PauseView::Whole(None))).is_none());
         let mut canvas = target(None, &own);
         canvas.encoding.source_feed = InputFeed::Vertical;
-        assert!(SceneSlots::of(&canvas, Some(&PauseView::Whole)).is_none());
+        assert!(SceneSlots::of(&canvas, Some(&PauseView::Whole(None))).is_none());
     }
 
     #[test]
@@ -457,7 +465,8 @@ mod tests {
     #[test]
     fn the_pause_screen_takes_the_slot_after_the_crops() {
         let card = PauseView::Card(PathBuf::from("card.png"));
-        let filter = |t: &Target, view| portrait_filter(&t.encoding, 720, 1280, Some(view));
+        let filter =
+            |t: &Target, view: &PauseView| portrait_filter(&t.encoding, 720, 1280, Some(view));
         let still = "movie=filename=card.png:f=png_pipe,scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,format=yuv420p,loop=-1:1,setpts=N*1000000/TB";
         let whole = "scale=720:1280:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear,pad=720:1280:-1:-1,setsar=1";
 
@@ -469,9 +478,17 @@ mod tests {
         );
         let (crop, scale) = crop.split_once(",scale").unwrap();
         assert_eq!(
-            filter(&one, &PauseView::Whole),
+            filter(&one, &PauseView::Whole(None)),
             format!("split=2[i0][i1];[i0]{crop}[c0];[c0]scale{scale},setsar=1[s0];[i1]{whole}[s1];[s0][s1]streamselect=inputs=2:map=0")
         );
+        for (shape, fit) in [
+            (1.25, whole),
+            (0.5625, "scale=720:1280:flags=bilinear,setsar=1"),
+        ] {
+            let graph = filter(&one, &PauseView::Whole(Some(shape)));
+            let part = format!("[i1]crop=min(iw\\,ih*{shape}):min(ih\\,iw/{shape}),{fit}[s1];");
+            assert!(graph.contains(&part), "{graph}");
+        }
         let slots = SceneSlots::of(&one, Some(&card)).unwrap();
         assert_eq!((slots.slot(None), slots.pause()), (0, 1));
 
@@ -509,7 +526,7 @@ mod tests {
     fn a_card_that_is_gone_gives_way_to_the_whole_screen() {
         let dir = tempfile::tempdir().unwrap();
         let card = PauseView::Card(dir.path().join("card.png"));
-        assert_eq!(card.usable(), &PauseView::Whole);
+        assert_eq!(card.usable(), &PauseView::Whole(None));
         std::fs::write(dir.path().join("card.png"), "").unwrap();
         assert_eq!(card.usable(), &card);
     }
@@ -730,7 +747,7 @@ mod tests {
             let t = target(Some(general.clone()), scenes);
             for (view, paused) in [
                 (PauseView::Card(card.clone()), "BB"),
-                (PauseView::Whole, "KK"),
+                (PauseView::Whole(None), "KK"),
             ] {
                 let filter = portrait_filter(&t.encoding, 36, 64, Some(&view));
                 let pause = SceneSlots::of(&t, Some(&view)).unwrap().pause();
@@ -742,6 +759,91 @@ mod tests {
                     expected.map(|(picture, frames)| (picture.into(), frames)),
                     "{filter}"
                 );
+            }
+        }
+    }
+
+    /// The four corners of a video, each of its own colour, reach the four corners of its place.
+    #[test]
+    #[cfg(any(windows, target_os = "macos"))]
+    fn the_bundled_ffmpeg_shows_a_pause_video_of_any_shape_whole() {
+        const W: usize = 180;
+        const H: usize = 320;
+        let t = target(None, &[]);
+        for ((width, height), (canvas_w, canvas_h), shown_h) in [
+            // A portrait video fills a portrait frame, from a wide canvas and from one of its own shape.
+            ((108, 192), (640, 360), H),
+            ((108, 192), (360, 640), H),
+            ((160, 120), (640, 360), W * 3 / 4),
+            ((192, 108), (640, 360), W * 9 / 16),
+            ((192, 108), (360, 640), W * 9 / 16),
+        ] {
+            let shape = Some(f64::from(width) / f64::from(height));
+            let (half_w, half_h) = (width / 2, height / 2);
+            let source = ["red", "lime", "blue", "yellow"]
+                .map(|colour| format!("color={colour}:s={half_w}x{half_h}:r=30:d=0.1"));
+            let source = format!(
+                "{}[a];{}[b];{}[c];{}[d];[a][b]hstack[top];[c][d]hstack[bottom];[top][bottom]vstack",
+                source[0], source[1], source[2], source[3]
+            );
+            let pause = PauseView::Whole(shape);
+            let graph = portrait_filter(&t.encoding, W as u32, H as u32, Some(&pause));
+            let filter = format!(
+                "{},{}",
+                crate::engine::fit_frame(shape, canvas_w, canvas_h, ""),
+                graph.replace(":map=0", ":map=1")
+            );
+            let mut command = std::process::Command::new(crate::tests::bundled_ffmpeg());
+            #[cfg(windows)]
+            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+            let output = command
+                .args([
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    &source,
+                ])
+                .args([
+                    "-vf",
+                    &filter,
+                    "-frames:v",
+                    "1",
+                    "-f",
+                    "rawvideo",
+                    "-pix_fmt",
+                    "rgb24",
+                    "-",
+                ])
+                .output()
+                .unwrap();
+            let frame = output.stdout;
+            assert_eq!(
+                frame.len(),
+                W * H * 3,
+                "{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let is = |x: usize, y: usize| {
+                let pixel = &frame[(y * W + x) * 3..][..3];
+                [0, 1, 2].map(|channel| pixel[channel] > 150)
+            };
+            let (top, bottom) = ((H - shown_h) / 2 + 4, (H + shown_h) / 2 - 5);
+            let corners = [(2, top), (W - 3, top), (2, bottom), (W - 3, bottom)];
+            assert_eq!(
+                corners.map(|(x, y)| is(x, y)),
+                [
+                    [true, false, false],
+                    [false, true, false],
+                    [false, false, true],
+                    [true, true, false],
+                ],
+                "{width}x{height} in {canvas_w}x{canvas_h}: {filter}"
+            );
+            if shown_h < H {
+                assert_eq!([is(W / 2, top - 8), is(W / 2, bottom + 8)], [[false; 3]; 2]);
             }
         }
     }

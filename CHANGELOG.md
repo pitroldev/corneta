@@ -65,6 +65,7 @@ in English and Portuguese, with the installers.
 - A pause picture in WebP, GIF or BMP appears on the stream instead of a dark screen. An animated one shows its first frame. A photo from a phone appears upright, and a file that does not open is refused when you choose it.
 - A stream that Corneta has to encode again to show the pause screen, such as one in 10-bit color or 4:4:4, goes on air even when OBS leaves its keyframe interval on automatic. Before, it could wait forever.
 - Vertical destinations, such as TikTok and Instagram, show the whole pause screen instead of cutting its sides. The default screen has a vertical version, and a picture of yours appears whole over a blur of itself.
+- A pause video in another shape is no longer stretched. On wide destinations a portrait video appears whole over a blur of itself, and on vertical ones it fills the screen. The default screen also keeps its shape when your OBS canvas is not 16:9.
 - Sound comes back in step with the picture after the pause screen. It could come back up to 54 ms early.
 - A stream that ends while **Reports** is open joins the list by itself.
 - When a stream could not be recorded, its report says why, such as a full disk or a folder that is gone, instead of asking you to turn on a recording that was already on.

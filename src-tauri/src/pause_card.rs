@@ -28,14 +28,14 @@ pub(crate) fn open_picture(path: &Path) -> image::ImageResult<DynamicImage> {
 /// What portrait destinations show while `slate` is on. Blocking.
 pub(crate) fn prepare(app: &AppHandle, slate: Option<&Path>) -> PauseView {
     let Some(slate) = slate.filter(|slate| !brb_slate_is_video(slate)) else {
-        return PauseView::Whole;
+        return PauseView::Whole(None);
     };
     let made = app.path().app_config_dir().map_err(|e| e.to_string());
     match made.and_then(|dir| card(&dir, slate)) {
         Ok(path) => PauseView::Card(path),
         Err(error) => {
             log::warn!("pause card: unavailable, showing the whole screen instead: {error}");
-            PauseView::Whole
+            PauseView::Whole(None)
         }
     }
 }

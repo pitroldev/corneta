@@ -228,9 +228,9 @@ pub(super) fn slate_encoder_candidates(
     }
 }
 
-/// Gives a picture the size and the colours of OBS. Any other colours make FFmpeg build the filters of
-/// each conversion again, which ends the ones whose frames are on the GPU.
-pub(super) fn like_obs(obs: &SpsInfo, from_matrix: &str) -> String {
+/// Gives a picture of `shape` the size and the colours of OBS. Any other colours make FFmpeg build the
+/// filters of each conversion again, which ends the ones whose frames are on the GPU.
+pub(super) fn like_obs(obs: &SpsInfo, shape: Option<f64>, from_matrix: &str) -> String {
     const UNSPECIFIED: u8 = 2;
     let range = match obs.colours.full_range {
         None => "unspecified",
@@ -238,13 +238,15 @@ pub(super) fn like_obs(obs: &SpsInfo, from_matrix: &str) -> String {
         Some(true) => "pc",
     };
     let [primaries, transfer, matrix] = obs.colours.codes.unwrap_or([UNSPECIFIED; 3]);
-    format!(
-        "scale={}:{}:in_color_matrix={from_matrix}:out_color_matrix={}:out_range={},setparams=range={range}:colorspace={matrix}:color_primaries={primaries}:color_trc={transfer}",
-        obs.width,
-        obs.height,
+    let colours = format!(
+        ":in_color_matrix={from_matrix}:out_color_matrix={}:out_range={}",
         // Players take an unspecified matrix as BT.709.
         if matrix == UNSPECIFIED { 1 } else { matrix },
         if range == "pc" { range } else { "tv" },
+    );
+    format!(
+        "{},setparams=range={range}:colorspace={matrix}:color_primaries={primaries}:color_trc={transfer}",
+        crate::engine::fit_frame(shape, obs.width, obs.height, &colours),
     )
 }
 
@@ -260,7 +262,7 @@ fn cache_path(
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
     hash.update(format!(
-        "v3/{:?}/{}/{}/{}/{}/{}",
+        "v4/{:?}/{}/{}/{}/{}/{}",
         obs.info, spec.width, spec.height, spec.sample_rate, spec.channels, spec.video_kbps
     ));
     hash.update(&obs.raw);
@@ -399,6 +401,7 @@ fn build_slate_still(
     let src = dir.join("slate_src.yuv");
     let out = dir.join("slate.flv");
     std::fs::write(&src, still).ok()?;
+    let shape = f64::from(spec.width) / f64::from(spec.height);
     let mut frames_out = None;
     for enc_args in candidates {
         let software_av1 = enc_args.iter().any(|arg| arg == "libsvtav1");
@@ -424,7 +427,7 @@ fn build_slate_still(
             "-t".into(),
             "2".into(),
             "-vf".into(),
-            crate::vaapi::filter(like_obs(&obs.info, "bt709"), upload),
+            crate::vaapi::filter(like_obs(&obs.info, Some(shape), "bt709"), upload),
         ]);
         args.extend(enc_args);
         args.extend(["-an", "-f", "flv"].map(String::from));
@@ -470,6 +473,7 @@ fn build_slate_video(
         path,
         has_audio,
         matrix,
+        shape,
     } = slate
     else {
         return None;
@@ -497,7 +501,7 @@ fn build_slate_video(
             SLATE_VIDEO_MAX_SEC.to_string(),
             "-vf".into(),
             crate::vaapi::filter(
-                format!("{},fps={SLATE_FPS}", like_obs(&obs.info, matrix)),
+                format!("{},fps={SLATE_FPS}", like_obs(&obs.info, *shape, matrix)),
                 upload,
             ),
         ]);

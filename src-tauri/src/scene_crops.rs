@@ -454,7 +454,7 @@ mod tests {
 
     #[test]
     fn the_pause_screen_shows_what_the_encoder_has_for_it() {
-        let slots = slots_with(Some(&PauseView::Whole));
+        let slots = slots_with(Some(&PauseView::Whole(None)));
         let obs = |from_ms, offset_ms| Program::Obs { from_ms, offset_ms };
         // Nobody told the scene, which is the case without a crop for some of them.
         let mut live = spliced(0);

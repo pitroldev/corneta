@@ -4,7 +4,7 @@ use crate::config::{self, AppConfig};
 use crate::engine;
 use crate::engine_policy::{
     brb_slate_is_video, is_brb_slate_path, is_loopback_host, mediamtx_port_conflict,
-    parse_mediamtx_path_codec, video_matrix,
+    parse_mediamtx_path_codec, video_matrix, video_shape,
 };
 use crate::http_client as ureq;
 use crate::i18n::Msg;
@@ -290,19 +290,27 @@ fn remove_brb_slate_files(dir: &std::path::Path) {
     let _ = std::fs::remove_file(dir.join(PORTRAIT));
 }
 
-/// Reads the headers alone, to choose real audio or silence and to take the colours as they are.
+/// What FFmpeg says of a file after it reads the headers alone.
+async fn probe(app: &AppHandle, path: &str) -> String {
+    let Ok(cmd) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
+        return String::new();
+    };
+    // An input-only probe exits with an error but still lists streams on stderr.
+    let output = cmd.args(["-hide_banner", "-i", path]).output().await;
+    output.map_or_else(
+        |_| String::new(),
+        |output| String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// Chooses real audio or silence and takes the colours and the shape as they are.
 pub(super) async fn video_slate(app: &AppHandle, path: String) -> Slate {
-    let mut probe = String::new();
-    if let Ok(cmd) = app.shell().sidecar(crate::media_tools::FFMPEG) {
-        // An input-only probe exits with an error but still lists streams on stderr.
-        if let Ok(output) = cmd.args(["-hide_banner", "-i", &path]).output().await {
-            probe = String::from_utf8_lossy(&output.stderr).into_owned();
-        }
-    }
+    let probe = probe(app, &path).await;
     Slate::Video {
         path,
         has_audio: probe.contains("Audio:"),
         matrix: video_matrix(&probe),
+        shape: video_shape(&probe),
     }
 }
 
@@ -439,19 +447,26 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
             .map_err(|e| e.to_string())?;
         return Ok(jpeg.map(encode).unwrap_or_default());
     }
+    let path = src.to_string_lossy().into_owned();
+    let probe = probe(&app, &path).await;
+    // A JPEG is always BT.601.
+    let colours = format!(
+        ":in_color_matrix={}:out_color_matrix=bt601",
+        video_matrix(&probe)
+    );
     let args: Vec<String> = vec![
         "-y".into(),
         "-hide_banner".into(),
         "-loglevel".into(),
         "error".into(),
         "-i".into(),
-        src.to_string_lossy().to_string(),
+        path,
         "-an".into(),
         "-sn".into(),
         "-frames:v".into(),
         "1".into(),
         "-vf".into(),
-        "scale=480:-2".into(),
+        engine::fit_frame(video_shape(&probe), 480, 270, &colours),
         "-q:v".into(),
         "5".into(),
         "-f".into(),

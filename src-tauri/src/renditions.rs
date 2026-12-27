@@ -598,7 +598,13 @@ mod tests {
             targets: vec![portrait("a"), portrait("b"), converted("c"), converted("d")],
             ..AppConfig::default()
         };
-        let plans = plan(&config, "source", "vertical", None, Some(&PauseView::Whole));
+        let plans = plan(
+            &config,
+            "source",
+            "vertical",
+            None,
+            Some(&PauseView::Whole(None)),
+        );
         let slots: Vec<_> = plans
             .iter()
             .map(|plan| plan.scenes.as_ref().map(SceneSlots::pause))

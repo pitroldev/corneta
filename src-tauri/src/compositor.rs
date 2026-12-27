@@ -44,6 +44,8 @@ pub enum Slate {
         has_audio: bool,
         /// The matrix of its colours, as the `scale` filter takes it.
         matrix: &'static str,
+        /// Its width over its height, or None when FFmpeg did not say.
+        shape: Option<f64>,
     },
 }
 
@@ -789,7 +791,10 @@ fn generation(
         let forced = opts.force_slate.load(Ordering::Relaxed);
         let want_slate_media = brb_active || forced;
         if let Slate::Video {
-            path, has_audio, ..
+            path,
+            has_audio,
+            shape,
+            ..
         } = &opts.slate
         {
             if want_slate_media
@@ -799,7 +804,7 @@ fn generation(
                 last_slate_spawn = Some(Instant::now());
                 slate_vsrc = spawn_frame_source(
                     ffmpeg,
-                    &engine::ffmpeg_args_for_slate_video(path, spec),
+                    &engine::ffmpeg_args_for_slate_video(path, *shape, spec),
                     fsize,
                     Some("slate"),
                 )

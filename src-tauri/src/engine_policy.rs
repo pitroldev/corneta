@@ -355,6 +355,28 @@ pub(crate) fn video_matrix(probe: &str) -> &'static str {
     }
 }
 
+/// Width over height of a video as players show it, turned the way the phone was held, from what FFmpeg
+/// says of the file.
+pub(crate) fn video_shape(probe: &str) -> Option<f64> {
+    let ratio = |word: &str, between| {
+        let (width, height) = word.split_once(between)?;
+        let ratio = width.parse::<f64>().ok()? / height.parse::<f64>().ok()?;
+        // The number of the stream also has an "x".
+        (0.05..=20.0).contains(&ratio).then_some(ratio)
+    };
+    let mut lines = probe.lines().skip_while(|line| !line.contains(": Video: "));
+    let words: Vec<&str> = lines.next()?.split([' ', ',', '[', ']']).collect();
+    // The proportion the container gives comes last and wins over the one of the codec.
+    let named = words.iter().rev().find_map(|word| ratio(word, ':'));
+    let shape = named.or_else(|| words.iter().find_map(|word| ratio(word, 'x')))?;
+    let on_its_side = lines
+        .take_while(|line| !line.contains("Stream #"))
+        .find_map(|line| line.split_once("rotation of ")?.1.split(' ').next())
+        .and_then(|angle| angle.parse::<f64>().ok())
+        .is_some_and(|angle| (angle.abs() - 90.0).abs() < 1.0);
+    Some(if on_its_side { 1.0 / shape } else { shape })
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Feed {
     pub ready: bool,
@@ -1345,6 +1367,52 @@ mod tests {
             assert_eq!(of(other), "auto", "{other}");
         }
         assert_eq!(video_matrix(""), "bt709");
+    }
+
+    #[test]
+    fn a_video_has_the_shape_players_give_it() {
+        let of = |size: &str, after: &str| {
+            video_shape(&format!(
+                "Input #0, mov, from 'pause 4:3.mp4':\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), {size}, 30 fps, 15360 tbn (default)\n    Metadata:\n      handler_name    : VideoHandler\n{after}"
+            ))
+        };
+        let turned =
+            |angle| format!("    Side data:\n      Display Matrix: rotation of {angle} degrees\n");
+        for (size, after, wide, high) in [
+            ("1920x1080 [SAR 1:1 DAR 16:9]", String::new(), 16.0, 9.0),
+            ("1080x1920 [SAR 1:1 DAR 9:16]", String::new(), 9.0, 16.0),
+            ("1080x1920, SAR 1:1 DAR 9:16", String::new(), 9.0, 16.0),
+            ("1080x1920", String::new(), 9.0, 16.0),
+            // Pixels that are not square, as the codec and as the container say.
+            ("720x480 [SAR 32:27 DAR 16:9]", String::new(), 16.0, 9.0),
+            (
+                "1280x720 [SAR 1:1 DAR 16:9], 3041 kb/s, SAR 3:4 DAR 4:3",
+                String::new(),
+                4.0,
+                3.0,
+            ),
+            // A phone stores what it films on its side.
+            ("1280x720 [SAR 1:1 DAR 16:9]", turned("90.00"), 9.0, 16.0),
+            ("1280x720 [SAR 1:1 DAR 16:9]", turned("-90.00"), 9.0, 16.0),
+            ("1280x720 [SAR 1:1 DAR 16:9]", turned("-180.00"), 16.0, 9.0),
+            (
+                "1080x1920 [SAR 1:1 DAR 9:16]",
+                format!(
+                    "  Stream #0:1[0x0]: Video: mjpeg, yuvj420p(pc), 500x500 (attached pic)\n{}",
+                    turned("90.00")
+                ),
+                9.0,
+                16.0,
+            ),
+        ] {
+            let shape = of(size, &after).unwrap();
+            assert!(
+                (shape - wide / high).abs() < 1e-9,
+                "{size} {after}: {shape}"
+            );
+        }
+        assert_eq!(of("none", ""), None);
+        assert_eq!(video_shape("pause.mp4: Invalid data found"), None);
     }
 
     #[test]

@@ -530,8 +530,36 @@ pub fn ffmpeg_args_for_audio_decoder(config: &AppConfig) -> Vec<String> {
     ]
 }
 
+/// Shapes this close are the same. Nobody sees the stretch, and bars this thin look like a mistake.
+pub(super) fn same_shape(one: f64, other: f64) -> bool {
+    (one / other - 1.0).abs() < 0.01
+}
+
+/// Takes a picture of `shape`, its width over its height, to a frame of any other. It stays whole, over a
+/// dark blur of itself. `colours` are more options for each `scale` that reads the picture.
+pub(crate) fn fit_frame(shape: Option<f64>, width: u32, height: u32, colours: &str) -> String {
+    let (w, h) = (f64::from(width), f64::from(height));
+    let Some(shape) = shape.filter(|shape| !same_shape(*shape, w / h)) else {
+        return format!("scale={width}:{height}{colours}");
+    };
+    // Rounded as `crop` rounds, because vertical destinations take this same part out of the frame.
+    let even = |side: f64| (side.round() as u32 & !1).max(2);
+    let (whole_w, whole_h) = (even(w.min(h * shape)), even(h.min(w / shape)));
+    let (left, top) = (((width - whole_w) / 2) & !1, ((height - whole_h) / 2) & !1);
+    // Blurring a tiny copy is quick, and enlarging it finishes the blur. `gblur` ruins the colours of a
+    // plane with fewer rows than it has threads, and of one that is 8 pixels wide.
+    let (tiny_w, tiny_h) = (even(w / 20.0).max(18), even(h / 20.0));
+    format!(
+        "split[whole][tiny];[tiny]scale={tiny_w}:{tiny_h}:force_original_aspect_ratio=increase{colours},crop={tiny_w}:{tiny_h},format=yuv420p,gblur=sigma=2:threads=1,lutyuv=y=val*0.4+10:u=val*0.4+77:v=val*0.4+77,scale={width}:{height},setsar=1[blur];[whole]scale={whole_w}:{whole_h}{colours}[front];[blur][front]overlay={left}:{top},setsar=1"
+    )
+}
+
 /// Pace the looping file to wall time so it can replace live frames in the continuous program.
-pub fn ffmpeg_args_for_slate_video(path: &str, spec: &ProgramSpec) -> Vec<String> {
+pub fn ffmpeg_args_for_slate_video(
+    path: &str,
+    shape: Option<f64>,
+    spec: &ProgramSpec,
+) -> Vec<String> {
     vec![
         "-hide_banner".into(),
         "-loglevel".into(),
@@ -544,7 +572,7 @@ pub fn ffmpeg_args_for_slate_video(path: &str, spec: &ProgramSpec) -> Vec<String
         "-map".into(),
         "0:v".into(),
         "-vf".into(),
-        format!("scale={}:{},fps={}", spec.w, spec.h, spec.fps),
+        format!("{},fps={}", fit_frame(shape, spec.w, spec.h, ""), spec.fps),
         "-f".into(),
         "rawvideo".into(),
         "-pix_fmt".into(),
@@ -875,13 +903,75 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_of_another_shape_stays_whole_in_the_middle() {
+        for alike in [
+            None,
+            Some(16.0 / 9.0),
+            Some(1366.0 / 768.0),
+            Some(1920.0 / 1088.0),
+        ] {
+            assert_eq!(fit_frame(alike, 1920, 1080, ":x=1"), "scale=1920:1080:x=1");
+        }
+        for (shape, width, height, whole, place) in [
+            (9.0 / 16.0, 1920, 1080, "608:1080", "656:0"),
+            (9.0 / 16.0, 1280, 720, "404:720", "438:0"),
+            (4.0 / 3.0, 1920, 1080, "1440:1080", "240:0"),
+            (21.0 / 9.0, 1920, 1080, "1920:822", "0:128"),
+            (16.0 / 9.0, 1080, 1920, "1080:608", "0:656"),
+            (0.05, 1280, 720, "36:720", "622:0"),
+        ] {
+            let graph = fit_frame(Some(shape), width, height, ":x=1");
+            assert!(
+                graph.contains(&format!("[whole]scale={whole}:x=1[front]")),
+                "{shape} in {width}x{height}: {graph}"
+            );
+            assert!(
+                graph.ends_with(&format!("overlay={place},setsar=1")),
+                "{shape} in {width}x{height}: {graph}"
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(any(windows, target_os = "macos"))]
+    fn the_bundled_ffmpeg_keeps_the_colour_of_the_blur() {
+        for (size, shape, width, height) in [
+            // The preview in the settings, then small and usual canvases.
+            ("108x192", 9.0 / 16.0, 480u32, 270u32),
+            ("108x192", 9.0 / 16.0, 640, 360),
+            ("108x192", 9.0 / 16.0, 854, 480),
+            ("108x192", 9.0 / 16.0, 1280, 720),
+            ("192x108", 16.0 / 9.0, 240, 426),
+        ] {
+            let mut command = std::process::Command::new(crate::tests::bundled_ffmpeg());
+            #[cfg(windows)]
+            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000);
+            let output = command
+                .args(["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i"])
+                .arg(format!("color=red:s={size}"))
+                .args(["-frames:v", "1", "-vf"])
+                .arg(fit_frame(Some(shape), width, height, ""))
+                .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+                .output()
+                .unwrap();
+            let errors = String::from_utf8_lossy(&output.stderr);
+            assert_eq!(output.stdout.len() as u32, width * height * 3, "{errors}");
+            let other = output
+                .stdout
+                .chunks_exact(3)
+                .position(|pixel| pixel[0] < 80 || pixel[1] > 40 || pixel[2] > 40);
+            assert_eq!(other, None, "{width}x{height}");
+        }
+    }
+
+    #[test]
     fn raw_pictures_leave_a_decoder_without_waiting_for_others() {
         let config = cfg("hybrid", vec![]);
         let spec = program_spec(&config);
         for args in [
             ffmpeg_args_for_decoder(&config, &spec, true),
             ffmpeg_args_for_decoder(&config, &spec, false),
-            ffmpeg_args_for_slate_video("pause.mp4", &spec),
+            ffmpeg_args_for_slate_video("pause.mp4", None, &spec),
         ] {
             let pictures = args.iter().position(|arg| arg == "-").unwrap();
             assert_eq!(args[pictures - 2..pictures], ["-threads", "1"]);

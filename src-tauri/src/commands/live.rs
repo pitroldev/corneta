@@ -446,6 +446,10 @@ async fn start_engine_inner(
                     .ok()?;
                     crate::compositor::Slate::Still(frame.into())
                 };
+                let view = match &slate {
+                    crate::compositor::Slate::Video { shape, .. } => PauseView::Whole(*shape),
+                    crate::compositor::Slate::Still(_) => view,
+                };
                 Some((spec, slate, view))
             };
             tokio::join!(hw, prepare_slate)

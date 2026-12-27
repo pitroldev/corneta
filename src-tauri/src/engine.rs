@@ -17,7 +17,7 @@ pub use args::{
     program_spec, program_url, vertical_ingest_path_name, vertical_ingest_url, ProgramSpec,
     MEDIAMTX_API_PORT,
 };
-pub(crate) use args::{ffmpeg_args_for_relay, reframe_filter, shorten_conversion_probe};
+pub(crate) use args::{ffmpeg_args_for_relay, fit_frame, reframe_filter, shorten_conversion_probe};
 #[cfg(test)]
 pub use hybrid::copy_limits;
 pub(crate) use hybrid::effective_preset;
