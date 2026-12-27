@@ -629,6 +629,15 @@ export const reports: Record<keyof typeof pt, string> = {
   "reports.story.replay.emptyTitle": "The recording never got started",
   "reports.story.replay.missingBody":
     "Recording starts off. Turn it on under Settings → General → Record the stream and your next stream shows up here to rewatch. Meanwhile, viewers, highlights and chat are still right below.",
+  "reports.story.replay.missingOnBody":
+    "Recording is already on: your next stream shows up here to rewatch. Meanwhile, viewers, highlights and chat are still right below.",
+  "reports.story.replay.missingDiskBody":
+    "The disk was short of space: recording needs 5 GB free. Free up some space or pick another folder, and your next stream shows up here to rewatch.",
+  "reports.story.replay.missingFolderBody":
+    "I couldn't find the recording folder. Pick another one, and your next stream shows up here to rewatch.",
+  "reports.story.replay.missingFailedBody":
+    "I tried to record and couldn't. Test the recording in the settings before your next stream.",
+  "reports.story.replay.openSettings": "Open the recording settings",
   "reports.story.replay.missingDesc":
     "There is no video this time, so the story continues through the signals the stream left behind.",
   "reports.story.replay.missingTitle": "This stream was not recorded",

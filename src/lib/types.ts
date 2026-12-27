@@ -959,6 +959,8 @@ export interface SessionData {
   followerSamples: SessionFollowerSample[];
   alertEvents: SessionAlertEvent[];
   recordings: SessionRecording[];
+  /** Why a recording ended before its first picture, in the recorder's own code. */
+  unrecordedReason?: string;
   clockJumps: { t: number; delta: number }[];
   /** Manual replay synchronization offset in milliseconds. */
   offsetMs: number;

@@ -922,7 +922,7 @@ function ActionBar({
   const starting = state === "starting";
 
   return (
-    <div className="sticky -bottom-8 z-10 mt-6 bg-bg pb-6 pt-3">
+    <div data-live-bar className="sticky -bottom-8 z-10 mt-6 bg-bg pb-6 pt-3">
       <AnimatePresence>
         {preflightWarn && !live && !starting && (
           <m.div
@@ -1235,6 +1235,7 @@ function LiveControls({ onStop }: { onStop: () => Promise<void> }) {
   const viewers = useStore((s) => s.viewers);
   const onAirCount = useStore((s) => s.onAirCount);
   const total = useStore((s) => s.targetStates.length);
+  const audience = showAudience(viewers);
   const stopStep = useConfirm(3000, { minDelayMs: 400 });
   const onMark = () => saveMarker({ t, locale });
   const onStopClick = () => {
@@ -1244,11 +1245,16 @@ function LiveControls({ onStop }: { onStop: () => Promise<void> }) {
   return (
     <>
       <div className="flex shrink-0 items-center gap-4">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink-muted xl:hidden">
+        <span
+          className={cn(
+            "flex items-center gap-2 text-sm font-semibold text-ink-muted",
+            audience && "@min-[50rem]:hidden",
+          )}
+        >
           <span className="size-2 rounded-full bg-live" />
           {t("golive.bar.liveCount", { live: onAirCount, total })}
         </span>
-        {showAudience(viewers) && (
+        {audience && (
           <span
             className="hidden items-center gap-1.5 sm:flex"
             title={audienceTooltip(viewers.items, { t, fmt })}
@@ -1257,7 +1263,7 @@ function LiveControls({ onStop }: { onStop: () => Promise<void> }) {
             <span className="font-display text-xl font-extrabold leading-none tabular-nums">
               {audienceTotal(viewers, fmt)}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+            <span className="text-xs font-semibold uppercase tracking-wide text-ink-faint @min-[50rem]:hidden @min-[60rem]:inline">
               {t("golive.viewers.label")}
             </span>
           </span>

@@ -1109,7 +1109,7 @@ export const main = {
   "youtube.recovery.none":
     "Nenhuma transmissão pendente nesta instalação. Você pode usar o YouTube automático novamente.",
   "youtube.recovery.pending":
-    "A Corneta ainda não confirmou o encerramento da transmissão anterior. Tentar novamente encerra essa live se ela estiver ativa no YouTube. Se ela ainda não começou, cancele o agendamento no YouTube Studio e consulte novamente. A Corneta não exclui transmissões automaticamente.",
+    "A Corneta ainda não confirmou o encerramento da transmissão anterior. Tentar novamente encerra essa live se ela estiver ativa no YouTube. Se ela ainda não começou, fica privada e vira a sua próxima live. A Corneta não exclui transmissões automaticamente.",
   "youtube.recovery.unknown":
     "A conexão caiu durante a criação e o YouTube não confirmou o resultado. Abra o YouTube Studio e encerre ou cancele qualquer transmissão pendente criada pela Corneta antes de liberar uma nova tentativa.",
   "youtube.recovery.studio": "Abrir YouTube Studio",

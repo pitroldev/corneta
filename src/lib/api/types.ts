@@ -1,3 +1,4 @@
+import type { BrbSlate } from "../brbSlate";
 import type { I18n } from "../i18n";
 import type { Surface } from "../../overlay/look";
 import type { OwnFile } from "../../overlay/media";
@@ -176,6 +177,8 @@ export interface CornetaApi {
   /** Translation is used only for browser demo fixtures. */
   latestSessionEndedAt(t: I18n["t"]): Promise<number | null>;
   listSessions(t: I18n["t"]): Promise<SessionMeta[]>;
+  /** A live ended and its report is ready. */
+  subscribeSessionsChanged(cb: () => void): () => void;
   /** Every finished live, newest first, including those whose report is gone. */
   listLives(t: I18n["t"]): Promise<LiveSummary[]>;
   /** A pinned live keeps its report and recording until the user deletes them. */
@@ -431,7 +434,7 @@ export interface CornetaApi {
   }): () => void;
   exportConfig(): Promise<boolean>;
   importConfig(): Promise<boolean>;
-  saveBrbSlate(b64: string, generation?: string): Promise<void>;
+  saveBrbSlate(slate: BrbSlate, generation?: string): Promise<void>;
   brbSlateNeedsRefresh(generation: string): Promise<boolean>;
   /** null means media selection was cancelled. */
   setBrbSlate(): Promise<{ kind: "image" | "video"; fileName: string } | null>;

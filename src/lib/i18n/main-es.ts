@@ -1134,7 +1134,7 @@ export const main: Record<keyof typeof pt, string> = {
   "youtube.recovery.none":
     "No hay transmisiones pendientes en esta instalación. Puedes volver a usar YouTube automático.",
   "youtube.recovery.pending":
-    "Corneta todavía no confirmó que la transmisión anterior terminó. Intentar de nuevo termina ese stream si está activo en YouTube. Si aún no empezó, cancela la programación en YouTube Studio y consulta otra vez. Corneta no borra transmisiones automáticamente.",
+    "Corneta todavía no confirmó que la transmisión anterior terminó. Intentar de nuevo termina ese stream si está activo en YouTube. Si aún no empezó, queda privado y pasa a ser tu próximo stream. Corneta no borra transmisiones automáticamente.",
   "youtube.recovery.unknown":
     "La conexión se cayó durante la creación y YouTube no confirmó el resultado. Abre YouTube Studio y termina o cancela cualquier transmisión pendiente creada por Corneta antes de permitir otro intento.",
   "youtube.recovery.studio": "Abrir YouTube Studio",

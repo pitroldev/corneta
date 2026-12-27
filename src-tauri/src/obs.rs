@@ -987,8 +987,30 @@ pub fn remove_input(host: &str, port: u16, password: &str, input_name: &str) -> 
 /// The game changes far less than the stats.
 const GAME_EVERY: u32 = 5;
 
+/// Attempts to reach OBS go on for the whole live, so only a new reason is worth a line in the log.
+#[derive(Default)]
+pub struct StatsAttempts {
+    failure: Option<&'static str>,
+}
+
+impl StatsAttempts {
+    fn news(&mut self, attempt: Result<(), ConnErr>) -> Option<&'static str> {
+        let failure = attempt.err().map(|error| error.failure.code());
+        let news = failure.filter(|_| failure != self.failure);
+        self.failure = failure;
+        news
+    }
+
+    pub fn log(&mut self, attempt: Result<(), ConnErr>) {
+        if let Some(failure) = self.news(attempt) {
+            log::info!("OBS stats unavailable: {failure}");
+        }
+    }
+}
+
 /// Stats are best-effort; unavailable OBS must not interrupt streaming. The captured game comes
-/// over the same connection, because OBS can announce each new one to the streamer.
+/// over the same connection, because OBS can announce each new one to the streamer. Fails only when
+/// it cannot connect.
 pub fn poll_stats(
     host: &str,
     port: u16,
@@ -996,14 +1018,8 @@ pub fn poll_stats(
     running: &Arc<AtomicBool>,
     mut on_stats: impl FnMut(ObsStats),
     mut on_game: impl FnMut(Vec<String>),
-) {
-    let mut socket = match connect_identify(host, port, password) {
-        Ok(s) => s,
-        Err(e) => {
-            log::info!("OBS stats unavailable: {e}");
-            return;
-        }
-    };
+) -> Result<(), ConnErr> {
+    let mut socket = connect_identify(host, port, password)?;
     // Bound reads so stalled OBS cannot retain the polling worker indefinitely.
     if let tungstenite::stream::MaybeTlsStream::Plain(tcp) = socket.get_mut() {
         let _ = tcp.set_read_timeout(Some(Duration::from_secs(5)));
@@ -1033,6 +1049,7 @@ pub fn poll_stats(
         crate::wake::wait(running, Duration::from_secs(2));
     }
     let _ = socket.close(None);
+    Ok(())
 }
 
 /// Scenes and Inputs event categories in obs-websocket v5.
@@ -1702,11 +1719,42 @@ mod tests {
     fn provider_exchange_text_cannot_enter_connection_diagnostics() {
         let private = "falha privada https://example.invalid/private-fixture";
         let error = ConnErr::from(private.to_string());
+        assert_eq!(error.to_string(), "exchange_failed");
         assert_eq!(
-            format!("OBS stats unavailable: {error}"),
-            "OBS stats unavailable: exchange_failed"
+            StatsAttempts::default().news(Err(ConnErr::from(private.to_string()))),
+            Some("exchange_failed")
         );
         assert_eq!(String::from(error), private);
+    }
+
+    #[test]
+    fn a_live_without_obs_logs_each_reason_once() {
+        let closed = || {
+            Err(ConnErr {
+                failure: ConnFailure::Connect,
+                msg: String::new(),
+            })
+        };
+        let locked = || {
+            Err(ConnErr {
+                failure: ConnFailure::PasswordRequired,
+                msg: String::new(),
+            })
+        };
+        let mut attempts = StatsAttempts::default();
+        assert_eq!(attempts.news(closed()), Some(ConnFailure::Connect.code()));
+        assert_eq!(attempts.news(closed()), None);
+        assert_eq!(attempts.news(closed()), None);
+        assert_eq!(
+            attempts.news(locked()),
+            Some(ConnFailure::PasswordRequired.code())
+        );
+        assert_eq!(attempts.news(Ok(())), None);
+        assert_eq!(
+            attempts.news(closed()),
+            Some(ConnFailure::Connect.code()),
+            "OBS closed after it was connected"
+        );
     }
 
     #[test]

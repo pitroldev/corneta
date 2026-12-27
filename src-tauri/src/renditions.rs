@@ -1,6 +1,6 @@
 //! One local encoder per identical effective configuration, independent network
 //! egresses. ABR can leave/rejoin the baseline rendition without affecting peers.
-use crate::engine::{EncoderLine, EncoderLog, SceneSlots};
+use crate::engine::{EncoderLine, EncoderLog, PauseView, SceneSlots};
 use crate::{config::AppConfig, engine, AppState};
 use std::collections::HashMap;
 use std::sync::{
@@ -96,6 +96,7 @@ pub(crate) fn plan(
     primary_source: &str,
     vertical_source: &str,
     codec: Option<&str>,
+    pause: Option<&PauseView>,
 ) -> Vec<Plan> {
     let mut groups: HashMap<Encoding, Vec<String>> = HashMap::new();
     let mut encoding_config = config.clone();
@@ -121,14 +122,21 @@ pub(crate) fn plan(
         } else {
             primary_source
         };
-        let mut args =
-            engine::ffmpeg_args_for_target(&encoding_config, &local, "", None, source, codec);
+        let mut args = engine::ffmpeg_args_for_target(
+            &encoding_config,
+            &local,
+            "",
+            None,
+            source,
+            codec,
+            pause,
+        );
         args.pop(); // Destination URL is transport, not an encoding parameter.
                     // The same crops may belong to different scenes.
         let scenes = args
             .iter()
             .any(|arg| arg == "-vf")
-            .then(|| SceneSlots::of(&local))
+            .then(|| SceneSlots::of(&local, pause))
             .flatten();
         groups
             .entry((is_vertical, args, scenes))
@@ -531,7 +539,7 @@ mod tests {
             (Some("h264_qsv"), false),
             (Some("h264_amf"), false),
         ] {
-            let plans = plan(&config, "source", "vertical", codec);
+            let plans = plan(&config, "source", "vertical", codec, None);
             let args = &plans[0].args;
             let value = |flag: &str| {
                 let at = args.iter().position(|arg| arg == flag)?;
@@ -566,7 +574,7 @@ mod tests {
                 targets: vec![portrait("a", "Jogo"), portrait("b", second)],
                 ..AppConfig::default()
             };
-            plan(&config, "source", "vertical", None)
+            plan(&config, "source", "vertical", None, None)
         };
         assert!(
             shared("Papo").is_empty(),
@@ -575,6 +583,27 @@ mod tests {
         let plans = shared("Jogo");
         assert_eq!(plans.len(), 1);
         assert_eq!(plans[0].scenes.as_ref().unwrap().slot(Some("Jogo")), 1);
+    }
+
+    #[test]
+    fn a_shared_portrait_has_the_pause_screen_too() {
+        let portrait = |id: &str| {
+            let mut target = converted(id);
+            let preset = target.encoding.preset.as_mut().unwrap();
+            (preset.width, preset.height) = (180, 320);
+            target
+        };
+        let config = AppConfig {
+            mode: "per-platform".into(),
+            targets: vec![portrait("a"), portrait("b"), converted("c"), converted("d")],
+            ..AppConfig::default()
+        };
+        let plans = plan(&config, "source", "vertical", None, Some(&PauseView::Whole));
+        let slots: Vec<_> = plans
+            .iter()
+            .map(|plan| plan.scenes.as_ref().map(SceneSlots::pause))
+            .collect();
+        assert_eq!(slots, [Some(1), None], "only the portrait crops the canvas");
     }
 
     #[test]
@@ -641,7 +670,7 @@ mod tests {
             ..AppConfig::default()
         };
         config.settings.loudness_normalize = true;
-        let mut plans = plan(&config, &source, &source, None);
+        let mut plans = plan(&config, &source, &source, None, None);
         assert_eq!(plans.len(), 1);
         *plans[0].args.last_mut().unwrap() = encoded.clone();
         run(&plans[0].args);

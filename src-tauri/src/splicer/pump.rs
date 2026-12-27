@@ -31,8 +31,8 @@ const PUBLISHER_MAX_WAIT_MS: u64 = 4_000;
 const PUBLISHER_QUIET_MS: u64 = 60_000;
 /// Balance transient-stall tolerance against visible freezes before switching to the slate.
 const HOLD_MS: u64 = 600;
-/// OBS sends at once what it held back, and FFmpeg reads a command each tenth of a second. Without
-/// this wait, the first frames back keep the crop of the pause screen.
+/// FFmpeg reads a command each tenth of a second, and OBS sends at once what it held back. Without
+/// this wait, the first frames of the pause screen or after it keep the crop from before.
 const CROP_LEAD: Duration = Duration::from_millis(150);
 const RESPAWN_MS: u64 = 1500;
 const INPUT_IDLE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -266,6 +266,7 @@ pub(super) struct Clock {
     pub sr: u32,
     pub frame_dt: u32, // Typical video DTS interval in milliseconds, used to bridge segments.
     pub started: bool,
+    obs_audio: Option<u32>, // Timestamp of the last AAC frame read from OBS, forwarded or not.
 }
 
 impl Clock {
@@ -277,6 +278,7 @@ impl Clock {
             sr: sr.max(7_350),
             frame_dt: (1000 / fps.clamp(1, 240)).max(1),
             started: false,
+            obs_audio: None,
         }
     }
 
@@ -322,6 +324,34 @@ impl Clock {
         while self.out_dts.wrapping_sub(self.audio_ts()) as i32 > 0 {
             self.push_audio(ops, next());
         }
+    }
+
+    /// Where the keyframe that brings OBS back goes. Sound only lands on the grid of its own frames,
+    /// so the picture moves to keep the distance OBS left between them, and silence covers the wait.
+    fn resume_dts(
+        &mut self,
+        ops: &mut Vec<WriteOp>,
+        keyframe: u32,
+        mut silence: impl FnMut() -> bytes::Bytes,
+    ) -> u32 {
+        let audio_frame_ms = (AAC_SAMPLES_PER_FRAME * 1000) as f64 / f64::from(self.sr);
+        // Input comes in timestamp order, so OBS's next sound starts within a frame of the keyframe.
+        let sound_after = self
+            .obs_audio
+            .map(|last| f64::from(last.wrapping_sub(keyframe) as i32) + audio_frame_ms)
+            .filter(|after| (-1.0..=2.0 * audio_frame_ms).contains(after))
+            .unwrap_or(audio_frame_ms / 2.0)
+            .round() as i64;
+        self.fill_audio(ops, &mut silence);
+        let earliest = if self.started {
+            i64::from(self.out_dts) + i64::from(self.frame_dt / 2).max(1)
+        } else {
+            0
+        };
+        while i64::from(self.audio_ts()) - sound_after < earliest {
+            self.push_audio(ops, silence());
+        }
+        (i64::from(self.audio_ts()) - sound_after) as u32
     }
 }
 
@@ -807,21 +837,21 @@ fn setup_and_pump(
         let shows = (state == State::Copy).then_some(v_epoch);
         if let (true, Some(from)) = (shows.is_some() || showing_slate, published_from) {
             if told != Some(shows) {
-                let back = told == Some(None);
+                let switched = told.is_some();
                 told = Some(shows);
                 let _ = opts.program.send(match shows {
                     Some(epoch) => {
                         let first = ops.iter().find(|op| op.tag_type == 9);
                         Program::Obs {
                             from_ms: i64::from(first.map_or(clock.out_dts, |op| op.ts)) - from,
-                            offset_ms: epoch - from,
+                            offset_ms: Some(epoch - from),
                         }
                     }
                     None => Program::Pause {
                         from_ms: i64::from(slate_base_dts) + 1 - from,
                     },
                 });
-                if back && opts.scene_crops.load(Ordering::Relaxed) {
+                if switched && opts.follows_program.load(Ordering::Relaxed) {
                     std::thread::sleep(CROP_LEAD);
                 }
             }
@@ -882,6 +912,7 @@ fn setup_and_pump(
                     reader_lost = false;
                     last_video_at = Instant::now();
                     need_copy_epoch = true;
+                    clock.obs_audio = None;
                 }
                 Err(e) => log::warn!("splicer: input restart failed: {e}"),
             }
@@ -1030,13 +1061,17 @@ fn handle_input_tag(
         }
         return;
     }
+    if tag.tag_type == 8 {
+        clock.obs_audio = Some(tag.ts);
+    }
 
     match *state {
         State::HoldIncompat => {}
         State::Slate => {
             if tag.tag_type == 9 && !forced && tag_is_idr(&tag.data, avcc.length_size) {
                 // Reassert OBS SPS/PPS before the return IDR.
-                emit_resume_idr(&tag, avcc, clock, need_copy_epoch, v_epoch, ops);
+                let silence = || build_silence(asc.channels);
+                emit_resume_idr(&tag, avcc, clock, need_copy_epoch, v_epoch, silence, ops);
                 *skip_rasl = avcc.codec() == crate::platforms::VideoCodec::Hevc
                     && super::enhanced_flv::hevc_is_cra(&tag.data, avcc.length_size);
                 *state = State::Copy;
@@ -1109,18 +1144,12 @@ pub(super) fn emit_resume_idr(
     clock: &mut Clock,
     need_epoch: &mut bool,
     v_epoch: &mut i64,
+    silence: impl FnMut() -> bytes::Bytes,
     ops: &mut Vec<WriteOp>,
 ) {
     *need_epoch = false;
-    *v_epoch = if clock.started {
-        (clock.out_dts as i64 + clock.frame_dt as i64) - tag.ts as i64
-    } else {
-        -(tag.ts as i64)
-    };
-    let mut dts = (tag.ts as i64).wrapping_add(*v_epoch).max(0) as u32;
-    if clock.started && dts <= clock.out_dts {
-        dts = clock.out_dts.wrapping_add(1);
-    }
+    let dts = clock.resume_dts(ops, tag.ts, silence);
+    *v_epoch = i64::from(dts) - i64::from(tag.ts);
     let cts = read_cts(&tag.data);
     let data = avcc.decorate_keyframe(&tag.data);
     clock.out_dts = dts;
@@ -1463,6 +1492,120 @@ mod tests {
         }
     }
 
+    /// Four seconds of OBS, in timestamp order. Each frame ends with its position in the list.
+    fn obs_tags(fps: u32, sound_lead: u32) -> Vec<FlvTag> {
+        let video = (0..4 * fps).map(|i| {
+            let mut data = if i % fps == 0 { IDR } else { INTER_FRAME }.to_vec();
+            data[8] += 2;
+            (7_000 + i * 1000 / fps, 9, data)
+        });
+        let audio = (0..187).map(|i| (7_000 - sound_lead + i * 64 / 3, 8, vec![0xAF, 1]));
+        let mut tags: Vec<_> = video.chain(audio).collect();
+        tags.sort_by_key(|&(ts, tag_type, _)| (ts, tag_type));
+        let marked = tags.into_iter().enumerate();
+        marked
+            .map(|(i, (ts, tag_type, mut data))| {
+                data.extend((i as u16).to_be_bytes());
+                FlvTag { tag_type, ts, data }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sound_and_picture_keep_the_distance_obs_gave_them() {
+        let avcc = parse_avcc(&sample_avcc()).unwrap();
+        let asc = silent_asc();
+        let silence = build_silence(2);
+        let cases = [30, 60].into_iter().flat_map(|fps| {
+            (1..=22).flat_map(move |lead| [1_100, 1_137, 1_174].map(|pause| (fps, lead, pause)))
+        });
+        for (fps, sound_lead, pause) in cases {
+            let case = format!("{fps} fps, sound {sound_lead} ms ahead, paused at {pause} ms");
+            let tags = obs_tags(fps, sound_lead);
+            let sent: Vec<_> = tags.iter().map(|tag| i64::from(tag.ts)).collect();
+            let keyframe = tags.iter().find(|tag| tag.tag_type == 9).unwrap();
+            let mut clock = Clock::new(48_000, fps);
+            assert!(open_program(
+                &mut Vec::new(),
+                keyframe,
+                &avcc,
+                &silence,
+                &mut clock
+            ));
+            let first_audio = clock.a_idx;
+            let (mut video_ok, mut audio_ok, mut state) = (true, true, State::Slate);
+            let (mut need_epoch, mut epoch, mut skip_rasl) = (true, 0, false);
+            let mut last_video_at = Instant::now();
+            let (mut before, mut ops) = (Vec::new(), Vec::new());
+            for tag in tags {
+                let at = tag.ts.saturating_sub(7_000);
+                let forced = (pause..2_500).contains(&at);
+                if forced && tag.tag_type == 9 {
+                    clock.fill_audio(&mut ops, || silence.clone());
+                    clock.out_dts += 1000 / fps;
+                    ops.push(WriteOp {
+                        tag_type: 9,
+                        ts: clock.out_dts,
+                        data: silence.clone(),
+                    });
+                    clock.fill_audio(&mut ops, || silence.clone());
+                }
+                if at >= 2_500 && before.is_empty() {
+                    before = std::mem::take(&mut ops);
+                }
+                let video_only = false;
+                handle_input_tag(
+                    InputTag { tag, video_only },
+                    forced,
+                    &avcc,
+                    &asc,
+                    &mut video_ok,
+                    &mut audio_ok,
+                    &mut state,
+                    &mut clock,
+                    &mut need_epoch,
+                    &mut epoch,
+                    &mut last_video_at,
+                    &mut skip_rasl,
+                    &mut ops,
+                );
+            }
+
+            let of = |tag_type| {
+                let both = before.iter().chain(&ops);
+                both.filter(move |op| op.tag_type == tag_type)
+                    .map(|op| op.ts)
+                    .collect::<Vec<_>>()
+            };
+            for pair in of(9).windows(2) {
+                let step = pair[1].saturating_sub(pair[0]);
+                assert!((8..=50).contains(&step), "{case}: picture jumps {pair:?}");
+            }
+            for (i, ts) in (first_audio..).zip(of(8)) {
+                assert_eq!(u64::from(ts), i * 64 / 3, "{case}: sound has a hole");
+            }
+            for part in [&before, &ops] {
+                let moved = |tag_type| {
+                    let frames = part
+                        .iter()
+                        .filter(|op| op.tag_type == tag_type && op.data != silence);
+                    let moves = frames.map(|op| {
+                        let mark = u16::from_be_bytes(*op.data.last_chunk().unwrap());
+                        i64::from(op.ts) - sent[usize::from(mark)]
+                    });
+                    let moves: Vec<_> = moves.collect();
+                    assert!(moves.len() >= 30, "{case}: {} frames", moves.len());
+                    (*moves.iter().min().unwrap(), *moves.iter().max().unwrap())
+                };
+                let (picture, sound) = (moved(9), moved(8));
+                assert!(
+                    sound.0 >= picture.1 - 2 && sound.1 <= picture.0 + 2,
+                    "{case}: picture moved {picture:?} ms and sound {sound:?} ms"
+                );
+            }
+        }
+    }
+
     #[test]
     fn input_waits_until_the_destinations_have_connected() {
         let (tx, rx) = std::sync::mpsc::sync_channel(8);
@@ -1608,7 +1751,11 @@ mod tests {
             .iter()
             .all(|op| tag_is_idr(&op.data, avcc.length_size)));
         let audio: Vec<_> = ops.iter().filter(|op| op.tag_type == 8).collect();
-        assert_eq!(audio.len(), 3);
+        assert_eq!(
+            audio.len(),
+            5,
+            "two silent frames for each return, then OBS"
+        );
         assert!(audio.iter().all(|op| op.data == build_silence(1)));
     }
 }

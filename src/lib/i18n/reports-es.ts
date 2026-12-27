@@ -642,6 +642,15 @@ export const reports: Record<keyof typeof pt, string> = {
   "reports.story.replay.emptyTitle": "La grabación no llegó a empezar",
   "reports.story.replay.missingBody":
     "La grabación viene desactivada. Actívala en Ajustes → General → Grabar el stream y el próximo ya aparece aquí para volver a verlo. Mientras tanto, la audiencia, los destacados y el chat siguen aquí abajo.",
+  "reports.story.replay.missingOnBody":
+    "La grabación ya está activada: tu próximo stream aparece aquí para volver a verlo. Mientras tanto, la audiencia, los destacados y el chat siguen aquí abajo.",
+  "reports.story.replay.missingDiskBody":
+    "Faltó espacio en el disco: para grabar necesito 5 GB libres. Libera espacio o elige otra carpeta, y tu próximo stream ya aparece aquí para volver a verlo.",
+  "reports.story.replay.missingFolderBody":
+    "No encontré la carpeta de la grabación. Elige otra, y tu próximo stream ya aparece aquí para volver a verlo.",
+  "reports.story.replay.missingFailedBody":
+    "Intenté grabar y no pude. Prueba la grabación en los ajustes antes de tu próximo stream.",
+  "reports.story.replay.openSettings": "Abrir los ajustes de grabación",
   "reports.story.replay.missingDesc":
     "Esta vez no hay video, así que la historia sigue con las señales que dejó el stream.",
   "reports.story.replay.missingTitle": "Este stream no se grabó",

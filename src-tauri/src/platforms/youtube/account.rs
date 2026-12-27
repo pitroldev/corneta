@@ -111,14 +111,26 @@ fn youtube_refresh_form<'a>(
     form
 }
 
+/// The stream every broadcast uses. Its key works for whoever has it, signed in or not.
+const YT_STREAM_KEYS: [&str; 3] = [
+    "youtube_stream_id",
+    "youtube_ingest_addr",
+    "youtube_stream_key",
+];
+
+fn clear_youtube_session_keys() -> Result<(), String> {
+    // "youtube_oauth" held access tokens written by older versions; logout still purges it.
+    let session: &[&str] = &["youtube_refresh", "youtube_oauth", "youtube_oauth_mode"];
+    keys::clear_keys(&[session, &YT_STREAM_KEYS].concat())
+}
+
 /// Clears session tokens/caches, not saved OAuth client credentials.
 fn forget_youtube_session() -> Result<(), String> {
     let _guard = YT_REFRESH_LOCK
         .lock()
         .map_err(|_| Msg::VaultDeleteFailed.now())?;
     finish_local_logout(
-        // "youtube_oauth" held access tokens written by older versions; logout still purges it.
-        || keys::clear_keys(&["youtube_refresh", "youtube_oauth", "youtube_oauth_mode"]),
+        clear_youtube_session_keys,
         || {
             *YT_TOKEN.lock().unwrap() = None;
             *YT_CHAT.lock().unwrap() = None;
@@ -587,8 +599,7 @@ pub(crate) fn youtube_logout(app: &AppHandle) -> Result<SignOutOutcome, String> 
             let token = keys::get_key("youtube_refresh")
                 .or_else(|| YT_TOKEN.lock().unwrap().as_ref().map(|(t, _)| t.clone()));
             finish_local_logout(
-                // "youtube_oauth" held access tokens written by older versions; logout still purges it.
-                || keys::clear_keys(&["youtube_refresh", "youtube_oauth", "youtube_oauth_mode"]),
+                clear_youtube_session_keys,
                 || {
                     *YT_TOKEN.lock().unwrap() = None;
                     *YT_CHAT.lock().unwrap() = None;
@@ -1057,22 +1068,45 @@ fn youtube_ingestion(stream: &Value) -> Result<(String, String), GoogleError> {
     Ok((text("ingestionAddress")?, text("streamName")?))
 }
 
+const YT_STREAM_TITLE: &str = "Corneta — ingest";
+
+/// The stream an earlier sign-in created on this channel.
+fn youtube_existing_stream(streams: &Value) -> Option<&Value> {
+    streams.get("items")?.as_array()?.iter().find(|stream| {
+        let is = |path, expected| stream.pointer(path).and_then(Value::as_str) == Some(expected);
+        is("/snippet/title", YT_STREAM_TITLE) && is("/cdn/ingestionType", "rtmp")
+    })
+}
+
 fn youtube_reusable_stream(token: &str) -> Result<(String, String, String), BroadcastError> {
     if let Some(stream) = youtube_saved_stream()? {
         return Ok(stream);
     }
-    let body = json!({
-        "snippet": { "title": "Corneta — ingest" },
-        "cdn": { "ingestionType": "rtmp", "resolution": "variable", "frameRate": "variable" },
-        "contentDetails": { "isReusable": true }
-    });
-    let resp = google_json_typed(
-        "POST",
-        "https://www.googleapis.com/youtube/v3/liveStreams?part=snippet,cdn,contentDetails",
+    // `mine` lists only the reusable ones, for one quota unit instead of the fifty of a new one.
+    let listed = google_json_typed(
+        "GET",
+        "https://www.googleapis.com/youtube/v3/liveStreams?part=id,snippet,cdn&mine=true&maxResults=50",
         token,
-        Some(&body),
+        None,
     )?;
-    let v: Value = serde_json::from_str(&resp).map_err(|_| GoogleError::InvalidResponse)?;
+    let listed: Value = serde_json::from_str(&listed).map_err(|_| GoogleError::InvalidResponse)?;
+    let v = match youtube_existing_stream(&listed) {
+        Some(stream) => stream.clone(),
+        None => {
+            let body = json!({
+                "snippet": { "title": YT_STREAM_TITLE },
+                "cdn": { "ingestionType": "rtmp", "resolution": "variable", "frameRate": "variable" },
+                "contentDetails": { "isReusable": true }
+            });
+            let created = google_json_typed(
+                "POST",
+                "https://www.googleapis.com/youtube/v3/liveStreams?part=snippet,cdn,contentDetails",
+                token,
+                Some(&body),
+            )?;
+            serde_json::from_str(&created).map_err(|_| GoogleError::InvalidResponse)?
+        }
+    };
     let id = v
         .get("id")
         .and_then(|x| x.as_str())
@@ -1115,6 +1149,7 @@ struct YoutubeBroadcastRemote {
     token: Option<String>,
     privacy: String,
     made_for_kids: bool,
+    has_cover: bool,
 }
 
 impl YoutubeBroadcastRemote {
@@ -1124,6 +1159,7 @@ impl YoutubeBroadcastRemote {
             token,
             privacy: "public".to_string(),
             made_for_kids: false,
+            has_cover: false,
         }
     }
     fn token(&self) -> Result<&str, BroadcastError> {
@@ -1139,8 +1175,12 @@ fn youtube_remote_state(value: &Value, expected_id: &str) -> Result<RemoteState,
         .pointer("/status/lifeCycleStatus")
         .and_then(Value::as_str)
     {
-        Some("created") => Ok(RemoteState::Created),
-        Some("ready") => Ok(RemoteState::Ready),
+        Some("created" | "ready") => Ok(RemoteState::Unused {
+            private: value
+                .pointer("/status/privacyStatus")
+                .and_then(Value::as_str)
+                == Some("private"),
+        }),
         Some("live") => Ok(RemoteState::Live),
         Some("testing") => Ok(RemoteState::Testing),
         Some("complete") => Ok(RemoteState::Complete),
@@ -1150,11 +1190,25 @@ fn youtube_remote_state(value: &Value, expected_id: &str) -> Result<RemoteState,
     }
 }
 
-fn youtube_broadcast_body(title: &str, start: &str, privacy: &str, made_for_kids: bool) -> Value {
+fn youtube_broadcast_snippet(title: &str, start: &str) -> Value {
     let title: String = title.chars().take(100).collect();
+    json!({ "title": title, "scheduledStartTime": start })
+}
+
+/// YouTube takes the audience only when it creates a broadcast, and never takes a cover back.
+fn youtube_can_become(videos: &Value, made_for_kids: bool, has_cover: bool) -> bool {
+    let Some(video) = videos.pointer("/items/0") else {
+        return false;
+    };
+    let is = |path| video.pointer(path).and_then(Value::as_bool) == Some(true);
+    is("/status/selfDeclaredMadeForKids") == made_for_kids
+        && (has_cover || !is("/contentDetails/hasCustomThumbnail"))
+}
+
+fn youtube_broadcast_body(title: &str, start: &str, privacy: &str, made_for_kids: bool) -> Value {
     // Disable auto-stop so a long interruption remains recoverable; stop explicitly instead.
     json!({
-        "snippet": { "title": title, "scheduledStartTime": start },
+        "snippet": youtube_broadcast_snippet(title, start),
         "status": { "privacyStatus": privacy, "selfDeclaredMadeForKids": made_for_kids },
         "contentDetails": {
             "enableAutoStart": true,
@@ -1164,10 +1218,15 @@ fn youtube_broadcast_body(title: &str, start: &str, privacy: &str, made_for_kids
     })
 }
 
+/// YouTube requires a future scheduled start.
+fn youtube_next_start() -> String {
+    rfc3339_utc(now_ms() / 1000 + 60)
+}
+
 impl youtube_broadcast::Remote for YoutubeBroadcastRemote {
     fn create(&mut self, title: &str) -> Result<String, BroadcastError> {
         let token = self.token()?;
-        let start = rfc3339_utc(now_ms() / 1000 + 60); // YouTube requires a future scheduled start.
+        let start = youtube_next_start();
         let body = youtube_broadcast_body(title, &start, &self.privacy, self.made_for_kids);
         let resp = google_json_typed(
         "POST",
@@ -1183,6 +1242,53 @@ impl youtube_broadcast::Remote for YoutubeBroadcastRemote {
             .ok_or(GoogleError::InvalidResponse)?
             .to_string();
         Ok(broadcast_id)
+    }
+
+    fn reuse(&mut self, id: &str, title: &str) -> Result<bool, BroadcastError> {
+        let token = self.token()?;
+        let url = format!(
+            "https://www.googleapis.com/youtube/v3/videos?part=status,contentDetails&id={}",
+            pct(id)
+        );
+        let videos = google_json_typed("GET", &url, token, None)?;
+        let videos: Value =
+            serde_json::from_str(&videos).map_err(|_| GoogleError::InvalidResponse)?;
+        if !youtube_can_become(&videos, self.made_for_kids, self.has_cover) {
+            return Ok(false);
+        }
+        let body = json!({
+            "id": id,
+            "snippet": youtube_broadcast_snippet(title, &youtube_next_start()),
+            "status": { "privacyStatus": self.privacy }
+        });
+        google_json_typed(
+            "PUT",
+            "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,snippet,status",
+            token,
+            Some(&body),
+        )?;
+        Ok(true)
+    }
+
+    fn hide(&mut self, id: &str) -> Result<(), BroadcastError> {
+        let body = json!({ "id": id, "status": { "privacyStatus": "private" } });
+        google_json_typed(
+            "PUT",
+            "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=id,status",
+            self.token()?,
+            Some(&body),
+        )?;
+        Ok(())
+    }
+
+    fn release(&mut self, id: &str) -> Result<(), BroadcastError> {
+        // Without a stream ID, YouTube removes the binding.
+        let url = format!(
+            "https://www.googleapis.com/youtube/v3/liveBroadcasts/bind?id={}&part=id,contentDetails",
+            pct(id)
+        );
+        google_json_typed("POST", &url, self.token()?, None)?;
+        Ok(())
     }
 
     fn status(&mut self, id: &str) -> Result<RemoteState, BroadcastError> {
@@ -1226,12 +1332,7 @@ impl youtube_broadcast::Remote for YoutubeBroadcastRemote {
             if !e.is_missing_stream() {
                 return Err(e.into());
             }
-            keys::clear_keys(&[
-                "youtube_stream_id",
-                "youtube_ingest_addr",
-                "youtube_stream_key",
-            ])
-            .map_err(|_| BroadcastError::Vault)?;
+            keys::clear_keys(&YT_STREAM_KEYS).map_err(|_| BroadcastError::Vault)?;
             let s = youtube_reusable_stream(token)?;
             sid = s.0;
             addr = s.1;
@@ -1269,6 +1370,10 @@ impl youtube_broadcast::Remote for YoutubeBroadcastRemote {
                 .ok_or(GoogleError::InvalidResponse)?,
         )?)
     }
+
+    fn pause(&mut self) {
+        std::thread::sleep(Duration::from_millis(2_500));
+    }
 }
 
 pub(crate) struct YoutubeBroadcast {
@@ -1285,6 +1390,7 @@ pub(crate) fn youtube_provision_broadcast(
     title: &str,
     privacy: &str,
     made_for_kids: bool,
+    has_cover: bool,
     generation: u64,
     opening: Opening,
 ) -> Result<YoutubeBroadcast, String> {
@@ -1303,6 +1409,7 @@ pub(crate) fn youtube_provision_broadcast(
         token: youtube_token(app),
         privacy: privacy.to_string(),
         made_for_kids,
+        has_cover,
     };
     let opened = recovery
         .provision(
@@ -1560,6 +1667,67 @@ mod tests {
             Some(100)
         );
         assert_eq!(body["status"]["selfDeclaredMadeForKids"], false);
+    }
+
+    #[test]
+    fn an_unused_broadcast_becomes_the_next_live_only_with_the_same_audience_and_no_old_cover() {
+        let videos = |kids: Value, cover: Value| {
+            json!({ "items": [{
+                "status": { "selfDeclaredMadeForKids": kids },
+                "contentDetails": { "hasCustomThumbnail": cover }
+            }] })
+        };
+        let plain = videos(json!(false), json!(false));
+        assert!(youtube_can_become(&plain, false, false));
+        assert!(youtube_can_become(&plain, false, true));
+        assert!(!youtube_can_become(&plain, true, false));
+        assert!(youtube_can_become(
+            &videos(Value::Null, Value::Null),
+            false,
+            false
+        ));
+
+        let kids = videos(json!(true), json!(false));
+        assert!(youtube_can_become(&kids, true, false));
+        assert!(!youtube_can_become(&kids, false, false));
+
+        let covered = videos(json!(false), json!(true));
+        assert!(youtube_can_become(&covered, false, true), "replaced");
+        assert!(!youtube_can_become(&covered, false, false), "removed");
+
+        assert!(!youtube_can_become(&json!({ "items": [] }), false, false));
+    }
+
+    #[test]
+    fn a_new_sign_in_finds_the_stream_an_earlier_one_created() {
+        let stream = |id: &str, title: &str, kind: &str| json!({ "id": id, "snippet": { "title": title }, "cdn": { "ingestionType": kind } });
+        let listed = json!({ "items": [
+            stream("default", "Default stream key", "rtmp"),
+            stream("other-kind", YT_STREAM_TITLE, "hls"),
+            stream("ours", YT_STREAM_TITLE, "rtmp"),
+        ] });
+        assert_eq!(youtube_existing_stream(&listed).unwrap()["id"], "ours");
+        let none = json!({ "items": [stream("default", "Default stream key", "rtmp")] });
+        assert!(youtube_existing_stream(&none).is_none());
+        assert!(youtube_existing_stream(&json!({})).is_none());
+    }
+
+    #[test]
+    fn youtube_status_tells_whether_an_unused_broadcast_is_on_the_channel_page() {
+        for (lifecycle, privacy, private) in [
+            ("created", "public", false),
+            ("ready", "unlisted", false),
+            ("ready", "private", true),
+        ] {
+            let value = json!({
+                "id": "old-id",
+                "status": { "lifeCycleStatus": lifecycle, "privacyStatus": privacy }
+            });
+            assert_eq!(
+                youtube_remote_state(&value, "old-id"),
+                Ok(RemoteState::Unused { private })
+            );
+        }
     }
 
     #[test]

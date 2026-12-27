@@ -1,8 +1,8 @@
 use super::broadcasts::{self, close_auto_broadcasts_later, close_or_notify, CurrentLive, Opened};
 use super::encoders::detect_hw_encoder;
 use super::ingest_slate::{
-    brb_slate_file, brb_slate_has_audio, first_unavailable_port, log_mediamtx_line,
-    mark_port_failure, mediamtx_api_answers, mediamtx_config_path, mediamtx_paths_full,
+    brb_slate_file, first_unavailable_port, log_mediamtx_line, mark_port_failure,
+    mediamtx_api_answers, mediamtx_config_path, mediamtx_paths_full, video_slate,
     wait_mediamtx_ready, EngineFailure, MEDIAMTX_READY_TIMEOUT,
 };
 use super::live_status::{
@@ -16,7 +16,8 @@ use super::{capture_native_error, kill_sidecar, notify, now_ms, OBS_WS_HOST};
 use crate::chat;
 use crate::config::{InputFeed, Target};
 use crate::engine::{
-    self, EncoderLine, EncoderLog, EngineSnapshot, LiveOutputs, Parking, SceneSlots, TargetStatus,
+    self, EncoderLine, EncoderLog, EngineSnapshot, LiveOutputs, Parking, PauseView, SceneSlots,
+    TargetStatus,
 };
 use crate::engine_policy::{
     brb_slate_is_video, classify_target_line, hardware_encoder_failed, is_current_live,
@@ -427,13 +428,15 @@ async fn start_engine_inner(
             let prepare_slate = async {
                 let spec = spec?;
                 let handle = app.clone();
-                let file = tauri::async_runtime::spawn_blocking(move || brb_slate_file(&handle))
-                    .await
-                    .ok()?;
+                let (file, view) = tauri::async_runtime::spawn_blocking(move || {
+                    let file = brb_slate_file(&handle);
+                    let view = crate::pause_card::prepare(&handle, file.as_deref());
+                    (file, view)
+                })
+                .await
+                .ok()?;
                 let slate = if let Some(path) = file.as_deref().filter(|p| brb_slate_is_video(p)) {
-                    let path = path.to_string_lossy().into_owned();
-                    let has_audio = brb_slate_has_audio(&app, &path).await;
-                    crate::compositor::Slate::Video { path, has_audio }
+                    video_slate(&app, path.to_string_lossy().into_owned()).await
                 } else {
                     let handle = app.clone();
                     let frame = tauri::async_runtime::spawn_blocking(move || {
@@ -443,7 +446,7 @@ async fn start_engine_inner(
                     .ok()?;
                     crate::compositor::Slate::Still(frame.into())
                 };
-                Some((spec, slate))
+                Some((spec, slate, view))
             };
             tokio::join!(hw, prepare_slate)
         }
@@ -635,7 +638,7 @@ async fn start_engine_inner(
 
     // Listening before OBS starts to stream is what tells exactly when its timestamps begin.
     let follow_scenes = Arc::new(AtomicBool::new(
-        enabled.iter().any(|t| SceneSlots::of(t).is_some()),
+        enabled.iter().any(|t| SceneSlots::of(t, None).is_some()),
     ));
     let (app_s, run_s, follow_s) = (app.clone(), running.clone(), follow_scenes.clone());
     let obs_password = config.settings.obs_password.clone();
@@ -829,6 +832,7 @@ async fn start_engine_inner(
                             "recording: insufficient disk space at {}; skipping recording",
                             dir.display()
                         );
+                        session::record_rec_end(&sp, 1, recorder::REASON_DISK);
                         let _ = app.emit(
                             "recorder://status",
                             serde_json::json!({ "kind": "diskFull", "detail": null }),
@@ -868,9 +872,12 @@ async fn start_engine_inner(
                         ));
                     }
                 }
-                (None, _) => {
+                (None, sp) => {
                     // Do not silently recreate or substitute a missing configured recording directory.
                     log::warn!("recording: directory unavailable; streaming without recording");
+                    if let Some(sp) = sp {
+                        session::record_rec_end(&sp, 1, recorder::REASON_NO_DIR);
+                    }
                     let _ = app.emit(
                         "recorder://status",
                         serde_json::json!({ "kind": "noDir", "detail": null }),
@@ -900,9 +907,14 @@ async fn start_engine_inner(
             return Err(START_CANCELLED.into());
         }
     }
+    let follows_program = Arc::new(AtomicBool::new(
+        enabled.iter().any(|t| engine::crops_main_canvas(t)),
+    ));
+    let mut pause_view = None;
     if compositor_on {
-        let (spec, slate) =
+        let (spec, slate, view) =
             prepared_slate.ok_or_else(|| "Failed to prepare the pause screen".to_owned())?;
+        pause_view = Some(view);
         let force_brb = Arc::new(AtomicBool::new(false));
         let (program, shows) = std::sync::mpsc::channel();
         {
@@ -921,7 +933,7 @@ async fn start_engine_inner(
             force_slate: force_brb,
             config: config.clone(),
             program,
-            scene_crops: follow_scenes.clone(),
+            follows_program: follows_program.clone(),
         };
         let (app_c, run_c, sig_c, slate_c) = (
             app.clone(),
@@ -951,6 +963,7 @@ async fn start_engine_inner(
         &out_source,
         &vertical_source,
         hw_codec.as_deref(),
+        pause_view.as_ref(),
     );
     let inputs = crate::renditions::Inputs {
         running: &running,
@@ -962,7 +975,13 @@ async fn start_engine_inner(
     let converted_renditions = crate::renditions::start(&app, alternate, &inputs, "switch");
     let shared_renditions = crate::renditions::start(
         &app,
-        crate::renditions::plan(&config, &out_source, &vertical_source, hw_codec.as_deref()),
+        crate::renditions::plan(
+            &config,
+            &out_source,
+            &vertical_source,
+            hw_codec.as_deref(),
+            pause_view.as_ref(),
+        ),
         &inputs,
         "base",
     );
@@ -980,6 +999,8 @@ async fn start_engine_inner(
         reads_vertical,
         follow_codec,
         follow_scenes,
+        follows_program,
+        pause_view,
     };
     for &t in &enabled {
         let mut target = t.clone();
@@ -1050,16 +1071,17 @@ async fn start_engine_inner(
     let run_o = running.clone();
     let configured = config.settings.obs_password.clone();
     std::thread::spawn(move || {
+        let mut attempts = crate::obs::StatsAttempts::default();
         while run_o.load(Ordering::Relaxed) {
             let (port, obs_pw) = crate::obs_env::connection(&configured);
-            crate::obs::poll_stats(
+            attempts.log(crate::obs::poll_stats(
                 OBS_WS_HOST,
                 port,
                 &obs_pw,
                 &run_o,
                 |stats| update_obs_stats(&app_o, stats),
                 super::obs::remember_game,
-            );
+            ));
             crate::wake::wait(&run_o, std::time::Duration::from_secs(5));
         }
     });
@@ -1130,6 +1152,7 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
     let source_cache = live.sources[input].clone();
     let mut changes = live.feeds.clone();
     let brb_flag = live.slate_on.clone();
+    let pause_view = live.pause_view.clone();
     let auto_codec = live.hw_codec.clone();
     // A mid-live re-encode follows the destination's preset, as per-platform mode would.
     let mut reencode_cfg = (*cfg).clone();
@@ -1216,6 +1239,7 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             }
             let transcoding = is_transcode || reencoding;
             let feed = changes.borrow()[input];
+            let pause = pause_view.as_ref().map(PauseView::usable);
             let mut args = if let Some(shared) = shared {
                 let codec = if transcoding {
                     Some(crate::platforms::VideoCodec::H264)
@@ -1237,6 +1261,7 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
                     Some(abr.current()),
                     &out_source,
                     auto_codec.as_deref(),
+                    pause,
                 )
             };
             let accelerated = if gpu_pipeline {
@@ -1258,7 +1283,7 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
             engine::shorten_conversion_probe(&mut args, feed.codec);
             // A shared encoder changes crops for the destinations that only relay it.
             let scenes = (transcoding && shared.is_none())
-                .then(|| SceneSlots::of(&target))
+                .then(|| SceneSlots::of(&target, pause))
                 .flatten()
                 .map(|scenes| {
                     let state = app_t.state::<AppState>();
@@ -1648,9 +1673,12 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
         live.reads_vertical.store(true, Ordering::Relaxed);
         crate::wake::notify();
     }
-    if SceneSlots::of(&target).is_some() {
+    if SceneSlots::of(&target, None).is_some() {
         live.follow_scenes.store(true, Ordering::Relaxed);
         crate::wake::notify();
+    }
+    if engine::crops_main_canvas(&target) {
+        live.follows_program.store(true, Ordering::Relaxed);
     }
     if follows_source_codec(&mode, &target) {
         live.follow_codec
@@ -1966,7 +1994,7 @@ fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) ->
     if let Some(path) = session_path {
         session::end_session(&path);
         if reason != "app_exit" {
-            session::summarize_later(path);
+            session::summarize_later(app.clone(), path);
         }
     }
     was_live

@@ -1,5 +1,12 @@
 import { GUIDE_KEY, TOPIC_KEY } from "../../lib/platformCheckText";
-import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AnimatePresence, m } from "framer-motion";
 import {
@@ -45,6 +52,7 @@ import { LeftOutTargets } from "./LeftOutTargets";
 import { LiveCounters } from "./LiveCounters";
 import { DESTINATION_UI } from "../../platforms/destinationUi";
 import { MiniStat, StatePill, Usage } from "./parts";
+import { useRoomAboveBar } from "./useRoomAboveBar";
 
 /** While on air: unified vital strip + per-platform status on the left, unified chat beside them. */
 export const LiveCockpit = memo(function LiveCockpit({
@@ -55,8 +63,8 @@ export const LiveCockpit = memo(function LiveCockpit({
   onNavigate?: (s: Screen) => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 @min-[68rem]:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex flex-col gap-4 @min-[50rem]:grid @min-[50rem]:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="@container relative z-10 flex min-w-0 flex-col gap-3 bg-bg">
         <VitalsStrip />
         <VerticalIngestBanner />
         <LiveTargetList targets={targets} onNavigate={onNavigate} />
@@ -338,7 +346,7 @@ const LiveTargetRow = memo(function LiveTargetRow({
   return (
     <Card
       className={cn(
-        "flex flex-wrap items-center gap-3.5 border border-l-4 py-3 pl-3.5 transition-colors",
+        "flex flex-wrap items-center gap-x-3.5 border border-l-4 py-2.5 pl-3.5 transition-colors @min-[34rem]:gap-y-3.5 @min-[34rem]:py-3",
         accentCls,
         paused && "opacity-70",
       )}
@@ -410,8 +418,8 @@ const LiveTargetRow = memo(function LiveTargetRow({
         )}
       </div>
       {flowing && (
-        <details className="min-w-0">
-          <summary className="cursor-pointer py-2 text-xs font-bold text-ink-muted">
+        <details className="order-last min-w-0 basis-full @min-[34rem]:order-none @min-[34rem]:basis-auto">
+          <summary className="cursor-pointer py-1 text-xs font-bold text-ink-muted @min-[34rem]:py-2">
             {t("live.stats")} · {fmt.bitrate(st.bitrateKbps ?? 0)}
             {(st.droppedFrames ?? 0) > 0 && (
               <span className="text-warn">
@@ -646,6 +654,8 @@ function LiveChatPanel({ onNavigate }: { onNavigate?: (s: Screen) => void }) {
       settings.chatFontSize,
     ],
   );
+  const place = useRef<HTMLDivElement>(null);
+  const room = useRoomAboveBar(place, connected);
   const connect = async () => {
     setConnecting(true);
     try {
@@ -658,79 +668,85 @@ function LiveChatPanel({ onNavigate }: { onNavigate?: (s: Screen) => void }) {
   };
 
   return (
-    <Card
+    <div
+      ref={place}
+      style={room}
       className={cn(
-        "flex min-w-0 flex-col overflow-hidden p-0",
-        connected
-          ? "h-[28rem] xl:sticky xl:top-0 xl:h-[calc(100vh-15rem)] xl:min-h-[22rem]"
-          : "xl:self-start",
+        "min-w-0 @min-[50rem]:self-start",
+        connected && "sticky h-[28rem] @min-[50rem]:top-0",
       )}
     >
-      <div className="flex items-center gap-2 border-b border-border-soft px-4 py-3">
-        <MessageSquare className="size-4 text-brass" />
-        <h3 className="text-base">{t("golive.chat.title")}</h3>
-        {connected && (
-          <span className="flex items-center gap-1 text-xs font-semibold text-ok">
-            <span className="size-1.5 rounded-full bg-ok" />
-            {t("golive.chat.connected")}
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => onNavigate?.("chat")}
-          className="ml-auto flex items-center gap-0.5 text-xs font-bold text-brass hover:underline"
-        >
-          {t("golive.chat.open")} <ChevronRight className="size-3.5" />
-        </button>
-      </div>
-      {connected ? (
-        <>
-          <LiveChatFeed
-            platformFilter={null}
-            view={view}
-            connected
-            className="min-h-0 flex-1"
-            aria-label={t("golive.chat.title")}
-          />
-          <ChatComposer compact />
-        </>
-      ) : (
-        <div className="grid flex-1 place-items-center px-6 py-8 text-center">
-          <div>
-            <span className="mx-auto mb-3 grid size-12 -rotate-3 place-items-center rounded-lg bg-surface-2 text-brass">
-              <Plug className="size-6" />
+      <Card className="flex h-full flex-col overflow-hidden p-0">
+        <div className="flex items-center gap-2 border-b border-border-soft px-4 py-3">
+          <MessageSquare className="size-4 text-brass" />
+          <h3 className="text-base">{t("golive.chat.title")}</h3>
+          {connected && (
+            <span className="flex items-center gap-1 text-xs font-semibold text-ok">
+              <span className="size-1.5 rounded-full bg-ok" />
+              {t("golive.chat.connected")}
             </span>
-            <p className="font-display text-lg font-extrabold">
-              {t(
-                hasSources ? "golive.chat.off.title" : "golive.chat.none.title",
-              )}
-            </p>
-            <p className="mx-auto mt-1 max-w-56 text-xs text-ink-muted">
-              {t(hasSources ? "golive.chat.off.body" : "golive.chat.none.body")}
-            </p>
-            {hasSources ? (
-              <Button
-                variant="primary"
-                size="sm"
-                className="mt-3"
-                onClick={() => void connect()}
-                loading={connecting}
-              >
-                {t("golive.chat.connect")}
-              </Button>
-            ) : (
-              <Button
-                variant="subtle"
-                size="sm"
-                className="mt-3"
-                onClick={() => onNavigate?.("chat")}
-              >
-                {t("golive.chat.setup")}
-              </Button>
-            )}
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate?.("chat")}
+            className="ml-auto flex items-center gap-0.5 text-xs font-bold text-brass hover:underline"
+          >
+            {t("golive.chat.open")} <ChevronRight className="size-3.5" />
+          </button>
         </div>
-      )}
-    </Card>
+        {connected ? (
+          <>
+            <LiveChatFeed
+              platformFilter={null}
+              view={view}
+              connected
+              className="min-h-0 flex-1"
+              aria-label={t("golive.chat.title")}
+            />
+            <ChatComposer compact />
+          </>
+        ) : (
+          <div className="grid flex-1 place-items-center px-6 py-8 text-center">
+            <div>
+              <span className="mx-auto mb-3 grid size-12 -rotate-3 place-items-center rounded-lg bg-surface-2 text-brass">
+                <Plug className="size-6" />
+              </span>
+              <p className="font-display text-lg font-extrabold">
+                {t(
+                  hasSources
+                    ? "golive.chat.off.title"
+                    : "golive.chat.none.title",
+                )}
+              </p>
+              <p className="mx-auto mt-1 max-w-56 text-xs text-ink-muted">
+                {t(
+                  hasSources ? "golive.chat.off.body" : "golive.chat.none.body",
+                )}
+              </p>
+              {hasSources ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => void connect()}
+                  loading={connecting}
+                >
+                  {t("golive.chat.connect")}
+                </Button>
+              ) : (
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => onNavigate?.("chat")}
+                >
+                  {t("golive.chat.setup")}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }

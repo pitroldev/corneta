@@ -2,6 +2,7 @@
 //!
 //! Google lifecycle: https://developers.google.com/youtube/v3/live/docs/liveBroadcasts
 //! Never delete automatically: a created/ready observation can become stale before the next request.
+//! One that never got a signal cannot be ended either, so it is hidden and becomes the next live.
 
 use super::error::GoogleError;
 use crate::i18n::Msg;
@@ -34,13 +35,23 @@ impl Error {
             Self::Cancelled => Msg::YoutubeCreationCancelled.now(),
         }
     }
+
+    /// YouTube does not accept the change. Everything else can work on another try.
+    fn is_refusal(self) -> bool {
+        matches!(
+            self,
+            Self::Api(error @ GoogleError::Http { status: 400 | 403 | 404, .. }) if !error.retryable()
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum RemoteState {
     Missing,
-    Created,
-    Ready,
+    /// Created, and no video put it on the air.
+    Unused {
+        private: bool,
+    },
     Live,
     Testing,
     Complete,
@@ -63,11 +74,45 @@ pub(super) trait Store {
 
 pub(super) trait Remote {
     fn create(&mut self, title: &str) -> Result<String, Error>;
+    /// Turns an unused broadcast into this live. False when YouTube has no way to.
+    fn reuse(&mut self, id: &str, title: &str) -> Result<bool, Error>;
+    /// Takes it off the channel page.
+    fn hide(&mut self, id: &str) -> Result<(), Error>;
+    /// Takes the stream back from it.
+    fn release(&mut self, id: &str) -> Result<(), Error>;
     fn status(&mut self, id: &str) -> Result<RemoteState, Error>;
     fn complete(&mut self, id: &str) -> Result<RemoteState, Error>;
     fn connect(&mut self, id: &str) -> Result<(String, String), Error>;
     /// Address and key of the stream a broadcast on the air already has; it takes no other.
     fn reconnect(&mut self, id: &str) -> Result<(String, String), Error>;
+    /// Gives YouTube a moment to finish what it is doing.
+    fn pause(&mut self);
+}
+
+/// A broadcast on its way to the air can only be ended once it gets there.
+const STARTING_LOOKS: u32 = 6;
+
+/// YouTube answers 503 to changes in the first seconds of a broadcast.
+const CHANGE_RETRIES: u32 = 3;
+
+fn change<R: Remote, T>(
+    remote: &mut R,
+    ask: impl Fn(&mut R) -> Result<T, Error>,
+) -> Result<T, Error> {
+    let mut answer = ask(remote);
+    for _ in 0..CHANGE_RETRIES {
+        if !matches!(answer, Err(Error::Api(error)) if error.is_backend()) {
+            break;
+        }
+        remote.pause();
+        answer = ask(remote);
+    }
+    answer
+}
+
+struct Unused {
+    id: String,
+    private: bool,
 }
 
 struct Pending {
@@ -78,6 +123,8 @@ struct Pending {
     resumable: bool,
     /// The owner found it open instead of creating it.
     resumed: bool,
+    /// Never on the air and already hidden: nothing to end, only to use in the next live.
+    unused: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -99,7 +146,7 @@ impl Recovery {
     fn load(&mut self, store: &mut impl Store) -> Result<(), Error> {
         if self.pending.is_none() {
             if let Some(raw) = store.read().map_err(|_| Error::Vault)? {
-                let mut resumable = false;
+                let (mut resumable, mut unused) = (false, false);
                 let id = if raw.starts_with('{') {
                     let value: serde_json::Value =
                         serde_json::from_str(&raw).map_err(|_| Error::Vault)?;
@@ -107,6 +154,7 @@ impl Recovery {
                         return Err(Error::Vault);
                     }
                     resumable = value["resumable"] == true;
+                    unused = value["unused"] == true;
                     match value.get("id") {
                         Some(serde_json::Value::Null) => None,
                         Some(serde_json::Value::String(id)) if valid_id(id) => Some(id.clone()),
@@ -122,6 +170,7 @@ impl Recovery {
                     owner: None,
                     resumable,
                     resumed: false,
+                    unused,
                 });
             }
         }
@@ -133,7 +182,8 @@ impl Recovery {
         store
             .write(
                 &serde_json::json!({
-                    "version": 1, "id": pending.id, "resumable": pending.resumable
+                    "version": 1, "id": pending.id,
+                    "resumable": pending.resumable, "unused": pending.unused
                 })
                 .to_string(),
             )
@@ -146,23 +196,80 @@ impl Recovery {
         Ok(())
     }
 
-    fn cleanup(&mut self, store: &mut impl Store, remote: &mut impl Remote) -> Result<(), Error> {
+    /// Ends what an earlier live left, or returns it when it was never on the air.
+    fn settle(
+        &mut self,
+        store: &mut impl Store,
+        remote: &mut impl Remote,
+    ) -> Result<Option<Unused>, Error> {
         self.load(store)?;
         let Some(pending) = &self.pending else {
-            return Ok(());
+            return Ok(None);
         };
-        let id = pending.id.as_deref().ok_or(Error::CreationUnknown)?;
-        match remote.status(id)? {
+        let id = pending.id.clone().ok_or(Error::CreationUnknown)?;
+        let mut state = remote.status(&id)?;
+        for _ in 0..STARTING_LOOKS {
+            if state != RemoteState::Starting {
+                break;
+            }
+            remote.pause();
+            state = remote.status(&id)?;
+        }
+        match state {
             RemoteState::Missing | RemoteState::Complete | RemoteState::Revoked => {}
-            RemoteState::Live | RemoteState::Testing => match remote.complete(id)? {
+            RemoteState::Live | RemoteState::Testing => match remote.complete(&id)? {
                 RemoteState::Missing | RemoteState::Complete | RemoteState::Revoked => {}
                 _ => return Err(Error::Pending),
             },
-            RemoteState::Created | RemoteState::Ready | RemoteState::Starting => {
-                return Err(Error::Pending)
-            }
+            RemoteState::Unused { private } => return Ok(Some(Unused { id, private })),
+            RemoteState::Starting => return Err(Error::Pending),
         }
-        self.forget(store)
+        self.forget(store)?;
+        Ok(None)
+    }
+
+    fn cleanup(&mut self, store: &mut impl Store, remote: &mut impl Remote) -> Result<(), Error> {
+        let Some(left) = self.settle(store, remote)? else {
+            return Ok(());
+        };
+        if !left.private {
+            change(remote, |remote| remote.hide(&left.id))?;
+        }
+        self.pending = Some(Pending {
+            id: Some(left.id),
+            owner: None,
+            resumable: false,
+            resumed: false,
+            unused: true,
+        });
+        self.save(store)
+    }
+
+    /// Whether the next live can go to a broadcast that was never on the air. One that YouTube
+    /// will not change is forgotten, for a new one to take its place.
+    fn take_over(
+        &mut self,
+        left: &Unused,
+        title: &str,
+        store: &mut impl Store,
+        remote: &mut impl Remote,
+    ) -> Result<bool, Error> {
+        match change(remote, |remote| remote.reuse(&left.id, title)) {
+            Ok(false) => {}
+            Err(error) if error.is_refusal() => {}
+            answer => return answer,
+        }
+        let unless_refused = |answer: Result<(), Error>| match answer {
+            Err(error) if error.is_refusal() => Ok(()),
+            answer => answer,
+        };
+        if !left.private {
+            unless_refused(change(remote, |remote| remote.hide(&left.id)))?;
+        }
+        // Bound to the same stream, it would go on the air together with the new one.
+        unless_refused(change(remote, |remote| remote.release(&left.id)))?;
+        self.forget(store)?;
+        Ok(false)
     }
 
     /// The broadcast a dropped live left, for the caller to ask YouTube whether it is still open.
@@ -234,17 +341,28 @@ impl Recovery {
                 Opening::Rehearsal | Opening::New => {}
             }
         }
-        self.cleanup(store, remote)?;
+        let left = self.settle(store, remote)?;
         if !current() {
             return Err(Error::Cancelled);
         }
         let resumable = opening != Opening::Rehearsal;
-        self.pending = Some(Pending {
-            id: None,
+        let ours = |id| Pending {
+            id,
             owner: Some(generation),
             resumable,
             resumed: false,
-        });
+            unused: false,
+        };
+        if let Some(left) = left {
+            if self.take_over(&left, title, store, remote)? {
+                self.pending = Some(ours(Some(left.id.clone())));
+                return self.connect(left.id, &current, store, remote);
+            }
+            if !current() {
+                return Err(Error::Cancelled);
+            }
+        }
+        self.pending = Some(ours(None));
         // A restart after a lost POST response must not create a duplicate broadcast.
         if let Err(error) = self.save(store) {
             self.pending = None;
@@ -263,12 +381,18 @@ impl Recovery {
                 return Err(Error::CreationUnknown);
             }
         };
-        self.pending = Some(Pending {
-            id: Some(id.clone()),
-            owner: Some(generation),
-            resumable,
-            resumed: false,
-        });
+        self.pending = Some(ours(Some(id.clone())));
+        self.connect(id, &current, store, remote)
+    }
+
+    /// Gives the pending broadcast the stream this live sends to.
+    fn connect(
+        &mut self,
+        id: String,
+        current: &impl Fn() -> bool,
+        store: &mut impl Store,
+        remote: &mut impl Remote,
+    ) -> Result<Provisioned, Error> {
         if let Err(error) = self.save(store) {
             // Keep the ID in memory and the unknown-creation marker on disk if compensation fails.
             let _ = self.cleanup(store, remote);
@@ -341,6 +465,7 @@ impl Recovery {
         self.load(store)?;
         Ok(match &self.pending {
             None => "none",
+            Some(pending) if pending.unused => "none",
             Some(pending) if pending.id.is_some() => "pending",
             Some(_) => "unknown",
         })
@@ -406,20 +531,31 @@ mod tests {
             }
         }
     }
+    /// Created with the audience and the privacy of a public live.
+    const READY: RemoteState = RemoteState::Unused { private: false };
+
     struct FakeRemote {
         state: RemoteState,
+        /// Told before `state`, one per question.
+        first: Vec<RemoteState>,
         error: Option<Error>,
         create_error: Option<Error>,
         transition_error: Option<Error>,
+        reuse: Result<bool, Error>,
+        /// Refused this many times before YouTube takes a change.
+        too_soon: usize,
         calls: Vec<&'static str>,
     }
     impl FakeRemote {
         fn new(state: RemoteState) -> Self {
             Self {
                 state,
+                first: vec![],
                 error: None,
                 create_error: None,
                 transition_error: None,
+                reuse: Ok(true),
+                too_soon: 0,
                 calls: vec![],
             }
         }
@@ -427,15 +563,44 @@ mod tests {
             self.calls.push(name);
             self.error.map_or(Ok(()), Err)
         }
+        fn change(&mut self, name: &'static str) -> Result<(), Error> {
+            self.call(name)?;
+            if self.too_soon > 0 {
+                self.too_soon -= 1;
+                return Err(http(503, GoogleReason::Backend));
+            }
+            Ok(())
+        }
+    }
+    fn http(status: u16, reason: GoogleReason) -> Error {
+        Error::Api(GoogleError::Http { status, reason })
     }
     impl Remote for FakeRemote {
         fn create(&mut self, _: &str) -> Result<String, Error> {
             self.call("create")?;
             self.create_error.map_or(Ok("new-id".into()), Err)
         }
+        fn reuse(&mut self, _: &str, _: &str) -> Result<bool, Error> {
+            self.change("reuse")?;
+            self.reuse
+        }
+        fn hide(&mut self, _: &str) -> Result<(), Error> {
+            self.change("hide")?;
+            if let RemoteState::Unused { private } = &mut self.state {
+                *private = true;
+            }
+            Ok(())
+        }
+        fn release(&mut self, _: &str) -> Result<(), Error> {
+            self.change("release")
+        }
         fn status(&mut self, _: &str) -> Result<RemoteState, Error> {
             self.call("status")?;
-            Ok(self.state)
+            Ok(if self.first.is_empty() {
+                self.state
+            } else {
+                self.first.remove(0)
+            })
         }
         fn complete(&mut self, _: &str) -> Result<RemoteState, Error> {
             self.call("complete")?;
@@ -448,6 +613,9 @@ mod tests {
         fn reconnect(&mut self, _: &str) -> Result<(String, String), Error> {
             self.call("reconnect")?;
             Ok(("address".into(), "fixture-key".into()))
+        }
+        fn pause(&mut self) {
+            self.calls.push("pause");
         }
     }
     fn pending_store() -> MemoryStore {
@@ -489,11 +657,10 @@ mod tests {
     }
 
     #[test]
-    fn scheduled_or_starting_broadcasts_are_preserved_for_studio_review() {
+    fn only_a_broadcast_that_is_over_is_forgotten() {
         for state in [
             RemoteState::Missing,
-            RemoteState::Created,
-            RemoteState::Ready,
+            READY,
             RemoteState::Live,
             RemoteState::Testing,
             RemoteState::Complete,
@@ -502,15 +669,184 @@ mod tests {
         ] {
             let mut store = pending_store();
             let mut remote = FakeRemote::new(state);
-            let result = Recovery::new().stop(1, LiveEnd::Finished, &mut store, &mut remote);
-            let pending = matches!(
-                state,
-                RemoteState::Created | RemoteState::Ready | RemoteState::Starting
-            );
-            assert!(!remote.calls.contains(&"delete"));
-            assert_eq!(store.value.is_none(), !pending);
-            assert_eq!(result.is_ok(), !pending);
+            let mut recovery = Recovery::new();
+            let result = recovery.stop(1, LiveEnd::Finished, &mut store, &mut remote);
+            let starting = state == RemoteState::Starting;
+            assert_eq!(store.value.is_some(), starting || state == READY);
+            assert_eq!(result.is_err(), starting);
+            let told = if starting { "pending" } else { "none" };
+            assert_eq!(recovery.status(&mut store), Ok(told));
+            assert_eq!(Recovery::new().status(&mut store), Ok(told));
         }
+    }
+
+    #[test]
+    fn a_start_cancelled_before_the_signal_is_hidden_and_becomes_the_next_live() {
+        for opening in [Opening::New, Opening::Resume, Opening::Rehearsal] {
+            let mut store = MemoryStore::default();
+            let mut remote = FakeRemote::new(READY);
+            let mut recovery = Recovery::new();
+            recovery
+                .provision(1, opening, || true, &mut store, &mut remote, "title")
+                .unwrap();
+            recovery
+                .stop(1, LiveEnd::NeverAired, &mut store, &mut remote)
+                .unwrap();
+            assert_eq!(remote.calls, ["create", "connect", "status", "hide"]);
+            assert_eq!(recovery.status(&mut store), Ok("none"));
+
+            // Also after the app is opened again.
+            let mut restarted = Recovery::new();
+            assert_eq!(restarted.waiting(&mut store), Ok(None));
+            remote.calls.clear();
+            let next = restarted
+                .provision(1, Opening::New, || true, &mut store, &mut remote, "title")
+                .unwrap();
+            assert_eq!(next.id, "new-id");
+            assert!(
+                !next.resumed,
+                "it needs the title and the cover of this live"
+            );
+            assert_eq!(remote.calls, ["status", "reuse", "connect"]);
+            assert_eq!(restarted.status(&mut store), Ok("pending"));
+            assert_eq!(
+                Recovery::new().waiting(&mut store),
+                Ok(Some("new-id")),
+                "if this one drops, the next goes back to it"
+            );
+
+            remote.state = RemoteState::Live;
+            restarted
+                .stop(1, LiveEnd::Finished, &mut store, &mut remote)
+                .unwrap();
+            assert!(store.value.is_none());
+        }
+    }
+
+    #[test]
+    fn a_broadcast_already_out_of_sight_costs_no_other_change() {
+        let mut store = MemoryStore::default();
+        let mut remote = FakeRemote::new(RemoteState::Unused { private: true });
+        let mut recovery = Recovery::new();
+        recovery
+            .provision(
+                1,
+                Opening::Rehearsal,
+                || true,
+                &mut store,
+                &mut remote,
+                "title",
+            )
+            .unwrap();
+        recovery
+            .stop(1, LiveEnd::Finished, &mut store, &mut remote)
+            .unwrap();
+        assert_eq!(remote.calls, ["create", "connect", "status"]);
+    }
+
+    #[test]
+    fn a_broadcast_youtube_will_not_change_gives_way_to_a_new_one() {
+        for (state, reuse, calls) in [
+            (
+                RemoteState::Unused { private: true },
+                Ok(false),
+                &["status", "reuse", "release", "create", "connect"][..],
+            ),
+            (
+                READY,
+                Err(http(403, GoogleReason::Unknown)),
+                &["status", "reuse", "hide", "release", "create", "connect"],
+            ),
+            (
+                READY,
+                Err(http(404, GoogleReason::BroadcastMissing)),
+                &["status", "reuse", "hide", "release", "create", "connect"],
+            ),
+        ] {
+            let mut store = pending_store();
+            let mut remote = FakeRemote::new(state);
+            remote.reuse = reuse;
+            let opened = Recovery::new()
+                .provision(1, Opening::New, || true, &mut store, &mut remote, "title")
+                .unwrap();
+            assert_eq!(opened.id, "new-id");
+            assert_eq!(remote.calls, calls);
+            assert_eq!(
+                Recovery::new().waiting(&mut store),
+                Ok(Some("new-id")),
+                "the old one is forgotten"
+            );
+        }
+    }
+
+    #[test]
+    fn a_failure_that_passes_keeps_the_unused_broadcast_for_the_next_try() {
+        for error in [
+            Error::SignIn,
+            Error::Api(GoogleError::Transport),
+            http(403, GoogleReason::DailyQuota),
+            http(401, GoogleReason::Unknown),
+        ] {
+            let mut store = pending_store();
+            let mut remote = FakeRemote::new(READY);
+            remote.reuse = Err(error);
+            let mut recovery = Recovery::new();
+            assert_eq!(
+                recovery.provision(1, Opening::New, || true, &mut store, &mut remote, "title"),
+                Err(error)
+            );
+            assert_eq!(remote.calls, ["status", "reuse"]);
+            assert_eq!(store.value.as_deref(), Some("old-id"));
+
+            remote.reuse = Ok(true);
+            let opened = recovery
+                .provision(1, Opening::New, || true, &mut store, &mut remote, "title")
+                .unwrap();
+            assert_eq!(opened.id, "old-id");
+        }
+    }
+
+    #[test]
+    fn a_change_that_comes_too_soon_is_asked_again() {
+        let mut store = pending_store();
+        let mut remote = FakeRemote::new(READY);
+        remote.too_soon = 2;
+        let mut recovery = Recovery::new();
+        recovery
+            .stop(1, LiveEnd::NeverAired, &mut store, &mut remote)
+            .unwrap();
+        assert_eq!(
+            remote.calls,
+            ["status", "hide", "pause", "hide", "pause", "hide"]
+        );
+
+        let mut store = pending_store();
+        let mut remote = FakeRemote::new(READY);
+        remote.too_soon = usize::MAX;
+        let mut recovery = Recovery::new();
+        assert!(recovery
+            .stop(1, LiveEnd::NeverAired, &mut store, &mut remote)
+            .is_err());
+        assert_eq!(
+            recovery.status(&mut store),
+            Ok("pending"),
+            "it may still be on the channel page"
+        );
+    }
+
+    #[test]
+    fn a_broadcast_on_its_way_to_the_air_is_ended_once_it_gets_there() {
+        let mut store = pending_store();
+        let mut remote = FakeRemote::new(RemoteState::Live);
+        remote.first = vec![RemoteState::Starting; 2];
+        Recovery::new()
+            .stop(1, LiveEnd::NeverAired, &mut store, &mut remote)
+            .unwrap();
+        assert_eq!(
+            remote.calls,
+            ["status", "pause", "status", "pause", "status", "complete"]
+        );
+        assert!(store.value.is_none());
     }
 
     #[test]
@@ -561,7 +897,7 @@ mod tests {
                 fail_write: Some(1),
                 ..Default::default()
             };
-            let mut remote = FakeRemote::new(RemoteState::Created);
+            let mut remote = FakeRemote::new(READY);
             assert_eq!(
                 Recovery::new().provision(
                     1,
@@ -583,19 +919,19 @@ mod tests {
             fail_write: Some(2),
             ..Default::default()
         };
-        let mut remote = FakeRemote::new(RemoteState::Created);
+        let mut remote = FakeRemote::new(READY);
         assert_eq!(
             Recovery::new().provision(1, Opening::New, || true, &mut store, &mut remote, "title"),
             Err(Error::Vault)
         );
-        assert_eq!(remote.calls, ["create", "status"]);
+        assert_eq!(remote.calls, ["create", "status", "hide"]);
         assert!(store.value.is_some());
     }
 
     #[test]
     fn lost_creation_response_survives_restart_and_requires_explicit_stopped_ack() {
         let mut store = MemoryStore::default();
-        let mut remote = FakeRemote::new(RemoteState::Created);
+        let mut remote = FakeRemote::new(READY);
         remote.create_error = Some(Error::Api(GoogleError::Transport));
         assert_eq!(
             Recovery::new().provision(1, Opening::New, || true, &mut store, &mut remote, "title"),
@@ -625,7 +961,7 @@ mod tests {
     #[test]
     fn definitive_creation_rejection_clears_marker_and_allows_retry() {
         let mut store = MemoryStore::default();
-        let mut remote = FakeRemote::new(RemoteState::Created);
+        let mut remote = FakeRemote::new(READY);
         remote.create_error = Some(Error::Api(GoogleError::Http {
             status: 401,
             reason: GoogleReason::Permission,
@@ -661,7 +997,7 @@ mod tests {
     #[test]
     fn cancellation_during_creation_never_binds_and_preserves_recovery() {
         let mut store = MemoryStore::default();
-        let mut remote = FakeRemote::new(RemoteState::Created);
+        let mut remote = FakeRemote::new(READY);
         let checks = Cell::new(0);
         let result = Recovery::new().provision(
             1,
@@ -676,7 +1012,7 @@ mod tests {
             "title",
         );
         assert_eq!(result, Err(Error::Cancelled));
-        assert_eq!(remote.calls, ["create", "status"]);
+        assert_eq!(remote.calls, ["create", "status", "hide"]);
         assert!(store.value.is_some());
     }
 
@@ -689,7 +1025,7 @@ mod tests {
                 Opening::Resume,
                 || true,
                 &mut store,
-                &mut FakeRemote::new(RemoteState::Ready),
+                &mut FakeRemote::new(READY),
                 "title",
             )
             .unwrap();

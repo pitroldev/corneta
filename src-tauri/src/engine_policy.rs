@@ -330,6 +330,31 @@ pub(crate) fn brb_slate_is_video(p: &Path) -> bool {
     )
 }
 
+/// The matrix for `scale` to read a video with, from what FFmpeg says of the file. One that names none
+/// is BT.709 to players, while the filter would take it as BT.601.
+pub(crate) fn video_matrix(probe: &str) -> &'static str {
+    const OTHERS: [&str; 6] = [
+        "fcc",
+        "bt470bg",
+        "smpte170m",
+        "smpte240m",
+        "bt2020nc",
+        "bt2020c",
+    ];
+    let named = probe
+        .lines()
+        .find(|line| line.contains(": Video: "))
+        .is_some_and(|line| {
+            line.split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|word| OTHERS.contains(&word))
+        });
+    if named {
+        "auto"
+    } else {
+        "bt709"
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Feed {
     pub ready: bool,
@@ -1296,6 +1321,30 @@ mod tests {
         assert!(brb_slate_is_video(Path::new("/x/brb-slate.mp4")));
         assert!(brb_slate_is_video(Path::new("/x/brb-slate.MOV")));
         assert!(!brb_slate_is_video(Path::new("/x/brb-slate.png")));
+    }
+
+    #[test]
+    fn a_video_is_read_with_its_own_matrix_and_as_hd_when_it_names_none() {
+        let of = |colours: &str| {
+            video_matrix(&format!(
+                "  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), {colours}, 1920x1080\n  Stream #0:1: Video: mjpeg, yuvj444p(pc, bt470bg/unknown/unknown), 500x500 (attached pic)"
+            ))
+        };
+        for hd in [
+            "yuv420p(progressive)",
+            "yuv420p(tv, bt709, progressive)",
+            "yuvj420p(pc)",
+        ] {
+            assert_eq!(of(hd), "bt709", "{hd}");
+        }
+        for other in [
+            "yuv420p(tv, smpte170m, progressive)",
+            "yuvj420p(pc, bt470bg/bt470bg/smpte170m, progressive)",
+            "yuv420p10le(tv, bt2020nc/bt2020/arib-std-b67)",
+        ] {
+            assert_eq!(of(other), "auto", "{other}");
+        }
+        assert_eq!(video_matrix(""), "bt709");
     }
 
     #[test]

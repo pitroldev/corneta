@@ -411,6 +411,10 @@ messages! {
         pt: "arquivo sem extensão — escolha uma imagem ou vídeo",
         en: "that file has no extension — pick an image or a video",
         es: "ese archivo no tiene extensión; elige una imagen o un video";
+    BrbPictureUnreadable = "rust.brb.pictureUnreadable" =>
+        pt: "essa imagem não abre — tenta um PNG ou um JPG",
+        en: "that picture won't open — try a PNG or a JPG",
+        es: "esa imagen no abre; prueba con un PNG o un JPG";
     BrbCopyFailed { e: &'a str } = "rust.brb.copyFailed" =>
         pt: "não consegui copiar o arquivo: {e}",
         en: "Couldn't copy the file: {e}",
@@ -1614,9 +1618,9 @@ messages! {
         en: "I couldn't save or read stream recovery in the vault. YouTube autopilot will not continue; check YouTube Studio and try again.",
         es: "No pude guardar ni consultar en la bóveda la recuperación del stream. YouTube automático no va a continuar; revisa YouTube Studio e inténtalo de nuevo.";
     YoutubeRecoveryPending = "rust.youtubeRecovery.pending" =>
-        pt: "Ainda há uma transmissão do YouTube pendente. Se ela não começou, cancele o agendamento no YouTube Studio; depois use Recuperar YouTube em Chat > Contas.",
-        en: "A YouTube broadcast is still pending. If it hasn't started, cancel it in YouTube Studio, then use Recover YouTube in Chat > Accounts.",
-        es: "Todavía hay una transmisión de YouTube pendiente. Si no empezó, cancela la programación en YouTube Studio; después usa Recuperar YouTube en Chat > Cuenta.";
+        pt: "Ainda há uma transmissão do YouTube pendente. Espere um pouco e tente de novo; se continuar, use Recuperar YouTube em Chat > Contas.",
+        en: "A YouTube broadcast is still pending. Wait a moment and try again; if that doesn't help, use Recover YouTube in Chat > Accounts.",
+        es: "Todavía hay una transmisión de YouTube pendiente. Espera un momento e inténtalo de nuevo; si sigue igual, usa Recuperar YouTube en Chat > Cuenta.";
     YoutubeCreationUnknown = "rust.youtubeRecovery.creationUnknown" =>
         pt: "O YouTube não confirmou se criou a transmissão. Confira e encerre qualquer live pendente no YouTube Studio; depois use Recuperar YouTube em Chat > Contas.",
         en: "YouTube didn't confirm whether it created the broadcast. Check and end any pending stream in YouTube Studio, then use Recover YouTube in Chat > Accounts.",

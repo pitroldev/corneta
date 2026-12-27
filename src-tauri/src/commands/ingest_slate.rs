@@ -1,12 +1,14 @@
 use super::{kill_sidecar, save_native_config};
+use crate::compositor::Slate;
 use crate::config::{self, AppConfig};
 use crate::engine;
 use crate::engine_policy::{
     brb_slate_is_video, is_brb_slate_path, is_loopback_host, mediamtx_port_conflict,
-    parse_mediamtx_path_codec,
+    parse_mediamtx_path_codec, video_matrix,
 };
 use crate::http_client as ureq;
 use crate::i18n::Msg;
+use crate::pause_card::{open_picture, PORTRAIT};
 use crate::AppState;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_shell::process::CommandEvent;
@@ -285,17 +287,22 @@ fn remove_brb_slate_files(dir: &std::path::Path) {
             }
         }
     }
+    let _ = std::fs::remove_file(dir.join(PORTRAIT));
 }
 
-// Inspect headers only to choose real audio or silence without decoding the slate.
-pub(super) async fn brb_slate_has_audio(app: &AppHandle, path: &str) -> bool {
-    let Ok(cmd) = app.shell().sidecar(crate::media_tools::FFMPEG) else {
-        return false;
-    };
-    match cmd.args(["-hide_banner", "-i", path]).output().await {
+/// Reads the headers alone, to choose real audio or silence and to take the colours as they are.
+pub(super) async fn video_slate(app: &AppHandle, path: String) -> Slate {
+    let mut probe = String::new();
+    if let Ok(cmd) = app.shell().sidecar(crate::media_tools::FFMPEG) {
         // An input-only probe exits with an error but still lists streams on stderr.
-        Ok(o) => String::from_utf8_lossy(&o.stderr).contains("Audio:"),
-        Err(_) => false,
+        if let Ok(output) = cmd.args(["-hide_banner", "-i", &path]).output().await {
+            probe = String::from_utf8_lossy(&output.stderr).into_owned();
+        }
+    }
+    Slate::Video {
+        path,
+        has_audio: probe.contains("Audio:"),
+        matrix: video_matrix(&probe),
     }
 }
 
@@ -308,7 +315,9 @@ pub async fn brb_slate_needs_refresh(app: AppHandle, generation: String) -> Resu
             return true;
         };
         let marker = std::fs::read_to_string(dir.join(GENERATED_SLATE_MARKER)).unwrap_or_default();
-        marker.trim() != generation || !dir.join("brb-slate.png").is_file()
+        marker.trim() != generation
+            || !dir.join("brb-slate.png").is_file()
+            || !dir.join(PORTRAIT).is_file()
     })
     .await
     .map_err(|_| "Background task failed".to_owned())
@@ -318,17 +327,22 @@ pub async fn brb_slate_needs_refresh(app: AppHandle, generation: String) -> Resu
 pub async fn save_brb_slate(
     app: AppHandle,
     data: String,
+    portrait: String,
     generation: Option<String>,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         use base64::Engine;
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(data.trim())
-            .map_err(|e| e.to_string())?;
+        let decode = |png: &str| {
+            base64::engine::general_purpose::STANDARD
+                .decode(png.trim())
+                .map_err(|e| e.to_string())
+        };
+        let (bytes, portrait) = (decode(&data)?, decode(&portrait)?);
         let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         remove_brb_slate_files(&dir);
         std::fs::write(dir.join("brb-slate.png"), bytes).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join(PORTRAIT), portrait).map_err(|e| e.to_string())?;
         if let Some(generation) = generation {
             std::fs::write(dir.join(GENERATED_SLATE_MARKER), generation)
                 .map_err(|e| e.to_string())?;
@@ -381,28 +395,36 @@ pub async fn set_brb_slate(app: AppHandle) -> Result<Option<BrbSlateInfo>, Strin
             .and_then(|n| n.to_str())
             .map(str::to_owned)
             .unwrap_or_else(|| Msg::BrbFileNameFallback.now());
+        let video = brb_slate_is_video(&src);
+        // The screen in use is deleted next, and one that does not open airs as a solid colour.
+        if !video && open_picture(&src).is_err() {
+            return Err(Msg::BrbPictureUnreadable.now());
+        }
         let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         remove_brb_slate_files(&dir);
         let _ = std::fs::remove_file(dir.join(GENERATED_SLATE_MARKER));
         let dest = dir.join(format!("brb-slate.{ext}"));
         std::fs::copy(&src, &dest).map_err(|e| Msg::BrbCopyFailed { e: &e.to_string() }.now())?;
-        let kind = if brb_slate_is_video(&dest) {
-            "video"
-        } else {
-            "image"
-        }
-        .to_string();
+        let kind = if video { "video" } else { "image" }.to_string();
         Ok(Some(BrbSlateInfo { kind, file_name }))
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
+fn picture_jpeg(path: &std::path::Path) -> Option<Vec<u8>> {
+    let mut jpeg = std::io::Cursor::new(Vec::new());
+    let small = open_picture(path).ok()?.thumbnail(480, 480).to_rgb8();
+    small.write_to(&mut jpeg, image::ImageFormat::Jpeg).ok()?;
+    Some(jpeg.into_inner())
+}
+
 /// Returns a base64 JPEG, or an empty string when no preview is available.
 #[tauri::command]
 pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     use base64::Engine;
+    let encode = |jpeg: Vec<u8>| base64::engine::general_purpose::STANDARD.encode(jpeg);
     let handle = app.clone();
     let Some(src) = tauri::async_runtime::spawn_blocking(move || brb_slate_file(&handle))
         .await
@@ -410,6 +432,13 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     else {
         return Ok(String::new());
     };
+    if !brb_slate_is_video(&src) {
+        // The live opens it the same way. FFmpeg cannot read an animated WebP.
+        let jpeg = tauri::async_runtime::spawn_blocking(move || picture_jpeg(&src))
+            .await
+            .map_err(|e| e.to_string())?;
+        return Ok(jpeg.map(encode).unwrap_or_default());
+    }
     let args: Vec<String> = vec![
         "-y".into(),
         "-hide_banner".into(),
@@ -439,7 +468,7 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     let Some(bytes) = jpeg_bytes(command).await else {
         return Ok(String::new());
     };
-    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
+    Ok(encode(bytes))
 }
 
 #[tauri::command]

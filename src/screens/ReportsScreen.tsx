@@ -1,7 +1,14 @@
 import { I18nProvider, useI18n } from "../lib/i18n";
-import { useRef, useCallback, useLayoutEffect, useState } from "react";
+import {
+  useRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { api } from "../lib/api";
 import { ReportLibraryCache } from "../lib/reportLibraryCache";
+import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
 import { errMsg } from "../lib/utils";
 import { ReportDetail } from "./reports/ReportDetail";
@@ -33,6 +40,12 @@ function ReportsContent() {
   const [summaryCache] = useState(() => new ReportLibraryCache());
   const { sessions, error, refresh } = useReportSessions();
   const lives = useLives(sessions);
+  const unseen = useStore((state) => state.unseenReport);
+  const markReportSeen = useStore((state) => state.markReportSeen);
+  // A live can also end while its report shows up in the open list.
+  useEffect(() => {
+    if (!selectedId) markReportSeen();
+  }, [selectedId, unseen, markReportSeen]);
   const restore = useRef<string | null>(null);
   const selectReport = useCallback((id: string) => {
     restore.current = id;

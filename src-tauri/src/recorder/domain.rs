@@ -22,6 +22,7 @@ pub const ANCHOR_TIMEOUT_MS: u128 = 15_000;
 /// Persisted protocol codes translated by the frontend.
 pub const REASON_STOP: &str = "stopped";
 pub const REASON_DISK: &str = "disk";
+pub const REASON_NO_DIR: &str = "noDir";
 pub const REASON_DIED: &str = "died";
 pub const REASON_GIVEUP: &str = "giveup";
 

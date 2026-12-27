@@ -56,8 +56,19 @@ in English and Portuguese, with the installers.
 - On macOS, Corneta says when an overlay it added needs OBS to be closed and reopened to appear, which happens with the first Browser source of an OBS.
 - The list of connected chats shows both platforms when your channel has the same name on two of them.
 - The preview of a report's recap image fits the window instead of being cut off.
+- During a live, the newest chat messages and the field to answer them stay above the bar with **Cut the stream**. At the default window size the chat sits beside the platforms.
+- Cancelling while Corneta waits for OBS no longer leaves an open live on YouTube that stops the next one from starting. It becomes private and is used for your next live.
+- Signing out of YouTube also removes the stream key that Corneta kept for that account.
 - Trying a destination again right after it fails no longer leaves it stopped.
-- The pause screen keeps its exact colors on every destination.
+- The pause screen keeps its exact colors on every destination, whatever color settings OBS uses.
+- On NVIDIA cards, converted destinations no longer drop for a moment each time the pause screen comes in.
+- A pause picture in WebP, GIF or BMP appears on the stream instead of a dark screen. An animated one shows its first frame. A photo from a phone appears upright, and a file that does not open is refused when you choose it.
+- A stream that Corneta has to encode again to show the pause screen, such as one in 10-bit color or 4:4:4, goes on air even when OBS leaves its keyframe interval on automatic. Before, it could wait forever.
+- Vertical destinations, such as TikTok and Instagram, show the whole pause screen instead of cutting its sides. The default screen has a vertical version, and a picture of yours appears whole over a blur of itself.
+- Sound comes back in step with the picture after the pause screen. It could come back up to 54 ms early.
+- A stream that ends while **Reports** is open joins the list by itself.
+- When a stream could not be recorded, its report says why, such as a full disk or a folder that is gone, instead of asking you to turn on a recording that was already on.
+- Without a connection to OBS, Corneta's log no longer gets the same line every five seconds.
 - **Find camera** recognizes the streamer in more webcams, including dark rooms and faces that fill the screen, and avoids picking a character, photo or emote instead.
 - The camera area of a suggested clip follows the edges of the webcam instead of running into the content next to it. A webcam beside the content is no longer repeated in the content area.
 - On macOS and Linux, the recap image can be copied and saved.
@@ -71,6 +82,7 @@ in English and Portuguese, with the installers.
 - On macOS, opening at login keeps working after you move Corneta to another folder. Open straight from the downloaded disk image, Corneta asks you to drag it to Applications instead of failing to update or to open at login.
 - With Reduce Motion on, lists such as the language and the sound output open in place on macOS 15.
 - Settings no longer keeps the phone panel on "Starting…" after it is ready.
+- On Windows, Corneta's window no longer gets a little taller each time it opens.
 - Corneta's window opens inside small displays, beside the Dock, panels or taskbar, with its buttons in reach.
 - On macOS and Linux, windows come back where you left them and at the same size: on small displays, beside a second display, after closing maximized and from the tray.
 - Opening the floating chat again brings it back when it is minimized.

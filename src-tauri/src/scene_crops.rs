@@ -1,5 +1,5 @@
-//! Keeps the crop of every running encoder on the scene OBS shows, and on the general one while the
-//! pause screen is on.
+//! Keeps the crop of every running encoder on the scene OBS shows, and on what it has for the pause
+//! screen while that one is on.
 use crate::engine::{crop_command, EngineRuntime, SceneSlots};
 use crate::obs::SceneChange;
 use crate::AppState;
@@ -9,24 +9,39 @@ use std::sync::mpsc::Receiver;
 use std::time::Instant;
 use tauri::{AppHandle, Manager};
 
-/// What the splicer sends from a frame on, in milliseconds of its own clock. It tells each switch.
+/// What the splicer or the compositor sends from a frame on, in milliseconds of its own clock. It
+/// tells each switch.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Program {
     Pause {
         from_ms: i64,
     },
-    /// OBS's clock plus `offset_ms` gives the splicer's.
+    /// OBS's clock plus `offset_ms` gives the splicer's. The compositor does not know it.
     Obs {
         from_ms: i64,
-        offset_ms: i64,
+        offset_ms: Option<i64>,
     },
 }
 
 /// What fills the picture of the encoders' input. Without a time it is already there.
 struct Shown {
-    /// None is the pause screen or a scene nobody knows: both take the general crop.
-    scene: Option<String>,
+    picture: Picture,
     at_ms: Option<f64>,
+}
+
+enum Picture {
+    Pause,
+    /// Without a name nobody told the scene, which then takes the general crop.
+    Scene(Option<String>),
+}
+
+impl Picture {
+    fn slot(&self, slots: &SceneSlots) -> usize {
+        match self {
+            Self::Pause => slots.pause(),
+            Self::Scene(scene) => slots.slot(scene.as_deref()),
+        }
+    }
 }
 
 struct Encoder {
@@ -64,7 +79,7 @@ impl Encoder {
             let Some(on_screen) = on_screen else {
                 continue;
             };
-            let slot = self.slots.slot(on_screen.scene.as_deref());
+            let slot = on_screen.picture.slot(&self.slots);
             if slot != self.slot_at(at_ms) {
                 let at = (!now || at_ms > from_ms).then_some(at_ms - start_ms);
                 commands.push(crop_command(slot, at));
@@ -110,7 +125,8 @@ type Commands = Vec<(String, String)>;
 
 impl SceneCrops {
     pub(crate) fn slot(&self, slots: &SceneSlots) -> usize {
-        slots.slot(self.shown.back().and_then(|last| last.scene.as_deref()))
+        let last = self.shown.back();
+        last.map_or(0, |last| last.picture.slot(slots))
     }
 
     pub(crate) fn add(&mut self, id: String, slots: SceneSlots, slot: usize) {
@@ -128,12 +144,12 @@ impl SceneCrops {
     }
 
     /// Fills the picture from `at_ms` on.
-    fn show(&mut self, scene: Option<String>, at_ms: Option<f64>) {
+    fn show(&mut self, picture: Picture, at_ms: Option<f64>) {
         self.shown.retain(|shown| {
             let times = shown.at_ms.zip(at_ms);
             times.is_none_or(|(before, at)| before <= at)
         });
-        keep(&mut self.shown, Shown { scene, at_ms });
+        keep(&mut self.shown, Shown { picture, at_ms });
     }
 
     /// Tells every encoder what is shown from `from_ms` on.
@@ -160,7 +176,7 @@ impl SceneCrops {
             Some(0)
         };
         let at_ms = change.at_ms.zip(offset).map(|(at, ms)| at + ms as f64);
-        self.show(Some(change.scene), at_ms);
+        self.show(Picture::Scene(Some(change.scene)), at_ms);
         self.follow(at_ms)
     }
 
@@ -168,21 +184,28 @@ impl SceneCrops {
         let (from_ms, offset_ms) = match shows {
             Program::Pause { from_ms } => {
                 self.paused = true;
-                self.show(None, Some(from_ms as f64));
+                self.show(Picture::Pause, Some(from_ms as f64));
                 return self.follow(Some(from_ms as f64));
             }
-            Program::Obs { from_ms, offset_ms } => (from_ms, offset_ms),
+            Program::Obs { from_ms, offset_ms } => (from_ms as f64, offset_ms),
         };
         self.paused = false;
-        self.offset_ms = Some(offset_ms);
-        let first = (from_ms - offset_ms) as f64;
-        let on_air = self.scenes.iter().rposition(|s| there(s.at_ms, first));
+        self.offset_ms = offset_ms;
+        // The first frame on the clock of OBS. Without that clock the last scene is on air.
+        let first = offset_ms.map(|ms| from_ms - ms as f64);
+        let on_air = match first {
+            Some(first) => self.scenes.iter().rposition(|s| there(s.at_ms, first)),
+            None => self.scenes.len().checked_sub(1),
+        };
+        if on_air.is_none() {
+            self.show(Picture::Scene(None), Some(from_ms));
+        }
         let scenes = self.scenes.iter().skip(on_air.unwrap_or(0));
         for SceneChange { scene, at_ms } in scenes.cloned().collect::<Vec<_>>() {
-            let obs_ms = at_ms.map_or(first, |at| at.max(first));
-            self.show(Some(scene), Some(obs_ms + offset_ms as f64));
+            let after = first.zip(at_ms).map_or(0.0, |(first, at)| at - first);
+            self.show(Picture::Scene(Some(scene)), Some(from_ms + after.max(0.0)));
         }
-        self.follow(Some(from_ms as f64))
+        self.follow(Some(from_ms))
     }
 
     /// The commands that take filters just built to what their input shows.
@@ -281,9 +304,15 @@ pub(crate) fn follow_program(app: &AppHandle, program: &Receiver<Program>, runni
 mod tests {
     use super::*;
     use crate::config::Target;
+    use crate::engine::PauseView;
 
     /// "Jogo" has slot 1, "Papo" slot 2 and every other scene slot 0.
     fn slots() -> SceneSlots {
+        slots_with(None)
+    }
+
+    /// With a view for the pause screen, that is slot 3.
+    fn slots_with(pause: Option<&PauseView>) -> SceneSlots {
         let target: Target = serde_json::from_value(serde_json::json!({
             "id": "t", "platformId": "tiktok", "name": "t", "enabled": true,
             "protocol": "rtmp", "ingestUrl": "rtmp://x/app", "hasKey": true,
@@ -296,7 +325,7 @@ mod tests {
             },
         }))
         .unwrap();
-        SceneSlots::of(&target).unwrap()
+        SceneSlots::of(&target, pause).unwrap()
     }
 
     fn to(scene: &str, at_ms: Option<f64>) -> SceneChange {
@@ -318,7 +347,7 @@ mod tests {
         };
         live.program(Program::Obs {
             from_ms: 0,
-            offset_ms,
+            offset_ms: Some(offset_ms),
         });
         live
     }
@@ -413,7 +442,7 @@ mod tests {
         let back = |live: &mut SceneCrops| {
             live.program(Program::Obs {
                 from_ms: 10_000,
-                offset_ms: 900,
+                offset_ms: Some(900),
             })
         };
         assert_eq!(of(back(&mut live), "a"), ["10.000 2"]);
@@ -421,6 +450,35 @@ mod tests {
         live.program(Program::Pause { from_ms: 9_000 });
         live.change(to("Jogo", Some(9_600.0)));
         assert_eq!(of(back(&mut live), "a"), ["10.000 2", "10.500 1"]);
+    }
+
+    #[test]
+    fn the_pause_screen_shows_what_the_encoder_has_for_it() {
+        let slots = slots_with(Some(&PauseView::Whole));
+        let obs = |from_ms, offset_ms| Program::Obs { from_ms, offset_ms };
+        // Nobody told the scene, which is the case without a crop for some of them.
+        let mut live = spliced(0);
+        live.add("a".into(), slots.clone(), 0);
+        assert!(live.started("a", 0.0, Instant::now()).is_empty());
+        let pause = live.program(Program::Pause { from_ms: 5_000 });
+        assert_eq!(of(pause, "a"), ["5.000 3"]);
+        assert_eq!(live.slot(&slots), 3, "for an encoder that starts now");
+        assert_eq!(of(live.program(obs(8_000, Some(0))), "a"), ["8.000 0"]);
+        // The first scene anybody told starts after the first frame back.
+        live.program(Program::Pause { from_ms: 9_000 });
+        live.change(to("Jogo", Some(10_400.0)));
+        let back = live.program(obs(10_000, Some(0)));
+        assert_eq!(of(back, "a"), ["10.000 0", "10.400 1"]);
+        // The compositor counts from zero, opens every encoder again and does not know the clock of OBS.
+        live.program(obs(0, None));
+        assert_eq!(live.slot(&slots), 1);
+        live.add("a".into(), slots, 1);
+        assert!(live.started("a", 0.0, Instant::now()).is_empty());
+        let pause = live.program(Program::Pause { from_ms: 700 });
+        assert_eq!(of(pause, "a"), ["0.700 3"]);
+        assert!(live.change(to("Papo", Some(12_000.0))).is_empty());
+        assert_eq!(of(live.program(obs(900, None)), "a"), ["0.900 2"]);
+        assert_eq!(of(live.change(to("Jogo", Some(13_000.0))), "a"), ["-1 1"]);
     }
 
     #[test]
@@ -434,7 +492,7 @@ mod tests {
         assert_eq!(of(pause, "a"), ["3.000 0", "5.000 0"]);
         let back = live.program(Program::Obs {
             from_ms: 9_000,
-            offset_ms: 0,
+            offset_ms: Some(0),
         });
         assert_eq!(of(back, "a"), ["9.000 2"]);
     }
@@ -451,7 +509,7 @@ mod tests {
             live
         };
         let back = |live: &mut SceneCrops, offset_ms| {
-            let from_ms = 4_700;
+            let (from_ms, offset_ms) = (4_700, Some(offset_ms));
             of(live.program(Program::Obs { from_ms, offset_ms }), "a")
         };
         let mut live = paused();
@@ -473,7 +531,7 @@ mod tests {
         live.change(to("Jogo", None));
         let back = live.program(Program::Obs {
             from_ms: 710_000,
-            offset_ms: 709_000,
+            offset_ms: Some(709_000),
         });
         assert_eq!(of(back, "a"), ["120.000 1"]);
     }

@@ -1,5 +1,6 @@
 use super::avc::{
-    each_nalu, parse_asc, parse_avcc, parse_video_seqhdr, seqhdr_video, tag_is_idr, AvcC, SpsInfo,
+    each_nalu, parse_asc, parse_avcc, parse_video_seqhdr, seqhdr_video, tag_is_idr, AvcC, Colours,
+    SpsInfo,
 };
 use super::flv::{
     read_cts, read_flv_header, read_tag, tag_is_audio_seqhdr, tag_is_video_coded_frame,
@@ -7,7 +8,7 @@ use super::flv::{
 };
 use super::pump::{emit_copy_video, emit_resume_idr, should_reopen_input, silent_asc, Clock};
 use super::slate::{
-    build_silence, encode_slate, extract_slate_media, slate_encoder_candidates,
+    build_silence, encode_slate, extract_slate_media, like_obs, slate_encoder_candidates,
     ENCODER_STALL_TIMEOUT, SLATE_FPS,
 };
 use std::{sync::atomic::AtomicBool, time::Duration};
@@ -100,6 +101,74 @@ fn parse_avcc_caches_all_sets() {
 }
 
 #[test]
+fn the_colours_of_obs_are_read_from_its_headers() {
+    for (encoder, header, full_range, codes) in [
+        (
+            "NVENC in full range",
+            "1700000000014d402affe1002b674d402a965280f0044fcb80b7010101400000fa00007530380000030112a8800005b8d82ef288f8e14cb001000468eb8f20",
+            Some(true),
+            Some([1, 1, 1]),
+        ),
+        (
+            "x264 in BT.601",
+            "17000000000164002affe1001e6764002aacd940780227e5c05a83030320000003002000000f01e30632c001000468efbcb0fdf8f800",
+            Some(false),
+            Some([6, 6, 6]),
+        ),
+        (
+            "x264 that says nothing",
+            "17000000000164002affe1001b6764002aacd940780227e5c044000003000400000301e03c60c65801000468efbcb0fdf8f800",
+            None,
+            None,
+        ),
+        (
+            "NVENC HEVC in BT.601",
+            "90687663310101600000009000000000007bf000fcfdf8f800000f03200001001840010c01ffff01600000030090000003000003007b99c090210001003f42010101600000030090000003000003007ba003c0801107cb96674a421191bf50c05a8303030200000300020000030078c00bbca20000f424000005b8d80822000100074401c0a57c0cc9",
+            Some(false),
+            Some([6, 6, 6]),
+        ),
+        (
+            "x265 in full range",
+            "90687663310101600000009000000000007bf000fcfdf8f800000f03200001001840010c01ffff01600000030090000003000003007b999809210001002d42010101600000030090000003000003007ba003c08010e596666924e5780b7010101040000003004000000f0222000100074401c172b46240",
+            Some(true),
+            Some([1, 1, 1]),
+        ),
+        (
+            "x265 that names no colours",
+            "90687663310101600000009000000000007bf000fcfdf8f800000f03200001001840010c01ffff01600000030090000003000003007b999809210001002a42010101600000030090000003000003007ba003c08010e596666924e5780b4040000003004000000f0222000100074401c172b46240",
+            Some(false),
+            None,
+        ),
+        (
+            "HEVC with every optional part before the colours",
+            "90687663310101600000009000000000007bf000fcfdf8f800000f03a00001001840010c01ffff01600000030090000003000003007b999809a10001004e42010101600000030090000003000003007ba003c0801107cb9657b912fa6dddb49daaaaab0826ed3bd5ef6dd2a5f7556d749be9374dd52aabddf95ad7f4dd0bd88481ffe000800076e122012010a2000100074401c172b46240",
+            Some(true),
+            Some([9, 16, 9]),
+        ),
+        (
+            "NVENC AV1 in full range",
+            "906176303181090c000a0e0000004aabbfc370086640404061",
+            Some(true),
+            Some([1, 1, 1]),
+        ),
+        (
+            "NVENC AV1 in BT.601",
+            "906176303181090c000a0e0000004aabbfc370086641818181",
+            Some(false),
+            Some([6, 6, 6]),
+        ),
+    ] {
+        let header: Vec<u8> = (0..header.len())
+            .step_by(2)
+            .map(|at| u8::from_str_radix(&header[at..at + 2], 16).unwrap())
+            .collect();
+        let info = parse_video_seqhdr(&header).expect(encoder).info;
+        assert_eq!(info.colours, Colours { full_range, codes }, "{encoder}");
+        assert_eq!((info.width, info.height), (1920, 1080), "{encoder}");
+    }
+}
+
+#[test]
 fn seqhdr_roundtrips_through_parse() {
     let a = parse_avcc(&sample_avcc()).unwrap();
     let hdr = seqhdr_video(&a);
@@ -132,8 +201,10 @@ fn semantic_eq_ignores_vui_bytes() {
         log2_max_frame_num: 4,
         pic_order_cnt_type: 0,
         log2_max_pic_order_cnt_lsb: 4,
+        colours: Colours::default(),
     };
     let mut b = a.clone();
+    b.colours.full_range = Some(true);
     assert!(a.semantically_eq(&b));
     b.height = 720;
     assert!(!a.semantically_eq(&b));
@@ -458,6 +529,7 @@ fn e2e_splice_decodes_clean() {
         &mut clock,
         &mut need_epoch,
         &mut v_epoch,
+        silence,
         &mut ops,
     );
     for t in &obs_tags[resume + 1..] {
@@ -745,6 +817,7 @@ fn e2e_video_slate_decodes_clean() {
         &mut clock,
         &mut need_epoch,
         &mut v_epoch,
+        || build_silence(2),
         &mut ops,
     );
     for t in &obs_tags[resume + 1..] {
@@ -937,6 +1010,7 @@ fn e2e_enhanced_rtmp_hevc_and_av1_splice_decodes_clean() {
             &mut clock,
             &mut need_epoch,
             &mut v_epoch,
+            || build_silence(2),
             &mut ops,
         );
         for t in &obs_tags[resume + 1..] {
@@ -953,6 +1027,7 @@ fn e2e_enhanced_rtmp_hevc_and_av1_splice_decodes_clean() {
         let mut buf = Vec::new();
         write_preamble(&mut buf).unwrap();
         write_tag(&mut buf, 9, 0, &seqhdr_video(&avcc)).unwrap();
+        write_tag(&mut buf, 8, 0, &silent_asc().bytes).unwrap();
         assert!(write_ops(&mut buf, &ops));
         std::fs::write(&out, &buf).unwrap();
 
@@ -1204,6 +1279,63 @@ fn small_slate_packets_keep_the_encoder_watchdog_alive() {
     )
     .expect("small packets must count as progress before the muxer buffer fills");
     assert!(result.success());
+}
+
+#[test]
+#[ignore = "requires verified FFmpeg in the disposable Contributor checkout"]
+fn the_pause_screen_is_encoded_in_the_colours_of_obs() {
+    let dir = tempfile::tempdir().expect("temporary slate directory");
+    let output = dir.path().join("pause.flv");
+    let mut obs = parse_avcc(&sample_avcc()).expect("parseable avcC");
+    for (full_range, codes, luma_of_red) in [
+        (Some(false), Some([1, 1, 1]), 63),
+        (Some(true), Some([1, 1, 1]), 54),
+        (Some(false), Some([6, 6, 6]), 81),
+        (Some(false), Some([1, 13, 1]), 63),
+        (None, None, 63),
+    ] {
+        obs.info.colours = Colours { full_range, codes };
+        let encoder = slate_encoder_candidates(&obs, None, "60", 3000).unwrap();
+        let red = "color=red:size=1280x720:rate=30,scale=out_color_matrix=bt709,format=yuv420p,setparams=colorspace=unknown";
+        let filter = like_obs(&obs.info, "bt709");
+        let result = encode_slate(
+            PCommand::new("ffmpeg")
+                .args([
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    red,
+                    "-frames:v",
+                    "1",
+                    "-vf",
+                    &filter,
+                ])
+                .args(&encoder[0])
+                .args(["-f", "flv"]),
+            &output,
+            &AtomicBool::new(true),
+            ENCODER_STALL_TIMEOUT,
+            crate::job::adopt,
+        );
+        assert!(result.expect("pause screen").success());
+        let flv = std::fs::read(&output).unwrap();
+        let mut tags = &flv[..];
+        read_flv_header(&mut tags).unwrap();
+        let header = std::iter::from_fn(|| read_tag(&mut tags).ok().flatten())
+            .find(|tag| tag_is_video_seqhdr(&tag.data))
+            .and_then(|tag| parse_video_seqhdr(&tag.data))
+            .expect("H.264 header");
+        assert_eq!(header.info.colours, obs.info.colours);
+        let picture = PCommand::new("ffmpeg")
+            .args(["-loglevel", "error", "-i"])
+            .arg(&output)
+            .args(["-f", "rawvideo", "-"])
+            .output()
+            .unwrap();
+        let luma = i32::from(picture.stdout[0]);
+        assert!((luma - luma_of_red).abs() <= 2, "{luma} for {filter}");
+    }
 }
 
 #[test]

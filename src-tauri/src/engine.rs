@@ -29,4 +29,7 @@ pub use runtime::{
     EngineActivityGuard, EngineRuntime, EngineSnapshot, LiveOutputs, LostBroadcast, ObsStats,
     Parking, PlatformCheck, PlatformCheckState, RecorderLaunch, TargetStatus,
 };
-pub(crate) use scenes::{accept_scene_changes, crop_command, EncoderLine, EncoderLog, SceneSlots};
+pub(crate) use scenes::{
+    accept_scene_changes, crop_command, crops_main_canvas, EncoderLine, EncoderLog, PauseView,
+    SceneSlots, CARD_FORMAT,
+};

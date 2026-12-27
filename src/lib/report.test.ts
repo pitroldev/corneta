@@ -101,6 +101,26 @@ describe("parseSession", () => {
     expect(d.meta.durationSec).toBe(4);
   });
 
+  it("keeps why nothing was recorded, and forgets it once a recording starts", () => {
+    const live = [
+      { kind: "meta", id: "s-disk", startedAt: 0, platforms: [] },
+      { kind: "recEnd", seg: 1, t: 10, reason: "disk" },
+    ];
+    const without = parseSession(nd(live), t)!;
+    expect(without.recordings).toEqual([]);
+    expect(without.unrecordedReason).toBe("disk");
+    const retried = parseSession(
+      nd([
+        ...live,
+        { kind: "recording", seg: 1, t: 50, path: "s-disk.mp4" },
+        { kind: "recEnd", seg: 1, t: 90, reason: "stopped" },
+      ]),
+      t,
+    )!;
+    expect(retried.unrecordedReason).toBeUndefined();
+    expect(retried.recordings[0].reason).toBe("stopped");
+  });
+
   it("skips malformed lines and untimed samples and requires metadata", () => {
     const d = parseSession(
       nd([

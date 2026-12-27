@@ -2,6 +2,7 @@
 //! opt-in until measured on their hardware. Unsupported codecs, CPU filters and providers retain
 //! the stable path, and a destination whose GPU pipeline exits before a healthy run goes back to
 //! that path for the rest of the live.
+use crate::engine::CARD_FORMAT;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::AppHandle;
@@ -282,12 +283,34 @@ fn split_picker(vf: &str) -> (&str, &str) {
     vf.split_at(end)
 }
 
-/// Swaps the picture filter and keeps the picker in front of it. An empty chain drops `-vf`.
-fn replace_filter(args: &mut Vec<String>, index: usize, picker: &str, filter: &str) {
-    let chain = format!("{picker}{filter}");
-    match chain.trim_end_matches(',') {
-        "" => drop(args.drain(index..index + 2)),
-        chain => args[index + 1] = chain.into(),
+/// Separates the card of the pause screen, and the choice between it and the crop, from that crop.
+fn split_card(picture: &str) -> (&str, Option<&str>) {
+    match picture.find(",setsar=1[s0];movie=") {
+        Some(at) => (&picture[..at], Some(&picture[at + 1..])),
+        None => (picture, None),
+    }
+}
+
+/// Swaps the picture filter and keeps the picker in front of it and the card behind it. An empty
+/// chain drops `-vf`.
+fn replace_filter(
+    args: &mut Vec<String>,
+    index: usize,
+    picker: &str,
+    filter: &str,
+    card: Option<&str>,
+) {
+    let card = card.map(|card| card.replacen(CARD_FORMAT, "format=nv12,hwupload", 1));
+    let parts = [
+        picker.trim_end_matches(','),
+        filter,
+        card.as_deref().unwrap_or_default(),
+    ];
+    let chain: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    if chain.is_empty() {
+        args.drain(index..index + 2);
+    } else {
+        args[index + 1] = chain.join(",");
     }
 }
 
@@ -296,7 +319,16 @@ fn input_url(args: &[String]) -> Option<&str> {
     args.get(idx + 1).map(String::as_str)
 }
 
-fn inspect_args(args: &[String]) -> Option<(usize, usize, &str, &str, FilterShape)> {
+struct Conversion<'a> {
+    input: usize,
+    filter: usize,
+    codec: &'a str,
+    picker: &'a str,
+    shape: FilterShape,
+    card: Option<&'a str>,
+}
+
+fn inspect_args(args: &[String]) -> Option<Conversion<'_>> {
     if args
         .iter()
         .any(|arg| matches!(arg.as_str(), "-hwaccel" | "-filter_complex" | "-lavfi"))
@@ -314,14 +346,21 @@ fn inspect_args(args: &[String]) -> Option<(usize, usize, &str, &str, FilterShap
         .get(1)?
         .as_str();
     let filter_rel = after_input.iter().position(|arg| arg == "-vf")?;
-    let filter_index = input + 2 + filter_rel;
-    let (picker, picture) = split_picker(args.get(filter_index + 1)?);
-    let shape = parse_filter_shape(picture)?;
-    Some((input, filter_index, codec, picker, shape))
+    let filter = input + 2 + filter_rel;
+    let (picker, picture) = split_picker(args.get(filter + 1)?);
+    let (crop, card) = split_card(picture);
+    Some(Conversion {
+        input,
+        filter,
+        codec,
+        picker,
+        shape: parse_filter_shape(crop)?,
+        card,
+    })
 }
 
 fn needs_source_video_for(args: &[String], unmeasured: bool) -> bool {
-    let Some((_, _, codec, _, shape)) = inspect_args(args) else {
+    let Some(Conversion { codec, shape, .. }) = inspect_args(args) else {
         return false;
     };
     matches!(
@@ -381,7 +420,24 @@ fn candidate_for(
         result.splice(input..input, decode.into_iter().map(String::from));
         return Some(result);
     }
-    let (input, filter_index, codec, picker, shape) = inspect_args(args)?;
+    let Conversion {
+        input,
+        filter: filter_index,
+        codec,
+        picker,
+        shape,
+        card,
+    } = inspect_args(args)?;
+    if card.is_some() && codec != "h264_nvenc" {
+        return None;
+    }
+    // NVENC takes only frames of the device it opened on. Naming the device lets `hwupload` put the
+    // card on the one that decodes, while `hwupload_cuda` would open another.
+    let device = card.is_some().then_some(["-init_hw_device", "cuda"]);
+    let decode = |options: &[&str]| -> Vec<String> {
+        let device = device.iter().flatten();
+        device.chain(options).map(|arg| (*arg).into()).collect()
+    };
     if let Some(src) = source {
         if codec == "h264_nvenc" {
             if !is_cuda_supported_source(&src.codec) {
@@ -399,10 +455,10 @@ fn candidate_for(
             } else {
                 format!("scale_cuda=w={width}:h={height}:format=nv12")
             };
-            replace_filter(&mut result, filter_index, picker, &filter);
+            replace_filter(&mut result, filter_index, picker, &filter, card);
             result.splice(
                 input..input,
-                ["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"].map(String::from),
+                decode(&["-hwaccel", "cuda", "-hwaccel_output_format", "cuda"]),
             );
             Some(result)
         }
@@ -418,15 +474,15 @@ fn candidate_for(
             let src = source?;
             let resolved = crop.resolve(src.width, src.height)?;
             if let Some(decoder) = cuvid_decoder_for(&src.codec) {
-                replace_filter(&mut result, filter_index, picker, "");
-                let mut prefix = vec![
-                    "-hwaccel".to_string(),
-                    "cuda".to_string(),
-                    "-hwaccel_output_format".to_string(),
-                    "cuda".to_string(),
-                    "-c:v".to_string(),
-                    decoder.to_string(),
-                ];
+                replace_filter(&mut result, filter_index, picker, "", card);
+                let mut prefix = decode(&[
+                    "-hwaccel",
+                    "cuda",
+                    "-hwaccel_output_format",
+                    "cuda",
+                    "-c:v",
+                    decoder,
+                ]);
                 if resolved.top != 0
                     || resolved.bottom != 0
                     || resolved.left != 0
@@ -444,12 +500,13 @@ fn candidate_for(
                 Some(result)
             } else if src.codec.eq_ignore_ascii_case("av1") {
                 // av1_cuvid faults on pre-keyframe RTMP packets; native NVDEC hwaccel + crop + scale_cuda avoids cuvid.
+                let upload = card.map_or("hwupload_cuda", |_| "hwupload");
                 let filter = format!(
-                    "crop={}:{}:{}:{},hwupload_cuda,scale_cuda=w={width}:h={height}:format=nv12",
+                    "crop={}:{}:{}:{},{upload},scale_cuda=w={width}:h={height}:format=nv12",
                     resolved.cw, resolved.ch, resolved.left, resolved.top
                 );
-                replace_filter(&mut result, filter_index, picker, &filter);
-                result.splice(input..input, ["-hwaccel", "cuda"].map(String::from));
+                replace_filter(&mut result, filter_index, picker, &filter, card);
+                result.splice(input..input, decode(&["-hwaccel", "cuda"]));
                 Some(result)
             } else {
                 None
@@ -457,7 +514,7 @@ fn candidate_for(
         }
         ("h264_qsv", FilterShape::Scale { width, height }) if unmeasured => {
             let filter = format!("scale_qsv=w={width}:h={height}:format=nv12");
-            replace_filter(&mut result, filter_index, picker, &filter);
+            replace_filter(&mut result, filter_index, picker, &filter, None);
             result.splice(
                 input..input,
                 ["-hwaccel", "qsv", "-hwaccel_output_format", "qsv"].map(String::from),
@@ -478,7 +535,7 @@ fn candidate_for(
                 "vpp_qsv=cw={}:ch={}:cx={}:cy={}:w={width}:h={height}:format=nv12",
                 r.cw, r.ch, r.left, r.top
             );
-            replace_filter(&mut result, filter_index, picker, &filter);
+            replace_filter(&mut result, filter_index, picker, &filter, None);
             result.splice(
                 input..input,
                 ["-hwaccel", "qsv", "-hwaccel_output_format", "qsv"].map(String::from),
@@ -491,7 +548,7 @@ fn candidate_for(
             if src.width != width || src.height != height {
                 return None;
             }
-            replace_filter(&mut result, filter_index, picker, "");
+            replace_filter(&mut result, filter_index, picker, "", None);
             result.splice(
                 input..input,
                 ["-hwaccel", "d3d11va", "-hwaccel_output_format", "d3d11"].map(String::from),
@@ -721,6 +778,54 @@ mod tests {
             assert!(candidate_for(&args("h264_qsv", &filter), Some(&h264_1080p()), true).is_none());
             assert!(!needs_source_video_for(&original, true));
         }
+    }
+
+    #[test]
+    fn a_card_for_the_pause_screen_waits_on_the_device_that_decodes() {
+        let sized = |codec: &str| SourceVideo {
+            codec: codec.into(),
+            ..h264_1080p()
+        };
+        let picker = crate::engine::pick_frames(30);
+        let crop = "crop=608:1080:656:0,scale=720:1280";
+        let card = |format: &str| {
+            format!("setsar=1[s0];movie=filename=card.png:f=png_pipe,scale=720:1280,crop=720:1280,setsar=1,{format},loop=-1:1,setpts=N*1000000/TB[s1];[s0][s1]streamselect=inputs=2:map=0")
+        };
+        let original = args(
+            "h264_nvenc",
+            &format!("{picker},{crop},{}", card(CARD_FORMAT)),
+        );
+        assert!(needs_source_video_for(&original, false));
+        let (cuvid, native) = (
+            [
+                "-init_hw_device",
+                "cuda",
+                "-hwaccel",
+                "cuda",
+                "-hwaccel_output_format",
+                "cuda",
+            ],
+            ["-init_hw_device", "cuda", "-hwaccel", "cuda"],
+        );
+        for (codec, decode, on_gpu) in [
+            ("h264", &cuvid[..], ""),
+            ("hevc", &cuvid, ""),
+            (
+                "av1",
+                &native,
+                "crop=608:1080:656:0,hwupload,scale_cuda=w=720:h=1280:format=nv12,",
+            ),
+        ] {
+            let result = candidate_for(&original, Some(&sized(codec)), false).unwrap();
+            assert!(result.iter().zip(decode).all(|(a, b)| a == b), "{result:?}");
+            let vf = result.iter().position(|arg| arg == "-vf").unwrap();
+            assert_eq!(
+                result[vf + 1],
+                format!("{picker},{on_gpu}{}", card("format=nv12,hwupload"))
+            );
+        }
+        let quick_sync = args("h264_qsv", &format!("{crop},{}", card(CARD_FORMAT)));
+        assert!(candidate_for(&quick_sync, Some(&h264_1080p()), true).is_none());
     }
 
     const SHARED_DECODE: [&str; 4] = ["-hwaccel", "cuda", "-hwaccel_output_format", "nv12"];
@@ -1216,6 +1321,7 @@ Output #0, null, to 'pipe:':
             None,
             &src_str,
             None,
+            None,
         );
         let nvenc_gpu = candidate_for(&nvenc_base, Some(&probed), false)
             .expect("vertical NVENC args must produce a GPU candidate");
@@ -1237,6 +1343,7 @@ Output #0, null, to 'pipe:':
                 "",
                 None,
                 &src_str,
+                None,
                 None,
             );
             assert!(

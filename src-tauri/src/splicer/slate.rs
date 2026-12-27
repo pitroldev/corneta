@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Manager};
 
-use super::avc::{parse_video_seqhdr, tag_is_idr, AvcC};
+use super::avc::{parse_video_seqhdr, tag_is_idr, AvcC, SpsInfo};
 use super::flv::{
     read_flv_header, read_tag, tag_is_audio_seqhdr, tag_is_video_coded_frame, tag_is_video_seqhdr,
 };
@@ -16,9 +16,6 @@ pub(super) const SLATE_FPS: u32 = 30;
 /// Cap cached slate duration to bound setup time and encoded-frame memory.
 pub(super) const SLATE_VIDEO_MAX_SEC: u64 = 30;
 pub(super) const ENCODER_STALL_TIMEOUT: Duration = Duration::from_secs(60);
-/// FFmpeg builds the filters of a conversion again whenever the colours of its input change.
-const OBS_COLOURS: &str =
-    "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709";
 
 pub(super) struct SlateFrame {
     pub keyframe: bool,
@@ -231,6 +228,26 @@ pub(super) fn slate_encoder_candidates(
     }
 }
 
+/// Gives a picture the size and the colours of OBS. Any other colours make FFmpeg build the filters of
+/// each conversion again, which ends the ones whose frames are on the GPU.
+pub(super) fn like_obs(obs: &SpsInfo, from_matrix: &str) -> String {
+    const UNSPECIFIED: u8 = 2;
+    let range = match obs.colours.full_range {
+        None => "unspecified",
+        Some(false) => "tv",
+        Some(true) => "pc",
+    };
+    let [primaries, transfer, matrix] = obs.colours.codes.unwrap_or([UNSPECIFIED; 3]);
+    format!(
+        "scale={}:{}:in_color_matrix={from_matrix}:out_color_matrix={}:out_range={},setparams=range={range}:colorspace={matrix}:color_primaries={primaries}:color_trc={transfer}",
+        obs.width,
+        obs.height,
+        // Players take an unspecified matrix as BT.709.
+        if matrix == UNSPECIFIED { 1 } else { matrix },
+        if range == "pc" { range } else { "tv" },
+    )
+}
+
 /// Encode slate media once during setup; live forwarding remains stream copy.
 pub(super) type Media = (Vec<SlateFrame>, Vec<bytes::Bytes>);
 
@@ -243,13 +260,15 @@ fn cache_path(
     use sha2::{Digest, Sha256};
     let mut hash = Sha256::new();
     hash.update(format!(
-        "v2/{:?}/{}/{}/{}/{}/{}",
+        "v3/{:?}/{}/{}/{}/{}/{}",
         obs.info, spec.width, spec.height, spec.sample_rate, spec.channels, spec.video_kbps
     ));
     hash.update(&obs.raw);
     match slate {
         Slate::Still(frame) => hash.update(frame),
-        Slate::Video { path, has_audio } => {
+        Slate::Video {
+            path, has_audio, ..
+        } => {
             let meta = std::fs::metadata(path).ok()?;
             hash.update(format!(
                 "{path}/{has_audio}/{}/{:?}",
@@ -361,9 +380,7 @@ pub(super) fn build_slate_media(
             let frames = build_slate_still(app, ffmpeg, still, spec, obs, hw_codec)?;
             Some((frames, Vec::new()))
         }
-        Slate::Video { path, has_audio } => {
-            build_slate_video(app, ffmpeg, path, *has_audio, obs, hw_codec, spec)
-        }
+        Slate::Video { .. } => build_slate_video(app, ffmpeg, slate, obs, hw_codec, spec),
     }
 }
 
@@ -407,10 +424,7 @@ fn build_slate_still(
             "-t".into(),
             "2".into(),
             "-vf".into(),
-            crate::vaapi::filter(
-                format!("scale={}:{},{OBS_COLOURS}", obs.info.width, obs.info.height),
-                upload,
-            ),
+            crate::vaapi::filter(like_obs(&obs.info, "bt709"), upload),
         ]);
         args.extend(enc_args);
         args.extend(["-an", "-f", "flv"].map(String::from));
@@ -447,12 +461,19 @@ fn build_slate_still(
 fn build_slate_video(
     app: &AppHandle,
     ffmpeg: &Path,
-    path: &str,
-    has_audio: bool,
+    slate: &Slate,
     obs: &AvcC,
     hw_codec: Option<&str>,
     spec: &SlateMediaSpec,
 ) -> Option<Media> {
+    let Slate::Video {
+        path,
+        has_audio,
+        matrix,
+    } = slate
+    else {
+        return None;
+    };
     let (sr, ch) = (spec.sample_rate, spec.channels);
     let gop = (SLATE_FPS * 2).to_string();
     let candidates = slate_encoder_candidates(obs, hw_codec, &gop, spec.video_kbps)?;
@@ -476,17 +497,14 @@ fn build_slate_video(
             SLATE_VIDEO_MAX_SEC.to_string(),
             "-vf".into(),
             crate::vaapi::filter(
-                format!(
-                    "scale={}:{},fps={}",
-                    obs.info.width, obs.info.height, SLATE_FPS
-                ),
+                format!("{},fps={SLATE_FPS}", like_obs(&obs.info, matrix)),
                 upload,
             ),
         ]);
         args.extend(enc_args);
         if spec.preview {
             args.extend(["-frames:v", "1", "-an"].map(String::from));
-        } else if has_audio {
+        } else if *has_audio {
             // Match OBS's out-of-band AAC-LC configuration, sample rate, and channel count.
             args.extend(
                 [
@@ -530,16 +548,7 @@ fn build_slate_video(
                     if !spec.preview
                         && std::fs::metadata(path).and_then(|m| m.modified()).ok() == Some(original)
                     {
-                        cache_encoded(
-                            app,
-                            &out,
-                            &Slate::Video {
-                                path: path.into(),
-                                has_audio,
-                            },
-                            obs,
-                            spec,
-                        );
+                        cache_encoded(app, &out, slate, obs, spec);
                     }
                     media_out = Some(media);
                     break;

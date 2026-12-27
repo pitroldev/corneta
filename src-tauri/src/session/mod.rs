@@ -7,7 +7,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::config::AppConfig;
 use crate::engine::EngineSnapshot;
@@ -184,13 +184,15 @@ pub fn end_session(path: &Path) {
     DiskStore.close(&chat_path(path));
 }
 
-/// Saves the live's summary now, so that the next start does not have to read the journal.
-pub fn summarize_later(path: PathBuf) {
+/// Saves the live's summary now, so that the next start does not have to read the journal, and
+/// tells Reports, which may already be open.
+pub fn summarize_later(app: AppHandle, path: PathBuf) {
     std::thread::spawn(move || {
         let Some(dir) = path.parent() else { return };
         if let Err(error) = history::save(dir, &path) {
             log::warn!("report: could not save the live's summary: {error}");
         }
+        let _ = app.emit("sessions://changed", ());
     });
 }
 

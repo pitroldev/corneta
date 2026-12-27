@@ -189,6 +189,17 @@ export const ChatFeed = memo(function ChatFeed({
     }
   }, [totalSize, moderating, messages]);
 
+  // A feed that gets shorter keeps its scroll position, which leaves the newest messages out of sight.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || moderating) return;
+    const observer = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [moderating]);
+
   // Translated virtual rows bypass native scroll anchoring; compensate for evicted rows before paint.
   const prevMsgs = useRef<ChatMessage[]>(messages);
   useLayoutEffect(() => {

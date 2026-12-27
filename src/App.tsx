@@ -16,7 +16,7 @@ import { api, IS_TAURI, START_CANCELLED } from "./lib/api";
 import { errMsg } from "./lib/utils";
 import { MESA_ENABLED } from "./lib/flags";
 import { toast } from "./lib/toast";
-import { brbSlateGeneration, renderBrbSlatePng } from "./lib/brbSlate";
+import { brbSlateGeneration, renderBrbSlate } from "./lib/brbSlate";
 import { saveMarker } from "./lib/saveMarker";
 import { LiveNotice } from "./components/LiveNotice";
 import { OpenGameNotice, OpenGameWatch } from "./components/OpenGame";
@@ -355,10 +355,10 @@ export default function App() {
         if (!needsRefresh || cancelled) return;
         cancelIdle = runWhenIdle(() => {
           if (cancelled) return;
-          void renderBrbSlatePng(t).then((b64) => {
-            if (b64 && !cancelled)
+          void renderBrbSlate(t).then((slate) => {
+            if (slate && !cancelled)
               void api
-                .saveBrbSlate(b64, generation)
+                .saveBrbSlate(slate, generation)
                 .catch((error) =>
                   console.warn("Could not update the default slate", error),
                 );

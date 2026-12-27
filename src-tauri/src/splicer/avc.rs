@@ -1,3 +1,11 @@
+/// How a stream describes its colours. `None` where it says nothing.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Colours {
+    pub full_range: Option<bool>,
+    /// Primaries, transfer and matrix, in the codes of H.273.
+    pub codes: Option<[u8; 3]>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct SpsInfo {
     pub width: u32,
@@ -12,6 +20,7 @@ pub(super) struct SpsInfo {
     pub log2_max_frame_num: u32,
     pub pic_order_cnt_type: u32,
     pub log2_max_pic_order_cnt_lsb: u32,
+    pub colours: Colours,
 }
 
 impl SpsInfo {
@@ -131,7 +140,7 @@ impl<'a> BitReader<'a> {
     }
 
     /// Signed Exp-Golomb code.
-    fn se(&mut self) -> Option<i32> {
+    pub(super) fn se(&mut self) -> Option<i32> {
         let k = self.ue()?;
         let sign = if k & 1 == 1 { 1 } else { -1 };
         Some(sign * ((k as i64 + 1) / 2) as i32)
@@ -174,6 +183,36 @@ fn skip_scaling_list(br: &mut BitReader, size: u32) -> Option<()> {
         }
     }
     Some(())
+}
+
+/// H.264 and HEVC start their VUI alike.
+pub(super) fn read_vui_colours(br: &mut BitReader) -> Option<Colours> {
+    const EXTENDED_SAR: u32 = 255;
+    let vui_present = br.bit()? == 1;
+    if !vui_present {
+        return None;
+    }
+    let aspect_ratio_present = br.bit()? == 1;
+    if aspect_ratio_present && br.bits(8)? == EXTENDED_SAR {
+        let _sar = br.bits(32)?;
+    }
+    let overscan_present = br.bit()? == 1;
+    if overscan_present {
+        let _overscan_appropriate = br.bit()?;
+    }
+    let video_signal_type_present = br.bit()? == 1;
+    if !video_signal_type_present {
+        return None;
+    }
+    let _video_format = br.bits(3)?;
+    let full_range = Some(br.bit()? == 1);
+    let description_present = br.bit()? == 1;
+    let codes = if description_present {
+        Some([br.bits(8)? as u8, br.bits(8)? as u8, br.bits(8)? as u8])
+    } else {
+        None
+    };
+    Some(Colours { full_range, codes })
 }
 
 fn parse_sps(nal: &[u8]) -> Option<SpsInfo> {
@@ -268,6 +307,7 @@ fn parse_sps(nal: &[u8]) -> Option<SpsInfo> {
         log2_max_frame_num,
         pic_order_cnt_type: poc_type,
         log2_max_pic_order_cnt_lsb: log2_max_poc,
+        colours: read_vui_colours(&mut br).unwrap_or_default(),
     })
 }
 

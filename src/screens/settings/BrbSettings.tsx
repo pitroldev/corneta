@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import { api } from "../../lib/api";
-import { brbSlateGeneration, renderBrbSlatePng } from "../../lib/brbSlate";
+import { brbSlateGeneration, renderBrbSlate } from "../../lib/brbSlate";
 import { useI18n, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
@@ -48,8 +48,8 @@ export function BrbSlateChooser() {
     setBusy(true);
     try {
       await api.clearBrbSlate();
-      const b64 = await renderBrbSlatePng(t);
-      if (b64) await api.saveBrbSlate(b64, brbSlateGeneration(locale));
+      const slate = await renderBrbSlate(t);
+      if (slate) await api.saveBrbSlate(slate, brbSlateGeneration(locale));
       setSettings({ brbSlateKind: "auto", brbSlateFileName: undefined });
       toast.success(t("settings.brb.slate.toast.default"));
       await loadPreview();

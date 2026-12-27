@@ -222,6 +222,7 @@ export function mockApi(): CornetaApi {
 
   const COUNTERS_KEY = "corneta.demo.counters";
   const counterListeners = new Set<(counters: CounterState[]) => void>();
+  const sessionListeners = new Set<() => void>();
   const counterValues = (): Record<string, number> => {
     try {
       return JSON.parse(localStorage.getItem(COUNTERS_KEY) || "{}");
@@ -948,6 +949,7 @@ export function mockApi(): CornetaApi {
         m[rec.id] = rec.lines.join("\n");
         saveSessions(m);
         rec = null;
+        for (const changed of sessionListeners) changed();
       }
       pausedTargets.clear();
       snapshot = {
@@ -1027,6 +1029,10 @@ export function mockApi(): CornetaApi {
     async latestSessionEndedAt(t) {
       const [last] = await this.listSessions(t);
       return last?.endedAt ?? last?.startedAt ?? null;
+    },
+    subscribeSessionsChanged(cb) {
+      sessionListeners.add(cb);
+      return () => sessionListeners.delete(cb);
     },
     async listSessions(t) {
       seedSessions(t);

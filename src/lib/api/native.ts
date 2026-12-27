@@ -170,6 +170,20 @@ export function tauriApi(): CornetaApi {
     async latestSessionEndedAt() {
       return (await core()).invoke<number | null>("latest_session_ended_at");
     },
+    subscribeSessionsChanged(cb) {
+      let cancelled = false;
+      let unlisten: (() => void) | null = null;
+      void event().then(({ listen }) =>
+        listen("sessions://changed", () => cb()).then((u) =>
+          cancelled ? u() : (unlisten = u),
+        ),
+      );
+      return () => {
+        cancelled = true;
+        unlisten?.();
+        unlisten = null;
+      };
+    },
     async listSessions() {
       const { invoke } = await core();
       return invoke<SessionMeta[]>("list_sessions");
@@ -934,10 +948,11 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<boolean>("import_config");
     },
-    async saveBrbSlate(b64, generation) {
+    async saveBrbSlate(slate, generation) {
       const { invoke } = await core();
       await invoke("save_brb_slate", {
-        data: b64,
+        data: slate.wide,
+        portrait: slate.tall,
         generation: generation ?? null,
       });
     },

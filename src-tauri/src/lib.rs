@@ -35,6 +35,7 @@ mod overlay_look;
 mod overlay_media;
 mod page_visibility;
 mod pages;
+mod pause_card;
 mod permissions;
 mod platforms;
 mod question_voice;
@@ -288,6 +289,30 @@ fn tray_hide_hint(app: &tauri::AppHandle, live: bool) {
     }
 }
 
+/// Visibility is decided at startup: a login start stays in the tray.
+#[cfg(windows)]
+const REMEMBERED_WINDOW: tauri_plugin_window_state::StateFlags =
+    tauri_plugin_window_state::StateFlags::all()
+        .difference(tauri_plugin_window_state::StateFlags::VISIBLE);
+
+/// Until its frame is worked out again, a window created hidden still counts the title bar it does
+/// not have. A size set before that gives the window the height of the bar at every start.
+#[cfg(windows)]
+fn restore_main_window(w: &tauri::WebviewWindow) {
+    use tauri_plugin_window_state::WindowExt;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SetWindowPos, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
+    };
+    if let Ok(hwnd) = w.hwnd() {
+        let only_frame = SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE;
+        // SAFETY: setup runs on the thread that owns this live window, and no memory is passed.
+        let _ = unsafe { SetWindowPos(hwnd, None, 0, 0, 0, 0, only_frame) };
+    }
+    if let Err(error) = w.restore_state(REMEMBERED_WINDOW) {
+        log::warn!("window: could not restore its size and place: {error}");
+    }
+}
+
 /// Keep the borderless window reachable on small displays.
 #[cfg(not(target_os = "macos"))]
 fn clamp_window_to_screen(w: &tauri::WebviewWindow) {
@@ -383,14 +408,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init());
-    // Visibility is decided at startup: a login start stays in the tray.
     #[cfg(windows)]
     let builder = builder.plugin(
         tauri_plugin_window_state::Builder::default()
-            .with_state_flags(
-                tauri_plugin_window_state::StateFlags::all()
-                    & !tauri_plugin_window_state::StateFlags::VISIBLE,
-            )
+            .with_state_flags(REMEMBERED_WINDOW)
+            .skip_initial_state("main")
             .build(),
     );
     #[cfg(not(target_os = "linux"))]
@@ -654,7 +676,10 @@ pub fn run() {
                 #[cfg(target_os = "linux")]
                 linux_desktop::reload_after_crash(&w);
                 #[cfg(windows)]
-                clamp_window_to_screen(&w);
+                {
+                    restore_main_window(&w);
+                    clamp_window_to_screen(&w);
+                }
                 #[cfg(not(windows))]
                 {
                     let main = app.config().app.windows.first();

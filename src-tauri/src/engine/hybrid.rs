@@ -430,6 +430,7 @@ mod tests {
                 "rtmp://127.0.0.1:1935/live/obs",
                 "rtmp://127.0.0.1:1935/live/obs_vertical",
                 Some("h264_nvenc"),
+                None,
             );
             assert_eq!(
                 plans.len(),

@@ -222,6 +222,10 @@ pub struct LiveOutputs {
     pub follow_codec: Arc<Mutex<Vec<(String, String)>>>,
     /// Whether a destination has a crop for some OBS scene.
     pub follow_scenes: Arc<AtomicBool>,
+    /// Whether a destination changes its crop when the pause screen comes and goes.
+    pub follows_program: Arc<AtomicBool>,
+    /// What portrait destinations show during the pause screen. None when it is off.
+    pub(crate) pause_view: Option<super::PauseView>,
 }
 
 #[derive(Default)]

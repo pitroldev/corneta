@@ -22,7 +22,7 @@ export function PinnedAndPolls({
   );
   if (shown.length === 0) return null;
   return (
-    <div className="flex max-h-36 shrink-0 flex-col gap-1 overflow-y-auto border-b border-border-soft p-1.5">
+    <div className="flex max-h-[min(9rem,35%)] shrink-0 flex-col gap-1 overflow-y-auto border-b border-border-soft p-1.5">
       {shown.map((s) => (
         <SideEntries
           key={chatSideKey(s.platform, s.source)}

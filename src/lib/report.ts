@@ -297,6 +297,7 @@ export function parseSession(
   const alertEvents: SessionAlertEvent[] = [];
   const recs = new Map<number, SessionRecording>();
   const clockJumps: { t: number; delta: number }[] = [];
+  let unrecordedReason: string | undefined;
   let offsetMs = 0;
   let endedAt: number | undefined;
 
@@ -395,6 +396,8 @@ export function parseSession(
       if (r) {
         if (Number.isFinite(ts) && ts > r.endT) r.endT = ts;
         r.reason = o.reason == null ? undefined : String(o.reason);
+      } else if (o.reason != null) {
+        unrecordedReason = String(o.reason);
       }
     } else if (o.kind === "recFinalized") {
       const r = recs.get(Number(o.seg) || 1);
@@ -438,6 +441,7 @@ export function parseSession(
     followerSamples,
     alertEvents,
     recordings: [...recs.values()].sort((a, b) => a.t - b.t),
+    unrecordedReason: recs.size ? undefined : unrecordedReason,
     clockJumps,
     offsetMs,
   };

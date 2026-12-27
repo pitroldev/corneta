@@ -180,3 +180,21 @@ export function buildHeroStats(
 
   return stats;
 }
+
+/** What kept a live from being recorded, as far as its report can tell. */
+export function unrecordedCause(
+  reason: string | undefined,
+  recordsNow: boolean,
+): "off" | "on" | "disk" | "folder" | "failed" {
+  switch (reason) {
+    case "disk":
+      return "disk";
+    case "noDir":
+      return "folder";
+    case "died":
+    case "giveup":
+      return "failed";
+    default:
+      return recordsNow ? "on" : "off";
+  }
+}

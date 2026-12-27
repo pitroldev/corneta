@@ -255,7 +255,7 @@ export function Usage({ label, value }: { label: string; value?: number }) {
       <span className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">
         {label}
       </span>
-      <div className="h-2 w-24 overflow-hidden rounded-sm bg-surface">
+      <div className="hidden h-2 w-24 overflow-hidden rounded-sm bg-surface @min-[34rem]:block">
         <div
           className={cn(
             "live-meter h-full w-full origin-left rounded-sm transition-transform duration-500",

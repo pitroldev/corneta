@@ -8,7 +8,7 @@ mod replay;
 mod replay_index;
 
 pub use disk::{check_dir, free_bytes, resolve_dir};
-pub use domain::{DirCheck, DISK_START_FLOOR};
+pub use domain::{DirCheck, DISK_START_FLOOR, REASON_DISK, REASON_NO_DIR};
 pub use ffmpeg::{run, test_record};
 pub(crate) use replay::{active_preparation, Preparation};
 pub use replay::{

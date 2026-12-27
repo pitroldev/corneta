@@ -1119,7 +1119,7 @@ export const main: Record<keyof typeof pt, string> = {
   "youtube.recovery.none":
     "No pending broadcast in this installation. You can use YouTube autopilot again.",
   "youtube.recovery.pending":
-    "Corneta hasn't confirmed that the previous broadcast ended. Retrying ends it if it is live on YouTube. If it hasn't started, cancel it in YouTube Studio and check again. Corneta never deletes broadcasts automatically.",
+    "Corneta hasn't confirmed that the previous broadcast ended. Retrying ends it if it is live on YouTube. If it hasn't started, it stays private and becomes your next live. Corneta never deletes broadcasts automatically.",
   "youtube.recovery.unknown":
     "The connection failed during creation and YouTube didn't confirm the outcome. Open YouTube Studio and end or cancel any pending broadcast created by Corneta before allowing another attempt.",
   "youtube.recovery.studio": "Open YouTube Studio",

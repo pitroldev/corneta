@@ -119,6 +119,16 @@ impl GoogleError {
         }
     }
 
+    pub(super) fn is_backend(self) -> bool {
+        matches!(
+            self,
+            Self::Http {
+                reason: GoogleReason::Backend,
+                ..
+            }
+        )
+    }
+
     pub(super) fn creation_outcome_unknown(self) -> bool {
         matches!(
             self,

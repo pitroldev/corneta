@@ -630,6 +630,15 @@ export const reports = {
   "reports.story.replay.emptyTitle": "A gravação não chegou a começar",
   "reports.story.replay.missingBody":
     "A gravação vem desligada. Liga em Configurações → Geral → Gravar a live e a próxima live já aparece aqui pra rever. Enquanto isso, a audiência, os destaques e o chat continuam logo abaixo.",
+  "reports.story.replay.missingOnBody":
+    "A gravação já está ligada: a próxima live aparece aqui pra rever. Enquanto isso, a audiência, os destaques e o chat continuam logo abaixo.",
+  "reports.story.replay.missingDiskBody":
+    "Faltou espaço no disco: pra gravar, preciso de 5 GB livres. Libera espaço ou escolhe outra pasta, e a próxima live já aparece aqui pra rever.",
+  "reports.story.replay.missingFolderBody":
+    "Não achei a pasta da gravação. Escolhe outra, e a próxima live já aparece aqui pra rever.",
+  "reports.story.replay.missingFailedBody":
+    "Tentei gravar e não consegui. Testa a gravação nos ajustes antes da próxima live.",
+  "reports.story.replay.openSettings": "Abrir os ajustes da gravação",
   "reports.story.replay.missingDesc":
     "Não há vídeo desta vez, então a história continua pelos sinais que a live deixou.",
   "reports.story.replay.missingTitle": "Esta live não foi gravada",

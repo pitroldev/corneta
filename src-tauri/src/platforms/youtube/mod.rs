@@ -243,21 +243,21 @@ impl AutoBroadcast for Youtube {
         generation: u64,
         opening: Opening,
     ) -> Result<ProvisionedIngest, String> {
+        let cover = settings
+            .stream_overrides
+            .get("youtube")
+            .and_then(|own| own.cover.as_deref())
+            .and_then(|name| Cover::find(app, name));
         let broadcast = account::youtube_provision_broadcast(
             app,
             &broadcast_title(settings),
             &settings.youtube_privacy,
             settings.youtube_made_for_kids,
+            cover.is_some(),
             generation,
             opening,
         )?;
-        if let Some(cover) = settings
-            .stream_overrides
-            .get("youtube")
-            .filter(|_| !broadcast.resumed)
-            .and_then(|own| own.cover.as_deref())
-            .and_then(|name| Cover::find(app, name))
-        {
+        if let Some(cover) = cover.filter(|_| !broadcast.resumed) {
             account::youtube_cover_in_background(app, broadcast.id, cover);
         }
         Ok(ProvisionedIngest {

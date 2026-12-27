@@ -50,7 +50,7 @@ futures-core = "0.3.33"
 getrandom = "0.4.3"
 regex = "1.13.1"
 tempfile = "3.27.0"
-image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 keyring = { version = "4.1.6", default-features = false, features = ["v1"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "ws"] }
 tokio = { version = "1.53.1", features = ["net", "sync", "macros", "time", "io-util", "fs"] }

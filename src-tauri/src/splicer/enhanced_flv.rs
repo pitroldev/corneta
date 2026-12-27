@@ -1,5 +1,5 @@
 //! Enhanced RTMP v1/v2 FLV video tag parsing and keyframe decoration for HEVC (`hvc1`) and AV1 (`av01`).
-use super::avc::{each_nalu, strip_emulation, AvcC, BitReader, SpsInfo};
+use super::avc::{each_nalu, read_vui_colours, strip_emulation, AvcC, BitReader, Colours, SpsInfo};
 use crate::platforms::VideoCodec;
 
 pub(super) const EX_HEADER_MASK: u8 = 0x80;
@@ -182,6 +182,92 @@ fn skip_hevc_profile_tier_level(
     Some((profile_idc, level_idc))
 }
 
+fn skip_hevc_scaling_lists(br: &mut BitReader) -> Option<()> {
+    for (size, matrices) in [6, 6, 6, 2].into_iter().enumerate() {
+        for _ in 0..matrices {
+            let explicit = br.bit()? == 1;
+            if !explicit {
+                let _pred_matrix_id_delta = br.ue()?;
+                continue;
+            }
+            if size > 1 {
+                let _dc_coef = br.se()?;
+            }
+            let coefficients = if size == 0 { 16 } else { 64 };
+            for _ in 0..coefficients {
+                let _delta_coef = br.se()?;
+            }
+        }
+    }
+    Some(())
+}
+
+fn skip_hevc_reference_sets(br: &mut BitReader) -> Option<()> {
+    let mut pictures = 0;
+    for set in 0..br.ue()? {
+        let from_previous = set > 0 && br.bit()? == 1;
+        if from_previous {
+            let _delta_sign = br.bit()?;
+            let _abs_delta = br.ue()?;
+            let mut kept = 0;
+            for _ in 0..=pictures {
+                let used = br.bit()? == 1;
+                kept += u32::from(used || br.bit()? == 1);
+            }
+            pictures = kept;
+        } else {
+            pictures = br.ue()?.checked_add(br.ue()?)?;
+            for _ in 0..pictures {
+                let _delta_poc = br.ue()?;
+                let _used = br.bit()?;
+            }
+        }
+    }
+    Some(())
+}
+
+/// Reads on from the size of the picture order count.
+fn read_hevc_colours(
+    br: &mut BitReader,
+    max_sub_layers_minus1: u32,
+    log2_max_poc_lsb_minus4: u32,
+) -> Option<Colours> {
+    let every_layer = br.bit()? == 1;
+    let layers = if every_layer {
+        max_sub_layers_minus1 + 1
+    } else {
+        1
+    };
+    for _ in 0..layers * 3 {
+        let _buffering = br.ue()?;
+    }
+    for _ in 0..6 {
+        let _block_size_or_depth = br.ue()?;
+    }
+    let scaling_lists = br.bit()? == 1;
+    if scaling_lists && br.bit()? == 1 {
+        skip_hevc_scaling_lists(br)?;
+    }
+    let _amp_and_sao = br.bits(2)?;
+    let pcm = br.bit()? == 1;
+    if pcm {
+        let _bit_depths = br.bits(8)?;
+        let _min_size = br.ue()?;
+        let _size_range = br.ue()?;
+        let _loop_filter = br.bit()?;
+    }
+    skip_hevc_reference_sets(br)?;
+    let long_term = br.bit()? == 1;
+    if long_term {
+        let poc_lsb_and_used = log2_max_poc_lsb_minus4.checked_add(5)?;
+        for _ in 0..br.ue()? {
+            let _picture = br.bits(poc_lsb_and_used)?;
+        }
+    }
+    let _temporal_mvp_and_smoothing = br.bits(2)?;
+    read_vui_colours(br)
+}
+
 fn parse_hevc_sps(nal: &[u8]) -> Option<SpsInfo> {
     if nal.len() < 15 {
         return None;
@@ -216,6 +302,7 @@ fn parse_hevc_sps(nal: &[u8]) -> Option<SpsInfo> {
     let bit_depth_luma_minus8 = br.ue()?;
     let bit_depth_chroma_minus8 = br.ue()?;
     let log2_max_pic_order_cnt_lsb = br.ue()?;
+    let colours = read_hevc_colours(&mut br, max_sub_layers_minus1, log2_max_pic_order_cnt_lsb);
     Some(SpsInfo {
         width,
         height,
@@ -228,6 +315,7 @@ fn parse_hevc_sps(nal: &[u8]) -> Option<SpsInfo> {
         log2_max_frame_num: 0,
         pic_order_cnt_type: 0,
         log2_max_pic_order_cnt_lsb,
+        colours: colours.unwrap_or_default(),
     })
 }
 
@@ -260,14 +348,15 @@ pub(super) fn parse_av1c(cfg: &[u8]) -> Option<AvcC> {
         3
     };
     let config_obus = cfg[4..].to_vec();
-    let (width, height) = parse_av1_obus_dimensions(&config_obus)?;
+    let (_, payload) = find_av1_seq_obu(&config_obus)?;
+    let header = parse_av1_sequence_header_payload(payload)?;
     Some(AvcC {
         sps: Vec::new(),
         pps: Vec::new(),
         length_size: 4,
         info: SpsInfo {
-            width,
-            height,
+            width: header.width,
+            height: header.height,
             profile_idc: seq_profile,
             level_idc: seq_level_idx_0,
             chroma_format_idc,
@@ -277,6 +366,7 @@ pub(super) fn parse_av1c(cfg: &[u8]) -> Option<AvcC> {
             log2_max_frame_num: 0,
             pic_order_cnt_type: 0,
             log2_max_pic_order_cnt_lsb: 0,
+            colours: header.colours,
         },
         raw: cfg.to_vec(),
         enhanced: Some(EnhancedConfig::Av1 { config_obus }),
@@ -319,6 +409,7 @@ struct Av1SeqHeaderInfo {
     subsampling_x: u8,
     subsampling_y: u8,
     chroma_sample_position: u8,
+    colours: Colours,
 }
 
 fn find_av1_seq_obu(obus: &[u8]) -> Option<(&[u8], &[u8])> {
@@ -357,17 +448,11 @@ fn find_av1_seq_obu(obus: &[u8]) -> Option<(&[u8], &[u8])> {
     None
 }
 
-fn parse_av1_obus_dimensions(obus: &[u8]) -> Option<(u32, u32)> {
-    let (_, payload) = find_av1_seq_obu(obus)?;
-    let info = parse_av1_sequence_header_payload(payload)?;
-    Some((info.width, info.height))
-}
-
 fn parse_av1_color_config(
     br: &mut BitReader,
     seq_profile: u8,
     reduced: u32,
-) -> Option<(u8, u8, u8, u8, u8, u8)> {
+) -> Option<(u8, u8, u8, u8, u8, u8, Colours)> {
     if reduced == 0 && br.bit()? == 1 {
         let _ = br.bits(7)?;
     }
@@ -399,14 +484,17 @@ fn parse_av1_color_config(
     } else {
         (2, 2, 2)
     };
+    let mut colours = Colours {
+        full_range: Some(true),
+        codes: Some([cp as u8, tc as u8, mc as u8]),
+    };
+    if cp == 1 && tc == 13 && mc == 0 && monochrome == 0 {
+        return Some((high_bitdepth, twelve_bit, 0, 0, 0, 0, colours));
+    }
+    colours.full_range = Some(br.bit()? == 1);
     if monochrome == 1 {
-        let _color_range = br.bit()?;
-        return Some((high_bitdepth, twelve_bit, 1, 1, 1, 0));
+        return Some((high_bitdepth, twelve_bit, 1, 1, 1, 0, colours));
     }
-    if cp == 1 && tc == 13 && mc == 0 {
-        return Some((high_bitdepth, twelve_bit, 0, 0, 0, 0));
-    }
-    let _color_range = br.bit()?;
     let (sx, sy) = match seq_profile {
         0 => (1u8, 1u8),
         1 => (0u8, 0u8),
@@ -425,7 +513,7 @@ fn parse_av1_color_config(
     } else {
         0
     };
-    Some((high_bitdepth, twelve_bit, 0, sx, sy, csp))
+    Some((high_bitdepth, twelve_bit, 0, sx, sy, csp, colours))
 }
 
 fn parse_av1_sequence_header_payload(payload: &[u8]) -> Option<Av1SeqHeaderInfo> {
@@ -486,7 +574,16 @@ fn parse_av1_sequence_header_payload(payload: &[u8]) -> Option<Av1SeqHeaderInfo>
         subsampling_x,
         subsampling_y,
         chroma_sample_position,
-    ) = parse_av1_color_config(&mut br, seq_profile, reduced).unwrap_or((0, 0, 0, 1, 1, 0));
+        colours,
+    ) = parse_av1_color_config(&mut br, seq_profile, reduced).unwrap_or((
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        Colours::default(),
+    ));
     Some(Av1SeqHeaderInfo {
         width,
         height,
@@ -499,6 +596,7 @@ fn parse_av1_sequence_header_payload(payload: &[u8]) -> Option<Av1SeqHeaderInfo>
         subsampling_x,
         subsampling_y,
         chroma_sample_position,
+        colours,
     })
 }
 
@@ -694,6 +792,7 @@ mod tests {
             subsampling_x: 1,
             subsampling_y: 1,
             chroma_sample_position: 0,
+            colours: Colours::default(),
         };
         assert_eq!(av1c_fixed_header(&info), [0x81, 0x0D, 0x8C, 0x00]);
     }

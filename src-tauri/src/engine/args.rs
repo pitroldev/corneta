@@ -1,5 +1,5 @@
 use super::hybrid::{effective_action, effective_preset, strictest_copy_limits};
-use super::scenes::portrait_filter;
+use super::scenes::{crops_main_canvas, portrait_filter, PauseView};
 use crate::config::{AppConfig, CropBox, InputFeed, Reframe, Target};
 use crate::platforms::VideoCodec;
 use crate::vaapi;
@@ -276,6 +276,7 @@ pub fn ffmpeg_args_for_target(
     br_override: Option<u32>,
     source_url: &str,
     auto_codec: Option<&str>,
+    pause: Option<&PauseView>,
 ) -> Vec<String> {
     let transcode = effective_action(&config.mode, t) != "copy";
     let codec = transcode.then(|| ffmpeg_video_codec(&t.encoding.encoder, auto_codec));
@@ -287,8 +288,8 @@ pub fn ffmpeg_args_for_target(
         let p = effective_preset(t);
         let fps = p.fps.max(1);
         let gop = (fps * p.keyframe_sec.max(1)).to_string();
-        let vf = if p.height > p.width && t.encoding.source_feed != InputFeed::Vertical {
-            portrait_filter(&t.encoding, p.width.max(2), p.height.max(2))
+        let vf = if crops_main_canvas(t) {
+            portrait_filter(&t.encoding, p.width.max(2), p.height.max(2), pause)
         } else {
             format!("scale={}:{}", p.width.max(2), p.height.max(2))
         };
@@ -302,6 +303,9 @@ pub fn ffmpeg_args_for_target(
             [
                 "-map",
                 "0:v",
+                // Every filter ends in the size of the output. The scaler FFmpeg would add when the pause
+                // screen makes it build them again runs on the CPU and cannot take frames of the GPU.
+                "-noautoscale",
                 "-vf",
                 &vf,
                 "-r",
@@ -480,6 +484,9 @@ pub fn ffmpeg_args_for_decoder(
         "rawvideo".into(),
         "-pix_fmt".into(),
         "yuv420p".into(),
+        // Each of the threads it starts otherwise, one per CPU, would hold a picture back.
+        "-threads".into(),
+        "1".into(),
         "-".into(),
     ];
     if paired {
@@ -542,6 +549,8 @@ pub fn ffmpeg_args_for_slate_video(path: &str, spec: &ProgramSpec) -> Vec<String
         "rawvideo".into(),
         "-pix_fmt".into(),
         "yuv420p".into(),
+        "-threads".into(),
+        "1".into(),
         "-".into(),
     ]
 }
@@ -813,6 +822,7 @@ mod tests {
             None,
             &vertical_ingest_url(&with_v),
             None,
+            None,
         );
         assert!(copy_args.windows(2).any(|w| w == ["-c:v", "copy"]));
         let transcode_cfg = cfg("per-platform", vec![tt.clone()]);
@@ -822,6 +832,7 @@ mod tests {
             "stream_key",
             None,
             &vertical_ingest_url(&transcode_cfg),
+            None,
             None,
         );
         let vf = transcode_args
@@ -844,11 +855,37 @@ mod tests {
         let mut config = cfg("per-platform", vec![target.clone()]);
         config.settings.brb_enabled = true;
         let audio = |config: &AppConfig, source: &str| {
-            let args = ffmpeg_args_for_target(config, &target, "key", None, source, None);
+            let args = ffmpeg_args_for_target(config, &target, "key", None, source, None, None);
             args.windows(2).find(|pair| pair[0] == "-c:a").unwrap()[1].clone()
         };
         assert_eq!(audio(&config, &program_url(&config)), "aac");
         assert_eq!(audio(&config, "rtmp://127.0.0.1/live/obs"), "aac");
+    }
+
+    #[test]
+    fn a_pause_screen_brings_no_cpu_scaler_into_a_conversion() {
+        let target = tgt("twitch", Some(preset(1280, 720, 30, 4000)));
+        let refuses_it = |mode| {
+            let config = cfg(mode, vec![target.clone()]);
+            let args = ffmpeg_args_for_target(&config, &target, "key", None, "in", None, None);
+            args.iter().any(|arg| arg == "-noautoscale")
+        };
+        assert!(refuses_it("per-platform"));
+        assert!(!refuses_it("passthrough"));
+    }
+
+    #[test]
+    fn raw_pictures_leave_a_decoder_without_waiting_for_others() {
+        let config = cfg("hybrid", vec![]);
+        let spec = program_spec(&config);
+        for args in [
+            ffmpeg_args_for_decoder(&config, &spec, true),
+            ffmpeg_args_for_decoder(&config, &spec, false),
+            ffmpeg_args_for_slate_video("pause.mp4", &spec),
+        ] {
+            let pictures = args.iter().position(|arg| arg == "-").unwrap();
+            assert_eq!(args[pictures - 2..pictures], ["-threads", "1"]);
+        }
     }
 
     #[test]
@@ -885,6 +922,7 @@ mod tests {
                 "source",
                 "vertical",
                 Some("h264_nvenc"),
+                None,
             )
         };
         assert_eq!(grouped(second.clone())[0].targets, ["t", "b"]);
@@ -909,6 +947,7 @@ mod tests {
             &cfg("passthrough", vec![first, second]),
             "source",
             "vertical",
+            None,
             None
         )
         .is_empty());
@@ -1072,7 +1111,15 @@ mod tests {
         shorts.id = "shorts".into();
         let c = cfg("per-platform", vec![tiktok.clone(), shorts.clone()]);
         let args = |t: &Target| {
-            ffmpeg_args_for_target(&c, t, "k", None, "rtmp://127.0.0.1:1935/live/obs", None)
+            ffmpeg_args_for_target(
+                &c,
+                t,
+                "k",
+                None,
+                "rtmp://127.0.0.1:1935/live/obs",
+                None,
+                None,
+            )
         };
         let (a, b) = (args(&tiktok), args(&shorts));
         let vf = a.iter().position(|x| x == "-vf").unwrap();
@@ -1122,7 +1169,7 @@ mod tests {
             "rtmps://example.test/live/program",
         ] {
             for args in [
-                ffmpeg_args_for_target(&config, target, "", None, source, None),
+                ffmpeg_args_for_target(&config, target, "", None, source, None, None),
                 ffmpeg_args_for_relay(target, "", source, None),
                 ffmpeg_args_for_relay(target, "", source, Some(VideoCodec::H264)),
                 crate::recorder::domain::record_args(source, std::path::Path::new("recording.mp4")),
@@ -1165,7 +1212,7 @@ mod tests {
             assert_eq!(h264, baseline);
 
             let cfg = cfg("per-platform", vec![target.clone()]);
-            let encoded = ffmpeg_args_for_target(&cfg, &target, "key", None, source, None);
+            let encoded = ffmpeg_args_for_target(&cfg, &target, "key", None, source, None, None);
             assert!(!encoded.iter().any(|arg| arg == "-fpsprobesize"));
         }
         let local = ffmpeg_args_for_relay(&target, "key", "input.flv", Some(VideoCodec::H264));
@@ -1243,6 +1290,7 @@ mod tests {
             None,
             "rtmp://127.0.0.1:1935/live/obs",
             None,
+            None,
         );
         let s = args.join(" ");
         assert!(s.contains("-c:v copy"), "lossless video copy: {s}");
@@ -1306,6 +1354,7 @@ mod tests {
             None,
             "rtmp://127.0.0.1:1935/live/obs",
             None,
+            None,
         );
         let s = args.join(" ");
         assert!(s.contains("-rtmp_flashver WIN 10,0,32,18"), "{s}");
@@ -1326,6 +1375,7 @@ mod tests {
             Some(4500),
             "rtmp://x/live/obs",
             Some("h264_nvenc"),
+            None,
         );
         let s = args.join(" ");
         assert!(s.contains("-c:v h264_nvenc"), "encoder auto→nvenc: {s}");
@@ -1365,6 +1415,7 @@ mod tests {
                 None,
                 "rtmp://127.0.0.1/live/obs",
                 None,
+                None,
             );
             let vf = &args[args.iter().position(|arg| arg == "-vf").unwrap() + 1];
             let picker = pick_frames(fps);
@@ -1388,7 +1439,8 @@ mod tests {
             (live, None, false),
             ("input.flv", Some(VideoCodec::H264), false),
         ] {
-            let original = ffmpeg_args_for_target(&config, &target, "key", None, source, None);
+            let original =
+                ffmpeg_args_for_target(&config, &target, "key", None, source, None, None);
             let mut args = original.clone();
             shorten_conversion_probe(&mut args, codec);
             if shortened {
@@ -1456,14 +1508,28 @@ mod tests {
     fn ffmpeg_args_loudnorm_when_enabled() {
         let mut c = cfg("passthrough", vec![tgt("twitch", None)]);
         c.settings.loudness_target_lufs = -16.0;
-        assert!(
-            !ffmpeg_args_for_target(&c, &c.targets[0], "k", None, "rtmp://x/live/obs", None)
-                .join(" ")
-                .contains("loudnorm")
-        );
+        assert!(!ffmpeg_args_for_target(
+            &c,
+            &c.targets[0],
+            "k",
+            None,
+            "rtmp://x/live/obs",
+            None,
+            None
+        )
+        .join(" ")
+        .contains("loudnorm"));
         c.settings.loudness_normalize = true;
-        let s = ffmpeg_args_for_target(&c, &c.targets[0], "k", None, "rtmp://x/live/obs", None)
-            .join(" ");
+        let s = ffmpeg_args_for_target(
+            &c,
+            &c.targets[0],
+            "k",
+            None,
+            "rtmp://x/live/obs",
+            None,
+            None,
+        )
+        .join(" ");
         assert!(s.contains("-af loudnorm=I=-16.0:TP=-1.5:LRA=11"), "{s}");
         assert!(
             s.contains("-c:v copy"),

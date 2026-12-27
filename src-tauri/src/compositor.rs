@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, TryRecvError, TrySendError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::engine::{self, ProgramSpec};
 use crate::queue_probe::{QueueProbe, Timed};
+use crate::scene_crops::Program;
 use crate::telemetry::AppError;
 use crate::AppState;
 
@@ -41,6 +42,8 @@ pub enum Slate {
     Video {
         path: String,
         has_audio: bool,
+        /// The matrix of its colours, as the `scale` filter takes it.
+        matrix: &'static str,
     },
 }
 
@@ -54,11 +57,13 @@ pub struct CompositorOpts {
     pub force_slate: Arc<AtomicBool>,
     /// The config the stream started with; a save during the stream must not move the ingest.
     pub config: crate::config::AppConfig,
-    /// Used only by the splicer, which keeps the timing of OBS.
-    pub program: std::sync::mpsc::Sender<crate::scene_crops::Program>,
-    /// Some encoder changes crops with the scenes, so it needs that news before the picture.
-    pub scene_crops: Arc<AtomicBool>,
+    pub program: std::sync::mpsc::Sender<Program>,
+    /// Some encoder changes its crop with the program, so it needs that news before the picture.
+    pub follows_program: Arc<AtomicBool>,
 }
+
+/// OBS leaves up to 250 frames between keyframes on its own, more than ten seconds at 24 fps.
+const FIRST_PICTURE_TIMEOUT: Duration = Duration::from_secs(20);
 
 enum GenExit {
     Stop,
@@ -236,9 +241,16 @@ fn drain_frames(src: &mut Option<FrameSource>, mut on_frame: impl FnMut(Bytes)) 
     (got, dead)
 }
 
-fn drain_audio(src: &mut Option<ByteSource>, fifo: &mut VecDeque<u8>, cap: usize) -> bool {
+/// Keeps the sound of the newest `pictures`, `frame` bytes each. Returns how many older ones lost theirs
+/// and whether the source ended.
+fn drain_audio(
+    src: &mut Option<ByteSource>,
+    fifo: &mut VecDeque<u8>,
+    frame: usize,
+    pictures: usize,
+) -> (usize, bool) {
     let Some(s) = src.as_mut() else {
-        return false;
+        return (0, false);
     };
     let mut dead = false;
     loop {
@@ -251,14 +263,65 @@ fn drain_audio(src: &mut Option<ByteSource>, fifo: &mut VecDeque<u8>, cap: usize
             }
         }
     }
-    let excess = fifo.len().saturating_sub(cap);
-    if excess > 0 {
-        fifo.drain(..excess);
-    }
+    let lost = fifo.len().div_ceil(frame).saturating_sub(pictures);
+    fifo.drain(..lost * frame);
     if dead {
         drop(src.take());
     }
-    dead
+    (lost, dead)
+}
+
+/// Program sound and the picture each part of it belongs to. The decoder repeats its first picture over
+/// the time it waited for a keyframe, so the two stay together by position alone.
+struct Pairing {
+    /// Sound of one picture, in bytes.
+    frame: usize,
+    /// Pictures whose sound is kept. Three seconds absorb decoder jitter.
+    kept: usize,
+    /// Pictures still to come whose sound was dropped. They are skipped too.
+    lost: usize,
+}
+
+impl Pairing {
+    fn read(&mut self, src: &mut Option<ByteSource>, fifo: &mut VecDeque<u8>) -> bool {
+        let (lost, dead) = drain_audio(src, fifo, self.frame, self.kept);
+        self.lost += lost;
+        dead
+    }
+
+    /// Whether the picture that just came still has its sound.
+    fn has_sound(&mut self) -> bool {
+        match self.lost.checked_sub(1) {
+            Some(rest) => {
+                self.lost = rest;
+                false
+            }
+            None => true,
+        }
+    }
+
+    /// The next picture to show. FFmpeg stops at whichever pipe nobody empties, and a keyframe can be
+    /// seconds away, so the wait reads the sound as well.
+    fn wait(
+        &mut self,
+        video: &Receiver<Timed<Bytes>>,
+        audio: &mut Option<ByteSource>,
+        fifo: &mut VecDeque<u8>,
+    ) -> Result<Timed<Bytes>, RecvTimeoutError> {
+        loop {
+            self.read(audio, fifo);
+            let picture = video.recv_timeout(Duration::from_millis(150))?;
+            if self.has_sound() {
+                return Ok(picture);
+            }
+        }
+    }
+
+    /// Starts over with `pictures` in the buffer after either decoder respawns.
+    fn repair(&mut self, fifo: &mut VecDeque<u8>, pictures: usize) {
+        fifo.resize(pictures * self.frame, 0);
+        self.lost = 0;
+    }
 }
 
 fn take_audio(fifo: &mut VecDeque<u8>, pool: &crate::frame_pool::FramePool) -> Bytes {
@@ -278,15 +341,6 @@ fn take_audio(fifo: &mut VecDeque<u8>, pool: &crate::frame_pool::FramePool) -> B
     }
     out[avail..].fill(0);
     frame.freeze()
-}
-
-/// Restore audio bytes == buffered frames * bytes_per_frame after either decoder respawns.
-fn repair_pairing(afifo: &mut VecDeque<u8>, want: usize) {
-    if afifo.len() > want {
-        afifo.truncate(want);
-    } else {
-        afifo.resize(want, 0);
-    }
 }
 
 /// Limited-range YUV black: Y=16, U=V=128.
@@ -344,7 +398,7 @@ pub fn load_slate_still(
             .map(|d| d.join("brb-slate.png"))
     });
     if let Some(p) = candidate {
-        if let Ok(img) = image::open(&p) {
+        if let Ok(img) = crate::pause_card::open_picture(&p) {
             let rgb = img
                 .resize_to_fill(spec.w, spec.h, image::imageops::FilterType::Triangle)
                 .to_rgb8();
@@ -466,8 +520,11 @@ fn generation(
 ) -> GenExit {
     let fsize = spec.frame_size();
     let abpf = spec.audio_bytes_per_frame();
-    // Three seconds of headroom absorb decoder jitter.
-    let audio_cap = 3 * abpf * spec.fps as usize;
+    let mut pairing = Pairing {
+        frame: abpf,
+        kept: 3 * spec.fps as usize,
+        lost: 0,
+    };
 
     while !has_signal.load(Ordering::Relaxed) {
         if !running.load(Ordering::Relaxed) {
@@ -490,9 +547,10 @@ fn generation(
     let mut vsrc = Some(video);
     let mut a_spawned_at = Instant::now();
     let mut a_fast_deaths = 0u32;
+    let mut afifo: VecDeque<u8> = VecDeque::new();
 
     let first = {
-        let mut deadline = Instant::now() + Duration::from_secs(10);
+        let mut deadline = Instant::now() + FIRST_PICTURE_TIMEOUT;
         loop {
             if !running.load(Ordering::Relaxed) {
                 drop(vsrc.take());
@@ -501,12 +559,12 @@ fn generation(
             }
             match vsrc
                 .as_ref()
-                .map(|s| s.rx.recv_timeout(Duration::from_millis(150)))
+                .map(|s| pairing.wait(&s.rx, &mut asrc, &mut afifo))
             {
                 Some(Ok(f)) => break f,
-                Some(Err(std::sync::mpsc::RecvTimeoutError::Timeout)) => {
+                Some(Err(RecvTimeoutError::Timeout)) => {
                     if Instant::now() > deadline {
-                        log::warn!("compositor: decoder produced no frame within 10s; retrying");
+                        log::warn!("compositor: decoder produced no frame in time; retrying");
                         drop(vsrc.take());
                         drop(asrc.take());
                         return GenExit::SetupFailed;
@@ -521,7 +579,8 @@ fn generation(
                     };
                     vsrc = Some(video);
                     asrc = audio;
-                    deadline = Instant::now() + Duration::from_secs(10);
+                    pairing.repair(&mut afifo, 0);
+                    deadline = Instant::now() + FIRST_PICTURE_TIMEOUT;
                 }
                 _ => {
                     log::warn!("compositor: decoder exited before the first frame; retrying");
@@ -594,7 +653,6 @@ fn generation(
     let tick_ns: u64 = 1_000_000_000 / (spec.fps as u64);
     let frame_limit = video_capacity(fsize, spec.fps as usize);
     let mut frames: VecDeque<Bytes> = VecDeque::with_capacity(frame_limit + 8);
-    let mut afifo: VecDeque<u8> = VecDeque::new();
     let mut slate_afifo: VecDeque<u8> = VecDeque::new();
     let mut slate_vsrc: Option<FrameSource> = None;
     let mut slate_asrc: Option<ByteSource> = None;
@@ -607,10 +665,23 @@ fn generation(
     let mut drift_logged = false;
 
     frames.push_back(first.into_inner());
-    afifo.resize(frames.len() * abpf, 0);
 
     let clock = Instant::now();
     let mut emitted: u64 = 0;
+    // The encoder counts the time of the program in the frames it gets.
+    let mut sent: u64 = 0;
+    let tell = |paused: bool, sent: u64| {
+        let from_ms = (sent * 1000 / u64::from(spec.fps)) as i64;
+        let _ = opts.program.send(if paused {
+            Program::Pause { from_ms }
+        } else {
+            Program::Obs {
+                from_ms,
+                offset_ms: None,
+            }
+        });
+    };
+    tell(false, sent);
     let silence = Bytes::from(vec![0; abpf]);
     let pcm = crate::frame_pool::FramePool::new(abpf, 16);
 
@@ -656,11 +727,15 @@ fn generation(
             }
         }
 
-        let (got, v_dead) = drain_frames(&mut vsrc, |f| frames.push_back(f));
+        let (got, v_dead) = drain_frames(&mut vsrc, |f| {
+            if pairing.has_sound() {
+                frames.push_back(f);
+            }
+        });
         if got > 0 {
             last_arrival = Instant::now();
         }
-        let a_dead = drain_audio(&mut asrc, &mut afifo, audio_cap);
+        let a_dead = pairing.read(&mut asrc, &mut afifo);
         // Trim the oldest video/audio pair together when clock drift exceeds buffer headroom.
         while frames.len() > frame_limit {
             frames.pop_front();
@@ -698,7 +773,7 @@ fn generation(
                 Some("decoder"),
             )
             .ok();
-            repair_pairing(&mut afifo, frames.len() * abpf);
+            pairing.repair(&mut afifo, frames.len());
         }
         let a_wait = if a_fast_deaths >= 2 {
             Duration::from_secs(30)
@@ -708,12 +783,15 @@ fn generation(
         if asrc.is_none() && sig_now && a_spawned_at.elapsed() >= a_wait {
             a_spawned_at = Instant::now();
             asrc = spawn_byte_source(ffmpeg, &engine::ffmpeg_args_for_audio_decoder(cfg)).ok();
-            repair_pairing(&mut afifo, frames.len() * abpf);
+            pairing.repair(&mut afifo, frames.len());
         }
 
         let forced = opts.force_slate.load(Ordering::Relaxed);
         let want_slate_media = brb_active || forced;
-        if let Slate::Video { path, has_audio } = &opts.slate {
+        if let Slate::Video {
+            path, has_audio, ..
+        } = &opts.slate
+        {
             if want_slate_media
                 && slate_vsrc.is_none()
                 && last_slate_spawn.is_none_or(|t| t.elapsed() >= Duration::from_secs(2))
@@ -738,7 +816,7 @@ fn generation(
                 slate_afifo.clear();
             }
             let _ = drain_frames(&mut slate_vsrc, |f| slate_frame = f);
-            let _ = drain_audio(&mut slate_asrc, &mut slate_afifo, abpf * spec.fps as usize);
+            let _ = drain_audio(&mut slate_asrc, &mut slate_afifo, abpf, spec.fps as usize);
         }
 
         let due = (clock.elapsed().as_nanos() as u64) / tick_ns;
@@ -794,6 +872,7 @@ fn generation(
             if brb_now != brb_active {
                 brb_active = brb_now;
                 slate_on.store(brb_active, Ordering::Relaxed);
+                tell(brb_active, sent);
                 log::info!(
                     "compositor: BRB {}",
                     if brb_active {
@@ -809,6 +888,7 @@ fn generation(
             // A full video queue skips the whole A/V pair; a full audio queue means the encoder stalled.
             match vtx.try_send(frame_out) {
                 Ok(()) => {
+                    sent += 1;
                     if dropped_pairs >= spec.fps as u64 {
                         log::warn!("compositor: video queue recovered after dropping {dropped_pairs} pairs");
                     }
@@ -865,8 +945,47 @@ fn generation(
 
 #[cfg(test)]
 mod tests {
-    use super::take_audio;
-    use std::collections::VecDeque;
+    use super::*;
+
+    /// A second of sound at a time fills its queue long before the first keyframe.
+    #[test]
+    fn a_late_first_keyframe_keeps_each_picture_with_its_sound() {
+        let probe = QueueProbe::new("test");
+        let (pcm, rx) = std::sync::mpsc::sync_channel(64);
+        let (pictures, video) = std::sync::mpsc::sync_channel(4);
+        std::thread::spawn(move || {
+            // The pipe cuts the sound anywhere.
+            let sound: Vec<u8> = (0..200u8).flat_map(|n| [n; 4]).collect();
+            for part in sound.chunks(7) {
+                pcm.send(probe.track(Bytes::copy_from_slice(part))).unwrap();
+            }
+            for n in 0..200u8 {
+                pictures.send(probe.track(Bytes::from(vec![n]))).unwrap();
+            }
+        });
+        let mut audio = Some(ByteSource { rx, child: None });
+        let mut fifo = VecDeque::new();
+        let mut pairing = Pairing {
+            frame: 4,
+            kept: 90,
+            lost: 0,
+        };
+        let pool = crate::frame_pool::FramePool::new(4, 2);
+        let mut shown = Vec::new();
+        loop {
+            match pairing.wait(&video, &mut audio, &mut fifo) {
+                Ok(picture) => {
+                    let picture = picture.into_inner()[0];
+                    assert_eq!(take_audio(&mut fifo, &pool), vec![picture; 4]);
+                    shown.push(picture);
+                }
+                Err(RecvTimeoutError::Timeout) => assert!(shown.is_empty()),
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+        }
+        assert!((110..=111).contains(&shown[0]), "{shown:?}");
+        assert_eq!(shown, (shown[0]..200).collect::<Vec<_>>());
+    }
 
     #[test]
     #[ignore = "requires ffmpeg on PATH"]
