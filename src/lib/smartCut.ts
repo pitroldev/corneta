@@ -1,36 +1,10 @@
-import { api, type ClipSegmentSlice } from "./api";
+import type { ClipSegmentSlice } from "./api";
 import {
   MAX_FRAME_SIDE,
   proposeCamera,
   type CameraFrame,
 } from "./cameraDetection";
-
-function waitFor(
-  video: HTMLVideoElement,
-  event: "loadeddata" | "seeked",
-  signal: AbortSignal,
-) {
-  return new Promise<void>((resolve, reject) => {
-    const timeout = setTimeout(fail, 12000);
-    function finish() {
-      clearTimeout(timeout);
-      video.removeEventListener(event, ready);
-      video.removeEventListener("error", fail);
-      signal.removeEventListener("abort", fail);
-    }
-    function ready() {
-      finish();
-      resolve();
-    }
-    function fail() {
-      finish();
-      reject(new Error("Cannot read replay frame"));
-    }
-    signal.addEventListener("abort", fail, { once: true });
-    video.addEventListener(event, ready, { once: true });
-    video.addEventListener("error", fail, { once: true });
-  });
-}
+import { createStillVideo } from "./stillVideo";
 
 function detect(worker: Worker, frame: ImageData, signal: AbortSignal) {
   const { data: rgba, width, height } = frame;
@@ -76,48 +50,24 @@ export function sampleSlices(slices: ClipSegmentSlice[]) {
   });
 }
 
+/** Where the camera of the streamer is during a clip, or null when it shows no steady face. */
 export async function analyzeClip(
   slices: ClipSegmentSlice[],
   signal: AbortSignal,
-  onProgress: (n: number) => void,
 ) {
-  const video = document.createElement("video");
-  video.muted = true;
-  video.preload = "auto";
-  video.crossOrigin = "anonymous";
-  video.playsInline = true;
+  const still = createStillVideo();
+  const { video } = still;
   const canvas = document.createElement("canvas"),
     context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Canvas unavailable");
   const worker = new Worker(new URL("./camera.worker.ts", import.meta.url), {
     type: "module",
   });
-  let path: string | undefined,
-    url: string | undefined,
-    frame = "",
-    aspect = 0;
+  let aspect = 0;
   const frames: CameraFrame[] = [];
-  async function release() {
-    if (!url) return;
-    const previous = url;
-    url = undefined;
-    video.pause();
-    video.removeAttribute("src");
-    video.load();
-    await api.releaseRecordVideo(previous).catch(() => {});
-  }
   try {
     for (const point of sampleSlices(slices)) {
-      signal.throwIfAborted();
-      if (path !== point.path) {
-        await release();
-        signal.throwIfAborted();
-        path = point.path;
-        url = await api.recordVideoUrl(path);
-        signal.throwIfAborted();
-        const ready = waitFor(video, "loadeddata", signal);
-        video.src = url;
-        await ready;
+      if (await still.show(point.path, point.seconds, signal)) {
         const ratio = video.videoWidth / video.videoHeight;
         if (
           !Number.isFinite(ratio) ||
@@ -135,19 +85,7 @@ export async function analyzeClip(
           canvas.height = Math.round(video.videoHeight * scale);
         }
       }
-      signal.throwIfAborted();
-      const target = Math.max(
-        0,
-        Math.min(point.seconds, video.duration - 0.05),
-      );
-      if (Math.abs(target - video.currentTime) > 0.01) {
-        const ready = waitFor(video, "seeked", signal);
-        video.currentTime = target;
-        await ready;
-      }
-      signal.throwIfAborted();
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      if (frames.length === 2) frame = canvas.toDataURL("image/jpeg", 0.9);
       frames.push(
         await detect(
           worker,
@@ -155,15 +93,10 @@ export async function analyzeClip(
           signal,
         ),
       );
-      onProgress(frames.length);
     }
-    return {
-      frame,
-      aspect,
-      proposal: proposeCamera(frames, canvas.width, canvas.height),
-    };
+    return proposeCamera(frames, canvas.width, canvas.height);
   } finally {
     worker.terminate();
-    await release();
+    await still.release();
   }
 }

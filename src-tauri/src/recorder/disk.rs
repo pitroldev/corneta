@@ -103,21 +103,25 @@ pub fn file_len(path: &Path) -> u64 {
 }
 
 /// An empty setting selects the local session directory, keeping exported profiles portable.
-pub fn resolve_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
+pub fn chosen_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
     let configured = crate::config::media_directory(configured);
-    if !configured.is_empty() {
-        let p = PathBuf::from(configured);
-        if p.is_dir() {
-            return Some(p);
-        }
-        // Never silently recreate or substitute a missing user-selected directory.
-        log::warn!(
-            "recording: configured directory unavailable: {}",
-            p.display()
-        );
-        return None;
+    if configured.is_empty() {
+        return session::sessions_dir(app);
     }
-    session::sessions_dir(app)
+    Some(PathBuf::from(configured))
+}
+
+pub fn resolve_dir(app: &AppHandle, configured: &str) -> Option<PathBuf> {
+    let dir = chosen_dir(app, configured)?;
+    if dir.is_dir() {
+        return Some(dir);
+    }
+    // Never silently recreate or substitute a missing user-selected directory.
+    log::warn!(
+        "recording: configured directory unavailable: {}",
+        dir.display()
+    );
+    None
 }
 
 #[test]

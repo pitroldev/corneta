@@ -29,6 +29,8 @@ export interface Studio {
   /** With the code as it is being written, which `save` does not take along. */
   settings: AppSettings;
   writing: Writing;
+  /** What viewers have while changes wait for the streamer; null when OBS gets them at once. */
+  air: { saved: AppSettings; waiting: boolean } | null;
   /** Whether the editor of code is on the screen. */
   coding: boolean;
   /** Every value of the overlay being edited. */

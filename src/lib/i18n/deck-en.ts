@@ -132,7 +132,7 @@ export const deck: Record<keyof typeof pt, string> = {
   "deck.combo.step.wait": "Wait {n} s",
   "deck.combo.steps": "Steps",
   "deck.combo.type.brb": "BE RIGHT BACK",
-  "deck.combo.type.mark": "Mark a moment",
+  "deck.combo.type.mark": "Mark moment",
   "deck.combo.type.mic": "Microphone",
   "deck.combo.type.pause": "Pause a platform",
   "deck.combo.type.say": "Post in chat",
@@ -433,7 +433,7 @@ export const deck: Record<keyof typeof pt, string> = {
   "deck.summary.moments": "Moments",
   "deck.summary.none": "No moments marked",
   "deck.summary.noneHint":
-    "Next time, tap Mark this moment when something good happens.",
+    "Next time, tap Mark moment when something good happens.",
   "deck.summary.people.one": "{n} person",
   "deck.summary.people.other": "{n} people",
   "deck.summary.report":

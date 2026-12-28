@@ -2,8 +2,8 @@ use super::broadcasts::{self, close_auto_broadcasts_later, close_or_notify, Curr
 use super::encoders::detect_hw_encoder;
 use super::ingest_slate::{
     brb_slate_file, first_unavailable_port, log_mediamtx_line, mark_port_failure,
-    mediamtx_api_answers, mediamtx_config_path, mediamtx_paths_full, video_slate,
-    wait_mediamtx_ready, EngineFailure, MEDIAMTX_READY_TIMEOUT,
+    mediamtx_api_answers, mediamtx_config_path, mediamtx_paths_full, small_jpeg, video_picture,
+    video_slate, wait_mediamtx_ready, EngineFailure, MEDIAMTX_READY_TIMEOUT,
 };
 use super::live_status::{
     capture_engine_error, emit, platform_check_plan, read_gpu, reaffirm_auth_error,
@@ -514,22 +514,26 @@ async fn start_engine_inner(
                 })
                 .await
                 .ok()?;
-                let slate = if let Some(path) = file.as_deref().filter(|p| brb_slate_is_video(p)) {
-                    video_slate(&app, path.to_string_lossy().into_owned()).await
+                let video = file.as_deref().filter(|file| brb_slate_is_video(file));
+                let (slate, picture) = if let Some(path) = video {
+                    let path = path.to_string_lossy().into_owned();
+                    (video_slate(&app, path).await, None)
                 } else {
                     let handle = app.clone();
-                    let frame = tauri::async_runtime::spawn_blocking(move || {
-                        crate::compositor::load_slate_still(&handle, &spec, file.as_deref())
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let frame =
+                            crate::compositor::load_slate_still(&handle, &spec, file.as_deref());
+                        let slate = crate::compositor::Slate::still(&frame);
+                        (slate, small_jpeg(&frame.into()))
                     })
                     .await
-                    .ok()?;
-                    crate::compositor::Slate::Still(frame.into())
+                    .ok()?
                 };
                 let view = match &slate {
                     crate::compositor::Slate::Video { shape, .. } => PauseView::Whole(*shape),
                     crate::compositor::Slate::Still(_) => view,
                 };
-                Some((spec, slate, view))
+                Some((spec, slate, view, picture))
             };
             tokio::join!(hw, prepare_slate)
         }
@@ -570,6 +574,10 @@ async fn start_engine_inner(
         chat::reset_msg_counts();
         session::set_chat_recording(config.settings.record_chat);
         eng.mediamtx = Some(mtx_child);
+        snap.session_id = session_path
+            .as_deref()
+            .and_then(|path| path.file_stem()?.to_str())
+            .map(str::to_owned);
         eng.snapshot = Some(snap.clone());
         eng.started_ms = started;
         eng.running = running.clone();
@@ -981,7 +989,7 @@ async fn start_engine_inner(
     ));
     let mut pause_view = None;
     if compositor_on {
-        let (spec, slate, view) =
+        let (spec, slate, view, picture) =
             prepared_slate.ok_or_else(|| "Failed to prepare the pause screen".to_owned())?;
         pause_view = Some(view);
         let force_brb = Arc::new(AtomicBool::new(false));
@@ -989,7 +997,20 @@ async fn start_engine_inner(
         {
             let mut eng = state.engine.lock().unwrap();
             eng.force_brb = Some(force_brb.clone());
+            eng.pause_picture = picture;
             eng.scene_crops.spliced = true;
+        }
+        if let crate::compositor::Slate::Video { path, .. } = &slate {
+            // Going live does not wait for it.
+            let (app, path) = (app.clone(), path.clone());
+            tauri::async_runtime::spawn(async move {
+                let picture = video_picture(&app, path).await;
+                let state = app.state::<AppState>();
+                let mut eng = state.engine.lock().unwrap();
+                if eng.live && eng.start_gen == my_gen {
+                    eng.pause_picture = picture;
+                }
+            });
         }
         let (app_p, run_p) = (app.clone(), running.clone());
         std::thread::spawn(move || crate::scene_crops::follow_program(&app_p, &shows, &run_p));
@@ -1447,7 +1468,9 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
                                         encoder_failed |= hardware_encoder_failed(&line.to_lowercase(),codec);
                                     }
                                 }
-                                update_target_metrics(&app_t,&target_id,kind,signal.load(Ordering::Relaxed),brb_flag.load(Ordering::Relaxed));
+                                // The pause screen only covers the main program.
+                                let on_break = brb_flag.load(Ordering::Relaxed) && !is_vertical_feed;
+                                update_target_metrics(&app_t,&target_id,kind,signal.load(Ordering::Relaxed),on_break);
                                 if let Some(speed) = windowed {
                                         match abr.on_speed(speed) {
                                             engine::BitrateAction::Down(kbps) => {
@@ -1882,7 +1905,7 @@ pub fn set_force_brb(app: AppHandle, on: bool) -> Result<(), String> {
     };
     flag.store(on, Ordering::Relaxed);
     let out = eng.snapshot.as_mut().map(|snap| {
-        snap.forced_brb = on;
+        snap.force_brb(on, now_ms());
         snap.clone()
     });
     drop(eng);
@@ -1967,6 +1990,7 @@ fn stop_engine_internal(
         eng.outputs = None;
         eng.scene_crops = Default::default();
         eng.force_brb = None;
+        eng.pause_picture = None;
         eng.target_platforms.clear();
         eng.operation_id = None;
         *state.active_session.write().unwrap() = None;

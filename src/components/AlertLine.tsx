@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type ButtonHTMLAttributes } from "react";
 import { Check } from "lucide-react";
 import { ALERT_KIND_META, alertDetail } from "../lib/alertText";
 import { useI18n, useT } from "../lib/i18n";
@@ -37,6 +37,82 @@ export function ThankLabel({ thanked }: { thanked: boolean }) {
   );
 }
 
+/** What someone did and with what: "se inscreveu · T1 · 4 meses". */
+function useDeed(alert: Alert) {
+  const { t, tp } = useI18n();
+  const given =
+    alert.title && (alert.kind !== "superchat" || alert.image)
+      ? alert.title
+      : "";
+  return [
+    t(ALERT_KIND_META[alert.kind].verbKey),
+    alertDetail(alert, { t, tp }),
+    given,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function Attached({ alert }: { alert: Alert }) {
+  return (
+    <>
+      {(alert.fragments?.length || alert.message) && (
+        <bdi className="block text-[0.93em] text-ink-muted">
+          “
+          {alert.fragments?.length ? (
+            <ChatFragments fragments={alert.fragments} />
+          ) : (
+            alert.message
+          )}
+          ”
+        </bdi>
+      )}
+      {alert.image && (
+        <img
+          decoding="async"
+          src={alert.image}
+          alt={alert.title ?? ""}
+          loading="lazy"
+          className="my-1 max-h-20 w-auto rounded-md"
+        />
+      )}
+    </>
+  );
+}
+
+function ThankButton({
+  alert,
+  thanked,
+  className,
+  onClick,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  alert: Alert;
+  thanked: boolean;
+  onClick: () => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      data-on-brass={thanked ? undefined : ""}
+      aria-pressed={thanked}
+      aria-label={`${t(thanked ? "chat.thanked" : "chat.thank")}: ${alert.user}`}
+      onClick={onClick}
+      className={cn(
+        "inline-flex shrink-0 items-center rounded-sm font-bold",
+        thanked
+          ? "text-ok hover:bg-surface-3"
+          : "bg-brass text-brass-ink hover:bg-brass-strong",
+        className,
+      )}
+      {...rest}
+    >
+      <ThankLabel thanked={thanked} />
+    </button>
+  );
+}
+
 /** An alert between two chat messages. */
 export const AlertLine = memo(function AlertLine({
   alert,
@@ -45,14 +121,9 @@ export const AlertLine = memo(function AlertLine({
   alert: Alert;
   timestamps: boolean;
 }) {
-  const { t, tp, fmt } = useI18n();
+  const { fmt } = useI18n();
   const thanked = useAttention((s) => s.thanked.has(alert.id));
-  const detail = alertDetail(alert, { t, tp });
-  const given =
-    alert.title && (alert.kind !== "superchat" || alert.image)
-      ? alert.title
-      : "";
-  const action = t(thanked ? "chat.thanked" : "chat.thank");
+  const deed = useDeed(alert);
   return (
     <div
       data-chat-row
@@ -80,56 +151,84 @@ export const AlertLine = memo(function AlertLine({
         >
           {alert.user}
         </bdi>{" "}
-        <span className={thanked ? "text-ink-faint" : "text-ink"}>
-          {[t(ALERT_KIND_META[alert.kind].verbKey), detail, given]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
+        <span className={thanked ? "text-ink-faint" : "text-ink"}>{deed}</span>
         {TIP_SERVICES[alert.platform] && (
           <span className="ml-1.5 text-[0.8em] text-ink-faint">
             {TIP_SERVICES[alert.platform]}
           </span>
         )}
-        {(alert.fragments?.length || alert.message) && (
-          <bdi className="block text-[0.93em] text-ink-muted">
-            “
-            {alert.fragments?.length ? (
-              <ChatFragments fragments={alert.fragments} />
-            ) : (
-              alert.message
-            )}
-            ”
-          </bdi>
-        )}
-        {alert.image && (
-          <img
-            decoding="async"
-            src={alert.image}
-            alt={alert.title ?? ""}
-            loading="lazy"
-            className="my-1 max-h-20 w-auto rounded-md"
-          />
-        )}
+        <Attached alert={alert} />
       </div>
-      <button
-        type="button"
+      <ThankButton
         // The feed stands still while the pointer is on it.
         data-moderation
-        data-on-brass={thanked ? undefined : ""}
-        aria-pressed={thanked}
-        aria-label={`${action}: ${alert.user}`}
+        alert={alert}
+        thanked={thanked}
         onClick={() =>
           attention({ type: "thanks", id: alert.id, value: !thanked })
         }
-        className={cn(
-          "inline-flex h-8 shrink-0 items-center rounded-sm px-2 text-xs font-bold",
-          thanked
-            ? "text-ok hover:bg-surface-3"
-            : "bg-brass text-brass-ink hover:bg-brass-strong",
+        className="h-8 px-2 text-xs"
+      />
+    </div>
+  );
+});
+
+/** The same alert in a panel of its own, to be read from farther away. */
+export const AlertCard = memo(function AlertCard({
+  alert,
+  fontSize,
+  thanked,
+  toggle,
+}: {
+  alert: Alert;
+  fontSize: number;
+  thanked: boolean;
+  toggle: (id: string, value: boolean) => void;
+}) {
+  const deed = useDeed(alert);
+  const service = TIP_SERVICES[alert.platform];
+  return (
+    <div
+      data-alert-id={alert.id}
+      style={{ fontSize }}
+      className={cn(
+        "[content-visibility:auto] [contain-intrinsic-size:auto_62px] flex items-center gap-3 rounded-md px-3 py-2.5 leading-snug transition-colors",
+        thanked ? "bg-surface-2" : "bg-brass/15",
+      )}
+    >
+      {!service && (
+        <span className="hidden @min-[24rem]/alerts:block">
+          <PlatformGlyph id={alert.platform as PlatformId} size={26} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1 wrap-anywhere">
+        <span
+          className={cn(
+            "flex items-center gap-1.5 font-display text-[1.2em] font-bold leading-tight",
+            thanked && "text-ink-muted",
+          )}
+        >
+          {!service && (
+            <span className="@min-[24rem]/alerts:hidden">
+              <PlatformGlyph id={alert.platform as PlatformId} size={16} />
+            </span>
+          )}
+          <bdi className="min-w-0">{alert.user}</bdi>
+        </span>
+        <span className={thanked ? "text-ink-faint" : "text-ink-muted"}>
+          {deed}
+        </span>
+        {service && (
+          <span className="ml-1.5 text-[0.8em] text-ink-faint">{service}</span>
         )}
-      >
-        <ThankLabel thanked={thanked} />
-      </button>
+        <Attached alert={alert} />
+      </div>
+      <ThankButton
+        alert={alert}
+        thanked={thanked}
+        onClick={() => toggle(alert.id, !thanked)}
+        className="h-9 px-2.5 font-display text-sm @min-[24rem]/alerts:px-3"
+      />
     </div>
   );
 });

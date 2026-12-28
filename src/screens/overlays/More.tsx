@@ -43,15 +43,20 @@ interface Props {
 export function More({
   surface,
   pages,
+  waiting,
   ...props
-}: Props & { surface: Surface; pages: OverlayPages }) {
+}: Props & { surface: Surface; pages: OverlayPages; waiting: boolean }) {
   const Settings = SETTINGS[surface];
   return (
     <div className="flex flex-col gap-3">
       <Settings {...props} />
       <div className="-ml-3 flex flex-wrap gap-1">
         {surface !== "counter" && (
-          <SendTest surface={surface} settings={props.settings} />
+          <SendTest
+            surface={surface}
+            settings={props.settings}
+            waiting={waiting}
+          />
         )}
         <PutInScene surface={surface} pages={pages} />
         <CopyAddress surface={surface} info={pages.info} />
@@ -308,9 +313,11 @@ const TESTS = {
 function SendTest({
   surface,
   settings,
+  waiting,
 }: {
   surface: keyof typeof TESTS;
   settings: AppSettings;
+  waiting: boolean;
 }) {
   const t = useT();
   const live = useStore(
@@ -331,8 +338,14 @@ function SendTest({
     <Button
       size="sm"
       variant={step.armed ? "danger" : "ghost"}
-      disabled={!on}
-      title={on ? undefined : t("overlays.test.off", { name })}
+      disabled={!on || waiting}
+      title={
+        !on
+          ? t("overlays.test.off", { name })
+          : waiting
+            ? t(live ? "overlays.air.first" : "overlays.air.first.off")
+            : undefined
+      }
       onClick={send}
     >
       <Tv2 className="size-4" aria-hidden />

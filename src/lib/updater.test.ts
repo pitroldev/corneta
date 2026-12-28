@@ -462,9 +462,20 @@ describe("checks and boot cancellation", () => {
     expect(mocks.invoke).not.toHaveBeenCalled();
   });
 
-  it("keeps failed checks non-throwing and normalizes missing release notes", async () => {
+  it("never takes a check that failed for being up to date", async () => {
+    const state = () => updater.useUpdate.getState().check;
+    expect(state()).toBe("never");
     mocks.check.mockRejectedValueOnce(new Error("offline"));
+    const failing = updater.checkForUpdate();
+    expect(state()).toBe("busy");
+    await expect(failing).rejects.toThrow("offline");
+    expect(state()).toBe("failed");
+    mocks.check.mockResolvedValueOnce(null);
     expect(await updater.checkForUpdate()).toBeNull();
+    expect(state()).toBe("current");
+  });
+
+  it("normalizes missing release notes", async () => {
     const handle = { rid: 42, version: "0.8.0" };
     mocks.check.mockResolvedValueOnce(handle);
     expect(await updater.checkForUpdate()).toEqual({
@@ -472,6 +483,19 @@ describe("checks and boot cancellation", () => {
       notes: "",
       handle,
     });
+    expect(updater.useUpdate.getState().check).toBe("found");
+  });
+
+  it("stays silent when a scheduled check fails", async () => {
+    vi.useFakeTimers();
+    mocks.check.mockRejectedValue(new Error("offline"));
+    const found = vi.fn();
+    const stop = updater.scheduleUpdateChecks(found);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(mocks.check).toHaveBeenCalledTimes(1);
+    expect(found).not.toHaveBeenCalled();
+    expect(updater.useUpdate.getState().check).toBe("failed");
+    stop();
   });
 
   it("cancels a queued boot check before any request", async () => {
@@ -496,6 +520,48 @@ describe("checks and boot cancellation", () => {
     result.resolve(info.handle);
     await vi.advanceTimersByTimeAsync(0);
     expect(found).not.toHaveBeenCalled();
+  });
+});
+
+describe("a check the user asked for", () => {
+  const handle = (version: string) =>
+    ({ rid: 7, version, close: vi.fn().mockResolvedValue(undefined) }) as never;
+
+  it("offers what it finds, and forgets a version that was withdrawn", async () => {
+    const found = handle("0.8.0");
+    mocks.check.mockResolvedValueOnce(found);
+    await updater.checkNow();
+    expect(updater.useUpdate.getState()).toMatchObject({
+      check: "found",
+      info: { version: "0.8.0" },
+    });
+    mocks.check.mockResolvedValueOnce(null);
+    await updater.checkNow();
+    expect(updater.useUpdate.getState()).toMatchObject({
+      check: "current",
+      info: null,
+    });
+    expect((found as { close: unknown }).close).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not throw when it fails, and keeps what was found before", async () => {
+    mocks.check.mockResolvedValueOnce(handle("0.8.0"));
+    await updater.checkNow();
+    mocks.check.mockRejectedValueOnce(new Error("offline"));
+    await updater.checkNow();
+    expect(updater.useUpdate.getState()).toMatchObject({
+      check: "failed",
+      info: { version: "0.8.0" },
+    });
+  });
+
+  it("leaves the version being installed in place", async () => {
+    mocks.check.mockResolvedValueOnce(handle("0.8.0"));
+    await updater.checkNow();
+    updater.useUpdate.setState({ nativeInstalling: true });
+    mocks.check.mockResolvedValueOnce(null);
+    await updater.checkNow();
+    expect(updater.useUpdate.getState().info?.version).toBe("0.8.0");
   });
 });
 

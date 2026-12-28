@@ -1,5 +1,6 @@
 import { MonitorPlay, Play, Tv2 } from "lucide-react";
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -12,13 +13,16 @@ import { Tooltip } from "../../../components/Tooltip";
 import { Button } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { encoderApp } from "../../../lib/encoder";
-import { useI18n } from "../../../lib/i18n";
+import { useI18n, useT } from "../../../lib/i18n";
+import { isRunning } from "../../../lib/liveTargets";
 import { useObsScenes } from "../../../lib/obsScenes";
+import { cornerAcross, isAtTop } from "../../../lib/overlayScene";
 import { useStore } from "../../../lib/store";
 import { toast } from "../../../lib/toast";
 import type { AlertKind, AppSettings } from "../../../lib/types";
 import { useConfirm } from "../../../lib/useConfirm";
 import { useCounters } from "../../../lib/useCounters";
+import { useCompactWindow } from "../../../lib/useMediaQuery";
 import { cn, errMsg } from "../../../lib/utils";
 import {
   areaOf,
@@ -26,11 +30,13 @@ import {
   pageOf,
   type Area,
 } from "../../../overlay/code/options";
+import type { StreamCounter } from "../../../overlay/counter";
 import type { Surface } from "../../../overlay/look";
 import { OPTIONS, type Look } from "../../../overlay/options";
 import { isShown } from "../../../overlay/rules";
 import { sampleAlert } from "../../../overlay/samples";
 import { wordsIn } from "../../../overlay/words";
+import { AirBadge } from "../../overlays/AirLine";
 import { CodeActions } from "./code/CodeSection";
 import { Desk } from "./code/Desk";
 import { Split } from "./code/Split";
@@ -103,7 +109,7 @@ export function Stage({
   settings: AppSettings;
 }) {
   const { t } = useI18n();
-  const { surface, kind, coding, writing } = useStudio();
+  const { surface, kind, coding, writing, air } = useStudio();
   const [scene, setScene] = useState<SceneId | "obs">("night");
   const [zoom, setZoom] = useState<Zoom>("close");
   const [share, setShare] = useState<number | null>(null);
@@ -138,6 +144,7 @@ export function Stage({
             className="grid min-h-0 flex-1 place-items-center [container-type:size]"
           >
             <div
+              className="relative"
               style={{
                 width: `min(100cqw,${(100 * size.width) / size.height}cqh)`,
               }}
@@ -156,6 +163,12 @@ export function Stage({
                   className="rounded-md"
                 />
               </Draggable>
+              {air && (
+                <AirBadge
+                  waiting={air.waiting}
+                  corner={cornerAcross(settings, surface)}
+                />
+              )}
             </div>
           </div>
         }
@@ -173,7 +186,7 @@ export function Stage({
           <div
             role="group"
             aria-label={t("look.stage.scene")}
-            className="flex gap-1.5"
+            className="flex min-w-0 gap-1.5"
           >
             {SCENE_IDS.map((id) => (
               <SceneButton
@@ -219,8 +232,62 @@ export function Stage({
         {/* The panel that has them is out of sight. */}
         {wide && <CodeActions />}
       </div>
-      {!coding && <Tryouts />}
+      {!coding && (
+        <div className="flex shrink-0 items-center gap-4 max-[900px]:gap-3">
+          {air && <OnAir settings={air.saved} counters={counters} />}
+          <Tryouts />
+        </div>
+      )}
     </section>
+  );
+}
+
+/** What viewers have meanwhile, to compare with. */
+function OnAir({
+  settings,
+  counters,
+}: {
+  settings: AppSettings;
+  counters: readonly StreamCounter[];
+}) {
+  const t = useT();
+  const { surface, kind, big } = useStudio();
+  const live = useStore((s) => isRunning(s.snapshot));
+  const small = useCompactWindow();
+  const view = useRef<PreviewHandle>(null);
+  useEffect(() => {
+    if (kind) view.current?.replay({ kind, big, quiet: true });
+  }, [kind, big]);
+  const area = upClose(settings, surface, true, kind ?? undefined);
+  return (
+    <div
+      className={cn(
+        "relative shrink-0 overflow-hidden rounded-md",
+        small ? "w-40 max-[900px]:w-36" : "w-[212px]",
+      )}
+    >
+      <OverlayPreview
+        ref={view}
+        surface={surface}
+        settings={settings}
+        region={regionOf(settings, surface, around(area, 16 / 9))}
+        picture={SCENES.night}
+        counters={counters}
+      />
+      <span
+        className={cn(
+          "absolute left-1.5 z-40 flex items-center gap-1.5 rounded-sm px-1.5 font-display font-extrabold",
+          live ? "bg-live text-night" : "bg-surface-3 text-ink",
+          isAtTop(settings, surface) ? "bottom-1.5" : "top-1.5",
+          small ? "text-xs leading-5" : "text-[13px] leading-6",
+        )}
+      >
+        {live && (
+          <span className="size-2 rounded-full bg-current" aria-hidden />
+        )}
+        {t(live ? "overlays.air.now" : "overlays.air.now.off")}
+      </span>
+    </div>
   );
 }
 
@@ -327,10 +394,8 @@ function SceneButton({
 /** Plays the overlay here or sends an example to the real one. */
 function Tryouts() {
   const { t, locale } = useI18n();
-  const { surface, settings, kind, big, play, writing } = useStudio();
-  const live = useStore(
-    (s) => s.snapshot.state === "live" || s.snapshot.state === "starting",
-  );
+  const { surface, settings, kind, big, play, writing, air } = useStudio();
+  const live = useStore((s) => isRunning(s.snapshot));
   const step = useConfirm(5000, { resetKey: surface });
   const alert = kind ?? "tip";
   const send = async () => {
@@ -356,7 +421,10 @@ function Tryouts() {
   return (
     <div className="flex flex-wrap gap-2">
       <Button size="sm" onClick={() => play()}>
-        <Play className="size-3.5 fill-current" aria-hidden />
+        <Play
+          className="size-3.5 fill-current max-[900px]:hidden"
+          aria-hidden
+        />
         {t("look.stage.replay")}
       </Button>
       {surface !== "counter" && (
@@ -364,15 +432,22 @@ function Tryouts() {
           size="sm"
           variant={step.armed ? "danger" : "ghost"}
           disabled={
-            // OBS would show it with the code it had before.
+            // OBS would show it with what it had before.
+            air?.waiting ||
             writing.dirty ||
             // An alert that is turned off would not show up there either.
             (surface === "alerts" && !isShown(settings, alert))
           }
-          title={writing.dirty ? t("look.code.wait") : undefined}
+          title={
+            air?.waiting
+              ? t(live ? "overlays.air.first" : "overlays.air.first.off")
+              : writing.dirty
+                ? t("look.code.wait")
+                : undefined
+          }
           onClick={() => void send()}
         >
-          <Tv2 className="size-4" aria-hidden />
+          <Tv2 className="size-4 max-[900px]:hidden" aria-hidden />
           {t(step.armed ? "look.stage.test.live" : "look.stage.test")}
         </Button>
       )}

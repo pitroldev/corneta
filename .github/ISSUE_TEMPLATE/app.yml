@@ -1,0 +1,19 @@
+name: From the app
+description: What Corneta fills in from its About screen.
+body:
+  - type: markdown
+    attributes:
+      value: "Read it before you publish, because everybody can see it. Do not include tokens, stream keys or private chat. Vulnerabilities must follow [SECURITY.md](https://github.com/pitroldev/corneta/blob/main/SECURITY.md). Portuguese, English and Spanish are accepted."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what is missing?
+      description: If something broke, say what you were doing.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical summary
+      description: Corneta writes it without names, keys or chat. You can erase any line.
+      render: text

@@ -23,6 +23,7 @@ const ALERT_SIZE: RangeInclusive<u32> = 50..=250;
 const ALERT_LOUDNESS: RangeInclusive<u32> = 10..=200;
 const MAX_HIDDEN_NAMES: usize = 200;
 const MAX_HIDDEN_NAME: usize = 64;
+const MAX_CHANNEL_NAME: usize = 40;
 
 const DEFAULT_SOUND: &str = "chime";
 const SILENCE: &str = "none";
@@ -113,6 +114,35 @@ pub struct BigChange {
     pub change: AlertChange,
 }
 
+/// The colour and the letters of one place viewers see.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Face {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// full | plain | pixel
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub letters: Option<String>,
+}
+
+/// How the channel looks outside the overlays; `src/lib/channelLook.ts` draws with it.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct ChannelLook {
+    #[serde(flatten)]
+    pub face: Face,
+    /// Empty takes the name of the account.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Each place keeps its own instead of all changing together.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub apart: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pause: Option<Face>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub poster: Option<Face>,
+}
+
 pub fn default_sound() -> String {
     DEFAULT_SOUND.to_owned()
 }
@@ -162,6 +192,34 @@ pub fn normalize(settings: &mut Settings) {
         .take(MAX_HIDDEN_NAMES)
         .collect();
     crate::overlay_media::normalize(&mut settings.overlay_media);
+    let look = std::mem::take(&mut settings.channel_look);
+    settings.channel_look = checked_channel(look);
+}
+
+fn checked_channel(look: ChannelLook) -> ChannelLook {
+    let own = |face: Option<Face>| {
+        face.map(checked_face)
+            .filter(|face| look.apart && *face != Face::default())
+    };
+    ChannelLook {
+        face: checked_face(look.face),
+        name: look
+            .name
+            .map(|name| plain(&name, MAX_CHANNEL_NAME))
+            .filter(|name| !name.is_empty()),
+        apart: look.apart,
+        pause: own(look.pause),
+        poster: own(look.poster),
+    }
+}
+
+fn checked_face(face: Face) -> Face {
+    Face {
+        color: face.color.filter(|color| is_color(color)),
+        letters: face
+            .letters
+            .filter(|letters| matches!(letters.as_str(), "full" | "plain" | "pixel")),
+    }
 }
 
 fn checked(rule: AlertRule) -> AlertRule {
@@ -445,6 +503,31 @@ mod tests {
         let own = format!("file:{SOUND}");
         let settings = normalized(|s| s.overlay_alert_sound = own.clone());
         assert_eq!(settings.overlay_alert_sound, own);
+    }
+
+    #[test]
+    fn a_channel_look_keeps_what_can_be_drawn() {
+        let of = |value: Value| {
+            let settings = normalized(|s| s.channel_look = serde_json::from_value(value).unwrap());
+            serde_json::to_value(&settings.channel_look).unwrap()
+        };
+        assert_eq!(of(json!({})), json!({}));
+        let whole = json!({
+            "color": "#ff4fa3", "letters": "pixel", "name": "Seu Canal", "apart": true,
+            "pause": { "color": "#2fd6c3" }, "poster": { "letters": "plain" }
+        });
+        assert_eq!(of(whole.clone()), whole);
+        assert_eq!(
+            of(json!({
+                "color": "red", "letters": "comic", "name": format!(" {}\n", "n".repeat(90)),
+                "apart": true, "pause": { "color": "#12345" }
+            })),
+            json!({ "name": "n".repeat(39), "apart": true })
+        );
+        assert_eq!(
+            of(json!({ "name": "  ", "pause": { "color": "#2fd6c3" } })),
+            json!({})
+        );
     }
 
     #[test]

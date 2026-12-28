@@ -1,6 +1,5 @@
 import type { shared as pt } from "./shared-pt";
 export const shared: Record<keyof typeof pt, string> = {
-  "analysis.recap.bestMoment": "Mejor momento",
   "deck.desktop.alreadyLive": "El stream ya está al aire.",
   "deck.head.brb": "YA VUELVO",
   "deck.head.elapsed": "Al aire hace {time}",

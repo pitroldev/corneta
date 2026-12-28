@@ -6,6 +6,7 @@ import App, { preloadScreen, initialScreen } from "./App";
 import { prefetchConfig } from "./lib/store";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { api, startClient } from "./lib/api";
+import { holdFormsWhileWriting, keepFromSending } from "./lib/composing";
 import { I18nFromConfig } from "./lib/i18n/provider";
 import { initializeTelemetry } from "./lib/telemetry";
 import "./index.css";
@@ -32,6 +33,9 @@ function render() {
     </React.StrictMode>,
   );
 }
+
+window.addEventListener("keydown", keepFromSending, true);
+holdFormsWhileWriting(window);
 
 // Telemetry stays gated until local policy resolves; the shell must not await that IPC.
 startClient(() => {

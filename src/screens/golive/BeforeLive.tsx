@@ -10,23 +10,24 @@ import { DestinationList } from "./DestinationList";
 import { InfoFields } from "./InfoFields";
 import { IdleNotices } from "./Notices";
 import { Strip } from "./Strip";
-import { useDroppedLive } from "./useDroppedLive";
+import type { Dropped } from "./useDroppedLive";
 import { useGoLive } from "./useGoLive";
 
 /** All a live needs, on one screen: is it ready, what is it about, where does it go. */
 export function BeforeLive({
   need,
+  still,
   slim,
   mouseOnBar,
   onSetup,
 }: {
   need: ObsNeed;
+  still: Dropped;
   slim: boolean;
   mouseOnBar: RefObject<boolean>;
   onSetup: () => void;
 }) {
   const { t } = useI18n();
-  const still = useDroppedLive();
   const live = useGoLive(need, still.dropped !== null, onSetup);
   const runUploadTest = useStore((s) => s.runUploadTest);
   const starting =
@@ -96,7 +97,10 @@ function Header({ slim, locked }: { slim: boolean; locked: boolean }) {
         slim && !several && "sr-only",
       )}
     >
-      <h2 className={cn("flex-1", slim ? "text-2xl" : "text-3xl")}>
+      <h2
+        tabIndex={-1}
+        className={cn("flex-1", slim ? "text-2xl" : "text-3xl")}
+      >
         {t("golive.header.title")}
       </h2>
       {several && (

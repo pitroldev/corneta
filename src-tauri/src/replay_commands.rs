@@ -116,7 +116,11 @@ fn authorize_repair(journal: &Path, id: &str, path: &Path) -> Result<(PathBuf, u
 pub async fn record_video_url(webview: Webview, path: String) -> Result<String, String> {
     main_window(&webview)?;
     let path = recording_path(&path)?;
+    let app = webview.app_handle().clone();
     let path = tauri::async_runtime::spawn_blocking(move || {
+        if session::recording_deleted(&app, &path).map_err(|_| "Replay file could not be opened")? {
+            return Err("Replay file was deleted");
+        }
         let canonical = path
             .canonicalize()
             .map_err(|_| "Replay file could not be opened")?;
@@ -191,6 +195,9 @@ pub async fn recording_replay_status(
     session_recording(&id, &path)?;
     tauri::async_runtime::spawn_blocking(move || {
         journal_path(&app, &id)?;
+        if session::recording_deleted(&app, &path).map_err(|_| "Recording status unavailable.")? {
+            return Ok(recorder::ReplayPreparation::missing());
+        }
         Ok(recorder::replay_status(&path))
     })
     .await
@@ -213,6 +220,11 @@ pub async fn prepare_recording_replay(
         let _mutation = mutation_guard();
         if !journal.is_file() {
             return Err(ACCESS_DENIED.into());
+        }
+        if session::recording_deleted(&app, &path)
+            .map_err(|_| "Recording preparation unavailable.")?
+        {
+            return Ok(recorder::ReplayPreparation::missing());
         }
         let activity = {
             let state = app.state::<AppState>();

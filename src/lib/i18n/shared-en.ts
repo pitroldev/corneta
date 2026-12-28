@@ -1,6 +1,5 @@
 import type { shared as pt } from "./shared-pt";
 export const shared: Record<keyof typeof pt, string> = {
-  "analysis.recap.bestMoment": "Best moment",
   "deck.desktop.alreadyLive": "You're already live.",
   "deck.head.brb": "BE RIGHT BACK",
   "deck.head.elapsed": "Live for {time}",
@@ -10,7 +9,7 @@ export const shared: Record<keyof typeof pt, string> = {
   "deck.head.viewers": "viewers",
   "deck.head.viewersHint": "Viewers across all platforms",
   "deck.key.brb": "BE RIGHT BACK",
-  "deck.key.mark": "Mark this moment",
+  "deck.key.mark": "Mark moment",
   "deck.key.mark.last": "Last: {at}",
   "deck.key.mic": "Microphone",
   "deck.key.scene": "Scene",

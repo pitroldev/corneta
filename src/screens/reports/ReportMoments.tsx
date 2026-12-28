@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, LoaderCircle, Play } from "lucide-react";
+import { ChevronDown, LoaderCircle, Play, Scissors } from "lucide-react";
 import { IconButton } from "../../components/ui";
 import { audienceCurve, clockAt, placeOf } from "../../lib/audienceCurve";
 import { highlightPreviewEpoch } from "../../lib/export/moments";
@@ -7,7 +7,7 @@ import { useI18n } from "../../lib/i18n";
 import { lasted } from "../../lib/liveDays";
 import type { PlaybackSource } from "../../lib/playbackClock";
 import { isCovered, type ReplayIndex } from "../../lib/replay";
-import type { ReportAnalysis } from "../../lib/report";
+import { lastMoment, type ReportAnalysis } from "../../lib/report";
 import {
   reportMoments,
   topMoments,
@@ -16,12 +16,13 @@ import {
 import type { SessionData } from "../../lib/types";
 import { cn } from "../../lib/utils";
 import { AudienceChart } from "./AudienceChart";
+import { requestCut } from "./cuts/request";
 import { CopyTimeButton } from "./ReportPrimitives";
 import { relativeTime } from "./reportUtils";
 
 /** The whole live at a glance: its audience, with what happened on top of it and in words beside it. */
 export const ReportMoments = memo(function ReportMoments({
-  data: { meta, viewerSamples, clockJumps, markers },
+  data: { meta, samples, viewerSamples, clockJumps, markers },
   analysis: { highlights, viewers },
   counted,
   looking,
@@ -46,7 +47,7 @@ export const ReportMoments = memo(function ReportMoments({
 }) {
   const { t, fmt } = useI18n();
   const { startedAt } = meta;
-  const endedAt = meta.endedAt ?? startedAt + meta.durationSec * 1000;
+  const endedAt = lastMoment({ meta, samples });
   const curve = useMemo(
     () =>
       viewers.hasData
@@ -101,11 +102,15 @@ export const ReportMoments = memo(function ReportMoments({
     const start = startOf(at, moment);
     if (start !== null) onSeek(start);
   };
-  const start = startOf(
-    place,
-    moments.find((moment) => moment.id === id),
-  );
+  const moment = moments.find((one) => one.id === id);
+  const start = startOf(place, moment);
   const watch = start === null ? undefined : () => onWatch(start);
+  const cut = () =>
+    requestCut({
+      epoch: moment?.t ?? (curve ? clockAt(curve, place) : startedAt + place),
+      kind: moment?.highlight?.kind ?? "marker",
+      label: moment?.text ?? "",
+    });
 
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -126,6 +131,16 @@ export const ReportMoments = memo(function ReportMoments({
           onClick={watch}
         >
           <Play className="size-4" />
+        </IconButton>
+      )}
+      {replay && (
+        <IconButton
+          label={t(watch ? "cut.this" : "replay.seek.notRecorded")}
+          disabled={!watch}
+          className="size-8"
+          onClick={cut}
+        >
+          <Scissors className="size-4" />
         </IconButton>
       )}
     </>

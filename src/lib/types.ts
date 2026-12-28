@@ -57,7 +57,7 @@ export interface PlatformPreset {
   experimental?: boolean;
   /** Account provider that can sign in and fill this destination. */
   account?: AccountPlatform;
-  /** Position in first-run setup; absent destinations are not offered there. */
+  /** Position in first-run setup, which offers the ones without it after these. */
   setupRank?: number;
   /** Part of a brand-new configuration. */
   starter?: boolean;
@@ -138,6 +138,24 @@ export interface IngestConfig {
 
 export type YoutubePrivacy = "public" | "unlisted" | "private";
 
+/** The three kinds of letters the pause screen, the overlays and the pictures all have. */
+export type Letters = "full" | "plain" | "pixel";
+
+export interface Face {
+  color?: string;
+  letters?: Letters;
+}
+
+/** How the channel looks to viewers outside the overlays, which keep theirs in `overlayLook`. */
+export interface ChannelLook extends Face {
+  /** What the streamer wrote; without it, the name comes from the account. */
+  name?: string;
+  /** Each place keeps its own, instead of the three changing together. */
+  apart?: boolean;
+  pause?: Face;
+  poster?: Face;
+}
+
 export interface AppSettings {
   minimizeToTray: boolean;
   autostart: boolean;
@@ -166,6 +184,8 @@ export interface AppSettings {
   chatShowTimestamps: boolean;
   chatShowViewers: boolean;
   theme: "dark" | "light";
+  /** How big everything is in the main window. */
+  textSize: TextSize;
   /** auto follows the system locale. */
   language: LanguageSetting;
   /** Chat font size in pixels. */
@@ -263,6 +283,10 @@ export interface AppSettings {
   overlayMedia: OwnFile[];
   overlayChatHideBots: boolean;
   overlayChatHiddenNames: string[];
+  /** Empty until chosen: whoever updates keeps the pause screen they had. */
+  channelLook: ChannelLook;
+  /** Changes to the look reach a live as they are made, instead of waiting for the streamer. */
+  lookStraightOnAir: boolean;
   /** Change the first counter viewers see. Empty until chosen, like the shortcuts above. */
   counterUpShortcut: string;
   counterDownShortcut: string;
@@ -627,6 +651,8 @@ export interface AppConfig {
   activeProfileId: string;
 }
 
+export type TextSize = "normal" | "larger" | "largest";
+
 export type EngineState = "stopped" | "starting" | "live" | "error";
 
 export type TargetState =
@@ -750,6 +776,10 @@ export interface DroppedLiveInfo {
 export interface EngineSnapshot {
   state: EngineState;
   startedAt: number | null;
+  /** How long ago that was, whatever the clock of the computer says now. */
+  liveMs?: number;
+  /** The report of this live. */
+  sessionId?: string;
   /** Input video can be present before any destination accepts its connection. */
   ingestLive?: boolean;
   /** Present only when an enabled destination reads from the separate vertical ingest. */
@@ -770,6 +800,10 @@ export interface EngineSnapshot {
   memoryPct?: number;
   obs?: ObsStats;
   forcedBrb?: boolean;
+  /** When that pause began, in this PC's clock. Absent outside one. */
+  brbSince?: number;
+  /** How long ago that was, whatever the clock says now. */
+  brbMs?: number;
   /** The OBS picture has stayed fully black long enough to warn. */
   blackScreen?: boolean;
   /** The OBS picture has not moved long enough to warn. */
@@ -889,6 +923,13 @@ export interface SessionMeta {
    * recordings past the disk space set for them.
    */
   leaving?: "count" | "space";
+}
+
+/** A video that deleting a live, or its recording, leaves where it is. */
+export interface VideoLeft {
+  /** Its folder is not here now, or it only has the name of the recording that was deleted. */
+  kind: "away" | "namesake";
+  folder: string;
 }
 
 /** What stays of a live after retention removes its report and recording. */
@@ -1029,7 +1070,8 @@ export interface SessionData {
   recordings: SessionRecording[];
   /** Why a recording ended before its first picture, in the recorder's own code. */
   unrecordedReason?: string;
-  clockJumps: { t: number; delta: number }[];
+  /** Each time the clock of the computer was set, after so many samples. */
+  clockJumps: { t: number; delta: number; samples: number }[];
   /** Manual replay synchronization offset in milliseconds. */
   offsetMs: number;
 }

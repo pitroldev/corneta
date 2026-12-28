@@ -9,7 +9,7 @@ The official desktop app uses Tauri's updater plugin and an HTTPS manifest publi
 - Updating and starting a stream are mutually exclusive in the native backend, under the same engine lock. Installing is not possible while a stream is starting or active, in an error state, or while processes are still finishing the recording. Conversely, starting a stream is blocked from the moment the download starts until the restart, including through a shortcut or after reloading the interface. A failure releases the lock so you can try again.
 - The interface disables the incompatible action and explains why. Installing restarts the app; it is never an automatic action during a stream. The lock does not keep the mutex held during download or installation.
 - Download and installation show progress, or an indeterminate state when the size is unknown. The signature is validated before installation; a failure does not authorize accepting another file.
-- The browser demo and the Contributor profile do not use the official updater. A `null` result from the check can also mean unavailability; it does not prove that the server was queried successfully.
+- The browser demo and the Contributor profile do not use the official updater. There the check answers `null` without asking anyone. In the official app `null` means that the server answered and has nothing newer; a check that could not ask rejects. The About screen says so and offers to try again, and the scheduled check stays silent.
 
 Releases with Mac packages include `darwin-aarch64` and `darwin-x86_64` entries in the same manifest as `windows-x86_64`. Each Mac entry points to the signed `.app.tar.gz` for its chip. The website serves a DMG for first installation. See [macOS packages](MACOS.md).
 
@@ -48,13 +48,14 @@ Pushing a `vX.Y.Z` tag triggers the workflow, which delivers the installer, sign
 
 ## Diagnosis and recovery
 
-| Symptom                 | What to check                                                                                                         |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| No update found         | Installed/candidate version, public availability of the endpoint and network; `null` does not distinguish every cause |
-| Manifest not found      | The `latest.json` name, the correct public release and the configured URL                                             |
-| Invalid signature       | Same installer and `.sig`, expected public key and the verifier result; never ignore the failure                      |
-| Install disabled        | Engine stopped and recording finished; do not force a restart during a stream                                         |
-| Stream start blocked    | Update in progress; wait for the restart or an error before trying again                                              |
-| Failure after an update | Sanitized logs, data compatibility and reproduction in a VM with a backup                                             |
+| Symptom                 | What to check                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| No update found         | Installed/candidate version; the server answered, so the endpoint is reachable                   |
+| Could not check         | Network, public availability of the endpoint and the manifest it returns                         |
+| Manifest not found      | The `latest.json` name, the correct public release and the configured URL                        |
+| Invalid signature       | Same installer and `.sig`, expected public key and the verifier result; never ignore the failure |
+| Install disabled        | Engine stopped and recording finished; do not force a restart during a stream                    |
+| Stream start blocked    | Update in progress; wait for the restart or an error before trying again                         |
+| Failure after an update | Sanitized logs, data compatibility and reproduction in a VM with a backup                        |
 
 Test N-1 → N, a tampered signature and unavailability in a disposable environment. Downgrades are not guaranteed: migrated data may not be understood by the previous version. Do not edit the real profile or delete the vault as a repair attempt. See [compatibility](COMPATIBILITY.md) and [support](../SUPPORT.md).

@@ -118,6 +118,7 @@ pub fn build(input: &Input) -> Value {
             "state": engine_state,
             "startedAt": snap.and_then(|x| x.started_at),
             "forcedBrb": snap.is_some_and(|x| x.forced_brb),
+            "brbSince": snap.and_then(|x| x.brb_since),
             "brbArmed": s.brb_enabled,
             "blackScreen": snap.is_some_and(|x| x.black_screen),
             "frozenScreen": snap.is_some_and(|x| x.frozen_screen),
@@ -278,15 +279,10 @@ mod tests {
         assert_eq!(handles(&cfg), vec!["petro_live", "petrokick"]);
     }
 
-    #[test]
-    fn the_phone_is_told_which_live_it_sees() {
-        let live = EngineSnapshot {
-            operation_id: Some("the one on air".into()),
-            ..snapshot("live", Some(1_000))
-        };
+    fn told_about(live: &EngineSnapshot) -> Value {
         let state = build(&Input {
             cfg: &AppConfig::default(),
-            snapshot: Some(&live),
+            snapshot: Some(live),
             viewers: None,
             obs: &LinkState::default(),
             session: &Session::default(),
@@ -294,7 +290,24 @@ mod tests {
             pc: "PC",
             now: 0,
         });
-        assert_eq!(state["live"]["id"], "the one on air");
+        state["live"].clone()
+    }
+
+    #[test]
+    fn the_phone_is_told_which_live_it_sees() {
+        let live = EngineSnapshot {
+            operation_id: Some("the one on air".into()),
+            ..snapshot("live", Some(1_000))
+        };
+        assert_eq!(told_about(&live)["id"], "the one on air");
+    }
+
+    #[test]
+    fn the_phone_is_told_when_the_pause_began() {
+        let mut live = snapshot("live", Some(1_000));
+        assert_eq!(told_about(&live)["brbSince"], Value::Null);
+        live.force_brb(true, 61_000);
+        assert_eq!(told_about(&live)["brbSince"], 61_000);
     }
 
     #[test]

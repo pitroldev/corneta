@@ -33,7 +33,8 @@ export function demoSummary(
   return {
     id: meta.id,
     startedAt: meta.startedAt,
-    endedAt: meta.endedAt ?? meta.startedAt + meta.durationSec * 1000,
+    // Like the engine, on the clock the live started with.
+    endedAt: meta.startedAt + meta.durationSec * 1000,
     airSec: meta.durationSec,
     mode: meta.mode,
     platforms: meta.platforms,

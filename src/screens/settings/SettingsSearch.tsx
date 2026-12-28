@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import type { KeyboardEvent, RefObject } from "react";
 import { IconButton, Input } from "../../components/ui";
+import { isComposing } from "../../lib/composing";
 import { useI18n } from "../../lib/i18n";
 import { TOPIC_NAMES, type SettingLine } from "../../lib/settingsLines";
 import { TOPIC_ICONS } from "./SettingsIndex";
@@ -23,7 +24,7 @@ export function SearchField({
 }) {
   const { t, tp } = useI18n();
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.nativeEvent.isComposing) return;
+    if (isComposing(event.nativeEvent)) return;
     if (event.key === "Escape") onQuery("");
     if (event.key === "Enter" && found?.[0]) {
       event.preventDefault();

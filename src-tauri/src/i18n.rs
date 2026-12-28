@@ -782,18 +782,30 @@ messages! {
         pt: "essa live não tem um id válido",
         en: "that stream id isn't valid",
         es: "ese stream no tiene un id válido";
+    SessionOnAir = "rust.session.onAir" =>
+        pt: "Essa live ainda tá no ar — corta antes de apagar",
+        en: "That stream is still live — end it before deleting",
+        es: "Ese stream sigue en vivo; córtalo antes de borrarlo";
+    SessionAlreadyDeleted = "rust.session.alreadyDeleted" =>
+        pt: "Isso já foi apagado",
+        en: "That was already deleted",
+        es: "Eso ya se borró";
     SessionDeleteFailed { e: &'a str } = "rust.session.deleteFailed" =>
-        pt: "não consegui apagar o arquivo: {e}",
+        pt: "Não consegui apagar o arquivo: {e}",
         en: "Couldn't delete the file: {e}",
-        es: "no pude borrar el archivo: {e}";
+        es: "No pude borrar el archivo: {e}";
+    SessionUndoFailed { e: &'a str } = "rust.session.undoFailed" =>
+        pt: "Não consegui desfazer: {e}",
+        en: "Couldn't undo it: {e}",
+        es: "No pude deshacerlo: {e}";
     SessionPinFailed { e: &'a str } = "rust.session.pinFailed" =>
-        pt: "não consegui mudar se essa live fica guardada: {e}",
-        en: "couldn't change whether that stream is kept: {e}",
-        es: "no pude cambiar si ese stream queda guardado: {e}";
+        pt: "Não consegui mudar se essa live fica guardada: {e}",
+        en: "Couldn't change whether that stream is kept: {e}",
+        es: "No pude cambiar si ese stream queda guardado: {e}";
     RecordingPreparationBusy = "rust.record.preparationBusy" =>
-        pt: "a gravação ainda está sendo preparada — espere terminar antes de apagar",
-        en: "the recording is still being prepared — wait until it finishes before deleting",
-        es: "la grabación todavía se está preparando; espera a que termine antes de borrarla";
+        pt: "A gravação ainda está sendo preparada — espere terminar antes de apagar",
+        en: "The recording is still being prepared — wait until it finishes before deleting",
+        es: "La grabación todavía se está preparando; espera a que termine antes de borrarla";
     RecordDirUnusable = "rust.record.dirUnusable" =>
         pt: "não consigo gravar nessa pasta — confira se ela existe e se dá pra escrever nela",
         en: "I can't record to that folder — check that it exists and is writable",
@@ -811,41 +823,49 @@ messages! {
         en: "this stream started without recording, so there's nothing to restart",
         es: "este stream empezó sin grabación, así que no hay nada que retomar";
     ClipsLiveBusy = "rust.clips.liveBusy" =>
-        pt: "espere a live ou o ensaio terminar para exportar clipes 9:16 — durante a transmissão só o corte rápido 16:9 está liberado",
-        en: "wait until the stream or rehearsal ends before exporting 9:16 clips — only fast 16:9 copy cuts can run while live",
-        es: "espera a que termine el stream o el ensayo para exportar clips 9:16; durante la transmisión solo se puede el corte rápido 16:9";
+        pt: "O corte em pé espera a live ou o ensaio acabar. Enquanto isso, dá pra salvar deitado.",
+        en: "Vertical clips wait until the stream or the rehearsal ends. Until then, you can save wide ones.",
+        es: "El clip vertical espera a que termine el stream o el ensayo. Mientras tanto, puedes guardarlo en horizontal.";
     ClipsAlreadyRunning = "rust.clips.alreadyRunning" =>
-        pt: "já existe uma exportação de clipes em andamento",
-        en: "a clip export is already running",
-        es: "ya hay una exportación de clips en curso";
+        pt: "Já tem corte sendo salvo. Espera terminar.",
+        en: "Clips are already being saved. Wait for them to finish.",
+        es: "Ya se están guardando clips. Espera a que terminen.";
     ClipsDiskLow = "rust.clips.diskLow" =>
-        pt: "espaço insuficiente no disco escolhido para salvar esses clipes",
-        en: "not enough free disk space in that folder to save these clips",
-        es: "no hay espacio suficiente en el disco elegido para guardar esos clips";
+        pt: "Falta espaço no disco pra salvar esses cortes.",
+        en: "There isn't enough free space on that disk to save these clips.",
+        es: "Falta espacio en el disco para guardar estos clips.";
     ClipsInvalidDir = "rust.clips.invalidDir" =>
-        pt: "não consigo salvar clipes nessa pasta — confira se ela existe e aceita gravação",
-        en: "I can't save clips to that folder — check that it exists and is writable",
-        es: "no puedo guardar clips en esa carpeta; revisa que exista y que permita escribir";
+        pt: "Não consigo salvar nessa pasta. Confere se ela existe e se dá pra gravar nela.",
+        en: "I can't save to that folder. Check that it exists and that files can be written there.",
+        es: "No puedo guardar en esa carpeta. Revisa que exista y que se pueda escribir en ella.";
     ClipsNoFolder = "rust.clips.noFolder" =>
-        pt: "ainda não há nenhuma pasta de clipes exportada nesta sessão",
-        en: "no clips folder has been exported in this session yet",
-        es: "todavía no se exportó ninguna carpeta de clips en esta sesión";
+        pt: "Nenhum corte foi salvo desde que a Corneta abriu.",
+        en: "No clips were saved since Corneta opened.",
+        es: "No se guardó ningún clip desde que se abrió Corneta.";
     ClipsReserveFailed = "rust.clips.reserveFailed" =>
-        pt: "Não foi possível criar o arquivo de saída. Verifique a pasta e o espaço livre.",
-        en: "Could not create the output file. Check the folder and free space.",
-        es: "No pude crear el archivo de salida. Revisa la carpeta y el espacio libre.";
+        pt: "Não consegui criar o arquivo do corte. Confere a pasta e o espaço livre.",
+        en: "Couldn't create the file of the clip. Check the folder and the free space.",
+        es: "No pude crear el archivo del clip. Revisa la carpeta y el espacio libre.";
     ClipsExportFailed = "rust.clips.exportFailed" =>
-        pt: "A conversão falhou. Verifique a gravação e tente de novo.",
-        en: "Conversion failed. Check the recording and retry.",
-        es: "La conversión falló. Revisa la grabación e inténtalo de nuevo.";
+        pt: "Não consegui fazer esse corte. Confere a gravação e tenta de novo.",
+        en: "Couldn't make this clip. Check the recording and try again.",
+        es: "No pude hacer este clip. Revisa la grabación e inténtalo de nuevo.";
+    ClipsRecordingGone = "rust.clips.recordingGone" =>
+        pt: "A gravação desse trecho não está mais na pasta.",
+        en: "The recording of this stretch is no longer in its folder.",
+        es: "La grabación de este tramo ya no está en su carpeta.";
+    ClipsOverRecording = "rust.clips.overRecording" =>
+        pt: "Esse arquivo é a gravação da live. Salva com outro nome.",
+        en: "That file is the recording of the stream. Save the clip under another name.",
+        es: "Ese archivo es la grabación del stream. Guarda el clip con otro nombre.";
     ClipsCleanupFailed = "rust.clips.cleanupFailed" =>
-        pt: "Um arquivo parcial não pôde ser removido. Confira a pasta de saída.",
-        en: "A partial file could not be removed. Check the output folder.",
-        es: "No pude quitar un archivo parcial. Revisa la carpeta de salida.";
+        pt: "Sobrou um arquivo pela metade na pasta. Pode apagar.",
+        en: "A half-finished file was left in the folder. You can delete it.",
+        es: "Quedó un archivo a medias en la carpeta. Puedes borrarlo.";
     ClipsEmpty = "rust.clips.empty" =>
-        pt: "nenhum clipe válido foi enviado para exportação",
-        en: "no valid clips were queued for export",
-        es: "no se envió ningún clip válido para exportar";
+        pt: "Nenhum corte pra salvar.",
+        en: "No clips to save.",
+        es: "Ningún clip para guardar.";
 
     OpenExternalRefused = "rust.open.externalRefused" =>
         pt: "Não vou abrir esse link — só abro endereço que começa com https://",

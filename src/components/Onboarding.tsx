@@ -2,7 +2,6 @@ import { lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, m, useIsPresent } from "framer-motion";
 import { acceptedCurrent, recordAcceptance } from "../lib/legal";
 import { useStore } from "../lib/store";
-import { readiness, readinessContext } from "../lib/readiness";
 import { toast } from "../lib/toast";
 import { useT } from "../lib/i18n";
 import {
@@ -21,7 +20,7 @@ const SetupWizard = lazy(() =>
   import("./setup/SetupWizard").then((m) => ({ default: m.SetupWizard })),
 );
 import type { SetupStep } from "./setup/SetupWizard";
-import type { ConsentDraft } from "./setup/steps";
+import type { ConsentDraft } from "./setup/PickStep";
 
 const FLAG = "corneta.welcomed";
 
@@ -52,11 +51,7 @@ export function Onboarding({
   const startedAt = useRef(Date.now());
   const run = useRef(0);
   const capturedRun = useRef(-1);
-  // A configuration without keys is the app's default; setup may trim the platforms left unused.
-  const pristineAtStart = useRef<boolean | null>(null);
   const config = useStore((s) => s.config);
-  if (pristineAtStart.current === null && config)
-    pristineAtStart.current = config.targets.every((x) => !x.hasKey);
 
   const askConsent =
     telemetry.ready &&
@@ -86,7 +81,6 @@ export function Onboarding({
     if (replayNonce > 0) {
       run.current += 1;
       startedAt.current = Date.now();
-      pristineAtStart.current = null;
       setFlow("setup");
     }
   }, [replayNonce]);
@@ -103,17 +97,6 @@ export function Onboarding({
     }
   };
 
-  /** Keep only the platforms that ended up ready, so the panel does not start with pending ones. */
-  const trimUnusedPlatforms = () => {
-    const st = useStore.getState();
-    const cfg = st.config;
-    if (!cfg || !pristineAtStart.current) return;
-    const ctx = readinessContext(cfg.settings, st.chatLogin);
-    const ready = readiness(cfg.targets, ctx).ready;
-    if (ready.length === 0) return;
-    st.setPlatforms([...new Set(ready.map((x) => x.platformId))]);
-  };
-
   const close = (next: "golive" | "chat") => {
     try {
       localStorage.setItem(FLAG, "1");
@@ -122,7 +105,6 @@ export function Onboarding({
     }
     // Every exit enters the app, so record acceptance for every exit path.
     recordAcceptance();
-    trimUnusedPlatforms();
     setFlow(null);
     window.dispatchEvent(new Event(TELEMETRY_DECISION_READY_EVENT));
     onDone(next);
@@ -152,6 +134,7 @@ export function Onboarding({
       {flow === "setup" && config && (
         <SetupOverlay key="setup" label={t("components.setup.aria")}>
           <SetupWizard
+            first={replayNonce === 0}
             consent={askConsent ? consent : null}
             onConsent={setConsent}
             onStepCompleted={onStepCompleted}

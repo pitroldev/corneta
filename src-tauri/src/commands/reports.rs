@@ -6,7 +6,6 @@ use crate::session;
 use crate::AppState;
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_shell::ShellExt;
 
 // Missing configured directories stay unavailable rather than being silently recreated.
 fn recording_dir(app: &AppHandle) -> Option<std::path::PathBuf> {
@@ -133,15 +132,56 @@ pub async fn read_session_bytes(
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+fn on_air(app: &AppHandle, id: &str) -> bool {
+    let state = app.state::<AppState>();
+    let running = state.active_session.read().unwrap();
+    running
+        .as_ref()
+        .and_then(|path| path.file_stem())
+        .is_some_and(|running| running == id)
+}
+
+/// Hides a live, or only its recording, until it is deleted or comes back. Answers the videos that
+/// the deletion will not touch.
+#[tauri::command]
+pub async fn set_session_aside(
+    app: AppHandle,
+    id: String,
+    part: session::Part,
+    aside: bool,
+) -> Result<Vec<session::Stays>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let _mutation = crate::replay_commands::mutation_guard();
+        if aside && on_air(&app, &id) {
+            return Err(Msg::SessionOnAir.now());
+        }
+        if aside && recorder::preparing_session(&id) {
+            return Err(Msg::RecordingPreparationBusy.now());
+        }
+        let stays = if aside {
+            let chosen = &config::load(&app).settings.record_video_dir;
+            let dir = recorder::chosen_dir(&app, chosen)
+                .ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+            session::set_aside(&app, &id, part, &dir)
+        } else {
+            session::bring_back(&app, &id, part).map(|()| vec![])
+        };
+        // Also when it is refused: what was already deleted leaves the screen.
+        session::lists_changed(&app);
+        stays
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
+}
+
+/// Deletes a live that was set aside and did not come back.
 #[tauri::command]
 pub async fn delete_session(app: AppHandle, id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let _mutation = crate::replay_commands::mutation_guard();
-        if recorder::preparing_session(&id) {
-            return Err(Msg::RecordingPreparationBusy.now());
-        }
-        let dir = recording_dir(&app);
-        session::delete_session(&app, &id, dir.as_deref())
+        let deleted = session::delete_aside(&app, &id, session::Part::Live);
+        session::lists_changed(&app);
+        deleted
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
@@ -245,16 +285,14 @@ pub async fn set_session_offset(app: AppHandle, id: String, ms: i64) -> Result<(
     .map_err(|_| "Background task failed".to_owned())?
 }
 
-/// Delete recordings only; preserve the report and chat.
+/// The same for its recording alone; the report and the chat stay.
 #[tauri::command]
 pub async fn delete_session_recordings(app: AppHandle, id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let _mutation = crate::replay_commands::mutation_guard();
-        if recorder::preparing_session(&id) {
-            return Err(Msg::RecordingPreparationBusy.now());
-        }
-        let dir = recording_dir(&app);
-        session::delete_recordings(&app, &id, dir.as_deref())
+        let deleted = session::delete_aside(&app, &id, session::Part::Recording);
+        session::lists_changed(&app);
+        deleted
     })
     .await
     .map_err(|_| "Background task failed".to_owned())?
@@ -281,68 +319,22 @@ pub async fn add_session_marker(
     .map_err(|_| "Background task failed".to_owned())?
 }
 
-/// Copy the recorded bitstream without re-encoding; None means the save dialog was cancelled.
+/// Whether cuts of a recorded file are always copies, for the page to tell before saving one.
 #[tauri::command]
-pub async fn export_clip(
-    app: AppHandle,
-    path: String,
-    start_ms: u64,
-    end_ms: u64,
-) -> Result<Option<String>, String> {
-    let src = std::path::PathBuf::from(&path);
-    let named = src
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| session::parse_video_name(n).is_some());
-    if !named
-        || end_ms <= start_ms
-        || !tokio::fs::metadata(&src)
-            .await
-            .is_ok_and(|meta| meta.is_file())
-    {
-        return Err(Msg::SessionNotFound.now());
-    }
-    let Some(dest) = super::choose_save_path(&app, "corneta-clipe.mp4", "MP4", "mp4").await? else {
-        return Ok(None);
-    };
-    let args: Vec<String> = vec![
-        "-hide_banner".into(),
-        "-loglevel".into(),
-        "error".into(),
-        // Input-side seeking is faster; stream-copy cuts are keyframe-aligned either way.
-        "-ss".into(),
-        format!("{:.3}", start_ms as f64 / 1000.0),
-        "-to".into(),
-        format!("{:.3}", end_ms as f64 / 1000.0),
-        "-i".into(),
-        src.to_string_lossy().to_string(),
-        "-c".into(),
-        "copy".into(),
-        "-movflags".into(),
-        "+faststart".into(),
-        "-y".into(),
-        dest.to_string_lossy().to_string(),
-    ];
-    let out = app
-        .shell()
-        .sidecar(crate::media_tools::FFMPEG)
-        .map_err(|e| e.to_string())?
-        .args(args)
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    Ok(Some(dest.to_string_lossy().to_string()))
+pub async fn clip_only_copied(app: AppHandle, path: String) -> Result<bool, String> {
+    crate::clips::only_copied(&app, path).await
 }
 
+/// Saves one clip where the person chooses; None means the save dialog was cancelled.
 #[tauri::command]
 pub async fn export_clip_slices(
     app: AppHandle,
     slices: Vec<crate::clips::ClipSegmentSlice>,
-) -> Result<Option<String>, String> {
-    crate::clips::export_single_slices(app, slices).await
+    format: Option<crate::clips::ClipExportFormat>,
+    reframe: Option<crate::config::Reframe>,
+    name: Option<String>,
+) -> Result<Option<crate::clips::SavedClip>, String> {
+    crate::clips::export_single_slices(app, slices, format.unwrap_or_default(), reframe, name).await
 }
 
 #[tauri::command]

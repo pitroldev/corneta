@@ -9,6 +9,7 @@ import { ReportClient } from "../../lib/reportClient";
 import type { ReportDetailResult } from "../../lib/reportTasks";
 import type { ChatPage } from "../../lib/replayChatPage";
 import type { SessionMarker } from "../../lib/types";
+import { deleteRecording, useRecordingBack } from "./deleteLive";
 
 const EMPTY_CHAT: ChatPage = {
   messages: [],
@@ -29,6 +30,7 @@ export function useReportDetailData(id: string) {
   const [checkingChat, setCheckingChat] = useState(false);
   const [recordingsDeleted, setRecordingsDeleted] = useState(false);
   const [revision, setRevision] = useState(0);
+  const cameBack = useRecordingBack((times) => times[id]);
   const clientRef = useRef<ReportClient | null>(null);
   const readChatPage = useCallback(
     (epoch: number) =>
@@ -56,7 +58,8 @@ export function useReportDetailData(id: string) {
   );
 
   const chatGeneration = useRef(0);
-  const clearRecordings = useCallback(() => {
+  const removeRecording = useCallback(async () => {
+    if (!(await deleteRecording(id, t))) return;
     chatGeneration.current++;
     setRecordingsDeleted(true);
     setChat(EMPTY_CHAT);
@@ -66,7 +69,7 @@ export function useReportDetailData(id: string) {
         ? current
         : { ...current, data: { ...current.data, recordings: [] } },
     );
-  }, []);
+  }, [id, t]);
 
   const setOffset = useCallback((offsetMs: number) => {
     setLoaded((current) =>
@@ -81,10 +84,10 @@ export function useReportDetailData(id: string) {
     const generation = ++chatGeneration.current;
     const client = new ReportClient();
     clientRef.current = client;
-    setLoaded("loading");
+    // Read once more, the same report stays on the screen until the new reading takes its place.
+    setLoaded((current) => current ?? "loading");
     setChat(EMPTY_CHAT);
     setCheckingChat(false);
-    setRecordingsDeleted(false);
     void (async () => {
       try {
         const raw = await api.readSessionBytes(id);
@@ -102,6 +105,7 @@ export function useReportDetailData(id: string) {
         const checkChat = result.data.recordings.some(
           (rec) => rec.endT > rec.t,
         );
+        setRecordingsDeleted(false);
         // Keep the rest of the report available while the worker checks the full chat.
         setLoaded(
           checkChat
@@ -151,7 +155,7 @@ export function useReportDetailData(id: string) {
       if (clientRef.current === client) clientRef.current = null;
       client.dispose();
     };
-  }, [id, revision, locale]);
+  }, [id, revision, cameBack, locale]);
 
   const parsed = loaded && loaded !== "loading" ? loaded.data : null;
   const analysis = loaded && loaded !== "loading" ? loaded.analysis : null;
@@ -194,7 +198,7 @@ export function useReportDetailData(id: string) {
     recordingsDeleted,
     reload,
     addMarker,
-    clearRecordings,
+    removeRecording,
     setOffset,
   };
 }

@@ -1,6 +1,7 @@
 import { api, IS_TAURI, START_CANCELLED } from "../api";
 import { sameJson } from "../configOps";
 import { encoderApp } from "../encoder";
+import { endedBy } from "../endedLive";
 import type { MessageKey } from "../i18n";
 import { isRunning } from "../liveTargets";
 import { whereTo } from "../readiness";
@@ -141,6 +142,9 @@ type LiveSlice = Pick<
   | "resumeObsStream"
   | "stopping"
   | "stop"
+  | "ended"
+  | "closeEnded"
+  | "offerWayBack"
   | "rehearsal"
   | "rehearsing"
   | "runRehearsal"
@@ -420,8 +424,9 @@ export function createLiveSlice(
             () => sleep(AFTER_NEWS_MS),
           ),
         ]);
+      // Once the news of the end came first, someone may have seen its report already.
+      if (one.aired && one.over !== "ended") set({ unseenReport: true });
       finish(one);
-      if (one.aired) set({ unseenReport: true });
       return endingOf(one);
     } finally {
       if (live === one) set({ stopping: false });
@@ -483,6 +488,7 @@ export function createLiveSlice(
   const hear = (snapshot: EngineSnapshot): Partial<State> | null => {
     const running = isRunning(snapshot);
     const { operationId } = snapshot;
+    const before = get();
     const one = operationId ? lives.get(operationId) : undefined;
     const isNow = one !== undefined && one === live;
     if (one && !running) finish(one);
@@ -496,7 +502,15 @@ export function createLiveSlice(
     }
     return {
       ...(isNow && { entering: false }),
-      ...(running && { refusal: null }),
+      ...(running
+        ? { refusal: null, ended: null }
+        : before.snapshot.state === "live" && {
+            unseenReport: true,
+            // The next live, already on its way, takes the screen.
+            ended: before.entering
+              ? null
+              : endedBy(snapshot, before, Date.now()),
+          }),
       ...(isUuid(operationId) &&
         (isNow || !live || live.over) && { lastOperationId: operationId }),
     };
@@ -520,6 +534,7 @@ export function createLiveSlice(
         lastOperationId: mine.id,
         entering: true,
         stopping: false,
+        ended: null,
         obsStart: null,
         refusal: null,
         // A rehearsal still running keeps its place on screen, and the engine.
@@ -548,6 +563,14 @@ export function createLiveSlice(
       if (answer === "elsewhere") await get().pollObs();
     },
     stopping: false,
+    ended: null,
+    closeEnded: () => set({ ended: null }),
+    offerWayBack: (wayBack) =>
+      set(({ ended }) =>
+        ended?.dropped && ended.wayBack !== wayBack
+          ? { ended: { ...ended, wayBack } }
+          : {},
+      ),
     async stop(id) {
       const ending = current();
       if (id && ending?.id !== id && !ending?.aliases.has(id)) {
@@ -578,7 +601,7 @@ export function createLiveSlice(
         outcome: Promise.resolve(null),
       };
       trial = mine;
-      set({ rehearsing: true, rehearsal: null });
+      set({ rehearsing: true, rehearsal: null, ended: null });
       mine.outcome = rehearse(mine);
       return mine.outcome;
     },

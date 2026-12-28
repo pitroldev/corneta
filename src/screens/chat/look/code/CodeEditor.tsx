@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type Ref,
 } from "react";
+import { isComposing } from "../../../../lib/composing";
 import { cn } from "../../../../lib/utils";
 import { linesOf, type Ink, type Language, type Words } from "./tokens";
 
@@ -177,7 +178,8 @@ export function CodeEditor({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (isComposing(e.nativeEvent)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const { selectionStart: from, selectionEnd: to } = e.currentTarget;
     if (e.key === "Tab") {
       e.preventDefault();

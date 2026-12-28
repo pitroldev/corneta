@@ -76,6 +76,7 @@ import type {
   LiveSummary,
   SessionMeta,
   StreamOverrides,
+  VideoLeft,
   Viewers,
   StreamAlert,
 } from "../types";
@@ -102,7 +103,11 @@ export interface BatchClipSpec {
   reframe?: Reframe;
 }
 
-export type ClipExportFormat = "copy" | "vertical";
+/**
+ * `copy`: the recorded picture as it is, from the keyframe before the requested point.
+ * `exact`: starts at that point, and only encodes again when copying cannot start there.
+ */
+export type ClipExportFormat = "copy" | "exact" | "vertical";
 
 export interface ClipProgressEvent {
   failed?: number;
@@ -110,14 +115,27 @@ export interface ClipProgressEvent {
   done: number;
   total: number;
   currentName: string;
+  /** How much of the active clips is written, counting each whole clip as 1. */
+  partial?: number;
+}
+
+export interface SavedClip {
+  slug: string;
+  path: string;
+  /** How long before the requested point the file starts. */
+  earlyMs: number;
+  /** Its recording is in HDR, which is only copied. */
+  hdr: boolean;
 }
 
 export interface BatchClipResult {
   failures?: { slug: string; reason: string }[];
   dir: string;
-  saved: string[];
+  saved: SavedClip[];
   cancelled: boolean;
   failed: number;
+  /** What the disk lacks for these clips; nothing was written then. */
+  missingBytes?: number | null;
 }
 
 /** A logged-in account's own channel, offered as a chat source. */
@@ -154,6 +172,8 @@ export interface CornetaApi {
   subscribeConfigChanged(cb: (c: AppConfig) => void): () => void;
   setKey(targetId: string, key: string): Promise<void>;
   clearKey(targetId: string): Promise<void>;
+  /** For something that was deleted. A credential still in use stays. */
+  forgetKey(id: string): Promise<void>;
   detectEncoders(): Promise<EncoderInfo[]>;
   testUpload(): Promise<number>; // Mbps
   setAutostart(enabled: boolean): Promise<void>;
@@ -179,7 +199,7 @@ export interface CornetaApi {
   /** Translation is used only for browser demo fixtures. */
   latestSessionEndedAt(t: I18n["t"]): Promise<number | null>;
   listSessions(t: I18n["t"]): Promise<SessionMeta[]>;
-  /** A live ended and its report is ready. */
+  /** A live ended and its report is ready, or one was deleted or came back. */
   subscribeSessionsChanged(cb: () => void): () => void;
   /** Every finished live, newest first, including those whose report is gone. */
   listLives(t: I18n["t"]): Promise<LiveSummary[]>;
@@ -190,6 +210,16 @@ export interface CornetaApi {
   readSessionBytes(id: string, chat?: boolean): Promise<ArrayBuffer>;
   /** Recorded chat NDJSON; empty when chat was not recorded. */
   readSessionChat(id: string): Promise<string>;
+  /**
+   * Hides a live, or only its recording, with the files still on disk: `aside: false` brings it
+   * back. What is still aside when Corneta closes is deleted at the next start. Answers the videos
+   * that stay where they are.
+   */
+  setSessionAside(
+    id: string,
+    part: "live" | "recording",
+    aside: boolean,
+  ): Promise<VideoLeft[]>;
   deleteSession(id: string): Promise<void>;
   openSessionsDir(): Promise<void>;
   /** Check that the candidate directory exists and permits an actual write. */
@@ -222,13 +252,18 @@ export interface CornetaApi {
   openRecordingFolder(): Promise<void>;
   /** t is the viewed timestamp, not the time of the click. */
   addSessionMarker(id: string, t: number, label: string): Promise<void>;
-  /** Bitstream-copy clip export; null means the save dialog was cancelled. */
-  exportClip(
-    path: string,
-    startMs: number,
-    endMs: number,
-  ): Promise<string | null>;
-  exportClipSlices(slices: ClipSegmentSlice[]): Promise<string | null>;
+  /** Whether cuts of a recorded file are always copies: encoding HDR again washes its colors out. */
+  clipOnlyCopied(path: string): Promise<boolean>;
+  /** Saves one clip where the person chooses; null means they chose nowhere. */
+  exportClipSlices(
+    slices: ClipSegmentSlice[],
+    options?: {
+      format?: ClipExportFormat;
+      reframe?: Reframe | null;
+      name?: string;
+    },
+  ): Promise<SavedClip | null>;
+  /** An empty directory stands for the system's folder of videos. */
   exportClipsBatch(
     dir: string,
     clips: BatchClipSpec[],
@@ -335,6 +370,9 @@ export interface CornetaApi {
     ) => void,
   ): () => void;
   openChatWindow(): Promise<void>;
+  /** Whether the window is too small for the chosen size of the letters. */
+  textHeldBack(): Promise<boolean>;
+  subscribeTextHeldBack(cb: (heldBack: boolean) => void): () => void;
   /** Whether this system can draw the chat over a game, and whether it is there now. */
   gameChat(): Promise<GameChatState>;
   /** Opens the floating chat when it is closed. */
@@ -372,6 +410,8 @@ export interface CornetaApi {
   alertTest(sourceId: string, t: I18n["t"]): Promise<string>;
   openLogsDir(): Promise<void>;
   exportDiagnostics(): Promise<boolean>;
+  /** A few technical lines without names, keys or chat, to go along with a message in public. */
+  supportSummary(): Promise<string>;
   /** Telemetry preferences are stored separately from exportable AppConfig. */
   telemetryStatus(): Promise<TelemetryStatus>;
   telemetrySetConsent(input: {
@@ -450,6 +490,8 @@ export interface CornetaApi {
   clearBrbSlate(): Promise<void>;
   /** Base64 JPEG without a data: prefix; empty when unavailable. */
   getBrbSlatePreview(): Promise<string>;
+  /** The same of the live on the air, which goes on with the one it began with. */
+  getLivePausePicture(): Promise<string>;
   captureFrame(t: I18n["t"]): Promise<string>;
   mesaStartServer(): Promise<MesaServerInfo>;
   mesaStopServer(): Promise<void>;

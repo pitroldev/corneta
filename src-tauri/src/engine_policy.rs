@@ -834,6 +834,8 @@ mod tests {
         EngineSnapshot {
             state: state.into(),
             started_at: None,
+            live_ms: None,
+            session_id: None,
             ingest_live: state == "live",
             vertical_ingest_live: None,
             operation_id: None,
@@ -847,6 +849,8 @@ mod tests {
             memory_pct: None,
             obs: None,
             forced_brb: false,
+            brb_since: None,
+            brb_ms: None,
             black_screen: false,
             frozen_screen: false,
             silent_audio: false,

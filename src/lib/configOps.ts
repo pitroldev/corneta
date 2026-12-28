@@ -20,22 +20,6 @@ export function addTarget(
   return { config: { ...config, targets: [...config.targets, t] }, id: t.id };
 }
 
-/** Preserve destinations with stored keys and never empty the destination list during onboarding. */
-export function syncTargetsToPlatforms(
-  config: AppConfig,
-  selected: PlatformId[],
-): AppConfig {
-  const want = new Set(selected);
-  if (want.size === 0) return config;
-  const kept = config.targets.filter((t) => want.has(t.platformId) || t.hasKey);
-  const have = new Set(kept.map((t) => t.platformId));
-  let next: AppConfig = { ...config, targets: kept };
-  for (const id of selected) {
-    if (!have.has(id)) next = addTarget(next, id).config;
-  }
-  return next;
-}
-
 export function updateTarget(
   config: AppConfig,
   id: string,
@@ -59,27 +43,65 @@ export function updateTarget(
   };
 }
 
-/** Return the removed target and index so undo can restore its position. */
-export function removeTarget(
-  config: AppConfig,
-  id: string,
-): { config: AppConfig; removed: { target: Target; index: number } | null } {
-  const index = config.targets.findIndex((t) => t.id === id);
-  const target = config.targets[index];
-  return {
-    config: { ...config, targets: config.targets.filter((t) => t.id !== id) },
-    removed: target ? { target, index } : null,
-  };
+export const removeTarget = (config: AppConfig, id: string): AppConfig => ({
+  ...config,
+  targets: config.targets.filter((t) => t.id !== id),
+});
+
+export function insertAt<Item>(
+  list: readonly Item[],
+  item: Item,
+  index: number,
+): Item[] {
+  return [...list.slice(0, index), item, ...list.slice(index)];
 }
 
+/** Where one that left a list goes back to: after the nearest of those that came before it. */
+export function placeOf(
+  id: string,
+  order: readonly string[],
+  now: readonly string[],
+): number {
+  const before = order.slice(0, order.indexOf(id));
+  const nearest = before.filter((one) => now.includes(one)).pop();
+  return nearest === undefined ? 0 : now.indexOf(nearest) + 1;
+}
+
+/** A list with the ones that left it, each in the place it had in `order`. */
+export function withMissing(
+  order: readonly string[],
+  now: readonly string[],
+): string[] {
+  const all = [...now];
+  for (const id of order)
+    if (!all.includes(id)) all.splice(placeOf(id, order, all), 0, id);
+  return all;
+}
+
+export const idsOf = (list: readonly { id: string }[]): string[] =>
+  list.map(({ id }) => id);
+
+/** Puts a removed target back in its own profile, which may not be the one in use anymore. */
 export function insertTarget(
   config: AppConfig,
   target: Target,
-  index: number,
+  order: readonly string[],
+  profileId = config.activeProfileId,
 ): AppConfig {
-  const targets = [...config.targets];
-  targets.splice(Math.min(index, targets.length), 0, target);
-  return { ...config, targets };
+  const inUse = profileId === config.activeProfileId;
+  const home = inUse
+    ? config
+    : config.profiles.find(({ id }) => id === profileId);
+  if (!home || home.targets.some(({ id }) => id === target.id)) return config;
+  const place = placeOf(target.id, order, idsOf(home.targets));
+  const targets = insertAt(home.targets, target, place);
+  if (inUse) return { ...config, targets };
+  return {
+    ...config,
+    profiles: config.profiles.map((profile) =>
+      profile.id === profileId ? { ...profile, targets } : profile,
+    ),
+  };
 }
 
 export function toggleTarget(config: AppConfig, id: string): AppConfig {
@@ -208,6 +230,19 @@ export function addProfile(
     profiles: [...config.profiles, prof],
     activeProfileId: id,
   };
+}
+
+/** Puts a removed profile back in its place; `active` goes back to it too. */
+export function insertProfile(
+  config: AppConfig,
+  profile: Profile,
+  index: number,
+  active: boolean,
+): AppConfig {
+  if (config.profiles.some(({ id }) => id === profile.id)) return config;
+  const profiles = insertAt(config.profiles, profile, index);
+  const next = { ...config, profiles };
+  return active ? loadProfile(next, profile.id) : next;
 }
 
 /** Never remove the last profile; removing the active one selects the first remaining profile. */

@@ -1,12 +1,11 @@
 import { type ReactNode } from "react";
 import { ArrowLeft, Image, MoreHorizontal, Pin, Trash2 } from "lucide-react";
-import { Popup } from "../../components/Popup";
+import { MenuItem, Popup } from "../../components/Popup";
 import { Button, IconButton } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import { dayWords, lasted } from "../../lib/liveDays";
-import { liveName } from "../../lib/lives";
+import { lastedSec, liveName } from "../../lib/lives";
 import type { LiveSummary, SessionMeta } from "../../lib/types";
-import { useConfirm } from "../../lib/useConfirm";
 import { cn } from "../../lib/utils";
 import { LivePlatforms } from "./LivePlatforms";
 import { NamePending } from "./LiveRows";
@@ -47,17 +46,11 @@ export function ReportHeader({
   onBack: () => void;
   /** Absent until the report is read. */
   onRecap?: () => void;
-  onDelete: () => void;
+  onDelete: (name: string) => void;
   download: ReactNode;
 }) {
   const { t, fmt, locale } = useI18n();
-  const {
-    startedAt,
-    endedAt,
-    durationSec,
-    platforms,
-    pinned = false,
-  } = session;
+  const { startedAt, endedAt, platforms, pinned = false } = session;
   const name = liveName(live, startedAt, now, { t, locale });
   const games = (live?.categories ?? [])
     .map((game) => game.name)
@@ -72,7 +65,7 @@ export function ReportHeader({
       : endedAt
         ? t("reports.detail.when", { day, from, to: fmt.time(endedAt) })
         : `${day}, ${from}`,
-    !onAir && lasted(durationSec, fmt),
+    !onAir && lasted(lastedSec({ report: session, live }), fmt),
   ].filter(Boolean);
 
   return (
@@ -95,28 +88,25 @@ export function ReportHeader({
         </Button>
         <Button disabled={!onRecap} onClick={onRecap}>
           <Image className="size-4" aria-hidden />
-          {t("reports.detail.recap")}
+          {t("reports.recap.heading")}
         </Button>
         {download}
-        <Popup
-          menu
-          label={t("reports.detail.more")}
-          className="w-60"
-          trigger={(props) => (
-            <IconButton label={t("reports.detail.more")} {...props}>
-              <MoreHorizontal className="size-5" />
-            </IconButton>
-          )}
-        >
-          {(close) => (
-            <DeleteItem
-              onDelete={() => {
-                close();
-                onDelete();
-              }}
-            />
-          )}
-        </Popup>
+        {!onAir && (
+          <Popup
+            menu
+            label={t("reports.detail.more")}
+            className="w-60"
+            trigger={(props) => (
+              <IconButton label={t("reports.detail.more")} {...props}>
+                <MoreHorizontal className="size-5" />
+              </IconButton>
+            )}
+          >
+            <MenuItem icon={Trash2} danger onClick={() => onDelete(name)}>
+              {t("reports.detail.delete")}
+            </MenuItem>
+          </Popup>
+        )}
       </div>
       <h2
         ref={focusOnMount}
@@ -137,30 +127,5 @@ export function ReportHeader({
         <p className="min-w-0">{facts.join(" · ")}</p>
       </div>
     </header>
-  );
-}
-
-/** Stays open for the second click, which is the one that deletes. */
-function DeleteItem({ onDelete }: { onDelete: () => void }) {
-  const { t } = useI18n();
-  const remove = useConfirm(3000, { minDelayMs: 400 });
-  return (
-    <button
-      type="button"
-      role="menuitem"
-      tabIndex={-1}
-      onClick={() => remove.confirm() && onDelete()}
-      className={cn(
-        "flex min-h-9 w-full items-center gap-2.5 rounded-sm px-3 py-1.5 text-left font-semibold text-bad outline-none transition-colors",
-        remove.armed ? "bg-bad/15" : "hover:bg-surface-3 focus:bg-surface-3",
-      )}
-    >
-      <Trash2 className="size-4 shrink-0" aria-hidden />
-      {t(
-        remove.armed
-          ? "reports.detail.delete.confirm"
-          : "reports.detail.delete",
-      )}
-    </button>
   );
 }

@@ -117,6 +117,78 @@ it("uses one native player when the popout starts, pauses or stops automatic rea
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+it("keeps the platforms the headphones play when the panel of the big window has no filter", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal(
+    "Audio",
+    class {
+      play = play;
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute = vi.fn();
+    },
+  );
+  const main = await open("main");
+  const chat = await open("chat");
+  const only = (platform: "twitch" | "youtube") =>
+    ({ twitch: false, youtube: false, [platform]: true }) as never;
+  chat.act({
+    type: "enable",
+    sink: "default",
+    locale: "pt-BR",
+    auto: true,
+    filter: only("twitch"),
+  });
+  await vi.waitFor(() => expect(main.state().listening.enabled).toBe(true));
+  // What the switches of that panel send.
+  main.act({ type: "members", value: true });
+  main.act({ type: "members", value: false });
+  main.act({ type: "auto", value: false });
+  main.act({ type: "auto", value: true });
+  main.messages([
+    example("a"),
+    { ...example("b", "Falta quanto tempo?"), platform: "twitch" },
+  ]);
+  await vi.waitFor(() =>
+    expect(main.state().listening.current?.message.id).toBe("b"),
+  );
+  expect(main.state().listening.queued).toBe(0);
+  // The filter is still the one of the window where it was chosen.
+  chat.act({ type: "filter", filter: only("youtube") });
+  await vi.waitFor(() => expect(main.state().listening.current).toBeNull());
+  main.messages([example("c", "Qual jogo vem depois?")]);
+  await vi.waitFor(() =>
+    expect(main.state().listening.current?.message.id).toBe("c"),
+  );
+});
+
+it("reads every platform when it is turned on from a panel without a filter", async () => {
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal(
+    "Audio",
+    class {
+      play = play;
+      pause = vi.fn();
+      load = vi.fn();
+      removeAttribute = vi.fn();
+    },
+  );
+  const main = await open("main");
+  main.act({
+    type: "enable",
+    sink: "default",
+    locale: "pt-BR",
+    auto: true,
+    filter: { twitch: true, youtube: false } as never,
+  });
+  main.act({ type: "stop" });
+  main.act({ type: "enable", sink: "default", locale: "pt-BR", auto: true });
+  main.messages([example("a")]);
+  await vi.waitFor(() =>
+    expect(main.state().listening.current?.message.id).toBe("a"),
+  );
+});
+
 it("lets the popout choose the output of the page that plays the questions", async () => {
   vi.stubGlobal("window", new EventTarget());
   const outputs = [{ kind: "audioinput", deviceId: "" }];

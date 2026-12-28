@@ -15,12 +15,13 @@ export const TIP_SERVICES: Readonly<Record<string, string>> = {
   streamelements: "StreamElements",
 };
 
-/** What first-run setup offers, in its own order. */
-export const SETUP_PLATFORMS: readonly PlatformId[] = PLATFORM_LIST.filter(
-  (p) => p.setupRank !== undefined,
-)
-  .sort((a, b) => (a.setupRank ?? 0) - (b.setupRank ?? 0))
-  .map((p) => p.id);
+/** What first-run setup offers: the most common ones first, then the others in picker order. */
+export const SETUP_PLATFORMS: readonly PlatformId[] = [
+  ...PLATFORM_LIST.filter((p) => p.setupRank).sort(
+    (a, b) => a.setupRank! - b.setupRank!,
+  ),
+  ...PLATFORM_LIST.filter((p) => !p.setupRank),
+].map((p) => p.id);
 
 /** Destinations a brand-new configuration starts with. */
 export const STARTER_PLATFORMS: readonly PlatformId[] = PLATFORM_LIST.filter(

@@ -113,11 +113,9 @@ export function createChatSlice({
   | "reopenForGameChat"
   | "bindAlertStatus"
   | "setAlertToken"
-  | "clearAlertToken"
   | "bindChatAuth"
   | "sendChat"
   | "setChatSendToken"
-  | "clearChatSendToken"
   | "moderate"
   | "clearChat"
   | "bindAlerts"
@@ -321,21 +319,6 @@ export function createChatSlice({
         },
       });
     },
-    async clearAlertToken(id) {
-      await flushSave();
-      await api.clearKey(`alert_${id}`);
-      const config = get().config;
-      if (!config) return;
-      persist({
-        ...config,
-        settings: {
-          ...config.settings,
-          alertSources: (config.settings.alertSources ?? []).map((a) =>
-            a.id === id ? { ...a, hasToken: false } : a,
-          ),
-        },
-      });
-    },
     bindChatAuth() {
       return api.subscribeChatAuth((a) =>
         set((s) => ({
@@ -357,21 +340,6 @@ export function createChatSlice({
           ...config.settings,
           chatSources: (config.settings.chatSources ?? []).map((c) =>
             c.id === id ? { ...c, hasSendToken: true } : c,
-          ),
-        },
-      });
-    },
-    async clearChatSendToken(id) {
-      await flushSave();
-      await api.clearKey(`chat_send_${id}`);
-      const config = get().config;
-      if (!config) return;
-      persist({
-        ...config,
-        settings: {
-          ...config.settings,
-          chatSources: (config.settings.chatSources ?? []).map((c) =>
-            c.id === id ? { ...c, hasSendToken: false } : c,
           ),
         },
       });

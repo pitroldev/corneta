@@ -54,7 +54,9 @@ export function TitleBar() {
   return (
     <div
       data-tauri-drag-region
-      className="flex h-9 shrink-0 items-center justify-between border-b border-border-soft bg-panel pl-3 select-none"
+      data-beside-dialogs
+      // An open dialog turns the pointer off everywhere else.
+      className="pointer-events-auto flex h-9 shrink-0 items-center justify-between border-b border-border-soft bg-panel pl-3 select-none"
     >
       <div
         data-tauri-drag-region

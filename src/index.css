@@ -64,6 +64,11 @@
   --radius-xl: 14px;
 }
 
+:root {
+  /* The height left for a dialog below the title bar, with air around it. */
+  --dialog-room: calc(100dvh - 4.25rem);
+}
+
 /* Light-theme status colors must contrast both as text and as backgrounds; override status ink below. */
 :root[data-theme="light"] {
   --color-bg: #f3ead7;
@@ -313,6 +318,13 @@
   }
 }
 
+/* The time left to bring back what was deleted. */
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes drawer-in {
   from {
     opacity: 0;
@@ -347,7 +359,7 @@
 }
 /* Headings, popups and the routed screen take focus from script only so screen readers follow along;
    they are not controls, and the next key shows the ring on the first control. */
-:is(h1, h2, h3, h4, [popover])[tabindex="-1"]:focus-visible,
+:is(h1, h2, h3, h4, [popover], [role="dialog"])[tabindex="-1"]:focus-visible,
 #screen-scroll > [tabindex="-1"]:focus-visible {
   outline: none;
 }

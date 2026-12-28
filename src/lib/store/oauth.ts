@@ -54,9 +54,14 @@ export function createOauthSlice({
   // Auth events reach every window; only the one that started a login opens the page, copies the
   // code and restarts chat, once per attempt.
   const pendingLogins = new Map<string, "started" | "opened">();
-  const loadAuthStatus = async () => {
+  let reads = 0;
+  let latest = Promise.resolve();
+  const loadAuthStatus = () => (latest = readAuthStatus(++reads));
+  const readAuthStatus = async (mine: number): Promise<void> => {
     try {
       const a = await api.authStatus();
+      // Whoever signed in or out meanwhile asked again, and this answer is from before that.
+      if (mine !== reads) return await latest;
       const read = ACCOUNT_PROVIDERS.map(
         (p) => [p.id, p.readStatus(a)] as const,
       );
@@ -66,11 +71,17 @@ export function createOauthSlice({
         if (status.oauthReady !== undefined) oauthReady[id] = status.oauthReady;
         if (status.modes) oauthModes[id] = status.modes;
       }
-      const chatLogin = Object.fromEntries(
+      const logins = Object.fromEntries(
         read.map(([id, status]) => [id, status.login]),
       ) as Record<AccountPlatform, LoginState>;
       set((s) => ({
-        ...withLogins(s, chatLogin),
+        // A sign-in under way ends with an event of its own, whatever the others are doing.
+        ...withLogins(
+          s,
+          perAccount((id) =>
+            s.chatLogin[id].state === "code" ? s.chatLogin[id] : logins[id],
+          ),
+        ),
         oauthReady,
         oauthModes,
         oauthBrokerError: a.brokerError,
@@ -148,8 +159,10 @@ export function createOauthSlice({
           if (url) void openExternal(url);
           return;
         }
-        // The event does not carry the granted scopes; every window reloads them for the features that ask.
-        if (a.state === "connected") void loadAuthStatus();
+        // The event does not carry the granted scopes; every window reloads them for the features that
+        // ask. An answer asked for before a sign-out would bring the account back.
+        if (a.state === "connected" || a.state === "loggedout")
+          void loadAuthStatus();
         if (!login || (a.state !== "connected" && a.state !== "error")) return;
         pendingLogins.delete(who);
         // Chat that writes over its own session (Twitch IRC) must reconnect to authenticate; history stays.

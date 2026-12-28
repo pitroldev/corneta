@@ -27,6 +27,7 @@ export function Panel({
   setSettings,
   sketch,
   pages,
+  waiting,
   more,
   onMore,
   onEditor,
@@ -38,6 +39,8 @@ export function Panel({
   setSettings: (patch: Partial<AppSettings>) => void;
   sketch: (patch: Partial<AppSettings> | null) => void;
   pages: OverlayPages;
+  /** OBS still has the look from before. */
+  waiting: boolean;
   more: boolean;
   onMore: (open: boolean) => void;
   onEditor: (section?: SectionId) => void;
@@ -104,6 +107,7 @@ export function Panel({
             setSettings={setSettings}
             sketch={sketch}
             pages={pages}
+            waiting={waiting}
             onEditor={() => onEditor()}
           />
         ) : nothingToCount ? (

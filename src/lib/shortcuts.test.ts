@@ -6,6 +6,7 @@ import {
   holdShortcuts,
   navigationShortcutIndex,
   shortcutErrorKey,
+  shortcutKeys,
   shortcutLabel,
   shortcuts,
   takenByAnother,
@@ -133,13 +134,26 @@ describe("shortcut labels", () => {
     expect(shortcutLabel("Super+F9", true)).toBe("⌘+F9");
   });
 
+  it("separates the keys, so that each one gets its own cap", () => {
+    expect(shortcutKeys("Control+Alt+KeyH", false)).toEqual([
+      "Ctrl",
+      "Alt",
+      "H",
+    ]);
+    expect(shortcutKeys("", false)).toEqual([]);
+  });
+
   it.each([
     ["CommandOrControl+Alt+L", "Ctrl+Alt+L"],
     ["Control+Alt+KeyL", "Ctrl+Alt+L"],
     [GAME_CHAT_KEYS.gameChatShortcut, "Ctrl+Alt+H"],
     ["Control+Shift+Digit1", "Ctrl+Shift+1"],
     ["Super+F9", "Win+F9"],
-    ["Control+NumpadAdd", "Ctrl+NumpadAdd"],
+    ["Control+Alt+ArrowUp", "Ctrl+Alt+↑"],
+    ["Control+Alt+ArrowDown", "Ctrl+Alt+↓"],
+    ["Control+NumpadAdd", "Ctrl+Num +"],
+    ["Alt+Numpad7", "Alt+Num 7"],
+    ["Control+Comma", "Ctrl+Comma"],
   ])("shows %s as %s", (value, label) => {
     expect(shortcutLabel(value, false)).toBe(label);
   });

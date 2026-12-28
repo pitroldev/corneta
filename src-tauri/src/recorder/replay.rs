@@ -43,6 +43,10 @@ impl ReplayPreparation {
         Self::new("unprepared", Some(reason))
     }
 
+    pub fn missing() -> Self {
+        Self::new("missing", None)
+    }
+
     fn failed(reason: &'static str) -> Self {
         Self::new("failed", Some(reason))
     }
@@ -58,7 +62,7 @@ struct Fingerprint {
 fn fingerprint(path: &Path) -> Result<Fingerprint, ReplayPreparation> {
     let metadata = std::fs::symlink_metadata(path).map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            ReplayPreparation::new("missing", None)
+            ReplayPreparation::missing()
         } else {
             ReplayPreparation::failed("unreadable")
         }
@@ -513,9 +517,13 @@ pub fn prepare_replay(
     ReplayPreparation::new("preparing", None)
 }
 
-fn reserve_automatic(source: &Path) -> Result<Reservation, ReplayPreparation> {
+fn reserve_automatic(source: &Path, sessions: &Path) -> Result<Reservation, ReplayPreparation> {
     let mut reservation = {
         let _mutation = crate::replay_commands::mutation_guard();
+        // Deleted as soon as the live ended: rewriting it now would leave it behind.
+        if session::recording_deleted_in(sessions, source).unwrap_or(true) {
+            return Err(ReplayPreparation::missing());
+        }
         // Only automatic preparation reads a closed recording without revoking the player's grant.
         reserve(source, Preparation::Background)?
     };
@@ -529,8 +537,11 @@ fn reserve_automatic(source: &Path) -> Result<Reservation, ReplayPreparation> {
 
 pub(super) async fn finalize(app: &AppHandle, session_path: &Path, seg: u32, path: &Path) {
     let source = path.to_path_buf();
+    let Some(sessions) = session_path.parent().map(Path::to_path_buf) else {
+        return;
+    };
     let reservation =
-        tauri::async_runtime::spawn_blocking(move || reserve_automatic(&source)).await;
+        tauri::async_runtime::spawn_blocking(move || reserve_automatic(&source, &sessions)).await;
     if let Ok(Ok(mut reservation)) = reservation {
         reservation.announce(app, session_path);
         run_preparation(app, session_path, seg, reservation, false).await;
@@ -540,6 +551,39 @@ pub(super) async fn finalize(app: &AppHandle, session_path: &Path, seg: u32, pat
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every test shares the one preparation at a time, so only this one makes a real one, and of a
+    /// live that no other test has.
+    #[test]
+    fn a_recording_is_prepared_or_deleted_but_not_both() {
+        const LIVE: &str = "1721400000042";
+        let fixture = FixtureDirectory::new();
+        let recording = fixture.0.join(format!("{LIVE}.mp4"));
+        std::fs::write(&recording, b"fixture").unwrap();
+        let prepare = || reserve_automatic(&recording, &fixture.0).map_err(|status| status.state);
+        let aside = fixture.0.join("removing.json");
+        let id = uuid::Uuid::nil();
+        let request = serde_json::json!({ "id": id, "files": [], "no_return": false });
+        let list = serde_json::json!({ "lives": { LIVE: request } }).to_string();
+
+        std::fs::write(&aside, &list).unwrap();
+        assert_eq!(prepare().err(), Some("missing"));
+        std::fs::remove_file(&aside).unwrap();
+        // A folder there cannot be read, so nothing tells whether it was deleted.
+        std::fs::create_dir(&aside).unwrap();
+        assert_eq!(prepare().err(), Some("missing"));
+        std::fs::remove_dir(&aside).unwrap();
+
+        let preparing = prepare().ok().unwrap();
+        let delete = || {
+            std::fs::write(&aside, &list).unwrap();
+            session::delete_aside_in(&fixture.0, LIVE, session::Part::Live)
+        };
+        assert!(delete().is_err());
+        assert!(!aside.exists(), "it came back");
+        drop(preparing);
+        assert_eq!(delete(), Ok(()));
+    }
 
     #[test]
     fn boot_cleanup_removes_only_orphaned_replay_temporaries() {

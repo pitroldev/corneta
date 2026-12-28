@@ -1,18 +1,12 @@
 import { memo, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Pin, Trash2 } from "lucide-react";
-import { Button, IconButton } from "../../components/ui";
+import { IconButton } from "../../components/ui";
 import { audienceCurve } from "../../lib/audienceCurve";
 import { useI18n } from "../../lib/i18n";
 import { lasted, shortDay } from "../../lib/liveDays";
 import { liveFigures } from "../../lib/liveFigures";
-import {
-  liveDurationSec,
-  liveName,
-  liveSubs,
-  type LiveRow,
-} from "../../lib/lives";
+import { lastedSec, liveName, liveSubs, type LiveRow } from "../../lib/lives";
 import type { LiveSummary, SessionSummary } from "../../lib/types";
-import { useConfirm } from "../../lib/useConfirm";
 import { cn } from "../../lib/utils";
 import { AudienceChart } from "./AudienceChart";
 import { Figure } from "./Figure";
@@ -21,7 +15,7 @@ import { Spark } from "./Spark";
 
 /** One live of the past: its report when there is one, or the summary that outlives it. */
 export const LiveListRow = memo(function LiveListRow({
-  row: { id, startedAt, report, live },
+  row,
   summary,
   named,
   now,
@@ -36,8 +30,10 @@ export const LiveListRow = memo(function LiveListRow({
   now: number;
   onSelect: (id: string) => void;
   onPin: (id: string, pinned: boolean) => void;
-  onDelete: (id: string) => void;
+  /** Absent while this live is on the air. */
+  onDelete?: (row: LiveRow, name: string) => void;
 }) {
+  const { id, startedAt, report, live } = row;
   const { t, fmt, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const name = liveName(live, startedAt, now, { t, locale });
@@ -46,7 +42,7 @@ export const LiveListRow = memo(function LiveListRow({
   const pinned = report?.pinned ?? false;
   const facts = [
     game !== name && game,
-    lasted(report?.durationSec ?? liveDurationSec(live!), fmt),
+    lasted(lastedSec(row), fmt),
     report?.hasVideo && t("reports.row.hasVideo"),
     !report && t("reports.row.summaryOnly"),
   ];
@@ -106,7 +102,7 @@ export const LiveListRow = memo(function LiveListRow({
               : t("reports.row.peak", { count: fmt.num(peak) })}
           </span>
         </span>
-        <span className="flex w-14 shrink-0 justify-end">
+        <span className="flex w-24 shrink-0 justify-end">
           <Chevron
             className={cn(
               "size-5 text-ink-faint transition-transform",
@@ -121,7 +117,7 @@ export const LiveListRow = memo(function LiveListRow({
           aria-pressed={pinned}
           onClick={() => onPin(id, !pinned)}
           className={cn(
-            "absolute right-11 top-5 size-8",
+            "absolute right-20 top-5 size-8",
             !pinned &&
               "opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100",
           )}
@@ -129,9 +125,16 @@ export const LiveListRow = memo(function LiveListRow({
           <Pin className={cn("size-4", pinned && "fill-current text-brass")} />
         </IconButton>
       )}
-      {!report && open && (
-        <SummaryPanel live={live!} onDelete={() => onDelete(id)} />
+      {onDelete && (
+        <IconButton
+          label={t("reports.row.delete", { name })}
+          onClick={() => onDelete(row, name)}
+          className="absolute right-11 top-5 size-8 text-ink-faint hover:text-bad"
+        >
+          <Trash2 className="size-4" />
+        </IconButton>
       )}
+      {!report && open && <SummaryPanel live={live!} />}
     </li>
   );
 });
@@ -145,16 +148,9 @@ export const NamePending = () => (
 );
 
 /** What is left of a live whose report is gone. */
-function SummaryPanel({
-  live,
-  onDelete,
-}: {
-  live: LiveSummary;
-  onDelete: () => void;
-}) {
+function SummaryPanel({ live }: { live: LiveSummary }) {
   const { t, tp, fmt } = useI18n();
   const { viewers, startedAt, endedAt } = live;
-  const remove = useConfirm();
   const curve = useMemo(() => {
     const points = viewers?.curve ?? [];
     const step = (endedAt - startedAt) / Math.max(1, points.length);
@@ -200,24 +196,9 @@ function SummaryPanel({
           />
         </div>
       )}
-      <div className="mt-4 flex items-center justify-between gap-4">
-        <p className="text-[13px] text-ink-muted">
-          {t("reports.summary.note")}
-        </p>
-        <Button
-          variant={remove.armed ? "danger" : "ghost"}
-          size="sm"
-          className="shrink-0"
-          onClick={() => remove.confirm() && onDelete()}
-        >
-          <Trash2 className="size-4" />
-          {t(
-            remove.armed
-              ? "reports.detail.delete.confirm"
-              : "reports.summary.delete",
-          )}
-        </Button>
-      </div>
+      <p className="mt-4 text-[13px] text-ink-muted">
+        {t("reports.summary.note")}
+      </p>
     </div>
   );
 }

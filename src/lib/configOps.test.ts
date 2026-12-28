@@ -20,18 +20,56 @@ describe("configOps", () => {
     expect(config.targets.length).toBe(3);
   });
 
-  it("removeTarget returns the target and index for insertTarget to restore", () => {
-    const c = base();
-    const id = c.targets[0].id;
-    const { config, removed } = ops.removeTarget(c, id);
-    expect(config.targets.find((t) => t.id === id)).toBeUndefined();
-    expect(removed?.index).toBe(0);
-    const restored = ops.insertTarget(config, removed!.target, removed!.index);
-    expect(restored.targets[0].id).toBe(id);
+  it("puts back each one that left a list, in any order, where it was", () => {
+    const orders = (ids: string[]): string[][] =>
+      ids.length < 2
+        ? [ids]
+        : ids.flatMap((id) =>
+            orders(ids.filter((one) => one !== id)).map((rest) => [
+              id,
+              ...rest,
+            ]),
+          );
+    const all = ["a", "b", "c", "d", "e"];
+    for (const gone of orders(["a", "b", "c", "d"]))
+      for (const back of orders(gone.slice(0, 3))) {
+        let now = all;
+        let order: string[] = [];
+        const orderOf = new Map<string, string[]>();
+        for (const id of gone.slice(0, 3)) {
+          order = ops.withMissing(order, now);
+          orderOf.set(id, order);
+          now = now.filter((one) => one !== id);
+        }
+        for (const id of back) {
+          const place = ops.placeOf(id, orderOf.get(id)!, now);
+          now = ops.insertAt(now, id, place);
+        }
+        expect(now).toEqual(all);
+      }
+    // What came first may have left for good, or changed places meanwhile.
+    expect(ops.placeOf("c", ["a", "b", "c"], ["d"])).toBe(0);
+    expect(ops.placeOf("c", ["a", "b", "c", "d"], ["d", "b", "a"])).toBe(2);
   });
 
-  it("removeTarget returns null for an unknown ID", () => {
-    expect(ops.removeTarget(base(), "nao-existe").removed).toBeNull();
+  it("insertTarget goes to the profile it left, once", () => {
+    const first = base();
+    const target = first.targets[1];
+    const order = ops.idsOf(first.targets);
+    const home = first.activeProfileId;
+    const left = ops.removeTarget(first, target.id);
+    const other = ops.addProfile(
+      { ...left, profiles: [{ ...left.profiles[0], targets: left.targets }] },
+      "other",
+      (n) => `Profile ${n}`,
+    );
+    const back = ops.insertTarget(other, target, order, home);
+    expect(back.targets).toEqual(other.targets);
+    expect(back.profiles[0].targets).toEqual(first.targets);
+    expect(back.profiles[1]).toEqual(other.profiles[1]);
+    expect(ops.insertTarget(back, target, order, home)).toBe(back);
+    expect(ops.insertTarget(back, target, order, "gone")).toBe(back);
+    expect(ops.insertTarget(first, target, order)).toBe(first);
   });
 
   it("toggleTarget reverses enabled", () => {
@@ -186,48 +224,6 @@ describe("configOps", () => {
     const c = base();
     const last = c.targets[c.targets.length - 1].id;
     expect(ops.moveTarget(c, last, 1)).toBe(c);
-  });
-
-  it("syncTargetsToPlatforms preserves destinations with stored keys", () => {
-    let c = base();
-    const yt = c.targets.find((t) => t.platformId === "youtube")!;
-    c = ops.updateTarget(c, yt.id, { hasKey: true });
-    const next = ops.syncTargetsToPlatforms(c, ["kick"]);
-    expect(next.targets.map((t) => t.platformId).sort()).toEqual([
-      "kick",
-      "youtube",
-    ]);
-  });
-
-  it("syncTargetsToPlatforms preserves config for an empty selection", () => {
-    const c = base();
-    expect(ops.syncTargetsToPlatforms(c, [])).toBe(c);
-  });
-
-  it("syncTargetsToPlatforms creates missing destinations and removes unused keyless ones", () => {
-    const next = ops.syncTargetsToPlatforms(base(), ["twitch", "kick"]);
-    expect(next.targets.map((t) => t.platformId)).toEqual(["twitch", "kick"]);
-  });
-
-  it("syncTargetsToPlatforms is idempotent", () => {
-    const once = ops.syncTargetsToPlatforms(base(), ["twitch", "kick"]);
-    const twice = ops.syncTargetsToPlatforms(once, ["twitch", "kick"]);
-    expect(twice.targets.map((t) => t.platformId)).toEqual(["twitch", "kick"]);
-  });
-
-  it("syncTargetsToPlatforms preserves requested creation order", () => {
-    const next = ops.syncTargetsToPlatforms(base(), [
-      "twitch",
-      "youtube",
-      "facebook",
-      "kick",
-    ]);
-    expect(next.targets.map((t) => t.platformId)).toEqual([
-      "twitch",
-      "youtube",
-      "facebook",
-      "kick",
-    ]);
   });
 
   it("addProfile skips occupied default profile names", () => {

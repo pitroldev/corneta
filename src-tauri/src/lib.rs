@@ -57,6 +57,7 @@ mod stream_cover;
 mod stream_info;
 mod studio;
 mod telemetry;
+mod text_size;
 mod updater;
 mod vaapi;
 mod wake;
@@ -487,6 +488,7 @@ pub fn run() {
             commands::save_config,
             commands::set_key,
             commands::clear_key,
+            commands::forget_key,
             commands::has_key,
             commands::detect_encoders,
             commands::test_upload,
@@ -518,6 +520,7 @@ pub fn run() {
             commands::read_session,
             commands::read_session_chat,
             commands::read_session_bytes,
+            commands::set_session_aside,
             commands::delete_session,
             commands::open_sessions_dir,
             commands::record_check_dir,
@@ -533,7 +536,7 @@ pub fn run() {
             commands::delete_session_recordings,
             commands::open_recording_folder,
             commands::add_session_marker,
-            commands::export_clip,
+            commands::clip_only_copied,
             commands::export_clip_slices,
             commands::export_clips_batch,
             commands::cancel_clips_batch,
@@ -578,8 +581,10 @@ pub fn run() {
             commands::alert_test,
             commands::open_logs_dir,
             commands::export_diagnostics,
+            commands::support_summary,
             commands::register_shortcut,
             commands::uses_desktop_shortcuts,
+            commands::text_held_back,
             commands::has_tray,
             commands::can_pin_windows,
             commands::open_window_menu,
@@ -599,6 +604,7 @@ pub fn run() {
             commands::set_brb_slate,
             commands::clear_brb_slate,
             commands::get_brb_slate_preview,
+            commands::live_pause_picture,
             commands::capture_frame,
             commands::mesa_start_server,
             commands::mesa_stop_server,
@@ -639,6 +645,8 @@ pub fn run() {
             // Collect orphaned recordings after interrupted sessions, without blocking startup on disk I/O.
             {
                 let handle = app.handle().clone();
+                // Read before the window can delete anything: that one still has its way back.
+                let left = session::left_aside(&handle);
                 std::thread::spawn(move || {
                     session::recover_incomplete_sessions(&handle);
                     commands::watch_dropped_live(&handle);
@@ -650,6 +658,7 @@ pub fn run() {
                     if let Some(dir) = dir.as_deref() {
                         recorder::remove_orphan_temporaries(dir);
                     }
+                    session::delete_left_aside(&handle, left);
                     // Only going live applies the space limit: Reports first warns about what leaves.
                     session::prune_videos(&handle, dir.as_deref(), u64::MAX);
                 });
@@ -687,6 +696,9 @@ pub fn run() {
                     let least = main.and_then(|main| main.min_width.zip(main.min_height));
                     window_memory::restore(&w, least.unwrap_or_default());
                 }
+                // Before the window shows, so that it does not open at one size and jump to another.
+                let settings = config::load(app.handle()).settings;
+                text_size::choose(app.handle(), &settings.text_size);
             }
             if app
                 .state::<AppState>()
@@ -784,6 +796,14 @@ pub fn run() {
                     window_memory::keep(window.app_handle(), window.label());
                 }
                 _ => {}
+            }
+            if window.label() == "main"
+                && matches!(
+                    event,
+                    tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }
+                )
+            {
+                text_size::fit(window.app_handle());
             }
             // Minimizing and restoring arrive as size changes; leaving the tray, only as focus.
             if matches!(

@@ -1,6 +1,6 @@
 //! Session format, recovery, and pruning policy with explicit timestamps and no I/O.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
@@ -182,6 +182,21 @@ pub fn recording_line(
         "kind": "recording", "seg": seg, "t": started_at,
         "path": file, "codec": codec, "estimated": estimated,
     })
+}
+
+/// Where each part of a live was recorded.
+pub fn recorded_at(journal: &str, id: &str) -> BTreeMap<u32, PathBuf> {
+    journal
+        .lines()
+        .filter(|line| line.contains("\"recording\""))
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|line| line["kind"] == "recording")
+        .filter_map(|line| {
+            let path = PathBuf::from(line["path"].as_str()?);
+            let (live, seg) = parse_video_name(path.file_name()?.to_str()?)?;
+            (path.is_absolute() && live == id).then_some((seg, path))
+        })
+        .collect()
 }
 
 /// Periodically map wall time to recorded milliseconds to bound replay clock drift.
@@ -397,20 +412,21 @@ pub struct VideoPrunePlan {
 }
 
 impl VideoPrunePlan {
-    /// What applying the plan removes to get back under the budget.
-    pub fn expected(&self, protected: impl Fn(&Path) -> bool) -> Vec<&Path> {
+    /// What has to leave to get back under the budget.
+    pub fn expected(&self, pinned: impl Fn(&Path) -> bool) -> Vec<&(PathBuf, u64)> {
         let mut total = self.total;
-        let mut removed = Vec::new();
-        for (path, len) in &self.candidates {
+        let mut leaving = Vec::new();
+        for recording in &self.candidates {
+            let (path, len) = recording;
             if total <= self.budget {
                 break;
             }
-            if !protected(path) {
+            if !pinned(path) {
                 total = total.saturating_sub(*len);
-                removed.push(path.as_path());
+                leaving.push(recording);
             }
         }
-        removed
+        leaving
     }
 }
 

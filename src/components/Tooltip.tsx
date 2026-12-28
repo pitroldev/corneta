@@ -17,7 +17,15 @@ export function Tooltip({
   const single = isValidElement(children) && children.type !== Fragment;
   return (
     <RTooltip.Root>
-      <RTooltip.Trigger asChild className={className}>
+      <RTooltip.Trigger
+        asChild
+        className={className}
+        onFocus={(event) => {
+          // A focus that the app moves here is not someone asking what this is.
+          if (!event.currentTarget.matches(":focus-visible"))
+            event.preventDefault();
+        }}
+      >
         {single ? children : <span className="inline-flex">{children}</span>}
       </RTooltip.Trigger>
       <RTooltip.Portal>

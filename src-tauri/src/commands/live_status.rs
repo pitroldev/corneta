@@ -669,10 +669,11 @@ pub(super) fn update_target_metrics(
         } => {
             if was_starting {
                 snap.started_at = Some(started);
+                snap.live_ms = Some(crate::engine::Ago::now());
             }
             st.state = if brb_on { "brb" } else { "live" }.into();
             st.message = None;
-            st.uptime_sec = (now_ms().saturating_sub(started) as f64) / 1000.0;
+            st.uptime_sec = snap.live_ms.map_or(0.0, crate::engine::Ago::secs);
             if let Some(f) = fps {
                 st.fps = f;
             }

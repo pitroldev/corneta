@@ -1,11 +1,12 @@
 //! Bounded NDJSON journals for post-stream reports and chat replay.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -15,6 +16,8 @@ use crate::i18n::Msg;
 
 pub mod domain;
 mod history;
+mod leaving;
+mod removing;
 mod store;
 mod writer;
 
@@ -24,6 +27,9 @@ use store::DiskStore;
 pub(crate) use domain::parse_video_name;
 pub use domain::{chat_path, valid_session_id, SessionMeta};
 pub use history::LiveSummary;
+use leaving::{about, Held};
+use removing::{Now, Recording, Request};
+pub use removing::{Part, Removing};
 
 /// Storage failures must not interrupt the live stream.
 pub struct JournalSummary {
@@ -192,8 +198,13 @@ pub fn summarize_later(app: AppHandle, path: PathBuf) {
         if let Err(error) = history::save(dir, &path) {
             log::warn!("report: could not save the live's summary: {error}");
         }
-        let _ = app.emit("sessions://changed", ());
+        lists_changed(&app);
     });
+}
+
+/// Tells the windows to read the lists of lives again.
+pub fn lists_changed(app: &AppHandle) {
+    let _ = app.emit("sessions://changed", ());
 }
 
 /// Recover interrupted sessions at startup, before another session can begin.
@@ -415,35 +426,44 @@ pub fn record_chat_delete(session: &Path, event: &serde_json::Value) {
 }
 
 pub fn list_sessions(app: &AppHandle, video_dir: Option<&Path>, keep_gb: u64) -> Vec<SessionMeta> {
-    let Some(dir) = sessions_dir(app) else {
-        return vec![];
-    };
+    sessions_dir(app).map_or_else(Vec::new, |dir| reports_in(&dir, video_dir, keep_gb))
+}
+
+fn reports_in(dir: &Path, video_dir: Option<&Path>, keep_gb: u64) -> Vec<SessionMeta> {
     // Share one directory scan across the list, especially for slow external drives.
-    let recordings: Vec<domain::VideoFile> = video_dirs(app, video_dir)
+    let recordings: Vec<domain::VideoFile> = video_dirs(dir, video_dir)
         .iter()
         .flat_map(|d| video_files(&DiskStore, d))
         .filter(|f| f.len > 0)
         .collect();
-    let recorded: Vec<String> = recordings.iter().map(|f| f.id.clone()).collect();
-    let mut sessions = list_in(&DiskStore, &dir, &recorded);
+    let removing = removing::load(dir);
+    let lives = history::load(dir);
+    let deleted = lives.as_deref().map(history::without_recording);
+    let deleted = deleted.unwrap_or_default();
+    let recorded: Vec<String> = recordings
+        .iter()
+        .filter(|f| !removing.recording(&f.id) && !deleted.contains(&f.id))
+        .map(|f| f.id.clone())
+        .collect();
+    let mut sessions = list_in(&DiskStore, dir, &recorded);
+    sessions.retain(|session| !removing.live(&session.id));
     // Nothing is removed while the history cannot be read.
-    let Ok(lives) = history::load(&dir) else {
+    let Ok(lives) = lives else {
         return sessions;
     };
     add_late_platforms(&mut sessions, &lives);
     let pinned = history::pinned_in(&lives);
-    let past_count = expected_session_prune(&DiskStore, &dir, domain::KEEP, &pinned);
+    let past_count = expected_session_prune(&DiskStore, dir, domain::KEEP, &pinned, &removing);
     let budget = keep_gb.saturating_mul(1024 * 1024 * 1024);
     let past_space = if recordings.iter().map(|f| f.len).sum::<u64>() > budget {
-        expected_video_prune(
-            &DiskStore,
-            &dir,
-            video_dir,
-            keep_gb,
-            cfg!(corneta_contributor),
-            &past_count,
-            &pinned,
-        )
+        let scope = PruneScope {
+            sessions: dir,
+            configured: video_dir,
+            contributor: cfg!(corneta_contributor),
+            removing: &removing,
+            deleted: &deleted,
+        };
+        expected_video_prune(&DiskStore, &scope, keep_gb, &past_count, &pinned)
     } else {
         HashSet::new()
     };
@@ -476,13 +496,231 @@ fn add_late_platforms(sessions: &mut [SessionMeta], lives: &[LiveSummary]) {
 
 /// Every live Corneta remembers, including those whose report is gone.
 pub fn list_lives(app: &AppHandle) -> Vec<LiveSummary> {
-    let Some(dir) = sessions_dir(app) else {
-        return vec![];
-    };
-    history::list(&dir).unwrap_or_else(|error| {
+    sessions_dir(app).map_or_else(Vec::new, |dir| lives_in(&dir))
+}
+
+fn lives_in(dir: &Path) -> Vec<LiveSummary> {
+    let mut lives = history::list(dir).unwrap_or_else(|error| {
         log::warn!("report: could not read the history of lives: {error}");
         vec![]
-    })
+    });
+    let removing = removing::load(dir);
+    lives.retain(|live| !removing.live(&live.id));
+    lives
+}
+
+/// A video that deleting a live leaves where it is, for the streamer to know.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", content = "folder", rename_all = "camelCase")]
+pub enum Stays {
+    /// The live was recorded in this folder, which is not here now.
+    Away(PathBuf),
+    /// This one has another video with the name of the recording: a copy, or an edited version.
+    Namesake(PathBuf),
+}
+
+/// Takes a live, or only its recording, out of sight. Its files stay on disk until it is deleted.
+/// `chosen` is the folder of the new recordings, even when it is not there.
+pub fn set_aside(
+    app: &AppHandle,
+    id: &str,
+    part: Part,
+    chosen: &Path,
+) -> Result<Vec<Stays>, String> {
+    if !valid_session_id(id) {
+        return Err(Msg::SessionInvalidId.now());
+    }
+    let dir = sessions_dir(app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+    set_aside_in(&dir, id, part, chosen)
+}
+
+fn set_aside_in(
+    sessions: &Path,
+    id: &str,
+    part: Part,
+    chosen: &Path,
+) -> Result<Vec<Stays>, String> {
+    let lives = history::load(sessions).map_err(delete_failed)?;
+    let mut removing = removing::read(sessions).map_err(delete_failed)?;
+    let live = lives.iter().find(|live| live.id == id);
+    let without_recording = live.is_some_and(|live| live.recording_deleted);
+    let deleted = match part {
+        Part::Live => removing.live(id),
+        Part::Recording => removing.recording(id) || without_recording,
+    };
+    let journal = sessions.join(domain::session_file_name(id));
+    let known = live.is_some() || journal.try_exists().map_err(delete_failed)?;
+    // Its files may be gone already, and what has their name now is another video.
+    if deleted || !known {
+        return Err(Msg::SessionAlreadyDeleted.now());
+    }
+    // A recording is deleted once, and another video with its name is not it. A live deleted while
+    // its recording is still on the way out takes the same files, so that both leave or both stay.
+    let found = if let Some(request) = removing.take(id, Part::Recording) {
+        OnDisk {
+            files: request.files,
+            ..OnDisk::default()
+        }
+    } else if without_recording {
+        OnDisk::default()
+    } else {
+        recordings_of(sessions, id, chosen).map_err(delete_failed)?
+    };
+    let nothing_told =
+        !found.told && found.files.is_empty() && live.is_none_or(|live| live.recorded);
+    let nothing_here =
+        part == Part::Recording && found.files.is_empty() && !found.recorded_away.is_empty();
+    // What nobody can find now would stay on its drive, and be back with it. The streamer can connect
+    // the chosen folder or choose another one, but an older one may never be back.
+    if (found.chosen_away && (found.lost || nothing_told)) || nothing_here {
+        return Err(Msg::RecordingFolderUnavailable.now());
+    }
+    removing::set(sessions, id, part, found.files).map_err(delete_failed)?;
+    let away = found.recorded_away.into_iter().map(Stays::Away);
+    let namesake = found.namesake.then(|| Stays::Namesake(chosen.into()));
+    Ok(away.chain(namesake).collect())
+}
+
+pub fn bring_back(app: &AppHandle, id: &str, part: Part) -> Result<(), String> {
+    let dir = sessions_dir(app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+    bring_back_in(&dir, id, part)
+}
+
+fn bring_back_in(sessions: &Path, id: &str, part: Part) -> Result<(), String> {
+    removing::bring_back(sessions, id, part)
+        .map_err(|e| Msg::SessionUndoFailed { e: &e.to_string() }.now())
+}
+
+fn delete_failed(error: std::io::Error) -> String {
+    Msg::SessionDeleteFailed {
+        e: &error.to_string(),
+    }
+    .now()
+}
+
+/// The recording of a live, as it is on the disk now.
+#[derive(Default)]
+struct OnDisk {
+    files: Vec<Recording>,
+    /// The journal says where some part of it was recorded.
+    told: bool,
+    /// One of those parts is nowhere.
+    lost: bool,
+    /// The folders of those parts that cannot be read now.
+    recorded_away: BTreeSet<PathBuf>,
+    chosen_away: bool,
+    /// The chosen folder has another video with the name of one of `files`.
+    namesake: bool,
+}
+
+/// Each part is where the journal says it was recorded. One that left that folder was moved to a
+/// folder of today, where the name is all there is to know it by, as with a part that the journal
+/// does not mention: Corneta's own folder first, and the chosen one only for what is still missing.
+/// In any other folder, a video with that name belongs to somebody else.
+fn recordings_of(sessions: &Path, id: &str, chosen: &Path) -> std::io::Result<OnDisk> {
+    let told = match std::fs::read(sessions.join(domain::session_file_name(id))) {
+        Ok(journal) => domain::recorded_at(&String::from_utf8_lossy(&journal), id),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => BTreeMap::new(),
+        // It could say where, so this is not a recording that nobody can find.
+        Err(error) => return Err(error),
+    };
+    let mut found = OnDisk {
+        told: !told.is_empty(),
+        ..OnDisk::default()
+    };
+    let mut parts = HashSet::new();
+    for (seg, path) in &told {
+        if let Some(recording) = Recording::find(path)? {
+            parts.insert(*seg);
+            found.files.push(recording);
+        } else if let Some(dir) = path.parent().filter(|dir| removing::is_away(dir)) {
+            found.recorded_away.insert(dir.to_path_buf());
+        }
+    }
+    let is_told = |seg: &u32, path: &Path| told.get(seg).is_some_and(|at| same_file(at, path));
+    for (seg, path) in named_in(sessions, id)? {
+        // This folder is Corneta's own.
+        if !is_told(&seg, &path) {
+            parts.insert(seg);
+            found.files.push(Recording::at(&path)?);
+        }
+    }
+    if !same_file(chosen, sessions) {
+        let named = named_in(chosen, id);
+        found.chosen_away = named.is_err();
+        for (seg, path) in named.unwrap_or_default() {
+            if is_told(&seg, &path) {
+                continue;
+            }
+            if parts.insert(seg) {
+                found.files.push(Recording::at(&path)?);
+            } else {
+                found.namesake = true;
+            }
+        }
+    }
+    found.lost = told.keys().any(|seg| !parts.contains(seg));
+    Ok(found)
+}
+
+/// The videos of a folder that have the name of a live, each with its part.
+fn named_in(dir: &Path, id: &str) -> std::io::Result<Vec<(u32, PathBuf)>> {
+    let mut named = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        let name = path.file_name().and_then(|name| name.to_str());
+        if let Some((live, seg)) = name.and_then(parse_video_name) {
+            if live == id {
+                named.push((seg, path));
+            }
+        }
+    }
+    Ok(named)
+}
+
+/// The same folder can be written in two ways: in another case, or through a link or another drive.
+fn same_file(one: &Path, other: &Path) -> bool {
+    one == other
+        || matches!(
+            (one.canonicalize(), other.canonicalize()),
+            (Ok(one), Ok(other)) if one == other
+        )
+}
+
+/// Whether the user deleted the recording that has this name. What is there now is on its way out, or
+/// is another video. Fails while there is no way to tell.
+pub fn recording_deleted(app: &AppHandle, path: &Path) -> std::io::Result<bool> {
+    sessions_dir(app).map_or(Ok(false), |dir| recording_deleted_in(&dir, path))
+}
+
+pub fn recording_deleted_in(sessions: &Path, path: &Path) -> std::io::Result<bool> {
+    let Some(id) = domain::video_id_of(path) else {
+        return Ok(false);
+    };
+    Ok(removing::read(sessions)?.recording(&id)
+        || history::without_recording(&history::load(sessions)?).contains(&id))
+}
+
+/// What was deleted before Corneta closed, when the way back was still open.
+pub fn left_aside(app: &AppHandle) -> Removing {
+    sessions_dir(app).map_or_else(Removing::default, |dir| removing::load(&dir))
+}
+
+/// What cannot be deleted now stays out of sight and gets another try at the next start.
+pub fn delete_left_aside(app: &AppHandle, left: Removing) {
+    if let Some(dir) = sessions_dir(app) {
+        delete_left_in(&dir, left);
+    }
+}
+
+fn delete_left_in(dir: &Path, left: Removing) {
+    for (id, part, request) in left.into_parts() {
+        let _mutation = crate::replay_commands::mutation_guard();
+        // Deleted again since then, it has a new way back.
+        if let Err(error) = delete_request(dir, &id, part, |now| *now == request) {
+            log::warn!("report: could not finish deleting a live: {error}");
+        }
+    }
 }
 
 /// A pinned live keeps its report and recording until the user deletes them.
@@ -500,8 +738,9 @@ pub fn set_pinned(app: &AppHandle, id: &str, pinned: bool) -> Result<(), String>
 
 pub(crate) fn latest_session_ended_at(app: &AppHandle) -> Option<u64> {
     let dir = sessions_dir(app)?;
+    let removing = removing::load(&dir);
     let mut files = DiskStore.list(&dir);
-    files.retain(|path| domain::is_session_file(path));
+    files.retain(|path| domain::is_session_file(path) && !removing.live(session_id(path)));
     files.sort_unstable();
     files.iter().rev().find_map(|path| {
         let info = DiskStore.summary(path, domain::TAIL_BYTES)?;
@@ -608,95 +847,125 @@ pub fn read_bytes(app: &AppHandle, id: &str, chat: bool) -> Option<Vec<u8>> {
     (bytes.len() as u64 <= cap).then_some(bytes)
 }
 
-pub fn delete_session(app: &AppHandle, id: &str, video_dir: Option<&Path>) -> Result<(), String> {
-    let path = session_path(app, id).ok_or_else(|| Msg::SessionInvalidId.now())?;
-    delete_recordings(app, id, video_dir)?;
-    remove_attachment(&chat_path(&path))?;
-    remove_attachment(&path)?;
-    let dir = path.parent().unwrap_or(Path::new(""));
-    history::remove(dir, id).map_err(|e| Msg::SessionDeleteFailed { e: &e.to_string() }.now())
+/// Deletes for good what was set aside. What could not be deleted is back in the list, next to the
+/// reason.
+pub fn delete_aside(app: &AppHandle, id: &str, part: Part) -> Result<(), String> {
+    let dir = sessions_dir(app).ok_or_else(|| Msg::SessionDirUnavailable.now())?;
+    delete_aside_in(&dir, id, part)
 }
 
-fn remove_attachment(path: &Path) -> Result<(), String> {
-    match DiskStore.remove_checked(path) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(Msg::SessionDeleteFailed {
-            e: &format!(
-                "{} ({e})",
-                path.file_name().unwrap_or_default().to_string_lossy()
-            ),
+pub fn delete_aside_in(sessions: &Path, id: &str, part: Part) -> Result<(), String> {
+    let deleted = delete_request(sessions, id, part, |_| true);
+    if deleted.is_err() {
+        bring_back_in(sessions, id, part)?;
+        if part == Part::Live {
+            // Deleted before the live, it stays too, unless it had already left.
+            bring_back_in(sessions, id, Part::Recording)?;
         }
-        .now()),
     }
+    deleted
 }
 
-/// Remove recordings without deleting the report or chat.
-pub fn delete_recordings(
-    app: &AppHandle,
+/// Deletes only what is still set aside, as long as it is what was `meant`.
+fn delete_request(
+    sessions: &Path,
     id: &str,
-    video_dir: Option<&Path>,
+    part: Part,
+    meant: impl FnOnce(&Request) -> bool,
 ) -> Result<(), String> {
-    if !valid_session_id(id) {
-        return Err(Msg::SessionInvalidId.now());
+    let mut removing = removing::read(sessions).map_err(delete_failed)?;
+    // The live deleted after it takes it along, so that both leave or both stay.
+    if part == Part::Recording && removing.live(id) {
+        return Ok(());
     }
-    let mut failures = Vec::new();
-    for dir in video_dirs(app, video_dir) {
-        let entries = match std::fs::read_dir(&dir) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(error) => {
-                failures.push(
-                    Msg::SessionDeleteFailed {
-                        e: &error.to_string(),
-                    }
-                    .now(),
-                );
-                continue;
-            }
-        };
-        for entry in entries {
-            let path = match entry {
-                Ok(entry) => entry.path(),
-                Err(error) => {
-                    failures.push(
-                        Msg::SessionDeleteFailed {
-                            e: &error.to_string(),
-                        }
-                        .now(),
-                    );
-                    continue;
-                }
-            };
-            if domain::video_id_of(&path).as_deref() != Some(id) {
-                continue;
-            }
-            if let Err(error) = remove_attachment(&path) {
-                failures.push(error);
-            } else {
-                crate::replay_media::revoke_path(&path);
+    match removing.take(id, part) {
+        Some(request) if meant(&request) => delete_files(sessions, id, part, request),
+        _ => Ok(()),
+    }
+}
+
+/// Recordings on a drive that is not there wait for the next start.
+fn delete_files(sessions: &Path, id: &str, part: Part, request: Request) -> Result<(), String> {
+    if crate::recorder::preparing_session(id) {
+        return Err(Msg::RecordingPreparationBusy.now());
+    }
+    let can_return = part == Part::Recording && !request.no_return;
+    let (mut held, mut unreachable) = (Vec::new(), Vec::new());
+    for file in request.files {
+        crate::replay_media::revoke_path(&file.path);
+        match Held::recording(&file) {
+            Ok(one) => held.extend(one),
+            Err(error) => match file.now() {
+                Ok(Now::Gone) => {}
+                Ok(Now::Unreachable) => unreachable.push(file),
+                _ => return Err(delete_failed(about(&file.path, &error))),
+            },
+        }
+    }
+    if part == Part::Live {
+        let journal = sessions.join(domain::session_file_name(id));
+        for file in [chat_path(&journal), journal] {
+            match Held::new(&file) {
+                Ok(file) => held.push(file),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(delete_failed(about(&file, &error))),
             }
         }
     }
-    if !failures.is_empty() {
-        return Err(failures.join("\n"));
+    let no_return = |yes| {
+        if can_return {
+            removing::set_no_return(sessions, id, yes)
+        } else {
+            Ok(())
+        }
+    };
+    if let Err(error) = leaving::delete_all(held, || no_return(true)) {
+        // Only Windows can tell that all of them leave before the first one does.
+        if let Err(error) = no_return(false) {
+            log::warn!("report: a recording that stays now leaves at the next start: {error}");
+        }
+        return Err(delete_failed(error));
+    }
+    let forgotten = match part {
+        Part::Live => history::remove(sessions, id),
+        Part::Recording => forget_recording(sessions, id),
+    };
+    if let Err(error) = forgotten {
+        // Its files are gone. It stays out of sight, and the next start tries this again.
+        log::warn!("report: the history still has something that was deleted: {error}");
+        return Ok(());
+    }
+    if let Err(error) = removing::finished(sessions, id, part, unreachable) {
+        // The next start looks for it again and finds nothing.
+        log::warn!("report: a deleted live is still on the list of what is leaving: {error}");
     }
     Ok(())
 }
 
-fn video_dirs(app: &AppHandle, configured: Option<&Path>) -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = Vec::new();
-    if let Some(d) = configured {
-        if !d.as_os_str().is_empty() {
-            out.push(d.to_path_buf());
-        }
+/// The report stays, and no other video with that name is its recording.
+fn forget_recording(sessions: &Path, id: &str) -> std::io::Result<()> {
+    let journal = sessions.join(domain::session_file_name(id));
+    if journal.is_file() {
+        history::save(sessions, &journal)?;
     }
-    if let Some(d) = sessions_dir(app) {
-        if !out.contains(&d) {
-            out.push(d);
-        }
+    match history::set_recording_deleted(sessions, id) {
+        // The live left before it.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound && !journal.exists() => Ok(()),
+        done => done,
     }
-    out
+}
+
+/// The folder of the recordings, unless it is Corneta's own: each video counts once.
+fn other_dir<'a>(sessions: &Path, configured: Option<&'a Path>) -> Option<&'a Path> {
+    configured.filter(|dir| !dir.as_os_str().is_empty() && !same_file(dir, sessions))
+}
+
+fn video_dirs(sessions: &Path, configured: Option<&Path>) -> Vec<PathBuf> {
+    other_dir(sessions, configured)
+        .into_iter()
+        .chain([sessions])
+        .map(Path::to_path_buf)
+        .collect()
 }
 
 fn video_files(store: &dyn SessionStore, dir: &Path) -> Vec<domain::VideoFile> {
@@ -730,23 +999,28 @@ fn session_id(path: &Path) -> &str {
         .unwrap_or_default()
 }
 
-/// Return the IDs whose reports were removed.
+/// Return the IDs whose reports were removed, for their recordings to go too.
 fn prune_sessions(store: &dyn SessionStore, dir: &Path, keep: usize) -> Vec<String> {
     let _mutation = crate::replay_commands::mutation_guard();
-    let saved = match history::load(dir) {
-        Ok(saved) => saved,
-        Err(error) => {
-            log::warn!("report: keeping every live while its history is unreadable: {error}");
+    let (saved, removing) = match (history::load(dir), removing::read(dir)) {
+        (Ok(saved), Ok(removing)) => (saved, removing),
+        (Err(error), _) | (_, Err(error)) => {
+            log::warn!(
+                "report: keeping every live while what it knows of them is unreadable: {error}"
+            );
             return vec![];
         }
     };
     let find = |path: &Path| saved.iter().find(|live| live.id == session_id(path));
-    prune_sessions_with(
+    let mut pruned = prune_sessions_with(
         store,
         dir,
         keep,
+        &removing,
         |path| {
             crate::recorder::preparing_session(session_id(path))
+                // Its recording can still come back, and it only comes back to a report.
+                || removing.recording(session_id(path))
                 || find(path).is_some_and(|live| live.pinned)
         },
         |path| {
@@ -755,7 +1029,10 @@ fn prune_sessions(store: &dyn SessionStore, dir: &Path, keep: usize) -> Vec<Stri
                     .inspect_err(|e| log::warn!("report: keeping a live without a summary: {e}"))
                     .is_ok()
         },
-    )
+    );
+    let deleted = history::without_recording(&saved);
+    pruned.retain(|id| !deleted.contains(id));
+    pruned
 }
 
 /// `summarized` saves what stays after the report is gone. Without it, the report stays too.
@@ -763,11 +1040,12 @@ fn prune_sessions_with(
     store: &dyn SessionStore,
     dir: &Path,
     keep: usize,
+    removing: &Removing,
     protected: impl Fn(&Path) -> bool,
     summarized: impl Fn(&Path) -> bool,
 ) -> Vec<String> {
     let mut pruned = Vec::new();
-    for path in domain::plan_session_prune(&store.list(dir), keep) {
+    for path in domain::plan_session_prune(&staying(store, dir, removing), keep) {
         if protected(&path) || !summarized(&path) {
             continue;
         }
@@ -780,36 +1058,51 @@ fn prune_sessions_with(
     pruned
 }
 
+/// What the user already deleted does not take the place of a live that stays.
+fn staying(store: &dyn SessionStore, dir: &Path, removing: &Removing) -> Vec<PathBuf> {
+    let mut files = store.list(dir);
+    files.retain(|path| !removing.live(session_id(path)));
+    files
+}
+
 /// The reports the next start removes.
 fn expected_session_prune(
     store: &dyn SessionStore,
     dir: &Path,
     keep: usize,
     pinned: &HashSet<String>,
+    removing: &Removing,
 ) -> HashSet<String> {
-    domain::plan_session_prune(&store.list(dir), keep)
+    domain::plan_session_prune(&staying(store, dir, removing), keep)
         .iter()
         .map(|path| session_id(path).to_owned())
-        .filter(|id| !pinned.contains(id))
+        .filter(|id| !pinned.contains(id) && !removing.recording(id))
         .collect()
+}
+
+struct PruneScope<'a> {
+    sessions: &'a Path,
+    configured: Option<&'a Path>,
+    contributor: bool,
+    removing: &'a Removing,
+    /// The lives whose recording the user deleted.
+    deleted: &'a HashSet<String>,
 }
 
 /// The lives whose recordings the next start removes to free space.
 fn expected_video_prune(
     store: &dyn SessionStore,
-    sessions: &Path,
-    configured: Option<&Path>,
+    scope: &PruneScope,
     keep_gb: u64,
-    contributor: bool,
     leaving: &HashSet<String>,
     pinned: &HashSet<String>,
 ) -> HashSet<String> {
-    let mut ids = known_ids(store, sessions);
+    let mut ids = known_ids(store, scope.sessions);
     ids.retain(|id| !leaving.contains(id));
-    video_prune_plan(store, sessions, configured, keep_gb, contributor, &ids)
+    video_prune_plan(store, scope, keep_gb, &ids)
         .expected(|path| domain::video_id_of(path).is_some_and(|id| pinned.contains(&id)))
         .into_iter()
-        .filter_map(domain::video_id_of)
+        .filter_map(|(path, _)| domain::video_id_of(path))
         .collect()
 }
 
@@ -853,55 +1146,80 @@ fn prune_videos_in(
     contributor: bool,
 ) -> u64 {
     let _mutation = crate::replay_commands::mutation_guard();
+    let removing = match removing::read(sessions) {
+        Ok(removing) => removing,
+        Err(error) => {
+            log::warn!("recording: keeping all of them, one may still come back: {error}");
+            return 0;
+        }
+    };
     let ids = known_ids(store, sessions);
-    let plan = video_prune_plan(store, sessions, configured, keep_gb, contributor, &ids);
-    // Without the pins, only recordings that lost their report may go.
-    let pinned = history::pinned(sessions);
-    apply_video_prune_with(store, plan, |path| {
-        domain::video_id_of(path).is_some_and(|id| {
-            crate::recorder::preparing_session(&id)
-                || match &pinned {
-                    Ok(pinned) => pinned.contains(&id),
-                    Err(_) => ids.contains(&id),
-                }
-        })
-    })
+    // Without the history, only recordings that lost their report may go.
+    let lives = history::load(sessions);
+    let pinned = lives.as_deref().map(history::pinned_in);
+    let deleted = lives.as_deref().map(history::without_recording);
+    let scope = PruneScope {
+        sessions,
+        configured,
+        contributor,
+        removing: &removing,
+        deleted: &deleted.unwrap_or_default(),
+    };
+    let plan = video_prune_plan(store, &scope, keep_gb, &ids);
+    let id_of = |path: &Path| domain::video_id_of(path).unwrap_or_default();
+    apply_video_prune_with(
+        store,
+        plan,
+        |path| match &pinned {
+            Ok(pinned) => pinned.contains(&id_of(path)),
+            Err(_) => ids.contains(&id_of(path)),
+        },
+        |path| crate::recorder::preparing_session(&id_of(path)),
+    )
 }
 
 fn video_prune_plan(
     store: &dyn SessionStore,
-    sessions: &Path,
-    configured: Option<&Path>,
+    scope: &PruneScope,
     keep_gb: u64,
-    contributor: bool,
     ids: &[String],
 ) -> domain::VideoPrunePlan {
+    let &PruneScope {
+        sessions,
+        configured,
+        contributor,
+        removing,
+        deleted,
+    } = scope;
     let mut all = prunable_video_files(store, sessions);
     // Contributor builds may prune only their own session directory, not imported recording folders.
     // This isolation is a build-time decision, not a frontend-controlled flag.
     if !contributor {
-        if let Some(dir) = configured.filter(|dir| !dir.as_os_str().is_empty() && *dir != sessions)
-        {
+        if let Some(dir) = other_dir(sessions, configured) {
             // A chosen folder may hold another installation's recordings (reinstall, imported
-            // settings). Without a report here, a matching name does not prove they are ours.
+            // settings). Without a report here, a matching name does not prove they are ours, nor
+            // does it once the user deleted the recording that had it.
             all.extend(
                 prunable_video_files(store, dir)
                     .into_iter()
-                    .filter(|file| ids.contains(&file.id)),
+                    .filter(|file| ids.contains(&file.id) && !deleted.contains(&file.id)),
             );
         }
     }
+    // Their space is already on its way back, so no other recording has to make room for them.
+    all.retain(|file| !removing.recording(&file.id));
     domain::plan_video_prune(all, ids, keep_gb)
 }
 
 fn apply_video_prune_with(
     store: &dyn SessionStore,
     plan: domain::VideoPrunePlan,
-    protected: impl Fn(&Path) -> bool,
+    pinned: impl Fn(&Path) -> bool,
+    busy: impl Fn(&Path) -> bool,
 ) -> u64 {
     let mut retained_orphans = 0_u64;
     for path in &plan.orphans {
-        if protected(path) {
+        if pinned(path) || busy(path) {
             retained_orphans = retained_orphans.saturating_add(store.len(path));
             continue;
         }
@@ -912,20 +1230,18 @@ fn apply_video_prune_with(
         }
     }
     let mut total = plan.total;
-    for (path, len) in plan.candidates {
-        if total <= plan.budget {
-            break;
-        }
-        if protected(&path) {
+    // Reports announced these. While one of them cannot leave, no other goes in its place.
+    for (path, len) in plan.expected(pinned) {
+        if busy(path) {
             continue;
         }
         log::info!(
             "pruning recording to satisfy space budget: {}",
             path.display()
         );
-        crate::replay_media::revoke_path(&path);
-        if store.remove(&path) {
-            total = total.saturating_sub(len);
+        crate::replay_media::revoke_path(path);
+        if store.remove(path) {
+            total = total.saturating_sub(*len);
         }
     }
     total

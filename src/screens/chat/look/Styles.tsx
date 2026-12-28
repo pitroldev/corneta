@@ -10,8 +10,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Input } from "../../../components/ui";
 import { useT } from "../../../lib/i18n";
 import { defaultConfig } from "../../../lib/factory";
+import { makeRoom, MAX_SAVED_LOOKS, removeListed } from "../../../lib/removal";
 import { toast } from "../../../lib/toast";
-import { useConfirm } from "../../../lib/useConfirm";
 import { cn, uid } from "../../../lib/utils";
 import {
   dressed,
@@ -37,7 +37,6 @@ import { regionOf, SCENES } from "./scenes";
 import { useStudio } from "./studio";
 
 /** Matches the native limits. */
-const MAX_SAVED = 30;
 const MAX_NAME = 40;
 
 /** Every style is shown on the same settings, so the only difference between two cards is the style. */
@@ -63,7 +62,6 @@ export function StyleCard({
   const t = useT();
   const frame = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
-  const removal = useConfirm();
   // Dozens of overlays drawn at once would hold the panel back.
   useEffect(() => {
     const watcher = new IntersectionObserver(
@@ -113,25 +111,14 @@ export function StyleCard({
       {onRemove && (
         <button
           type="button"
-          aria-label={
-            removal.armed
-              ? t("look.styles.remove.sure")
-              : t("look.styles.remove", { name })
-          }
-          onClick={() => {
-            if (removal.confirm()) onRemove();
-          }}
+          aria-label={t("look.styles.remove", { name })}
+          onClick={onRemove}
           className={cn(
-            "absolute bottom-0.5 right-0.5 flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs font-bold",
-            removal.armed
-              ? "bg-bad text-night"
-              : on
-                ? "text-brass-ink"
-                : "text-ink-faint hover:text-bad",
+            "absolute bottom-0.5 right-0.5 grid h-6 w-7 place-items-center rounded-sm",
+            on ? "text-brass-ink" : "text-ink-faint hover:text-bad",
           )}
         >
           <Trash2 className="size-3.5" aria-hidden />
-          {removal.armed && t("look.styles.remove.sure")}
         </button>
       )}
     </div>
@@ -233,10 +220,10 @@ export function StylesSection({
                 {...card(style)}
                 name={style.name}
                 onRemove={() =>
-                  save({
-                    overlaySavedLooks: saved.filter(
-                      ({ id }) => id !== style.id,
-                    ),
+                  removeListed("overlaySavedLooks", style.id, {
+                    name: style.name,
+                    t,
+                    takeOut: save,
                   })
                 }
               />
@@ -385,6 +372,7 @@ export function StyleActions() {
   const submit = () => {
     if (asking === "name") {
       const name = typed.trim() || base;
+      makeRoom("overlaySavedLooks");
       save({
         overlaySavedLooks: [...saved, { id: uid("look"), name, ...now }],
       });
@@ -449,10 +437,10 @@ export function StyleActions() {
         variant="outline"
         data-asks="name"
         aria-expanded={asking === "name"}
-        disabled={nothing || saved.length >= MAX_SAVED}
+        disabled={nothing || saved.length >= MAX_SAVED_LOOKS}
         title={
-          saved.length >= MAX_SAVED
-            ? t("look.styles.save.full", { max: MAX_SAVED })
+          saved.length >= MAX_SAVED_LOOKS
+            ? t("look.styles.save.full", { max: MAX_SAVED_LOOKS })
             : undefined
         }
         onClick={() => ask("name")}

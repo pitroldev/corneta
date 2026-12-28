@@ -19,7 +19,7 @@ import type { PlatformFilter } from "../../lib/chatQuestions";
 import { act, useQuestions } from "./questionSession";
 
 interface AudioProps {
-  filter: PlatformFilter;
+  filter?: PlatformFilter;
   onSettings: () => void;
 }
 

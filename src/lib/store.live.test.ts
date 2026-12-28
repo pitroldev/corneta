@@ -581,6 +581,134 @@ describe("ending a live", () => {
   });
 });
 
+describe("the summary of the live that ended", () => {
+  const HOUR = 3_600_000;
+  /** On the air for this long, which is what the news of the engine say. */
+  const aired = (hours = 2, more: Partial<EngineSnapshot> = {}) => ({
+    startedAt: Date.now() - hours * HOUR,
+    ...more,
+  });
+
+  it("stays however the live was ended, with the report still to be seen", async () => {
+    settle({ streamTitle: " Rumo ao Radiante " });
+    await now().start();
+    const on = aired();
+    tell("live", undefined, { ...on, recording: true });
+    expect(now().ended).toBeNull();
+    // The button, the shortcut and the phone ask for the same stop; the engine may also end it alone.
+    tell("stopped");
+    expect(now()).toMatchObject({
+      unseenReport: true,
+      ended: {
+        airedAt: on.startedAt,
+        title: "Rumo ao Radiante",
+        recorded: true,
+        dropped: false,
+      },
+    });
+    now().closeEnded();
+    expect(now().ended).toBeNull();
+  });
+
+  it("is not called new again by the stop that answers after it was seen", async () => {
+    await now().start();
+    tell("live", undefined, aired());
+    const { promise, resolve } = deferred();
+    api.stop.mockReturnValueOnce(promise);
+    const stopped = now().stop();
+    await breathe();
+    tell("stopped");
+    store.setState({ unseenReport: false });
+    resolve();
+    await stopped;
+    expect(now().unseenReport).toBe(false);
+    expect(now().ended).not.toBeNull();
+  });
+
+  it("knows a live that fell from one that somebody ended", async () => {
+    await now().start();
+    tell("live", undefined, aired());
+    tell("error", undefined, { dropped: true });
+    expect(now()).toMatchObject({
+      unseenReport: true,
+      ended: { dropped: true, wayBack: false },
+    });
+    now().offerWayBack(true);
+    expect(now().ended!.wayBack).toBe(true);
+    now().offerWayBack(false);
+    expect(now().ended!.wayBack).toBe(false);
+    // The way back is never to a live that somebody ended.
+    await now().start();
+    tell("live", undefined, aired());
+    tell("stopped");
+    now().offerWayBack(true);
+    expect(now().ended!.wayBack).toBe(false);
+  });
+
+  it("is not left by a start that never went live, nor by a rehearsal", async () => {
+    await now().start();
+    tell("starting", undefined, aired(0));
+    tell("stopped");
+    expect(now().ended).toBeNull();
+    api.runRehearsal.mockResolvedValue({});
+    await now().runRehearsal();
+    expect(now().ended).toBeNull();
+  });
+
+  it("gives its place to the next live, whoever begins it, and to a rehearsal", async () => {
+    const end = async () => {
+      await now().start();
+      tell("live", undefined, aired());
+      tell("stopped");
+      expect(now().ended).not.toBeNull();
+    };
+    await end();
+    const started = now().start();
+    expect(now().ended).toBeNull();
+    await started;
+    await end();
+    // Another window, or a phone, may begin it.
+    tell("starting", "2b1f8b1e-8f5c-4a7e-9a3d-0a4a5a6b7c8d");
+    expect(now().ended).toBeNull();
+    tell("stopped", "2b1f8b1e-8f5c-4a7e-9a3d-0a4a5a6b7c8d");
+    await end();
+    api.runRehearsal.mockResolvedValue({});
+    const tried = now().runRehearsal();
+    expect(now().ended).toBeNull();
+    await tried;
+  });
+
+  it("does not show up over a live that was asked for before that one ended", async () => {
+    await now().start();
+    tell("live", undefined, aired());
+    const last = now().lastOperationId;
+    const { promise, resolve } = deferred();
+    api.stop.mockReturnValueOnce(promise);
+    const stopped = now().stop();
+    const started = now().start();
+    await breathe();
+    tell("stopped", last);
+    expect(now()).toMatchObject({
+      entering: true,
+      ended: null,
+      unseenReport: true,
+    });
+    resolve();
+    await Promise.all([stopped, started]);
+    expect(now().ended).toBeNull();
+  });
+
+  it("is the one of the last live when two end in a row", async () => {
+    for (const hours of [3, 1]) {
+      await now().start();
+      const on = aired(hours);
+      tell("live", undefined, on);
+      tell("stopped");
+      expect(now().ended!.airedAt).toBe(on.startedAt);
+    }
+  });
+});
+
 describe("the OBS of a live", () => {
   it("keeps nobody waiting for an answer that never comes", async () => {
     vi.useFakeTimers();

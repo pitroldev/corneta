@@ -1,7 +1,12 @@
+import { Pencil } from "lucide-react";
 import { useId, useState } from "react";
 import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { captureShortcut, shortcutLabel } from "../../lib/shortcuts";
+
+/** Whether the next keys are the ones being chosen, so a dialog around must not take them. */
+export const choosingShortcut = () =>
+  document.activeElement?.hasAttribute("data-choosing") ?? false;
 
 /** Press it, then press the shortcut. */
 export function ShortcutCapture({
@@ -57,22 +62,29 @@ export function ShortcutCapture({
         aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
         disabled={disabled}
         data-on-brass={capturing ? "" : undefined}
+        data-choosing={capturing ? "" : undefined}
         onClick={() => setCapturing(true)}
         onBlur={stop}
         onKeyDown={onKey}
         className={cn(
-          "h-9 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors disabled:opacity-40",
+          "inline-flex h-9 min-w-32 items-center justify-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors disabled:opacity-40",
           capturing
             ? "bg-brass text-brass-ink"
             : value
               ? "bg-surface-3 text-ink hover:text-brass"
-              : "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink",
+              : "border-2 border-dashed border-border text-ink-muted hover:border-ink-faint hover:text-ink",
         )}
       >
-        {capturing
-          ? t("settings.hotkey.capture.prompt")
-          : (value && shortcutLabel(value)) ||
-            t("settings.hotkey.capture.idle")}
+        {capturing ? (
+          t("settings.hotkey.capture.prompt")
+        ) : value ? (
+          <>
+            {shortcutLabel(value)}
+            <Pencil className="size-3.5 text-ink-faint" aria-hidden />
+          </>
+        ) : (
+          t("settings.hotkey.capture.idle")
+        )}
       </button>
       <span
         role="status"

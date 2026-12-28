@@ -119,7 +119,6 @@ export const look = {
   "look.styles.save.full":
     "You already have {max} styles. Delete one to save another.",
   "look.styles.remove": "Delete {name}",
-  "look.styles.remove.sure": "Delete?",
   "look.styles.share": "Copy code",
   "look.styles.share.done":
     "Copied the code. Send it to anyone who wants your style.",
@@ -1170,6 +1169,7 @@ export const look = {
   "look.code.step.2":
     "Copy each tab there and paste it into the same tab here.",
   "look.code.step.3": "Click Apply to OBS.",
+  "look.code.step.air": "Click Put it on air.",
   "look.code.files": "Open theme files",
   "look.code.files.large": "{name} is too large.",
   "look.code.files.other": "{name} isn't a theme file.",

@@ -1,5 +1,4 @@
 export const shared = {
-  "analysis.recap.bestMoment": "Melhor momento",
   "deck.desktop.alreadyLive": "A live já tá no ar.",
   "deck.head.brb": "JÁ VOLTO",
   "deck.head.elapsed": "No ar há {time}",

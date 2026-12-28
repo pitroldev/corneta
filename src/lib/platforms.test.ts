@@ -46,14 +46,24 @@ describe("destination catalog", () => {
     expect(isVertical("twitch")).toBe(false);
   });
 
-  it("setup only offers complete, non-experimental destinations with a key page", () => {
-    expect(SETUP_PLATFORMS).toEqual(["twitch", "youtube", "kick", "facebook"]);
-    for (const id of SETUP_PLATFORMS) {
-      const p = PLATFORMS[id];
-      expect(p.experimental).toBeFalsy();
-      expect(p.keyUrl).toBeTruthy();
-      expect(INGEST_URL_RE.test(p.ingestUrl)).toBe(true);
-    }
+  it("setup offers every destination, the most common ones first", () => {
+    expect(SETUP_PLATFORMS).toEqual([
+      "twitch",
+      "youtube",
+      "kick",
+      "facebook",
+      "tiktok",
+      "x",
+      "instagram",
+      "custom",
+    ]);
+  });
+
+  it.each(
+    SETUP_PLATFORMS.filter((id) => addressSource(PLATFORMS[id]) !== "streamer"),
+  )("%s needs only a key in setup and says where it is", (id) => {
+    expect(PLATFORMS[id].keyUrl).toBeTruthy();
+    expect(INGEST_URL_RE.test(PLATFORMS[id].ingestUrl)).toBe(true);
   });
 
   it("knows which addresses only the streamer has", () => {

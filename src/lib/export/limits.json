@@ -2,5 +2,6 @@
   "maxClips": 100,
   "maxParts": 24,
   "reserveBytes": 268435456,
-  "bytesPerSecond": 1500000
+  "bytesPerSecond": 1500000,
+  "exactMs": 600000
 }

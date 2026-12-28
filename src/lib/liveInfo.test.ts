@@ -612,8 +612,8 @@ describe("the title that goes out with the live", () => {
       await signOut("youtube");
       await store.getState().accountLogin("youtube");
       await signIn("kick");
-      // What was read for that one found nobody here yet.
-      expect(store.getState().chatLogin.youtube.state).toBe("out");
+      // What was read for that one leaves this one waiting.
+      expect(store.getState().chatLogin.youtube.state).toBe("code");
       answerLogin("youtube");
       await vi.advanceTimersByTimeAsync(60_000);
       expect(sentTo()).toEqual([]);

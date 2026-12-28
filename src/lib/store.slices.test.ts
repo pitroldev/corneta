@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   subscribe: vi.fn(),
   saveConfig: vi.fn(),
   clearKey: vi.fn(),
+  forgetKey: vi.fn(),
   accountLogout: vi.fn(),
   subscribeChat: vi.fn(),
   subscribeAlerts: vi.fn(),
@@ -87,41 +88,39 @@ describe("store slices preserve shared contracts", () => {
     expect(mocks.saveConfig).not.toHaveBeenCalled();
   });
 
-  it.each(["clearAlertToken", "clearChatSendToken"] as const)(
-    "%s preserves the configured source and token flag when the vault rejects deletion",
-    async (action) => {
-      const config = defaultConfig();
-      config.settings.alertSources = [
-        {
-          id: "alert",
-          kind: "streamlabs",
-          name: "alerts",
-          enabled: true,
-          hasToken: true,
-        },
-      ];
-      config.settings.chatSources = [
-        {
-          id: "chat",
-          platform: "twitch",
-          name: "chat",
-          value: "channel",
-          enabled: true,
-          hasSendToken: true,
-        },
-      ];
-      useStore.setState({ config });
-      mocks.clearKey.mockRejectedValue(new Error("vault unavailable"));
-      const state = useStore.getState();
-      await expect(
-        state[action](action === "clearAlertToken" ? "alert" : "chat"),
-      ).rejects.toThrow();
-      expect(useStore.getState().config).toBe(config);
-      expect(mocks.saveConfig).not.toHaveBeenCalled();
-    },
-  );
+  it("brings a deleted profile back in its place and in use, unless a live started meanwhile", () => {
+    mocks.saveConfig.mockImplementation(async (config: AppConfig) => config);
+    const store = () => useStore.getState();
+    const profiles = () => store().config!.profiles.map(({ id }) => id);
+    store().addProfile((n) => `Profile ${n}`);
+    store().addProfile((n) => `Profile ${n}`);
+    const [first, second, third] = profiles();
+    store().loadProfile(second);
+    store().removeTarget(store().config!.targets[0].id);
+    const targets = store().config!.targets;
 
-  it("takes a removed platform back in its own profile, even after a look at another", async () => {
+    const back = store().removeProfile(second)!;
+    expect(profiles()).toEqual([first, third]);
+    expect(store().config!.activeProfileId).toBe(first);
+    back();
+    back();
+    expect(profiles()).toEqual([first, second, third]);
+    expect(store().config!.activeProfileId).toBe(second);
+    expect(store().config!.targets).toEqual(targets);
+
+    const again = store().removeProfile(second)!;
+    useStore.setState({ snapshot: { ...store().snapshot, state: "live" } });
+    again();
+    expect(profiles()).toEqual([first, second, third]);
+    expect(store().config!.activeProfileId).toBe(first);
+  });
+
+  it("has no way back from what it did not delete", () => {
+    const store = useStore.getState();
+    expect(store.removeProfile(store.config!.activeProfileId)).toBeUndefined();
+  });
+
+  it("takes a removed platform back in its own profile, wherever the streamer is by then", () => {
     mocks.saveConfig.mockImplementation(async (config: AppConfig) => config);
     const store = () => useStore.getState();
     const ids = () => store().config!.targets.map(({ id }) => id);
@@ -129,18 +128,32 @@ describe("store slices preserve shared contracts", () => {
     store().addProfile((n) => `Profile ${n}`);
     const second = store().config!.activeProfileId;
     const before = ids();
-    store().removeTarget(before[0]);
+    const { bringBack } = store().removeTarget(before[0])!;
     expect(ids()).toEqual(before.slice(1));
 
     store().loadProfile(first.id);
     const others = ids();
-    store().undoRemoveTarget();
+    bringBack();
     expect(ids()).toEqual(others);
-
     store().loadProfile(second);
-    store().undoRemoveTarget();
     expect(ids()).toEqual(before);
-    store().undoRemoveTarget();
+    bringBack();
+    expect(ids()).toEqual(before);
+    expect(store().removeTarget("nobody")).toBeUndefined();
+  });
+
+  it("takes two removed platforms back to their places, whichever comes first", () => {
+    mocks.saveConfig.mockImplementation(async (config: AppConfig) => config);
+    const store = () => useStore.getState();
+    const ids = () => store().config!.targets.map(({ id }) => id);
+    for (const platform of ["kick", "tiktok"] as const)
+      store().addTarget(platform);
+    const before = ids();
+    const [one, two] = before
+      .slice(1, 3)
+      .map((id) => store().removeTarget(id)!);
+    one.bringBack();
+    two.bringBack();
     expect(ids()).toEqual(before);
   });
 
@@ -393,12 +406,18 @@ describe("store slices preserve shared contracts", () => {
     );
   });
 
-  it("counts each login after the first read, whatever tells about it first", async () => {
+  const hearing = () => {
     let hear: (who: string, event: { state: string }) => void = () => undefined;
     mocks.subscribeAuthFlow.mockImplementation((callback) => {
       hear = callback;
       return () => undefined;
     });
+    useStore.getState().bindAuthFlow(((key: string) => key) as never);
+    return (who: string, state: string) => hear(who, { state });
+  };
+
+  it("counts each login after the first read", async () => {
+    const hear = hearing();
     const read = async (youtube: boolean, kick: boolean) => {
       mocks.authStatus.mockResolvedValue({ youtube, kick });
       await useStore.getState().loadAuthStatus();
@@ -407,7 +426,6 @@ describe("store slices preserve shared contracts", () => {
       const { youtube, kick } = useStore.getState().signIns;
       return [youtube, kick];
     };
-    useStore.getState().bindAuthFlow(((key: string) => key) as never);
     await read(true, false);
     await read(true, false);
     expect(counted()).toEqual([0, 0]);
@@ -417,21 +435,81 @@ describe("store slices preserve shared contracts", () => {
     await useStore.getState().accountLogin("youtube");
     await useStore.getState().accountLogin("kick");
     mocks.authStatus.mockResolvedValue({ youtube: false, kick: true });
-    hear("kick", { state: "connected" });
-    await vi.waitFor(() =>
-      expect(useStore.getState().chatLogin.youtube.state).toBe("out"),
-    );
+    hear("kick", "connected");
     expect(counted()).toEqual([0, 1]);
+    mocks.authStatus.mockResolvedValue({ youtube: true, kick: true });
+    hear("youtube", "connected");
     await read(true, true);
-    hear("youtube", { state: "connected" });
     expect(counted()).toEqual([1, 1]);
   });
 
+  it("keeps waiting for a sign-in while the accounts are read for something else", async () => {
+    const hear = hearing();
+    const states = () => {
+      const { youtube, kick } = useStore.getState().chatLogin;
+      return [youtube.state, kick.state];
+    };
+    await useStore.getState().accountLogin("youtube");
+    await useStore.getState().accountLogin("kick");
+    mocks.authStatus.mockResolvedValue({ youtube: false, kick: true });
+    hear("kick", "connected");
+    await useStore.getState().loadAuthStatus();
+    expect(states()).toEqual(["code", "connected"]);
+    // Signing in again for one more permission: the account of before is still there.
+    mocks.authStatus.mockResolvedValue({ youtube: true, kick: true });
+    await useStore.getState().loadAuthStatus();
+    expect(states()).toEqual(["code", "connected"]);
+
+    hear("youtube", "connected");
+    expect(states()).toEqual(["connected", "connected"]);
+  });
+
+  it("does not sign out whoever signed in while the accounts were being read", async () => {
+    const hear = hearing();
+    let answer: (status: object) => void = () => undefined;
+    mocks.authStatus.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const slow = useStore.getState().loadAuthStatus();
+    await useStore.getState().accountLogin("kick");
+    mocks.authStatus.mockResolvedValue({ youtube: false, kick: true });
+    hear("kick", "connected");
+    answer({ youtube: false, kick: false });
+    await slow;
+    expect(useStore.getState().chatLogin.kick.state).toBe("connected");
+    expect(useStore.getState().signIns.kick).toBe(1);
+  });
+
+  it("does not bring back an account that left while the accounts were being read", async () => {
+    const hear = hearing();
+    const states = () => useStore.getState().chatLogin.kick.state;
+    mocks.authStatus.mockResolvedValue({ youtube: false, kick: true });
+    await useStore.getState().loadAuthStatus();
+    expect(states()).toBe("connected");
+    let answer: (status: object) => void = () => undefined;
+    mocks.authStatus.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const slow = useStore.getState().loadAuthStatus();
+    mocks.authStatus.mockResolvedValue({ youtube: false, kick: false });
+    hear("kick", "loggedout");
+    expect(states()).toBe("out");
+    answer({ youtube: false, kick: true });
+    await slow;
+    expect(states()).toBe("out");
+  });
+
   it("counts a login even when the first read failed", async () => {
+    const hear = hearing();
     mocks.authStatus.mockRejectedValue(new Error("synthetic vault failure"));
     await useStore.getState().loadAuthStatus();
     await useStore.getState().accountLogin("kick");
     mocks.authStatus.mockResolvedValue({ youtube: true, kick: true });
+    hear("kick", "connected");
     await useStore.getState().loadAuthStatus();
     expect(useStore.getState().signIns).toMatchObject({ youtube: 0, kick: 1 });
   });

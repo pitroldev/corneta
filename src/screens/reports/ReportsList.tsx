@@ -17,6 +17,7 @@ import {
   matchesSearch,
   searchText,
   usualLive,
+  type LiveRow,
 } from "../../lib/lives";
 import type { ReportLibraryCache } from "../../lib/reportLibraryCache";
 import type { LiveSummary, SessionMeta, SessionSummary } from "../../lib/types";
@@ -68,7 +69,7 @@ export function ReportsList({
   onRetry: () => void;
   onSelect: (id: string) => void;
   onPin: (id: string, pinned: boolean) => void;
-  onDelete: (id: string) => void;
+  onDelete: (row: LiveRow, name: string) => void;
 }) {
   const { t, tp, fmt, locale } = useI18n();
   const paceId = useId();
@@ -144,7 +145,9 @@ export function ReportsList({
                 onView({ query: event.target.value, shown: PAGE })
               }
               onKeyDown={(event) => {
-                if (event.key === "Escape") onView(FIRST_VIEW);
+                if (event.key !== "Escape" || !query) return;
+                event.preventDefault();
+                onView(FIRST_VIEW);
               }}
               placeholder={t("reports.list.search")}
               aria-label={t("reports.list.search.label")}
@@ -299,7 +302,7 @@ export function ReportsList({
                   now={now}
                   onSelect={onSelect}
                   onPin={onPin}
-                  onDelete={onDelete}
+                  onDelete={row.id === onAir ? undefined : onDelete}
                 />
               ))}
             </ul>

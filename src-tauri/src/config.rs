@@ -1,7 +1,7 @@
 //! Persisted configuration contract shared with src/lib/types.ts.
 use crate::i18n::{self, Locale, Msg};
 use crate::overlay_code::OverlayCode;
-use crate::overlay_look::{AlertRule, Look, SavedLook, SurfaceLook};
+use crate::overlay_look::{AlertRule, ChannelLook, Look, SavedLook, SurfaceLook};
 use crate::overlay_media::MediaFile;
 use crate::stream_info::StreamOverrides;
 use serde::{Deserialize, Serialize};
@@ -321,6 +321,8 @@ pub struct Settings {
     pub chat_show_viewers: bool,
     #[serde(default = "default_theme")]
     pub theme: String,
+    #[serde(default = "default_text_size")]
+    pub text_size: String,
     /// auto | pt-BR | en | es; auto follows the OS locale, including native user-facing errors.
     #[serde(default = "default_language")]
     pub language: String,
@@ -470,6 +472,12 @@ pub struct Settings {
     /// Pictures and sounds of the streamer; the files stay in `overlay-media`.
     #[serde(default)]
     pub overlay_media: Vec<MediaFile>,
+    /// Colour, letters and name on the pause screen and on the pictures to post; empty until chosen.
+    #[serde(default)]
+    pub channel_look: ChannelLook,
+    /// Changes to the look reach a live as they are made, instead of waiting for the streamer.
+    #[serde(default)]
+    pub look_straight_on_air: bool,
     #[serde(default)]
     pub counters: Vec<Counter>,
     /// top-left | top | top-right | bottom-left | bottom | bottom-right
@@ -567,6 +575,9 @@ fn default_chat_corner_shortcut() -> String {
 fn default_theme() -> String {
     "dark".to_string()
 }
+fn default_text_size() -> String {
+    crate::text_size::NORMAL.to_string()
+}
 fn default_language() -> String {
     "auto".to_string()
 }
@@ -653,6 +664,7 @@ impl Default for Settings {
             chat_show_timestamps: false,
             chat_show_viewers: true,
             theme: default_theme(),
+            text_size: default_text_size(),
             language: default_language(),
             chat_font_size: default_font(),
             alert_font_size: default_font(),
@@ -711,6 +723,8 @@ impl Default for Settings {
             overlay_chat_hide_bots: false,
             overlay_chat_hidden_names: Vec::new(),
             overlay_media: Vec::new(),
+            channel_look: ChannelLook::default(),
+            look_straight_on_air: false,
             counters: Vec::new(),
             overlay_counter_position: default_overlay_counter_position(),
             overlay_counter_scale: default_overlay_scale(),
@@ -959,6 +973,9 @@ impl AppConfig {
         }
         if !matches!(s.theme.as_str(), "dark" | "light") {
             s.theme = default_theme();
+        }
+        if !crate::text_size::is_known(&s.text_size) {
+            s.text_size = default_text_size();
         }
         s.record_video_keep_gb = s.record_video_keep_gb.clamp(1, 2048);
         let directory = media_directory(&s.record_video_dir);
@@ -1302,6 +1319,7 @@ fn stored(app: &AppHandle, config: &AppConfig) {
     crate::chat::config_saved(app, config);
     crate::overlay::publish_style(&config.settings);
     crate::counters::publish(app, config);
+    crate::text_size::choose(app, &config.settings.text_size);
 }
 
 /// Readers see the old file or the new one, never a partial write.
@@ -1865,6 +1883,17 @@ mod tests {
         let settings: Settings = serde_json::from_value(settings).expect("valid settings");
         assert_eq!(settings.game_chat_shortcut, default_game_chat_shortcut());
         assert_eq!(settings.chat_corner_shortcut, "");
+    }
+
+    #[test]
+    fn older_settings_have_no_look_chosen_and_wait_before_changing_a_live() {
+        let mut settings = serde_json::to_value(Settings::default()).expect("serializable");
+        let fields = settings.as_object_mut().expect("an object");
+        assert_eq!(fields.remove("channelLook"), Some(serde_json::json!({})));
+        assert_eq!(fields.remove("lookStraightOnAir"), Some(false.into()));
+        let settings: Settings = serde_json::from_value(settings).expect("valid settings");
+        assert_eq!(settings.channel_look, Default::default());
+        assert!(!settings.look_straight_on_air);
     }
 
     /// Destination validation and vault lookup must accept the same identifier namespace.

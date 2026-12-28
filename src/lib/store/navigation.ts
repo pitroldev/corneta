@@ -16,6 +16,8 @@ export function createNavigationSlice({
   | "requestNavigate"
   | "chatConfigRequest"
   | "requestChatConfig"
+  | "reportRequest"
+  | "openReport"
 > {
   return {
     unseenReport: false,
@@ -46,6 +48,10 @@ export function createNavigationSlice({
     chatConfigRequest: null,
     requestChatConfig(tab) {
       set({ chatConfigRequest: tab });
+    },
+    reportRequest: null,
+    openReport(id) {
+      set({ reportRequest: id, ...(id && { navRequest: "reports" }) });
     },
   };
 }

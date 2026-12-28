@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDraftBuffer } from "./useDraft";
+import { createDraftBuffer, editedSince } from "./useDraft";
 
 function buffer(value: string, normalize?: (next: string) => string) {
   const commit = vi.fn();
@@ -20,6 +20,31 @@ describe("draft buffer", () => {
     expect(draft.flush()).toBe(true);
     expect(draft.flush()).toBe(false);
     expect(commit).toHaveBeenCalledExactlyOnceWith("rtmp://new");
+  });
+
+  it("tells when the edit being committed began, however late that is", () => {
+    vi.useFakeTimers({ now: 0 });
+    const { draft, commit } = buffer("");
+    const began: number[] = [];
+    commit.mockImplementation(() => began.push(editedSince()));
+    draft.change("A");
+    vi.advanceTimersByTime(5_000);
+    draft.change("Ana");
+    vi.advanceTimersByTime(60_000);
+    draft.flush();
+    const now = performance.now();
+    draft.change("Ana Joga");
+    draft.flush();
+    expect(began).toEqual([now - 65_000, now]);
+
+    commit.mockImplementation(() => {
+      throw new Error("no room");
+    });
+    draft.change("Ana");
+    vi.advanceTimersByTime(1_000);
+    expect(() => draft.flush()).toThrow("no room");
+    expect(editedSince()).toBe(performance.now());
+    vi.useRealTimers();
   });
 
   it("does nothing when no edit is pending", () => {

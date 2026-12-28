@@ -1,4 +1,3 @@
-import { Modal } from "./components/Modal";
 import {
   lazy,
   Suspense,
@@ -14,17 +13,24 @@ import { useStore } from "./lib/store";
 import { bindQuestionSession } from "./screens/chat/questionSession";
 import { api, IS_TAURI, START_CANCELLED } from "./lib/api";
 import { MESA_ENABLED } from "./lib/flags";
-import { toast } from "./lib/toast";
+import { toast, useToasts } from "./lib/toast";
 import { brbSlateGeneration, renderBrbSlate } from "./lib/brbSlate";
+import { forgetLeftSecrets } from "./lib/removal";
+import { pauseLook } from "./lib/channelLook";
 import { saveMarker } from "./lib/saveMarker";
 import { LiveNotice } from "./components/LiveNotice";
+import { switchPause } from "./components/pauseSession";
 import { OpenGameNotice, OpenGameWatch } from "./components/OpenGame";
 import { bindAttention } from "./lib/liveAttention";
 import { bindLiveInfo } from "./lib/liveInfo";
 import { answerDeck } from "./lib/deckRequests";
-import { liveToggle, type StopArmed } from "./lib/liveToggle";
+import { isRunning } from "./lib/liveTargets";
+import { liveToggle, STOP_CONFIRM_MS, type StopArmed } from "./lib/liveToggle";
 import { bindOnScreen } from "./lib/onScreen";
+import { altWrites, bindKeyTips, useKeyTips } from "./lib/keyTips";
 import { runWhenIdle } from "./lib/idle";
+import { bindTextSize } from "./lib/textSize";
+import { useAnnounceEnd } from "./lib/useAnnounceEnd";
 import { useGameChat } from "./lib/useGameChat";
 import { useCompactWindow } from "./lib/useMediaQuery";
 import { cn, errMsg } from "./lib/utils";
@@ -52,7 +58,6 @@ import {
   holdShortcuts,
   navigationShortcutIndex,
   shortcutErrorKey,
-  shortcutLabel,
   shortcuts,
 } from "./lib/shortcuts";
 import { Toaster } from "./components/Toaster";
@@ -95,6 +100,11 @@ const loadSettingsScreen = () =>
     default: m.SettingsScreen,
   }));
 const SettingsScreen = lazy(loadSettingsScreen);
+const ShortcutsBox = lazy(() =>
+  import("./screens/settings/ShortcutsBox").then((m) => ({
+    default: m.ShortcutsBox,
+  })),
+);
 
 const SCREEN_PRELOADERS: Partial<Record<Screen, () => Promise<unknown>>> = {
   platforms: loadPlatformsScreen,
@@ -107,6 +117,8 @@ const SCREEN_PRELOADERS: Partial<Record<Screen, () => Promise<unknown>>> = {
   settings: loadSettingsScreen,
   about: loadAboutScreen,
 };
+
+const dialogOpen = () => document.querySelector('[role="dialog"]') !== null;
 
 /** These lay themselves out to the window's height and bring their own bottom edge. */
 const FILLS_WINDOW: ReadonlySet<Screen> = new Set<Screen>([
@@ -143,8 +155,6 @@ function ScreenLoading() {
     </div>
   );
 }
-
-/** How long the go-live shortcut waits for its second press before ending a live. */
 
 export default function App() {
   useEffect(() => {
@@ -193,6 +203,7 @@ export default function App() {
   const brbSlateKind = useStore((s) => s.config?.settings.brbSlateKind);
   const appStarted = useRef(false);
   const [help, setHelp] = useState(false);
+  const showShortcuts = useCallback(() => setHelp(true), []);
   const setupOpen = useStore((s) => s.setupOpen);
   const compact = useCompactWindow();
 
@@ -204,6 +215,7 @@ export default function App() {
     if (!loaded || appStarted.current) return;
     appStarted.current = true;
     addStep("app_ready");
+    void forgetLeftSecrets();
   }, [loaded]);
 
   const liveLabel =
@@ -232,6 +244,7 @@ export default function App() {
   }, []);
 
   useEffect(() => preloadScreen(screen), [screen]);
+  useAnnounceEnd(screen === "golive");
 
   useEffect(() => {
     if (!loaded) return;
@@ -279,7 +292,10 @@ export default function App() {
         const next = liveToggle(s, stopArmed.current, now);
         if (next === "arm") {
           stopArmed.current = { live: s.lastOperationId, at: now };
-          toast.info(t("golive.toast.stopArmed"));
+          stopNotice.current = toast.info(
+            t("golive.toast.stopArmed"),
+            STOP_CONFIRM_MS,
+          );
         } else if (next) {
           (next === "stop" ? s.stop() : s.start()).catch((error: unknown) => {
             const msg = errMsg(error);
@@ -300,14 +316,7 @@ export default function App() {
         void saveMarker(translation.current);
         return;
       }
-      const forced = s.snapshot.forcedBrb ?? false;
-      api.setForceBrb(!forced).then(
-        () =>
-          toast.success(
-            t(forced ? "golive.brb.toast.back" : "golive.brb.toast.on"),
-          ),
-        (error: unknown) => toast.error(errMsg(error)),
-      );
+      void switchPause(t);
     });
     return () => {
       unbind();
@@ -346,11 +355,16 @@ export default function App() {
     firstTheme.current = false;
   }, [theme]);
 
+  const pause = useStore(
+    useShallow((s) =>
+      s.config ? pauseLook(s.config.settings, s.chatLogin) : undefined,
+    ),
+  );
   // Generate a slate only after config loads and only in auto mode; never overwrite custom media.
-  // Locale changes must regenerate the on-air image, not just interface labels.
+  // Locale and look changes must regenerate the on-air image, not just interface labels.
   useEffect(() => {
-    if (!IS_TAURI || !loaded) return;
-    const generation = brbSlateGeneration(locale);
+    if (!IS_TAURI || !loaded || pause === undefined) return;
+    const generation = brbSlateGeneration(locale, pause);
     if (brbSlateKind && brbSlateKind !== "auto") return;
     let cancelled = false;
     let cancelIdle = () => {};
@@ -360,7 +374,7 @@ export default function App() {
         if (!needsRefresh || cancelled) return;
         cancelIdle = runWhenIdle(() => {
           if (cancelled) return;
-          void renderBrbSlate(t).then((slate) => {
+          void renderBrbSlate(t, pause).then((slate) => {
             if (slate && !cancelled)
               void api
                 .saveBrbSlate(slate, generation)
@@ -377,7 +391,7 @@ export default function App() {
       cancelled = true;
       cancelIdle();
     };
-  }, [loaded, brbSlateKind, locale, t]);
+  }, [loaded, brbSlateKind, locale, pause, t]);
 
   // Reset the shared scroll container on navigation.
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -396,12 +410,13 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (
-        e.defaultPrevented ||
-        setupOpen ||
-        document.querySelector('[role="dialog"]')
-      )
+      if (e.defaultPrevented || setupOpen || dialogOpen()) return;
+      const index = navigationShortcutIndex(e);
+      if (index >= 0 && index < SCREENS.length && !altWrites(e.code)) {
+        e.preventDefault();
+        navigate(SCREENS[index]!);
         return;
+      }
       const el = document.activeElement as HTMLElement | null;
       if (
         el &&
@@ -413,16 +428,30 @@ export default function App() {
       if (e.key === "?" && !e.ctrlKey && !e.altKey && !e.metaKey) {
         e.preventDefault();
         setHelp(true);
-        return;
       }
-      const index = navigationShortcutIndex(e);
-      if (index < 0 || index >= SCREENS.length) return;
-      e.preventDefault();
-      navigate(SCREENS[index]);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate, setupOpen]);
+
+  useEffect(
+    () => bindKeyTips(() => !setupOpen && !dialogOpen() && !altWrites()),
+    [setupOpen],
+  );
+  useEffect(() => {
+    void api
+      .usesDesktopShortcuts()
+      .then((byDesktop) => useKeyTips.setState({ byDesktop }))
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(
+    () =>
+      bindTextSize(() =>
+        toast.info(translation.current.t("settings.textSize.noRoom")),
+      ),
+    [],
+  );
 
   // Recorder notices belong in the shell because users may be on any screen when recording fails.
   useEffect(() => {
@@ -474,14 +503,18 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navRequest]);
 
-  const appShortcuts = shortcuts(useGameChat().available);
-  const savedShortcuts = useStore(
-    useShallow((s) =>
-      appShortcuts.map(({ key }) => s.config?.settings[key] ?? ""),
-    ),
-  );
+  const gameChat = useGameChat().available;
   const shortcutBootDone = useRef(false);
   const stopArmed = useRef<StopArmed | null>(null);
+  const stopNotice = useRef<string | null>(null);
+  const ending = useStore(
+    (s) => s.stopping || !(s.entering || isRunning(s.snapshot)),
+  );
+  // It asks how a live should end, so it does not outlast one.
+  useEffect(() => {
+    if (ending && stopNotice.current)
+      useToasts.getState().dismiss(stopNotice.current);
+  }, [ending]);
   useEffect(() => {
     if (!IS_TAURI || !loaded || shortcutBootDone.current) return;
     shortcutBootDone.current = true;
@@ -516,43 +549,10 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      {help && (
-        <Modal
-          title={t("components.shortcuts.title")}
-          onClose={() => setHelp(false)}
-          className="max-w-md rounded-xl bg-surface p-5 pop"
-        >
-          <h2 className="mb-4 text-2xl">{t("components.shortcuts.title")}</h2>
-          <dl className="space-y-2">
-            {[
-              ["Alt + 1–" + SCREENS.length, t("components.shortcuts.nav")],
-              ["?", t("components.shortcuts.open")],
-              ["Esc", t("components.shortcuts.close")],
-              ...appShortcuts.map(({ label }, i) => [
-                shortcutLabel(savedShortcuts[i] ?? ""),
-                t(label),
-              ]),
-            ].map(
-              ([key, action]) =>
-                key && (
-                  <div
-                    key={action}
-                    className="flex items-center justify-between gap-4"
-                  >
-                    <dt>{action}</dt>
-                    <dd>
-                      <kbd className="rounded border border-border bg-surface-2 px-2 py-1 text-xs">
-                        {key}
-                      </kbd>
-                    </dd>
-                  </div>
-                ),
-            )}
-          </dl>
-          <Button className="mt-5" onClick={() => setHelp(false)}>
-            {t("components.dialog.close")}
-          </Button>
-        </Modal>
+      {help && loaded && (
+        <Suspense fallback={null}>
+          <ShortcutsBox gameChat={gameChat} onClose={() => setHelp(false)} />
+        </Suspense>
       )}
       <div className="flex h-full flex-col overflow-hidden border border-border-soft">
         {/* The first setup leaves the title bar in sight, so the window must still move and close. */}
@@ -628,6 +628,7 @@ export default function App() {
               screen={screen}
               onNavigate={navigate}
               onPreload={preloadScreen}
+              onShortcuts={showShortcuts}
             />
 
             <main className="@container relative min-w-0 flex-1 overflow-hidden">

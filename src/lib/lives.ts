@@ -13,8 +13,8 @@ export const SUB_KINDS: AlertKind[] = [
 /** A start that never reached a platform, or a quick test, is not one of the user's lives. */
 const MIN_AIR_SEC = 60;
 
-export const wasLive = (live: LiveSummary): boolean =>
-  live.airSec >= MIN_AIR_SEC;
+export const wasLive = ({ airSec }: Pick<LiveSummary, "airSec">): boolean =>
+  airSec >= MIN_AIR_SEC;
 
 export const liveDurationSec = (live: LiveSummary): number =>
   Math.max(0, Math.round((live.endedAt - live.startedAt) / 1000));
@@ -36,6 +36,13 @@ export interface LiveRow {
   /** Absent while the live runs, or when its report could not be read. */
   live?: LiveSummary;
 }
+
+/** Only the summary knows of a clock of the computer that was set during the live. */
+export const lastedSec = ({
+  report,
+  live,
+}: Pick<LiveRow, "report" | "live">): number =>
+  live ? liveDurationSec(live) : (report?.durationSec ?? 0);
 
 /** Every report, plus the lives of which only the summary is left. Newest first. */
 export function liveRows(

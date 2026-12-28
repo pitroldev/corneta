@@ -4,14 +4,11 @@ import { flushSync } from "react-dom";
 import { NoticeLine } from "../../components/NoticeLine";
 import type { SeekRequest } from "../../components/ReplayPlayer";
 import { Button } from "../../components/ui";
-import { api } from "../../lib/api";
 import { useI18n, type I18n } from "../../lib/i18n";
 import { liveFigures, type FigureValue } from "../../lib/liveFigures";
 import { livesBefore, usualLive, type UsualLive } from "../../lib/lives";
 import { createPlaybackClock } from "../../lib/playbackClock";
 import type { ReportAnalysis } from "../../lib/report";
-import { dropCachedSummary } from "../../lib/summaryCache";
-import { toast } from "../../lib/toast";
 import type { LiveSummary, SessionMeta } from "../../lib/types";
 import { cn, scrollIntoViewRespectingMotion } from "../../lib/utils";
 import { Figure } from "./Figure";
@@ -37,7 +34,7 @@ export function ReportDetail({
   onAir,
   onPin,
   onBack,
-  onDeleted,
+  onDelete,
 }: {
   session: SessionMeta;
   /** Every live ever made here; null until the first read finishes. */
@@ -46,7 +43,7 @@ export function ReportDetail({
   onAir: boolean;
   onPin: (pinned: boolean) => void;
   onBack: () => void;
-  onDeleted: () => void;
+  onDelete: (name: string) => void;
 }) {
   const { t, tp, fmt } = useI18n();
   const { id, startedAt } = session;
@@ -90,22 +87,6 @@ export function ReportDetail({
   );
   const timeline = useReportTimeline(data, clock, replay ? watch : undefined);
 
-  const remove = async () => {
-    try {
-      await api.deleteSession(id);
-    } catch {
-      toast.errorAction(
-        t("reports.detail.delete.error"),
-        t("reports.list.openFolder"),
-        () => void api.openSessionsDir(),
-      );
-      return;
-    }
-    dropCachedSummary(id);
-    toast.info(t("reports.detail.deleted"));
-    onDeleted();
-  };
-
   const loaded = data && analysis ? { data, analysis } : null;
   const figures = analysis ? topFigures(analysis, usual, { t, tp, fmt }) : [];
   return (
@@ -122,7 +103,7 @@ export function ReportDetail({
         onPin={onPin}
         onBack={onBack}
         onRecap={loaded ? () => setRecapOpen(true) : undefined}
-        onDelete={() => void remove()}
+        onDelete={onDelete}
         download={
           loaded ? (
             <ReportDownload
@@ -172,6 +153,7 @@ export function ReportDetail({
                 open={watching}
                 onToggle={() => setWatching(!watching)}
                 sessionId={id}
+                live={live}
                 chat={detail.chat}
                 replay={replay}
                 readChatPage={detail.readChatPage}
@@ -179,7 +161,7 @@ export function ReportDetail({
                 onPlayhead={clock.set}
                 onMarkerAdded={detail.addMarker}
                 onOffsetChange={detail.setOffset}
-                onRecordingsDeleted={detail.clearRecordings}
+                onDelete={detail.removeRecording}
               />
             )}
             <ReportCommunitySection

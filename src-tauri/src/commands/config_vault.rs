@@ -157,6 +157,30 @@ pub async fn clear_key(app: AppHandle, target_id: String) -> Result<(), String> 
     .map_err(|_| "Background task failed".to_owned())?
 }
 
+/// Several profiles can send to the same platform, and they share its key.
+fn secret_in_use(config: &AppConfig, namespace: &str) -> bool {
+    let mut profiles = config.profiles.iter();
+    secret_namespace_exists(config, namespace)
+        || profiles.any(|profile| profile.targets.iter().any(|target| target.id == namespace))
+}
+
+/// Clears the credential of something that was deleted, once it can no longer come back. One that is
+/// still in use stays.
+#[tauri::command]
+pub async fn forget_key(app: AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        config::validate_secret_namespace(&id)?;
+        let state = app.state::<AppState>();
+        let _edit = state.config_edits.lock().unwrap();
+        if secret_in_use(&config::load(&app), &id) {
+            return Ok(());
+        }
+        keys::clear_key(&id)
+    })
+    .await
+    .map_err(|_| "Background task failed".to_owned())?
+}
+
 #[tauri::command]
 pub async fn has_key(app: AppHandle, target_id: String) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -222,7 +246,7 @@ pub async fn import_config(app: AppHandle) -> Result<bool, String> {
 
 #[cfg(test)]
 mod secret_presence_tests {
-    use super::refresh_secret_presence_with;
+    use super::{refresh_secret_presence_with, secret_in_use};
     use crate::config::{AlertSource, AppConfig, ChatSource, Profile, Target, TargetEncoding};
     use std::collections::HashSet;
 
@@ -244,6 +268,37 @@ mod secret_presence_tests {
                 scene_reframes: Vec::new(),
                 source_feed: crate::config::InputFeed::Primary,
             },
+        }
+    }
+
+    #[test]
+    fn a_key_is_only_forgotten_when_no_profile_sends_there() {
+        let mut config = AppConfig {
+            targets: vec![target("now", true)],
+            ..AppConfig::default()
+        };
+        config.profiles.push(Profile {
+            id: "profile_1".into(),
+            targets: vec![target("now", true), target("other_profile", true)],
+            ..Default::default()
+        });
+        config.settings.chat_sources.push(ChatSource {
+            id: "saved".into(),
+            platform: "twitch".into(),
+            value: "channel".into(),
+            name: "Chat".into(),
+            enabled: true,
+            has_send_token: true,
+        });
+        for (namespace, used) in [
+            ("now", true),
+            ("other_profile", true),
+            ("chat_send_saved", true),
+            ("deleted", false),
+            ("saved", false),
+            ("chat_send_deleted", false),
+        ] {
+            assert_eq!(secret_in_use(&config, namespace), used, "{namespace}");
         }
     }
 

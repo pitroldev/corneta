@@ -49,6 +49,12 @@ pub enum Slate {
     },
 }
 
+impl Slate {
+    pub fn still(frame: &image::RgbImage) -> Self {
+        Self::Still(rgb_to_yuv420(frame).into())
+    }
+}
+
 pub struct CompositorOpts {
     pub input_aac: Arc<AtomicBool>,
     pub source_cache: crate::gpu_pipeline::SourceCache,
@@ -388,11 +394,12 @@ fn rgb_to_yuv420(rgb: &image::RgbImage) -> Vec<u8> {
     out
 }
 
+/// The pause screen as viewers get it.
 pub fn load_slate_still(
     app: &AppHandle,
     spec: &ProgramSpec,
     path: Option<&std::path::Path>,
-) -> Vec<u8> {
+) -> image::RgbImage {
     let candidate = path.map(|p| p.to_path_buf()).or_else(|| {
         app.path()
             .app_config_dir()
@@ -401,15 +408,13 @@ pub fn load_slate_still(
     });
     if let Some(p) = candidate {
         if let Ok(img) = crate::pause_card::open_picture(&p) {
-            let rgb = img
+            return img
                 .resize_to_fill(spec.w, spec.h, image::imageops::FilterType::Triangle)
                 .to_rgb8();
-            return rgb_to_yuv420(&rgb);
         }
     }
     log::warn!("compositor: missing or invalid slate; using a solid color");
-    let solid = image::RgbImage::from_pixel(spec.w, spec.h, image::Rgb([20, 16, 10]));
-    rgb_to_yuv420(&solid)
+    image::RgbImage::from_pixel(spec.w, spec.h, image::Rgb([20, 16, 10]))
 }
 
 /// Wait for real OBS content before first publishing; keep output continuous afterward.

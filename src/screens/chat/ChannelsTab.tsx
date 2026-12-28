@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Plus, RefreshCw, Wifi, X } from "lucide-react";
 import { Button, ExperimentalBadge, PlatformGlyph } from "../../components/ui";
 import { bold, useT } from "../../lib/i18n";
+import { removeListed } from "../../lib/removal";
 import { useStore } from "../../lib/store";
-import { toast } from "../../lib/toast";
 import type { ChatPlatform, ChatSource } from "../../lib/types";
-import { errMsg, uid } from "../../lib/utils";
+import { uid } from "../../lib/utils";
 import { CHAT_PROVIDERS } from "../../platforms";
 import { CHAT_UI } from "../../platforms/ui";
 import { ToggleRow } from "./primitives";
@@ -36,17 +36,12 @@ export function ChannelsTab() {
     setSettings({
       chatSources: sources.map((x) => (x.id === id ? { ...x, ...patch } : x)),
     });
-  const remove = async (id: string) => {
-    try {
-      await useStore.getState().clearChatSendToken(id);
-      const current = useStore.getState().config?.settings.chatSources ?? [];
-      setSettings({
-        chatSources: current.filter((source) => source.id !== id),
-      });
-    } catch (error) {
-      toast.error(errMsg(error));
-    }
-  };
+  const remove = ({ id, name, value, hasSendToken }: ChatSource) =>
+    removeListed("chatSources", id, {
+      name: name.trim() || value.trim(),
+      t,
+      secret: hasSendToken ? `chat_send_${id}` : undefined,
+    });
   const addEmpty = (platform: ChatPlatform) => {
     add({ id: uid("src"), platform, value: "", name: "", enabled: true });
     setAdding(false);
@@ -124,7 +119,7 @@ export function ChannelsTab() {
               key={source.id}
               src={source}
               onChange={(patch) => update(source.id, patch)}
-              onRemove={() => void remove(source.id)}
+              onRemove={() => remove(source)}
             />
           ))}
         </div>

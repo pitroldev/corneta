@@ -6,18 +6,18 @@ import { Button, IconButton, Toggle } from "../../components/ui";
 import { api } from "../../lib/api";
 import { COUNTER_ICONS } from "../../lib/counterIcons";
 import {
+  byShortcut,
   COUNTER_PRESETS,
   MAX_COUNTER_NAME,
   MAX_COUNTERS,
   withCounter,
-  withoutCounter,
 } from "../../lib/counters";
 import { useT } from "../../lib/i18n";
+import { makeRoom, removeCounter } from "../../lib/removal";
 import { shortcutLabel } from "../../lib/shortcuts";
 import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
 import type { AppSettings, Counter, CounterState } from "../../lib/types";
-import { useConfirm } from "../../lib/useConfirm";
 import { useCounters } from "../../lib/useCounters";
 import { draftInputProps, useDraft } from "../../lib/useDraft";
 import { cn, errMsg } from "../../lib/utils";
@@ -39,7 +39,10 @@ export function NewCounter({ settings, setSettings }: Props) {
           <Button
             key={icon}
             size="sm"
-            onClick={() => setSettings(withCounter(settings, icon, t(name)))}
+            onClick={() => {
+              makeRoom("counters");
+              setSettings(withCounter(settings, icon, t(name)));
+            }}
           >
             <Plus className="size-3.5 text-ink-faint" aria-hidden />
             <Icon className="size-4" aria-hidden />
@@ -66,6 +69,7 @@ export function CounterList({ settings, setSettings }: Props) {
               ...counter,
               value: states.find(({ id }) => id === counter.id)?.value ?? 0,
             }}
+            keys={counter === byShortcut(counters)}
             onChange={(patch) =>
               setSettings({
                 counters: counters.map((other) =>
@@ -73,7 +77,6 @@ export function CounterList({ settings, setSettings }: Props) {
                 ),
               })
             }
-            onRemove={() => setSettings(withoutCounter(settings, counter.id))}
           />
         ))}
       </ul>
@@ -87,31 +90,37 @@ export function CounterList({ settings, setSettings }: Props) {
 
 function CounterRow({
   counter,
+  keys,
   onChange,
-  onRemove,
 }: {
   counter: CounterState;
+  /** The keyboard shortcuts change this one. */
+  keys: boolean;
   onChange: (patch: Partial<Counter>) => void;
-  onRemove: () => void;
 }) {
   const t = useT();
   const { id, name, icon, shown, value } = counter;
-  const removal = useConfirm();
   const nameDraft = useDraft(
     name,
     (next) => onChange({ name: next }),
     (next) => next.trim() || name,
   );
-  const put = (number: number) =>
-    api
-      .setCounter(id, number)
-      .catch((error: unknown) => void toast.error(errMsg(error)));
+  const put = async (number: number, done?: () => void) => {
+    try {
+      await api.setCounter(id, number);
+      done?.();
+    } catch (error) {
+      toast.error(errMsg(error));
+    }
+  };
   const zero = () =>
-    void put(0).then(() =>
-      toast.action(
-        t("counter.zeroed", { name }),
+    void put(0, () =>
+      toast.deleted(
+        {
+          message: t("counter.zeroed", { name }),
+          bringBack: () => void put(value),
+        },
         t("core.undo"),
-        () => void put(value),
       ),
     );
   const Icon = COUNTER_ICONS[icon];
@@ -143,7 +152,7 @@ function CounterRow({
         aria-label={t("counter.name")}
         className="h-9 min-w-24 flex-1 rounded-md border-2 border-transparent bg-transparent px-2 font-display text-sm font-bold text-ink outline-none hover:border-border focus:border-brass"
       />
-      <CounterStepper counter={counter} quiet />
+      <CounterStepper counter={counter} quiet keys={keys} />
       <IconButton
         label={t("counter.zero", { name })}
         disabled={value === 0}
@@ -152,43 +161,25 @@ function CounterRow({
         <RotateCcw className="size-4" aria-hidden />
       </IconButton>
       <span className="flex w-56 shrink-0 items-center justify-end gap-2">
-        {/* The question takes the place of these, so nothing else on the line moves. */}
-        {!removal.armed && (
-          <>
-            <span
-              className={cn(
-                "min-w-0 text-right text-xs font-bold leading-tight",
-                shown ? "text-ink" : "text-ink-muted",
-              )}
-            >
-              {t(
-                shown
-                  ? "chat.overlay.chats.shown"
-                  : "chat.overlay.chats.hidden",
-              )}
-            </span>
-            <Toggle
-              checked={shown}
-              onChange={(next) => onChange({ shown: next })}
-              label={t("counter.show", { name })}
-            />
-          </>
-        )}
-        <Button
-          size="sm"
-          variant={removal.armed ? "danger" : "ghost"}
-          title={t("counter.remove", { name })}
-          className={cn("h-9 rounded-md", !removal.armed && "w-9 px-0")}
-          onClick={() => {
-            if (removal.confirm()) onRemove();
-          }}
-        >
-          {removal.armed ? (
-            t("chat.common.removeConfirm")
-          ) : (
-            <Trash2 className="size-4" aria-hidden />
+        <span
+          className={cn(
+            "min-w-0 text-right text-xs font-bold leading-tight",
+            shown ? "text-ink" : "text-ink-muted",
           )}
-        </Button>
+        >
+          {t(shown ? "chat.overlay.chats.shown" : "chat.overlay.chats.hidden")}
+        </span>
+        <Toggle
+          checked={shown}
+          onChange={(next) => onChange({ shown: next })}
+          label={t("counter.show", { name })}
+        />
+        <IconButton
+          label={t("counter.remove", { name })}
+          onClick={() => removeCounter(counter, t)}
+        >
+          <Trash2 className="size-4" aria-hidden />
+        </IconButton>
       </span>
     </li>
   );
@@ -262,7 +253,11 @@ export function QuickCounter({ counters }: { counters: CounterState[] }) {
           ))}
         </Popup>
       )}
-      <CounterStepper counter={counter} quiet />
+      <CounterStepper
+        counter={counter}
+        quiet
+        keys={counter === byShortcut(counters)}
+      />
     </span>
   );
 }

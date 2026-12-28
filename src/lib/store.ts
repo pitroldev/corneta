@@ -2,10 +2,12 @@ import { create } from "zustand";
 import { api } from "./api";
 import { encoderApp } from "./encoder";
 import * as cfgOps from "./configOps";
+import { isHeld, markSecret } from "./leftSecrets";
 import { createChatSlice } from "./store/chat";
 import { createLiveSlice } from "./store/live";
 import { createNavigationSlice } from "./store/navigation";
 import { createOauthSlice } from "./store/oauth";
+import { withMarked } from "./setupPicks";
 import type { State, T } from "./store/types";
 import { addStep, capture } from "./telemetry";
 import {
@@ -21,6 +23,7 @@ import type {
   ObsCheck,
   Target,
 } from "./types";
+import { heardAgo } from "./pageClock";
 import { errMsg, uid } from "./utils";
 import { createObsCoordinator, ObsConfigSaveError } from "./obsCoordinator";
 
@@ -110,6 +113,8 @@ async function readConfig(t: T): Promise<AppConfig> {
 }
 
 export const useStore = create<State>((set, get) => {
+  /** The platforms of each profile in their order, with the removed ones: any can be the first back. */
+  const orders = new Map<string, string[]>();
   let uploadTask: Promise<void> | null = null;
   // Queue writes immediately and in order; asynchronous beforeunload is not reliable in WebView.
   // Edits made while a save is in flight collapse into one follow-up save of the latest config.
@@ -317,6 +322,8 @@ export const useStore = create<State>((set, get) => {
     bindEngine(t) {
       const onVideoStall = () => toast.error(t("core.video.stalled"));
       return api.subscribe((snapshot) => {
+        heardAgo(snapshot.startedAt, snapshot.liveMs);
+        heardAgo(snapshot.brbSince, snapshot.brbMs);
         const news = live.hear(snapshot);
         if (!news) return;
         const previousSnapshot = get().snapshot;
@@ -409,10 +416,10 @@ export const useStore = create<State>((set, get) => {
       persist(next);
       return id;
     },
-    setPlatforms(ids) {
+    markPlatforms(marked, own) {
       const config = get().config;
       if (!config) return;
-      persist(cfgOps.syncTargetsToPlatforms(config, ids));
+      persist(withMarked(config, marked, own));
     },
     updateTarget(id, patch) {
       const config = get().config;
@@ -421,14 +428,25 @@ export const useStore = create<State>((set, get) => {
     },
     removeTarget(id) {
       const config = get().config;
-      if (!config) return;
-      const { config: next, removed } = cfgOps.removeTarget(config, id);
-      // Keep the vault key so undo can restore the destination completely.
-      if (removed)
-        set({
-          removedTarget: { ...removed, profileId: config.activeProfileId },
-        });
-      persist(next);
+      const target = config?.targets.find((one) => one.id === id);
+      if (!config || !target) return;
+      const profileId = config.activeProfileId;
+      const order = cfgOps.withMissing(
+        orders.get(profileId) ?? [],
+        cfgOps.idsOf(config.targets),
+      );
+      orders.set(profileId, order);
+      persist(cfgOps.removeTarget(config, id));
+      return {
+        target,
+        order,
+        bringBack() {
+          const now = get().config;
+          if (!now) return;
+          const back = cfgOps.insertTarget(now, target, order, profileId);
+          if (back !== now) persist(back);
+        },
+      };
     },
     async joinTarget(id) {
       // The engine reads the file, as at the start.
@@ -458,15 +476,6 @@ export const useStore = create<State>((set, get) => {
       if (!config) return;
       const next = cfgOps.moveTarget(config, id, dir);
       if (next !== config) persist(next);
-    },
-    removedTarget: null,
-    undoRemoveTarget() {
-      const { config, removedTarget } = get();
-      if (!config || removedTarget?.profileId !== config.activeProfileId)
-        return;
-      set({ removedTarget: null });
-      const { target, index } = removedTarget;
-      persist(cfgOps.insertTarget(config, target, index));
     },
     setMode(mode) {
       const config = get().config;
@@ -511,7 +520,25 @@ export const useStore = create<State>((set, get) => {
       const config = get().config;
       if (!config) return;
       const next = cfgOps.removeProfile(config, id);
-      if (next !== config) persist(next);
+      if (next === config) return;
+      const { profiles, activeProfileId } = cfgOps.withActiveProfile(config);
+      const index = profiles.findIndex((profile) => profile.id === id);
+      const wasActive = activeProfileId === id;
+      persist(next);
+      return () => {
+        const now = get().config;
+        if (!now) return;
+        // A live that started meanwhile keeps the platforms it started with.
+        const { state } = get().snapshot;
+        const running = state === "live" || state === "starting";
+        const back = cfgOps.insertProfile(
+          now,
+          profiles[index],
+          index,
+          wasActive && !running,
+        );
+        if (back !== now) persist(back);
+      };
     },
     renameProfile(id, name) {
       const config = get().config;
@@ -543,6 +570,18 @@ export const useStore = create<State>((set, get) => {
       await api.clearKey(id);
       keyChanged();
       get().updateTarget(id, { hasKey: false });
+    },
+    async forgetKey(id) {
+      try {
+        // The native side goes by the file, and keeps a key that is still in use there.
+        await flushSave();
+        // Something else with it may have been deleted meanwhile, and can still come back.
+        if (isHeld(id)) return;
+        await api.forgetKey(id);
+        if (!isHeld(id)) markSecret(id, false);
+      } catch (error) {
+        toast.error(errMsg(error));
+      }
     },
     async refreshEncoders() {
       if (get().encoders.length > 0) return;

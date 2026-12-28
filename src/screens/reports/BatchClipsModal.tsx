@@ -1,858 +1,608 @@
-import { OptionCheck } from "../../components/OptionCheck";
-import { SmartCut } from "./SmartCut";
-import { limits, preflight } from "../../lib/export/preflight";
-import { useEffect, useMemo, useState, useRef } from "react";
 import {
-  CheckCircle2,
-  Film,
-  FolderOpen,
-  Scissors,
-  Smartphone,
-  X,
-} from "lucide-react";
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { MoreHorizontal, Pause, Play, X } from "lucide-react";
 import { Modal } from "../../components/Modal";
-import { Button } from "../../components/ui";
+import { MenuItem, MenuNote, Popup } from "../../components/Popup";
+import { Tooltip } from "../../components/Tooltip";
+import { Button, IconButton } from "../../components/ui";
+import { api } from "../../lib/api";
 import {
-  api,
-  type BatchClipResult,
-  type ClipExportFormat,
-  type ClipProgressEvent,
-} from "../../lib/api";
-import {
-  clipSelection,
-  planMomentClips,
-  REACTION_WINDOW,
-  type Moment,
-  type MomentKind,
-} from "../../lib/export/moments";
-import { useI18n, type MessageKey } from "../../lib/i18n";
+  CUT_WINDOWS,
+  cutBytes,
+  cutLength,
+  cutNotice,
+  cutSlices,
+  cutSlug,
+  cutsWith,
+  jumpsInside,
+  limits,
+  planCuts,
+  resizeCut,
+  sameNotice,
+  slicesLength,
+  suggestedCuts,
+  takesAll,
+  worstNotice,
+  type Cut,
+  type WorstNotice,
+} from "../../lib/export/cuts";
+import type { Moment } from "../../lib/export/moments";
+import { I18nProvider, useI18n } from "../../lib/i18n";
 import type { ReplayIndex } from "../../lib/replay";
-import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
-import type { Reframe } from "../../lib/types";
-import { cn, errMsg } from "../../lib/utils";
+import { errMsg } from "../../lib/utils";
+import { chooseForCuts, useCutChoices } from "./cuts/choices";
+import { CutLine } from "./cuts/CutLine";
+import { CutRow, type RowState } from "./cuts/CutRow";
+import { CutStage } from "./cuts/CutStage";
+import { folderName, savedNews, type CutNews } from "./cuts/news";
+import { SaveCuts, ShapeChoice } from "./cuts/SaveCuts";
+import { saveCuts, useSaving } from "./cuts/saving";
+import { lookAt, NOTICE, tellAbove, useOnAir } from "./cuts/shared";
+import { Strip } from "./cuts/Strip";
+import { useCutVideo } from "./cuts/useCutVideo";
+import { useFramings } from "./cuts/useFramings";
+import { useHdrFiles } from "./cuts/useHdrFiles";
+import { usePictures } from "./cuts/usePictures";
 
-interface WindowPreset {
-  id: "30-15" | "15-30" | "20-40" | "30-60";
-  preMs: number;
-  postMs: number;
-}
-
-const WINDOW_PRESETS: readonly WindowPreset[] = [
-  { id: "30-15", ...REACTION_WINDOW },
-  { id: "15-30", preMs: 15_000, postMs: 30_000 },
-  { id: "20-40", preMs: 20_000, postMs: 40_000 },
-  { id: "30-60", preMs: 30_000, postMs: 60_000 },
-];
-
-const KIND_KEY: Record<MomentKind, MessageKey> = {
-  marker: "reports.moments.kind.marker",
-  chat: "reports.moments.kind.chat",
-  raid: "reports.moments.kind.raid",
-  viewers: "reports.moments.kind.viewers",
-  alert: "reports.moments.kind.alert",
-};
-
-function formatClock(ms: number): string {
-  const totalSec = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(totalSec / 3600);
-  const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
-  const s = String(totalSec % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
-}
-
-export function BatchClipsModal({
-  moments,
-  replayIndex,
-  onClose,
-}: {
+interface CutsProps {
   moments: readonly Moment[];
   replayIndex: ReplayIndex;
+  /** The name of the live. */
+  title?: string;
+  /** Which ones start marked: all of them, or the ones worth it when nobody chose. */
+  start?: "all" | "suggested";
   onClose: () => void;
-}) {
-  const { t, tp, fmt } = useI18n();
-  const config = useStore((state) => state.config);
-  const liveState = useStore((state) => state.snapshot.state);
-  const isLive = liveState === "live" || liveState === "starting";
+}
 
-  const hasMarkers = moments.some((m) => m.kind === "marker");
-  const hasSuggestions = moments.some((m) => m.kind === "chat");
-  const [selected, setSelected] = useState(() => clipSelection(moments));
-  const [chosenPreset, setPresetId] = useState<WindowPreset["id"] | null>(null);
-  const [format, setFormat] = useState<ClipExportFormat>("copy");
-  const [reframes, setReframes] = useState<Record<string, Reframe>>({});
-  const [drafts, setDrafts] = useState<Record<string, Reframe>>({});
-  const [review, setReview] = useState("");
-  const editor = useRef<HTMLDivElement>(null);
-  function edit(id: string, value?: Reframe) {
-    setDrafts((prev) => {
-      const next = { ...prev };
-      if (value) next[id] = value;
-      else delete next[id];
-      return next;
-    });
-  }
-  const batch = useRef({ offset: 0, total: 0, failed: 0 });
-  const requested = useRef(false);
-  const [preparing, setPreparing] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
-  const [progress, setProgress] = useState<ClipProgressEvent | null>(null);
-  const [result, setResult] = useState<BatchClipResult | null>(null);
-
-  useEffect(() => {
-    const unsubscribe = api.subscribeClipsProgress((next) => {
-      const { offset, total, failed } = batch.current;
-      if (total)
-        setProgress({
-          ...next,
-          total,
-          done: next.done + offset,
-          failed: failed + (next.failed ?? 0),
-        });
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, []);
-
-  // Reuse the configured portrait reframe (single or split camera + gameplay) when available.
-  const verticalReframe = useMemo<Reframe | null>(() => {
-    const targets = config?.targets ?? [];
-    const withReframe =
-      targets.find(
-        (target) =>
-          target.enabled &&
-          target.encoding.preset &&
-          target.encoding.preset.height > target.encoding.preset.width &&
-          target.encoding.reframe,
-      ) ?? targets.find((target) => target.encoding.reframe);
-    return withReframe?.encoding.reframe ?? null;
-  }, [config]);
-
-  const selectedMoments = useMemo(
-    () => moments.filter((_, idx) => selected.has(idx)),
-    [moments, selected],
+/** Several cuts at once, each with its own stretch and framing. It opens over any screen. */
+export function BatchClipsModal(props: CutsProps) {
+  const { locale } = useI18n();
+  return (
+    <I18nProvider language={locale} scope="reports">
+      <Cuts {...props} />
+    </I18nProvider>
   );
-  // Reactions arrive after the scene, including the platform's stream delay.
-  const reactionsOnly =
-    selectedMoments.length > 0 &&
-    selectedMoments.every((m) => m.kind === "chat");
-  const presetId = chosenPreset ?? (reactionsOnly ? "30-15" : "15-30");
-  const preset =
-    WINDOW_PRESETS.find((item) => item.id === presetId) ?? WINDOW_PRESETS[0];
+}
 
-  const planned = useMemo(
-    () =>
-      planMomentClips(selectedMoments, replayIndex, {
-        preMs: preset.preMs,
-        postMs: preset.postMs,
-        mergeGapMs: 5_000,
-        fallbackLabel: t("reports.moments.kind.marker"),
-      }),
-    [selectedMoments, replayIndex, preset.preMs, preset.postMs, t],
-  );
-
-  const pending =
-    format === "vertical" ? planned.filter((c) => drafts[c.id]) : [];
-  function resolvePending(apply: boolean) {
-    if (apply)
-      setReframes((prev) => ({
-        ...prev,
-        ...Object.fromEntries(pending.map((c) => [c.id, drafts[c.id]])),
-      }));
-    setDrafts((prev) => {
-      const next = { ...prev };
-      for (const clip of pending) delete next[clip.id];
-      return next;
-    });
-  }
-  const totalDurationMs = useMemo(
-    () => planned.reduce((acc, clip) => acc + clip.durationMs, 0),
-    [planned],
-  );
-  // Rough estimate: ~0.9 MB/s (~7.2 Mbps) for copy or ~1.0 MB/s (~8 Mbps) for 9:16 H.264.
-  const approxMb = Math.max(
-    1,
-    Math.round((totalDurationMs / 1000) * (format === "vertical" ? 1.0 : 0.9)),
-  );
-  const plan = useMemo(() => preflight(planned), [planned]);
-  const mergedCount = Math.max(0, selectedMoments.length - planned.length);
-  const isSplitReframe = verticalReframe?.layout === "split";
-
-  const toggleIndex = (idx: number) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
-      return next;
-    });
-  };
-
-  const selectAll = () => {
-    setSelected(new Set(moments.map((_, idx) => idx)));
-  };
-
-  const selectNone = () => {
-    setSelected(new Set());
-  };
-
-  const startExport = async (retry = false) => {
-    if (
-      running ||
-      preparing ||
-      !planned.length ||
-      plan.invalid ||
-      pending.length
-    )
-      return;
-    if (format === "vertical" && isLive) {
-      toast.error(t("reports.clips.liveBlocked"));
-      return;
-    }
-    const tasks = retry
-      ? planned.filter((c) => result?.failures?.some((f) => f.slug === c.slug))
-      : planned;
-    if (!tasks.length) return;
-    const saved = retry && result ? [...result.saved] : [];
-    const failures: NonNullable<BatchClipResult["failures"]> = [];
-    let dir = "";
-    let offset = 0;
-    requested.current = false;
-    setPreparing(true);
-    try {
-      dir = (retry ? result?.dir : await api.recordPickDir()) ?? "";
-      if (!dir) return;
-      const required = preflight(tasks).required;
-      const { freeBytes, ok } = await api.recordCheckDir(dir);
-      if (!ok) {
-        toast.error(t("reports.clips.invalidFolder"));
-        return;
-      }
-      if (freeBytes != null && freeBytes < required) {
-        toast.error(
-          t("reports.clips.needMore", {
-            mb: fmt.num(Math.ceil((required - freeBytes) / 1e6)),
-          }),
-        );
-        return;
-      }
-      setPreparing(false);
-      setRunning(true);
-      setCancelling(false);
-      setResult(null);
-      setProgress({ done: 0, total: tasks.length, currentName: "" });
-      let cancelled = false;
-      while (offset < tasks.length && !requested.current) {
-        const clips = tasks.slice(offset, offset + limits.maxClips);
-        batch.current = {
-          offset,
-          total: tasks.length,
-          failed: failures.length,
-        };
-        const res = await api.exportClipsBatch(
-          dir,
-          clips.map(({ id, slug, slices }) => ({
-            slug,
-            slices,
-            reframe: format === "vertical" ? reframes[id] : undefined,
-          })),
-          format,
-          format === "vertical" ? verticalReframe : null,
-        );
-        saved.push(...res.saved);
-        failures.push(...(res.failures ?? []));
-        offset += clips.length;
-        if (res.cancelled) {
-          cancelled = true;
-          break;
-        }
-      }
-      cancelled ||= offset < tasks.length;
-      setResult({ dir, saved, failures, failed: failures.length, cancelled });
-      if (cancelled)
-        toast.info(tp("reports.clips.result.cancelled", saved.length));
-      else if (failures.length)
-        toast.error(
-          t("reports.clips.result.partial", {
-            saved: saved.length,
-            failed: failures.length,
-          }),
-        );
-      else toast.success(tp("reports.clips.result.done", saved.length));
-    } catch (error) {
-      if (dir && (offset > 0 || retry)) {
-        failures.push(
-          ...tasks
-            .slice(offset)
-            .map((c) => ({ slug: c.slug, reason: errMsg(error) })),
-        );
-        setResult({
-          dir,
-          saved,
-          failures,
-          failed: failures.length,
-          cancelled: false,
-        });
-      }
-      toast.error(errMsg(error));
-    } finally {
-      batch.current = { offset: 0, total: 0, failed: 0 };
-      setPreparing(false);
-      setRunning(false);
-      setCancelling(false);
-    }
-  };
-
-  const cancelExport = async () => {
-    if (!running || cancelling) return;
-    requested.current = true;
-    setCancelling(true);
-    try {
-      await api.cancelClipsBatch();
-    } catch (error) {
-      requested.current = false;
-      setCancelling(false);
-      toast.error(errMsg(error));
-    }
-  };
-
-  const openFolder = async () => {
-    try {
-      await api.openClipsExportFolder();
-    } catch (error) {
-      toast.error(errMsg(error));
-    }
-  };
-
-  const handleClose = () => {
-    if (running || preparing) return;
-    onClose();
-  };
-
-  const pct =
-    progress && progress.total > 0
-      ? Math.min(100, Math.round((progress.done / progress.total) * 100))
-      : 0;
-
+function Cuts({
+  moments,
+  replayIndex: replay,
+  title,
+  start = "all",
+  onClose,
+}: CutsProps) {
+  const { t } = useI18n();
+  const [cuts, setCuts] = useState(() => planCuts(moments, replay));
+  const [saving, setSaving] = useState(false);
   return (
     <Modal
-      title={t("reports.clips.modal.title")}
-      onClose={handleClose}
-      className="max-w-2xl rounded-xl bg-surface p-5 sm:p-6 pop"
+      title={t("cut.several")}
+      onClose={onClose}
+      lockOutside={saving}
+      className="max-w-[1000px] rounded-xl bg-surface pop"
     >
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-xl">
-            <Film className="size-5 text-brass" aria-hidden />
-            {t("reports.clips.modal.title")}
-          </h3>
-          <p className="mt-1 text-xs text-ink-muted">
-            {t("reports.clips.modal.subtitle")}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={running || preparing}
-          onClick={handleClose}
-          aria-label={t("encoding.close")}
-          title={t("encoding.close")}
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
-
-      {result ? (
-        <div className="rounded-lg border border-border-soft bg-surface-2/70 p-4">
-          <div className="flex items-start gap-3">
-            <CheckCircle2
-              className={cn(
-                "mt-0.5 size-5 shrink-0",
-                result.failed || result.cancelled ? "text-brass" : "text-ok",
-              )}
-              aria-hidden
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-ink">
-                {result.cancelled
-                  ? tp("reports.clips.result.cancelled", result.saved.length)
-                  : result.failed > 0
-                    ? t("reports.clips.result.partial", {
-                        saved: result.saved.length,
-                        failed: result.failed,
-                      })
-                    : tp("reports.clips.result.done", result.saved.length)}
-              </p>
-              <p className="mt-1 truncate text-xs text-ink-muted">
-                {result.dir}
-              </p>
-            </div>
-          </div>
-          {!!result.failures?.length && (
-            <ul className="mt-3 max-h-44 overflow-y-auto text-sm" role="status">
-              {result.failures.map((f) => (
-                <li className="break-words" key={f.slug}>
-                  <b>{f.slug}</b> · {f.reason}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
-            {!!result.failures?.length && (
-              <Button
-                size="sm"
-                variant="primary"
-                loading={preparing}
-                disabled={preparing}
-                onClick={() => void startExport(true)}
-              >
-                {t("reports.clips.retry", { count: result.failures.length })}
-              </Button>
-            )}
-            {result.saved.length > 0 ? (
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => void openFolder()}
-              >
-                <FolderOpen className="size-4" />
-                {t("reports.clips.openFolder")}
-              </Button>
-            ) : null}
-            <Button size="sm" variant="subtle" onClick={() => setResult(null)}>
-              {t("reports.clips.exportMore")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={handleClose}>
-              {t("encoding.close")}
-            </Button>
-          </div>
-        </div>
+      {cuts.length ? (
+        <Editor
+          cuts={cuts}
+          setCuts={setCuts}
+          replay={replay}
+          title={title}
+          start={start}
+          saving={saving}
+          setSaving={setSaving}
+          onClose={onClose}
+        />
       ) : (
-        <div className="space-y-4">
-          <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
-                {t("reports.clips.select.heading", {
-                  selected: selectedMoments.length,
-                  total: moments.length,
-                })}
-              </span>
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                {hasMarkers ? (
-                  <button
-                    type="button"
-                    disabled={running}
-                    onClick={() =>
-                      setSelected(clipSelection(moments, "marker"))
-                    }
-                    className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
-                  >
-                    {t("reports.clips.select.markers")}
-                  </button>
-                ) : null}
-                {hasSuggestions && moments.some((m) => m.kind !== "chat") ? (
-                  <button
-                    type="button"
-                    disabled={running}
-                    onClick={() => setSelected(clipSelection(moments, "chat"))}
-                    className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
-                  >
-                    {t("reports.clips.select.suggestions")}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={running}
-                  onClick={selectAll}
-                  className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
-                >
-                  {t("reports.clips.select.all")}
-                </button>
-                <button
-                  type="button"
-                  disabled={running}
-                  onClick={selectNone}
-                  className="rounded px-2 py-0.5 font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink disabled:opacity-50"
-                >
-                  {t("reports.clips.select.none")}
-                </button>
-              </div>
-            </div>
-
-            {!hasMarkers && !hasSuggestions ? (
-              <p className="mb-2 text-xs text-ink-muted">
-                {t("reports.clips.select.noReaction")}
-              </p>
-            ) : null}
-            <div className="max-h-48 divide-y divide-border-soft overflow-y-auto rounded-lg border border-border-soft bg-surface-2/50">
-              {moments.map((moment, idx) => {
-                const checked = selected.has(idx);
-                return (
-                  <OptionCheck
-                    key={idx}
-                    className="mt-0 rounded-none text-left hover:bg-surface-3"
-                    disabled={running}
-                    checked={checked}
-                    onToggle={() => toggleIndex(idx)}
-                    title={
-                      formatClock(moment.ms) +
-                      " · " +
-                      (moment.label || t(KIND_KEY[moment.kind]))
-                    }
-                    desc={" · " + t(KIND_KEY[moment.kind])}
-                  />
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-faint">
-                {t("reports.clips.window.label")}
-              </span>
-              <div className="flex flex-col gap-1.5">
-                {WINDOW_PRESETS.map((item) => {
-                  const active = item.id === presetId;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      disabled={running}
-                      aria-pressed={active}
-                      onClick={() => setPresetId(item.id)}
-                      className={cn(
-                        "rounded-lg border px-3 py-2 text-left text-xs font-bold transition-colors disabled:opacity-50",
-                        active
-                          ? "border-brass bg-brass/12 text-ink"
-                          : "border-border-soft bg-surface-2/60 text-ink-muted hover:border-border hover:text-ink",
-                      )}
-                    >
-                      {t("reports.clips.window.option", {
-                        pre: item.preMs / 1000,
-                        post: item.postMs / 1000,
-                      })}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-faint">
-                {t("reports.clips.format.label")}
-              </span>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  type="button"
-                  disabled={running}
-                  aria-pressed={format === "copy"}
-                  onClick={() => setFormat("copy")}
-                  className={cn(
-                    "flex items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-50",
-                    format === "copy"
-                      ? "border-brass bg-brass/12 text-ink"
-                      : "border-border-soft bg-surface-2/60 text-ink-muted hover:border-border hover:text-ink",
-                  )}
-                >
-                  <Scissors
-                    className="mt-0.5 size-4 shrink-0 text-brass"
-                    aria-hidden
-                  />
-                  <span>
-                    <span className="block text-xs font-bold">
-                      {t("reports.clips.format.copy.title")}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] font-normal text-ink-muted">
-                      {t("reports.clips.format.copy.desc")}
-                    </span>
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={running || isLive}
-                  aria-pressed={format === "vertical"}
-                  onClick={() => setFormat("vertical")}
-                  className={cn(
-                    "flex items-start gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-50",
-                    format === "vertical"
-                      ? "border-brass bg-brass/12 text-ink"
-                      : "border-border-soft bg-surface-2/60 text-ink-muted hover:border-border hover:text-ink",
-                  )}
-                >
-                  <Smartphone
-                    className="mt-0.5 size-4 shrink-0 text-brass"
-                    aria-hidden
-                  />
-                  <span>
-                    <span className="block text-xs font-bold">
-                      {t("reports.clips.format.vertical.title")}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] font-normal text-ink-muted">
-                      {isLive
-                        ? t("reports.clips.liveBlocked")
-                        : isSplitReframe
-                          ? t("reports.clips.format.vertical.splitDesc")
-                          : t("reports.clips.format.vertical.desc")}
-                    </span>
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {format === "vertical" &&
-            planned.length > 0 &&
-            !isLive &&
-            !preparing &&
-            !running && (
-              <div ref={editor} tabIndex={-1}>
-                <SmartCut
-                  selected={review}
-                  select={setReview}
-                  drafts={drafts}
-                  edit={edit}
-                  clips={planned}
-                  applied={reframes}
-                  update={(id, r) => {
-                    edit(id);
-                    setReframes((prev) => {
-                      const next = { ...prev };
-                      if (r) next[id] = r;
-                      else delete next[id];
-                      return next;
-                    });
-                  }}
-                />
-              </div>
-            )}
-          <div className="space-y-2.5 rounded-lg border border-border-soft bg-surface-2/60 px-3.5 py-2.5 text-xs text-ink-muted">
-            {planned.length > 0 && replayIndex.totalMs > 0 ? (
-              <div>
-                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="font-bold uppercase tracking-wide text-ink-faint">
-                    {t("reports.clips.timeline.label", {
-                      dur: formatClock(replayIndex.totalMs),
-                    })}
-                  </span>
-                  <span className="flex items-center gap-3 text-ink-muted">
-                    <span className="inline-flex items-center gap-1">
-                      <span
-                        className="inline-block size-2 rounded-[2px] bg-brass"
-                        aria-hidden
-                      />
-                      {t("reports.clips.timeline.single")}
-                    </span>
-                    {mergedCount > 0 ? (
-                      <span className="inline-flex items-center gap-1">
-                        <span
-                          className="inline-block size-2 rounded-[2px] bg-tomato"
-                          aria-hidden
-                        />
-                        {t("reports.clips.timeline.merged")}
-                      </span>
-                    ) : null}
-                  </span>
-                </div>
-                <div
-                  className="relative h-5 w-full overflow-hidden rounded border border-border bg-surface"
-                  role="img"
-                  aria-label={t("reports.clips.timeline.label", {
-                    dur: formatClock(replayIndex.totalMs),
-                  })}
-                >
-                  {planned.map((clip) => {
-                    const leftPct = Math.max(
-                      0,
-                      Math.min(
-                        98,
-                        (clip.startGlobalMs / replayIndex.totalMs) * 100,
-                      ),
-                    );
-                    const widthPct = Math.max(
-                      1.8,
-                      Math.min(
-                        100 - leftPct,
-                        (clip.durationMs / replayIndex.totalMs) * 100,
-                      ),
-                    );
-                    const merged = clip.momentCount > 1;
-                    return (
-                      <span
-                        key={clip.id}
-                        title={`${clip.label} (${formatClock(clip.startGlobalMs)}–${formatClock(clip.endGlobalMs)})`}
-                        className={cn(
-                          "absolute inset-y-1 rounded-[2px] transition-[left,width] duration-150",
-                          merged ? "bg-tomato" : "bg-brass",
-                        )}
-                        style={{
-                          left: `${leftPct}%`,
-                          width: `${widthPct}%`,
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {planned.length > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-ink">
-                  {tp("reports.clips.summary.count", planned.length)}
-                  {mergedCount > 0
-                    ? ` · ${tp("reports.clips.summary.merged", mergedCount)}`
-                    : null}
-                </span>
-                <span className="tabular-nums">
-                  {t("reports.clips.summary.estimate", {
-                    dur: formatClock(totalDurationMs),
-                    mb: fmt.num(approxMb),
-                    free: fmt.num(Math.ceil(plan.required / 1e6)),
-                  })}
-                </span>
-              </div>
-            ) : (
-              <span>{t("reports.clips.summary.empty")}</span>
-            )}
-          </div>
-
-          {plan.invalid && (
-            <p role="alert" className="text-sm text-bad">
-              {t("reports.clips.invalid", {
-                name: plan.invalid.slug,
-                max: limits.maxParts,
-              })}
-            </p>
-          )}
-          {running && progress ? (
-            <div className="space-y-2 rounded-lg border border-border-soft bg-surface-2 p-3">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate font-semibold text-ink">
-                  {t("reports.clips.progress.working", {
-                    done: progress.done,
-                    total: progress.total,
-                    active: progress.active ?? 0,
-                    failed: progress.failed ?? 0,
-                  })}
-                </span>
-                <span className="shrink-0 font-mono tabular-nums text-ink-muted">
-                  {pct}%
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label={t("reports.clips.progress.working", {
-                  done: progress.done,
-                  total: progress.total,
-                  active: progress.active ?? 0,
-                  failed: progress.failed ?? 0,
-                })}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={pct}
-                className="h-2 overflow-hidden rounded-full bg-surface-3"
-              >
-                <div
-                  className="h-full bg-brass transition-all duration-150"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface py-2">
-            {!running && planned.length > 0 && (
-              <div className="mr-auto flex flex-col text-xs text-ink-muted">
-                <strong className="text-sm text-ink">
-                  {tp("reports.list.moments", selectedMoments.length)} →{" "}
-                  {tp("cut.files", planned.length)}
-                </strong>
-                <span>
-                  {t(
-                    format === "vertical"
-                      ? "reports.clips.format.vertical.title"
-                      : "reports.clips.format.copy.title",
-                  )}{" "}
-                  · {formatClock(totalDurationMs)}
-                  {mergedCount > 0 &&
-                    " · " + tp("reports.clips.summary.merged", mergedCount)}
-                </span>
-              </div>
-            )}
-            {pending.length > 0 && !isLive ? (
-              <>
-                <div className="min-w-0 text-xs text-warn">
-                  <b>{t("cut.pending", { n: pending.length })}</b>
-                  <div className="max-h-12 overflow-y-auto wrap-anywhere">
-                    {pending.map((c) => c.slug).join(" · ")}
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => resolvePending(false)}
-                >
-                  {t("cut.discard")}
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setReview(pending[0].id);
-                    editor.current?.focus();
-                    editor.current?.scrollIntoView({ block: "start" });
-                  }}
-                >
-                  {t("cut.review")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => resolvePending(true)}
-                >
-                  {t("cut.applyAll")}
-                </Button>
-              </>
-            ) : running ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={cancelling}
-                onClick={() => void cancelExport()}
-              >
-                {cancelling
-                  ? t("reports.clips.cancelling")
-                  : t("reports.clips.cancel")}
-              </Button>
-            ) : (
-              <>
-                <Button size="sm" variant="ghost" onClick={handleClose}>
-                  {t("encoding.close")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  loading={preparing}
-                  disabled={
-                    preparing ||
-                    !planned.length ||
-                    !!plan.invalid ||
-                    (format === "vertical" && isLive)
-                  }
-                  onClick={() => void startExport()}
-                >
-                  <Film className="size-4" />
-                  {plan.batches > 1
-                    ? t("reports.clips.split", { count: plan.batches })
-                    : t("reports.clips.start")}
-                </Button>
-              </>
-            )}
-          </div>
+        <div className="flex items-start gap-4 p-6">
+          <p className="flex-1 text-ink-muted">{t("reports.moments.none")}</p>
+          <CloseButton onClose={onClose} />
         </div>
       )}
     </Modal>
   );
+}
+
+function CloseButton({
+  onClose,
+  disabled = false,
+}: {
+  onClose: () => void;
+  disabled?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <IconButton
+      label={t("cut.several.close")}
+      disabled={disabled}
+      className="-mr-2"
+      onClick={onClose}
+    >
+      <X className="size-5" />
+    </IconButton>
+  );
+}
+
+function Editor({
+  cuts,
+  setCuts,
+  replay,
+  title,
+  start,
+  saving,
+  setSaving,
+  onClose,
+}: {
+  cuts: Cut[];
+  setCuts: (change: (cuts: Cut[]) => Cut[]) => void;
+  replay: ReplayIndex;
+  title?: string;
+  start: "all" | "suggested";
+  saving: boolean;
+  setSaving: (saving: boolean) => void;
+  onClose: () => void;
+}) {
+  const i18n = useI18n();
+  const { t, tp, fmt } = i18n;
+  const onAir = useOnAir();
+  const [marked, setMarked] = useState<ReadonlySet<string>>(() =>
+    start === "all" ? new Set(cuts.map(({ id }) => id)) : suggestedCuts(cuts),
+  );
+  const [picked, setPicked] = useState(
+    () => cuts.find(({ id }) => marked.has(id))?.id ?? cuts[0].id,
+  );
+  const cut = cuts.find(({ id }) => id === picked)!;
+  const [at, setAt] = useState(cut.flags[0]);
+  const video = useCutVideo(replay, at);
+  const look = (ms: number, mark = false) => {
+    setAt(ms);
+    video.show(ms, mark);
+  };
+  const pictures = usePictures();
+  const framings = useFramings(pictures);
+  const { playing, state, size } = video;
+  useEffect(
+    () => (playing ? pictures?.hold() : undefined),
+    [pictures, playing],
+  );
+
+  const { upright: wanted, dir } = useCutChoices();
+  const turnable = size.width > size.height;
+  const [upright, setUpright] = useState(wanted && !onAir);
+  const standing = upright && turnable;
+  const [copied, setCopied] = useState(false);
+  const slices = useMemo(() => cutSlices(replay, cut), [replay, cut]);
+  const undecided =
+    standing &&
+    !saving &&
+    state === "ready" &&
+    framings.decided(picked) === undefined &&
+    framings.searching === null;
+  const { find } = framings;
+  useEffect(() => {
+    if (undecided) void find(picked, slices);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- The camera does not move with the ends.
+  }, [undecided, find, picked]);
+
+  const [rows, setRows] = useState<Readonly<Record<string, RowState>>>({});
+  const [news, setNews] = useState<CutNews | null>(null);
+  // What came out is told over what the next ones risk, which a live changes.
+  const [wasOnAir, setWasOnAir] = useState(onAir);
+  if (wasOnAir !== onAir) {
+    setWasOnAir(onAir);
+    setNews(null);
+  }
+  const job = useSaving((s) => s.job);
+
+  const nameOf = (one: Cut) => one.label || t("cut.unnamed");
+  /** What was saved, or failed to, was the cut as it was before. */
+  const change = (next: (cut: Cut) => Cut, only?: string) => {
+    const touched = ({ id }: Cut) => only === undefined || id === only;
+    setCuts((all) => all.map((one) => (touched(one) ? next(one) : one)));
+    setRows((all) => {
+      if (only === undefined) return {};
+      const { [only]: _, ...rest } = all;
+      return rest;
+    });
+    setNews(null);
+  };
+  const pick = (id: string) => {
+    if (id === picked) return;
+    const next = cuts.find((one) => one.id === id)!;
+    framings.stop();
+    setPicked(id);
+    look(next.flags[0]);
+  };
+  const mark = (ids: ReadonlySet<string>) => {
+    setMarked(ids);
+    setNews(null);
+  };
+  const list = useRef<HTMLUListElement>(null);
+  // The first one marked may be far down a long list.
+  useEffect(() => {
+    rowIn(list.current, picked)?.scrollIntoView({ block: "nearest" });
+  }, [picked]);
+  // Why a cut failed is told on its row, which may be out of sight.
+  useEffect(() => {
+    if (news)
+      list.current
+        ?.querySelector("[data-failed]")
+        ?.scrollIntoView({ block: "nearest" });
+  }, [news]);
+  const walk = (event: KeyboardEvent) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = cuts[cuts.indexOf(cut) + step];
+    if (!next) return;
+    pick(next.id);
+    rowIn(list.current, next.id)?.focus();
+  };
+
+  const chosen = cuts.filter(({ id }) => marked.has(id));
+  const chosenSlices = useMemo(
+    () => chosen.map((one) => cutSlices(replay, one)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `chosen` is made of these.
+    [cuts, marked, replay],
+  );
+  const everything = chosenSlices.flat();
+  const isHdr = useHdrFiles(standing || onAir ? [] : everything);
+  // Encoding again is not on the table for any of them.
+  const onlyCopied = chosen.length > 0 && chosenSlices.every(isHdr);
+  // What is about to be saved is every marked one, whichever is open.
+  const [atRisk, itsSlices] = chosen.length
+    ? [chosen, chosenSlices]
+    : [[cut], [slices]];
+  const worst = worstNotice(
+    atRisk.map((one, index) =>
+      cutNotice({
+        slices: itsSlices[index],
+        upright: standing,
+        turnable,
+        onAir,
+        hdr: isHdr(itsSlices[index]),
+        copied,
+        whole: takesAll(replay, one),
+        jumps: jumpsInside(replay, one),
+      }),
+    ),
+  );
+  const latest = useRef(worst);
+  useEffect(() => {
+    latest.current = worst;
+  });
+  const folder = folderName(dir, t);
+
+  const save = async (wantedCuts: readonly Cut[]) => {
+    video.stop();
+    framings.stop();
+    setNews(null);
+    setSaving(true);
+    const clips = wantedCuts.map((one) => ({
+      // Its place in the list, so the ones saved later still fall in order.
+      slug: cutSlug(one, t("cut.file"), cuts.indexOf(one) + 1),
+      slices: cutSlices(replay, one),
+      ...(standing && { reframe: framings.decided(one.id) }),
+    }));
+    const idOf = new Map(
+      clips.map(({ slug }, index) => [slug, wantedCuts[index].id]),
+    );
+    const tell = (told: CutNews | null) => {
+      // The next ones may risk what these did not, when a live began meanwhile.
+      const unread = latest.current && !sameNotice(latest.current, worst);
+      if (!unread) setNews(told);
+      else if (told) tellAbove(told, t);
+    };
+    const again = new Set(idOf.values());
+    setRows((all) =>
+      Object.fromEntries(Object.entries(all).filter(([id]) => !again.has(id))),
+    );
+    try {
+      const result = await saveCuts(
+        dir,
+        clips,
+        standing ? "vertical" : copied ? "copy" : "exact",
+      );
+      const outcome: Record<string, RowState> = {};
+      for (const { slug } of result.saved)
+        outcome[idOf.get(slug)!] = { saved: true };
+      for (const { slug, reason } of result.failures)
+        outcome[idOf.get(slug)!] = { saved: false, reason };
+      for (const [slug, found] of Object.entries(result.found))
+        framings.learn(idOf.get(slug)!, { found });
+      setRows((all) => ({ ...all, ...outcome }));
+      // What is left marked is what is left to save.
+      setMarked((all) => new Set([...all].filter((id) => !outcome[id]?.saved)));
+      tell(savedNews(result, folder, i18n));
+    } catch (reason) {
+      tell({
+        tone: "bad",
+        title: t("cut.failed"),
+        text: errMsg(reason),
+        opens: false,
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+  const failed = cuts.filter(({ id }) => rows[id] && !rows[id].saved);
+
+  const changeFolder = async () => {
+    try {
+      const next = await api.recordPickDir();
+      if (next) chooseForCuts({ dir: next });
+    } catch (reason) {
+      toast.error(errMsg(reason));
+    }
+  };
+
+  const say = ({ notice, about }: WorstNotice) => {
+    const [first] = about;
+    const name = nameOf(atRisk[first]);
+    if (notice === "parts")
+      return t("cut.notice.partsOf", {
+        name,
+        n: itsSlices[first].length,
+        max: limits.maxParts,
+      });
+    if (notice === "hdr" || notice === "long" || notice === "jump")
+      return tp(`cut.notice.${notice}Some`, about.length, { name });
+    return t(NOTICE[notice]);
+  };
+  const elsewhere = job !== null && !saving;
+  const said = elsewhere ? t("cut.saving.other") : worst && say(worst);
+  // Of several cuts, the line says how many it is about, and their rows say which.
+  const some =
+    !news && !elsewhere && worst && worst.about.length < atRisk.length;
+  const warnings = new Map(
+    some
+      ? worst.about.map((index) => [
+          atRisk[index].id,
+          say({ ...worst, about: [index] }),
+        ])
+      : [],
+  );
+  return (
+    <div className="flex h-(--dialog-room) max-h-[685px] min-h-[450px] flex-col">
+      <div className="flex items-start gap-1 px-6 pt-5 pb-4">
+        <div className="mr-3 min-w-0 flex-1">
+          <h3 className="text-[26px] leading-tight">{t("cut.several")}</h3>
+          {title && (
+            <p className="mt-1 truncate text-sm text-ink-muted">{title}</p>
+          )}
+        </div>
+        <Popup
+          menu
+          label={t("cut.more")}
+          className="w-72"
+          trigger={(props) => (
+            <IconButton label={t("cut.more")} disabled={saving} {...props}>
+              <MoreHorizontal className="size-5" />
+            </IconButton>
+          )}
+        >
+          <MenuItem
+            onClick={() => mark(new Set(cuts.map(({ id }) => id)))}
+            disabled={marked.size === cuts.length}
+          >
+            {t("cut.several.all")}
+          </MenuItem>
+          <MenuItem onClick={() => mark(new Set())} disabled={!marked.size}>
+            {t("cut.several.none")}
+          </MenuItem>
+          {(["marker", "chat"] as const).map((kind) => {
+            const some = cutsWith(cuts, kind);
+            return (
+              some.size > 0 &&
+              some.size < cuts.length && (
+                <MenuItem key={kind} onClick={() => mark(some)}>
+                  {t(
+                    kind === "chat" ? "cut.several.chat" : "cut.several.marked",
+                  )}
+                </MenuItem>
+              )
+            );
+          })}
+          <p className="mt-1 border-t border-border-soft px-3 pt-2.5 pb-1 text-xs text-ink-muted">
+            {t("cut.several.size")}
+          </p>
+          {CUT_WINDOWS.map((window) => (
+            <MenuItem
+              key={window.postMs}
+              onClick={() => {
+                change((one) => resizeCut(one, window, replay));
+                look(cut.flags[0]);
+              }}
+            >
+              {t("cut.several.window", {
+                pre: window.preMs / 1000,
+                post: window.postMs / 1000,
+              })}
+            </MenuItem>
+          ))}
+          {!standing && !onAir && !onlyCopied && (
+            <div className="mt-1 border-t border-border-soft pt-1">
+              <MenuItem
+                checked={copied}
+                onClick={() => {
+                  setCopied(!copied);
+                  setNews(null);
+                }}
+              >
+                {t("cut.copy")}
+              </MenuItem>
+            </div>
+          )}
+          {everything.length > 0 && (
+            <MenuNote>
+              {[
+                tp("cut.several.count", chosen.length),
+                cutLength({ startMs: 0, endMs: slicesLength(everything) }),
+                t("cut.facts.size", {
+                  mb: fmt.num(
+                    Math.max(
+                      1,
+                      Math.round(
+                        cutBytes(
+                          everything,
+                          video.bytesPerSecond ?? limits.bytesPerSecond,
+                          standing,
+                        ) /
+                          1024 ** 2,
+                      ),
+                    ),
+                  ),
+                }),
+              ].join(" · ")}
+            </MenuNote>
+          )}
+        </Popup>
+        <CloseButton onClose={onClose} disabled={saving} />
+      </div>
+
+      <div className="grid min-h-0 flex-1 grid-cols-[clamp(220px,31%,312px)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-6 px-6 pb-4">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- The arrows only move between the buttons in it. */}
+        <ul
+          ref={list}
+          onKeyDown={walk}
+          className="-m-1 flex flex-col gap-2 overflow-y-auto overscroll-contain p-1"
+        >
+          {cuts.map((one) => (
+            <CutRow
+              key={one.id}
+              cut={one}
+              replay={replay}
+              pictures={pictures}
+              name={nameOf(one)}
+              marked={marked.has(one.id)}
+              picked={one.id === picked}
+              state={rows[one.id]}
+              warning={warnings.get(one.id)}
+              disabled={saving}
+              onMark={() => {
+                const next = new Set(marked);
+                if (!next.delete(one.id)) next.add(one.id);
+                mark(next);
+              }}
+              onPick={() => pick(one.id)}
+            />
+          ))}
+        </ul>
+        <div className="flex min-w-0 flex-col">
+          <CutStage
+            id={picked}
+            video={video}
+            framings={framings}
+            upright={standing}
+            disabled={saving}
+            at={at}
+            onToggle={() => (playing ? video.stop() : video.play(cut))}
+            onFind={() => void find(picked, slices)}
+            className="flex-1"
+          />
+          <div className="mt-3 flex items-center gap-3">
+            <Button
+              className="size-12 shrink-0 px-0"
+              disabled={state !== "ready" || saving}
+              aria-label={t(playing ? "cut.stop" : "cut.play")}
+              onClick={() => (playing ? video.stop() : video.play(cut))}
+            >
+              {playing ? (
+                <Pause className="size-5 fill-current" aria-hidden />
+              ) : (
+                <Play className="size-5 fill-current" aria-hidden />
+              )}
+            </Button>
+            <div className="-my-2 min-w-0 flex-1">
+              <Strip
+                key={picked}
+                short
+                replay={replay}
+                range={cut}
+                flags={cut.flags}
+                pictures={pictures}
+                clock={video.clock}
+                disabled={saving}
+                onChange={(range, end) => {
+                  change((one) => ({ ...one, ...range }), picked);
+                  look(lookAt(range, end));
+                }}
+                onShow={(ms) => look(ms, true)}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {(news || said) && (
+        <div className="px-6 pb-3">
+          <CutLine
+            news={news}
+            notice={said}
+            onRetry={failed.length ? () => void save(failed) : undefined}
+          />
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 border-t border-border-soft px-6 py-4">
+        {turnable && (
+          <ShapeChoice
+            upright={upright}
+            blocked={onAir}
+            disabled={saving}
+            onChange={(next) => {
+              setUpright(next);
+              chooseForCuts({ upright: next });
+              // The ones already saved may be wanted in the other shape as well.
+              setMarked(new Set([...marked, ...Object.keys(rows)]));
+              setRows({});
+              setNews(null);
+            }}
+          />
+        )}
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-1 text-sm text-ink-muted">
+          {!saving && (
+            <>
+              <Folder path={dir}>
+                {tp("cut.folder", chosen.length, { folder })}
+              </Folder>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void changeFolder()}
+              >
+                {t("cut.folder.change")}
+              </Button>
+            </>
+          )}
+        </div>
+        <SaveCuts
+          label={
+            chosen.length
+              ? tp("cut.save.several", chosen.length)
+              : t("cut.save.none")
+          }
+          mine={saving}
+          disabled={
+            !chosen.length || worst?.notice === "parts" || (standing && onAir)
+          }
+          onSave={() => void save(chosen)}
+        />
+      </div>
+    </div>
+  );
+}
+
+const rowIn = (list: HTMLElement | null, id: string) =>
+  list?.querySelector<HTMLElement>(`[data-cut="${id}"]`);
+
+/** Says the name of the folder, and the way to it for whoever stops there. */
+function Folder({ path, children }: { path: string; children: string }) {
+  const text = <span className="truncate">{children}</span>;
+  return path ? <Tooltip content={path}>{text}</Tooltip> : text;
 }

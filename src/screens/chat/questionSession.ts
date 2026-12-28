@@ -41,7 +41,7 @@ const player = new QuestionPlayer({
 });
 
 export const messages = () => useChatStore.getState().chatMessages;
-function scope(filter: PlatformFilter, members: boolean) {
+function scope(filter: PlatformFilter | undefined, members: boolean) {
   player.setScope(
     filter,
     members,
@@ -166,6 +166,7 @@ async function refreshOutputs() {
 }
 
 type Surface = "main" | "chat";
+/** Panels without a filter of their own send none, and what the headphones play stays as chosen elsewhere. */
 type Action =
   | { type: "dismiss"; ids: string[] }
   | { type: "separate" | "hear" | "highlight"; id: string }
@@ -173,10 +174,10 @@ type Action =
       type: "enable";
       sink: string;
       locale: string;
-      filter: PlatformFilter;
+      filter?: PlatformFilter;
       auto: boolean;
     }
-  | { type: "members" | "auto"; value: boolean; filter: PlatformFilter }
+  | { type: "members" | "auto"; value: boolean; filter?: PlatformFilter }
   | { type: "filter"; filter: PlatformFilter }
   | { type: "volume"; value: number }
   | {
@@ -216,7 +217,7 @@ function apply(action: Action, from: Surface) {
       if (player.state.enabled || !action.sink) return;
       language = action.locale;
       filterOwner = from;
-      scope(action.filter, player.state.members);
+      scope(action.filter ?? null, player.state.members);
       player.enable(action.sink);
       if (action.auto) player.automatic(true, messages());
       return;
@@ -225,10 +226,10 @@ function apply(action: Action, from: Surface) {
         scope(action.filter, player.state.members);
       return;
     case "members":
-      filterOwner = from;
+      if (action.filter !== undefined) filterOwner = from;
       return scope(action.filter, action.value);
     case "auto":
-      filterOwner = from;
+      if (action.filter !== undefined) filterOwner = from;
       if (action.value) scope(action.filter, player.state.members);
       return player.automatic(action.value, messages());
     case "volume":

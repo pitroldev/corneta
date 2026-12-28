@@ -107,8 +107,13 @@ export class QuestionPlayer {
     if (this.audio) this.audio.volume = volume;
     this.update({ volume });
   }
-  setScope(filter: PlatformFilter, members: boolean, messages: ChatMessage[]) {
-    this.filter = filter;
+  /** Without a filter, it keeps reading the platforms it already reads. */
+  setScope(
+    filter: PlatformFilter | undefined,
+    members: boolean,
+    messages: ChatMessage[],
+  ) {
+    if (filter !== undefined) this.filter = filter;
     this.update({ members });
     this.sync(messages);
   }

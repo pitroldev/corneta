@@ -2,13 +2,15 @@ import { useRef, type ReactNode, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { cn } from "../lib/utils";
 
-// Portaled poppers are outside the dialog DOM but must not dismiss it.
-function fromRadixPopper(target: EventTarget | null): boolean {
-  const el = target as Element | null;
-  return !!el?.closest?.("[data-radix-popper-content-wrapper]");
-}
+/** Outside the DOM of the dialog, yet pressing it must not close the dialog. */
+const BESIDE = "[data-radix-popper-content-wrapper], [data-beside-dialogs]";
+const isBeside = (target: EventTarget | null) =>
+  target instanceof Element && target.closest(BESIDE) !== null;
 
-/** lockOutside blocks outside clicks and Escape. Preserve the opening focus target when no Dialog.Trigger exists. */
+/**
+ * Starts below the title bar, so the window can still be moved, minimized and closed. lockOutside
+ * blocks outside clicks and Escape. Preserve the opening focus target when no Dialog.Trigger exists.
+ */
 export function Modal({
   title,
   onClose,
@@ -28,6 +30,7 @@ export function Modal({
   initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const returnFocus = useRef<HTMLElement | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   return (
     <Dialog.Root
       open
@@ -36,15 +39,16 @@ export function Modal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-[90] bg-night/80 data-[state=open]:animate-[overlay-in_120ms_ease-out]" />
+        <Dialog.Overlay className="fixed inset-x-0 bottom-0 top-9 z-[90] bg-night/80 data-[state=open]:animate-[overlay-in_120ms_ease-out]" />
         <Dialog.Content
+          ref={box}
           aria-describedby={undefined}
           onPointerDownOutside={(e) => {
-            if (fromRadixPopper(e.detail.originalEvent.target) || lockOutside)
+            if (isBeside(e.detail.originalEvent.target) || lockOutside)
               e.preventDefault();
           }}
           onInteractOutside={(e) => {
-            if (fromRadixPopper(e.detail.originalEvent.target) || lockOutside)
+            if (isBeside(e.detail.originalEvent.target) || lockOutside)
               e.preventDefault();
           }}
           onEscapeKeyDown={(e) => {
@@ -56,10 +60,9 @@ export function Modal({
               active instanceof HTMLElement && active !== document.body
                 ? active
                 : null;
-            const el = initialFocusRef?.current;
-            if (!el) return;
             e.preventDefault();
-            el.focus();
+            // Without a better place, the box itself: a hurried Enter presses nothing in it.
+            (initialFocusRef?.current ?? box.current)?.focus();
           }}
           onCloseAutoFocus={(e) => {
             const el = returnFocus.current;
@@ -68,7 +71,7 @@ export function Modal({
             el.focus({ preventScroll: true });
           }}
           className={cn(
-            "fixed left-1/2 top-1/2 z-[90] max-h-[90vh] w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex flex-col overflow-visible outline-none",
+            "fixed left-1/2 top-[calc(50%+1.125rem)] z-[90] max-h-(--dialog-room) w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex flex-col overflow-visible outline-none",
             "data-[state=open]:animate-[modal-in_150ms_ease-out]",
             className,
           )}

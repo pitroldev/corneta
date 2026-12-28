@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
@@ -75,14 +75,22 @@ fn change_time(_: &File, _: &fs::Metadata) -> Option<i64> {
 pub struct DiskStore;
 
 impl DiskStore {
-    pub(super) fn remove_checked(&self, file: &Path) -> std::io::Result<()> {
+    /// Runs once Corneta itself is done writing to the file.
+    pub(super) fn when_closed<T>(
+        file: &Path,
+        then: impl FnOnce(&Path) -> io::Result<T>,
+    ) -> io::Result<T> {
         let entry = file_entry(file);
         let mut writer = entry.lock().unwrap();
         if writer.as_ref().is_some_and(|writer| !writer.close()) {
-            return Err(std::io::ErrorKind::ResourceBusy.into());
+            return Err(ErrorKind::ResourceBusy.into());
         }
         *writer = None;
-        fs::remove_file(file)
+        then(file)
+    }
+
+    pub(super) fn remove_checked(&self, file: &Path) -> io::Result<()> {
+        Self::when_closed(file, |file| fs::remove_file(file))
     }
 
     pub(super) fn prepare_chat(&self, file: &Path) {

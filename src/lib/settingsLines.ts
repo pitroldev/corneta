@@ -181,6 +181,12 @@ const X11: SettingLine = {
 
 const LANGUAGE: readonly SettingLine[] = [
   {
+    id: "textSize",
+    topic: "language",
+    name: "settings.textSize.title",
+    terms: "settings.textSize.terms",
+  },
+  {
     id: "language",
     topic: "language",
     name: "settings.language.title",
@@ -189,8 +195,8 @@ const LANGUAGE: readonly SettingLine[] = [
   {
     id: "theme",
     topic: "language",
-    name: "settings.appearance.lightTheme.title",
-    terms: "settings.appearance.lightTheme.terms",
+    name: "settings.theme.title",
+    terms: "settings.theme.terms",
   },
 ];
 

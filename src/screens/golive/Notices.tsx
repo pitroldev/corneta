@@ -18,6 +18,7 @@ import {
 import { Modal } from "../../components/Modal";
 import { NoticeLine } from "../../components/NoticeLine";
 import { OpenGameNotice } from "../../components/OpenGame";
+import { usePause } from "../../components/pauseSession";
 import { Button } from "../../components/ui";
 import { useObsFix } from "../../components/useObsFix";
 import { api } from "../../lib/api";
@@ -25,6 +26,7 @@ import { closeDeckOffer, deckOfferDue } from "../../lib/deckOffer";
 import { useI18n, useT, type MessageKey } from "../../lib/i18n";
 import { runWhenIdle } from "../../lib/idle";
 import { attention, useAttention } from "../../lib/liveAttention";
+import { coversLoss } from "../../lib/livePause";
 import { liveTitles } from "../../lib/lives";
 import type { ObsNeed } from "../../lib/obsNeed";
 import { useStore } from "../../lib/store";
@@ -52,6 +54,9 @@ export function LiveNotices({
   const signalLost = useStore((s) =>
     Object.values(s.snapshot.targets).some((x) => x.state === "signal-lost"),
   );
+  const covered = useStore((s) => coversLoss(s.snapshot));
+  const paused = useStore((s) => s.snapshot.forcedBrb ?? false);
+  const stuck = usePause((s) => s.stuck);
   const noVertical = useStore(
     ({ snapshot }) =>
       !!snapshot.ingestLive && snapshot.verticalIngestLive === false,
@@ -63,8 +68,24 @@ export function LiveNotices({
   );
   return (
     <>
-      {signalLost ? (
-        <SignalLost need={need} onSetup={onSetup} />
+      {signalLost || covered ? (
+        <SignalLost need={need} onSetup={onSetup}>
+          {t(
+            !covered
+              ? "golive.signalLost.body"
+              : paused
+                ? "golive.signalLost.paused"
+                : "golive.signalLost.covered",
+          )}
+        </SignalLost>
+      ) : stuck ? (
+        <NoticeLine
+          tone="bad"
+          icon={ImageOff}
+          title={t("golive.brb.stuck.title")}
+        >
+          {t("golive.brb.stuck.body")}
+        </NoticeLine>
       ) : (
         wrong && (
           <NoticeLine
@@ -120,7 +141,16 @@ const WRONG = {
   { icon: typeof Video; title: MessageKey; body: MessageKey }
 >;
 
-function SignalLost({ need, onSetup }: { need: ObsNeed; onSetup: () => void }) {
+function SignalLost({
+  need,
+  onSetup,
+  children,
+}: {
+  need: ObsNeed;
+  onSetup: () => void;
+  /** What viewers see meanwhile. */
+  children: string;
+}) {
   const t = useT();
   const { app, name } = useEncoder();
   const fix = useObsFix(need, onSetup);
@@ -163,7 +193,7 @@ function SignalLost({ need, onSetup }: { need: ObsNeed; onSetup: () => void }) {
         </Button>
       }
     >
-      {t("golive.signalLost.body")}
+      {children}
     </NoticeLine>
   );
 }

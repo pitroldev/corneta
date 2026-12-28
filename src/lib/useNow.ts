@@ -2,10 +2,12 @@ import { useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
 let now = Date.now();
+let pageNow = performance.now();
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function tick() {
   now = Date.now();
+  pageNow = performance.now();
   for (const notify of listeners) notify();
 }
 function resume() {
@@ -29,10 +31,11 @@ function subscribe(notify: () => void) {
   };
 }
 const idle = () => () => {};
-export function useNow(active: boolean) {
-  return useSyncExternalStore(
-    active ? subscribe : idle,
-    () => now,
-    () => now,
-  );
-}
+const useClock = (active: boolean, read: () => number) =>
+  useSyncExternalStore(active ? subscribe : idle, read, read);
+
+export const useNow = (active: boolean) => useClock(active, () => now);
+
+/** The time since the page opened, which goes with what `onPageClock` answers. */
+export const usePageClock = (active: boolean) =>
+  useClock(active, () => pageNow);

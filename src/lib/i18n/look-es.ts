@@ -119,7 +119,6 @@ export const look = {
   "look.styles.save.full":
     "Ya tienes {max} estilos. Borra uno para guardar otro.",
   "look.styles.remove": "Borrar {name}",
-  "look.styles.remove.sure": "¿Borrar?",
   "look.styles.share": "Copiar código",
   "look.styles.share.done":
     "Copié el código. Envíalo a quien quiera usar tu estilo.",
@@ -1171,6 +1170,7 @@ export const look = {
   "look.code.step.2":
     "Copia cada pestaña de allá y pégala en la misma pestaña aquí.",
   "look.code.step.3": "Haz clic en Aplicar en OBS.",
+  "look.code.step.air": "Haz clic en Poner al aire.",
   "look.code.files": "Abrir archivos del tema",
   "look.code.files.large": "{name} es demasiado grande.",
   "look.code.files.other": "{name} no es un archivo de tema.",

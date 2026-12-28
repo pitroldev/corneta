@@ -1,8 +1,9 @@
 # Support
 
-Corneta supports Windows, macOS and Linux. See the [download options](README.md#use-it-on-your-stream) for supported versions and architectures. Portuguese and English are accepted. Support is community-based, with no SLA or guaranteed response time. To stream, use the release installers; keep contributor builds for development and testing.
+Corneta supports Windows, macOS and Linux. See the [download options](README.md#use-it-on-your-stream) for supported versions and architectures. Portuguese, English and Spanish are accepted. Support is community-based, with no SLA or guaranteed response time. To stream, use the release installers; keep contributor builds for development and testing.
 
 - Usage questions: start with the [README](README.md), the [documentation](docs/README.md) and the help on the [official website](https://www.corneta.live).
+- From the app: **Tell us**, on the **About** screen, continues on GitHub with a short technical summary filled in. Read it before you publish, because issues are public.
 - Reproducible bug: use the bug form in [issues](https://github.com/pitroldev/corneta/issues).
 - Proposal: describe the goal and the problem in the enhancement form before implementing anything large.
 - Vulnerability, exposed token or personal data: follow [SECURITY.md](SECURITY.md), never a public issue.

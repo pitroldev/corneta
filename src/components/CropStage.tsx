@@ -5,7 +5,13 @@ import type { CropRegion } from "../lib/reframe";
  * Dims the stage outside every crop. A mask keeps the overlap of two crops clear; one shadow
  * per box would dim the other box, and an even-odd path would dim their overlap.
  */
-export function OutsideShade({ regions }: { regions: CropRegion[] }) {
+export function OutsideShade({
+  regions,
+  dim = 0.55,
+}: {
+  regions: CropRegion[];
+  dim?: number;
+}) {
   // useId yields characters that a url(#…) reference does not accept.
   const maskId = `reframe-shade-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -33,7 +39,7 @@ export function OutsideShade({ regions }: { regions: CropRegion[] }) {
       <rect
         width="100"
         height="100"
-        fill="rgba(11,8,5,0.55)"
+        fill={`rgba(11,8,5,${dim})`}
         mask={`url(#${maskId})`}
       />
     </svg>

@@ -3,10 +3,12 @@ import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Choice } from "../../components/Choice";
 import { MenuItem, MenuNote, Popup } from "../../components/Popup";
 import { Button, IconButton, Input } from "../../components/ui";
+import { isComposing } from "../../lib/composing";
 import { useI18n, useT } from "../../lib/i18n";
+import { holdSecrets, sayDeleted } from "../../lib/removal";
+import { ignoreSecondClick } from "../../lib/secondClick";
 import { useStore } from "../../lib/store";
 import type { Profile } from "../../lib/types";
-import { Ask } from "./Ask";
 
 /** Copies what is on the screen to a profile of its own and goes to it. */
 export function useCreateProfile(onCreated: () => void) {
@@ -32,38 +34,40 @@ export function ProfilePicker({
   const loadProfile = useStore((s) => s.loadProfile);
   const removeProfile = useStore((s) => s.removeProfile);
   const create = useCreateProfile(() => onNaming(true));
-  const [asking, setAsking] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
-  const covered = naming || asking;
-  const wasCovered = useRef(covered);
+  const wasNaming = useRef(naming);
   useEffect(() => {
     if (
-      wasCovered.current &&
-      !covered &&
+      wasNaming.current &&
+      !naming &&
       document.activeElement === document.body
     )
       bar.current
         ?.querySelector<HTMLElement>('[aria-checked="true"]')
         ?.focus({ preventScroll: true });
-    wasCovered.current = covered;
-  }, [covered]);
+    wasNaming.current = naming;
+  }, [naming]);
 
   const active = profiles.find((one) => one.id === activeId);
   if (!active || profiles.length < 2) return null;
   const nameOf = (one: Profile) => one.name || t("platforms.profile.untitled");
-  if (asking)
-    return (
-      <Ask
-        question={t("platforms.profile.delete.ask", { name: nameOf(active) })}
-        yes={t("platforms.profile.delete")}
-        no={t("platforms.key.delete.no")}
-        onYes={() => {
-          setAsking(false);
-          removeProfile(active.id);
-        }}
-        onNo={() => setAsking(false)}
-      />
+  const remove = () => {
+    const bringBack = removeProfile(active.id);
+    if (!bringBack) return;
+    ignoreSecondClick();
+    const secrets = holdSecrets(
+      active.targets.filter(({ hasKey }) => hasKey).map(({ id }) => id),
     );
+    sayDeleted(
+      t,
+      nameOf(active),
+      () => {
+        secrets.keep();
+        bringBack();
+      },
+      { forGood: secrets.forget },
+    );
+  };
   return (
     <div ref={bar} className="flex min-h-9 items-center gap-3">
       <span className="shrink-0 text-sm font-semibold text-ink-muted">
@@ -104,7 +108,7 @@ export function ProfilePicker({
             <MenuItem icon={Plus} onClick={create}>
               {t("platforms.profile.new")}
             </MenuItem>
-            <MenuItem icon={Trash2} danger onClick={() => setAsking(true)}>
+            <MenuItem icon={Trash2} danger onClick={remove}>
               {t("platforms.profile.delete")}
             </MenuItem>
             <MenuNote>{t("platforms.profile.about")}</MenuNote>
@@ -146,7 +150,7 @@ function ProfileName({
         onChange={(event) => setName(event.target.value)}
         onBlur={() => finish(true)}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
+          if (isComposing(event.nativeEvent)) return;
           if (event.key === "Enter") finish(true);
           if (event.key === "Escape") finish(false);
         }}

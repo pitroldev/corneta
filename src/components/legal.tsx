@@ -3,7 +3,7 @@ import { legalUrl } from "../lib/legal";
 import { useI18n } from "../lib/i18n";
 import { cn, openExternal } from "../lib/utils";
 
-/** Open current legal documents in the browser instead of embedding a stale copy. */
+/** Opens a page in the browser; the legal documents too, instead of embedding a stale copy. */
 export function LegalLink({
   href,
   children,

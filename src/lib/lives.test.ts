@@ -4,6 +4,7 @@ import journal from "../../src-tauri/tests/fixtures/live-summary.ndjson?raw";
 import { buildI18n } from "./i18n/core";
 import { pt } from "./i18n/pt";
 import {
+  lastedSec,
   liveDurationSec,
   liveName,
   liveOnAir,
@@ -89,6 +90,16 @@ describe("list of lives", () => {
     expect(rows[0].live).toBeUndefined();
     expect(rows[1].report).toBeUndefined();
     expect(rows[2].report && rows[2].live).toBeTruthy();
+  });
+
+  it("tells how long a live went on by its summary, which knows when the clock was set", () => {
+    const summary = live(30);
+    const list = { ...report(30), durationSec: 0 };
+    expect(lastedSec({ report: list, live: summary })).toBe(
+      liveDurationSec(summary),
+    );
+    expect(lastedSec({ report: { ...list, durationSec: 360 } })).toBe(360);
+    expect(lastedSec({})).toBe(0);
   });
 
   it("names only the lives that had a title", () => {

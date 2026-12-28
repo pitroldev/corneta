@@ -3,7 +3,7 @@ import { useI18n } from "../../lib/i18n";
 import { dayWords, lasted } from "../../lib/liveDays";
 import { liveFigures } from "../../lib/liveFigures";
 import {
-  liveDurationSec,
+  lastedSec,
   liveName,
   liveSubs,
   type LiveRow,
@@ -44,7 +44,7 @@ export const LatestLive = memo(function LatestLive({
     ? [t("reports.list.onAir", { time })]
     : [
         `${dayWords(startedAt, now, locale)}, ${time}`,
-        lasted(report?.durationSec ?? liveDurationSec(live!), fmt),
+        lasted(lastedSec({ report, live }), fmt),
       ];
   if (game && game !== name) facts.push(game);
   if (report?.hasVideo && !onAir) facts.push(t("reports.row.hasVideo"));

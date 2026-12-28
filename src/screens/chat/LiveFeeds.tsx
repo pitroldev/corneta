@@ -154,7 +154,9 @@ export const LiveChatFeed = memo(function LiveChatFeed({
       )}
       <ChatFeed
         {...props}
-        className="min-h-0 flex-1"
+        // The browser's own anchoring moves the feed while the window changes size, and the feed takes that
+        // for somebody scrolling away from the end.
+        className="min-h-0 flex-1 [&>[role=log]]:[overflow-anchor:none]"
         messages={shown}
         allFilteredOut={lines.length > 0 && shown.length === 0}
         emptyTitle={

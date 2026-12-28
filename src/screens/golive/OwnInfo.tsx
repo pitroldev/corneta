@@ -3,6 +3,7 @@ import { Check, ImagePlus, Loader2, Plus, Send, X } from "lucide-react";
 import { Choice } from "../../components/Choice";
 import { Button, IconButton, Input } from "../../components/ui";
 import { api } from "../../lib/api";
+import { isComposing } from "../../lib/composing";
 import { useI18n, useT } from "../../lib/i18n";
 import { useLiveInfo, useWaitingInfo } from "../../lib/liveInfo";
 import { useStore } from "../../lib/store";
@@ -188,7 +189,9 @@ function OwnTitle({
       placeholder={shared || t("golive.info.title.empty")}
       onChange={(e) => title.setText(e.target.value)}
       onBlur={() => title.commit()}
-      onKeyDown={(e) => e.key === "Enter" && title.commit()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !isComposing(e.nativeEvent)) title.commit();
+      }}
     />
   );
 }
@@ -278,6 +281,7 @@ function Tags({
               onChange={(e) => setDraft(e.target.value)}
               onBlur={() => draft && add(draft)}
               onKeyDown={(e) => {
+                if (isComposing(e.nativeEvent)) return;
                 if (e.key !== "Enter" && e.key !== ",") return;
                 e.preventDefault();
                 add(draft);

@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react";
+import { isComposing } from "./composing";
 
 interface Committed<T> {
   value: T;
@@ -14,12 +15,20 @@ interface Committed<T> {
   normalize?: (next: T) => T;
 }
 
+let committedSince: number | null = null;
+
+/**
+ * When the edit being committed began, on the clock of the page. It may have waited in its field for
+ * longer than the live it was made for; a change made without a draft begins now.
+ */
+export const editedSince = (): number => committedSince ?? performance.now();
+
 /** Holds one pending edit and commits it at most once, only when it changes the stored value. */
 export function createDraftBuffer<T>(read: () => Committed<T>) {
-  let pending: { value: T } | null = null;
+  let pending: { value: T; since: number } | null = null;
   return {
     change(next: T) {
-      pending = { value: next };
+      pending = { value: next, since: pending?.since ?? performance.now() };
     },
     flush(): boolean {
       const edit = pending;
@@ -28,7 +37,12 @@ export function createDraftBuffer<T>(read: () => Committed<T>) {
       const { value, commit, normalize } = read();
       const next = normalize ? normalize(edit.value) : edit.value;
       if (Object.is(next, value)) return false;
-      commit(next);
+      committedSince = edit.since;
+      try {
+        commit(next);
+      } finally {
+        committedSince = null;
+      }
       return true;
     },
   };
@@ -80,7 +94,8 @@ export function draftInputProps(draft: Draft<string>) {
       draft.change(event.target.value),
     onBlur: draft.flush,
     onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Enter") event.currentTarget.blur();
+      if (event.key === "Enter" && !isComposing(event.nativeEvent))
+        event.currentTarget.blur();
     },
   };
 }

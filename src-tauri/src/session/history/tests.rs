@@ -131,6 +131,34 @@ fn an_interrupted_live_ends_at_its_last_activity() {
 }
 
 #[test]
+fn setting_the_clock_makes_no_live_longer_or_shorter() {
+    let info = |t: u64, category: &str| json!({ "kind": "info", "t": t, "title": "Ranked", "category": category });
+    for (first, second) in [(-3_600_000, 0), (90_000, -3_600_000), (31_536_000_000, 0)] {
+        let after = |ms: u64, moved: i64| (START + ms).saturating_add_signed(moved);
+        let moved = first + second;
+        let live = summary(&lines(&[
+            domain::meta_line(START, "per-platform", vec![]),
+            info(START, "Chess"),
+            on_air(START, "live"),
+            on_air(START + 2_000, "live"),
+            domain::clock_jump_line(after(4_000, first), first),
+            on_air(after(4_000, first), "live"),
+            domain::viewers_line(after(5_000, first), 3, &[]),
+            domain::clock_jump_line(after(6_000, moved), second),
+            on_air(after(6_000, moved), "live"),
+            info(after(60_000, moved), "Go"),
+            domain::viewers_line(after(90_000, moved), 9, &[]),
+            domain::end_line(after(120_000, moved)),
+        ]));
+        assert_eq!(live.ended_at, START + 120_000);
+        assert_eq!(live.air_sec, 6);
+        assert_eq!(live.viewers.unwrap().peak_at, START + 90_000);
+        let categories: Vec<_> = live.categories.iter().map(|c| c.sec).collect();
+        assert_eq!(categories, [60, 60]);
+    }
+}
+
+#[test]
 fn legacy_counters_keep_the_reports_denominator() {
     let item = |source: &str, viewers: u64| json!({ "platform": "twitch", "source": source, "viewers": viewers });
     let live = summary(&lines(&[
@@ -277,10 +305,11 @@ fn pinning_keeps_what_it_does_not_know() {
     )
     .unwrap();
     set_pinned(&dir.0, FIXTURE_ID, true).unwrap();
-    assert_eq!(pinned(&dir.0).unwrap(), HashSet::from([FIXTURE_ID.into()]));
+    let pinned = || pinned_in(&load(&dir.0).unwrap());
+    assert_eq!(pinned(), HashSet::from([FIXTURE_ID.into()]));
     assert!(dir.history().contains("\"fromTheFuture\":[1]"));
     set_pinned(&dir.0, FIXTURE_ID, false).unwrap();
-    assert!(pinned(&dir.0).unwrap().is_empty());
+    assert!(pinned().is_empty());
     assert!(dir.history().contains("\"fromTheFuture\":[1]"));
     assert!(dir.history().contains("broken"));
     assert_eq!(

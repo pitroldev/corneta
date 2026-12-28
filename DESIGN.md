@@ -322,9 +322,15 @@ The state of the stream sits at the top of the sidebar on every screen. On air i
 
 ### Live Screen
 
-Everything a live needs fits one screen, and nothing sends the streamer elsewhere to fix it. Off air: a strip with OBS, Internet and Protections, the title and the game, and one row per platform with its switch. Below them, a fixed bar holds GO LIVE, Rehearse and the one sentence that says what is missing, with the button that solves it. An error appears in that same bar, next to the button that was pressed. At 1080×800 its message takes one line and the detail another, in every language: write a shorter one instead of letting it wrap. When the bar changes under the pointer it ignores the mouse for half a second, so the second click of a hurry never presses a button that has just appeared; the keyboard always works.
+Everything a live needs fits one screen, and nothing sends the streamer elsewhere to fix it. Off air: a strip with OBS, Internet and Protections, the title and the game, and one row per platform with its switch. Below them, a fixed bar holds GO LIVE, Rehearse and the one sentence that says what is missing, with the button that solves it. The title offers the ones that earlier lives used, each with its game, when it was used and its peak. An error appears in that same bar, next to the button that was pressed. At 1080×800 its message takes one line and the detail another, in every language: write a shorter one instead of letting it wrap. When the bar changes under the pointer it ignores the mouse for half a second, so the second click of a hurry never presses a button that has just appeared; the keyboard always works.
 
 On air each platform keeps its row: how it goes, who is watching and a **⋯** menu with the rare actions and the technical data. The chat stays beside the rows at every window size. One line says whether the PC keeps up, words first and numbers after, and the bar offers BE RIGHT BACK, Mark moment and Cut the stream.
+
+During a pause the top of that screen and the card in the menu turn brass, on every screen: the time away, and the way back as the largest button. The Live screen also shows what viewers see and where the microphone is off. The microphone is only called off for the platforms that already show the pause screen. Until one does, the screen says that the pause is coming in, and a platform that is still connecting is named as such. The rows fade, except for a platform that still gets the camera or has a problem.
+
+In a window of 1560×840 or more, the platforms with the alerts, the chat and the questions stand side by side, and the chat gets the most room. Smaller ones keep the questions and the alerts one click away.
+
+When a live of a minute or more ends, the same screen becomes its summary: time on air, one row of numbers, the audience with up to three best moments tied to the curve, and one main action. It stays until the streamer asks for another live. What went wrong, and the way back to a live that fell, come before it.
 
 **The Now Rule.** Yellow and red say that something is happening now. When it is over the color goes away; what happened is told by the report.
 
@@ -334,7 +340,7 @@ Short detail opens in a small box next to the button that called it, over everyt
 
 ### Notices
 
-Passing notices hang from the title bar, the one strip with nothing to read or press, so they never cover the chat or a button. One line each, with an action when there is something to undo. They wait while the pointer or the focus is on them.
+Passing notices hang from the title bar, the one strip with nothing to read or press, so they never cover the chat or a button. One line each, with an action when there is something to undo. They wait while the pointer or the focus is on them, and the bar that counts the time of **Undo** stops with them. What is deleted in a row shares one notice, **Undo** brings back the latest first, and nothing leaves the disk while it is there. Escape never closes that one. Whatever deletes with one click calls `ignoreSecondClick`, because the next row moves up under the pointer of a double click.
 
 ### Chat
 
@@ -350,6 +356,10 @@ One row per platform: what it is, one sentence on how it stands and, when someth
 
 The scene on top shows what the viewers will see, with the piece in use outlined; the panel below edits that piece and nothing else: its switch, a row of styles, the color of the channel and what is rare folded in **More settings**. The state in OBS is one line of the panel, with the button that puts it there when it is missing.
 
+**Your look** chooses a color, the letters and a name once for the chat on screen, the pause screen and the images to post, drawn together as they come out. Each one can be set apart.
+
+During a live, a change shows only in the preview, which says so, until the streamer puts it on air. What viewers have now stays in sight beside it.
+
 ### Quality
 
 A table compares the three modes with what each platform would receive and what each one costs, in words first. A column never repeats a fixed description: every cell is computed from what OBS sends, the platforms that are ready to stream, the graphics card and the measured internet. A platform that still lacks something keeps its row, with the way to connect it, and stays out of the count. With none ready, the count is of the chosen platforms, and a line says that it shows how the stream will be. What does not change between modes fades, and what goes wrong is named in red. Corneta says it does not know instead of guessing, and the numbers behind the words are folded below the table.
@@ -364,13 +374,19 @@ Protections are one list with one name for each, here, on the Live screen and on
 
 First-time setup fills the window below the title bar: a brass step track on the left and one step at a time on the right. It has three steps, each named by what it finishes: platforms connected, OBS pointed at Corneta, and a rehearsal that sends the picture to the platforms without an audience. The upload is measured in the background and reported on the track, not asked about. Any step can be left for later — the dashboard shows what is still missing.
 
-Every step lists its items as full-width rows: a platform with its one action in a fixed column on the right, an OBS light, a rehearsal result. Steps do not use side-by-side grids — at the default 1080×800 window half of the content column is about 340px, too narrow for a sign-in button or a key field without wrapping. The way forward always sits in the footer, with back and the way to leave on the left and the step's main action on the right, so a long result never pushes it below the fold.
+It opens on one question, where the streamer goes live, with every platform as a tile to mark, the streamer's own RTMP server included. Nothing comes marked the first time, and the next screen asks to connect only what was marked. Redoing the setup opens with what is on already marked; one that is unmarked turns off and stays on the list with its key.
+
+Every step lists its items as full-width rows: a platform with its one action in a fixed column on the right, an OBS light, a rehearsal result. Only the tiles of the first question, which hold no field, sit in a grid. The other steps do not use side-by-side grids — at the default 1080×800 window half of the content column is about 340px, too narrow for a sign-in button or a key field without wrapping. The way forward always sits in the footer, with back and the way to leave on the left and the step's main action on the right, so a long result never pushes it below the fold.
 
 The OBS step never says only that OBS was not found. Three lights (OBS open, remote control on, stream pointed at Corneta) turn on by themselves as the user acts, and only the first pending one carries an instruction and a button. The rehearsal ends in a verdict with the frame that arrived from OBS and one line per platform; a failure names its cause and the way out.
 
 OBS is the only program Corneta can set up and start by itself, so the step opens with a three-way picker: OBS Studio, Streamlabs, another app. Detection only pre-selects (Streamlabs when it is on the PC and OBS is not); the streamer's answer is saved and wins from then on. The step title, the track label, the Live strip and its box take the name of the chosen program. Outside OBS the step is one panel with the two fields to paste, shown at once; lights that only OBS can turn on are never shown for another program, and copy about starting the stream names the program in use.
 
 Optional extras stay out of the first run. The phone panel is offered once on the Live screen after the first live ends.
+
+### About
+
+About says which version is in use and whether there is a newer one, and a check that failed never reads as being up to date. Its one brass card is for saying what broke or what is missing: it shows the technical lines that go along, says that the message becomes public and continues on GitHub with everything filled in. The links to people and pages stay small at the end.
 
 ### Report Story
 
@@ -381,6 +397,10 @@ A report shows a whole stream in one screen: the title, one row of numbers, the 
 ### Replay
 
 The synced player opens from its own line and keeps video, timeline and controls as the protagonist. Chat moves to a side column, as tall as the player, only at 1280px; below that, it stacks. Timeline and volume accept the keyboard, controls expose accessible names, a missing recording gets its own state, and sync adjustments only appear when needed.
+
+### Clips
+
+One clip takes the place of the report: the picture, a strip of the recording with an end to drag on each side, and the button that saves it. The ends show the instant they are at while they move. Vertical adds the frame to drag over the picture and how it comes out beside it. Several clips open in a dialog, with a picture for each and the same strip for the one that is picked. What failed is told on its own row, and the room on the disk only when it is missing.
 
 ### Motion
 

@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { m } from "framer-motion";
 import { Clapperboard, Radio, RotateCcw, Square, X } from "lucide-react";
+import { KeyTip } from "../../components/KeyTip";
 import { useStartRehearsal } from "../../components/Rehearsal";
 import { Button, IconButton } from "../../components/ui";
 import { useObsFix } from "../../components/useObsFix";
 import { rich, useI18n, useT, type MessageKey } from "../../lib/i18n";
+import { useKeyTips } from "../../lib/keyTips";
 import {
   barTopic,
   startStep,
@@ -150,15 +152,17 @@ function GoButton({
 }) {
   const t = useT();
   const shortcut = useStore((s) => s.config!.settings.liveShortcut);
+  const byDesktop = useKeyTips((s) => s.byDesktop);
   const { ready, pending } = useReadiness();
   const without = useNames(ready.length > 0 ? pending : []);
   const below = without
     ? t("golive.cta.without", { names: without })
-    : shortcut && shortcutLabel(shortcut);
+    : shortcut && !byDesktop && shortcutLabel(shortcut);
   return (
     <Button
       variant="tomato"
       size="lg"
+      className="relative"
       disabled={disabled}
       onClick={() => live.go()}
       aria-label={
@@ -176,6 +180,7 @@ function GoButton({
           </span>
         )}
       </span>
+      {without && <KeyTip of="liveShortcut" />}
     </Button>
   );
 }

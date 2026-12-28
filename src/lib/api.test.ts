@@ -60,16 +60,10 @@ describe("Tauri telemetry IPC", () => {
     const { api } = await import("./api");
 
     await api.setSessionOffset("1786151052661", -1250.6);
-    await api.exportClip("live.mp4", 500.4, 12_000.7);
 
     expect(invoke).toHaveBeenCalledWith("set_session_offset", {
       id: "1786151052661",
       ms: -1251,
-    });
-    expect(invoke).toHaveBeenCalledWith("export_clip", {
-      path: "live.mp4",
-      startMs: 500,
-      endMs: 12_001,
     });
 
     await api.exportClipSlices([
@@ -111,6 +105,28 @@ describe("Tauri telemetry IPC", () => {
     });
     expect(invoke).toHaveBeenCalledWith("cancel_clips_batch");
     expect(invoke).toHaveBeenCalledWith("open_clips_export_folder");
+  });
+
+  it("tells the native side how a single clip should look and what to call it", async () => {
+    const { api } = await import("./api");
+    const slices = [{ path: "1786151052661.mp4", startMs: 0, endMs: 9000 }];
+    const reframe = { x: 0.2, y: 0.5, zoom: 1, layout: "single" as const };
+    await api.clipOnlyCopied(slices[0].path);
+    expect(invoke).toHaveBeenCalledWith("clip_only_copied", {
+      path: "1786151052661.mp4",
+    });
+    await api.exportClipSlices(slices, {
+      format: "vertical",
+      reframe,
+      name: "clutch-00h07m06s",
+    });
+
+    expect(invoke).toHaveBeenCalledWith("export_clip_slices", {
+      slices,
+      format: "vertical",
+      reframe,
+      name: "clutch-00h07m06s",
+    });
   });
 
   it("keeps the camera suggestion scoped to its own clip and sends plain text to local speech", async () => {

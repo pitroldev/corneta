@@ -13,6 +13,7 @@ import {
   Play,
   Tags,
 } from "lucide-react";
+import { usePause } from "../../components/pauseSession";
 import { MenuItem, MenuNote, Popup } from "../../components/Popup";
 import { Button, IconButton, PlatformGlyph } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -20,6 +21,7 @@ import { destinationAudience } from "../../lib/audience";
 import { titleAccount } from "../../lib/destinationLine";
 import { lastLoss, losingFrames } from "../../lib/frameLoss";
 import { useI18n, useT } from "../../lib/i18n";
+import { coversLoss, pausePhase } from "../../lib/livePause";
 import {
   ROW_TONE,
   rowFlows,
@@ -53,7 +55,7 @@ import { AddPlatform } from "./AddPlatform";
 import { OwnInfo } from "./OwnInfo";
 
 /** One line per platform: is it well, and who is watching there. */
-export function LiveRows({ slim }: { slim: boolean }) {
+export function LiveRows({ slim, big }: { slim: boolean; big: boolean }) {
   const signature = useStore((s) => s.targetsSignature);
   const targets = useStore((s) => s.config!.targets);
   const { rows, streamed } = useMemo(
@@ -63,19 +65,37 @@ export function LiveRows({ slim }: { slim: boolean }) {
     }),
     [signature, targets],
   );
+  const lost = useStore((s) => coversLoss(s.snapshot));
+  const stuck = usePause((s) => s.stuck);
   return (
-    <div className="shrink-0">
-      <ul className="divide-y divide-border-soft rounded-lg bg-surface [&>:first-child]:rounded-t-lg [&>:last-child]:rounded-b-lg">
+    <div
+      className={cn(
+        "@container/rows",
+        big
+          ? "col-start-1 row-start-1 flex min-h-0 flex-col overflow-y-auto"
+          : "mb-auto shrink-0",
+      )}
+    >
+      <ul
+        className={cn(
+          "divide-y divide-border-soft rounded-lg bg-surface [&>:first-child]:rounded-t-lg [&>:last-child]:rounded-b-lg",
+          // A long list scrolls by itself, so adding one more stays in sight.
+          big && (rows.length > 2 ? "min-h-38 overflow-y-auto" : "shrink-0"),
+        )}
+      >
         {rows.map((target) => (
           <LiveRow
             key={target.id}
             target={target}
             live={streamed}
             slim={slim}
+            covered={lost || stuck}
           />
         ))}
       </ul>
-      <AddPlatform slim={slim} />
+      <div className={cn(big && "shrink-0")}>
+        <AddPlatform slim={slim} />
+      </div>
     </div>
   );
 }
@@ -116,28 +136,35 @@ function LiveRow({
   target,
   live,
   slim,
+  covered,
 }: {
   target: LiveTarget;
   live: ReturnType<typeof streamedTargets>;
   slim: boolean;
+  /** The pause screen is on air without a pause. */
+  covered: boolean;
 }) {
   const t = useT();
   const requestNavigate = useStore((s) => s.requestNavigate);
   const losing = useLosing(target.id);
   const context = useReadinessContext();
-  const { state, message, broadcast, check, action, reencoded } = useStore(
-    useShallow((s) => {
-      const status = s.snapshot.targets[target.id];
-      return {
-        state: status?.state,
-        message: status?.message,
-        broadcast: status?.broadcast,
-        check: status?.platform,
-        action: status?.action ?? "copy",
-        reencoded: status?.reencoded ?? false,
-      };
-    }),
-  );
+  const { state, message, broadcast, check, action, reencoded, ownFeed } =
+    useStore(
+      useShallow((s) => {
+        const status = s.snapshot.targets[target.id];
+        return {
+          state: status?.state,
+          message: status?.message,
+          broadcast: status?.broadcast,
+          check: status?.platform,
+          action: status?.action ?? "copy",
+          reencoded: status?.reencoded ?? false,
+          ownFeed: status?.verticalFeed ?? false,
+        };
+      }),
+    );
+  const phase = usePause(pausePhase);
+  const paused = phase !== "off";
   const logins = useStore((s) => s.chatLogin);
   const { withAccount, account } = useMemo(
     () => ({
@@ -167,7 +194,10 @@ function LiveRow({
     fixedGuides.get(target.id) ?? null,
   );
   const guide = "guide" in fix ? fix.guide : null;
-  const tone = fixing ? "brass" : ROW_TONE[row];
+  const leftOut = row === "live" && (ownFeed ? paused : phase === "on");
+  const resting = paused && row === "brb" && !fixing;
+  const masked = covered && !paused && row === "brb";
+  const tone = fixing ? "brass" : leftOut || masked ? "warn" : ROW_TONE[row];
   const flows = rowFlows(state);
   const name = target.name || platformName(target.platformId, t);
   const OnAirStep = DESTINATION_UI[target.platformId]?.OnAirStep;
@@ -224,29 +254,46 @@ function LiveRow({
           : null;
   const Icon = fixing
     ? Loader2
-    : row === "live" && line?.kind === "confirmed"
-      ? BadgeCheck
-      : (ICON[row] ?? AlertTriangle);
+    : leftOut
+      ? AlertTriangle
+      : row === "live" && line?.kind === "confirmed"
+        ? BadgeCheck
+        : (ICON[row] ?? AlertTriangle);
   return (
-    <li className={cn("transition-colors", !fixing && FILL[tone])}>
+    <li className={cn("transition-colors", !fixing && !masked && FILL[tone])}>
       <div
         className={cn(
-          "flex items-center gap-3.5 pl-4 pr-2",
-          slim ? "min-h-[68px]" : "min-h-[76px]",
+          "flex flex-wrap items-center gap-x-3 pl-4 pr-2",
+          paused
+            ? slim
+              ? "min-h-[60px]"
+              : "min-h-16"
+            : slim
+              ? "min-h-[68px]"
+              : "min-h-[76px]",
         )}
       >
-        <span className={cn(row === "paused" && "opacity-40")}>
+        <span
+          className={cn(
+            row === "paused" ? "opacity-40" : resting && "opacity-60",
+          )}
+        >
           <PlatformGlyph id={target.platformId} size={slim ? 34 : 38} />
         </span>
         <div className="min-w-0 flex-1 py-2">
-          <p className="truncate font-display text-[17px] font-bold leading-tight">
+          <p
+            className={cn(
+              "truncate font-display text-[17px] font-bold leading-tight",
+              resting && "text-ink-muted",
+            )}
+          >
             {name}
           </p>
           <p
             role="status"
             className={cn(
               "flex flex-wrap items-center gap-x-2 text-[13px]",
-              TONE[tone],
+              resting ? "text-ink-faint" : TONE[tone],
             )}
           >
             <span
@@ -263,14 +310,19 @@ function LiveRow({
                 className={cn(
                   "size-3.5 shrink-0",
                   Icon === Loader2 && "animate-spin",
+                  resting && "text-brass opacity-80",
                 )}
                 strokeWidth={Icon === AlertTriangle ? 2.4 : 3}
               />
               {fixing
                 ? t("golive.row.fixing")
-                : row === "warned"
-                  ? t(TOPIC_KEY[topicOf(line)])
-                  : t(`golive.row.${row}`)}
+                : leftOut
+                  ? t("golive.pause.open")
+                  : masked
+                    ? t("golive.row.covered")
+                    : row === "warned"
+                      ? t(TOPIC_KEY[topicOf(line)])
+                      : t(`golive.row.${row}`)}
             </span>
             {solve && !fixing && (
               <button
@@ -293,24 +345,35 @@ function LiveRow({
           )}
         </div>
         {row === "failed" || row === "ended" ? (
-          <Button
-            variant="primary"
-            size="sm"
-            loading={retrying}
-            onClick={() => void retry()}
-          >
-            {t(
-              row === "ended"
-                ? "golive.target.openAnother"
-                : "golive.target.retry",
-            )}
-          </Button>
+          <span className={WAY_OUT}>
+            <Button
+              variant="primary"
+              size="sm"
+              loading={retrying}
+              onClick={() => void retry()}
+            >
+              {t(
+                row === "ended"
+                  ? "golive.target.openAnother"
+                  : "golive.target.retry",
+              )}
+            </Button>
+          </span>
         ) : row === "paused" ? (
-          <Button size="sm" onClick={() => setPaused(false)}>
-            <Play className="size-4" /> {t("golive.row.resume")}
-          </Button>
+          <span className={WAY_OUT}>
+            <Button size="sm" onClick={() => setPaused(false)}>
+              <Play className="size-4" /> {t("golive.row.resume")}
+            </Button>
+          </span>
         ) : (
-          flows && <Audience target={target} live={live} slim={slim} />
+          flows && (
+            <Audience
+              target={target}
+              live={live}
+              slim={slim}
+              resting={resting}
+            />
+          )
         )}
         <Popup
           menu
@@ -389,6 +452,10 @@ function LiveRow({
   );
 }
 
+/** A narrow list puts the button under the words, so they keep the width of the row. */
+const WAY_OUT =
+  "@max-[24rem]/rows:order-last @max-[24rem]/rows:w-full @max-[24rem]/rows:pb-3 @max-[24rem]/rows:pl-[50px]";
+
 const topicOf = (line: PlatformCheckLine | null) =>
   line?.kind === "confirmedWithIssue" ? line.topic : "other";
 
@@ -396,10 +463,12 @@ function Audience({
   target,
   live,
   slim,
+  resting,
 }: {
   target: LiveTarget;
   live: readonly LiveTarget[];
   slim: boolean;
+  resting: boolean;
 }) {
   const { t, fmt } = useI18n();
   const watching = useStore((s) => {
@@ -427,7 +496,7 @@ function Audience({
       <span
         className={cn(
           "block font-display text-[22px] font-extrabold tabular-nums",
-          !known && "text-ink-faint",
+          known ? resting && "text-ink-muted" : "text-ink-faint",
         )}
       >
         {known ? fmt.num(watching) : "—"}

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   analyze,
   analyzeSummary,
+  chatRateSeries,
   chatRateSeriesFor,
   hasChat,
   hasObs,
@@ -637,9 +638,59 @@ describe("byChannel", () => {
       null,
       null,
     ]);
-    expect(chatRateSeriesFor(completeSession, A)).toEqual([60, 60]);
-    expect(chatRateSeriesFor(completeSession, B)).toEqual([30, 0]);
+    expect(chatRateSeriesFor(completeSession, A)).toEqual([2, 4]);
+    expect(chatRateSeriesFor(completeSession, B)).toEqual([1, 1]);
   });
+
+  it("measures the pace of the chat in minutes, whatever came in a couple of seconds", () => {
+    const at = (t: number, chat?: number) => ({
+      kind: "sample",
+      t,
+      chat,
+      targets: [],
+    });
+    const d = sessionData([
+      at(2_000, 27),
+      at(4_000, 1),
+      at(6_000),
+      at(62_000, 2),
+      at(64_000, 0),
+      at(200_000, 5),
+    ]);
+    expect(chatRateSeries(d)).toEqual([27, 28, null, 3, 2, 5]);
+    expect(analyze(d, t).chat).toMatchObject({ total: 35, peakPerMin: 28 });
+  });
+
+  it.each([[-90_000], [90_000], [-3_600_000], [-3_600_000, -7_200_000]])(
+    "keeps the time of the live and the pace of its chat when the clock is set in the middle (%i ms)",
+    (...jumps) => {
+      const start = 100_000_000;
+      const lines: object[] = [{ kind: "meta", id: "c", startedAt: start }];
+      let moved = 0;
+      for (let i = 1; i <= 180; i++) {
+        const delta = i % 60 === 1 ? jumps[Math.floor(i / 60) - 1] : undefined;
+        if (delta) moved += delta;
+        const at = start + i * 2_000 + moved;
+        if (delta) lines.push({ kind: "clockJump", t: at, delta });
+        lines.push({
+          kind: "sample",
+          t: at,
+          chat: 1,
+          chatBy: { [A]: 1 },
+          targets: [],
+        });
+      }
+      lines.push({ kind: "end", endedAt: start + 360_000 + moved });
+      const d = parseSession(nd(lines), t)!;
+      expect(d.meta.durationSec).toBe(360);
+      const steady = Array(151).fill(30);
+      expect(chatRateSeries(d).slice(29)).toEqual(steady);
+      expect(chatRateSeriesFor(d, A).slice(29)).toEqual(steady);
+      const { chat, byChannel } = analyze(d, t);
+      expect(chat).toMatchObject({ peakPerMin: 30, avgPerMin: 30 });
+      expect(byChannel.channels[0].chat).toMatchObject({ perMin: 30 });
+    },
+  );
 
   it("includes offline channels without inflating peaks or shares", () => {
     const d = sessionData([

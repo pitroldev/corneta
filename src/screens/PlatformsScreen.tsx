@@ -3,11 +3,12 @@ import { Plus } from "lucide-react";
 import { PlatformPicker } from "../components/platforms/PlatformPicker";
 import { useQuickConnectCheck } from "../components/platforms/TargetConnect";
 import { Button, EmptyState } from "../components/ui";
+import { idsOf, placeOf } from "../lib/configOps";
 import { useT } from "../lib/i18n";
-import { platformName } from "../lib/platforms";
 import { targetBlockers } from "../lib/readiness";
+import { removePlatform, type RemovedPlatform } from "../lib/removal";
 import { EMPTY_TARGETS, useStore } from "../lib/store";
-import type { PlatformId, Target } from "../lib/types";
+import type { PlatformId } from "../lib/types";
 import { useReadiness, useReadinessContext } from "../lib/useReadiness";
 import type { TargetIssue } from "../lib/validation";
 import { PlatformRow } from "./platforms/PlatformRow";
@@ -24,12 +25,7 @@ export function PlatformsScreen() {
     (s) => s.snapshot.state === "live" || s.snapshot.state === "starting",
   );
   const addTarget = useStore((s) => s.addTarget);
-  const removeTarget = useStore((s) => s.removeTarget);
-  const removed = useStore((s) =>
-    s.removedTarget?.profileId === s.config?.activeProfileId
-      ? s.removedTarget
-      : null,
-  );
+  const profileId = useStore((s) => s.config?.activeProfileId);
   const { pending } = useReadiness();
   const context = useReadinessContext();
   const quickIsEnough = useQuickConnectCheck();
@@ -43,10 +39,20 @@ export function PlatformsScreen() {
   const [opened, setOpened] = useState(() =>
     arrived ? { id: arrived, focused: true } : null,
   );
-  useEffect(() => {
-    useStore.setState({ targetFocus: null });
-    return () => useStore.setState({ removedTarget: null });
-  }, []);
+  useEffect(() => useStore.setState({ targetFocus: null }), []);
+  const [removed, setRemoved] = useState<RemovedPlatform | null>(null);
+  const line = useRef(removed);
+  const holdPlace = (next: RemovedPlatform | null) => {
+    line.current = next;
+    setRemoved(next);
+  };
+  useEffect(
+    () => () => {
+      line.current?.leaveList();
+      holdPlace(null);
+    },
+    [profileId],
+  );
   const createProfile = useCreateProfile(() => setNaming(true));
 
   const pick = (platformId: PlatformId) => {
@@ -63,9 +69,18 @@ export function PlatformsScreen() {
     );
   };
   const undo = removed && (
-    <UndoRemoval key={removed.target.id} target={removed.target} />
+    <UndoRemoval
+      key={removed.target.id}
+      removed={removed}
+      onUndo={() => {
+        removed.bringBack();
+        holdPlace(null);
+      }}
+    />
   );
-  const undoAt = removed ? Math.min(removed.index, shown.length) : -1;
+  const undoAt = removed
+    ? placeOf(removed.target.id, removed.order, idsOf(shown))
+    : -1;
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <header>
@@ -103,7 +118,12 @@ export function PlatformsScreen() {
               }
               onFix={() => setOpened({ id: target.id, focused: true })}
               onGrab={(event) => grab(event, target.id)}
-              onRemove={() => removeTarget(target.id)}
+              onRemove={() => {
+                const next = removePlatform(target.id, t);
+                if (!next) return;
+                removed?.leaveList();
+                holdPlace(next);
+              }}
             />
           </Fragment>
         ))}
@@ -149,9 +169,14 @@ export function PlatformsScreen() {
 }
 
 /** Holds the place of a platform that has just left the list. */
-function UndoRemoval({ target }: { target: Target }) {
+function UndoRemoval({
+  removed: { target, name },
+  onUndo,
+}: {
+  removed: RemovedPlatform;
+  onUndo: () => void;
+}) {
   const t = useT();
-  const undoRemoveTarget = useStore((s) => s.undoRemoveTarget);
   const row = useRef<HTMLLIElement>(null);
   useEffect(() => {
     // It takes over from the button that removed, but not from a profile switched on the way back.
@@ -165,10 +190,10 @@ function UndoRemoval({ target }: { target: Target }) {
     >
       <span role="status" className="min-w-0 flex-1">
         {t(target.hasKey ? "platforms.removed.withKey" : "platforms.removed", {
-          name: target.name.trim() || platformName(target.platformId, t),
+          name,
         })}
       </span>
-      <Button variant="primary" size="sm" onClick={undoRemoveTarget}>
+      <Button variant="primary" size="sm" onClick={onUndo}>
         {t("core.undo")}
       </Button>
     </li>

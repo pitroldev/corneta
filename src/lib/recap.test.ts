@@ -1,429 +1,360 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { I18n } from "./i18n";
-import {
-  copyRecap,
-  drawRecap,
-  RECAP_HEIGHT,
-  RECAP_WIDTH,
-  recapToBlob,
-  type RecapData,
-} from "./recap";
-import {
-  drawRetrospective,
-  type RetrospectivePoster,
-} from "./retrospectivePoster";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import { contrast } from "../overlay/color";
+import type { DrawnLook } from "./channelLook";
+import { FakeContext, type DrawnText } from "./fakeCanvas";
+import { POSTER_SHAPES, POSTER_SIZE, type PosterShape } from "./poster";
+import { drawLivePoster, type LivePoster } from "./recap";
 
-interface DrawnText {
-  text: string;
-  x: number;
-  y: number;
-  size: number;
-  align: string;
-  width: number;
-}
+/** Nothing but the photo gets closer to the edge than this. */
+const MARGIN = 60;
+const NIGHT = "#1a0f04";
 
-/** Every glyph is 0.6 em wide, so layout limits can be checked exactly. */
-class FakeContext {
-  font = "10px sans-serif";
-  fillStyle = "#000";
-  textAlign = "start";
-  textBaseline = "alphabetic";
-  cleared: number[] = [];
-  readonly texts: DrawnText[] = [];
-  readonly rects: { x: number; y: number; width: number; height: number }[] =
-    [];
-
-  private get size() {
-    return Number(/(\d+)px/.exec(this.font)?.[1]);
-  }
-
-  measureText(text: string) {
-    return { width: text.length * this.size * 0.6 };
-  }
-
-  fillText(text: string, x: number, y: number) {
-    this.texts.push({
-      text,
-      x,
-      y,
-      size: this.size,
-      align: this.textAlign,
-      width: this.measureText(text).width,
-    });
-  }
-
-  fillRect(x: number, y: number, width: number, height: number) {
-    this.rects.push({ x, y, width, height });
-  }
-
-  clearRect(...area: number[]) {
-    this.cleared = area;
-  }
-
-  beginPath() {}
-
-  arc() {}
-
-  fill() {}
-
-  save() {}
-
-  restore() {}
-
-  translate() {}
-
-  scale() {}
-}
-
-const CARD_INSET = 48;
-const t = ((key: string) =>
-  key === "analysis.recap.bestMoment" ? "Best moment" : key) as I18n["t"];
-
-const recap = (overrides: Partial<RecapData> = {}): RecapData => ({
-  brand: "CORNETA",
-  date: "18/10/2026",
-  title: "Live · 18/10/2026",
-  subtitle: "3h 12min on air",
-  big: [
-    { label: "peak viewers", value: "1,234" },
-    { label: "messages", value: "5,678" },
-  ],
-  small: [
-    { label: "time on air", value: "3h 12min" },
-    { label: "average", value: "870" },
-  ],
+const look = (overrides: Partial<DrawnLook> = {}): DrawnLook => ({
+  color: "#ffb323",
+  letters: "full",
+  name: "Nina ao vivo",
+  ...overrides,
+});
+const photo = { width: 1280, height: 720 } as HTMLCanvasElement;
+const poster = (overrides: Partial<LivePoster> = {}): LivePoster => ({
+  title: "Rumo ao Radiante",
+  when: "18 de outubro · VALORANT",
+  credit: "feito com a Corneta",
   platforms: [
-    { name: "Twitch", color: "#9146ff" },
-    { name: "YouTube", color: "#ff0000" },
+    { name: "Twitch", icon: "M0 0h24v24z" },
+    { name: "YouTube", icon: "M0 0h24v24z" },
   ],
-  footer: "streamed with Corneta — multistream in one app",
+  facts: [
+    { value: "1.234", label: "no pico" },
+    { value: "3h 12min", label: "no ar" },
+    { value: "+81", label: "seguidores" },
+  ],
   ...overrides,
 });
 
-function draw(data: RecapData, translate = t) {
-  const ctx = new FakeContext();
-  drawRecap(ctx as unknown as CanvasRenderingContext2D, data, translate);
+/** What is tilted is drawn around its middle, so the canvas keeps where that is on the picture. */
+class PosterContext extends FakeContext {
+  private at = { x: 0, y: 0, turn: 0 };
+  private kept: (typeof this.at)[] = [];
+  private path: number[][] = [];
+  /** What the photo is seen through. */
+  frame?: { x: number; y: number; turn: number; width: number; height: number };
+  photos: { width: number; height: number }[] = [];
+  private place(x: number, y: number) {
+    const { turn } = this.at;
+    return {
+      x: this.at.x + x * Math.cos(turn) - y * Math.sin(turn),
+      y: this.at.y + x * Math.sin(turn) + y * Math.cos(turn),
+    };
+  }
+  save() {
+    this.kept.push(this.at);
+  }
+  restore() {
+    this.at = this.kept.pop()!;
+  }
+  translate(x: number, y: number) {
+    this.at = { ...this.at, ...this.place(x, y) };
+  }
+  rotate(by: number) {
+    this.at = { ...this.at, turn: this.at.turn + by };
+  }
+  beginPath() {
+    this.path = [];
+  }
+  arcTo(x: number, y: number) {
+    this.path.push([x, y]);
+  }
+  clip() {
+    const [left, right] = [0, 1].map((i) =>
+      (i ? Math.max : Math.min)(...this.path.map(([x]) => x!)),
+    ) as [number, number];
+    const [top, bottom] = [0, 1].map((i) =>
+      (i ? Math.max : Math.min)(...this.path.map(([, y]) => y!)),
+    ) as [number, number];
+    this.frame = { ...this.at, width: right - left, height: bottom - top };
+  }
+  fillText(text: string, x: number, y: number) {
+    const at = this.place(x, y);
+    super.fillText(text, at.x, at.y);
+  }
+  drawImage(...placed: unknown[]) {
+    const [width, height] = placed.slice(-2) as [number, number];
+    this.photos.push({ width, height });
+  }
+}
+function draw(
+  overrides: Partial<LivePoster> = {},
+  { shape = "feed" as PosterShape, worn = look() } = {},
+) {
+  const ctx = new PosterContext();
+  drawLivePoster(
+    ctx as unknown as CanvasRenderingContext2D,
+    poster(overrides),
+    worn,
+    shape,
+  );
   return ctx;
 }
 
+const all = (ctx: FakeContext) => ctx.texts.map(({ text }) => text);
 const find = (ctx: FakeContext, text: string) =>
-  ctx.texts.find((drawn) => drawn.text === text);
-const starting = (ctx: FakeContext, prefix: string) =>
-  ctx.texts.filter((drawn) => drawn.text.startsWith(prefix));
-const platforms = (names: string[]) =>
-  names.map((name) => ({ name, color: "#ffb323" }));
-const numbered = (count: number) =>
-  Array.from(
-    { length: count },
-    (_, i) => `Platform ${String(i + 1).padStart(2, "0")}`,
+  ctx.texts.find((drawn) => drawn.text === text)!;
+const leftOf = ({ align, x, width }: DrawnText) =>
+  align === "right" ? x - width : align === "center" ? x - width / 2 : x;
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+const boxOf = (drawn: DrawnText): Box => ({
+  left: leftOf(drawn),
+  right: leftOf(drawn) + drawn.width,
+  top: drawn.y - drawn.size * 0.5,
+  bottom: drawn.y + (/[gjpqy|]/.test(drawn.text) ? drawn.size * 0.2 : 0),
+});
+const touch = (one: Box, other: Box) =>
+  one.left < other.right &&
+  other.left < one.right &&
+  one.top < other.bottom &&
+  other.top < one.bottom;
+/** The line around the photo. */
+const BORDER = 12;
+/** Looks at the text the way the photo is tilted. */
+function overPhoto(
+  { frame }: PosterContext,
+  { left, right, top, bottom }: Box,
+) {
+  if (!frame) return false;
+  const [cos, sin] = [Math.cos(-frame.turn), Math.sin(-frame.turn)];
+  const corners = [left, right].flatMap((x) =>
+    [top, bottom].map((y) => ({
+      x: (x - frame.x) * cos - (y - frame.y) * sin,
+      y: (x - frame.x) * sin + (y - frame.y) * cos,
+    })),
   );
-const moment = Array.from({ length: 60 }, (_, i) => `word${i}`).join(" ");
+  const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+  const half = { x: frame.width / 2 + BORDER, y: frame.height / 2 + BORDER };
+  return touch(
+    { left: -half.x, right: half.x, top: -half.y, bottom: half.y },
+    {
+      left: Math.min(...xs),
+      right: Math.max(...xs),
+      top: Math.min(...ys),
+      bottom: Math.max(...ys),
+    },
+  );
+}
+const everyFact = [
+  { value: "1.234.567", label: "no pico" },
+  { value: "98.765", label: "mensagens" },
+  { value: "23h 59min", label: "no ar" },
+  { value: "+12.345", label: "seguidores" },
+  { value: "870.123", label: "de média" },
+  { value: "56", label: "inscrições" },
+  { value: "7.890", label: "bits" },
+  { value: "3", label: "raids" },
+];
+const numbered = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ name: `Platform ${i + 1}` }));
+const words = (count: number) =>
+  Array.from({ length: count }, (_, i) => `word${i}`).join(" ");
+const crowded: Partial<LivePoster> = {
+  title: words(24),
+  when: "Saturday, October 18, 2026 · The Legend of the Extremely Long Name",
+  platforms: numbered(14),
+  facts: everyFact,
+  moment: { heading: "Best moment", text: words(30) },
+};
 
-describe("drawRecap", () => {
-  it("paints the whole canvas and uppercases the title and stat labels", () => {
-    const ctx = draw(recap());
-    expect(ctx.cleared).toEqual([0, 0, RECAP_WIDTH, RECAP_HEIGHT]);
-    expect(ctx.rects[0]).toEqual({
+beforeEach(() => vi.stubGlobal("Path2D", class {}));
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the picture of a live", () => {
+  it.each(POSTER_SHAPES)("fills the whole picture (%s)", (shape) => {
+    expect(draw({}, { shape }).rects[0]).toEqual({
       x: 0,
       y: 0,
-      width: RECAP_WIDTH,
-      height: RECAP_HEIGHT,
+      ...POSTER_SIZE[shape],
     });
-    expect(find(ctx, "LIVE · 18/10/2026")).toBeDefined();
-    expect(find(ctx, "Live · 18/10/2026")).toBeUndefined();
-    expect(find(ctx, "PEAK VIEWERS")).toBeDefined();
-    expect(find(ctx, "TIME ON AIR")).toBeDefined();
   });
 
-  it("shrinks a long title until it fits the content width", () => {
-    const short = find(draw(recap()), "LIVE · 18/10/2026")!;
-    const long = find(
-      draw(recap({ title: "Live · Saturday 18/10/2026" })),
-      "LIVE · SATURDAY 18/10/2026",
-    )!;
-    expect(long.size).toBeLessThan(short.size);
-    expect(long.x + long.width).toBeLessThanOrEqual(RECAP_WIDTH - long.x);
-  });
-
-  it("draws at most two headline stats and divides them only when there are two", () => {
-    const divider = (ctx: FakeContext) =>
-      ctx.rects.filter((rect) => rect.width === 2);
-    const three = draw(
-      recap({
-        big: [
-          { label: "first", value: "111" },
-          { label: "second", value: "222" },
-          { label: "third", value: "333" },
-        ],
-      }),
-    );
-    expect(find(three, "111")).toBeDefined();
-    expect(find(three, "222")).toBeDefined();
-    expect(find(three, "333")).toBeUndefined();
-    expect(divider(three)).toHaveLength(1);
-    const one = draw(recap({ big: [{ label: "first", value: "111" }] }));
-    expect(divider(one)).toHaveLength(0);
-  });
-
-  it("lays out up to six secondary stats in two or three columns", () => {
-    const stats = (count: number) =>
-      Array.from({ length: count }, (_, i) => ({
-        label: `stat ${i + 1}`,
-        value: `S${i + 1}`,
-      }));
-    const values = (ctx: FakeContext) =>
-      ctx.texts.filter((drawn) => /^S\d$/.test(drawn.text));
-    const seven = values(draw(recap({ small: stats(7) })));
-    expect(seven.map((drawn) => drawn.text)).toEqual([
-      "S1",
-      "S2",
-      "S3",
-      "S4",
-      "S5",
-      "S6",
+  it("has the channel, the title, the numbers and Corneta small at the end", () => {
+    const ctx = draw();
+    expect(all(ctx).filter((text) => !/^[NTY]$/.test(text))).toEqual([
+      "Nina ao vivo",
+      "feito com a Corneta",
+      "18 de outubro · VALORANT",
+      "no ar",
+      "3h 12min",
+      "seguidores",
+      "+81",
+      "1.234",
+      "no pico",
+      "Rumo ao",
+      "Radiante",
     ]);
-    expect(new Set(seven.map((drawn) => drawn.x)).size).toBe(3);
-    const four = values(draw(recap({ small: stats(4) })));
-    expect(new Set(four.map((drawn) => drawn.x)).size).toBe(2);
+    const smallest = Math.min(...ctx.texts.map(({ size }) => size));
+    expect(find(ctx, "feito com a Corneta").size).toBe(smallest);
   });
 
-  it("trims overlong text with an ellipsis instead of overflowing", () => {
-    const ctx = draw(
-      recap({
-        date: "Saturday, October 18, 2026",
-        small: [
-          { label: "new followers from every platform this month", value: "9" },
-        ],
-        platforms: platforms(["My extremely long custom destination name"]),
-      }),
-    );
-    for (const [prefix, full] of [
-      ["Saturday", "Saturday, October 18, 2026"],
-      ["NEW FOLLOWERS", "NEW FOLLOWERS FROM EVERY PLATFORM THIS MONTH"],
-      ["My extremely", "My extremely long custom destination name"],
+  it("shows the first letter of the channel in place of a face", () => {
+    expect(all(draw())).toContain("N");
+    expect(all(draw({}, { worn: look({ name: "_josé_" }) }))).toContain("J");
+    expect(all(draw({}, { worn: look({ name: "🎮" }) }))).toContain("🎮");
+  });
+
+  it("leaves no hole where nobody knows the name of the channel", () => {
+    const named = find(draw(), "Rumo ao");
+    const nameless = draw({ platforms: [] }, { worn: look({ name: "" }) });
+    expect(all(nameless)).not.toContain("");
+    expect(find(nameless, "Rumo ao").y).toBeLessThan(named.y);
+  });
+
+  it("can be read in any colour", () => {
+    for (const color of [
+      "#ff4fa3",
+      "#7c5cff",
+      "#2fd6c3",
+      "#f4ead6",
+      "#000000",
     ]) {
-      const [drawn] = starting(ctx, prefix);
-      expect(drawn.text.endsWith("…"), prefix).toBe(true);
-      expect(full.startsWith(drawn.text.slice(0, -1)), prefix).toBe(true);
+      const ctx = draw({}, { worn: look({ color }) });
+      expect(contrast(find(ctx, "Rumo ao").color, color)).toBeGreaterThan(4);
+      expect(contrast(find(ctx, "no ar").color, color)).toBeGreaterThan(4);
     }
+    expect(find(draw(), "1.234").color).not.toBe(NIGHT);
   });
 
-  it("wraps the best moment into three lines at most under a localized heading", () => {
-    const long = draw(recap({ moment }));
-    expect(find(long, "BEST MOMENT")).toBeDefined();
-    const lines = starting(long, "word");
-    expect(lines).toHaveLength(3);
-    expect(lines[2].text.endsWith("…")).toBe(true);
-    for (const line of lines)
-      expect(line.x + line.width).toBeLessThanOrEqual(RECAP_WIDTH - line.x);
-    const short = starting(draw(recap({ moment: "word raid" })), "word");
-    expect(short.map((line) => line.text)).toEqual(["word raid"]);
-    expect(short[0].size).toBeGreaterThan(lines[0].size);
-  });
-
-  it("skips the best moment block when there is none", () => {
-    const translate = vi.fn(t);
-    const ctx = draw(recap(), translate);
-    expect(find(ctx, "BEST MOMENT")).toBeUndefined();
-    expect(translate).not.toHaveBeenCalled();
-  });
-
-  it("shows platform chips on two rows at most and counts the hidden ones", () => {
-    const ctx = draw(recap({ platforms: platforms(numbered(12)) }));
-    const chips = starting(ctx, "Platform ");
-    const hidden = ctx.texts.find((drawn) => /^\+\d+$/.test(drawn.text));
-    expect(chips.length).toBeLessThan(12);
-    expect(hidden?.text).toBe(`+${12 - chips.length}`);
-    expect(new Set(chips.map((chip) => chip.y)).size).toBe(2);
-    const few = draw(recap());
-    expect(few.texts.some((drawn) => /^\+\d+$/.test(drawn.text))).toBe(false);
-  });
-
-  it("keeps every text inside the card for a busy stream", () => {
-    const ctx = draw(
-      recap({
-        title: "Live · Saturday 18/10/2026",
-        subtitle: "3h 12min on air — a long Saturday stream",
-        date: "Saturday, October 18, 2026",
-        big: [
-          { label: "peak concurrent viewers", value: "1,234,567" },
-          { label: "chat messages", value: "98,765" },
-        ],
-        small: [
-          { label: "time on air", value: "3h 12min" },
-          { label: "average viewers", value: "870" },
-          {
-            label: "new followers from every platform this month",
-            value: "1,234",
-          },
-          { label: "subs", value: "56" },
-          { label: "bits", value: "7,890" },
-          { label: "raids", value: "3" },
-        ],
-        moment,
-        platforms: platforms([
-          "My extremely long custom destination name",
-          ...numbered(11),
-        ]),
-      }),
-    );
-    const card = {
-      left: CARD_INSET,
-      top: CARD_INSET,
-      right: RECAP_WIDTH - CARD_INSET,
-      bottom: RECAP_HEIGHT - CARD_INSET,
-    };
-    expect(ctx.rects).toContainEqual({
-      x: card.left,
-      y: card.top,
-      width: card.right - card.left,
-      height: card.bottom - card.top,
-    });
-    for (const drawn of ctx.texts) {
-      const left =
-        drawn.align === "right"
-          ? drawn.x - drawn.width
-          : drawn.align === "center"
-            ? drawn.x - drawn.width / 2
-            : drawn.x;
-      expect(left, drawn.text).toBeGreaterThanOrEqual(card.left);
-      expect(left + drawn.width, drawn.text).toBeLessThanOrEqual(card.right);
-      expect(drawn.y, drawn.text).toBeGreaterThan(card.top);
-      expect(drawn.y, drawn.text).toBeLessThan(card.bottom);
-    }
-  });
-});
-
-describe("drawRetrospective", () => {
-  const poster = (
-    overrides: Partial<RetrospectivePoster> = {},
-  ): RetrospectivePoster => ({
-    channel: "@channel",
-    title: ["My 2026", "live"],
-    stats: [
-      { value: "148", label: "streams" },
-      { value: "372", label: "hours on air" },
-      { value: "1,204", label: "at peak" },
-    ],
-    bars: [4, 0, 9, 12, 7, 3, 0, 0, 14, 11, 6, 2],
-    barsLabel: "Streams per month",
-    best: { label: "Biggest crowd-puller", name: "Balatro" },
-    platforms: [{ color: "#9146ff", ink: "#fff", icon: "M0 0h24v24z" }],
-    footer: "streamed with Corneta",
-    ...overrides,
-  });
-  const drawPoster = (overrides: Partial<RetrospectivePoster> = {}) => {
-    const ctx = new FakeContext();
-    drawRetrospective(
-      ctx as unknown as CanvasRenderingContext2D,
-      poster(overrides),
-    );
-    return ctx;
-  };
-  const columns = (ctx: FakeContext) =>
-    ctx.rects.filter((rect) => rect.y > 700 && rect.y + rect.height === 942);
-
-  beforeEach(() => vi.stubGlobal("Path2D", class {}));
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("keeps every text on the poster, also with long names and numbers", () => {
-    const long = drawPoster({
-      channel: "@a_channel_with_a_very_long_handle",
-      title: ["Meu setembro", "ao vivo"],
-      stats: [
-        { value: "1.234.567", label: "lives no ar com todas as plataformas" },
-        { value: "98.765", label: "horas no ar" },
-        { value: "7.654.321", label: "de pico" },
-      ],
-      best: {
-        label: "O que mais encheu",
-        name: "The Legend of the Extremely Long Game Name: Complete Edition",
-      },
-      platforms: Array.from({ length: 9 }, () => ({
-        color: "#53fc18",
-        ink: "#000",
-      })),
-    });
-    for (const ctx of [drawPoster(), long])
-      for (const drawn of ctx.texts) {
-        expect(drawn.x, drawn.text).toBeGreaterThanOrEqual(CARD_INSET);
-        expect(drawn.x + drawn.width, drawn.text).toBeLessThanOrEqual(
-          RECAP_WIDTH - CARD_INSET,
-        );
-        expect(drawn.y, drawn.text).toBeLessThan(RECAP_HEIGHT - CARD_INSET);
-      }
-  });
-
-  it("draws one column per bar, with empty ones still visible", () => {
-    const year = columns(drawPoster());
-    expect(year).toHaveLength(12);
-    expect(Math.max(...year.map((rect) => rect.height))).toBe(236);
-    expect(year[1].height).toBeGreaterThan(0);
-    const month = columns(drawPoster({ bars: Array(31).fill(1) }));
-    expect(month).toHaveLength(31);
-    expect(month[30].x + month[30].width).toBeLessThanOrEqual(
-      RECAP_WIDTH - CARD_INSET,
-    );
-  });
-
-  it("leaves out what the period does not have", () => {
-    const ctx = drawPoster({
-      channel: "",
-      best: undefined,
-      platforms: [],
-      stats: [{ value: "3", label: "streams" }],
-    });
-    expect(ctx.texts.map((drawn) => drawn.text)).toEqual([
-      "My 2026",
-      "live",
-      "3",
-      "streams",
-      "Streams per month",
-      "streamed with Corneta",
-    ]);
-  });
-});
-
-describe("recapToBlob", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("exports the canvas as PNG and fails when the browser returns nothing", async () => {
-    const png = new Blob(["png"], { type: "image/png" });
-    const toBlob = vi.fn((done: (blob: Blob | null) => void) => done(png));
-    await expect(
-      recapToBlob({ toBlob } as unknown as HTMLCanvasElement),
-    ).resolves.toBe(png);
-    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), "image/png");
-    const empty = {
-      toBlob: (done: (blob: Blob | null) => void) => done(null),
-    } as unknown as HTMLCanvasElement;
-    await expect(recapToBlob(empty)).rejects.toThrow("Failed to generate PNG");
-  });
-
-  it("asks for the clipboard during the click, before the image is ready", async () => {
-    let ready: (blob: Blob | null) => void = () => {};
-    const canvas = {
-      toBlob: (done: (blob: Blob | null) => void) => (ready = done),
-    } as unknown as HTMLCanvasElement;
-    const write = vi.fn(async ([item]: { data: Promise<Blob> }[]) => {
-      await item.data;
-    });
-    vi.stubGlobal("navigator", { clipboard: { write } });
-    vi.stubGlobal(
-      "ClipboardItem",
-      class {
-        data: Promise<Blob>;
-        constructor(items: Record<string, Promise<Blob>>) {
-          this.data = items["image/png"];
+  it.each(POSTER_SHAPES)(
+    "keeps every text of a busy live inside the picture (%s)",
+    (shape) => {
+      const { width, height } = POSTER_SIZE[shape];
+      for (const letters of ["full", "plain", "pixel"] as const)
+        for (const picture of [undefined, photo]) {
+          const worn = look({ letters, name: "n".repeat(40) });
+          const ctx = draw({ ...crowded, photo: picture }, { shape, worn });
+          for (const drawn of ctx.texts) {
+            const left = leftOf(drawn);
+            expect(left, drawn.text).toBeGreaterThanOrEqual(MARGIN);
+            expect(left + drawn.width, drawn.text).toBeLessThanOrEqual(
+              width - MARGIN,
+            );
+            expect(drawn.y - drawn.size / 2, drawn.text).toBeGreaterThan(
+              MARGIN,
+            );
+            expect(drawn.y, drawn.text).toBeLessThanOrEqual(height - MARGIN);
+          }
         }
-      },
+    },
+  );
+
+  it.each(POSTER_SHAPES)(
+    "never writes the title over the photo or the numbers (%s)",
+    (shape) => {
+      for (const picture of [undefined, photo]) {
+        const ctx = draw({ ...crowded, photo: picture }, { shape });
+        const title = ctx.texts.filter(({ text }) => /^word\d/.test(text));
+        const heading = find(ctx, "Best moment");
+        const above = title.filter(({ y }) => y < heading.y);
+        expect(above.length).toBeGreaterThan(0);
+        const end = Math.max(...above.map(({ y }) => y));
+        const least = picture ? ctx.photos[0]!.height / 4 : 0;
+        expect(heading.y - heading.size - end).toBeGreaterThan(least);
+      }
+    },
+  );
+
+  it.each(POSTER_SHAPES)(
+    "writes nothing over the photo or over another text (%s)",
+    (shape) => {
+      for (const letters of ["full", "plain", "pixel"] as const)
+        for (const picture of [undefined, photo])
+          for (const busy of [{}, crowded, { ...crowded, moment: undefined }]) {
+            const worn = look({ letters });
+            const ctx = draw({ ...busy, photo: picture }, { shape, worn });
+            const texts = ctx.texts.filter(({ text }) => text);
+            texts.forEach((drawn, i) => {
+              expect(overPhoto(ctx, boxOf(drawn)), drawn.text).toBe(false);
+              for (const other of texts.slice(i + 1))
+                expect(
+                  touch(boxOf(drawn), boxOf(other)),
+                  `${drawn.text} / ${other.text}`,
+                ).toBe(false);
+            });
+          }
+    },
+  );
+
+  it("shrinks a long title until it fits, and ends in an ellipsis past that", () => {
+    const titled = (title: string) => {
+      const ctx = draw({ title, photo });
+      const facts = new Set(all(draw({ title: "", photo })));
+      return ctx.texts.filter(({ text }) => text && !facts.has(text));
+    };
+    const [short] = titled("word");
+    const long = titled(words(14));
+    expect(long.map(({ text }) => text).join(" ")).toBe(words(14));
+    expect(long[0]!.size).toBeLessThan(short!.size);
+    const endless = titled(words(200));
+    expect(endless[endless.length - 1]!.text).toMatch(/…$/);
+  });
+
+  it("gives the numbers the room of a photo that does not exist", () => {
+    const size = (picture?: HTMLCanvasElement) =>
+      find(draw({ photo: picture }), "1.234").size;
+    expect(size()).toBeGreaterThan(size(photo));
+  });
+
+  it.each(POSTER_SHAPES)(
+    "shows nearly all of a photo, where a face can be in any corner (%s)",
+    (shape) => {
+      for (const [width, height] of [
+        [1920, 1080],
+        [1440, 1080],
+        [2560, 1080],
+        [1080, 1920],
+      ])
+        for (const busy of [{}, crowded]) {
+          const taken = { width, height } as HTMLCanvasElement;
+          const ctx = draw({ ...busy, photo: taken }, { shape });
+          for (const side of ["width", "height"] as const) {
+            const seen = ctx.frame![side] / ctx.photos[0]![side];
+            expect(seen).toBeLessThan(1.001);
+            expect(seen).toBeGreaterThan(0.87);
+          }
+        }
+    },
+  );
+
+  it("keeps the frame of a photo that is on its way", () => {
+    const waiting = draw({ photo: null });
+    expect(waiting.photos).toEqual([]);
+    expect(waiting.frame).toEqual(draw({ photo }).frame);
+  });
+
+  it("puts the numbers beside the photo where the picture has no room under it", () => {
+    const { frame, texts } = draw({ photo }, { shape: "square" });
+    const [top, bottom] = [-1, 1].map(
+      (side) => frame!.y + (side * frame!.height) / 2,
     );
-    const copied = copyRecap(canvas);
-    expect(write).toHaveBeenCalledOnce();
-    ready(new Blob(["png"], { type: "image/png" }));
-    await expect(copied).resolves.toBeUndefined();
-    const failed = copyRecap(canvas);
-    ready(null);
-    await expect(failed).rejects.toThrow("Failed to generate PNG");
+    for (const value of ["1.234", "3h 12min", "+81"]) {
+      const { y } = texts.find(({ text }) => text === value)!;
+      expect(y).toBeGreaterThan(top!);
+      expect(y).toBeLessThan(bottom!);
+    }
+  });
+
+  it("does without numbers, a game or a moment", () => {
+    const ctx = draw({ facts: [], when: "18 de outubro", platforms: [] });
+    expect(all(ctx)).toEqual([
+      "N",
+      "Nina ao vivo",
+      "feito com a Corneta",
+      "18 de outubro",
+      "Rumo ao",
+      "Radiante",
+    ]);
   });
 });

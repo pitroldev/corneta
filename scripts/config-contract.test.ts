@@ -8,12 +8,12 @@ import {
   moveTarget,
   removeTarget,
   renameProfile,
-  syncTargetsToPlatforms,
   toggleTarget,
   updateTarget,
 } from "../src/lib/configOps";
 import { defaultConfig } from "../src/lib/factory";
 import { PLATFORMS } from "../src/lib/platforms";
+import { ownTargets, withMarked } from "../src/lib/setupPicks";
 import type { AppConfig, PlatformId } from "../src/lib/types";
 import { OPTIONS, type Look } from "../src/overlay/options";
 
@@ -55,8 +55,12 @@ function scenarios(): { name: string; config: AppConfig }[] {
     "prof_second",
     "Podcast",
   );
-  const trimmed = removeTarget(withProfiles, first).config;
-  const synced = syncTargetsToPlatforms(base, ["kick", "custom"]);
+  const trimmed = removeTarget(withProfiles, first);
+  const synced = withMarked(
+    base,
+    ["kick", "custom"],
+    ownTargets(base.targets, true),
+  );
   const settings: AppConfig = {
     ...base,
     settings: {
@@ -160,6 +164,15 @@ function scenarios(): { name: string; config: AppConfig }[] {
         { file: picture, name: "invasão.webm" },
         { file: jingle, name: "corneta.mp3" },
       ],
+      channelLook: {
+        color: "#ff4fa3",
+        letters: "pixel",
+        name: "Ana ao vivo",
+        apart: true,
+        pause: { color: "#2fd6c3", letters: "full" },
+        poster: { letters: "plain" },
+      },
+      lookStraightOnAir: true,
       overlayChatHideBots: true,
       overlayChatHiddenNames: ["nightbot"],
       overlayCode: {

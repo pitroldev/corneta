@@ -11,6 +11,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import type { ChatView } from "../components/ChatFeed";
+import { KeyTip } from "../components/KeyTip";
 import { MenuItem, Popup } from "../components/Popup";
 import { Button, IconButton } from "../components/ui";
 import { api, IS_TAURI } from "../lib/api";
@@ -129,9 +130,10 @@ export function ChatScreen() {
           <IconButton
             label={t("chat.markMoment")}
             onClick={() => void saveMarker({ t, locale })}
-            className="hidden size-10 bg-surface-2 [@media(max-height:719px)]:grid"
+            className="relative hidden size-10 bg-surface-2 [@media(max-height:719px)]:grid"
           >
             <MapPin className="size-4" />
+            <KeyTip of="markMomentShortcut" />
           </IconButton>
         )}
         {IS_TAURI && (
@@ -146,11 +148,13 @@ export function ChatScreen() {
         {gameChat.available && (
           <Button
             variant={gameChat.on ? "primary" : "subtle"}
+            className="relative"
             onClick={() => void api.setGameChat(!gameChat.on).catch(report)}
             title={t(GAME_CHAT_TITLE)}
           >
             <Gamepad2 className="size-4" />{" "}
             {t(gameChat.on ? "chat.game.leave" : "chat.game.enter")}
+            <KeyTip of="gameChatShortcut" />
           </Button>
         )}
         <Popup

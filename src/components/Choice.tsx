@@ -8,6 +8,12 @@ export interface ChoiceOption<T extends string> {
   disabled?: boolean;
 }
 
+const SIZE = {
+  sm: "h-8 px-3",
+  md: "h-10 px-4",
+  tall: "h-[74px] flex-col justify-center gap-1.5! px-3",
+};
+
 /** Picks one among a few options that all fit on the screen; for more than that, use `Select`. */
 export function Choice<T extends string>({
   label,
@@ -21,7 +27,7 @@ export function Choice<T extends string>({
   value: T | null;
   options: readonly ChoiceOption<T>[];
   onChange: (value: T) => void;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "tall";
   className?: string;
 }) {
   const group = useRef<HTMLDivElement>(null);
@@ -68,7 +74,7 @@ export function Choice<T extends string>({
             onKeyDown={walk}
             className={cn(
               "inline-flex items-center gap-2 whitespace-nowrap rounded-md font-display text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-              size === "sm" ? "h-8 px-3" : "h-10 px-4",
+              SIZE[size],
               picked
                 ? "bg-brass text-brass-ink"
                 : "bg-surface-3 text-ink-muted hover:text-ink",

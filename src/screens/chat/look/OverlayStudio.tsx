@@ -1,12 +1,35 @@
 import * as RTabs from "@radix-ui/react-tabs";
-import { Dices, Redo2, RotateCcw, Search, Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Dices,
+  Redo2,
+  RotateCcw,
+  Search,
+  Undo2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { Modal } from "../../../components/Modal";
 import { Button, Input, Toggle } from "../../../components/ui";
 import { I18nProvider, useI18n, useT } from "../../../lib/i18n";
+import {
+  changeLook,
+  dropDraft,
+  putOnAir,
+  useLook,
+  useLookDraft,
+} from "../../../lib/lookDraft";
 import { toast } from "../../../lib/toast";
 import type { AlertKind, AppSettings } from "../../../lib/types";
 import { useConfirm } from "../../../lib/useConfirm";
+import { useCompactWindow } from "../../../lib/useMediaQuery";
 import { cn } from "../../../lib/utils";
 import { codedWhole } from "../../../overlay/code/edit";
 import { usesCode } from "../../../overlay/code/options";
@@ -25,6 +48,8 @@ import type { Theme } from "../../../overlay/presets";
 import type { Replay } from "../../../overlay/preview";
 import { wornLook } from "../../../overlay/settings";
 import { surprise } from "../../../overlay/surprise";
+import { AirLine } from "../../overlays/AirLine";
+import { lookNotice } from "../../overlays/lookNotice";
 import { CodeActions } from "./code/CodeSection";
 import { useWriting } from "./code/writing";
 import { ChangedMark, Chip } from "./controls";
@@ -50,8 +75,6 @@ import {
 } from "./studio";
 
 export interface OverlayStudioProps {
-  settings: AppSettings;
-  setSettings: (patch: Patch) => void;
   surface: Surface;
   section?: SectionId;
   onClose: () => void;
@@ -70,14 +93,16 @@ export default function OverlayStudio(props: OverlayStudioProps) {
 const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && !!target.closest("input, textarea");
 
+const setSettings = (patch: Patch) => changeLook(patch, "editor");
+
 function Editor({
-  settings,
-  setSettings,
   surface: first,
   section: opened = "styles",
   onClose,
 }: OverlayStudioProps) {
   const t = useT();
+  const { saved, settings, live, waiting: draft, holding } = useLook();
+  const slim = useCompactWindow();
   const [surface, setSurface] = useState(first);
   const [wanted, setWanted] = useState<SectionId>(opened);
   const [page, setPage] = useState<Page | null>(null);
@@ -93,6 +118,8 @@ function Editor({
   const [past, setPast] = useState(NOTHING);
   const [sketched, sketch] = useState<Patch | null>(null);
   const [leaving, setLeaving] = useState(false);
+  /** What was on the screen when the streamer tried to leave with it waiting. */
+  const [asked, ask] = useState<AppSettings | null>(null);
   const preview = useRef<PreviewHandle>(null);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(loadFonts, []);
@@ -127,6 +154,9 @@ function Editor({
     () => ({ ...written, ...sketched }),
     [written, sketched],
   );
+  const waiting = holding && (draft !== null || writing.anyDirty);
+  // Going on with the changes is an answer too.
+  const closing = waiting && asked === written;
   const look = wornLook(written, surface);
   const whole = codedWhole(codes, surface);
   const sections = whole
@@ -175,7 +205,8 @@ function Editor({
   /** One step back from wherever the panel is; false when it is at its first page. */
   const goBack = () => {
     const writer = document.activeElement;
-    if (writer instanceof HTMLTextAreaElement)
+    if (closing) ask(null);
+    else if (writer instanceof HTMLTextAreaElement)
       // Tab writes in there, so this is the way out for who only has a keyboard.
       writer
         .closest("[data-desk]")
@@ -188,13 +219,48 @@ function Editor({
     return true;
   };
   const close = () => {
-    if (writing.anyDirty) setLeaving(true);
+    if (waiting) ask(written);
+    else if (writing.anyDirty) setLeaving(true);
     else onClose();
+  };
+  // Code only waits by itself where the rest goes to OBS at once.
+  const onAir = holding || (live && !writing.anyDirty);
+  const brief = slim && onAir;
+  /** False when the code that goes along is too large to be saved. */
+  const put = () => {
+    if (writing.anyDirty && !writing.apply()) {
+      toast.error(t("look.code.problem.large"));
+      return false;
+    }
+    lookNotice(
+      t(live ? "overlays.air.done" : "overlays.air.done.off"),
+      t("core.undo"),
+      putOnAir(),
+    );
+    return true;
+  };
+  const leave = () => {
+    // The code goes along, so that undoing it brings that back too.
+    if (writing.anyDirty && !writing.apply()) writing.discard();
+    const { draft } = useLookDraft.getState();
+    if (!draft) return;
+    const at = Date.now();
+    const { before: after } = stepOf(saved, draft, undefined, at);
+    const step = { before: draft, after, at };
+    setPast((past) => record(past, step));
+    const back = dropDraft();
+    lookNotice(t("overlays.air.left"), t("core.undo"), () => {
+      back();
+      setPast((past) =>
+        past.done[past.done.length - 1] === step ? undo(past)![0] : past,
+      );
+    });
   };
   const studio: Studio = {
     surface,
     settings: written,
     writing,
+    air: holding ? { saved, waiting } : null,
     coding,
     look,
     own: ownLook(settings, surface),
@@ -261,9 +327,12 @@ function Editor({
         onEscape={goBack}
         className="max-w-[1320px] rounded-xl bg-surface pop"
       >
-        <div className="flex h-[90vh] flex-col">
+        <div className="flex h-(--dialog-room) flex-col">
           <header className="flex items-center gap-3 border-b-2 border-border-soft py-2.5 pl-4 pr-2.5">
-            <h3 className="text-xl">{t("chat.look.title")}</h3>
+            {/* A narrow window needs the room for what is typed in the search. */}
+            <h3 className="text-xl max-[900px]:hidden">
+              {t("chat.look.title")}
+            </h3>
             <div className="flex shrink-0 gap-1.5">
               {SURFACES.map((id) => (
                 <Chip
@@ -414,31 +483,60 @@ function Editor({
               </RTabs.Root>
             </div>
           </div>
-          <footer className="flex items-center gap-2 border-t-2 border-border-soft px-4 py-2.5">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={whole}
-              onClick={() => {
-                save(wear(settings, surface, surprise(), { keepApart: true }));
-                play({ quiet: true });
-              }}
-            >
-              <Dices className="size-4" aria-hidden />
-              {t("look.surprise")}
-            </Button>
-            <StartOver />
-            <p
-              className={cn(
-                "min-w-0 flex-1 text-right text-xs",
-                writing.anyDirty ? "font-bold text-warn" : "text-ink-muted",
-              )}
-            >
-              {t(writing.anyDirty ? "look.code.waiting" : "look.live")}
-            </p>
-            <Button size="sm" variant="primary" onClick={close}>
-              {t("look.done")}
-            </Button>
+          <footer
+            className={cn(
+              "flex items-center gap-2 border-t-2 border-border-soft px-4",
+              brief ? "py-1.5" : "py-2.5",
+              // As tall as its largest buttons, so that nothing moves when they appear.
+              onAir && (slim ? "min-h-13.5" : "min-h-15.5"),
+            )}
+          >
+            {!closing && (
+              <>
+                <FooterButton
+                  icon={Dices}
+                  label={t("look.surprise")}
+                  brief={brief}
+                  variant="outline"
+                  disabled={whole}
+                  onClick={() => {
+                    save(
+                      wear(settings, surface, surprise(), { keepApart: true }),
+                    );
+                    play({ quiet: true });
+                  }}
+                />
+                <StartOver brief={brief} />
+              </>
+            )}
+            {onAir ? (
+              <AirLine
+                live={live}
+                waiting={waiting}
+                closing={closing}
+                onLeave={() => {
+                  leave();
+                  if (closing) onClose();
+                }}
+                onPut={() => {
+                  if (put() && closing) onClose();
+                }}
+              />
+            ) : (
+              <p
+                className={cn(
+                  "min-w-0 flex-1 text-right text-xs",
+                  writing.anyDirty ? "font-bold text-warn" : "text-ink-muted",
+                )}
+              >
+                {t(writing.anyDirty ? "look.code.waiting" : "look.live")}
+              </p>
+            )}
+            {!waiting && (
+              <Button size="sm" variant="primary" onClick={close}>
+                {t("look.done")}
+              </Button>
+            )}
           </footer>
         </div>
       </Modal>
@@ -488,7 +586,32 @@ function Leaving({
   );
 }
 
-function StartOver() {
+/** Only its icon where the line about the live needs the room. */
+function FooterButton({
+  icon: Icon,
+  label,
+  brief,
+  ...rest
+}: Omit<ComponentProps<typeof Button>, "children" | "title" | "size"> & {
+  icon: LucideIcon;
+  label: string;
+  brief: boolean;
+}) {
+  if (brief)
+    return (
+      <Button size="sm" title={label} {...rest}>
+        <Icon className="size-4" aria-hidden />
+      </Button>
+    );
+  return (
+    <Button size="sm" {...rest}>
+      <Icon className="size-4" aria-hidden />
+      {label}
+    </Button>
+  );
+}
+
+function StartOver({ brief }: { brief: boolean }) {
   const t = useT();
   const { surface, settings, own, save, writing } = useStudio();
   const step = useConfirm(3000, { resetKey: surface });
@@ -497,18 +620,17 @@ function StartOver() {
     isEmptyLook(own) &&
     (surface === "chat" || follows(settings, surface));
   return (
-    <Button
-      size="sm"
+    <FooterButton
+      icon={RotateCcw}
+      label={t(step.armed ? "look.reset.sure" : "look.reset.all")}
+      brief={brief && !step.armed}
       variant={step.armed ? "danger" : "ghost"}
       disabled={plain}
       onClick={() => {
         if (step.confirm())
           save({ ...undress(settings, surface), ...writing.takeOff(surface) });
       }}
-    >
-      <RotateCcw className="size-4" aria-hidden />
-      {t(step.armed ? "look.reset.sure" : "look.reset.all")}
-    </Button>
+    />
   );
 }
 

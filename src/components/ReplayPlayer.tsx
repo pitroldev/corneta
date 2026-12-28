@@ -21,13 +21,11 @@ import {
   Scissors,
   SkipBack,
   SkipForward,
-  Trash2,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { IS_MAC } from "../lib/api/runtime";
-import { useConfirm } from "../lib/useConfirm";
 import { useI18n } from "../lib/i18n";
 import { toast } from "../lib/toast";
 import { cn, errMsg } from "../lib/utils";
@@ -42,7 +40,6 @@ import {
   pointAtGlobal,
   type ReplayIndex,
 } from "../lib/replay";
-import { slicesForGlobalRange } from "../lib/export/moments";
 import type { SessionData, SessionMarker } from "../lib/types";
 import { ReplayChatPanel } from "./ReplayChatPanel";
 import {
@@ -54,8 +51,9 @@ import { Select } from "./Select";
 import { Button } from "./ui";
 import { detachReplayVideo, useReplaySource } from "./replay/useReplaySource";
 import { createReplaySeeker } from "./replay/videoSeek";
+import { ReplayMenu } from "./replay/ReplayMenu";
 import { ReplayPreparationNotice } from "./replay/ReplayPreparationNotice";
-import { ReplayLoadingDetails } from "./replay/ReplayLoadingDetails";
+import { SyncControl } from "./replay/SyncControl";
 
 /** The nonce makes repeated seeks to the same timestamp observable. */
 export interface SeekRequest {
@@ -81,8 +79,9 @@ export function ReplayPlayer({
   seek,
   onPlayhead,
   onMarkerAdded,
+  onCut,
   onOffsetChange,
-  onRecordingsDeleted,
+  onDelete,
 }: {
   data: SessionData;
   sessionId: string;
@@ -94,8 +93,11 @@ export function ReplayPlayer({
   seek: SeekRequest | null;
   onPlayhead: (epoch: number | null) => void;
   onMarkerAdded: (marker: SessionMarker) => void;
+  /** Cuts around this instant of the recording. */
+  onCut: (globalMs: number) => void;
   onOffsetChange: (offsetMs: number) => void;
-  onRecordingsDeleted: () => void;
+  /** Deletes the recording. */
+  onDelete: () => Promise<void>;
 }) {
   const { t, fmt } = useI18n();
   const rateOptions = useMemo(
@@ -125,14 +127,12 @@ export function ReplayPlayer({
   const [segIndex, setSegIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<number>(1);
-  const [offset, setOffset] = useState(data.offsetMs);
+  /** While it is dragged; the report gets the one it stops at. */
+  const [tryingOffset, setTryingOffset] = useState<number | null>(null);
+  const offset = tryingOffset ?? idx.offsetMs;
   const [hoverMs, setHoverMs] = useState<number | null>(null);
 
-  const [clipFrom, setClipFrom] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const deleteStep = useConfirm();
-  const [failedDeletion, setFailedDeletion] = useState<string | null>(null);
-  const retryDeletion = failedDeletion === sessionId;
+  const [deleting, setDeleting] = useState(false);
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [showOffset, setShowOffset] = useState(false);
@@ -383,24 +383,6 @@ export function ReplayPlayer({
     applyPendingSeek();
   };
 
-  // The range previews every step; the session file is written once when the drag ends.
-  const savedOffset = useRef(data.offsetMs);
-  const previewOffset = (ms: number) =>
-    setOffset(Math.max(-30_000, Math.min(30_000, ms)));
-  const applyOffset = async (ms: number) => {
-    const clamped = Math.max(-30_000, Math.min(30_000, ms));
-    setOffset(clamped);
-    if (clamped === savedOffset.current) return;
-    savedOffset.current = clamped;
-    // Report exports follow the offset this player uses, even if persisting it fails.
-    onOffsetChange(clamped);
-    try {
-      await api.setSessionOffset(sessionId, clamped);
-    } catch {
-      // An offset persistence failure must not interrupt playback.
-    }
-  };
-
   const openRecordingFolder = async () => {
     try {
       await api.openRecordingFolder();
@@ -425,55 +407,18 @@ export function ReplayPlayer({
     }
   };
 
-  const exportClip = async () => {
-    if (clipFrom == null) {
-      setClipFrom(currentMs() ?? 0);
-      return;
-    }
-    const a = Math.min(clipFrom, currentMs() ?? 0);
-    const b = Math.max(clipFrom, currentMs() ?? 0);
-    if (b - a < 500) {
-      setClipFrom(null);
-      return;
-    }
-    const slices = slicesForGlobalRange(tuned, a, b);
-    if (!slices.length) {
-      setClipFrom(null);
-      return;
-    }
-    setBusy(true);
-    try {
-      const out =
-        slices.length === 1
-          ? await api.exportClip(
-              slices[0].path,
-              slices[0].startMs,
-              slices[0].endMs,
-            )
-          : await api.exportClipSlices(slices);
-      if (out) toast.success(t("replay.clip.saved"));
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-      setClipFrom(null);
-    }
+  const cut = async () => {
+    videoRef.current?.pause();
+    // The screen of the cut takes the place of the report, which full screen would hide.
+    if (document.fullscreenElement)
+      await document.exitFullscreen().catch(() => {});
+    onCut(currentMs() ?? 0);
   };
 
-  const removeRecordings = async () => {
-    if (!deleteStep.confirm()) return;
-    setBusy(true);
-    try {
-      await api.deleteSessionRecordings(sessionId);
-      toast.info(t("replay.delete.done"));
-      setFailedDeletion(null);
-      onRecordingsDeleted();
-    } catch (e) {
-      setFailedDeletion(sessionId);
-      toast.error(errMsg(e));
-    } finally {
-      setBusy(false);
-    }
+  const remove = async () => {
+    setDeleting(true);
+    await onDelete();
+    setDeleting(false);
   };
 
   if (!tuned.segments.length) return null;
@@ -541,9 +486,12 @@ export function ReplayPlayer({
           <div
             ref={stageRef}
             onClickCapture={(e) => {
+              // Taking the focus closes an open menu before its item hears the click.
               if (
                 e.detail > 0 &&
-                (e.target as Element).closest("button:not([aria-haspopup])")
+                (e.target as Element).closest(
+                  'button:not([aria-haspopup], [role^="menuitem"])',
+                )
               )
                 stageRef.current?.focus({ preventScroll: true });
             }}
@@ -678,7 +626,6 @@ export function ReplayPlayer({
                 source={position}
                 tuned={tuned}
                 ticks={ticks}
-                clipFrom={clipFrom}
                 canControl={canControl}
                 seekGlobal={seekGlobal}
                 onScrub={onScrub}
@@ -692,8 +639,6 @@ export function ReplayPlayer({
               onPrepare={() => renewRecording(true)}
               onRetry={() => renewRecording(false)}
             />
-
-            <ReplayLoadingDetails diagnostic={source.diagnostic} />
 
             {source.slow && canControl && (
               <p
@@ -745,6 +690,7 @@ export function ReplayPlayer({
               <span className="ml-1 font-mono text-xs tabular-nums text-ink sm:text-sm">
                 <ReplayTimecode source={position} total={tuned.totalMs} />
               </span>
+              <span className="flex-1" />
               <Select
                 value={String(rate)}
                 options={rateOptions}
@@ -809,123 +755,45 @@ export function ReplayPlayer({
 
             <div className="flex min-h-12 flex-wrap items-center gap-1.5 border-t border-border-soft bg-surface-2 px-3 py-2 sm:px-4">
               <Button
-                size="sm"
-                variant="subtle"
+                variant="ghost"
                 disabled={!canControl}
                 onClick={() => void addMarker()}
-                title={t("replay.marker.cta")}
-                aria-label={t("replay.marker.cta")}
               >
-                <Flag className="size-4" />
-                <span className="hidden sm:inline">
-                  {t("replay.marker.action")}
-                </span>
+                <Flag className="size-4" aria-hidden />
+                {t("replay.marker.action")}
               </Button>
               <Button
-                size="sm"
-                variant={clipFrom == null ? "ghost" : "primary"}
-                disabled={busy || !canControl}
-                onClick={() => void exportClip()}
-                title={t("replay.clip.cta")}
-                aria-label={t("replay.clip.cta")}
-              >
-                <Scissors className="size-4" />
-                <span className="hidden sm:inline">
-                  {clipFrom == null
-                    ? t("replay.clip.action")
-                    : t("replay.clip.pending")}
-                </span>
-              </Button>
-              {clipFrom != null && (
-                <button
-                  onClick={() => setClipFrom(null)}
-                  className="min-h-8 text-xs font-semibold text-ink-faint hover:text-brass"
-                >
-                  {t("replay.clip.cancel")}
-                </button>
-              )}
-              <span className="flex-1" />
-              <Button
-                size="sm"
                 variant="ghost"
-                onClick={openRecordingFolder}
-                title={t("replay.folder")}
-                aria-label={t("replay.folder")}
+                // Some recordings only play somewhere else, and still can be cut.
+                disabled={!canControl && !codecUnsupported}
+                onClick={() => void cut()}
               >
-                <FolderOpen className="size-4" />
+                <Scissors className="size-4" aria-hidden />
+                {t("replay.cut")}
               </Button>
-              <Button
-                size="sm"
-                variant={deleteStep.armed ? "danger" : "ghost"}
-                disabled={busy}
-                onClick={() => void removeRecordings()}
-                title={t(
-                  retryDeletion ? "replay.delete.retry" : "replay.delete.cta",
-                )}
-                aria-label={t(
-                  retryDeletion ? "replay.delete.retry" : "replay.delete.cta",
-                )}
-              >
-                <Trash2 className="size-4" />
-                {retryDeletion && !deleteStep.armed && (
-                  <span className="text-xs">{t("replay.delete.retry")}</span>
-                )}
-                {deleteStep.armed && (
-                  <span className="text-[11px]">
-                    {t("replay.delete.confirm")}
-                  </span>
-                )}
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 border-t border-border-soft bg-surface px-4 py-2 text-[11px] text-ink-faint">
-              <span>{t("replay.shortcuts")}</span>
-              {!showOffset && !hasEstimatedAnchor(tuned) && offset === 0 && (
-                <button
-                  onClick={() => setShowOffset(true)}
-                  className="min-h-8 font-semibold hover:text-brass"
-                >
-                  {t("replay.offset.open")}
-                </button>
-              )}
-            </div>
-
-            <div
-              className={cn(
-                "items-center gap-2 bg-surface px-4 pb-3 text-xs text-ink-faint",
-                showOffset || hasEstimatedAnchor(tuned) || offset !== 0
-                  ? "flex"
-                  : "hidden",
-              )}
-            >
-              <span className="font-semibold">{t("replay.offset.label")}</span>
-              <Slider
-                showValue={false}
-                formatValue={(value) => fmt.dec(value / 1000, 1) + "s"}
-                min={-30000}
-                max={30000}
-                step={100}
-                value={offset}
-                onPreview={(v) => {
-                  if (v != null) previewOffset(v);
-                }}
-                onChange={(v) => void applyOffset(v)}
-                className="flex-1"
-                aria-label={t("replay.offset.label")}
+              <span className="flex-1" />
+              <ReplayMenu
+                diagnostic={source.diagnostic}
+                deleting={deleting}
+                onFolder={() => void openRecordingFolder()}
+                onSync={() => setShowOffset(true)}
+                onDelete={() => void remove()}
               />
-              <span className="w-16 text-right font-mono">
-                {offset > 0 ? "+" : ""}
-                {fmt.dec(offset / 1000, 1)}s
-              </span>
-              {offset !== 0 && (
-                <button
-                  onClick={() => void applyOffset(0)}
-                  className="min-h-8 font-semibold text-brass hover:underline"
-                >
-                  {t("replay.offset.reset")}
-                </button>
-              )}
             </div>
+
+            {(showOffset || hasEstimatedAnchor(tuned) || offset !== 0) && (
+              <div className="border-t border-border-soft bg-surface px-4 py-2">
+                <SyncControl
+                  sessionId={sessionId}
+                  offsetMs={offset}
+                  onTry={setTryingOffset}
+                  onChange={(ms) => {
+                    setTryingOffset(null);
+                    onOffsetChange(ms);
+                  }}
+                />
+              </div>
+            )}
 
             <div className="pb-2 empty:hidden">
               {hasEstimatedAnchor(tuned) && (
@@ -1024,7 +892,6 @@ function ReplayScrubBar({
   source,
   tuned,
   ticks,
-  clipFrom,
   canControl,
   seekGlobal,
   onScrub,
@@ -1034,7 +901,6 @@ function ReplayScrubBar({
   source: ReplayClock;
   tuned: ReplayIndex;
   ticks: ReplayTick[];
-  clipFrom: number | null;
   canControl: boolean;
   seekGlobal: (next: number) => void;
   onScrub: React.MouseEventHandler<HTMLDivElement>;
@@ -1108,34 +974,8 @@ function ReplayScrubBar({
           />
         );
       })}
-      {clipFrom != null && tuned.totalMs > 0 && (
-        <>
-          <span className="pointer-events-none absolute right-4 top-0 z-10 rounded bg-surface px-1 font-mono text-[11px] text-ok">
-            {clock(Math.abs(globalMs - clipFrom))}
-          </span>
-          <span
-            className="absolute top-3 h-4 bg-ok/30"
-            style={{
-              left:
-                "calc(1rem + (100% - 2rem) * " +
-                Math.min(clipFrom, globalMs) / tuned.totalMs +
-                ")",
-              width:
-                "calc((100% - 2rem) * " +
-                Math.abs(clipFrom - globalMs) / tuned.totalMs +
-                ")",
-            }}
-          />{" "}
-          <span
-            className="absolute top-2.5 h-5 w-0.5 bg-ok"
-            style={{
-              left: `calc(1rem + (100% - 2rem) * ${clipFrom / tuned.totalMs})`,
-            }}
-          />
-        </>
-      )}
       <span
-        className="absolute top-[13px] size-4 -translate-x-1/2 rounded-full border-2 border-brass bg-night"
+        className="absolute top-[13px] size-4 -translate-x-1/2 rounded-full border-2 border-(--color-brass) bg-night"
         style={{
           left: `calc(1rem + (100% - 2rem) * ${pct / 100})`,
         }}

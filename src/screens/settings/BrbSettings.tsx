@@ -1,12 +1,16 @@
 import { ImageIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { Popup } from "../../components/Popup";
 import { Button } from "../../components/ui";
 import { api } from "../../lib/api";
 import { brbSlateGeneration, renderBrbSlate } from "../../lib/brbSlate";
+import { isDressed, pauseLook } from "../../lib/channelLook";
 import { useI18n, useT } from "../../lib/i18n";
+import { openYourLook } from "../../lib/lookDraft";
 import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
+import { PausePicture } from "../overlays/PausePicture";
 
 /** The button that shows the pause screen in use and swaps it for a file or for the default one. */
 export function BrbScreen() {
@@ -37,6 +41,12 @@ function BrbScreenChooser() {
   const { t, locale } = useI18n();
   const kind = useStore((s) => s.config!.settings.brbSlateKind) ?? "auto";
   const fileName = useStore((s) => s.config!.settings.brbSlateFileName);
+  const dressed = useStore((s) =>
+    isDressed(s.config!.settings.channelLook, "pause"),
+  );
+  const look = useStore(
+    useShallow((s) => pauseLook(s.config!.settings, s.chatLogin) ?? null),
+  );
   const setSettings = useStore((s) => s.setSettings);
   const [busy, setBusy] = useState<"pick" | "default" | null>(null);
   const [preview, setPreview] = useState<string>("");
@@ -75,10 +85,17 @@ function BrbScreenChooser() {
     setBusy("default");
     try {
       await api.clearBrbSlate();
-      const slate = await renderBrbSlate(t);
-      if (slate) await api.saveBrbSlate(slate, brbSlateGeneration(locale));
+      const slate = await renderBrbSlate(t, look);
+      if (slate)
+        await api.saveBrbSlate(slate, brbSlateGeneration(locale, look));
       setSettings({ brbSlateKind: "auto", brbSlateFileName: undefined });
-      toast.success(t("settings.brb.slate.toast.default"));
+      toast.success(
+        t(
+          dressed
+            ? "settings.brb.slate.toast.look"
+            : "settings.brb.slate.toast.default",
+        ),
+      );
       await loadPreview();
     } catch (e) {
       toast.error(
@@ -99,7 +116,11 @@ function BrbScreenChooser() {
         ? t("settings.brb.slate.using.video", {
             file: fileName ?? t("settings.brb.slate.using.video.fallback"),
           })
-        : t("settings.brb.slate.using.default");
+        : t(
+            dressed
+              ? "settings.brb.slate.using.look"
+              : "settings.brb.slate.using.default",
+          );
 
   return (
     <>
@@ -111,7 +132,7 @@ function BrbScreenChooser() {
             className="size-full bg-black object-contain"
           />
         ) : kind === "auto" ? (
-          <DefaultScreen />
+          <PausePicture look={look} />
         ) : (
           <ImageIcon className="size-8 text-ink-faint" aria-hidden />
         )}
@@ -136,30 +157,19 @@ function BrbScreenChooser() {
             disabled={busy !== null}
             onClick={() => void putDefault()}
           >
-            {t("settings.brb.slate.default")}
+            {t(
+              dressed
+                ? "settings.brb.slate.default.look"
+                : "settings.brb.slate.default",
+            )}
+          </Button>
+        )}
+        {kind === "auto" && (
+          <Button variant="ghost" onClick={openYourLook}>
+            {t("settings.brb.slate.look")}
           </Button>
         )}
       </div>
     </>
-  );
-}
-
-/** Stands in for the default screen while the native side has no picture of it. */
-function DefaultScreen() {
-  const t = useT();
-  return (
-    <div className="absolute inset-0 grid place-items-center bg-[#14100a]">
-      <div
-        className="absolute inset-0"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle at 1px 1px, rgba(255,179,35,0.16) 1px, transparent 0)",
-          backgroundSize: "12px 12px",
-        }}
-      />
-      <div className="relative -rotate-3 bg-brass px-4 py-1.5 font-display text-2xl font-extrabold leading-none text-brass-ink shadow-[4px_4px_0_#0b0805]">
-        {t("brb.slate.title")}
-      </div>
-    </div>
   );
 }

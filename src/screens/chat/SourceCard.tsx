@@ -1,5 +1,4 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
-import { useConfirm } from "../../lib/useConfirm";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Select } from "../../components/Select";
@@ -33,7 +32,6 @@ export function SourceCard({
 }) {
   const t = useT();
   const [open, setOpen] = useState(() => !src.value.trim());
-  const removeStep = useConfirm();
   const valueDraft = useDraft(
     src.value,
     (value) => onChange({ value }),
@@ -145,17 +143,9 @@ export function SourceCard({
             </p>
           )}
           <div className="flex justify-end border-t-2 border-border-soft pt-2.5">
-            <Button
-              variant={removeStep.armed ? "danger" : "ghost"}
-              size="sm"
-              onClick={() => {
-                if (removeStep.confirm()) onRemove();
-              }}
-            >
+            <Button variant="ghost" size="sm" onClick={onRemove}>
               <Trash2 className="size-4" />
-              {removeStep.armed
-                ? t("chat.common.removeConfirm")
-                : t("chat.source.remove")}
+              {t("chat.source.remove")}
             </Button>
           </div>
         </Collapsible.Content>

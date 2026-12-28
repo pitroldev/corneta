@@ -421,7 +421,7 @@ const WIDGETS: Partial<Record<Surface, string>> = {
 
 function ThemeHelp() {
   const t = useT();
-  const { surface, writing } = useStudio();
+  const { surface, writing, air } = useStudio();
   const input = useRef<HTMLInputElement>(null);
   const put = (texts: Partial<Record<Tab, string>>) => {
     writing.edit((code) => ({
@@ -458,7 +458,11 @@ function ThemeHelp() {
                 {n}
               </span>
               <span className="min-w-0 flex-1 leading-snug">
-                {t(`look.code.step.${n}`, { widget: WIDGETS[surface] ?? "" })}
+                {n === 3 && air
+                  ? t("look.code.step.air")
+                  : t(`look.code.step.${n}`, {
+                      widget: WIDGETS[surface] ?? "",
+                    })}
               </span>
             </li>
           ))}
@@ -506,25 +510,28 @@ function Trust() {
 /** Stays under the section: nothing here reaches OBS before somebody says so. */
 export function CodeActions({ className }: { className?: string }) {
   const t = useT();
-  const { surface, writing } = useStudio();
+  const { surface, writing, air } = useStudio();
   const { dirty, use, apply, discard } = writing;
-  if (!dirty && !use) return null;
+  if (!dirty && (!use || air)) return null;
   return (
     <div className={cn("flex gap-2", className)}>
       <Button size="sm" disabled={!dirty} onClick={() => discard(surface)}>
         {t("look.code.discard")}
       </Button>
-      <Button
-        size="sm"
-        variant="primary"
-        className="flex-1"
-        disabled={!dirty}
-        onClick={() => {
-          if (!apply(surface)) toast.error(t("look.code.problem.large"));
-        }}
-      >
-        {t(dirty ? "look.code.apply" : "look.code.applied")}
-      </Button>
+      {/* Otherwise the code goes on air together with everything else that waits. */}
+      {!air && (
+        <Button
+          size="sm"
+          variant="primary"
+          className="flex-1"
+          disabled={!dirty}
+          onClick={() => {
+            if (!apply(surface)) toast.error(t("look.code.problem.large"));
+          }}
+        >
+          {t(dirty ? "look.code.apply" : "look.code.applied")}
+        </Button>
+      )}
     </div>
   );
 }

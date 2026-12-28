@@ -33,25 +33,28 @@ type UpdateEvent =
       data: { progress: number; installing: boolean };
     };
 
+/** What came of the last check, whoever asked for it. */
+type UpdateCheck = "never" | "busy" | "found" | "current" | "failed";
+
 interface UpdateState {
   info: UpdateInfo | null;
+  check: UpdateCheck;
   dismissed: boolean;
   installing: boolean;
   nativeInstalling: boolean;
   progress: number | null;
   phase: "downloading" | "installing";
-  setInfo: (info: UpdateInfo | null) => void;
   dismiss: () => void;
 }
 
 export const useUpdate = create<UpdateState>((set) => ({
   info: null,
+  check: "never",
   dismissed: false,
   installing: false,
   nativeInstalling: false,
   progress: null,
   phase: "downloading",
-  setInfo: (info) => set({ info, dismissed: false }),
   dismiss: () => set({ dismissed: true }),
 }));
 
@@ -60,38 +63,59 @@ export const updateBusy = (state: UpdateState): boolean =>
 
 let installation: Promise<InstallOutcome> | null = null;
 
-const inTauri = (): boolean =>
+/** The browser demo and a contributor build have nowhere to ask for a newer version. */
+export const canUpdate = (): boolean =>
   import.meta.env.VITE_CONTRIBUTOR !== "1" &&
   typeof window !== "undefined" &&
   "__TAURI_INTERNALS__" in window;
 
-/** Store errors reach manual checks; background checks suppress them without claiming the app is current. */
-export async function checkForUpdate(): Promise<UpdateInfo | null> {
-  if (!inTauri()) return null;
+async function askForUpdate(): Promise<UpdateInfo | null> {
   if (import.meta.env.VITE_STORE === "1") {
     const { invoke } = await import("@tauri-apps/api/core");
     return (await invoke<boolean>("check_store_update"))
       ? { source: "store", version: null, notes: "" }
       : null;
   }
-  try {
-    const { check } = await import("@tauri-apps/plugin-updater");
-    const update = await check();
-    if (!update) return null;
-    return {
+  const { check } = await import("@tauri-apps/plugin-updater");
+  const update = await check();
+  return (
+    update && {
       version: update.version,
       notes: update.body ?? "",
       handle: update,
-    };
+    }
+  );
+}
+
+/** Rejects when it could not ask, so a failure never reads as being up to date. */
+export async function checkForUpdate(): Promise<UpdateInfo | null> {
+  if (!canUpdate()) return null;
+  useUpdate.setState({ check: "busy" });
+  try {
+    const info = await askForUpdate();
+    useUpdate.setState({ check: info ? "found" : "current" });
+    return info;
+  } catch (error) {
+    useUpdate.setState({ check: "failed" });
+    throw error;
+  }
+}
+
+/** Checks because the user asked; `check` in the state tells what came of it. */
+export async function checkNow(): Promise<void> {
+  try {
+    const found = await checkForUpdate();
+    if (found) offerUpdate(found);
+    else withdrawOffer();
   } catch {
-    return null;
+    // The state has it, and the next check may work.
   }
 }
 
 /** Share one request across buttons and remounts; native code also rejects competing starts. */
 export function installUpdate(info: UpdateInfo): Promise<InstallOutcome> {
   if (
-    !inTauri() ||
+    !canUpdate() ||
     (import.meta.env.VITE_STORE === "1") !== (info.source === "store")
   )
     return Promise.reject(
@@ -170,7 +194,7 @@ async function runInstallation(info: UpdateInfo): Promise<InstallOutcome> {
 
 /** Restore the native gate after reload; an older query cannot overwrite an event. */
 export function subscribeUpdateStatus(): () => void {
-  if (!inTauri()) return () => {};
+  if (!canUpdate()) return () => {};
   let cancelled = false;
   let unlisten: (() => void) | undefined;
   let revision = 0;
@@ -207,7 +231,7 @@ export function subscribeUpdateStatus(): () => void {
 export function scheduleUpdateChecks(
   onFound: (info: UpdateInfo) => void,
 ): () => void {
-  if (!inTauri()) return () => {};
+  if (!canUpdate()) return () => {};
   let alive = true;
   const run = () => {
     void checkForUpdate()
@@ -241,6 +265,14 @@ export function offerUpdate(next: UpdateInfo): void {
   useUpdate.setState({ info: next, dismissed: false });
 }
 
+/** A version that is not there anymore cannot be installed. */
+function withdrawOffer(): void {
+  const { info, installing, nativeInstalling } = useUpdate.getState();
+  if (!info || installing || nativeInstalling) return;
+  void release(info);
+  useUpdate.setState({ info: null });
+}
+
 function readNotified(): string | null {
   try {
     return localStorage.getItem(NOTIFIED_KEY);
@@ -254,7 +286,7 @@ export async function announceUpdate(
   version: string,
   live: boolean,
 ): Promise<void> {
-  if (live || !inTauri() || readNotified() === version) return;
+  if (live || !canUpdate() || readNotified() === version) return;
   try {
     localStorage.setItem(NOTIFIED_KEY, version);
   } catch {

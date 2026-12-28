@@ -40,6 +40,46 @@ export function guessBox(settings: OverlaySettings, surface: Surface): Box {
   return { x: x + nudgeX, y: y + nudgeY, width, height };
 }
 
+const CORNERS = [
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+] as const;
+export type Corner = (typeof CORNERS)[number];
+
+/** Room for a label over the picture, even when the window is small. */
+const LABEL: Area = { width: 480, height: 190 };
+
+/** The first corner where a label hides no overlay. */
+export const freeCorner = (settings: OverlaySettings): Corner =>
+  CORNERS.find((corner) => {
+    const left = corner.endsWith("left") ? 0 : STREAM.width - LABEL.width;
+    const top = corner.startsWith("top") ? 0 : STREAM.height - LABEL.height;
+    return SURFACES.every((surface) => {
+      const { x, y, width, height } = guessBox(settings, surface);
+      return (
+        x >= left + LABEL.width ||
+        x + width <= left ||
+        y >= top + LABEL.height ||
+        y + height <= top
+      );
+    });
+  }) ?? "top-left";
+
+/** The corner farthest from an overlay. */
+export function cornerAcross(
+  settings: OverlaySettings,
+  surface: Surface,
+): Corner {
+  const place = placeOf(settings, surface);
+  return `${place.startsWith("top") ? "bottom" : "top"}-${place.endsWith("left") ? "right" : "left"}`;
+}
+
+/** Whether it starts at the top of the picture, where a label or a cut would hide it. */
+export const isAtTop = (settings: OverlaySettings, surface: Surface): boolean =>
+  placeOf(settings, surface).startsWith("top");
+
 /** The part of a box that viewers see. */
 export function onScreen({ x, y, width, height }: Box): Box {
   const inside = (at: number, room: number) =>

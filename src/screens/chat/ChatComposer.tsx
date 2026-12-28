@@ -10,6 +10,7 @@ import {
   sendMaxLength,
   sendStatusLine,
 } from "../../lib/chatSend";
+import { isComposing } from "../../lib/composing";
 import { bold, useI18n } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { cn, errMsg } from "../../lib/utils";
@@ -242,11 +243,8 @@ export function ChatComposer({
             setDraft(e.target.value);
           }}
           onKeyDown={(e) => {
-            if (
-              !e.nativeEvent.isComposing &&
-              e.key === "Enter" &&
-              !e.shiftKey
-            ) {
+            if (isComposing(e.nativeEvent)) return;
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void doSend();
             } else if (e.key === "Escape" && replyTo) {

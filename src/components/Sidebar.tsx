@@ -2,6 +2,7 @@ import { memo, type ReactNode } from "react";
 import {
   BarChart3,
   Info,
+  Keyboard,
   MessageSquare,
   MonitorPlay,
   Radio,
@@ -10,6 +11,7 @@ import {
   Tv2,
   Users,
 } from "lucide-react";
+import { useKeyTips } from "../lib/keyTips";
 import { shortcutLabel } from "../lib/shortcuts";
 import { cn } from "../lib/utils";
 import { useI18n, type MessageKey } from "../lib/i18n";
@@ -17,6 +19,7 @@ import { useStore } from "../lib/store";
 import { useReadiness } from "../lib/useReadiness";
 import { MESA_ENABLED } from "../lib/flags";
 import { Mascot } from "./decor";
+import { KeyCap } from "./Keys";
 import { LiveCard, LiveTile } from "./SidebarLive";
 import { Tooltip } from "./Tooltip";
 
@@ -91,10 +94,18 @@ const PREPARE_NAV: NavItem[] = [
   },
 ];
 
-const FOOTER_NAV: Pick<NavItem, "id" | "labelKey" | "icon">[] = [
-  { id: "settings", labelKey: "sidebar.settings", icon: Settings },
-  { id: "about", labelKey: "sidebar.about", icon: Info },
-];
+type FooterItem = Pick<NavItem, "id" | "labelKey" | "icon">;
+const SETTINGS: FooterItem = {
+  id: "settings",
+  labelKey: "sidebar.settings",
+  icon: Settings,
+};
+const ABOUT: FooterItem = {
+  id: "about",
+  labelKey: "sidebar.about",
+  icon: Info,
+};
+const FOOTER_NAV = [SETTINGS, ABOUT];
 
 /** Visual order; App derives the Alt+N shortcuts from it. */
 export const NAV_ORDER: Screen[] = [
@@ -103,14 +114,43 @@ export const NAV_ORDER: Screen[] = [
   ...FOOTER_NAV,
 ].map((item) => item.id);
 
-const shortcutOf = (id: Screen) =>
-  shortcutLabel(`Alt+${NAV_ORDER.indexOf(id) + 1}`);
+const numberOf = (id: Screen) => NAV_ORDER.indexOf(id) + 1;
+const shortcutOf = (id: Screen) => shortcutLabel(`Alt+${numberOf(id)}`);
 
 interface SidebarProps {
   screen: Screen;
   onNavigate: (s: Screen) => void;
   onPreload?: (s: Screen) => void;
+  onShortcuts: () => void;
 }
+
+/** While Alt is held, the number that opens the screen takes the place of its icon. */
+function NumberKey({
+  id,
+  active,
+  className,
+}: {
+  id: Screen;
+  active: boolean;
+  className: string;
+}) {
+  return (
+    <KeyCap
+      aria-hidden
+      className={cn(
+        "shrink-0 px-0 font-extrabold",
+        active ? "bg-brass-ink text-brass" : "bg-ink text-night",
+        className,
+      )}
+    >
+      {numberOf(id)}
+    </KeyCap>
+  );
+}
+
+const FOOTER_LINE =
+  "flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors";
+const QUIET = "text-ink-faint hover:bg-surface-2 hover:text-ink-muted";
 
 /** The slim menu keeps the same entries as icons, so the content gets the width back. */
 export const Sidebar = memo(function Sidebar({
@@ -120,8 +160,9 @@ export const Sidebar = memo(function Sidebar({
   return slim ? <Rail {...props} /> : <Menu {...props} />;
 });
 
-function Menu({ screen, onNavigate, onPreload }: SidebarProps) {
+function Menu({ screen, onNavigate, onPreload, onShortcuts }: SidebarProps) {
   const { t, tp } = useI18n();
+  const keys = useKeyTips((s) => s.shown);
   const unseenReport = useStore((s) => s.unseenReport);
   const pending = useReadiness().pending.length;
 
@@ -162,6 +203,7 @@ function Menu({ screen, onNavigate, onPreload }: SidebarProps) {
         onPointerEnter={() => onPreload?.(it.id)}
         onFocus={() => onPreload?.(it.id)}
         aria-current={active ? "page" : undefined}
+        aria-keyshortcuts={`Alt+${numberOf(it.id)}`}
         data-on-brass={active ? "" : undefined}
         title={shortcutOf(it.id)}
         className={cn(
@@ -171,16 +213,20 @@ function Menu({ screen, onNavigate, onPreload }: SidebarProps) {
             : "text-ink-muted hover:bg-surface-2 hover:text-ink",
         )}
       >
-        <span
-          className={cn(
-            "grid size-7 shrink-0 place-items-center rounded-sm transition-colors",
-            active
-              ? "bg-brass-ink/15"
-              : "bg-surface-2 group-hover:bg-surface-3",
-          )}
-        >
-          <Icon className="size-4" strokeWidth={2.4} />
-        </span>
+        {keys ? (
+          <NumberKey id={it.id} active={active} className="size-7 text-lg" />
+        ) : (
+          <span
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-sm transition-colors",
+              active
+                ? "bg-brass-ink/15"
+                : "bg-surface-2 group-hover:bg-surface-3",
+            )}
+          >
+            <Icon className="size-4" strokeWidth={2.4} />
+          </span>
+        )}
         <span className="flex min-w-0 flex-col">
           <span className="font-display text-base font-bold leading-tight">
             {t(it.labelKey)}
@@ -198,6 +244,31 @@ function Menu({ screen, onNavigate, onPreload }: SidebarProps) {
       </button>
     );
   };
+
+  const footer = ({ id, labelKey, icon: Icon }: FooterItem) => (
+    <button
+      onClick={() => onNavigate(id)}
+      onPointerEnter={() => onPreload?.(id)}
+      onFocus={() => onPreload?.(id)}
+      aria-current={screen === id ? "page" : undefined}
+      aria-keyshortcuts={`Alt+${numberOf(id)}`}
+      title={shortcutOf(id)}
+      className={cn(
+        FOOTER_LINE,
+        "flex-1",
+        screen === id ? "bg-surface-2 text-ink" : QUIET,
+      )}
+    >
+      <span className="grid size-5 shrink-0 place-items-center">
+        {keys ? (
+          <NumberKey id={id} active={false} className="size-6 text-sm" />
+        ) : (
+          <Icon className="size-4" strokeWidth={2.3} />
+        )}
+      </span>
+      {t(labelKey)}
+    </button>
+  );
 
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-border-soft bg-panel p-4">
@@ -228,41 +299,31 @@ function Menu({ screen, onNavigate, onPreload }: SidebarProps) {
       </nav>
 
       <div className="mt-auto flex flex-col gap-1 pt-3">
-        {FOOTER_NAV.map(({ id, labelKey, icon: Icon }) => (
+        {footer(SETTINGS)}
+        <div className="flex gap-1">
+          {footer(ABOUT)}
           <button
-            key={id}
-            onClick={() => onNavigate(id)}
-            onPointerEnter={() => onPreload?.(id)}
-            onFocus={() => onPreload?.(id)}
-            aria-current={screen === id ? "page" : undefined}
-            title={shortcutOf(id)}
-            className={cn(
-              "flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors",
-              screen === id
-                ? "bg-surface-2 text-ink"
-                : "text-ink-faint hover:bg-surface-2 hover:text-ink-muted",
-            )}
+            onClick={onShortcuts}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="?"
+            className={cn(FOOTER_LINE, QUIET)}
           >
-            <Icon className="size-4" strokeWidth={2.3} />
-            {t(labelKey)}
-            {id === "about" && (
-              <span className="ml-auto text-[11px] font-bold text-brass">
-                pitrol.dev
-              </span>
-            )}
+            <Keyboard className="mx-0.5 size-4" strokeWidth={2.3} />
+            {t("components.shortcuts.title")}
           </button>
-        ))}
+        </div>
       </div>
     </aside>
   );
 }
 
-function Rail({ screen, onNavigate, onPreload }: SidebarProps) {
+function Rail({ screen, onNavigate, onPreload, onShortcuts }: SidebarProps) {
   const { t, tp } = useI18n();
+  const keys = useKeyTips((s) => s.shown);
   const unseenReport = useStore((s) => s.unseenReport);
   const pending = useReadiness().pending.length;
 
-  const item = ({ id, labelKey, icon: Icon }: (typeof FOOTER_NAV)[number]) => {
+  const item = ({ id, labelKey, icon: Icon }: FooterItem) => {
     const active = screen === id;
     const news =
       id === "reports" && unseenReport && !active
@@ -290,6 +351,7 @@ function Rail({ screen, onNavigate, onPreload }: SidebarProps) {
           onFocus={() => onPreload?.(id)}
           aria-label={news ? `${t(labelKey)}: ${news}` : t(labelKey)}
           aria-current={active ? "page" : undefined}
+          aria-keyshortcuts={`Alt+${numberOf(id)}`}
           data-on-brass={active ? "" : undefined}
           className={cn(
             "relative grid size-11 shrink-0 place-items-center rounded-md transition",
@@ -298,7 +360,11 @@ function Rail({ screen, onNavigate, onPreload }: SidebarProps) {
               : "text-ink-muted hover:bg-surface-2 hover:text-ink",
           )}
         >
-          <Icon className="size-5" strokeWidth={2.3} />
+          {keys ? (
+            <NumberKey id={id} active={active} className="size-7 text-lg" />
+          ) : (
+            <Icon className="size-5" strokeWidth={2.3} />
+          )}
           {news && (
             <span
               aria-hidden
@@ -328,7 +394,28 @@ function Rail({ screen, onNavigate, onPreload }: SidebarProps) {
         <span aria-hidden className="my-0.5 h-px w-8 shrink-0 bg-border-soft" />
         {PREPARE_NAV.map(item)}
       </nav>
-      <div className="flex flex-col gap-1">{FOOTER_NAV.map(item)}</div>
+      <div className="flex flex-col gap-1">
+        {FOOTER_NAV.map(item)}
+        <Tooltip
+          side="right"
+          content={
+            <>
+              {t("components.shortcuts.title")}
+              <span className="ml-2 font-mono text-ink-faint">?</span>
+            </>
+          }
+        >
+          <button
+            onClick={onShortcuts}
+            aria-label={t("components.shortcuts.title")}
+            aria-haspopup="dialog"
+            aria-keyshortcuts="?"
+            className="grid size-11 shrink-0 place-items-center rounded-md text-ink-muted transition hover:bg-surface-2 hover:text-ink [@media(max-height:599px)]:hidden"
+          >
+            <Keyboard className="size-5" strokeWidth={2.3} />
+          </button>
+        </Tooltip>
+      </div>
     </aside>
   );
 }

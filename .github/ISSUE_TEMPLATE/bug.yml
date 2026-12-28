@@ -4,7 +4,7 @@ title: "[Bug]: "
 body:
   - type: markdown
     attributes:
-      value: "Do not post tokens, stream keys, full chat, the vault or raw logs. Vulnerabilities must follow [SECURITY.md](https://github.com/pitroldev/corneta/blob/main/SECURITY.md). Portuguese and English are accepted."
+      value: "Do not post tokens, stream keys, full chat, the vault or raw logs. Vulnerabilities must follow [SECURITY.md](https://github.com/pitroldev/corneta/blob/main/SECURITY.md). Portuguese, English and Spanish are accepted."
   - type: input
     id: version
     attributes:

@@ -69,17 +69,21 @@ final class SettingsUITests: XCTestCase {
         ).firstMatch
     }
 
-    // Some topics are read together with how they stand, such as "Recording off".
+    // Some topics are read together with how they stand, such as "Recording off", and so is the open panel.
     @MainActor
     private func openSettings(_ topic: String, in web: XCUIElement) throws {
         try click(web.buttons["Settings"].firstMatch, in: web)
-        try click(control(startingWith: topic, in: web), in: web)
+        let tab = web.descendants(matching: .any).matching(
+            NSPredicate(format: "(label BEGINSWITH %@ OR title BEGINSWITH %@) AND elementType IN %@", topic, topic,
+                        [XCUIElement.ElementType.tab.rawValue, XCUIElement.ElementType.radioButton.rawValue])
+        ).firstMatch
+        try click(tab, in: web)
     }
 
     @MainActor
     private func setHotkeyWithTheMouse(in app: XCUIApplication) throws {
         let web = app.webViews.firstMatch
-        try click(web.buttons["Mark moment set a hotkey"].firstMatch, in: web)
+        try click(web.buttons["Mark moment Choose"].firstMatch, in: web)
         app.typeKey("m", modifierFlags: [.control, .option])
         let saved = web.buttons["Mark moment Ctrl+⌥+M"].firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 10),

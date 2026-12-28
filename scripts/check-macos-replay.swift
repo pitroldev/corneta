@@ -56,8 +56,45 @@ final class Player: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
             video.removeAttribute("src");
             video.load();
         }
+        // Corneta copies its pictures of a recording from a paused video that is not on the page.
+        async function copyPictures(src) {
+            const still = document.createElement("video");
+            const once = event => new Promise(resolve => still.addEventListener(event, resolve, { once: true }));
+            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+            const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+            const copy = () => {
+                pen.drawImage(still, 0, 0, 160, 90);
+                return pen.getImageData(0, 0, 160, 90).data;
+            };
+            still.muted = true;
+            still.preload = "auto";
+            still.crossOrigin = "anonymous";
+            const opened = Promise.race([once("loadeddata"), once("error").then(() => {
+                throw new Error("Media error " + still.error?.code + " in the paused video");
+            })]);
+            still.src = src;
+            await opened;
+            let told = 0;
+            for (const instant of [3, 1, 4, 2]) {
+                const arrived = new Promise(resolve => {
+                    const next = () => still.requestVideoFrameCallback((_, { mediaTime }) =>
+                        Math.abs(mediaTime - instant) < 0.25 ? resolve(1) : next());
+                    next();
+                });
+                const seeked = once("seeked");
+                still.currentTime = instant;
+                await seeked;
+                told += await Promise.race([arrived, sleep(500).then(() => 0)]);
+                const picture = copy();
+                await sleep(700);
+                const settled = copy();
+                if (picture.some((value, index) => Math.abs(value - settled[index]) > 24))
+                    throw new Error("The picture copied at " + instant + " s is from another instant");
+            }
+            return told;
+        }
         for (const src of sources) await Promise.race([playRecording(src), failure]);
-        return sources.length;
+        return [sources.length, await Promise.race([copyPictures(sources[1]), failure])];
         """, arguments: ["sources": sources], in: nil, in: .page) { self.result = $0 }
     }
 }
@@ -96,8 +133,9 @@ while player.result == nil && ProcessInfo.processInfo.systemUptime < deadline {
 }
 guard let result = player.result else { fail("WKWebView timed out loading, seeking or playing a recording.") }
 switch result {
-case .success(let count):
-    guard count as? Int == sources.count else { fail("Expected both recordings to play.") }
+case .success(let value):
+    guard let counts = value as? [Int], counts.first == sources.count else { fail("Expected both recordings to play.") }
+    print("WKWebView told of \(counts[1]) of 4 pictures as they came.")
 case .failure(let error):
     let details = error as NSError
     fail("WKWebView playback failed: \(details.userInfo["WKJavaScriptExceptionMessage"] ?? error.localizedDescription)")

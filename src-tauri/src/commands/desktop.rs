@@ -30,6 +30,86 @@ fn build_diagnostic_report(
     Ok(report)
 }
 
+const SUMMARY_ERRORS: usize = 6;
+
+/// What goes along with a message that ends up in public: a few plain lines, and like the report
+/// above, all of them from allowlisted structures.
+fn support_lines(
+    version: &str,
+    os: &str,
+    arch: &str,
+    config: &AppConfig,
+    events: &[telemetry::DiagnosticEvent],
+) -> String {
+    let safe = telemetry::diagnostic_config_summary(config);
+    let list = |mut items: Vec<String>| {
+        items.sort();
+        if items.is_empty() {
+            "none".to_owned()
+        } else {
+            items.join(", ")
+        }
+    };
+    let entries = |key: &str| safe[key].as_object().into_iter().flatten();
+    let platforms = entries("platformCounts")
+        .map(|(platform, count)| format!("{platform} x{count}"))
+        .collect();
+    let encoders = safe["encoderKinds"].as_array().into_iter().flatten();
+    let encoders = encoders
+        .filter_map(|kind| kind.as_str().map(str::to_owned))
+        .collect();
+    let features = entries("features")
+        .filter(|(_, on)| on.as_bool() == Some(true))
+        .map(|(feature, _)| feature.clone())
+        .collect();
+    let program = match config.settings.encoder_app.as_deref() {
+        None => "not chosen",
+        Some("obs") => "OBS",
+        Some("streamlabs") => "Streamlabs",
+        Some(_) => "another",
+    };
+    let errors: Vec<String> = events
+        .iter()
+        .rev()
+        .filter(|event| telemetry::is_error_code(&event.code))
+        .take(SUMMARY_ERRORS)
+        .map(|event| {
+            let time = event.timestamp.get(11..16).unwrap_or("--:--");
+            format!("{time} {} ({})", event.code, event.stage)
+        })
+        .collect();
+    format!(
+        "Corneta {version} on {os} {arch}\n\
+         Program: {program}\n\
+         Mode: {}\n\
+         Platforms on: {}\n\
+         Encoders: {}\n\
+         Turned on: {}\n\
+         Latest errors (UTC): {}",
+        safe["mode"].as_str().unwrap_or("unknown"),
+        list(platforms),
+        list(encoders),
+        list(features),
+        if errors.is_empty() {
+            "none".to_owned()
+        } else {
+            errors.join(", ")
+        },
+    )
+}
+
+/// The technical lines the About screen shows and sends along with what the streamer wrote.
+#[tauri::command]
+pub async fn support_summary(app: AppHandle) -> Result<String, String> {
+    Ok(support_lines(
+        &app.package_info().version.to_string(),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        &config::load(&app),
+        &app.state::<AppState>().telemetry.diagnostic_events(),
+    ))
+}
+
 #[cfg(all(not(corneta_store), target_os = "linux"))]
 #[tauri::command]
 pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
@@ -248,6 +328,11 @@ pub fn uses_desktop_shortcuts() -> bool {
 }
 
 #[tauri::command]
+pub fn text_held_back() -> bool {
+    crate::text_size::held_back()
+}
+
+#[tauri::command]
 pub async fn manage_desktop_shortcuts(
     app: AppHandle,
     operation: crate::shortcut::Operation,
@@ -328,15 +413,19 @@ pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String
 
 #[cfg(test)]
 mod diagnostic_export_tests {
-    use super::build_diagnostic_report;
+    use super::{build_diagnostic_report, support_lines, SUMMARY_ERRORS};
     use crate::config::{ChatSource, Target, TargetEncoding};
+    use crate::telemetry::DiagnosticEvent;
 
-    #[test]
-    fn exported_diagnostic_omits_channel_destination_and_video_identifiers() {
-        let channel = "canalSentinela19";
-        let source = "fonteSentinela27";
-        let destination = "destinoSentinela31";
-        let video_id = "videoSentinela43";
+    const SECRETS: [&str; 4] = [
+        "canalSentinela19",
+        "fonteSentinela27",
+        "destinoSentinela31",
+        "videoSentinela43",
+    ];
+
+    fn config_with_secrets() -> crate::config::AppConfig {
+        let [channel, source, destination, video_id] = SECRETS;
         let mut config = crate::config::AppConfig::default();
         config.settings.stream_title = channel.into();
         config.settings.chat_sources.push(ChatSource {
@@ -365,6 +454,56 @@ mod diagnostic_export_tests {
                 source_feed: crate::config::InputFeed::Primary,
             },
         });
+        config
+    }
+
+    fn event(code: &str, time: &str) -> DiagnosticEvent {
+        DiagnosticEvent {
+            timestamp: format!("2026-12-27T{time}:07.123Z"),
+            code: code.into(),
+            stage: "target".into(),
+            operation_id: Some("operacaoSentinela59".into()),
+            error_id: None,
+            request_id: None,
+        }
+    }
+
+    #[test]
+    fn support_summary_is_short_and_omits_what_the_streamer_typed() {
+        let mut config = config_with_secrets();
+        config.settings.record_video_dir = r"C:\Users\pessoaSentinela67\Videos".into();
+        config.settings.obs_password = "senhaSentinela71".into();
+        config.settings.encoder_app = Some("programaSentinela73".into());
+        let events = [
+            event("live_start_requested", "18:30"),
+            event("signal_lost", "18:42"),
+            event("none", "18:43"),
+        ];
+        let summary = support_lines("0.0.0-test", "test-os", "test-arch", &config, &events);
+        assert!(!summary.contains("Sentinela"), "{summary}");
+        assert!(summary.starts_with("Corneta 0.0.0-test on test-os test-arch\n"));
+        assert!(summary.contains("Program: another\n"));
+        assert!(summary.contains("custom x1"), "{summary}");
+        assert!(summary.ends_with("Latest errors (UTC): 18:42 signal_lost (target)"));
+        assert_eq!(summary.lines().count(), 7);
+    }
+
+    #[test]
+    fn support_summary_keeps_only_the_latest_errors_first() {
+        let events: Vec<_> = (10..30)
+            .map(|minute| event("signal_lost", &format!("18:{minute}")))
+            .collect();
+        let config = crate::config::AppConfig::default();
+        let summary = support_lines("0", "os", "arch", &config, &events);
+        assert_eq!(summary.matches("signal_lost").count(), SUMMARY_ERRORS);
+        assert!(summary.contains("(UTC): 18:29 signal_lost (target), 18:28"));
+        let none = support_lines("0", "os", "arch", &config, &[]);
+        assert!(none.ends_with("Latest errors (UTC): none"));
+    }
+
+    #[test]
+    fn exported_diagnostic_omits_channel_destination_and_video_identifiers() {
+        let config = config_with_secrets();
         let report = build_diagnostic_report(
             "0.0.0-test",
             "test-os",
@@ -377,7 +516,7 @@ mod diagnostic_export_tests {
         )
         .unwrap();
 
-        for forbidden in [channel, source, destination, video_id] {
+        for forbidden in SECRETS {
             assert!(
                 !report.contains(forbidden),
                 "free-text identifier leaked into diagnostics: {forbidden}\n{report}"

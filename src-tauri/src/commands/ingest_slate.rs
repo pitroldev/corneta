@@ -424,18 +424,31 @@ pub async fn set_brb_slate(app: AppHandle) -> Result<Option<BrbSlateInfo>, Strin
     .map_err(|e| e.to_string())?
 }
 
-fn picture_jpeg(path: &std::path::Path) -> Option<Vec<u8>> {
+pub(super) fn small_jpeg(picture: &image::DynamicImage) -> Option<Vec<u8>> {
     let mut jpeg = std::io::Cursor::new(Vec::new());
-    let small = open_picture(path).ok()?.thumbnail(480, 480).to_rgb8();
+    let small = picture.thumbnail(480, 480).to_rgb8();
     small.write_to(&mut jpeg, image::ImageFormat::Jpeg).ok()?;
     Some(jpeg.into_inner())
+}
+
+fn as_text(jpeg: Option<Vec<u8>>) -> String {
+    use base64::Engine;
+    jpeg.map(|jpeg| base64::engine::general_purpose::STANDARD.encode(jpeg))
+        .unwrap_or_default()
+}
+
+/// The pause screen of the live on the air, which goes on with it even after another one is chosen:
+/// a base64 JPEG, or an empty string when there is none.
+#[tauri::command]
+pub fn live_pause_picture(app: AppHandle) -> String {
+    let state = app.state::<AppState>();
+    let picture = state.engine.lock().unwrap().pause_picture.clone();
+    as_text(picture)
 }
 
 /// Returns a base64 JPEG, or an empty string when no preview is available.
 #[tauri::command]
 pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
-    use base64::Engine;
-    let encode = |jpeg: Vec<u8>| base64::engine::general_purpose::STANDARD.encode(jpeg);
     let handle = app.clone();
     let Some(src) = tauri::async_runtime::spawn_blocking(move || brb_slate_file(&handle))
         .await
@@ -445,13 +458,19 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
     };
     if !brb_slate_is_video(&src) {
         // The live opens it the same way. FFmpeg cannot read an animated WebP.
-        let jpeg = tauri::async_runtime::spawn_blocking(move || picture_jpeg(&src))
-            .await
-            .map_err(|e| e.to_string())?;
-        return Ok(jpeg.map(encode).unwrap_or_default());
+        return tauri::async_runtime::spawn_blocking(move || {
+            as_text(open_picture(&src).ok().as_ref().and_then(small_jpeg))
+        })
+        .await
+        .map_err(|e| e.to_string());
     }
     let path = src.to_string_lossy().into_owned();
-    let probe = probe(&app, &path).await;
+    Ok(as_text(video_picture(&app, path).await))
+}
+
+/// The first moment of a pause screen that is a video.
+pub(super) async fn video_picture(app: &AppHandle, path: String) -> Option<Vec<u8>> {
+    let probe = probe(app, &path).await;
     // A JPEG is always BT.601.
     let colours = format!(
         ":in_color_matrix={}:out_color_matrix=bt601",
@@ -478,15 +497,8 @@ pub async fn get_brb_slate_preview(app: AppHandle) -> Result<String, String> {
         "mjpeg".into(),
         "pipe:1".into(),
     ];
-    let command = app
-        .shell()
-        .sidecar(crate::media_tools::FFMPEG)
-        .map_err(|e| e.to_string())?
-        .args(args);
-    let Some(bytes) = jpeg_bytes(command).await else {
-        return Ok(String::new());
-    };
-    Ok(encode(bytes))
+    let command = app.shell().sidecar(crate::media_tools::FFMPEG).ok()?;
+    jpeg_bytes(command.args(args)).await
 }
 
 #[tauri::command]

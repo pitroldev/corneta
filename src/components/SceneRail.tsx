@@ -27,7 +27,8 @@ export function SceneRail({
 }) {
   const t = useT();
   return (
-    <div className="relative w-30 shrink-0 [@media(max-height:640px)]:w-28">
+    // A short window leaves a scrollbar beside the scenes.
+    <div className="relative w-30 shrink-0 [@media(max-height:640px)]:w-32">
       {/* Out of the flow, so a long list scrolls instead of stretching the dialog. */}
       <div
         role="group"
@@ -39,7 +40,7 @@ export function SceneRail({
           aria-pressed={selected === null}
           onClick={() => onSelect(null)}
           className={cn(
-            "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border-2 px-1.5 py-1.5 text-[11px] font-bold leading-tight transition-colors",
+            "flex shrink-0 items-center gap-1.5 rounded-md border-2 px-1.5 py-1.5 text-left text-[11px] font-bold leading-tight transition-colors",
             selected === null
               ? "border-brass bg-brass/15 text-ink"
               : "border-border-soft bg-surface-2 text-ink-muted hover:text-ink",

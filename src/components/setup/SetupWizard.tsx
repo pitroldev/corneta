@@ -6,7 +6,9 @@ import { bandFit, estimate } from "../../lib/estimates";
 import { encoderLabel } from "../../lib/encoder";
 import { obsConfigured } from "../../lib/readiness";
 import { rehearsalVerdict } from "../../lib/rehearsal";
+import { markedAtFirst, ownTargets } from "../../lib/setupPicks";
 import { useEncoder } from "../../lib/useEncoder";
+import { useCompactWindow } from "../../lib/useMediaQuery";
 import { useReadiness } from "../../lib/useReadiness";
 import { useSource } from "../../lib/useSource";
 import { cn } from "../../lib/utils";
@@ -15,18 +17,14 @@ import { Mascot, SoundWaves } from "../decor";
 import { LegalAcceptNote } from "../legal";
 import { useStartRehearsal } from "../Rehearsal";
 import { Button } from "../ui";
-import {
-  ObsStep,
-  PlatformsStep,
-  RehearsalStep,
-  WelcomeStep,
-  type ConsentDraft,
-} from "./steps";
+import { PickStep, type ConsentDraft } from "./PickStep";
+import { ConnectStep, ObsStep, RehearsalStep } from "./steps";
 
 export type SetupStep = "welcome" | "platforms" | "obs" | "rehearsal";
 
-/** The cover is not a step: the rail only lists what ends with the stream reaching a platform. */
+/** Telemetry knows the first one, where the platforms are picked, as "welcome". */
 const STEPS: SetupStep[] = ["welcome", "platforms", "obs", "rehearsal"];
+/** Picking the platforms and connecting them are one step here. */
 const RAIL: { id: SetupStep; labelKey: MessageKey; subKey: MessageKey }[] = [
   {
     id: "platforms",
@@ -66,12 +64,15 @@ const STEP_MOTION: Variants = {
  * live is not the first test. Any step can be left for later.
  */
 export function SetupWizard({
+  first,
   consent,
   onConsent,
   onStepCompleted,
   onFinish,
   onSkip,
 }: {
+  /** The first time it opens, not the streamer redoing it. */
+  first: boolean;
   consent: ConsentDraft | null;
   onConsent: (next: ConsentDraft) => void;
   onStepCompleted: (step: SetupStep) => void;
@@ -88,6 +89,14 @@ export function SetupWizard({
   const step = STEPS[index];
   const r = useReadiness();
   const config = useStore((s) => s.config!);
+  const markPlatforms = useStore((s) => s.markPlatforms);
+  const compact = useCompactWindow();
+  const [own] = useState(() =>
+    ownTargets(config.targets, first && r.ready.length === 0),
+  );
+  const [marked, setMarked] = useState(() =>
+    markedAtFirst(config.targets, own),
+  );
   const obs = useStore((s) => s.obs);
   const source = useSource();
   const uploadMbps = useStore((s) => s.uploadMbps);
@@ -135,6 +144,7 @@ export function SetupWizard({
   const go = (next: number) => {
     if (rehearsing || next < 0 || next >= STEPS.length || next === index)
       return;
+    if (step === "welcome" && marked.length > 0) markPlatforms(marked, own);
     setDirection(next > index ? 1 : -1);
     setIndex(next);
     setVisited((prev) => new Set(prev).add(STEPS[next]));
@@ -147,6 +157,12 @@ export function SetupWizard({
     onStepCompleted("rehearsal");
     onFinish();
   };
+  const skip = () => {
+    // Leaving a list that was already there halfway through a change keeps it as it was.
+    if (step === "welcome" && own.size === 0 && marked.length > 0)
+      markPlatforms(marked, own);
+    onSkip();
+  };
 
   // Only the platforms that are ready count: the starter ones a user never connected would
   // otherwise raise a false alarm about the upload.
@@ -157,9 +173,19 @@ export function SetupWizard({
 
   return (
     <div className="flex h-full">
-      <aside className="relative flex w-72 shrink-0 flex-col overflow-hidden bg-brass p-6 text-brass-ink">
+      <aside
+        className={cn(
+          "relative flex shrink-0 flex-col overflow-hidden bg-brass text-brass-ink",
+          compact ? "w-56 p-4" : "w-72 p-6",
+        )}
+      >
         <SoundWaves className="pointer-events-none absolute -bottom-16 -right-20 size-72 text-brass-ink/10" />
-        <div className="mb-9 flex items-center gap-3">
+        <div
+          className={cn(
+            "flex items-center gap-3",
+            compact ? "mb-6 mt-1" : "mb-9",
+          )}
+        >
           <div className="grid size-11 -rotate-6 place-items-center rounded-lg bg-brass-ink text-brass">
             <Mascot className="size-6" />
           </div>
@@ -175,14 +201,14 @@ export function SetupWizard({
         <ol className="relative flex flex-col gap-1">
           {RAIL.map((item, i) => {
             const at = i + 1;
-            const current = at === index;
+            const current = at === Math.max(index, 1);
             const complete = done[item.id] && visited.has(item.id);
             const skipped = !complete && visited.has(item.id) && at < index;
             return (
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => go(at)}
+                  onClick={() => go(at === 1 && marked.length === 0 ? 0 : at)}
                   aria-current={current ? "step" : undefined}
                   data-on-brass=""
                   className={cn(
@@ -245,7 +271,7 @@ export function SetupWizard({
           })}
         </ol>
         <div className="relative mt-auto text-sm font-semibold">
-          {uploadMbps != null && (
+          {index > 0 && uploadMbps != null && (
             <p
               className="mb-4 flex gap-2.5 rounded-md bg-brass-ink/10 px-3 py-2.5 text-xs leading-snug"
               aria-live="polite"
@@ -273,7 +299,7 @@ export function SetupWizard({
           <p className="opacity-80">{t("components.setup.rail.time")}</p>
           <button
             type="button"
-            onClick={onSkip}
+            onClick={skip}
             disabled={rehearsing}
             data-on-brass=""
             className="mt-1 inline-flex min-h-6 items-center font-bold underline decoration-2 underline-offset-2 opacity-80 hover:opacity-100 disabled:opacity-40"
@@ -297,16 +323,25 @@ export function SetupWizard({
               initial="enter"
               animate="center"
               exit="exit"
-              className="mx-auto max-w-3xl px-10 py-10"
+              className={cn(
+                "mx-auto max-w-3xl",
+                compact ? "px-6 py-6" : "px-10 py-10",
+              )}
             >
               {step === "welcome" && (
-                <WelcomeStep
+                <PickStep
                   titleRef={titleRef}
+                  compact={compact}
+                  marked={marked}
+                  kept={config.targets
+                    .filter(({ id }) => own.has(id))
+                    .map(({ platformId }) => platformId)}
+                  onMark={setMarked}
                   consent={consent}
                   onConsent={onConsent}
                 />
               )}
-              {step === "platforms" && <PlatformsStep titleRef={titleRef} />}
+              {step === "platforms" && <ConnectStep titleRef={titleRef} />}
               {step === "obs" && <ObsStep titleRef={titleRef} />}
               {step === "rehearsal" && (
                 <RehearsalStep
@@ -319,7 +354,12 @@ export function SetupWizard({
         </div>
 
         <footer className="border-t border-border-soft bg-bg">
-          <div className="mx-auto flex max-w-3xl items-center gap-2 px-10 py-4">
+          <div
+            className={cn(
+              "mx-auto flex max-w-3xl items-center gap-2 py-4",
+              compact ? "px-6" : "px-10",
+            )}
+          >
             {index > 0 ? (
               <Button
                 variant="ghost"
@@ -331,7 +371,7 @@ export function SetupWizard({
               </Button>
             ) : (
               // Starting setup accepts the terms, so the notice sits next to the button that does it.
-              <LegalAcceptNote className="max-w-sm text-left text-xs" />
+              <LegalAcceptNote className="max-w-md text-left text-xs" />
             )}
             {(step === "platforms" || step === "obs") && (
               <Button variant="ghost" onClick={advance}>
@@ -360,8 +400,15 @@ export function SetupWizard({
               </span>
             )}
             {step === "welcome" && (
-              <Button variant="primary" size="lg" onClick={advance}>
-                {t("components.setup.cta.start")}{" "}
+              <Button
+                variant="primary"
+                size="lg"
+                disabled={marked.length === 0}
+                onClick={advance}
+              >
+                {marked.length === 0
+                  ? t("components.setup.cta.pickOne")
+                  : tp("components.setup.cta.picked", marked.length)}{" "}
                 <ArrowRight className="size-5" />
               </Button>
             )}

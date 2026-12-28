@@ -65,7 +65,7 @@ const HUES = [
   [361, "red"],
 ] as const;
 export type ColorName =
-  (typeof HUES)[number][1] | "white" | "gray" | "black" | "brown";
+  (typeof HUES)[number][1] | "white" | "gray" | "black" | "brown" | "cream";
 
 /** What people would call a colour, for those who hear it instead of seeing it. */
 export function colorName(hex: string): ColorName {
@@ -74,6 +74,7 @@ export function colorName(hex: string): ColorName {
   if (l < 0.09) return "black";
   if (s < 0.12) return "gray";
   if (h >= 14 && h < 50 && l < 0.36) return "brown";
+  if (h >= 14 && h < 66 && l > 0.84) return "cream";
   return HUES.find(([end]) => h < end)![1];
 }
 

@@ -48,7 +48,7 @@ function Styles({ surface, settings, setSettings, onAll }: Props) {
     setSettings(putStyle(settings, surface, style));
     if (worn === "own")
       // Nothing else keeps what the streamer made by hand.
-      toast.action(t("overlays.styles.changed"), t("look.undo"), () =>
+      toast.undo(t("overlays.styles.changed"), t("core.undo"), () =>
         setSettings({ overlayLook, overlaySurfaceLooks }),
       );
   };

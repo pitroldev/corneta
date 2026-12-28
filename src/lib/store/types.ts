@@ -2,9 +2,11 @@ import type { StoreApi } from "zustand";
 import type { Surface } from "../../overlay/look";
 import type { AccountPlatform } from "../../platforms";
 import type { ChatReply, SignOutOutcome } from "../api";
+import type { EndedLive } from "../endedLive";
 import type { I18n } from "../i18n";
 import type { BitrateTrails, TargetLosses } from "../liveTargets";
 import type { SettingsTopic } from "../settingsTopics";
+import type { OwnTargets } from "../setupPicks";
 import type { ObsStart } from "../startObs";
 import type {
   AppConfig,
@@ -74,6 +76,14 @@ export interface RehearsalResult {
   stands: boolean;
 }
 
+/** A platform taken off its list. */
+export interface RemovedTarget {
+  target: Target;
+  /** Where it was among the others. */
+  order: readonly string[];
+  bringBack: () => void;
+}
+
 export interface State {
   loaded: boolean;
   bootError: string | null;
@@ -109,18 +119,16 @@ export interface State {
 
   /** Return the new ID so the caller can focus the added destination. */
   addTarget: (platformId: PlatformId) => string | undefined;
-  setPlatforms: (ids: PlatformId[]) => void;
+  /** What setup does with the platforms the streamer marked. */
+  markPlatforms: (marked: readonly PlatformId[], own: OwnTargets) => void;
   updateTarget: (id: string, patch: Partial<Target>) => void;
-  removeTarget: (id: string) => void;
+  removeTarget: (id: string) => RemovedTarget | undefined;
   toggleTarget: (id: string) => void;
   /** Adds a destination to the running live, and to the next ones. */
   joinTarget: (id: string) => Promise<void>;
   reorderTargets: (ordered: Target[]) => void;
   duplicateTarget: (id: string) => void;
   moveTarget: (id: string, dir: -1 | 1) => void;
-  /** The last destination removed, which only its own profile can take back. */
-  removedTarget: { target: Target; index: number; profileId: string } | null;
-  undoRemoveTarget: () => void;
 
   setMode: (mode: EncodingMode) => void;
   setIngest: (patch: Partial<IngestConfig>) => void;
@@ -128,13 +136,16 @@ export interface State {
 
   loadProfile: (id: string) => void;
   addProfile: (label: (n: number) => string) => void;
-  removeProfile: (id: string) => void;
+  /** Returns the way back, or nothing when it is the only profile. */
+  removeProfile: (id: string) => (() => void) | undefined;
   renameProfile: (id: string, name: string) => void;
 
   setKey: (id: string, key: string) => Promise<void>;
   /** Fetches a destination's key through its account; resolves with the account's login, which may be empty. */
   fetchStreamKey: (platform: AccountPlatform, id: string) => Promise<string>;
   clearKey: (id: string) => Promise<void>;
+  /** Drops the credential of something deleted, unless the settings still use it. */
+  forgetKey: (id: string) => Promise<void>;
   /** Counts what the settings do not show: another key for a destination looks the same there. */
   keyChanges: number;
 
@@ -184,6 +195,11 @@ export interface State {
   stop: (id?: string) => Promise<LiveEnding>;
   /** Someone asked the live or its start to end, and that is under way. */
   stopping: boolean;
+  /** The last live that ended with this window open, until it is closed or another begins. */
+  ended: EndedLive | null;
+  closeEnded: () => void;
+  /** A live that fell is still open on a platform, or was until the streamer ended it there. */
+  offerWayBack: (wayBack: boolean) => void;
 
   chatConnected: boolean;
   /** By `chatSideKey`: a channel often has the same name on two platforms. */
@@ -207,7 +223,6 @@ export interface State {
   alertStatuses: Record<string, { status: string }>;
   bindAlertStatus: () => () => void;
   setAlertToken: (id: string, token: string) => Promise<void>;
-  clearAlertToken: (id: string) => Promise<void>;
 
   chatAuth: Record<string, { login: string; ok: boolean }>;
   bindChatAuth: () => () => void;
@@ -217,7 +232,6 @@ export interface State {
     reply?: ChatReply,
   ) => Promise<import("../api/types").ChatSendResult | void>;
   setChatSendToken: (id: string, token: string) => Promise<void>;
-  clearChatSendToken: (id: string) => Promise<void>;
 
   chatLogin: Record<AccountPlatform, LoginState>;
   /**
@@ -289,6 +303,11 @@ export interface State {
 
   chatConfigRequest: string | null;
   requestChatConfig: (tab: string | null) => void;
+
+  /** The live whose report another screen asked for. */
+  reportRequest: string | null;
+  /** Goes to the report of this live; `null` once it was opened. */
+  openReport: (id: string | null) => void;
 }
 export interface SliceContext {
   set: StoreApi<State>["setState"];

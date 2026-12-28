@@ -88,11 +88,37 @@ pub struct PlatformCheck {
     pub issues: Vec<PlatformIssue>,
 }
 
+/// How long ago something began, told when the snapshot leaves. A date tells another time once someone
+/// sets the clock of the computer; this one does not.
+#[derive(Clone, Copy, Debug)]
+pub struct Ago(std::time::Instant);
+
+impl Ago {
+    pub fn now() -> Self {
+        Self(std::time::Instant::now())
+    }
+
+    pub fn secs(self) -> f64 {
+        self.0.elapsed().as_secs_f64()
+    }
+}
+
+impl Serialize for Ago {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_u64(self.0.elapsed().as_millis() as u64)
+    }
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineSnapshot {
     pub state: String, // stopped | starting | live | error
     pub started_at: Option<u128>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub live_ms: Option<Ago>,
+    /// The report of this live.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<String>,
     /// OBS input can be live even when no destination accepts output.
     pub ingest_live: bool,
     /// Present only when an enabled destination reads from the separate vertical ingest.
@@ -123,6 +149,11 @@ pub struct EngineSnapshot {
     pub obs: Option<ObsStats>,
     /// Manual slate activation, independent of input loss.
     pub forced_brb: bool,
+    /// When that pause began, in this PC's clock. Absent outside one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brb_since: Option<u128>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub brb_ms: Option<Ago>,
     /// The OBS picture has stayed fully black long enough to warn; set only with the opt-in watch.
     pub black_screen: bool,
     /// The OBS picture has not moved long enough to warn; set only with the opt-in watch.
@@ -149,6 +180,8 @@ impl EngineSnapshot {
         EngineSnapshot {
             state: "stopped".into(),
             started_at: None,
+            live_ms: None,
+            session_id: None,
             ingest_live: false,
             vertical_ingest_live: None,
             operation_id: None,
@@ -162,11 +195,20 @@ impl EngineSnapshot {
             memory_pct: None,
             obs: None,
             forced_brb: false,
+            brb_since: None,
+            brb_ms: None,
             black_screen: false,
             frozen_screen: false,
             silent_audio: false,
             recording: false,
         }
+    }
+
+    /// Asking for a pause that is already on keeps the time it began.
+    pub fn force_brb(&mut self, on: bool, now: u128) {
+        self.brb_since = on.then(|| self.brb_since.unwrap_or(now));
+        self.brb_ms = on.then(|| self.brb_ms.unwrap_or_else(Ago::now));
+        self.forced_brb = on;
     }
 
     pub fn starting(config: &AppConfig, started_at: u128) -> Self {
@@ -197,6 +239,8 @@ impl EngineSnapshot {
         let mut live = EngineSnapshot {
             state: "live".into(),
             started_at: Some(started_at),
+            live_ms: Some(Ago::now()),
+            session_id: None,
             ingest_live: false,
             vertical_ingest_live: super::has_vertical_feed(config).then_some(false),
             operation_id: None,
@@ -210,6 +254,8 @@ impl EngineSnapshot {
             memory_pct: None,
             obs: None,
             forced_brb: false,
+            brb_since: None,
+            brb_ms: None,
             black_screen: false,
             frozen_screen: false,
             silent_audio: false,
@@ -291,6 +337,8 @@ pub struct EngineRuntime {
     pub scene_crops: crate::scene_crops::SceneCrops,
     /// Available only while the compositor is running.
     pub force_brb: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// A small JPEG of the pause screen this live loaded, which a new one does not change.
+    pub pause_picture: Option<Vec<u8>>,
     /// Revalidate `live` and this generation after awaits so stopped/superseded setup cannot install children.
     pub start_gen: u64,
     /// Throttle metrics in milliseconds without suppressing state transitions.
@@ -381,6 +429,47 @@ impl Drop for EngineActivityGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pause_keeps_the_time_it_began_until_it_is_over() {
+        let since = |live: &EngineSnapshot| {
+            let told = serde_json::to_value(live).unwrap();
+            assert_eq!(told["forcedBrb"], !told["brbSince"].is_null());
+            told["brbSince"].as_u64()
+        };
+        let mut live = EngineSnapshot::live(&AppConfig::default(), 1_000);
+        assert_eq!(since(&live), None);
+        live.force_brb(true, 5_000);
+        live.force_brb(true, 9_000);
+        assert_eq!(since(&live), Some(5_000), "asking again is the same pause");
+        live.force_brb(false, 12_000);
+        assert_eq!(since(&live), None);
+        live.force_brb(true, 20_000);
+        assert_eq!(since(&live), Some(20_000));
+        assert_eq!(since(&EngineSnapshot::stopped()), None);
+    }
+
+    #[test]
+    fn a_snapshot_tells_how_long_ago_the_live_and_its_pause_began() {
+        let told = |live: &EngineSnapshot| serde_json::to_value(live).unwrap();
+        let brief = || std::thread::sleep(std::time::Duration::from_millis(30));
+        // The dates are of a clock that was set since then.
+        let started = std::time::Instant::now();
+        let mut live = EngineSnapshot::live(&AppConfig::default(), 1_000);
+        assert!(told(&live)["brbMs"].is_null());
+        brief();
+        let paused = std::time::Instant::now();
+        live.force_brb(true, 5_000);
+        brief();
+        live.force_brb(true, 9_000);
+        let now = told(&live);
+        let ago = |key: &str| u128::from(now[key].as_u64().unwrap());
+        assert!((50..=started.elapsed().as_millis()).contains(&ago("liveMs")));
+        assert!((25..=paused.elapsed().as_millis()).contains(&ago("brbMs")));
+        live.force_brb(false, 12_000);
+        assert!(told(&live)["brbMs"].is_null());
+        assert!(told(&EngineSnapshot::stopped())["liveMs"].is_null());
+    }
 
     #[test]
     fn an_account_serves_the_first_destination_of_its_platform_until_the_live_ends() {

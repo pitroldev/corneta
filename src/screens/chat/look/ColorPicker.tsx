@@ -1,5 +1,11 @@
 import { Pipette } from "lucide-react";
-import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import { Slider } from "../../../components/Slider";
 import { Button, Input } from "../../../components/ui";
 import { useT } from "../../../lib/i18n";
@@ -77,6 +83,12 @@ export function ColorPicker({
     setHeld((last) => ({ ...last, live: false }));
     onPreview(null);
   };
+  // Escape can close this in the middle of a drag, and the colour would stay as a preview for good.
+  const drop = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    drop.current = color.live ? () => onPreview(null) : null;
+  });
+  useEffect(() => () => drop.current?.(), []);
 
   const at = (e: PointerEvent<HTMLElement>) => {
     const pad = e.currentTarget.getBoundingClientRect();

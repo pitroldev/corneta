@@ -10,6 +10,7 @@ import {
 import { useT } from "../../lib/i18n";
 import { isOn } from "../../lib/overlayParts";
 import {
+  freeCorner,
   guessBox,
   nameSide,
   onScreen,
@@ -24,6 +25,7 @@ import { cn } from "../../lib/utils";
 import { usesCode } from "../../overlay/code/options";
 import { SURFACES, type Surface } from "../../overlay/look";
 import { cutOut, SCENES } from "../chat/look/scenes";
+import { AirBadge } from "./AirLine";
 
 const OverlayPreview = lazy(() => import("../chat/look/OverlayPreview"));
 
@@ -49,6 +51,7 @@ export function Scene({
   onChoose,
   open,
   covered,
+  waiting,
 }: {
   settings: AppSettings;
   chosen: Surface;
@@ -57,6 +60,8 @@ export function Scene({
   open: boolean;
   /** Something is over the whole screen, and nobody would see them move. */
   covered: boolean;
+  /** Viewers still have the look from before. */
+  waiting: boolean;
 }) {
   const t = useT();
   const windowShown = useWindowShown();
@@ -147,6 +152,7 @@ export function Scene({
           )
         );
       })}
+      {waiting && <AirBadge waiting corner={freeCorner(settings)} />}
     </div>
   );
 }

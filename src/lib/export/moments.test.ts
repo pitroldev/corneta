@@ -7,14 +7,10 @@ import { buildReplayIndex, type ReplaySegment } from "../replay";
 import type { SessionMarker, SessionMeta } from "../types";
 import { BOM } from "./csv";
 import {
-  clipSelection,
   collectMoments,
   highlightPreviewEpoch,
   momentsCsv,
   momentsEdl,
-  planMomentClips,
-  sanitizeClipSlug,
-  slicesForGlobalRange,
   youtubeChapters,
   type Moment,
 } from "./moments";
@@ -27,6 +23,7 @@ const T0 = new Date(2026, 9, 18, 20, 0).getTime();
 const meta: SessionMeta = {
   id: "1",
   startedAt: T0,
+  endedAt: T0 + 3 * 3600 * 1000,
   durationSec: 3 * 3600,
   mode: "hybrid",
   platforms: [{ id: "t1", name: "Twitch", platformId: "twitch" }],
@@ -72,20 +69,6 @@ const timeline = (moments: Moment[], durationSec = 3 * 3600) => ({
 const csvRows = (csv: string) =>
   (csv.startsWith(BOM) ? csv.slice(BOM.length) : csv).trim().split("\r\n");
 
-it("preselects manual markers, then chat suggestions, leaving other events opt-in", () => {
-  const events = [
-    moment(10, "Raid", "raid"),
-    moment(20, "Bits", "alert"),
-    moment(30, "Viewers", "viewers"),
-  ];
-  expect([...clipSelection(events)]).toEqual([]);
-  const automatic = [...events, moment(100, "Reactions", "chat")];
-  expect([...clipSelection(automatic)]).toEqual([3]);
-  const both = [...automatic, moment(200, "Marker")];
-  expect([...clipSelection(both)]).toEqual([4]);
-  expect([...clipSelection(both, "chat")]).toEqual([3]);
-});
-
 describe("collectMoments", () => {
   it("previews the lead-in to a reaction, respecting the start of a new recording", () => {
     const replay = buildReplayIndex([
@@ -106,7 +89,7 @@ describe("collectMoments", () => {
       segment(2, T0 + 120_000, 60_000),
     ]);
     const result = collectMoments(
-      { meta, markers: [] },
+      { meta, samples: [], markers: [] },
       [
         highlight(T0 + 55_000, "chat", "Before"),
         highlight(T0 + 80_000, "chat", "Missing"),
@@ -115,32 +98,15 @@ describe("collectMoments", () => {
       replay,
     );
     expect(result.outside).toBe(1);
-    const clips = planMomentClips(result.moments, replay, {
-      preMs: 30_000,
-      postMs: 15_000,
-      mergeGapMs: 5000,
-    });
-    expect(clips.map((c) => c.slices)).toEqual([
-      [{ path: "S1.mp4", startMs: 25000, endMs: 60000 }],
-      [{ path: "S2.mp4", startMs: 0, endMs: 30000 }],
-    ]);
-  });
-
-  it("keeps the marker title and timestamp when a reaction came first", () => {
-    const replay = buildReplayIndex([segment(1, T0, 120_000)]);
-    const clips = planMomentClips(
-      [moment(50, "Chat", "chat"), moment(60, "Victory")],
-      replay,
-      { preMs: 30_000, postMs: 15_000 },
-    );
-    expect(clips).toMatchObject([
-      { label: "Victory", slug: "01-00h01m00s-victory", momentCount: 2 },
+    expect(result.moments.map(({ label }) => label)).toEqual([
+      "Before",
+      "After",
     ]);
   });
 
   it("counts from the stream start when there is no recording", () => {
     const result = collectMoments(
-      { meta, markers: [marker(T0 + 90_000, "Momento")] },
+      { meta, samples: [], markers: [marker(T0 + 90_000, "Momento")] },
       [highlight(T0 + 30_000, "chat", "Chat explodiu (85/min)")],
       null,
     );
@@ -156,9 +122,23 @@ describe("collectMoments", () => {
     });
   });
 
+  it("ends where the clock of the computer said, like the moments", () => {
+    const set = 3_600_000;
+    const { durationMs, moments } = collectMoments(
+      {
+        meta: { ...meta, endedAt: T0 + 360_000 + set, durationSec: 360 },
+        samples: [],
+        markers: [marker(T0 + 300_000 + set, "Momento")],
+      },
+      [],
+      null,
+    );
+    expect(moments[0].ms).toBeLessThan(durationMs);
+  });
+
   it("treats an index without segments as no recording", () => {
     const result = collectMoments(
-      { meta, markers: [marker(T0 + 5_000, "Momento")] },
+      { meta, samples: [], markers: [marker(T0 + 5_000, "Momento")] },
       [],
       buildReplayIndex([]),
     );
@@ -173,7 +153,7 @@ describe("collectMoments", () => {
       2_000,
     );
     const result = collectMoments(
-      { meta, markers: [marker(T0 + 10_000, "Antes de gravar")] },
+      { meta, samples: [], markers: [marker(T0 + 10_000, "Antes de gravar")] },
       [highlight(T0 + 30_000, "raid", "Raid de Ana (+40)")],
       replay,
     );
@@ -192,7 +172,7 @@ describe("collectMoments", () => {
       segment(2, T0 + 90_000, 30_000),
     ]);
     const result = collectMoments(
-      { meta, markers: [marker(T0 + 100_000, "Depois da queda")] },
+      { meta, samples: [], markers: [marker(T0 + 100_000, "Depois da queda")] },
       [],
       replay,
     );
@@ -203,7 +183,11 @@ describe("collectMoments", () => {
 
   it("keeps labels on a single line", () => {
     const result = collectMoments(
-      { meta, markers: [marker(T0 + 1_000, "  Clutch\r\nabsurdo\t ")] },
+      {
+        meta,
+        samples: [],
+        markers: [marker(T0 + 1_000, "  Clutch\r\nabsurdo\t ")],
+      },
       [],
       null,
     );
@@ -411,142 +395,4 @@ describe("momentsEdl", () => {
       " |C:ResolveColorBlue |M:Momento / Chat explodiu (85/min) |D:1",
     );
   });
-});
-
-describe("batch clip planning", () => {
-  it("sanitizes Windows-reserved characters, names, and length limits", () => {
-    expect(sanitizeClipSlug('Clutch 1v4: "insano" <top> / \\ | ? *')).toBe(
-      "clutch-1v4-insano-top",
-    );
-    expect(sanitizeClipSlug("CON")).toBe("con-clip");
-    expect(sanitizeClipSlug("nul")).toBe("nul-clip");
-    expect(sanitizeClipSlug("aux")).toBe("aux-clip");
-    expect(sanitizeClipSlug("   \u0000\u001f   ", "momento")).toBe("momento");
-    expect(sanitizeClipSlug("a".repeat(120)).length).toBeLessThanOrEqual(64);
-  });
-
-  it("maps a clip crossing two segments with a reconnection gap in between", () => {
-    const replay = buildReplayIndex([
-      segment(1, T0, 60_000),
-      segment(2, T0 + 95_000, 60_000),
-    ]);
-    // Global 55s..75s spans the last 5s of S1 and the first 15s of S2.
-    expect(slicesForGlobalRange(replay, 55_000, 75_000)).toEqual([
-      { path: "S1.mp4", startMs: 55_000, endMs: 60_000 },
-      { path: "S2.mp4", startMs: 0, endMs: 15_000 },
-    ]);
-
-    const clips = planMomentClips([moment(60, "Virada na reconexão")], replay, {
-      preMs: 15_000,
-      postMs: 30_000,
-    });
-    expect(clips).toHaveLength(1);
-    expect(clips[0].slug).toBe("01-00h01m00s-virada-na-reconexao");
-    expect(clips[0].slices).toEqual([
-      { path: "S1.mp4", startMs: 45_000, endMs: 60_000 },
-      { path: "S2.mp4", startMs: 0, endMs: 30_000 },
-    ]);
-    expect(clips[0].durationMs).toBe(45_000);
-  });
-
-  it("keeps the crop identity when removing an earlier clip changes the file number", () => {
-    const replay = buildReplayIndex([segment(1, T0, 300_000)]);
-    const earlier = moment(60, "Opening");
-    const later = moment(200, "Closing");
-    const options = { preMs: 15_000, postMs: 30_000 };
-    const [, before] = planMomentClips([earlier, later], replay, options);
-    const [after] = planMomentClips([later], replay, options);
-    expect(after.id).toBe(before.id);
-    expect(after.slug).not.toBe(before.slug);
-    const [resized] = planMomentClips([later], replay, {
-      ...options,
-      preMs: 30_000,
-    });
-    expect(resized.id).not.toBe(after.id);
-  });
-
-  it("merges overlapping windows and windows separated by less than mergeGapMs", () => {
-    const replay = buildReplayIndex([segment(1, T0, 300_000)]);
-    // Moment A at 60s -> [45s, 90s]; Moment B at 110s -> [95s, 140s] (gap 5s <= 10s mergeGapMs).
-    // Moment C at 220s -> [205s, 250s] (far away).
-    const clips = planMomentClips(
-      [
-        moment(60, "Clutch 1v4", "marker"),
-        moment(110, "Chat explodiu", "chat"),
-        moment(220, "Raid gigante", "raid"),
-      ],
-      replay,
-      { preMs: 15_000, postMs: 30_000, mergeGapMs: 10_000 },
-    );
-    expect(clips).toHaveLength(2);
-    expect(clips[0].startGlobalMs).toBe(45_000);
-    expect(clips[0].endGlobalMs).toBe(140_000);
-    expect(clips[0].momentCount).toBe(2);
-    expect(clips[0].kinds).toEqual(["marker", "chat"]);
-    expect(clips[1].startGlobalMs).toBe(205_000);
-    expect(clips[1].endGlobalMs).toBe(250_000);
-    expect(clips[1].slug).toBe("02-00h03m40s-raid-gigante");
-  });
-
-  it("applies positive and negative replay offsetMs when collecting and planning clips", () => {
-    const posReplay = buildReplayIndex([segment(1, T0, 120_000)], [], 4_000);
-    const posTimeline = collectMoments(
-      { meta, markers: [marker(T0 + 50_000, "Lance")] },
-      [],
-      posReplay,
-    );
-    const posClips = planMomentClips(posTimeline.moments, posReplay, {
-      preMs: 10_000,
-      postMs: 20_000,
-    });
-    expect(posClips[0].slices).toEqual([
-      { path: "S1.mp4", startMs: 44_000, endMs: 74_000 },
-    ]);
-
-    const negReplay = buildReplayIndex([segment(1, T0, 120_000)], [], -5_000);
-    const negTimeline = collectMoments(
-      { meta, markers: [marker(T0 + 50_000, "Lance")] },
-      [],
-      negReplay,
-    );
-    const negClips = planMomentClips(negTimeline.moments, negReplay, {
-      preMs: 10_000,
-      postMs: 20_000,
-    });
-    expect(negClips[0].slices).toEqual([
-      { path: "S1.mp4", startMs: 35_000, endMs: 65_000 },
-    ]);
-  });
-});
-
-it("seeks directly into long segmented recordings without changing cut boundaries", () => {
-  const replay = buildReplayIndex(
-    Array.from({ length: 600 }, (_, i) =>
-      segment(i + 1, T0 + i * 10000, 10000),
-    ),
-  );
-  let reads = 0;
-  function count<T>(xs: T[]) {
-    return new Proxy(xs, {
-      get(target, key, receiver) {
-        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
-        return Reflect.get(target, key, receiver);
-      },
-    });
-  }
-  const clips = planMomentClips(
-    Array.from({ length: 100 }, (_, i) => moment(15 + i * 60, "Cut")),
-    {
-      ...replay,
-      segments: count(replay.segments),
-      starts: count(replay.starts),
-    },
-    { preMs: 15000, postMs: 30000, mergeGapMs: 5000 },
-  );
-  expect(clips).toHaveLength(100);
-  expect(
-    clips.every((c) => c.slices.length === 5 && c.durationMs === 45000),
-  ).toBe(true);
-  expect(clips[99].slices[0].path).toBe("S595.mp4");
-  expect(reads).toBeLessThan(2500);
 });

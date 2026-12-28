@@ -10,7 +10,7 @@ in English and Portuguese, with the installers.
 
 ### Added
 
-- **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → Language and theme** changes the language right away.
+- **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → Language and display** changes the language right away.
 - **Chat over the game:** **Game mode** puts the chat window over your game with no background, and clicks go to the game. **Ctrl+Alt+H** turns it on and off, and **Ctrl+Alt+Y** moves the chat to the next corner of the screen. Both can be changed or cleared in Settings. On Windows the game needs a borderless window, and viewers do not see the chat. On macOS and Linux, capture only the game in OBS, because a capture of the whole screen shows the chat. On Linux it works on X11 and on Wayland desktops. GNOME only lets a window stay over a game through X11, so there Corneta asks to reopen the first time.
 - **Overlays that look like your channel:** give the chat, alerts, highlights and counters the colors, font and style of your stream. Start from one of 61 ready-made styles or from your logo's colors and change whatever you want: 179 options cover 119 fonts or any font on your computer, message shapes, borders, shadows, gradients, patterns, a background picture of yours, decorations such as crowns, cat ears and Christmas lights, names, avatars and badges. The preview shows what OBS will show, and a search finds any option. Each overlay follows the chat or gets a look of its own, and looks can be saved, undone and passed on with a code.
 - **Overlays that move:** 31 ways to come in and 22 to leave, movements for names, letters, emotes, icons, numbers, backgrounds and borders, and 19 effects that fill the screen, from confetti to coins. Each one plays under the mouse before you choose it.
@@ -28,14 +28,26 @@ in English and Portuguese, with the installers.
 - **A crop for each OBS scene:** the vertical version can frame each scene in its own way, and it changes together with the scene during the stream. It needs OBS connected to Corneta.
 - **Category that follows the game:** when OBS captures one window, or one app on macOS, Corneta notices the game and offers to change the category on Twitch and Kick. Nothing changes until you accept. On Linux, where a capture may not say what it shows, Corneta goes by the Steam game that is running.
 - **Instagram without the key:** a professional account linked to a Facebook Page signs in once, and its live opens and ends together with the others. Instagram usually allows up to an hour per live. The sign-in appears once Meta approves it for Corneta.
+- **Bigger text:** three sizes in **Settings → Language and display**, or **Ctrl** and **+** on any screen (**⌘** and **+** on macOS). The whole app grows together, and a small window grows only as far as everything still fits.
+- **How it went, right where it ended:** when a stream of a minute or more ends, the Live screen shows its time on air, its numbers next to what is usual on your channel, and the audience with up to three best moments. One button cuts those moments and another makes the image to post. The summary stays until you start another stream or ask for one.
+- **Titles you already used:** the title field lists the ones from earlier streams, with the game, the day and the peak of each. Choosing one fills in the game too.
+- **A picture to post with your name:** the image of a stream shows your channel, the title and a photo of the moment, taken from the recording, with the numbers you pick. It comes in the color you choose and in three formats: feed, story and square.
+- **One look for what viewers see:** pick a color, the letters and a name once, in **Overlays → Your look**, and the chat on screen, the pause screen and the images to post change together. Each of the three can also be different.
+- **Try a style without viewers seeing it:** during a stream, what you change in **Overlays** shows only in your preview until you press **Put it on air**. If you prefer, it can still go straight to the stream.
+- **Undo what you delete:** a stream, a recording, a platform, a profile, a chat channel, an alert source, a counter, a title or a saved style goes with one click, and for ten seconds **Undo** brings it back as it was. Files only leave the disk after that, and a quick second click in the same place deletes nothing else. Corneta still asks first about what cannot be undone, such as cutting a live.
+- **Tell us from the app:** **About** has a button to say what broke or what is missing. It continues on GitHub with your words and a short technical summary already in place, and you can read that summary first. The text can also be copied.
+- **Shortcuts you can see:** hold **Alt** (**⌥** on macOS) and each button shows its key. **Shortcuts**, in the menu, lists them all and lets you choose each one right there.
 - Repeated questions can be read aloud on macOS, with a voice from the system, and on Linux, with the `espeak-ng` package.
 - On Linux, Corneta finds and opens OBS installed as a snap. When OBS comes without the Browser source, as in the Ubuntu and Debian packages, Corneta explains which one to install for alerts and chat on screen.
 
 ### Changed
 
+- **The first question is where you stream:** mark your platforms, or your own RTMP server, and the next step asks only for what each one needs. When you redo the setup, a platform you unmark is turned off and keeps its key.
 - **Everything to go live on one screen:** the Live screen shows OBS, internet, protections, title, game and one line per platform, and each thing that is missing is solved right there. An error appears beside the button you pressed.
 - **Corneta opens OBS for you:** with OBS closed, **GO LIVE** opens it and waits for the picture. If OBS points somewhere else, Corneta does not start it and offers to fix that first.
 - **One line per platform on air:** how it goes, who is watching and a **⋯** menu with the rest. The chat stays beside the platforms at any window size, and yellow and red only show while something is happening.
+- **A pause you do not forget:** while the pause screen is on, the menu turns yellow on every screen, with the time away and the button to come back. The Live screen shows what viewers see and says that your microphone is off only for the platforms that already show the pause.
+- **Everything in sight in a big window:** with room for it, the Live screen keeps the alerts and the questions beside a wider chat the whole time.
 - **Notices out of the way:** they appear in the title bar, one line each, and no longer cover the chat.
 - **More messages in the chat:** the default window shows 15 or more instead of about 6. Platforms, search, questions and alerts share one line above them, each platform shows its audience and hides with a click, and clearing the chat can be undone.
 - **More chat in the floating window:** alerts arrive in the middle of the messages. To see the chat and the alerts at the same time, as before, turn on **Alerts in their own panel**.
@@ -44,8 +56,10 @@ in English and Portuguese, with the installers.
 - **Quality compares the three modes:** for each platform it says how the picture arrives, and for each mode what it takes from your PC and your internet. It also says which mode is the best for your setup. The answer comes from the size, bitrate, encoder and preset that OBS uses, with scores measured on eight games, and Corneta says so when it cannot know. Platforms you have not connected yet stay out of the count. With none connected, it says how the stream will be.
 - **Smart** also reads the bitrate of OBS in Advanced output mode and while OBS is closed, so it converts only the platforms that need it.
 - **Reports with the title first:** the latest stream shows its numbers next to what is usual on your channel, and the search also finds a platform or a date. A report fits the numbers, the audience and the moments on one screen. Pick a moment and the chart goes there, and so does the recording.
+- **Clips by dragging the ends:** a clip opens as a strip of pictures with an end to drag on each side, and the video shows where it starts and where it stops. Choose wide or vertical right there, and Corneta looks for your camera. The clip starts and stops right where you chose, instead of a few seconds early. Only clips saved while you are live, longer than 10 minutes or from an HDR recording may start a little early and stop a moment late, and Corneta tells you when that happens. Several clips at once show each one with its picture and its own length.
 - **Settings by topic:** one topic at a time, with a search that finds any option.
 - **Protections are one list,** with the same names in Settings, on the Live screen and on the phone.
+- **An open dialog leaves the window alone:** it opens below the title bar, so you can still move, minimize and close Corneta.
 - **Room in small windows:** below 1024×720 the menu shrinks to icons, and the chat stays in sight down to 920×600.
 - **Alt+1** to **Alt+8** follow the new menu: 4 is Platforms, 5 is Overlays, 6 is Quality, 7 is Settings and 8 is About.
 - Notices use fewer technical words: they say that the picture may freeze or that another streaming app is open, instead of talking about keyframes and port 1935.
@@ -65,7 +79,12 @@ in English and Portuguese, with the installers.
 ### Fixed
 
 - Signing out of Kick ends Corneta's access on Kick too. Since 17 December, Kick refused the request and the access stayed open there.
+- **About** no longer says that Corneta is up to date when it could not check. It says so and tries again.
 - An account signed in from **Platforms** appears in **Chat settings → Account** even without a chat channel, so you can sign out of it.
+- Signing in to two platforms at the same time gets both ready. The first one to finish used to make Corneta stop waiting for the other.
+- Deleting a stream or its recording takes all of its files or none. With one of them in use, the others used to go. A recording on a drive that is not connected stays there, and so does another video with the same name in your folder, such as a version you edited. Corneta tells you which folders those videos are in.
+- With a recording open in another program, making room for new ones no longer deletes the next one in its place. A folder written in two ways counted twice, so recordings left before the limit.
+- Setting the clock of the computer during a stream no longer changes its time on air, or the length and the averages of its report.
 - Adding the chat overlay to OBS no longer replaces the alerts overlay.
 - In OBS 30, alerts no longer leave a black box on the stream, and the platform's name can be read.
 - Overlays fit the OBS canvas, whatever its size. On a canvas smaller than 1080p they went past the edges, and on a larger one they left part of it empty. If you already have one, use **More settings → Add to the current OBS scene**. Anything you arranged by hand stays as it is.
@@ -74,12 +93,14 @@ in English and Portuguese, with the installers.
 - The preview of a report's recap image fits the window instead of being cut off.
 - The buttons of the recording's player can be read in the light theme.
 - During a live, the newest chat messages and the field to answer them stay above the bar with **Cut the stream**.
-- Scrolling up in the chat keeps your place while new messages arrive.
+- Scrolling up in the chat keeps your place while new messages arrive, and the chat keeps following the newest ones when the window changes size.
 - Cancelling while Corneta waits for OBS no longer leaves an open live on YouTube that stops the next one from starting. It becomes private and is used for your next live.
 - **Cancel** always keeps you off the air, even while Corneta still prepares the live or sets OBS up, and the end of one live no longer cuts the next.
 - The phone Deck says that you are live only when the picture arrives. Until then it can cancel, and it tells you when something is missing on the PC.
 - Signing out of YouTube also removes the stream key that Corneta kept for that account.
 - Trying a destination again right after it fails no longer leaves it stopped.
+- After a pause, Corneta says that you are back only when your picture is, and warns you when the pause screen stays on air.
+- A platform that gets the second canvas of OBS is no longer shown as on a break. It keeps your camera and microphone during a pause, and Corneta tells you so.
 - The pause screen keeps its exact colors on every destination, whatever color settings OBS uses.
 - On NVIDIA cards, converted destinations no longer drop for a moment each time the pause screen comes in.
 - A pause picture in WebP, GIF or BMP appears on the stream instead of a dark screen. An animated one shows its first frame. A photo from a phone appears upright, and a file that does not open is refused when you choose it.
@@ -89,6 +110,8 @@ in English and Portuguese, with the installers.
 - Sound comes back in step with the picture after the pause screen. It could come back up to 54 ms early.
 - A stream that ends while **Reports** is open joins the list by itself.
 - When a stream could not be recorded, its report says why, such as a full disk or a folder that is gone, instead of asking you to turn on a recording that was already on.
+- A clip can no longer be saved over the recording it comes from.
+- The chat pace in a report counts the messages of each whole minute. A burst of two seconds no longer shows as hundreds of messages per minute.
 - Without a connection to OBS, Corneta's log no longer gets the same line every five seconds.
 - **Find camera** recognizes the streamer in more webcams, including dark rooms and faces that fill the screen, and avoids picking a character, photo or emote instead.
 - The camera area of a suggested clip follows the edges of the webcam instead of running into the content next to it. A webcam beside the content is no longer repeated in the content area.

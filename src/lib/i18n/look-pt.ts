@@ -118,7 +118,6 @@ export const look = {
   "look.styles.save.full":
     "Você já tem {max} estilos. Apague um pra salvar outro.",
   "look.styles.remove": "Apagar {name}",
-  "look.styles.remove.sure": "Apagar?",
   "look.styles.share": "Copiar código",
   "look.styles.share.done":
     "Copiei o código. Manda pra quem quiser usar seu estilo.",
@@ -1167,6 +1166,7 @@ export const look = {
   "look.code.step.1": "Abra o {widget} no Streamlabs e ligue o HTML/CSS.",
   "look.code.step.2": "Copie cada aba de lá e cole na mesma aba aqui.",
   "look.code.step.3": "Clique em Aplicar no OBS.",
+  "look.code.step.air": "Clique em Pôr no ar.",
   "look.code.files": "Abrir arquivos do tema",
   "look.code.files.large": "{name} é grande demais.",
   "look.code.files.other": "{name} não é um arquivo de tema.",

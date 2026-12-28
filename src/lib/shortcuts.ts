@@ -294,11 +294,24 @@ const MODIFIER_LABELS: Record<string, string> = {
   Shift: "Shift",
 };
 
-/** Human label for a stored accelerator: "CommandOrControl+Alt+KeyL" → "Ctrl+Alt+L". */
-export function shortcutLabel(
+/** What the keyboard has printed on it. Punctuation is left out: its codes change place with the layout. */
+const KEY_LABELS: Record<string, string> = {
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  NumpadAdd: "Num +",
+  NumpadSubtract: "Num -",
+  NumpadMultiply: "Num *",
+  NumpadDivide: "Num /",
+  NumpadEnter: "Num Enter",
+};
+
+/** The keys of a stored accelerator, one by one: "CommandOrControl+Alt+KeyL" → Ctrl, Alt, L. */
+export function shortcutKeys(
   value: string,
   mac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform),
-): string {
+): string[] {
   const labels = mac
     ? {
         ...MODIFIER_LABELS,
@@ -316,7 +329,14 @@ export function shortcutLabel(
     .map(
       (part) =>
         labels[part] ??
-        part.replace(/^Key([A-Z])$/, "$1").replace(/^Digit(\d)$/, "$1"),
-    )
-    .join("+");
+        KEY_LABELS[part] ??
+        part
+          .replace(/^Key([A-Z])$/, "$1")
+          .replace(/^Digit(\d)$/, "$1")
+          .replace(/^Numpad(\d)$/, "Num $1"),
+    );
 }
+
+/** Human label for a stored accelerator: "CommandOrControl+Alt+KeyL" → "Ctrl+Alt+L". */
+export const shortcutLabel = (value: string, mac?: boolean): string =>
+  shortcutKeys(value, mac).join("+");

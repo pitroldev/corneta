@@ -49,6 +49,9 @@ pub struct LiveSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub followers_gained: Option<i64>,
     pub recorded: bool,
+    /// The streamer deleted its recording, so another video with that name is not it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub recording_deleted: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub pinned: bool,
 }
@@ -177,6 +180,11 @@ struct End {
     recovered: bool,
 }
 
+#[derive(Deserialize)]
+struct ClockJump {
+    delta: i64,
+}
+
 fn count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
     Ok(Value::deserialize(deserializer)?.as_u64())
 }
@@ -239,6 +247,8 @@ struct Channel {
 #[derive(Default)]
 struct Summarizer {
     meta: Option<Meta>,
+    /// How far someone moved the clock of the computer so far, which made the live no longer.
+    moved_ms: i64,
     last_sample: Option<u64>,
     air_ms: u64,
     chat: u64,
@@ -265,6 +275,11 @@ impl Summarizer {
             .or_default()
     }
 
+    /// On the clock the live started with.
+    fn steady(&self, t: u64) -> u64 {
+        t.saturating_add_signed(self.moved_ms.saturating_neg())
+    }
+
     /// Unreadable lines are skipped, as in the report.
     fn line(&mut self, line: &[u8]) {
         let Ok(Kind { kind }) = serde_json::from_slice(line) else {
@@ -272,13 +287,20 @@ impl Summarizer {
         };
         match &*kind {
             "meta" => self.meta = serde_json::from_slice(line).ok().or(self.meta.take()),
+            "clockJump" => {
+                if let Ok(ClockJump { delta }) = serde_json::from_slice(line) {
+                    self.moved_ms = self.moved_ms.saturating_add(delta);
+                }
+            }
             "sample" => {
-                if let Ok(sample) = serde_json::from_slice(line) {
+                if let Ok(mut sample) = serde_json::from_slice::<Sample>(line) {
+                    sample.t = self.steady(sample.t);
                     self.sample(sample);
                 }
             }
             "viewers" => {
-                if let Ok(viewers) = serde_json::from_slice(line) {
+                if let Ok(mut viewers) = serde_json::from_slice::<Viewers>(line) {
+                    viewers.t = self.steady(viewers.t);
                     self.viewers(viewers);
                 }
             }
@@ -300,10 +322,16 @@ impl Summarizer {
                     self.alert(alert);
                 }
             }
-            "info" => self.info.extend(serde_json::from_slice::<Info>(line).ok()),
+            "info" => {
+                if let Ok(mut info) = serde_json::from_slice::<Info>(line) {
+                    info.t = self.steady(info.t);
+                    self.info.push(info);
+                }
+            }
             "recording" => self.recorded = true,
             "end" => {
-                if let Ok(end) = serde_json::from_slice::<End>(line) {
+                if let Ok(mut end) = serde_json::from_slice::<End>(line) {
+                    end.ended_at = self.steady(end.ended_at);
                     // Later annotations and an older version's recovery must not extend the live.
                     if self.end.as_ref().is_none_or(|e| end.ended_at < e.ended_at) {
                         self.end = Some(end);
@@ -483,6 +511,7 @@ impl Summarizer {
             bits: self.bits as u64,
             raid_viewers: self.raid_viewers as u64,
             recorded: self.recorded,
+            recording_deleted: false,
             pinned: false,
         })
     }
@@ -651,16 +680,17 @@ pub fn load(dir: &Path) -> io::Result<Vec<LiveSummary>> {
     Ok(summaries)
 }
 
-pub fn pinned(dir: &Path) -> io::Result<HashSet<String>> {
-    Ok(pinned_in(&load(dir)?))
+pub fn pinned_in(lives: &[LiveSummary]) -> HashSet<String> {
+    ids_of(lives, |live| live.pinned)
 }
 
-pub fn pinned_in(lives: &[LiveSummary]) -> HashSet<String> {
-    lives
-        .iter()
-        .filter(|live| live.pinned)
-        .map(|live| live.id.clone())
-        .collect()
+pub fn without_recording(lives: &[LiveSummary]) -> HashSet<String> {
+    ids_of(lives, |live| live.recording_deleted)
+}
+
+fn ids_of(lives: &[LiveSummary], which: impl Fn(&LiveSummary) -> bool) -> HashSet<String> {
+    let lives = lives.iter().filter(|live| which(live));
+    lives.map(|live| live.id.clone()).collect()
 }
 
 fn insert_missing(dir: &Path, summaries: Vec<(PathBuf, LiveSummary)>) -> io::Result<()> {
@@ -715,8 +745,16 @@ pub fn list(dir: &Path) -> io::Result<Vec<LiveSummary>> {
     load(dir)
 }
 
-/// Only the changed line is rewritten, so fields from a newer version survive.
 pub fn set_pinned(dir: &Path, id: &str, pinned: bool) -> io::Result<()> {
+    set_flag(dir, id, "pinned", pinned)
+}
+
+pub fn set_recording_deleted(dir: &Path, id: &str) -> io::Result<()> {
+    set_flag(dir, id, "recordingDeleted", true)
+}
+
+/// Only the changed line is rewritten, so fields from a newer version survive.
+fn set_flag(dir: &Path, id: &str, flag: &str, on: bool) -> io::Result<()> {
     let _writing = writing();
     let mut lines = read_lines(dir)?;
     let mut found = false;
@@ -725,10 +763,10 @@ pub fn set_pinned(dir: &Path, id: &str, pinned: bool) -> io::Result<()> {
             continue;
         }
         let mut entry: serde_json::Map<String, Value> = serde_json::from_str(line)?;
-        if pinned {
-            entry.insert("pinned".into(), true.into());
+        if on {
+            entry.insert(flag.into(), true.into());
         } else {
-            entry.remove("pinned");
+            entry.remove(flag);
         }
         *line = serde_json::to_string(&entry)?;
         found = true;

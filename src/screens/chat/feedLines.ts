@@ -33,7 +33,7 @@ function offerUndo(
   said: "chat.cleared" | "chat.alerts.cleared",
   undo: () => void,
 ) {
-  toast.action(t(said), t("core.undo"), () => {
+  toast.undo(t(said), t("core.undo"), () => {
     // What comes back is older than what is on screen, so the feed is made again by time.
     mixed = NO_LINES;
     undo();

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useT } from "../../../lib/i18n";
+import { ignoreSecondClick } from "../../../lib/secondClick";
 import { toast } from "../../../lib/toast";
 import { cn, errMsg } from "../../../lib/utils";
 import { mediaKind, type OwnFile } from "../../../overlay/media";
@@ -166,7 +167,10 @@ export function SoundSection() {
                     name={name}
                     on={chosen === own(file)}
                     onPick={() => choose(own(file))}
-                    onForget={() => save(forgetFile(settings, file))}
+                    onForget={() => {
+                      ignoreSecondClick();
+                      save(forgetFile(settings, file));
+                    }}
                   />
                 ))}
               </ul>

@@ -7,18 +7,24 @@ import {
   useState,
 } from "react";
 import { api } from "../lib/api";
-import { liveOnAir } from "../lib/lives";
+import { liveOnAir, type LiveRow } from "../lib/lives";
 import { ReportLibraryCache } from "../lib/reportLibraryCache";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
 import type { SessionMeta } from "../lib/types";
 import { errMsg } from "../lib/utils";
+import { deleteLive } from "./reports/deleteLive";
 import { ReportDetail } from "./reports/ReportDetail";
 import { FIRST_VIEW, ReportsList, type ListView } from "./reports/ReportsList";
 import { useLives } from "./reports/useLives";
 import { useReportSessions } from "./reports/useReportSessions";
 import { useReportSummaries } from "./reports/useReportSummaries";
 import type { ComponentProps } from "react";
+
+const rowOf = (id: string) =>
+  document.querySelector<HTMLElement>(
+    `#screen-scroll [data-session="${CSS.escape(id)}"]`,
+  );
 
 /** The live beside this one on the list, which gets the focus once this one is gone. */
 function neighbor(id: string): HTMLElement | undefined {
@@ -74,12 +80,38 @@ function ReportsContent() {
     },
     [sessions],
   );
+  const reportRequest = useStore((state) => state.reportRequest);
+  const openReport = useStore((state) => state.openReport);
+  const lookedAgain = useRef<string | null>(null);
+  useEffect(() => {
+    if (!reportRequest || !sessions) return;
+    const session = sessions.find(({ id }) => id === reportRequest);
+    // A live that has just ended or come back is not in the list read before that.
+    if (!session && lookedAgain.current !== reportRequest) {
+      lookedAgain.current = reportRequest;
+      void refresh();
+      return;
+    }
+    lookedAgain.current = null;
+    openReport(null);
+    restore.current = reportRequest;
+    setSelected(session ?? null);
+  }, [reportRequest, sessions, openReport, refresh]);
   const closeReport = useCallback(() => setSelected(null), []);
-  const handleDeleted = useCallback(() => {
+  const onList = useRef(false);
+  useEffect(() => {
+    onList.current = !selectedId;
+    return () => {
+      onList.current = false;
+    };
+  }, [selectedId]);
+  const deleteOpen = async ({ id }: SessionMeta, name: string) => {
+    // By the time it comes back, the streamer may be reading something else.
+    const reopen = () => onList.current && openReport(id);
+    if (!(await deleteLive(id, name, t, reopen))) return;
     restore.current = beside.current ?? restore.current;
     setSelected(null);
-    void refresh();
-  }, [refresh]);
+  };
   const pin = useCallback(
     async (id: string, pinned: boolean) => {
       try {
@@ -92,20 +124,24 @@ function ReportsContent() {
     },
     [refresh, t],
   );
-  const deleteSummary = useCallback(
-    async (id: string) => {
+  const cameBack = useRef<string | null>(null);
+  const deleteListed = useCallback(
+    async ({ id }: LiveRow, name: string) => {
       const next = neighbor(id);
-      try {
-        await api.deleteSession(id);
-        toast.info(t("reports.summary.deleted"));
-        next?.focus();
-      } catch (error) {
-        toast.error(errMsg(error));
-      }
-      await refresh();
+      const show = () => {
+        cameBack.current = id;
+        void refresh();
+      };
+      if (await deleteLive(id, name, t, show)) next?.focus();
     },
     [refresh, t],
   );
+  useEffect(() => {
+    const row = cameBack.current && rowOf(cameBack.current);
+    if (!row) return;
+    cameBack.current = null;
+    row.focus();
+  }, [sessions, lives]);
 
   // Reset shared shell scroll before painting another report or the list.
   useLayoutEffect(() => {
@@ -114,9 +150,7 @@ function ReportsContent() {
     scroller.scrollTop = 0;
     scroller.scrollLeft = 0;
     if (!selectedId && restore.current) {
-      const item = scroller.querySelector<HTMLElement>(
-        '[data-session="' + CSS.escape(restore.current) + '"]',
-      );
+      const item = rowOf(restore.current);
       (item ?? scroller.querySelector<HTMLElement>("button"))?.focus();
       restore.current = null;
     }
@@ -133,7 +167,7 @@ function ReportsContent() {
         onAir={onAir === selected.id}
         onPin={(pinned) => void pin(selected.id, pinned)}
         onBack={closeReport}
-        onDeleted={handleDeleted}
+        onDelete={(name) => void deleteOpen(selected, name)}
       />
     );
 
@@ -149,7 +183,7 @@ function ReportsContent() {
       onRetry={() => void refresh()}
       onSelect={selectReport}
       onPin={pin}
-      onDelete={deleteSummary}
+      onDelete={deleteListed}
     />
   );
 }

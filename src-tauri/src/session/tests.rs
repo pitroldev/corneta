@@ -5,7 +5,10 @@ use serde_json::json;
 
 use super::domain::{self, Recovery, VideoFile};
 use super::store::MemStore;
-use super::{chat_path, parse_video_name, valid_session_id, SentInfo, SessionStore, SENT_INFO_MS};
+use super::{
+    chat_path, parse_video_name, valid_session_id, Part, PruneScope, Removing, SentInfo,
+    SessionStore, Stays, SENT_INFO_MS,
+};
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {
     names.iter().map(PathBuf::from).collect()
@@ -117,6 +120,8 @@ fn snapshot(cpu: Option<f64>) -> crate::engine::EngineSnapshot {
     crate::engine::EngineSnapshot {
         state: "live".into(),
         started_at: Some(1),
+        live_ms: None,
+        session_id: None,
         ingest_live: true,
         vertical_ingest_live: None,
         operation_id: None,
@@ -130,6 +135,8 @@ fn snapshot(cpu: Option<f64>) -> crate::engine::EngineSnapshot {
         memory_pct: Some(61.5),
         obs: None,
         forced_brb: false,
+        brb_since: None,
+        brb_ms: None,
         black_screen: false,
         frozen_screen: false,
         silent_audio: false,
@@ -447,6 +454,7 @@ fn retention_preserves_the_report_and_chat_of_a_preparing_recording() {
         &store,
         Path::new("/s"),
         0,
+        &Removing::default(),
         |path| path == protected,
         |_| true,
     );
@@ -473,7 +481,7 @@ fn retention_reports_the_budget_still_held_by_a_preparing_recording() {
         budget: 0,
     };
     assert_eq!(
-        super::apply_video_prune_with(&store, plan, |path| path == protected),
+        super::apply_video_prune_with(&store, plan, |_| false, |path| path == protected),
         bytes
     );
     assert!(store.read(protected).is_some());
@@ -486,14 +494,78 @@ fn retention_does_not_remove_a_preparing_orphan() {
     let protected = Path::new("/v/1000.mp4");
     store.create(protected, &json!({"synthetic": true}));
     let bytes = store.len(protected);
-    let plan = domain::VideoPrunePlan {
-        orphans: vec![protected.into()],
-        candidates: vec![],
-        total: 0,
-        budget: 0,
+    for (pinned, busy) in [(true, false), (false, true)] {
+        let plan = domain::VideoPrunePlan {
+            orphans: vec![protected.into()],
+            candidates: vec![],
+            total: 0,
+            budget: 0,
+        };
+        let left = super::apply_video_prune_with(&store, plan, |_| pinned, |_| busy);
+        assert_eq!(left, bytes);
+        assert!(store.read(protected).is_some());
+    }
+}
+
+#[test]
+fn a_recording_in_use_sends_no_other_in_its_place() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    let bytes = SYNTHETIC.len() as u64;
+    let [oldest, newer] = [OLDER, KEPT].map(|id| {
+        let path = workspace.file(&sessions, &format!("{id}.mp4"));
+        (path, bytes)
+    });
+    let prune = |pinned: &[&Path], busy: &[&Path]| {
+        let plan = domain::VideoPrunePlan {
+            orphans: vec![],
+            candidates: vec![oldest.clone(), newer.clone()],
+            total: 2 * bytes,
+            budget: bytes,
+        };
+        let is = |which: &[&Path], path: &Path| which.contains(&path);
+        super::apply_video_prune_with(store, plan, |path| is(pinned, path), |path| is(busy, path))
     };
-    assert_eq!(super::apply_video_prune_with(&store, plan, |_| true), bytes);
-    assert!(store.read(protected).is_some());
+    // Reports only announced the oldest one.
+    let held = held_by_another_program(&oldest.0);
+    assert_eq!(prune(&[], &[]), bytes);
+    drop(held);
+    assert_eq!(prune(&[], &[&oldest.0]), bytes);
+    assert!(intact(&oldest.0) && intact(&newer.0));
+    // A pinned one was never going to leave, so the next one was announced.
+    assert_eq!(prune(&[&oldest.0], &[]), 0);
+    assert!(intact(&oldest.0) && !newer.0.exists());
+}
+
+#[test]
+fn a_folder_with_two_spellings_counts_once() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    workspace.journal(KEPT);
+    workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    let link = workspace.root.join("link");
+    assert!(link_dir(&sessions, &link));
+    let mut spellings = vec![sessions.clone(), sessions.join("..").join("sessions"), link];
+    let shouted = workspace.root.join("SESSIONS");
+    if shouted.is_dir() {
+        spellings.push(shouted);
+    }
+    for chosen in &spellings {
+        let scope = PruneScope {
+            sessions: &sessions,
+            configured: Some(chosen),
+            contributor: false,
+            removing: &Removing::default(),
+            deleted: &HashSet::new(),
+        };
+        let plan = super::video_prune_plan(store, &scope, 0, &[KEPT.to_owned()]);
+        assert_eq!(plan.total, SYNTHETIC.len() as u64, "{}", chosen.display());
+        assert_eq!(super::video_dirs(&sessions, Some(chosen)).len(), 1);
+    }
+    let other = workspace.imported();
+    assert_eq!(super::video_dirs(&sessions, Some(&other)).len(), 2);
 }
 
 /// Session IDs as Corneta writes them: epoch milliseconds.
@@ -507,6 +579,12 @@ const SYNTHETIC: &[u8] = b"synthetic-video";
 struct PruneWorkspace {
     root: PathBuf,
     read_only: std::cell::RefCell<Vec<PathBuf>>,
+}
+
+fn prune_all(sessions: &Path) -> Vec<String> {
+    let removing = Removing::default();
+    let store = &super::store::DiskStore;
+    super::prune_sessions_with(store, sessions, 0, &removing, |_| false, |_| true)
 }
 
 impl PruneWorkspace {
@@ -659,8 +737,7 @@ fn prune_never_deletes_foreign_or_lookalike_files() {
         0,
         false,
     );
-    let pruned =
-        super::prune_sessions_with(&super::store::DiskStore, &sessions, 0, |_| false, |_| true);
+    let pruned = prune_all(&sessions);
     super::remove_recordings_of(&super::store::DiskStore, &imported, &pruned);
 
     assert!(
@@ -685,7 +762,7 @@ fn link_file(target: &Path, link: &Path) -> bool {
     }
 }
 
-fn link_dir(target: &Path, link: &Path) -> bool {
+pub(super) fn link_dir(target: &Path, link: &Path) -> bool {
     #[cfg(unix)]
     {
         std::os::unix::fs::symlink(target, link).is_ok()
@@ -738,8 +815,7 @@ fn prune_does_not_follow_links_out_of_its_folders() {
         0,
         false,
     );
-    let pruned =
-        super::prune_sessions_with(&super::store::DiskStore, &sessions, 0, |_| false, |_| true);
+    let pruned = prune_all(&sessions);
     super::remove_recordings_of(&super::store::DiskStore, &imported, &pruned);
 
     assert!(intact(&victim));
@@ -776,6 +852,7 @@ fn session_prune_removes_its_recordings_from_the_configured_folder_and_nothing_e
         &store,
         Path::new("/s"),
         1,
+        &Removing::default(),
         |path| path == protected,
         |_| true,
     );
@@ -927,7 +1004,8 @@ fn session_pruning_removes_chat_siblings() {
         ("/s/2000.ndjson", "{\"kind\":\"meta\"}\n"),
         ("/s/2000.chat.ndjson", "{\"t\":1}\n"),
     ]);
-    super::prune_sessions_with(&store, Path::new("/s"), 1, |_| false, |_| true);
+    let none = Removing::default();
+    super::prune_sessions_with(&store, Path::new("/s"), 1, &none, |_| false, |_| true);
 
     assert!(!store.exists("/s/1000.ndjson"));
     assert!(!store.exists("/s/1000.chat.ndjson"));
@@ -1003,20 +1081,9 @@ fn memory_store_rejects_new_records_after_reaching_capacity() {
     );
 }
 
-#[test]
-fn attachment_deletion_is_idempotent_and_propagates_real_errors() {
-    let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-    std::fs::create_dir(&root).unwrap();
-    let file = root.join("fixture.mp4");
-    std::fs::write(&file, [1u8]).unwrap();
-    super::remove_attachment(&file).unwrap();
-    super::remove_attachment(&file).unwrap();
-    assert!(super::remove_attachment(&root).is_err());
-    assert!(root.is_dir());
-    std::fs::remove_dir(root).unwrap();
-}
-
 fn finished_live(workspace: &PruneWorkspace, id: &str) {
+    // Nor is there anything known of it yet.
+    let _ = std::fs::remove_file(workspace.sessions().join("history.ndjson"));
     let start: u64 = id.parse().unwrap();
     let journal: String = [
         domain::meta_line(start, "per-platform", vec![]),
@@ -1043,12 +1110,19 @@ fn retention_removes_what_was_announced_and_never_a_pinned_live() {
     }
     super::history::save(&sessions, &sessions.join(format!("{UNKNOWN}.ndjson"))).unwrap();
     super::history::set_pinned(&sessions, UNKNOWN, true).unwrap();
-    let pinned = super::history::pinned(&sessions).unwrap();
+    let pinned = super::history::pinned_in(&super::history::load(&sessions).unwrap());
 
-    let by_count = super::expected_session_prune(store, &sessions, 1, &pinned);
+    let removing = Removing::default();
+    let by_count = super::expected_session_prune(store, &sessions, 1, &pinned, &removing);
     assert_eq!(by_count, HashSet::from([OLDER.to_string()]));
-    let by_space =
-        super::expected_video_prune(store, &sessions, None, 0, false, &by_count, &pinned);
+    let scope = PruneScope {
+        sessions: &sessions,
+        configured: None,
+        contributor: false,
+        removing: &removing,
+        deleted: &HashSet::new(),
+    };
+    let by_space = super::expected_video_prune(store, &scope, 0, &by_count, &pinned);
     assert_eq!(by_space, HashSet::from([KEPT.to_string()]));
 
     assert_eq!(super::prune_sessions(store, &sessions, 1), [OLDER]);
@@ -1070,6 +1144,1102 @@ fn retention_removes_what_was_announced_and_never_a_pinned_live() {
         [KEPT, OLDER, UNKNOWN],
         "the removed report leaves its summary behind"
     );
+}
+
+fn aside(sessions: &Path, id: &str, part: Part) {
+    super::set_aside_in(sessions, id, part, sessions).unwrap();
+}
+
+fn listed(sessions: &Path) -> Vec<(String, bool)> {
+    listed_with(sessions, None)
+}
+
+fn listed_with(sessions: &Path, video_dir: Option<&Path>) -> Vec<(String, bool)> {
+    super::reports_in(sessions, video_dir, u64::MAX)
+        .into_iter()
+        .map(|live| (live.id, live.has_video))
+        .collect()
+}
+
+#[test]
+fn a_deleted_live_comes_back_whole_until_its_files_leave_the_disk() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    for id in [OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&sessions, &format!("{id}.mp4"));
+    }
+    let whole = [(KEPT.to_owned(), true), (OLDER.to_owned(), true)];
+    assert_eq!(listed(&sessions), whole);
+    let files = |id: &str| {
+        [".ndjson", ".chat.ndjson", ".mp4"].map(|end| sessions.join(format!("{id}{end}")).exists())
+    };
+
+    aside(&sessions, OLDER, Part::Live);
+    aside(&sessions, KEPT, Part::Recording);
+    assert_eq!(listed(&sessions), [(KEPT.to_owned(), false)]);
+    let lives = super::lives_in(&sessions);
+    assert_eq!(
+        lives.iter().map(|live| &live.id).collect::<Vec<_>>(),
+        [KEPT]
+    );
+    assert_eq!((files(OLDER), files(KEPT)), ([true; 3], [true; 3]));
+    let plays = |id: &str| {
+        let recording = workspace.imported().join(format!("{id}.p2.mp4"));
+        !super::recording_deleted_in(&sessions, &recording).unwrap()
+    };
+    assert_eq!(
+        (plays(OLDER), plays(KEPT), plays(UNKNOWN)),
+        (false, false, true)
+    );
+
+    super::removing::bring_back(&sessions, OLDER, Part::Live).unwrap();
+    super::removing::bring_back(&sessions, KEPT, Part::Recording).unwrap();
+    assert_eq!(listed(&sessions), whole);
+    assert!(plays(OLDER) && plays(KEPT));
+    assert_eq!(super::lives_in(&sessions).len(), 2);
+    assert!(!sessions.join("removing.json").exists());
+}
+
+#[test]
+fn the_next_start_finishes_what_was_being_deleted_and_nothing_else() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, imported) = (workspace.sessions(), workspace.imported());
+    for id in [UNKNOWN, OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&imported, &format!("{id}.mp4"));
+    }
+    let aside = |id: &str, part| {
+        super::set_aside_in(&sessions, id, part, &imported).unwrap();
+    };
+    aside(OLDER, Part::Live);
+    aside(KEPT, Part::Recording);
+    let left = super::removing::load(&sessions);
+    // The streamer can delete another one while the start is still at it.
+    aside(UNKNOWN, Part::Live);
+
+    super::delete_left_in(&sessions, left);
+
+    let journal = |id: &str| sessions.join(format!("{id}.ndjson")).exists();
+    let video = |id: &str| imported.join(format!("{id}.mp4")).exists();
+    assert_eq!((journal(OLDER), video(OLDER)), (false, false));
+    assert_eq!((journal(KEPT), video(KEPT)), (true, false));
+    assert_eq!((journal(UNKNOWN), video(UNKNOWN)), (true, true));
+    let removing = super::removing::load(&sessions);
+    assert!(removing.live(UNKNOWN) && !removing.live(OLDER) && !removing.recording(KEPT));
+}
+
+#[test]
+fn only_the_files_that_were_there_when_it_was_deleted_leave_the_disk() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, first, second) = (
+        workspace.sessions(),
+        workspace.imported(),
+        workspace.elsewhere(),
+    );
+    finished_live(&workspace, KEPT);
+    let recorded = [
+        workspace.file(&first, &format!("{KEPT}.mp4")),
+        workspace.file(&first, &format!("{KEPT}.p2.mp4")),
+    ];
+    super::set_aside_in(&sessions, KEPT, Part::Recording, &first).unwrap();
+    // Another folder is chosen before the way back is over, and it has a file with the same name.
+    let namesake = workspace.file(&second, &format!("{KEPT}.mp4"));
+
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+
+    assert!(recorded.iter().all(|file| !file.exists()));
+    assert!(intact(&namesake));
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+}
+
+#[test]
+fn what_came_back_is_never_deleted_by_an_older_request() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let recording = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    for part in [Part::Live, Part::Recording] {
+        aside(&sessions, KEPT, part);
+        super::removing::bring_back(&sessions, KEPT, part).unwrap();
+        super::delete_aside_in(&sessions, KEPT, part).unwrap();
+        assert!(intact(&recording));
+        assert_eq!(listed(&sessions), [(KEPT.to_owned(), true)]);
+    }
+}
+
+#[test]
+fn the_start_leaves_alone_what_was_deleted_after_it() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let path = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    for part in [Part::Live, Part::Recording] {
+        for now in [SYNTHETIC, b"another take"] {
+            aside(&sessions, KEPT, part);
+            let left = super::removing::load(&sessions);
+            super::removing::bring_back(&sessions, KEPT, part).unwrap();
+            std::fs::write(&path, now).unwrap();
+            aside(&sessions, KEPT, part);
+            super::delete_left_in(&sessions, left);
+            assert!(path.exists(), "it can still come back");
+
+            super::removing::bring_back(&sessions, KEPT, part).unwrap();
+            assert_eq!(listed(&sessions), [(KEPT.to_owned(), true)]);
+            std::fs::write(&path, SYNTHETIC).unwrap();
+        }
+    }
+}
+
+#[test]
+fn nothing_is_deleted_twice() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, home, chosen) = (
+        workspace.sessions(),
+        workspace.imported(),
+        workspace.elsewhere(),
+    );
+    finished_live(&workspace, KEPT);
+    let recorded = workspace.file(&home, &format!("{KEPT}.mp4"));
+    recorded_in(&sessions, KEPT, &[&recorded]);
+    super::history::save(&sessions, &sessions.join(format!("{KEPT}.ndjson"))).unwrap();
+    let again = |part| super::set_aside_in(&sessions, KEPT, part, &chosen);
+    let refused = Err(crate::i18n::Msg::SessionAlreadyDeleted.now());
+
+    again(Part::Recording).unwrap();
+    assert_eq!(again(Part::Recording), refused);
+    // Its file is gone, but the history could not say so.
+    let held = held_by_another_program(&sessions.join("history.ndjson"));
+    super::delete_aside_in(&sessions, KEPT, Part::Recording).unwrap();
+    drop(held);
+    assert_eq!(again(Part::Recording), refused);
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+    assert_eq!(again(Part::Recording), refused);
+
+    let edited = workspace.file(&chosen, &format!("{KEPT}.mp4"));
+    again(Part::Live).unwrap();
+    assert_eq!(again(Part::Live), refused);
+    assert_eq!(again(Part::Recording), refused);
+    super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+    // Its row can still be on the screen, and all there is with its name now is another video.
+    for part in [Part::Live, Part::Recording] {
+        assert_eq!(again(part), refused);
+    }
+    assert!(listed(&sessions).is_empty() && intact(&edited));
+}
+
+#[test]
+fn a_live_and_its_recording_leave_together_or_stay_together() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, home) = (workspace.sessions(), workspace.imported());
+    let journal = sessions.join(format!("{KEPT}.ndjson"));
+    let recorded = home.join(format!("{KEPT}.mp4"));
+    let files = [chat_path(&journal), journal, recorded];
+    let list = sessions.join("removing.json");
+    let (recording, live) = (Part::Recording, Part::Live);
+    let (video, all) = (&files[2], [true; 3]);
+    for (in_use, lets_go) in [
+        (None, false),
+        (Some(&list), false),
+        (Some(video), false),
+        (Some(video), true),
+        (Some(&files[1]), false),
+        (Some(&files[1]), true),
+        (Some(&files[0]), false),
+        (Some(&files[0]), true),
+    ] {
+        for order in [[recording, live], [live, recording]] {
+            finished_live(&workspace, KEPT);
+            workspace.file(&home, &format!("{KEPT}.mp4"));
+            recorded_in(&sessions, KEPT, &[video]);
+            for part in [recording, live] {
+                super::set_aside_in(&sessions, KEPT, part, &home).unwrap();
+            }
+            let mut held = in_use.map(|file| closed_by_another_program(file));
+            let first = super::delete_aside_in(&sessions, KEPT, order[0]);
+            if lets_go {
+                held = None;
+            }
+            let second = super::delete_aside_in(&sessions, KEPT, order[1]);
+            drop(held);
+
+            let there = files.each_ref().map(|file| file.exists());
+            let leave = in_use.is_none() || (lets_go && order[1] == live);
+            assert_eq!(there, all.map(|_| !leave), "{in_use:?} {lets_go} {order:?}");
+            // One answer for both, and it is what became of them.
+            assert_eq!(first.is_err() || second.is_err(), !leave);
+            assert_eq!(super::removing::load(&sessions), Removing::default());
+            let shown = listed_with(&sessions, Some(&home));
+            assert_eq!(shown, vec![(KEPT.to_owned(), true); usize::from(!leave)]);
+        }
+    }
+}
+
+#[test]
+fn a_live_that_stays_does_not_bring_back_a_recording_that_left() {
+    // Whether the history could be told that it left, and whether the live stays because of the video
+    // that took its place.
+    for (told, replacement_in_use) in [(true, false), (false, false), (false, true)] {
+        let workspace = PruneWorkspace::new();
+        let (sessions, home, drive) = (
+            workspace.sessions(),
+            workspace.imported(),
+            workspace.elsewhere(),
+        );
+        let unplugged = drive.with_extension("unplugged");
+        finished_live(&workspace, KEPT);
+        let [here, there] = [(&home, ".mp4"), (&drive, ".p2.mp4")]
+            .map(|(folder, end)| workspace.file(folder, &format!("{KEPT}{end}")));
+        recorded_in(&sessions, KEPT, &[&here, &there]);
+        let journal = sessions.join(format!("{KEPT}.ndjson"));
+        super::history::save(&sessions, &journal).unwrap();
+        super::set_aside_in(&sessions, KEPT, Part::Recording, &home).unwrap();
+        std::fs::rename(&drive, &unplugged).unwrap();
+        let held = (!told).then(|| held_by_another_program(&sessions.join("history.ndjson")));
+        super::delete_aside_in(&sessions, KEPT, Part::Recording).unwrap();
+        drop(held);
+        assert!(!here.exists());
+        std::fs::write(&here, "another video").unwrap();
+
+        super::set_aside_in(&sessions, KEPT, Part::Live, &home).unwrap();
+        let in_use = if replacement_in_use { &here } else { &journal };
+        let closed = closed_by_another_program(in_use);
+        assert!(super::delete_aside_in(&sessions, KEPT, Part::Live).is_err());
+        drop(closed);
+        // Nor does what is left of an attempt while the list was held, even if it cannot be cleared.
+        let note = sessions.join(format!("{KEPT}.recording.back"));
+        std::fs::create_dir(&note).unwrap();
+        finished_live(&workspace, OLDER);
+        aside(&sessions, OLDER, Part::Live);
+        super::delete_aside_in(&sessions, OLDER, Part::Live).unwrap();
+
+        std::fs::rename(&unplugged, &drive).unwrap();
+        for _ in 0..2 {
+            assert_eq!(
+                listed_with(&sessions, Some(&home)),
+                [(KEPT.to_owned(), false)]
+            );
+            super::delete_left_in(&sessions, super::removing::load(&sessions));
+        }
+        assert!(!there.exists());
+        assert_eq!(std::fs::read(&here).unwrap(), b"another video");
+        assert_eq!(super::removing::load(&sessions), Removing::default());
+    }
+}
+
+#[test]
+fn a_recording_stays_when_the_list_cannot_say_that_it_leaves() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let recorded = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    aside(&sessions, KEPT, Part::Recording);
+    let held = held_by_another_program(&sessions.join("removing.json"));
+    assert!(super::delete_aside_in(&sessions, KEPT, Part::Recording).is_err());
+    drop(held);
+    assert_eq!(listed(&sessions), [(KEPT.to_owned(), true)]);
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert!(intact(&recorded));
+}
+
+#[test]
+fn the_start_does_not_split_a_live_from_its_recording() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let recorded = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    aside(&sessions, KEPT, Part::Recording);
+    aside(&sessions, KEPT, Part::Live);
+    let held = held_by_another_program(&sessions.join(format!("{KEPT}.ndjson")));
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    drop(held);
+    assert!(intact(&recorded) && listed(&sessions).is_empty());
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert!(!recorded.exists());
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+}
+
+#[test]
+fn no_other_video_plays_as_a_deleted_recording() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let path = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    let deleted = || super::recording_deleted_in(&sessions, &path).unwrap();
+    aside(&sessions, KEPT, Part::Recording);
+    assert!(deleted());
+    super::removing::bring_back(&sessions, KEPT, Part::Recording).unwrap();
+    assert!(!deleted());
+    aside(&sessions, KEPT, Part::Recording);
+    super::delete_aside_in(&sessions, KEPT, Part::Recording).unwrap();
+    // Copied there later, with the name that the report still tells.
+    std::fs::write(&path, "another video").unwrap();
+    assert!(deleted());
+    for other in [&format!("{OLDER}.mp4"), "family.mp4"] {
+        let other = super::recording_deleted_in(&sessions, &sessions.join(other));
+        assert!(!other.unwrap());
+    }
+
+    finished_live(&workspace, OLDER);
+    aside(&sessions, OLDER, Part::Live);
+    super::history::save(&sessions, &sessions.join(format!("{KEPT}.ndjson"))).unwrap();
+    for name in ["removing.json", "history.ndjson"] {
+        let closed = closed_by_another_program(&sessions.join(name));
+        let deleted = super::recording_deleted_in(&sessions, &path);
+        drop(closed);
+        assert!(deleted.is_err(), "without {name}, nothing can tell");
+    }
+}
+
+#[test]
+fn a_folder_that_leads_somewhere_else_takes_no_other_video_with_it() {
+    let workspace = PruneWorkspace::new();
+    let (home, elsewhere) = (workspace.imported(), workspace.elsewhere());
+    let name = format!("{KEPT}.mp4");
+    let recorded = workspace.file(&home, &name);
+    let other = elsewhere.join(&name);
+    std::fs::write(&other, "another video").unwrap();
+    let alias = workspace.root.join("alias");
+    let lead_to = |folder: &Path| {
+        let removed = if cfg!(windows) {
+            std::fs::remove_dir(&alias)
+        } else {
+            std::fs::remove_file(&alias)
+        };
+        assert!(removed.is_ok() || !alias.exists());
+        assert!(link_dir(folder, &alias));
+    };
+    lead_to(&home);
+    let recording = super::Recording::at(&alias.join(&name)).unwrap();
+    let hold = || super::Held::recording(&recording).unwrap();
+
+    lead_to(&elsewhere);
+    assert!(hold().is_none());
+    lead_to(&home);
+    let held = hold().unwrap();
+    lead_to(&elsewhere);
+    super::leaving::delete_all(vec![held], || Ok(())).unwrap();
+    // Only Windows can hold a file. The others look again, and find another one there.
+    assert_eq!(recorded.exists(), cfg!(not(windows)));
+    assert_eq!(std::fs::read(&other).unwrap(), b"another video");
+}
+
+#[test]
+fn a_recording_on_a_drive_that_is_not_there_waits_for_it() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, drive) = (workspace.sessions(), workspace.imported());
+    let unplugged = drive.with_extension("unplugged");
+    for id in [OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&drive, &format!("{id}.mp4"));
+    }
+    super::set_aside_in(&sessions, OLDER, Part::Live, &drive).unwrap();
+    super::set_aside_in(&sessions, KEPT, Part::Recording, &drive).unwrap();
+    std::fs::rename(&drive, &unplugged).unwrap();
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    // The report does not need the drive to leave.
+    assert!(!sessions.join(format!("{OLDER}.ndjson")).exists());
+
+    std::fs::rename(&unplugged, &drive).unwrap();
+    assert_eq!(
+        listed_with(&sessions, Some(&drive)),
+        [(KEPT.to_owned(), false)]
+    );
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    for id in [OLDER, KEPT] {
+        assert!(!drive.join(format!("{id}.mp4")).exists());
+    }
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+}
+
+#[test]
+fn a_file_that_took_the_place_of_a_deleted_recording_stays() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, drive) = (workspace.sessions(), workspace.imported());
+    let path = drive.join(format!("{KEPT}.mp4"));
+    // As long as the one before, and as old.
+    let as_long = b"SYNTHETIC-VIDEO";
+    assert_eq!(as_long.len(), SYNTHETIC.len());
+    for other in [b"another video".as_slice(), as_long] {
+        finished_live(&workspace, KEPT);
+        workspace.file(&drive, &format!("{KEPT}.mp4"));
+        let written = std::fs::metadata(&path).unwrap().modified().unwrap();
+        super::set_aside_in(&sessions, KEPT, Part::Recording, &drive).unwrap();
+        let unplugged = drive.with_extension("unplugged");
+        std::fs::rename(&drive, &unplugged).unwrap();
+        super::delete_left_in(&sessions, super::removing::load(&sessions));
+        assert!(super::removing::load(&sessions).recording(KEPT));
+
+        std::fs::rename(&unplugged, &drive).unwrap();
+        std::fs::write(&path, other).unwrap();
+        dated(&path, written);
+        super::delete_left_in(&sessions, super::removing::load(&sessions));
+        assert!(path.exists());
+        assert_eq!(super::removing::load(&sessions), Removing::default());
+        assert_eq!(
+            listed_with(&sessions, Some(&drive)),
+            [(KEPT.to_owned(), false)]
+        );
+    }
+}
+
+fn dated(path: &Path, date: std::time::SystemTime) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(date).unwrap();
+}
+
+#[test]
+fn a_deleted_recording_is_known_by_what_it_has_inside() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, drive) = (workspace.sessions(), workspace.imported());
+    let changes: [fn(&Path); 3] = [
+        // The recorder closed it after the click.
+        |path| {
+            let mut file = std::fs::File::options().append(true).open(path).unwrap();
+            std::io::Write::write_all(&mut file, SYNTHETIC).unwrap();
+        },
+        // Some drives round the date, and others move it with the time zone.
+        |path| dated(path, std::time::UNIX_EPOCH),
+        // The same video, back from a backup.
+        |path| {
+            let bytes = std::fs::read(path).unwrap();
+            std::fs::remove_file(path).unwrap();
+            std::fs::write(path, bytes).unwrap();
+        },
+    ];
+    for length in [SYNTHETIC.len(), 700_000] {
+        for change in changes {
+            finished_live(&workspace, KEPT);
+            let path = drive.join(format!("{KEPT}.mp4"));
+            let bytes: Vec<u8> = SYNTHETIC.iter().copied().cycle().take(length).collect();
+            std::fs::write(&path, bytes).unwrap();
+            super::set_aside_in(&sessions, KEPT, Part::Live, &drive).unwrap();
+            change(&path);
+            super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+            assert!(!path.exists());
+        }
+    }
+    // An empty one has nothing inside, so what it has later could be anything.
+    for later in [b"".as_slice(), SYNTHETIC] {
+        finished_live(&workspace, KEPT);
+        let path = drive.join(format!("{KEPT}.mp4"));
+        std::fs::write(&path, b"").unwrap();
+        super::set_aside_in(&sessions, KEPT, Part::Live, &drive).unwrap();
+        std::fs::write(&path, later).unwrap();
+        super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+        assert_eq!(path.exists(), !later.is_empty());
+    }
+}
+
+#[test]
+fn a_recording_that_cannot_be_read_is_not_a_missing_one() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, drive) = (workspace.sessions(), workspace.imported());
+    // Reading a folder as a file fails in every system, and so does a file that another program holds.
+    let path = drive.join(format!("{KEPT}.mp4"));
+    std::fs::create_dir(&path).unwrap();
+    workspace.file(&path, "inside.txt");
+    finished_live(&workspace, KEPT);
+    recorded_in(&sessions, KEPT, &[&path]);
+    for part in [Part::Live, Part::Recording] {
+        assert!(super::set_aside_in(&sessions, KEPT, part, &workspace.elsewhere()).is_err());
+    }
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+    assert_eq!(listed(&sessions).len(), 1);
+}
+
+/// Adds to a live the parts it recorded, in the order of their files.
+fn recorded_in(sessions: &Path, id: &str, files: &[&Path]) {
+    let journal = sessions.join(format!("{id}.ndjson"));
+    let mut text = std::fs::read_to_string(&journal).unwrap();
+    for (at, file) in files.iter().enumerate() {
+        let path = file.to_string_lossy();
+        let line = domain::recording_line(at as u32 + 1, 1, &path, "h264", false);
+        text += &format!("{line}\n");
+    }
+    std::fs::write(journal, text).unwrap();
+}
+
+#[test]
+fn what_leaves_the_disk_is_what_the_live_recorded() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, home, chosen) = (
+        workspace.sessions(),
+        workspace.imported(),
+        workspace.elsewhere(),
+    );
+    let (name, second) = (format!("{KEPT}.mp4"), format!("{KEPT}.p2.mp4"));
+    for part in [Part::Live, Part::Recording] {
+        let delete = |told: &[&Path]| {
+            finished_live(&workspace, KEPT);
+            recorded_in(&sessions, KEPT, told);
+            let stays = super::set_aside_in(&sessions, KEPT, part, &chosen).unwrap();
+            super::delete_aside_in(&sessions, KEPT, part).unwrap();
+            stays
+        };
+        // The folder chosen since then has a copy of it, or an edited version with its name.
+        for other in [SYNTHETIC, b"edited".as_slice()] {
+            let recorded = workspace.file(&home, &name);
+            let kept = chosen.join(&name);
+            std::fs::write(&kept, other).unwrap();
+            assert_eq!(delete(&[&recorded]), [Stays::Namesake(chosen.clone())]);
+            assert!(!recorded.exists() && kept.exists());
+        }
+
+        // It was moved there.
+        let moved = workspace.file(&chosen, &name);
+        assert_eq!(delete(&[&home.join(&name)]), []);
+        assert!(!moved.exists());
+
+        // It may have been moved there, or still be on a drive that is not connected.
+        let recorded = workspace.file(&home, &name);
+        let here = workspace.file(&chosen, &name);
+        let unplugged = home.with_extension("unplugged");
+        std::fs::rename(&home, &unplugged).unwrap();
+        assert_eq!(delete(&[&recorded]), [Stays::Away(home.clone())]);
+        std::fs::rename(&unplugged, &home).unwrap();
+        assert!(!here.exists() && intact(&recorded));
+
+        // What the first folder has with the name of the second part is not of this live.
+        let other = workspace.file(&home, &second);
+        for told in [
+            vec![home.join(&name)],
+            vec![home.join(&name), chosen.join(&second)],
+        ] {
+            for path in &told {
+                std::fs::write(path, SYNTHETIC).unwrap();
+            }
+            let paths: Vec<&Path> = told.iter().map(PathBuf::as_path).collect();
+            assert_eq!(delete(&paths), []);
+            assert!(!told.iter().any(|path| path.exists()) && intact(&other));
+        }
+
+        // The journal lost a part, and the folder has two spellings.
+        let parts = [&name, &second].map(|name| workspace.file(&chosen, name));
+        let spelled = chosen.join("..").join("elsewhere").join(&name);
+        assert_eq!(delete(&[&spelled]), []);
+        assert!(!parts.iter().any(|part| part.exists()));
+    }
+}
+
+/// Each folder where a part can be, with every way of having other videos with its name around.
+#[test]
+fn a_part_never_takes_a_video_of_somebody_else_with_it() {
+    let workspace = PruneWorkspace::new();
+    let store = &super::store::DiskStore;
+    let (home, own, chosen) = (
+        workspace.imported(),
+        workspace.sessions(),
+        workspace.elsewhere(),
+    );
+    let unplugged = home.with_extension("unplugged");
+    let first = chosen.join(format!("{KEPT}.mp4"));
+    let files = [&home, &own, &chosen].map(|dir| dir.join(format!("{KEPT}.p2.mp4")));
+    let here = || files.clone().map(|file| file.exists());
+
+    let run = |told: Option<usize>,
+               there: [bool; 3],
+               connected: bool,
+               part: Part,
+               stuck: bool,
+               retention: bool| {
+        let case = format!("{told:?} {there:?} {connected} {part:?} {stuck} {retention}");
+        finished_live(&workspace, KEPT);
+        let mut recorded = vec![first.as_path()];
+        recorded.extend(told.map(|place| files[place].as_path()));
+        recorded_in(&own, KEPT, &recorded);
+        super::history::save(&own, &own.join(format!("{KEPT}.ndjson"))).unwrap();
+        std::fs::write(&first, SYNTHETIC).unwrap();
+        for (file, there) in files.iter().zip(there) {
+            let _ = std::fs::remove_file(file);
+            if there {
+                std::fs::write(file, SYNTHETIC).unwrap();
+            }
+        }
+
+        if !connected {
+            std::fs::rename(&home, &unplugged).unwrap();
+        }
+        let stays = super::set_aside_in(&own, KEPT, part, &chosen).unwrap();
+        let held = stuck.then(|| held_by_another_program(&own.join("history.ndjson")));
+        super::delete_aside_in(&own, KEPT, part).unwrap();
+        drop(held);
+        if !connected {
+            std::fs::rename(&unplugged, &home).unwrap();
+        }
+
+        let left = here();
+        let gone = |place: usize| there[place] && !left[place];
+        assert!(!first.exists(), "{case}");
+        // Only the journal can tell that a video in a folder of before is of this live.
+        assert_eq!(gone(0), there[0] && told == Some(0) && connected, "{case}");
+        assert_eq!(gone(1), there[1], "{case}");
+        // In the chosen one the name is enough, but only while nothing else was that part.
+        let alone = told == Some(2) || !(gone(0) || gone(1));
+        assert_eq!(gone(2), there[2] && alone, "{case}");
+        let away = (told == Some(0) && !connected).then(|| Stays::Away(home.clone()));
+        let namesake = left[2].then(|| Stays::Namesake(chosen.clone()));
+        let expected: Vec<_> = away.into_iter().chain(namesake).collect();
+        assert_eq!(stays, expected, "{case}");
+
+        // The recording was deleted once, whatever has its name later.
+        if part == Part::Recording {
+            if retention {
+                let pruned = super::prune_sessions(store, &own, 0);
+                super::remove_recordings_of(store, &chosen, &pruned);
+                super::prune_videos_in(store, &own, Some(&chosen), 0, false);
+            } else {
+                let stays = super::set_aside_in(&own, KEPT, Part::Live, &chosen);
+                assert_eq!(stays, Ok(vec![]), "{case}");
+                super::delete_aside_in(&own, KEPT, Part::Live).unwrap();
+            }
+        }
+        super::delete_left_in(&own, super::removing::load(&own));
+        assert_eq!(super::removing::load(&own), Removing::default(), "{case}");
+        assert_eq!(here(), left, "{case}");
+    };
+    for told in [None, Some(0), Some(1), Some(2)] {
+        for there in 0..8 {
+            let there = [0, 1, 2].map(|place| there & (1 << place) != 0);
+            for connected in [true, false] {
+                run(told, there, connected, Part::Live, false, false);
+                for (stuck, retention) in [(false, true), (true, false), (true, true)] {
+                    run(told, there, connected, Part::Recording, stuck, retention);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_report_without_a_summary_keeps_saying_that_its_recording_was_deleted() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, chosen) = (workspace.sessions(), workspace.elsewhere());
+    let journal = workspace.journal(KEPT);
+    let recorded = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    super::set_aside_in(&sessions, KEPT, Part::Recording, &chosen).unwrap();
+    super::delete_aside_in(&sessions, KEPT, Part::Recording).unwrap();
+    assert!(!recorded.exists());
+
+    let edited = workspace.file(&chosen, &format!("{KEPT}.mp4"));
+    super::set_aside_in(&sessions, KEPT, Part::Live, &chosen).unwrap();
+    super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert!(!journal.exists() && intact(&edited));
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+}
+
+#[test]
+fn no_other_video_passes_for_a_recording_that_was_deleted() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, home, chosen) = (
+        workspace.sessions(),
+        workspace.imported(),
+        workspace.elsewhere(),
+    );
+    let store = &super::store::DiskStore;
+    let name = format!("{KEPT}.mp4");
+    for by_retention in [false, true] {
+        finished_live(&workspace, KEPT);
+        let recorded = workspace.file(&home, &name);
+        let edited = workspace.file(&chosen, &name);
+        recorded_in(&sessions, KEPT, &[&recorded]);
+        super::set_aside_in(&sessions, KEPT, Part::Recording, &chosen).unwrap();
+        super::delete_aside_in(&sessions, KEPT, Part::Recording).unwrap();
+
+        let lives = super::reports_in(&sessions, Some(&chosen), 0);
+        assert!(!lives[0].has_video && lives[0].leaving.is_none());
+        super::prune_videos_in(store, &sessions, Some(&chosen), 0, false);
+        if by_retention {
+            assert!(super::prune_sessions(store, &sessions, 0).is_empty());
+        } else {
+            let left = super::set_aside_in(&sessions, KEPT, Part::Live, &chosen);
+            assert_eq!(left, Ok(vec![]));
+            super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+        }
+        assert!(!sessions.join(format!("{KEPT}.ndjson")).exists());
+        assert!(!recorded.exists() && intact(&edited));
+    }
+}
+
+#[test]
+fn a_live_stuck_in_the_history_is_gone_all_the_same() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let journal = sessions.join(format!("{KEPT}.ndjson"));
+    let video = workspace.file(&sessions, &format!("{KEPT}.mp4"));
+    super::history::save(&sessions, &journal).unwrap();
+    aside(&sessions, KEPT, Part::Live);
+
+    let held = held_by_another_program(&sessions.join("history.ndjson"));
+    super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+    drop(held);
+    assert!(!journal.exists() && !video.exists());
+    assert!(super::lives_in(&sessions).is_empty());
+
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert!(super::history::load(&sessions).unwrap().is_empty());
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+}
+
+#[test]
+fn a_live_never_loses_only_part_of_its_files() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let names = [
+        format!("{KEPT}.mp4"),
+        format!("{KEPT}.p2.mp4"),
+        format!("{KEPT}.chat.ndjson"),
+        format!("{KEPT}.ndjson"),
+    ];
+    let files = names.clone().map(|name| sessions.join(name));
+    for stuck in 0..files.len() {
+        finished_live(&workspace, KEPT);
+        workspace.file(&sessions, &names[0]);
+        workspace.file(&sessions, &names[1]);
+        aside(&sessions, KEPT, Part::Live);
+        let held = held_by_another_program(&files[stuck]);
+        assert!(super::delete_aside_in(&sessions, KEPT, Part::Live).is_err());
+        assert!(
+            files.iter().all(|file| file.exists()),
+            "{} in use",
+            names[stuck]
+        );
+        drop(held);
+        assert_eq!(listed(&sessions), [(KEPT.to_owned(), true)]);
+        aside(&sessions, KEPT, Part::Live);
+        super::delete_aside_in(&sessions, KEPT, Part::Live).unwrap();
+        assert!(!files.iter().any(|file| file.exists()));
+    }
+}
+
+/// Keeps the file from being deleted while the answer lives.
+#[cfg(windows)]
+fn held_by_another_program(path: &Path) -> impl Sized {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+    let share = FILE_SHARE_READ | FILE_SHARE_WRITE;
+    let mut options = std::fs::File::options();
+    options.read(true).share_mode(share.0).open(path).unwrap()
+}
+
+/// Nothing keeps an open file there, so a folder stands in for one that cannot be deleted.
+#[cfg(unix)]
+fn held_by_another_program(path: &Path) -> impl Sized {
+    struct Folder(PathBuf, PathBuf);
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            std::fs::remove_dir(&self.0).unwrap();
+            std::fs::rename(&self.1, &self.0).unwrap();
+        }
+    }
+    let kept = path.with_extension("kept");
+    std::fs::rename(path, &kept).unwrap();
+    std::fs::create_dir(path).unwrap();
+    Folder(path.to_path_buf(), kept)
+}
+
+/// Not even reading it works while the answer lives.
+#[cfg(windows)]
+fn closed_by_another_program(path: &Path) -> impl Sized {
+    use std::os::windows::fs::OpenOptionsExt;
+    let mut options = std::fs::File::options();
+    options.read(true).share_mode(0).open(path).unwrap()
+}
+
+#[cfg(unix)]
+use held_by_another_program as closed_by_another_program;
+
+#[test]
+fn a_list_that_cannot_be_read_is_not_an_empty_one() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    for id in [OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&sessions, &format!("{id}.mp4"));
+    }
+    let whole = || {
+        [OLDER, KEPT].iter().all(|id| {
+            [".ndjson", ".chat.ndjson", ".mp4"]
+                .iter()
+                .all(|end| sessions.join(format!("{id}{end}")).exists())
+        })
+    };
+    for part in [Part::Live, Part::Recording] {
+        aside(&sessions, KEPT, part);
+        let closed = closed_by_another_program(&sessions.join("removing.json"));
+        assert!(
+            super::set_aside_in(&sessions, OLDER, Part::Live, &sessions).is_err(),
+            "the first one would lose its place on the list"
+        );
+        assert!(super::prune_sessions(store, &sessions, 0).is_empty());
+        super::prune_videos_in(store, &sessions, None, 0, false);
+        assert!(
+            super::delete_aside_in(&sessions, KEPT, part).is_err(),
+            "nothing was deleted, and the next start would do it unannounced"
+        );
+        drop(closed);
+
+        assert!(whole());
+        super::removing::bring_back(&sessions, KEPT, part).unwrap();
+        super::delete_left_in(&sessions, super::removing::load(&sessions));
+        assert!(whole());
+    }
+}
+
+#[test]
+fn what_was_asked_back_stays_even_while_another_program_holds_the_list() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let list = sessions.join("removing.json");
+    let whole = [(KEPT.to_owned(), true), (OLDER.to_owned(), true)];
+    for id in [OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&sessions, &format!("{id}.mp4"));
+    }
+    for part in [Part::Recording, Part::Live] {
+        for readable in [false, true] {
+            // Each time it is deleted counts, no matter how the one before came back.
+            aside(&sessions, KEPT, part);
+            assert_ne!(listed(&sessions), whole);
+            let closed = (!readable).then(|| closed_by_another_program(&list));
+            let held = readable.then(|| held_by_another_program(&list));
+            super::removing::bring_back(&sessions, KEPT, part).unwrap();
+            assert_eq!(listed(&sessions), whole);
+            // Without the list, it cannot know what there is to delete, and says so.
+            let known = std::fs::read(&list).is_ok();
+            assert_eq!(super::delete_aside_in(&sessions, KEPT, part).is_ok(), known);
+            drop((closed, held));
+
+            assert_eq!(listed(&sessions), whole);
+            super::delete_left_in(&sessions, super::removing::load(&sessions));
+            assert_eq!(listed(&sessions), whole);
+            assert!(intact(&sessions.join(format!("{KEPT}.mp4"))));
+        }
+    }
+    // Another change of the list leaves nothing of that behind.
+    aside(&sessions, OLDER, Part::Recording);
+    super::delete_aside_in(&sessions, OLDER, Part::Recording).unwrap();
+    let left = std::fs::read_dir(&sessions).unwrap().flatten();
+    let notes = left.filter(|entry| entry.path().extension().is_some_and(|end| end == "back"));
+    assert_eq!(notes.count(), 0);
+    assert_eq!(
+        listed(&sessions),
+        [whole[0].clone(), (OLDER.to_owned(), false)]
+    );
+    // And what could not be cleared then does not bring back what is deleted later.
+    std::fs::write(sessions.join(format!("{OLDER}.live.back")), "").unwrap();
+    aside(&sessions, OLDER, Part::Live);
+    assert_eq!(listed(&sessions), whole[..1]);
+    // Only what was asked back: this recording had been deleted before its live.
+    aside(&sessions, KEPT, Part::Recording);
+    aside(&sessions, KEPT, Part::Live);
+    let held = held_by_another_program(&list);
+    super::removing::bring_back(&sessions, KEPT, Part::Live).unwrap();
+    drop(held);
+    assert_eq!(listed(&sessions), [(KEPT.to_owned(), false)]);
+}
+
+#[test]
+fn a_part_that_cannot_be_reached_is_never_called_deleted() {
+    let workspace = PruneWorkspace::new();
+    let (sessions, drive, other) = (
+        workspace.sessions(),
+        workspace.imported(),
+        workspace.elsewhere(),
+    );
+    finished_live(&workspace, KEPT);
+    let parts = [
+        workspace.file(&sessions, &format!("{KEPT}.mp4")),
+        workspace.file(&drive, &format!("{KEPT}.p2.mp4")),
+    ];
+    recorded_in(&sessions, KEPT, &[&parts[0], &parts[1]]);
+    let unplugged = drive.with_extension("unplugged");
+    std::fs::rename(&drive, &unplugged).unwrap();
+    for part in [Part::Live, Part::Recording] {
+        // Connecting the drive or choosing another folder solves it.
+        assert!(super::set_aside_in(&sessions, KEPT, part, &drive).is_err());
+        assert_eq!(super::removing::load(&sessions), Removing::default());
+        // With another folder chosen, that drive may never be back.
+        let stays = super::set_aside_in(&sessions, KEPT, part, &other);
+        assert_eq!(stays, Ok(vec![Stays::Away(drive.clone())]));
+        super::removing::bring_back(&sessions, KEPT, part).unwrap();
+    }
+    // Nothing of it is here to delete.
+    std::fs::remove_file(&parts[0]).unwrap();
+    assert!(super::set_aside_in(&sessions, KEPT, Part::Recording, &other).is_err());
+    assert!(super::set_aside_in(&sessions, KEPT, Part::Live, &other).is_ok());
+    super::removing::bring_back(&sessions, KEPT, Part::Live).unwrap();
+
+    // The folder is there, so whoever took the file out of it knows where it is.
+    std::fs::create_dir(&drive).unwrap();
+    for part in [Part::Live, Part::Recording] {
+        let stays = super::set_aside_in(&sessions, KEPT, part, &other);
+        assert_eq!(stays, Ok(vec![]));
+        super::removing::bring_back(&sessions, KEPT, part).unwrap();
+    }
+
+    // Each part was on a drive of its own, and neither is here.
+    let drives = ["one", "two"].map(|name| workspace.root.join(name));
+    let parts = [
+        drives[0].join(format!("{KEPT}.mp4")),
+        drives[1].join(format!("{KEPT}.p2.mp4")),
+    ];
+    finished_live(&workspace, KEPT);
+    recorded_in(&sessions, KEPT, &[&parts[0], &parts[1]]);
+    let stays = super::set_aside_in(&sessions, KEPT, Part::Live, &other);
+    assert_eq!(stays, Ok(drives.map(Stays::Away).to_vec()));
+}
+
+#[test]
+fn a_recording_is_only_where_its_own_live_says() {
+    let here = std::env::temp_dir();
+    let at = |name: &str| here.join(name).to_string_lossy().into_owned();
+    let line = |seg, path: &str| domain::recording_line(seg, 1, path, "h264", false).to_string();
+    let journal = [
+        line(1, &at(&format!("{KEPT}.mp4"))),
+        line(2, &at(&format!("{OLDER}.p2.mp4"))),
+        line(3, &format!("{KEPT}.p3.mp4")),
+        line(4, &at("family.mp4")),
+        line(5, &at(&format!("{KEPT}.p5.mp4"))),
+        "{\"kind\":\"marker\",\"label\":\"recording\"}".to_owned(),
+        "\"recording\"".to_owned(),
+    ]
+    .join("\n");
+    let told: Vec<_> = domain::recorded_at(&journal, KEPT).into_iter().collect();
+    assert_eq!(
+        told,
+        [
+            (1, here.join(format!("{KEPT}.mp4"))),
+            (5, here.join(format!("{KEPT}.p5.mp4")))
+        ]
+    );
+}
+
+#[test]
+fn a_recording_that_cannot_be_found_is_not_called_deleted() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    for id in [UNKNOWN, OLDER, KEPT] {
+        finished_live(&workspace, id);
+    }
+    let journal = |id: &str| sessions.join(format!("{id}.ndjson"));
+    let mut recorded = std::fs::read_to_string(journal(KEPT)).unwrap();
+    recorded += &domain::recording_line(1, 1, "one.mp4", "h264", false).to_string();
+    std::fs::write(journal(KEPT), recorded).unwrap();
+    for id in [OLDER, KEPT] {
+        super::history::save(&sessions, &journal(id)).unwrap();
+    }
+    let unplugged = workspace.root.join("unplugged");
+    let set_aside = |id, part| super::set_aside_in(&sessions, id, part, &unplugged);
+    for part in [Part::Live, Part::Recording] {
+        for id in [UNKNOWN, KEPT] {
+            assert!(set_aside(id, part).is_err());
+        }
+    }
+    assert_eq!(listed(&sessions).len(), 3);
+    // This one was never recorded, so there is nothing to look for.
+    set_aside(OLDER, Part::Live).unwrap();
+    assert_eq!(listed(&sessions).len(), 2);
+}
+
+#[test]
+fn recordings_waiting_in_two_folders_all_leave() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let drives = [workspace.imported(), workspace.elsewhere()];
+    finished_live(&workspace, KEPT);
+    let recorded = [
+        workspace.file(&drives[0], &format!("{KEPT}.mp4")),
+        workspace.file(&drives[1], &format!("{KEPT}.p2.mp4")),
+    ];
+    recorded_in(&sessions, KEPT, &[&recorded[0], &recorded[1]]);
+    super::set_aside_in(&sessions, KEPT, Part::Recording, &drives[0]).unwrap();
+    super::set_aside_in(&sessions, KEPT, Part::Live, &drives[0]).unwrap();
+    let unplugged = |drive: &PathBuf| drive.with_extension("unplugged");
+    for drive in &drives {
+        std::fs::rename(drive, unplugged(drive)).unwrap();
+    }
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert!(!sessions.join(format!("{KEPT}.ndjson")).exists());
+
+    for drive in &drives {
+        std::fs::rename(unplugged(drive), drive).unwrap();
+    }
+    super::delete_left_in(&sessions, super::removing::load(&sessions));
+    assert!(recorded.iter().all(|file| !file.exists()));
+    assert_eq!(super::removing::load(&sessions), Removing::default());
+}
+
+#[test]
+fn retention_keeps_the_report_a_recording_can_still_come_back_to() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    for id in [OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&sessions, &format!("{id}.mp4"));
+    }
+    aside(&sessions, OLDER, Part::Recording);
+    let removing = super::removing::load(&sessions);
+    let pinned = HashSet::new();
+    assert!(super::expected_session_prune(store, &sessions, 1, &pinned, &removing).is_empty());
+    assert!(super::prune_sessions(store, &sessions, 1).is_empty());
+
+    super::removing::bring_back(&sessions, OLDER, Part::Recording).unwrap();
+    assert!(listed(&sessions).contains(&(OLDER.to_owned(), true)));
+    assert_eq!(super::prune_sessions(store, &sessions, 1), [OLDER]);
+}
+
+#[test]
+fn a_live_being_deleted_makes_no_other_leave_in_its_place() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    let store = &super::store::DiskStore;
+    for id in [OLDER, KEPT] {
+        finished_live(&workspace, id);
+        workspace.file(&sessions, &format!("{id}.mp4"));
+    }
+    aside(&sessions, KEPT, Part::Live);
+    let removing = super::removing::load(&sessions);
+    let pinned = HashSet::new();
+    assert!(super::expected_session_prune(store, &sessions, 1, &pinned, &removing).is_empty());
+    assert!(super::prune_sessions(store, &sessions, 1).is_empty());
+    assert_eq!(
+        super::prune_videos_in(store, &sessions, None, 0, false),
+        0,
+        "the older recording is the only one that still counts, and it leaves"
+    );
+    assert!(
+        sessions.join(format!("{KEPT}.mp4")).exists(),
+        "retention never takes what can still come back"
+    );
+}
+
+#[test]
+fn a_damaged_list_of_deletions_deletes_nothing() {
+    let workspace = PruneWorkspace::new();
+    let sessions = workspace.sessions();
+    finished_live(&workspace, KEPT);
+    let precious = workspace.file(&workspace.elsewhere(), "family.mp4");
+    let as_it_is = super::Recording::at(&precious).unwrap();
+    let request = json!({ "id": uuid::Uuid::nil(), "files": [as_it_is], "no_return": true });
+    let damaged = [
+        json!({ "lives": { "../config": [] } }).to_string(),
+        json!({ "recordings": { KEPT: request } }).to_string(),
+        json!({ "recordings": { KEPT: [&precious] } }).to_string(),
+        json!({ "lives": [KEPT] }).to_string(),
+        "{\"lives\":".to_owned(),
+    ];
+    for text in damaged {
+        std::fs::write(sessions.join("removing.json"), &text).unwrap();
+        super::delete_left_in(&sessions, super::removing::load(&sessions));
+        assert_eq!(listed(&sessions), [(KEPT.to_owned(), false)], "{text}");
+        assert!(intact(&precious), "{text}");
+    }
 }
 
 #[test]

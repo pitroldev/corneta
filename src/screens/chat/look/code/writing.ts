@@ -49,7 +49,7 @@ export interface Writing {
   anyDirty: boolean;
   /** False when it is too large to be saved. Without an overlay, all of them go. */
   apply(surface?: Surface): boolean;
-  discard(surface: Surface): void;
+  discard(surface?: Surface): void;
   /** Has Corneta draw an overlay again, with what was written kept for another day. */
   takeOff(surface: Surface): Patch;
 }

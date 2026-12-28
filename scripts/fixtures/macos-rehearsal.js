@@ -35,7 +35,8 @@ async function checkRehearsal() {
           !b.disabled &&
           !b.closest("[inert]") &&
           b.getClientRects().length &&
-          b.textContent.trim() === label,
+          // The menu of a narrow window has icons, with the name only in their label.
+          [b.textContent.trim(), b.getAttribute("aria-label")].includes(label),
       ),
     );
   const click = async (label) => (await waitForButton(label)).click();
@@ -144,7 +145,10 @@ async function checkRehearsal() {
       (tab) => tab.textContent.trim() === "Your data",
     ),
   );
-  data.focus();
+  // Focus alone does not open a tab while the window is behind another one.
+  data.dispatchEvent(
+    new window.MouseEvent("mousedown", { bubbles: true, button: 0 }),
+  );
   await click("Export diagnostics");
   const panels = await fetch("/panels", { method: "POST" });
   if (!panels.ok) throw new Error("Native file panel verification failed");

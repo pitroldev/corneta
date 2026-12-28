@@ -1567,6 +1567,11 @@ fn normalize_error_code(value: &str) -> &str {
     }
 }
 
+/// Tells a failure from the names of events, which local diagnostics keep in the same place.
+pub fn is_error_code(code: &str) -> bool {
+    code == "live_start_failed" || (code != "none" && event_purpose(code).is_none())
+}
+
 fn normalize_severity(value: &str) -> &'static str {
     match value {
         "debug" => "debug",

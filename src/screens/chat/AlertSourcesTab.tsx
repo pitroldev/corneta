@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Bell, Plus, X } from "lucide-react";
 import { Button } from "../../components/ui";
 import { bold, useT } from "../../lib/i18n";
+import { removeListed } from "../../lib/removal";
 import { useStore } from "../../lib/store";
-import { toast } from "../../lib/toast";
 import type { AlertSource, AlertSourceKind } from "../../lib/types";
-import { errMsg, uid } from "../../lib/utils";
+import { uid } from "../../lib/utils";
 import { AlertSourceCard } from "./AlertSourceCard";
 import { ALERT_META } from "./constants";
 
@@ -32,17 +32,12 @@ export function AlertSourcesTab() {
     setSettings({
       alertSources: sources.map((x) => (x.id === id ? { ...x, ...patch } : x)),
     });
-  const remove = async (id: string) => {
-    try {
-      await useStore.getState().clearAlertToken(id);
-      const current = useStore.getState().config?.settings.alertSources ?? [];
-      setSettings({
-        alertSources: current.filter((source) => source.id !== id),
-      });
-    } catch (error) {
-      toast.error(errMsg(error));
-    }
-  };
+  const remove = ({ id, kind, name, hasToken }: AlertSource) =>
+    removeListed("alertSources", id, {
+      name: hasToken ? name.trim() || ALERT_META[kind].label : undefined,
+      t,
+      secret: hasToken ? `alert_${id}` : undefined,
+    });
 
   return (
     <>
@@ -98,7 +93,7 @@ export function AlertSourcesTab() {
                   : undefined
               }
               onChange={(patch) => update(source.id, patch)}
-              onRemove={() => void remove(source.id)}
+              onRemove={() => remove(source)}
               onToken={(token) => setAlertToken(source.id, token)}
             />
           ))}

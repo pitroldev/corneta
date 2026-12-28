@@ -34,6 +34,7 @@ import type {
 } from "../types";
 import {
   type AccountChatChannel,
+  type ClipProgressEvent,
   CornetaApi,
   MesaServerInfo,
   OverlayInfo,
@@ -100,6 +101,10 @@ export function tauriApi(): CornetaApi {
     async clearKey(targetId) {
       const { invoke } = await core();
       await invoke("clear_key", { targetId });
+    },
+    async forgetKey(id) {
+      const { invoke } = await core();
+      await invoke("forget_key", { id });
     },
     async detectEncoders() {
       const { invoke } = await core();
@@ -233,6 +238,10 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<string>("read_session_chat", { id });
     },
+    async setSessionAside(id, part, aside) {
+      const { invoke } = await core();
+      return invoke("set_session_aside", { id, part, aside });
+    },
     async deleteSession(id) {
       const { invoke } = await core();
       await invoke("delete_session", { id });
@@ -319,22 +328,19 @@ export function tauriApi(): CornetaApi {
         label,
       });
     },
-    async exportClip(path, startMs, endMs) {
+    async clipOnlyCopied(path) {
       const { invoke } = await core();
-      return invoke<string | null>("export_clip", {
-        path,
-        startMs: integerArg(startMs, "startMs", true),
-        endMs: integerArg(endMs, "endMs", true),
-      });
+      return invoke("clip_only_copied", { path });
     },
-    async exportClipSlices(slices) {
+    async exportClipSlices(slices, options = {}) {
       const { invoke } = await core();
-      return invoke<string | null>("export_clip_slices", {
+      return invoke("export_clip_slices", {
         slices: slices.map((slice) => ({
           path: slice.path,
           startMs: integerArg(slice.startMs, "startMs", true),
           endMs: integerArg(slice.endMs, "endMs", true),
         })),
+        ...options,
       });
     },
     async exportClipsBatch(dir, clips, format = "copy", reframe = null) {
@@ -366,9 +372,8 @@ export function tauriApi(): CornetaApi {
       let cancelled = false;
       let unlisten: (() => void) | null = null;
       void event().then(({ listen }) =>
-        listen<{ done: number; total: number; currentName: string }>(
-          "clips://progress",
-          (e) => cb(e.payload),
+        listen<ClipProgressEvent>("clips://progress", (e) =>
+          cb(e.payload),
         ).then((u) => (cancelled ? u() : (unlisten = u))),
       );
       return () => {
@@ -567,6 +572,18 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       await invoke("open_chat_window");
     },
+    async textHeldBack() {
+      const { invoke } = await core();
+      return invoke("text_held_back");
+    },
+    subscribeTextHeldBack(cb) {
+      const sub = event().then(({ listen }) =>
+        listen<boolean>("text-size://held-back", (e) => cb(e.payload)),
+      );
+      return () => {
+        void sub.then((off) => off());
+      };
+    },
     async gameChat() {
       const { invoke } = await core();
       return invoke<GameChatState>("game_chat");
@@ -730,6 +747,10 @@ export function tauriApi(): CornetaApi {
     async exportDiagnostics() {
       const { invoke } = await core();
       return invoke<boolean>("export_diagnostics");
+    },
+    async supportSummary() {
+      const { invoke } = await core();
+      return invoke<string>("support_summary");
     },
     async telemetryStatus() {
       const { invoke } = await core();
@@ -982,6 +1003,10 @@ export function tauriApi(): CornetaApi {
     async getBrbSlatePreview() {
       const { invoke } = await core();
       return invoke<string>("get_brb_slate_preview");
+    },
+    async getLivePausePicture() {
+      const { invoke } = await core();
+      return invoke<string>("live_pause_picture");
     },
     async captureFrame() {
       const { invoke } = await core();

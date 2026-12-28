@@ -296,7 +296,7 @@ export function parseSession(
   const followerSamples: SessionFollowerSample[] = [];
   const alertEvents: SessionAlertEvent[] = [];
   const recs = new Map<number, SessionRecording>();
-  const clockJumps: { t: number; delta: number }[] = [];
+  const clockJumps: SessionData["clockJumps"] = [];
   let unrecordedReason: string | undefined;
   let offsetMs = 0;
   let endedAt: number | undefined;
@@ -406,7 +406,7 @@ export function parseSession(
       const ts = Number(o.t);
       const delta = Number(o.delta);
       if (Number.isFinite(ts) && Number.isFinite(delta))
-        clockJumps.push({ t: ts, delta });
+        clockJumps.push({ t: ts, delta, samples: samples.length });
     } else if (o.kind === "offset") {
       // The last offset wins in append-only files; clamp values from manually edited reports.
       const ms = Number(o.ms);
@@ -424,9 +424,11 @@ export function parseSession(
   const last = samples.length ? samples[samples.length - 1].t : meta.startedAt;
   // Only an end record sets endedAt, preventing partial reports from entering the completed-summary cache.
   meta.endedAt = endedAt;
+  // Setting the clock of the computer in the middle makes no live longer or shorter.
+  const movedMs = clockJumps.reduce((sum, { delta }) => sum + delta, 0);
   meta.durationSec = Math.max(
     0,
-    Math.round(((endedAt ?? last) - meta.startedAt) / 1000),
+    Math.round(((endedAt ?? last) - movedMs - meta.startedAt) / 1000),
   );
   // Recover an unclosed segment to the last observed sample instead of dropping the entire replay.
   for (const r of recs.values()) {
@@ -446,6 +448,13 @@ export function parseSession(
     offsetMs,
   };
 }
+
+/** On the clock of the computer: the end of a live, or the last word of one that has not ended. */
+export const lastMoment = ({
+  meta,
+  samples,
+}: Pick<SessionData, "meta" | "samples">): number =>
+  meta.endedAt ?? samples[samples.length - 1]?.t ?? meta.startedAt;
 
 // Each cutoff is a message count in journal order. Wall clocks can jump during a session.
 interface RemovalCutoffs {
@@ -593,14 +602,39 @@ export const obsRenderSeries = (d: SessionData): (number | null)[] =>
 export const viewerSeries = (d: SessionData): (number | null)[] =>
   d.viewerSamples.map((s) => s.total);
 
-export function chatRateSeries(d: SessionData): (number | null)[] {
-  const s = d.samples;
-  return s.map((x, i) => {
-    if (x.chat == null) return null;
-    const dt = i > 0 ? (x.t - s[i - 1].t) / 1000 : 2;
-    return dt > 0 ? Math.round((x.chat * 60) / dt) : 0;
+/** When each sample was taken, on a clock that nobody sets. */
+function steadyTimes({ samples, clockJumps }: SessionData): number[] {
+  let next = 0;
+  let moved = 0;
+  return samples.map(({ t }, i) => {
+    for (; clockJumps[next] && clockJumps[next].samples <= i; next++)
+      moved += clockJumps[next].delta;
+    return t - moved;
   });
 }
+
+const minutesOn = ({ meta }: SessionData): number =>
+  Math.max(1, meta.durationSec / 60);
+
+/** The messages of the minute before each sample: a busy couple of seconds says little about a whole minute. */
+function chatPace(
+  d: SessionData,
+  messages: (sample: SessionSample) => number,
+): (number | null)[] {
+  const { samples } = d;
+  const times = steadyTimes(d);
+  let first = 0;
+  let sum = 0;
+  return samples.map((sample, i) => {
+    sum += messages(sample);
+    for (; times[first] <= times[i] - 60_000; first++)
+      sum -= messages(samples[first]);
+    // A missing chat field means unmeasured, not zero.
+    return sample.chat == null ? null : sum;
+  });
+}
+export const chatRateSeries = (d: SessionData): (number | null)[] =>
+  chatPace(d, (sample) => sample.chat ?? 0);
 export const hasChat = (d: SessionData): boolean =>
   d.samples.some((s) => (s.chat ?? 0) > 0);
 
@@ -615,20 +649,11 @@ export function viewerSeriesFor(
   );
 }
 
-export function chatRateSeriesFor(
+/** With chat measured but no per-channel counts, this channel had zero messages. */
+export const chatRateSeriesFor = (
   d: SessionData,
   key: string,
-): (number | null)[] {
-  const s = d.samples;
-  return s.map((x, i) => {
-    // A missing chat field means unmeasured, not zero.
-    if (x.chat == null) return null;
-    // With chat measured but no per-channel counts, this channel had zero messages.
-    const c = x.chatBy?.[key] ?? 0;
-    const dt = i > 0 ? (x.t - s[i - 1].t) / 1000 : 2;
-    return dt > 0 ? Math.round((c * 60) / dt) : 0;
-  });
-}
+): (number | null)[] => chatPace(d, (sample) => sample.chatBy?.[key] ?? 0);
 
 export interface ReportEvent {
   t: number;
@@ -1934,7 +1959,7 @@ function channelBreakdown(d: SessionData): ChannelBreakdown {
   }
 
   const totalViewerSum = [...acc.values()].reduce((a, c) => a + c.viewerSum, 0);
-  const durMin = Math.max(1, d.meta.durationSec / 60);
+  const durMin = minutesOn(d);
 
   const channels: ChannelStats[] = [...acc.entries()].map(([key, c]) => ({
     key,
@@ -2025,7 +2050,7 @@ function chatStats(d: SessionData): ChatStats {
   if (total === 0)
     return { total: 0, peakPerMin: 0, avgPerMin: 0, hasData: false };
   const rate = chatRateSeries(d).filter((x): x is number => x != null);
-  const durMin = Math.max(1, d.meta.durationSec / 60);
+  const durMin = minutesOn(d);
   return {
     total,
     peakPerMin: rate.length ? maxOf(rate) : 0,

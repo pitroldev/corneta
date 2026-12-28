@@ -1,8 +1,16 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useMemo,
+  useState,
+  type ComponentProps,
+} from "react";
 import { ChevronRight, Image, Trophy, X } from "lucide-react";
 import { m } from "framer-motion";
+import { useShallow } from "zustand/react/shallow";
 import { Button, Card, IconButton, PlatformGlyph } from "../../components/ui";
-import { normalizeChatChannel } from "../../lib/chatChannel";
+import { channelHandle, CORNETA_FACE, posterLook } from "../../lib/channelLook";
 import { useI18n, type I18n } from "../../lib/i18n";
 import { presetOf } from "../../lib/platforms";
 import {
@@ -17,7 +25,7 @@ import {
   type RetrospectivePoster,
 } from "../../lib/retrospectivePoster";
 import { useStore } from "../../lib/store";
-import type { ChatSource, LiveSummary } from "../../lib/types";
+import type { LiveSummary } from "../../lib/types";
 import { cn, readableOn } from "../../lib/utils";
 import { focusOnMount } from "./reportUtils";
 
@@ -27,17 +35,6 @@ const PosterModal = lazy(() =>
 
 /** Fewer lives than this tell no story. */
 const MIN_LIVES = 3;
-
-/** The handle people know the channel by; an ID says nothing on a poster. */
-function channelHandle(sources: readonly ChatSource[]): string {
-  for (const source of sources) {
-    if (!source.enabled) continue;
-    const value = normalizeChatChannel(source.platform, source.value);
-    if (/^@?[\p{L}\p{N}._-]{2,24}$/u.test(value) && !/^UC.{22}$/.test(value))
-      return `@${value.replace(/^@/, "")}`;
-  }
-  return "";
-}
 
 const periodName = ({ year, month }: Period, fmt: I18n["fmt"]) =>
   month === undefined ? String(year) : fmt.month(month);
@@ -389,13 +386,23 @@ function Poster({
   onClose: () => void;
 }) {
   const { t, tp, fmt } = useI18n();
-  const sources = useStore((s) => s.config?.settings.chatSources);
+  const look = useStore(
+    useShallow((s) => {
+      if (!s.config) return { ...CORNETA_FACE, name: "" };
+      const { settings } = s.config;
+      const handle = channelHandle(settings.chatSources);
+      const worn = posterLook(settings, s.chatLogin);
+      // The one of the chat, as this always was, unless the streamer wrote another.
+      return settings.channelLook.name || !handle
+        ? worn
+        : { ...worn, name: `@${handle}` };
+    }),
+  );
   const name = periodName(period, fmt);
-  const poster = useMemo<RetrospectivePoster>(() => {
+  const poster = useMemo<Omit<RetrospectivePoster, "channel">>(() => {
     const hours = Math.round(data.airSec / 3600);
     const { category, peak } = data;
     return {
-      channel: channelHandle(sources ?? []),
       title: [
         t("reports.retro.poster.title.period", { period: name }),
         t("reports.retro.poster.title.live"),
@@ -437,16 +444,21 @@ function Poster({
       }),
       footer: t("reports.recap.footer"),
     };
-  }, [data, fmt, name, period, sources, t, tp]);
-  const draw = useCallback(
-    (context: CanvasRenderingContext2D) => drawRetrospective(context, poster),
+  }, [data, fmt, name, period, t, tp]);
+  const draw = useCallback<ComponentProps<typeof PosterModal>["draw"]>(
+    (context, worn, shape) =>
+      drawRetrospective(
+        context,
+        { ...poster, channel: worn.name },
+        worn,
+        shape,
+      ),
     [poster],
   );
   return (
     <PosterModal
-      name={t("reports.retro.label", { period: name })}
       heading={t("reports.retro.poster.heading")}
-      description={t("reports.retro.poster.description")}
+      look={look}
       preview={t("reports.retro.poster.preview", { period: name })}
       file={`${t("reports.retro.poster.file")}-${period.year}${
         period.month === undefined

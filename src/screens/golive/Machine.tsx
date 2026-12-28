@@ -34,7 +34,7 @@ const VERDICT: Record<
 };
 
 /** Whether the PC keeps up with the live, in words first and numbers after. */
-export function Machine({ slim }: { slim: boolean }) {
+export function Machine({ slim, big }: { slim: boolean; big: boolean }) {
   const { t, fmt } = useI18n();
   const cpu = useStore((s) => s.snapshot.cpu);
   const gpu = useStore((s) => s.snapshot.gpu);
@@ -59,13 +59,19 @@ export function Machine({ slim }: { slim: boolean }) {
       className={cn(
         "shrink-0 rounded-lg",
         trouble ? "bg-warn/12" : "bg-surface",
+        big && "col-start-3 row-start-4 mt-3",
       )}
       title={load.join(" · ")}
     >
       <div
         className={cn(
           "flex items-center gap-x-4 whitespace-nowrap px-4 text-[13px] tabular-nums text-ink-muted",
-          slim ? "min-h-11" : "min-h-12",
+          slim
+            ? "min-h-11"
+            : big
+              ? "min-h-14 min-[1760px]:text-sm"
+              : "min-h-12",
+          big && trouble && "flex-col items-start justify-center",
         )}
       >
         {level !== "unknown" && (
@@ -91,12 +97,20 @@ export function Machine({ slim }: { slim: boolean }) {
           </span>
         )}
         {trouble ? (
-          <span className="min-w-0 truncate">{t("golive.pc.advice")}</span>
-        ) : (
-          // What does not fit wraps to a second line, out of sight, starting with the leftmost.
           <span
             className={cn(
-              "flex min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-4 overflow-hidden",
+              "min-w-0",
+              big ? "pl-6 whitespace-normal" : "truncate",
+            )}
+          >
+            {t("golive.pc.advice")}
+          </span>
+        ) : (
+          // What does not fit wraps to a second line, out of sight, starting with the leftmost. The
+          // empty item ahead lets even the last one go, instead of losing its first digit.
+          <span
+            className={cn(
+              "flex min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-4 overflow-hidden before:-ml-4 before:content-['']",
               slim ? "h-11 leading-11" : "h-12 leading-12",
             )}
           >

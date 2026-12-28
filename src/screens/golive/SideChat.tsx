@@ -3,14 +3,16 @@ import { ExternalLink, Plug, Search } from "lucide-react";
 import type { ChatView } from "../../components/ChatFeed";
 import { Button, IconButton } from "../../components/ui";
 import { useT } from "../../lib/i18n";
+import { chatLetters } from "../../lib/liveLayout";
 import { useStore } from "../../lib/store";
+import { cn } from "../../lib/utils";
 import { ChatComposer } from "../chat/ChatComposer";
 import { LiveChatFeed } from "../chat/LiveFeeds";
 import { useChatActions } from "../chat/useChatActions";
 import { useConnectChat } from "../chat/useConnectChat";
 
 /** Every chat in one, next to the live. */
-export function SideChat() {
+export function SideChat({ big }: { big: boolean }) {
   const t = useT();
   const connected = useStore((s) => s.chatConnected);
   const requestNavigate = useStore((s) => s.requestNavigate);
@@ -18,10 +20,20 @@ export function SideChat() {
   return (
     <section
       aria-label={t("golive.chat.title")}
-      className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg bg-surface"
+      className={cn(
+        "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg bg-surface",
+        big && "col-start-2 row-span-full",
+      )}
     >
-      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border-soft pl-3.5 pr-1.5">
-        <h3 className="flex-1 text-base">{t("golive.chat.title")}</h3>
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-0.5 border-b border-border-soft",
+          big ? "h-12 pl-4 pr-2" : "h-11 pl-3.5 pr-1.5",
+        )}
+      >
+        <h3 className={cn("flex-1", big ? "text-lg" : "text-base")}>
+          {t("golive.chat.title")}
+        </h3>
         {connected && (
           <IconButton
             label={t("chat.feed.search")}
@@ -40,7 +52,11 @@ export function SideChat() {
         </IconButton>
       </div>
       {connected ? (
-        <Feed searching={searching} onCloseSearch={() => setSearching(false)} />
+        <Feed
+          big={big}
+          searching={searching}
+          onCloseSearch={() => setSearching(false)}
+        />
       ) : (
         <Disconnected />
       )}
@@ -49,9 +65,11 @@ export function SideChat() {
 }
 
 function Feed({
+  big,
   searching,
   onCloseSearch,
 }: {
+  big: boolean;
   searching: boolean;
   onCloseSearch: () => void;
 }) {
@@ -65,9 +83,10 @@ function Feed({
       platform: settings.chatShowPlatform,
       source: settings.chatShowSource,
       timestamps: settings.chatShowTimestamps,
-      fontSize: settings.chatFontSize ?? 14,
+      fontSize: chatLetters(settings.chatFontSize, big),
     }),
     [
+      big,
       settings.chatShowEmotes,
       settings.chatShowBadges,
       settings.chatShowPlatform,
@@ -90,12 +109,14 @@ function Feed({
         mentionHandles={chat.mentionHandles}
         aria-label={t("golive.chat.title")}
       />
-      <ChatComposer
-        compact
-        replyTo={chat.replyTo}
-        onReply={chat.setReplyTo}
-        inputRef={chat.composerRef}
-      />
+      <div className={cn("shrink-0", big && "p-1 [&_input]:text-[15px]")}>
+        <ChatComposer
+          compact
+          replyTo={chat.replyTo}
+          onReply={chat.setReplyTo}
+          inputRef={chat.composerRef}
+        />
+      </div>
     </>
   );
 }

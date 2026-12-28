@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { defaultConfig } from "./factory";
-import { guessBox, nameSide, onScreen, pickingOrder } from "./overlayScene";
+import {
+  cornerAcross,
+  freeCorner,
+  guessBox,
+  nameSide,
+  onScreen,
+  pickingOrder,
+} from "./overlayScene";
 
 const plain = defaultConfig().settings;
 
@@ -36,6 +43,33 @@ describe("guessBox", () => {
       "chat",
     );
     expect([moved.x - x, moved.y - y]).toEqual([40, -80]);
+  });
+});
+
+describe("freeCorner", () => {
+  it("stays out of the way of the overlays", () => {
+    expect(freeCorner(plain)).toBe("top-left");
+    const counter = { ...plain, overlayCounterPosition: "top-left" };
+    expect(freeCorner(counter)).toBe("top-right");
+    const chat = { ...plain, overlayChatPosition: "top" };
+    expect(freeCorner(chat)).toBe("bottom-left");
+  });
+
+  it("knows where an overlay was dragged to", () => {
+    const counter = { apart: true, look: { nudgeX: -1300 } };
+    const overlaySurfaceLooks = { counter };
+    expect(freeCorner({ ...plain, overlaySurfaceLooks })).toBe("top-right");
+  });
+});
+
+describe("cornerAcross", () => {
+  it("is the one an overlay never reaches", () => {
+    expect(cornerAcross(plain, "chat")).toBe("top-right");
+    expect(cornerAcross(plain, "alerts")).toBe("bottom-left");
+    expect(cornerAcross(plain, "highlight")).toBe("top-left");
+    expect(cornerAcross(plain, "counter")).toBe("bottom-left");
+    const top = { ...plain, overlayChatPosition: "top" };
+    expect(cornerAcross(top, "chat")).toBe("bottom-right");
   });
 });
 

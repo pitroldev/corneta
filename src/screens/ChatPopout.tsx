@@ -274,12 +274,16 @@ export function ChatPopout() {
       {/* Without room for the whole word it wraps out of sight, instead of being cut to "C…". */}
       <span
         data-tauri-drag-region
-        className="pointer-events-none flex h-5 min-w-0 flex-1 flex-wrap overflow-hidden font-display text-sm font-bold before:h-5 before:w-px"
+        data-beside-dialogs
+        className="pointer-events-auto flex h-full min-w-0 flex-1 flex-wrap items-center overflow-hidden font-display text-sm font-bold before:h-full before:w-px"
       >
-        <span>{t("chat.popout.tab.chat")}</span>
+        <span className="pointer-events-none">{t("chat.popout.tab.chat")}</span>
       </span>
-      <div className="flex h-full shrink-0 items-center">
-        {children}
+      <div className="flex h-full shrink-0 items-center">{children}</div>
+      <div
+        data-beside-dialogs
+        className="pointer-events-auto -ml-2 flex h-full shrink-0 items-center"
+      >
         <WinBtn onClick={minimize} label={t("chat.popout.win.minimize")}>
           <Minus className="size-3.5" strokeWidth={2.4} />
         </WinBtn>

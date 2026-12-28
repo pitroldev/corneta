@@ -14,6 +14,7 @@ export type {
   MesaServerInfo,
   OverlayInfo,
   RemoteRevoke,
+  SavedClip,
   ShortcutAction,
   SignOutOutcome,
 } from "./api/types";

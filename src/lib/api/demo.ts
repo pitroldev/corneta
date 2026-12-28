@@ -34,7 +34,12 @@ import type {
 } from "../types";
 import { demoScenes } from "./demoScenes";
 import { START_CANCELLED } from "./runtime";
-import { CornetaApi, type OverlayInfo } from "./types";
+import {
+  type ClipProgressEvent,
+  CornetaApi,
+  type OverlayInfo,
+  type SavedClip,
+} from "./types";
 
 /** Real Twitch and Kick category names, so the demo autocomplete looks like the live one. */
 const DEMO_CATEGORIES = [
@@ -232,6 +237,9 @@ export function mockApi(): CornetaApi {
   };
   const PINNED_KEY = "corneta.demo.pinned";
   const DELETED_LIVES_KEY = "corneta.demo.deletedLives";
+  const ASIDE_KEY = "corneta.demo.aside";
+  const asideId = (id: string, part: "live" | "recording") =>
+    part === "live" ? id : `${id}.${part}`;
   const keepId = (key: string, id: string, on: boolean) => {
     const ids = demoIds(key);
     if (on) ids.add(id);
@@ -242,6 +250,18 @@ export function mockApi(): CornetaApi {
   const COUNTERS_KEY = "corneta.demo.counters";
   const counterListeners = new Set<(counters: CounterState[]) => void>();
   const sessionListeners = new Set<() => void>();
+  const sessionsChanged = () => {
+    for (const changed of sessionListeners) changed();
+  };
+  const deleteLive = (id: string) => {
+    const sessions = loadSessions();
+    delete sessions[id];
+    saveSessions(sessions);
+    keepId(DELETED_LIVES_KEY, id, true);
+    keepId(ASIDE_KEY, id, false);
+  };
+  // As in the app, a page that closed with the way back still open deletes it now.
+  for (const id of demoIds(ASIDE_KEY)) if (!id.includes(".")) deleteLive(id);
   const counterValues = (): Record<string, number> => {
     try {
       return JSON.parse(localStorage.getItem(COUNTERS_KEY) || "{}");
@@ -619,9 +639,7 @@ export function mockApi(): CornetaApi {
     asleep: JSON.parse(localStorage.getItem(DEMO_ASLEEP_KEY) ?? "[]"),
     inObs: JSON.parse(localStorage.getItem(DEMO_IN_OBS_KEY) ?? "[]"),
   });
-  const clipsProgressListeners = new Set<
-    (p: { done: number; total: number; currentName: string }) => void
-  >();
+  const clipsProgressListeners = new Set<(p: ClipProgressEvent) => void>();
   let demoClipsCancelled = false;
   const chatStatusListeners = new Set<(s: ChatStatus) => void>();
   const chatDeleteListeners = new Set<(d: ChatDelete) => void>();
@@ -800,8 +818,10 @@ export function mockApi(): CornetaApi {
     }
     for (const st of Object.values(snapshot.targets)) {
       if (pausedTargets.has(st.targetId)) continue;
-      if (st.state === "connecting") {
-        st.state = "live";
+      const covered = snapshot.forcedBrb && !st.verticalFeed;
+      if (st.state === "live" && covered) st.state = "brb";
+      else if (st.state === "connecting" || st.state === "brb") {
+        st.state = covered ? "brb" : "live";
       } else if (st.state === "live") {
         const jitter = (Math.random() - 0.5) * 0.06;
         st.bitrateKbps = Math.max(0, Math.round(st.bitrateKbps * (1 + jitter)));
@@ -919,6 +939,12 @@ export function mockApi(): CornetaApi {
       delete v[targetId];
       saveVault(v);
     },
+    async forgetKey(id) {
+      const { targets, profiles } = loadConfig();
+      const used = [targets, ...profiles.map((profile) => profile.targets)];
+      if (!used.flat().some((target) => target.id === id))
+        await this.clearKey(id);
+    },
     async detectEncoders() {
       return [
         {
@@ -968,16 +994,18 @@ export function mockApi(): CornetaApi {
       pausedTargets.clear();
       sendingSince.clear();
       targetPlatforms.clear();
+      const startedAt = Date.now();
+      const sid = String(startedAt);
       snapshot = {
         state: "starting",
-        startedAt: Date.now(),
+        startedAt,
+        sessionId: sid,
         ingestLive: false,
         targets: {},
         operationId,
       };
       for (const target of cfg.targets)
         if (target.enabled) takeIn(cfg.mode, target);
-      const sid = String(snapshot.startedAt);
       rec = { id: sid, lines: [metaLine(cfg, sid)] };
       emit();
       if (timer) clearInterval(timer);
@@ -996,7 +1024,7 @@ export function mockApi(): CornetaApi {
         m[rec.id] = rec.lines.join("\n");
         saveSessions(m);
         rec = null;
-        for (const changed of sessionListeners) changed();
+        sessionsChanged();
       }
       pausedTargets.clear();
       snapshot = {
@@ -1065,11 +1093,9 @@ export function mockApi(): CornetaApi {
       emit();
     },
     async setForceBrb(on) {
+      // As in the engine, the platforms only change picture a moment later: here, on the next tick.
+      snapshot.brbSince = on ? (snapshot.brbSince ?? Date.now()) : undefined;
       snapshot.forcedBrb = on;
-      for (const st of Object.values(snapshot.targets)) {
-        if (st.state === "live" || st.state === "brb")
-          st.state = on ? "brb" : "live";
-      }
       emit();
     },
     subscribe(cb) {
@@ -1089,7 +1115,9 @@ export function mockApi(): CornetaApi {
       seedSessions(t);
       const m = loadSessions();
       const out: SessionMeta[] = [];
+      const aside = demoIds(ASIDE_KEY);
       for (const [id, ndjson] of Object.entries(m)) {
+        if (aside.has(id)) continue;
         const lines = ndjson.trim().split("\n");
         let meta: {
           kind?: string;
@@ -1118,7 +1146,9 @@ export function mockApi(): CornetaApi {
           durationSec: Math.max(0, Math.round((endedAt - startedAt) / 1000)),
           mode: (meta.mode ?? "per-platform") as SessionMeta["mode"],
           platforms: (meta.platforms ?? []) as SessionMeta["platforms"],
-          hasVideo: ndjson.includes('"kind":"recording"'),
+          hasVideo:
+            ndjson.includes('"kind":"recording"') &&
+            !aside.has(asideId(id, "recording")),
         });
       }
       out.sort((a, b) => b.startedAt - a.startedAt);
@@ -1142,7 +1172,10 @@ export function mockApi(): CornetaApi {
       const reports = Object.entries(loadSessions()).sort(
         ([a], [b]) => Number(b) - Number(a),
       );
-      const deleted = demoIds(DELETED_LIVES_KEY);
+      const gone = new Set([
+        ...demoIds(DELETED_LIVES_KEY),
+        ...demoIds(ASIDE_KEY),
+      ]);
       const pinned = demoIds(PINNED_KEY);
       const lives = [
         ...reports.flatMap(([, raw], i) => {
@@ -1159,7 +1192,7 @@ export function mockApi(): CornetaApi {
         ]),
       ];
       return lives
-        .filter((live) => !deleted.has(live.id))
+        .filter((live) => !gone.has(live.id))
         .map((live) =>
           pinned.has(live.id) ? { ...live, pinned: true } : live,
         );
@@ -1193,11 +1226,14 @@ export function mockApi(): CornetaApi {
       setTimeout(() => URL.revokeObjectURL(url), 5000);
       return true;
     },
+    async setSessionAside(id, part, aside) {
+      keepId(ASIDE_KEY, asideId(id, part), aside);
+      sessionsChanged();
+      return [];
+    },
     async deleteSession(id) {
-      const m = loadSessions();
-      delete m[id];
-      saveSessions(m);
-      keepId(DELETED_LIVES_KEY, id, true);
+      deleteLive(id);
+      sessionsChanged();
     },
     async openSessionsDir() {},
     // Browser previews have no native recorder or recording files; return empty recording results.
@@ -1240,35 +1276,38 @@ export function mockApi(): CornetaApi {
       return () => {};
     },
     async setSessionOffset() {},
-    async deleteSessionRecordings() {},
+    async deleteSessionRecordings(id) {
+      keepId(ASIDE_KEY, asideId(id, "recording"), true);
+      sessionsChanged();
+    },
     async openRecordingFolder() {},
     async addSessionMarker() {},
-    async exportClip() {
-      return null;
+    async clipOnlyCopied() {
+      return false;
     },
     async exportClipSlices() {
       return null;
     },
-    async exportClipsBatch(dir, clips) {
+    async exportClipsBatch(chosen, clips) {
       demoClipsCancelled = false;
-      const saved: string[] = [];
-      for (let i = 0; i < clips.length; i++) {
-        if (demoClipsCancelled) {
-          return { dir, saved, cancelled: true, failed: 0 };
-        }
-        const name = `${clips[i].slug}.mp4`;
+      const dir = chosen || "C:\\Videos";
+      const total = clips.length;
+      const saved: SavedClip[] = [];
+      const tell = (currentName: string, partial: number) =>
         clipsProgressListeners.forEach((cb) =>
-          cb({ done: i, total: clips.length, currentName: name }),
+          cb({ done: saved.length, total, currentName, partial }),
         );
-        await new Promise((resolve) => setTimeout(resolve, 260));
-        if (demoClipsCancelled) {
-          return { dir, saved, cancelled: true, failed: 0 };
+      for (const { slug } of clips) {
+        const name = `${slug}.mp4`;
+        for (const partial of [0, 0.25, 0.5, 0.75]) {
+          tell(name, partial);
+          await new Promise((resolve) => setTimeout(resolve, 65));
+          if (demoClipsCancelled)
+            return { dir, saved, cancelled: true, failed: 0 };
         }
-        saved.push(`${dir}\\${name}`);
+        saved.push({ slug, path: `${dir}\\${name}`, earlyMs: 0, hdr: false });
       }
-      clipsProgressListeners.forEach((cb) =>
-        cb({ done: clips.length, total: clips.length, currentName: "" }),
-      );
+      tell("", 0);
       return { dir, saved, cancelled: false, failed: 0 };
     },
     async cancelClipsBatch() {
@@ -1521,6 +1560,12 @@ export function mockApi(): CornetaApi {
       return () => {};
     },
     async openChatWindow() {},
+    async textHeldBack() {
+      return false;
+    },
+    subscribeTextHeldBack() {
+      return () => {};
+    },
     async gameChat() {
       // A browser cannot leave a window out of captures; `chat.html?game` and `?game=upper` still
       // show the look.
@@ -1706,6 +1751,17 @@ export function mockApi(): CornetaApi {
     async openLogsDir() {},
     async exportDiagnostics() {
       return true;
+    },
+    async supportSummary() {
+      return [
+        "Corneta on browser demo",
+        "Program: OBS",
+        "Mode: hybrid",
+        "Platforms on: twitch x1, youtube x1",
+        "Encoders: auto",
+        "Turned on: autoBitrate, brb, recordVideo",
+        "Latest errors (UTC): 18:42 signal_lost (target)",
+      ].join("\n");
     },
     async telemetryStatus() {
       return loadTelemetry();
@@ -2023,6 +2079,9 @@ export function mockApi(): CornetaApi {
     },
     async clearBrbSlate() {},
     async getBrbSlatePreview() {
+      return "";
+    },
+    async getLivePausePicture() {
       return "";
     },
     async captureFrame(t) {

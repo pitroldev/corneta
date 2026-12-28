@@ -35,6 +35,8 @@ present it as a hypothesis and explain how to check.
 - The app speaks in the first person about actions it has finished: “Atualizei a
   grade no OBS” (en: “Updated your OBS layout”). Do not announce success before
   the operation finishes.
+- That voice is Corneta's, never one person's. Asking for help or feedback does not
+  name whoever is behind the project: “Contar”, not “Contar pro fulano”.
 - A failure says what could not be done and what the person can do: “Não
   consegui atualizar a grade no OBS — vê se ele tá aberto” (en: “Couldn't update
   your OBS layout — check that OBS is open”).

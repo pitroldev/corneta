@@ -13,6 +13,7 @@ import {
   moveHighlight,
   shouldSearchCategory,
 } from "../../lib/categorySearch";
+import { isComposing } from "../../lib/composing";
 import { useI18n, useT } from "../../lib/i18n";
 import {
   NO_ANSWER,
@@ -29,9 +30,9 @@ import { toast } from "../../lib/toast";
 import type { CategorySuggestion } from "../../lib/types";
 import { cn } from "../../lib/utils";
 import { accountProvider, type AccountPlatform } from "../../platforms";
+import { TitleField } from "./TitleField";
 
 const SAVE_AFTER_MS = 600;
-const TITLE_MAX = 140;
 const GAME_MAX = 100;
 
 /** Text that saves itself: when its field loses focus, and a moment after the typing stops. */
@@ -111,6 +112,7 @@ export function GameField({
     onPick(name);
   };
   const onKeyDown = (event: KeyboardEvent) => {
+    if (isComposing(event.nativeEvent)) return;
     const next = moveHighlight(highlight, found.length, event.key);
     if (next !== null) {
       event.preventDefault();
@@ -342,15 +344,20 @@ export function InfoFields({ disabled }: { disabled: boolean }) {
             </>
           }
         >
-          <Input
-            spellCheck
-            aria-label={t("golive.info.title")}
-            placeholder={t("golive.info.title.empty")}
+          <TitleField
             value={title.text}
-            maxLength={TITLE_MAX}
-            onChange={(e) => title.setText(e.target.value)}
+            game={game.text}
+            disabled={disabled}
+            onChange={title.setText}
+            onPick={(used) => {
+              const streamTitle = used.title;
+              const streamCategory = (games && used.game) || game.text;
+              title.setText(streamTitle);
+              game.setText(streamCategory);
+              setSettings({ streamTitle, streamCategory });
+            }}
             onBlur={() => title.commit()}
-            onKeyDown={(e) => e.key === "Enter" && title.commit()}
+            onEnter={() => title.commit()}
           />
         </Field>
         {games && (

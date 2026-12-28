@@ -16,7 +16,7 @@ import {
   TOPIC_NAMES,
   type SettingLine,
 } from "../lib/settingsLines";
-import { SETTINGS_TOPICS, type SettingsTopic } from "../lib/settingsTopics";
+import type { SettingsTopic } from "../lib/settingsTopics";
 import { useStore } from "../lib/store";
 import { useGameChat } from "../lib/useGameChat";
 import { useObsWatch } from "../lib/useObsWatch";
@@ -153,17 +153,23 @@ function Settings() {
             />
           </section>
         )}
-        {SETTINGS_TOPICS.map((one) => (
-          <RTabs.Content key={one} value={one} tabIndex={-1} className={PANEL}>
+        {/* Only the open one: WebKit lists closed panels to a screen reader, as empty groups. */}
+        {!searching && (
+          <RTabs.Content
+            key={topic}
+            value={topic}
+            tabIndex={-1}
+            className={PANEL}
+          >
             <div className="mb-2 flex items-baseline justify-between gap-4">
-              <h3 className="text-2xl">{t(TOPIC_NAMES[one])}</h3>
-              {NOTES[one] && (
-                <p className="text-xs text-ink-faint">{t(NOTES[one])}</p>
+              <h3 className="text-2xl">{t(TOPIC_NAMES[topic])}</h3>
+              {NOTES[topic] && (
+                <p className="text-xs text-ink-faint">{t(NOTES[topic])}</p>
               )}
             </div>
-            {TOPICS[one]({ gameChat, unfolded })}
+            {TOPICS[topic]({ gameChat, unfolded })}
           </RTabs.Content>
-        ))}
+        )}
       </RTabs.Root>
     </div>
   );
