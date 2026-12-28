@@ -11,15 +11,18 @@ type LocaleMedia = {
   chapters: Record<ChapterId, number>;
 };
 
+// Visitors keep what is in `/video/` for days, so a new cut needs a name that nobody has stored yet.
+const CUT = 2;
+
 const film = (
   locale: Locale,
   seconds: number,
   chapters: LocaleMedia["chapters"],
 ): LocaleMedia => ({
   video: {
-    webm: `/video/film-${locale}.webm`,
-    mp4: `/video/film-${locale}.mp4`,
-    captions: `/video/film-${locale}.vtt`,
+    webm: `/video/film-${locale}-${CUT}.webm`,
+    mp4: `/video/film-${locale}-${CUT}.mp4`,
+    captions: `/video/film-${locale}-${CUT}.vtt`,
     seconds,
   },
   poster: {
