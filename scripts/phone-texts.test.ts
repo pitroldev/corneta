@@ -52,7 +52,7 @@ function textsOf(node: ts.Node): string[] {
     const parts = [node.head, ...node.templateSpans.map((s) => s.literal)];
     if (!/^[a-z]\w*\./.test(node.head.text)) return [];
     const like = parts
-      .map((part) => part.text.replace(/\./g, "\\."))
+      .map((part) => part.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
       .join("\\w+");
     return every.filter((key) => new RegExp(`^${like}(\\.\\w+)?$`).test(key));
   }
