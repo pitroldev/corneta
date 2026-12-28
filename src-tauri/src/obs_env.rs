@@ -175,48 +175,167 @@ fn parse_active_profile_dir(ini: &str) -> Option<&str> {
     })
 }
 
-/// OBS writes only changed values; a missing encoder key means OBS's H.264 default for that mode.
-pub(crate) fn parse_profile_ini_codec(basic_ini: &str) -> crate::platforms::VideoCodec {
-    let mut section = "";
-    let mut mode = "Simple";
-    let mut simple_enc: Option<&str> = None;
-    let mut adv_enc: Option<&str> = None;
-    for line in basic_ini.trim_start_matches('\u{feff}').lines() {
-        let line = line.trim_end_matches('\r');
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') && trimmed.ends_with(']') {
-            section = trimmed;
-            continue;
-        }
-        let Some((key, value)) = line.split_once('=') else {
-            continue;
-        };
-        let key = key.trim();
-        let value = value.trim();
-        if section.eq_ignore_ascii_case("[Output]") && key.eq_ignore_ascii_case("Mode") {
-            mode = value;
-        } else if section.eq_ignore_ascii_case("[SimpleOutput]")
-            && key.eq_ignore_ascii_case("StreamEncoder")
-        {
-            simple_enc = Some(value);
-        } else if section.eq_ignore_ascii_case("[AdvOut]") && key.eq_ignore_ascii_case("Encoder") {
-            adv_enc = Some(value);
-        }
-    }
-    let chosen = if mode.eq_ignore_ascii_case("Advanced") {
-        adv_enc
+fn uses_simple_output(basic_ini: &str) -> bool {
+    !ini_value(basic_ini, "[Output]", "Mode")
+        .is_some_and(|mode| mode.eq_ignore_ascii_case("Advanced"))
+}
+
+/// OBS writes only changed values. Untouched, the advanced mode uses x264; the simple one uses NVENC
+/// where there is one and x264 elsewhere, which its files do not tell.
+fn profile_encoder(basic_ini: &str) -> Option<&str> {
+    let written =
+        |section, name| ini_value(basic_ini, section, name).filter(|encoder| !encoder.is_empty());
+    if uses_simple_output(basic_ini) {
+        written("[SimpleOutput]", "StreamEncoder")
     } else {
-        simple_enc
+        written("[AdvOut]", "Encoder").or(Some("obs_x264"))
+    }
+}
+
+/// Every encoder OBS picks on its own is H.264.
+pub(crate) fn parse_profile_ini_codec(basic_ini: &str) -> crate::platforms::VideoCodec {
+    profile_encoder(basic_ini)
+        .map(crate::platforms::VideoCodec::from_obs_encoder)
+        .unwrap_or_default()
+}
+
+/// What the active profile sends to the streaming server. OBS writes its files when the settings
+/// window closes, so they hold with OBS closed or its remote control off.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct StreamProfile {
+    pub simple: bool,
+    pub codec: crate::platforms::VideoCodec,
+    pub encoder: crate::obs::ObsEncoder,
+    pub size: Option<(u32, u32)>,
+    pub fps: Option<f64>,
+    /// Missing while OBS aims for a quality instead of a bitrate, or keeps a default, which changed
+    /// with its versions.
+    pub kbps: Option<u32>,
+    pub rescaled: Option<(u32, u32)>,
+    pub audio_kbps: u32,
+    pub cookie_id: Option<u64>,
+}
+
+fn parse_size(value: &str) -> Option<(u32, u32)> {
+    let mut sides = value.split(|c: char| !c.is_ascii_digit());
+    let mut side = || sides.next()?.parse().ok().filter(|side: &u32| *side > 0);
+    Some((side()?, side()?))
+}
+
+/// The size the advanced mode scales the stream to, apart from the output size.
+pub(crate) fn rescaled_size(
+    mut advanced: impl FnMut(&str) -> Option<String>,
+) -> Option<(u32, u32)> {
+    // OBS 30 replaced the switch with a filter, where 0 is off.
+    let rescales = match advanced("RescaleFilter") {
+        Some(filter) => filter.parse::<u32>().is_ok_and(|filter| filter > 0),
+        None => advanced("Rescale").is_some_and(|on| parse_bool(&on) == Some(true)),
     };
-    chosen
-        .filter(|encoder| !encoder.is_empty())
-        .map_or(crate::platforms::VideoCodec::H264, |encoder| {
-            crate::platforms::VideoCodec::from_obs_encoder(encoder)
-        })
+    advanced("RescaleRes")
+        .filter(|_| rescales)
+        .and_then(|size| parse_size(&size))
+}
+
+/// The bitrate of the sound that goes with the stream.
+pub(crate) fn sound_kbps(
+    simple: bool,
+    mut parameter: impl FnMut(&str, &str) -> Option<String>,
+) -> u32 {
+    const DEFAULT: u32 = 160;
+    let written = if simple {
+        parameter("SimpleOutput", "ABitrate")
+    } else {
+        let track = parameter("AdvOut", "TrackIndex")
+            .and_then(|track| track.parse().ok())
+            .filter(|track| (1..=6).contains(track))
+            .unwrap_or(1u8);
+        parameter("AdvOut", &format!("Track{track}Bitrate"))
+    };
+    written
+        .and_then(|kbps| kbps.parse().ok())
+        .filter(|kbps| *kbps > 0)
+        .unwrap_or(DEFAULT)
+}
+
+/// OBS draws one for each profile, so two different ones never belong to the same.
+pub(crate) fn parse_cookie_id(id: &str) -> Option<u64> {
+    u64::from_str_radix(id.trim(), 16).ok()
+}
+
+/// Every frame rate OBS did not write is 30.
+fn parse_fps(ini: &str) -> Option<f64> {
+    let video = |name, default| ini_value(ini, "[Video]", name).unwrap_or(default);
+    let fps = match video("FPSType", "0") {
+        "0" => match video("FPSCommon", "30") {
+            "24 NTSC" => 24000.0 / 1001.0,
+            "29.97" => 30000.0 / 1001.0,
+            "59.94" => 60000.0 / 1001.0,
+            common => common.trim_end_matches(" PAL").parse().ok()?,
+        },
+        "1" => video("FPSInt", "30").parse().ok()?,
+        _ => {
+            let part = |name, default| video(name, default).parse::<f64>().ok();
+            part("FPSNum", "30")? / part("FPSDen", "1")?
+        }
+    };
+    (fps.is_finite() && fps > 0.0).then_some(fps)
+}
+
+/// The bitrate of an encoder that aims for one; the other modes aim for a quality and spend what it takes.
+fn encoder_kbps(settings: &serde_json::Value) -> Option<u32> {
+    let aims_for_bitrate = settings
+        .get("rate_control")
+        .and_then(serde_json::Value::as_str)
+        .is_none_or(|mode| {
+            ["CBR", "HQCBR", "ABR", "VBR", "VBR_LAT", "HQVBR"]
+                .iter()
+                .any(|known| mode.eq_ignore_ascii_case(known))
+        });
+    settings
+        .get("bitrate")
+        .filter(|_| aims_for_bitrate)
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|kbps| u32::try_from(kbps).ok())
+        .filter(|kbps| *kbps > 0)
+}
+
+fn parse_stream_profile(basic_ini: &str, encoder_json: Option<&str>) -> StreamProfile {
+    let simple = uses_simple_output(basic_ini);
+    let settings: serde_json::Value = encoder_json
+        .and_then(|json| serde_json::from_str(json.trim_start_matches('\u{feff}')).ok())
+        .unwrap_or_default();
+    let preset = if simple {
+        ini_value(basic_ini, "[SimpleOutput]", "Preset")
+    } else {
+        settings["preset"].as_str()
+    };
+    let video = |name| ini_value(basic_ini, "[Video]", name)?.parse().ok();
+    let parameter = |category: &str, name: &str| {
+        ini_value(basic_ini, &format!("[{category}]"), name).map(str::to_owned)
+    };
+    StreamProfile {
+        simple,
+        codec: parse_profile_ini_codec(basic_ini),
+        encoder: profile_encoder(basic_ini)
+            .map(|encoder| crate::obs::ObsEncoder::new(encoder, preset))
+            .unwrap_or_default(),
+        size: video("OutputCX").zip(video("OutputCY")),
+        fps: parse_fps(basic_ini),
+        kbps: if simple {
+            ini_value(basic_ini, "[SimpleOutput]", "VBitrate").and_then(|kbps| kbps.parse().ok())
+        } else {
+            encoder_kbps(&settings)
+        },
+        rescaled: (!simple)
+            .then(|| rescaled_size(|name| parameter("AdvOut", name)))
+            .flatten(),
+        audio_kbps: sound_kbps(simple, parameter),
+        cookie_id: ini_value(basic_ini, "[Panels]", "CookieId").and_then(parse_cookie_id),
+    }
 }
 
 /// OBS 31 moved the active profile to `user.ini`; the `global.ini` copy goes stale after migrating.
-pub(crate) fn read_profile_codec_from(config_dir: &Path) -> Option<crate::platforms::VideoCodec> {
+fn active_profile_dir(config_dir: &Path) -> Option<PathBuf> {
     let global = read_small(&config_dir.join("global.ini")).unwrap_or_default();
     // OBS stores each override as the parent of obs-studio and falls back if it no longer exists.
     let location = |name| {
@@ -232,16 +351,112 @@ pub(crate) fn read_profile_codec_from(config_dir: &Path) -> Option<crate::platfo
         .as_deref()
         .and_then(parse_active_profile_dir)
         .or_else(|| parse_active_profile_dir(&global))?;
-    let basic_ini = location("Profiles")
-        .join("basic")
-        .join("profiles")
-        .join(profile_dir)
-        .join("basic.ini");
-    read_small(&basic_ini).map(|raw| parse_profile_ini_codec(&raw))
+    Some(
+        location("Profiles")
+            .join("basic")
+            .join("profiles")
+            .join(profile_dir),
+    )
+}
+
+pub(crate) fn read_profile_codec_from(config_dir: &Path) -> Option<crate::platforms::VideoCodec> {
+    read_small(&active_profile_dir(config_dir)?.join("basic.ini"))
+        .map(|raw| parse_profile_ini_codec(&raw))
+}
+
+fn read_stream_profile_from(config_dir: &Path) -> Option<StreamProfile> {
+    let profile = active_profile_dir(config_dir)?;
+    let basic_ini = read_small(&profile.join("basic.ini"))?;
+    let encoder = read_small(&profile.join("streamEncoder.json"));
+    Some(parse_stream_profile(&basic_ini, encoder.as_deref()))
+}
+
+pub(crate) fn stream_profile() -> Option<StreamProfile> {
+    config_dir().and_then(|dir| read_stream_profile_from(&dir))
 }
 
 pub fn profile_video_codec() -> Option<crate::platforms::VideoCodec> {
     config_dir().and_then(|dir| read_profile_codec_from(&dir))
+}
+
+impl StreamProfile {
+    /// Whether these are the settings of the OBS that answers; a portable one keeps its own elsewhere.
+    fn describes(&self, video: &crate::obs::ObsVideo) -> bool {
+        let same_id = self
+            .cookie_id
+            .zip(video.cookie_id)
+            .is_none_or(|(written, told)| written == told);
+        same_id
+            && self.simple == video.simple_kbps.is_some()
+            && self.codec == video.video_codec
+            && self
+                .encoder
+                .kind
+                .is_none_or(|kind| video.encoder.kind == Some(kind))
+            && self.size == Some((video.output_width, video.output_height))
+            && self
+                .fps
+                .is_some_and(|fps| (fps - video.signal().fps).abs() < 0.01)
+            && self.rescaled == video.rescaled
+            && video.audio_kbps.is_none_or(|kbps| kbps == self.audio_kbps)
+    }
+
+    fn signal(&self) -> Option<crate::engine::SourceSignal> {
+        let (width, height) = self.rescaled.or(self.size)?;
+        Some(crate::engine::SourceSignal {
+            width,
+            height,
+            fps: self.fps?,
+            video_kbps: self.kbps,
+            video_codec: self.codec,
+        })
+    }
+}
+
+/// What OBS sends to the streaming server, and what compresses it.
+pub(crate) struct StreamSent {
+    pub signal: crate::engine::SourceSignal,
+    pub encoder: crate::obs::ObsEncoder,
+    pub audio_kbps: Option<u32>,
+}
+
+/// What the OBS that answers says comes first: files left by another one may still be on this PC. Its own
+/// add what the WebSocket hides, the bitrate and the preset of the advanced mode.
+pub(crate) fn stream_sent(
+    video: Option<&crate::obs::ObsVideo>,
+    profile: Option<&StreamProfile>,
+) -> Option<StreamSent> {
+    let Some(video) = video else {
+        let profile = profile?;
+        return Some(StreamSent {
+            signal: profile.signal()?,
+            encoder: profile.encoder,
+            audio_kbps: Some(profile.audio_kbps),
+        });
+    };
+    let mut sent = StreamSent {
+        signal: video.signal(),
+        encoder: video.encoder,
+        audio_kbps: video.audio_kbps,
+    };
+    if let Some(profile) = profile.filter(|profile| profile.describes(video)) {
+        sent.signal.video_kbps = sent.signal.video_kbps.or(profile.kbps);
+        sent.encoder = sent.encoder.or(profile.encoder);
+    }
+    Some(sent)
+}
+
+/// Whether the live comes from another program, so what OBS left on this PC says nothing of it. The
+/// user's own answer wins; without one, a PC with only Streamlabs uses Streamlabs.
+pub(crate) fn sent_by_another_program(chosen: Option<&str>) -> bool {
+    match chosen {
+        Some("obs") => false,
+        Some("streamlabs" | "other") => true,
+        _ => {
+            let env = environment();
+            env.streamlabs && !env.installed && !env.running
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -602,5 +817,242 @@ ServerPassword=a\\b\nc\rd\q=e",
         std::fs::rename(dir.join("basic"), moved.join("basic")).unwrap();
         assert_eq!(read_profile_codec_from(&dir), Some(VideoCodec::Av1));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn reads_what_the_active_profile_sends() {
+        use crate::obs::ObsEncoder;
+        use crate::platforms::VideoCodec;
+
+        let video = "[Video]\nOutputCX=1920\nOutputCY=1080\n";
+        let simple = parse_stream_profile(
+            &format!("[SimpleOutput]\nVBitrate=8000\nStreamEncoder=nvenc\n{video}FPSCommon=60\n"),
+            Some(r#"{"bitrate":2500}"#),
+        );
+        assert_eq!(
+            simple,
+            StreamProfile {
+                simple: true,
+                codec: VideoCodec::H264,
+                encoder: ObsEncoder {
+                    kind: Some("nvenc"),
+                    x264_preset: None,
+                },
+                size: Some((1920, 1080)),
+                fps: Some(60.0),
+                kbps: Some(8000),
+                rescaled: None,
+                audio_kbps: 160,
+                cookie_id: None,
+            }
+        );
+        // The default bitrate changed with the versions of OBS, so a missing one stays unknown.
+        assert_eq!(parse_stream_profile(video, None).kbps, None);
+        // Left alone, the simple mode picks its encoder by the PC and the advanced one uses x264.
+        assert_eq!(
+            parse_stream_profile(video, None).encoder,
+            ObsEncoder::default()
+        );
+        let x264 = |x264_preset| ObsEncoder {
+            kind: Some("software"),
+            x264_preset,
+        };
+        for (written, preset, encoder) in [
+            ("[Output]\nMode=Advanced\n", "", x264(None)),
+            ("[Output]\nMode=Advanced\n", "medium", x264(Some("medium"))),
+            (
+                "[SimpleOutput]\nStreamEncoder=x264\nPreset=faster\n",
+                "medium",
+                x264(Some("faster")),
+            ),
+        ] {
+            let settings = format!(r#"{{"preset":"{preset}"}}"#);
+            assert_eq!(
+                parse_stream_profile(written, Some(&settings)).encoder,
+                encoder,
+                "{written} {preset}"
+            );
+        }
+
+        let advanced = "[Output]\nMode=Advanced\n[SimpleOutput]\nVBitrate=8000\n[AdvOut]\nEncoder=jim_hevc_nvenc\nRescaleRes=1280x720\n";
+        let read = |more: &str, encoder: &str| {
+            parse_stream_profile(&format!("{advanced}{more}{video}"), Some(encoder))
+        };
+        let cbr = r#"{"bitrate":12000,"rate_control":"CBR"}"#;
+        assert_eq!(read("", cbr).kbps, Some(12000));
+        assert_eq!(read("", cbr).codec, VideoCodec::Hevc);
+        assert_eq!(read("", r#"{"bitrate":9000}"#).kbps, Some(9000));
+        for quality in ["CQP", "CQVBR", "CRF", "ICQ", "Lossless"] {
+            let encoder = format!(r#"{{"bitrate":12000,"rate_control":"{quality}"}}"#);
+            assert_eq!(read("", &encoder).kbps, None, "{quality}");
+        }
+        assert_eq!(read("", "not json").kbps, None);
+
+        // The size left in the box counts only while the scaling is on.
+        assert_eq!(read("", cbr).rescaled, None);
+        assert_eq!(read("RescaleFilter=0\nRescale=true\n", cbr).rescaled, None);
+        for on in ["RescaleFilter=3\n", "Rescale=true\n"] {
+            assert_eq!(read(on, cbr).rescaled, Some((1280, 720)), "{on}");
+        }
+
+        for (written, kbps) in [
+            ("[SimpleOutput]\nABitrate=320\n[AdvOut]\nTrack1Bitrate=96\n", 320),
+            ("[Output]\nMode=Advanced\n[AdvOut]\nTrack1Bitrate=192\n", 192),
+            (
+                "[Output]\nMode=Advanced\n[AdvOut]\nTrackIndex=2\nTrack1Bitrate=192\nTrack2Bitrate=128\n",
+                128,
+            ),
+            ("[Output]\nMode=Advanced\n[AdvOut]\nTrackIndex=9\n", 160),
+        ] {
+            assert_eq!(
+                parse_stream_profile(written, None).audio_kbps,
+                kbps,
+                "{written}"
+            );
+        }
+        assert_eq!(
+            parse_stream_profile("[Panels]\nCookieId= 1F2E3D4C5B6A798\n", None).cookie_id,
+            Some(0x01F2_E3D4_C5B6_A798)
+        );
+
+        for (written, fps) in [
+            ("", 30.0),
+            ("FPSCommon=59.94\n", 60000.0 / 1001.0),
+            ("FPSCommon=50 PAL\n", 50.0),
+            ("FPSType=1\nFPSInt=48\n", 48.0),
+            ("FPSType=2\nFPSNum=144\nFPSDen=5\n", 28.8),
+        ] {
+            let read = parse_stream_profile(&format!("{video}{written}"), None).fps;
+            assert_eq!(read, Some(fps), "{written}");
+        }
+        assert_eq!(parse_fps("[Video]\nFPSType=2\nFPSDen=0\n"), None);
+    }
+
+    #[test]
+    fn the_obs_that_answers_decides_what_it_sends() {
+        use crate::obs::ObsEncoder;
+
+        let x264 = |x264_preset| ObsEncoder {
+            kind: Some("software"),
+            x264_preset,
+        };
+        let video = crate::obs::ObsVideo {
+            output_width: 1920,
+            output_height: 1080,
+            fps_numerator: 60,
+            fps_denominator: 1,
+            simple_kbps: None,
+            video_codec: crate::platforms::VideoCodec::H264,
+            encoder: x264(None),
+            rescaled: Some((1280, 720)),
+            audio_kbps: Some(320),
+            cookie_id: Some(7),
+        };
+        let profile = StreamProfile {
+            simple: false,
+            codec: crate::platforms::VideoCodec::H264,
+            encoder: x264(Some("medium")),
+            size: Some((1920, 1080)),
+            fps: Some(60.0),
+            kbps: Some(12000),
+            rescaled: Some((1280, 720)),
+            audio_kbps: 320,
+            cookie_id: Some(7),
+        };
+        fn sent(
+            video: Option<&crate::obs::ObsVideo>,
+            profile: Option<&StreamProfile>,
+        ) -> Option<(u32, u32, Option<u32>, Option<u32>)> {
+            stream_sent(video, profile).map(
+                |StreamSent {
+                     signal, audio_kbps, ..
+                 }| {
+                    (signal.width, signal.height, signal.video_kbps, audio_kbps)
+                },
+            )
+        }
+        fn encoder(video: &crate::obs::ObsVideo, profile: Option<&StreamProfile>) -> ObsEncoder {
+            stream_sent(Some(video), profile).unwrap().encoder
+        }
+        let whole = Some((1280, 720, Some(12000), Some(320)));
+        assert_eq!(encoder(&video, Some(&profile)), x264(Some("medium")));
+        assert_eq!(encoder(&video, None), x264(None));
+        assert_eq!(sent(Some(&video), Some(&profile)), whole);
+        assert_eq!(sent(None, Some(&profile)), whole);
+        assert_eq!(sent(Some(&video), None), Some((1280, 720, None, Some(320))));
+        assert_eq!(sent(None, None), None);
+        let untold = StreamProfile {
+            cookie_id: None,
+            ..profile
+        };
+        assert_eq!(sent(Some(&video), Some(&untold)), whole);
+
+        let simple = crate::obs::ObsVideo {
+            simple_kbps: Some(12000),
+            rescaled: None,
+            ..video
+        };
+        let stale = StreamProfile {
+            simple: true,
+            kbps: Some(6000),
+            rescaled: None,
+            ..profile
+        };
+        assert_eq!(
+            sent(Some(&simple), Some(&stale)),
+            Some((1920, 1080, Some(12000), Some(320))),
+            "the bitrate OBS tells wins over the one in a file"
+        );
+        for another in [
+            StreamProfile {
+                simple: true,
+                ..profile
+            },
+            StreamProfile {
+                fps: Some(30.0),
+                ..profile
+            },
+            StreamProfile {
+                size: Some((2560, 1440)),
+                ..profile
+            },
+            StreamProfile {
+                encoder: ObsEncoder {
+                    kind: Some("nvenc"),
+                    x264_preset: None,
+                },
+                ..profile
+            },
+            StreamProfile {
+                rescaled: None,
+                ..profile
+            },
+            StreamProfile {
+                audio_kbps: 160,
+                ..profile
+            },
+            StreamProfile {
+                cookie_id: Some(8),
+                ..profile
+            },
+        ] {
+            assert_eq!(encoder(&video, Some(&another)), x264(None), "{another:?}");
+            assert_eq!(
+                sent(Some(&video), Some(&another)),
+                Some((1280, 720, None, Some(320))),
+                "{another:?} is of another OBS"
+            );
+        }
+        assert_eq!(
+            sent(
+                None,
+                Some(&StreamProfile {
+                    size: None,
+                    rescaled: None,
+                    ..profile
+                })
+            ),
+            None
+        );
     }
 }

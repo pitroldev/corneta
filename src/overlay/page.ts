@@ -21,6 +21,7 @@ import {
   chatOptions,
   counterOptions,
   highlightOptions,
+  isOff,
   looksIn,
   pinnedOptions,
   type OverlaySettings,
@@ -46,6 +47,9 @@ const demo = query.get("demo") === "1";
 const setting = { host: document.body, lang };
 
 type Style = OverlaySettings & { lang?: string };
+
+/** The source stays in OBS, so the app can take the overlay off the screen and bring it back. */
+let off = false;
 
 const mediaAddress = (file: string) => `http://${host}/media/${file}`;
 
@@ -101,6 +105,8 @@ function dressed<T, V extends { style(options: T): void }>(
       location.reload();
       return (view ??= create(draws));
     }
+    off = isOff(settings, surface);
+    document.body.style.setProperty("display", off ? "none" : "", "important");
     coded = draws;
     view ??= create(coded);
     const looks = looksIn(settings, surface);
@@ -168,11 +174,11 @@ function startAlerts() {
   const page = dressed(alertOptions, () =>
     createAlerts(document.body, lang, shelf),
   );
-  listen("alerts-ws", (frame) =>
-    frame.event === "style"
-      ? page.style(frame.data)
-      : page.view.push(frame as unknown as StreamAlert),
-  );
+  listen("alerts-ws", (frame) => {
+    if (frame.event === "style") page.style(frame.data);
+    // One that nobody sees would still make its sound.
+    else if (!off) page.view.push(frame as unknown as StreamAlert);
+  });
   if (!demo) return;
   const say = wordsIn(lang);
   let i = 0;

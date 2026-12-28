@@ -28,8 +28,8 @@ async function checkRehearsal() {
       `Timed out waiting for ${label}, rehearsal phase ${report?.phase}`,
     );
   }
-  async function click(label) {
-    const button = await waitFor(label, () =>
+  const waitForButton = (label) =>
+    waitFor(label, () =>
       [...document.querySelectorAll("button")].find(
         (b) =>
           !b.disabled &&
@@ -38,8 +38,7 @@ async function checkRehearsal() {
           b.textContent.trim() === label,
       ),
     );
-    button.click();
-  }
+  const click = async (label) => (await waitForButton(label)).click();
   async function checkImage(img, width, height) {
     try {
       await img.decode();
@@ -64,11 +63,12 @@ async function checkRehearsal() {
   }
 
   await click("Rehearse");
-  await click("Start the rehearsal");
   await waitFor(
     "automatic OBS rehearsal",
     () =>
-      report?.phase === "sending" && report.obsStarted && report.signalArrived,
+      report?.phase === "sending" &&
+      report.obs === "started" &&
+      report.signalArrived,
   );
   await Promise.all(
     [1, 2].map(async () => {
@@ -86,32 +86,31 @@ async function checkRehearsal() {
     report.targets.some((t) => t.outcome !== "skipped" || t.route !== null)
   )
     throw new Error("Unexpected local rehearsal result");
-  const dialog = await waitFor("local-only verdict", () =>
-    [...document.querySelectorAll('[role="dialog"]')].find((el) =>
-      el.textContent.includes("Local signal received"),
+  const verdict = await waitFor("local-only verdict", () =>
+    [...document.querySelectorAll('[role="status"]')].find((el) =>
+      el.textContent.includes("Your picture reached Corneta."),
     ),
   );
   const preview = await waitFor("displayed rehearsal thumbnail", () =>
-    dialog.querySelector('img[src^="data:image/jpeg;base64,"]'),
+    verdict.parentElement.querySelector('img[src^="data:image/jpeg;base64,"]'),
   );
   await checkImage(preview, 480, 270);
 
   const config = await invoke("get_config");
-  config.settings.encoderApp = "streamlabs";
+  // Streamlabs with the address already pasted, whose start belongs to the streamer.
+  Object.assign(config.settings, { encoderApp: "streamlabs", obsManual: true });
   await invoke("save_config", { config });
   report = undefined;
-  await click("Rehearse again");
+  await click("Rehearse");
   await waitFor("manual rehearsal", () => report?.phase === "waitingObs");
-  if (report.obsStarted)
+  if (report.obs !== "unknown")
     throw new Error("The manual rehearsal took control of OBS");
   await click("Stop the rehearsal");
   await waitFor(
     "cancelled rehearsal",
     () => report?.phase === "done" && report.cancelled,
   );
-  await waitFor("visible cancellation", () =>
-    dialog.textContent.includes("Rehearsal stopped"),
-  );
+  await waitForButton("Rehearse");
   if (report.signalArrived || report.thumbnail)
     throw new Error(
       "Expected the manual rehearsal to stop before receiving any video",
@@ -139,14 +138,13 @@ async function checkRehearsal() {
   }
   if (JSON.stringify(await invoke("get_config")) !== JSON.stringify(before))
     throw new Error("Cancelling native file panels changed the configuration");
-  dialog.querySelector('button[aria-label="Close"]').click();
   await click("Settings");
-  const general = await waitFor("General settings tab", () =>
+  const data = await waitFor("Your data in Settings", () =>
     [...document.querySelectorAll('[role="tab"]')].find(
-      (tab) => tab.textContent.trim() === "General",
+      (tab) => tab.textContent.trim() === "Your data",
     ),
   );
-  general.focus();
+  data.focus();
   await click("Export diagnostics");
   const panels = await fetch("/panels", { method: "POST" });
   if (!panels.ok) throw new Error("Native file panel verification failed");

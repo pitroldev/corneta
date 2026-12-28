@@ -315,11 +315,7 @@ export function ReframeEditor({
       <div className="mb-4 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2 [@media(max-height:640px)]:mb-3">
         <p className="min-w-0 flex-1 text-sm text-ink-muted">
           {scene === null ? (
-            bold(
-              t,
-              split ? "platforms.reframe.lede.split" : "platforms.reframe.lede",
-              { size: `${preset.width}×${preset.height}` },
-            )
+            t(split ? "platforms.reframe.lede.split" : "platforms.reframe.lede")
           ) : full ? (
             t("platforms.reframe.scenes.full", { max: MAX_SCENE_CROPS })
           ) : follows ? (
@@ -430,18 +426,20 @@ export function ReframeEditor({
                     height: `${g.h * 100}%`,
                   }}
                 >
-                  <span
-                    className={cn(
-                      "absolute left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 text-[10px] font-extrabold",
-                      // The stage clips anything above it, so a box at the top carries its tag inside.
-                      g.top < 0.06
-                        ? "top-0 rounded-b"
-                        : "-top-px -translate-y-full rounded-t",
-                      camera ? "bg-ok text-night" : "bg-brass text-brass-ink",
-                    )}
-                  >
-                    {split ? regionName(id) : "9:16"}
-                  </span>
+                  {split && (
+                    <span
+                      className={cn(
+                        "absolute left-1/2 -translate-x-1/2 whitespace-nowrap px-1.5 text-[10px] font-extrabold",
+                        // The stage clips anything above it, so a box at the top carries its tag inside.
+                        g.top < 0.06
+                          ? "top-0 rounded-b"
+                          : "-top-px -translate-y-full rounded-t",
+                        camera ? "bg-ok text-night" : "bg-brass text-brass-ink",
+                      )}
+                    >
+                      {regionName(id)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -559,16 +557,8 @@ export function ReframeEditor({
                 </div>
               </>
             ) : (
-              <div
-                className="relative grid flex-1 place-items-center"
-                style={regionBackground("main")}
-              >
+              <div className="relative flex-1" style={regionBackground("main")}>
                 {!picture && <GhostScene />}
-                {!picture && (
-                  <span className="relative z-10 px-2 text-center text-[11px] font-bold text-ink-faint">
-                    9:16
-                  </span>
-                )}
               </div>
             )}
             {showSafeZones && <MobileSafeZones />}

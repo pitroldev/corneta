@@ -6,13 +6,22 @@ import type { useStore as Store } from "./store";
 const api = vi.hoisted(() => ({
   saveConfig: vi.fn(),
   obsCheck: vi.fn(),
+  obsStream: vi.fn(),
   obsAutoconfigure: vi.fn(),
-  obsSetStream: vi.fn(),
   start: vi.fn(),
+  pickIngestPort: vi.fn(),
   subscribeConfigChanged: vi.fn(),
 }));
 vi.mock("./api", () => ({ api, IS_TAURI: true, START_CANCELLED: "cancelled" }));
 vi.mock("./telemetry", () => ({ addStep: vi.fn(), capture: vi.fn() }));
+
+function deferred<Value>() {
+  let resolve!: (value: Value) => void;
+  const promise = new Promise<Value>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
 
 describe("store OBS persistence barrier", () => {
   let store: typeof Store;
@@ -85,6 +94,13 @@ describe("store OBS persistence barrier", () => {
     expect(api.obsCheck).toHaveBeenCalledOnce();
   });
 
+  it("tells how OBS is as soon as it was pointed here", async () => {
+    await store.getState().configureObs();
+    await vi.waitFor(() =>
+      expect(store.getState().obs).toMatchObject({ reachable: true }),
+    );
+  });
+
   it("accepts a confirmed config from another window after a failed local save", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     let receive!: (config: AppConfig) => void;
@@ -105,29 +121,40 @@ describe("store OBS persistence barrier", () => {
     expect(api.obsCheck).toHaveBeenCalledOnce();
   });
 
-  it.each([true, false])(
-    "a start asks OBS again instead of trusting the last answer (reachable now: %s)",
-    async (reachable) => {
-      const seen = {
-        reachable: !reachable,
-        pointingAtCorneta: false,
-        width: 0,
-        height: 0,
-        fps: 0,
-      };
+  it.each([
+    ["obs", true, true],
+    ["obs", false, false],
+    ["streamlabs", true, false],
+    ["other", true, false],
+  ] as const)(
+    "tells only OBS about a new port (%s, OBS answers: %s)",
+    async (encoderApp, answers, told) => {
       const config = defaultConfig();
-      Object.assign(config.settings, {
-        encoderApp: "obs",
-        obsManual: true,
-        autoStartObs: true,
-      });
-      store.setState({ config, obs: seen });
-      api.obsCheck.mockResolvedValue({ ...seen, reachable });
-      await expect(store.getState().start()).resolves.toBe(
-        reachable ? "obs-ok" : "manual",
+      Object.assign(config.settings, { encoderApp, obsManual: true });
+      store.setState({ config });
+      const moved = structuredClone(config);
+      moved.ingest.port = 1936;
+      moved.settings.obsManual = false;
+      api.pickIngestPort.mockResolvedValue(moved);
+      if (!answers)
+        api.obsAutoconfigure.mockRejectedValue(new Error("synthetic silence"));
+      await expect(store.getState().moveIngestPort()).resolves.toBe(told);
+      expect(api.obsAutoconfigure).toHaveBeenCalledTimes(
+        encoderApp === "obs" ? 1 : 0,
       );
-      expect(api.obsCheck).toHaveBeenCalledOnce();
-      expect(api.obsSetStream).toHaveBeenCalledTimes(reachable ? 1 : 0);
+      expect(store.getState().config!.ingest.port).toBe(1936);
+      expect(api.start).not.toHaveBeenCalled();
     },
   );
+
+  it("keeps the newest reading of OBS when an older one answers late", async () => {
+    const { promise, resolve } = deferred<unknown>();
+    api.obsStream.mockReturnValueOnce(promise);
+    api.obsStream.mockResolvedValueOnce({ kbps: 15_000 });
+    const older = store.getState().refreshObsStream();
+    await store.getState().refreshObsStream();
+    resolve({ kbps: 6_000 });
+    await older;
+    expect(store.getState().obsStream?.kbps).toBe(15_000);
+  });
 });

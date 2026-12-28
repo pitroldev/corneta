@@ -114,6 +114,7 @@ pub fn build(input: &Input) -> Value {
         "pc": input.pc,
         "now": input.now,
         "live": {
+            "id": snap.and_then(|x| x.operation_id.as_deref()),
             "state": engine_state,
             "startedAt": snap.and_then(|x| x.started_at),
             "forcedBrb": snap.is_some_and(|x| x.forced_brb),
@@ -136,6 +137,7 @@ pub fn build(input: &Input) -> Value {
         "protections": {
             "brb": s.brb_enabled,
             "autoBitrate": s.auto_bitrate,
+            "loudness": s.loudness_normalize,
             "blackScreen": s.black_screen_alert,
             "frozenScreen": s.frozen_frame_alert,
             "silentAudio": s.silent_audio_alert,
@@ -274,6 +276,25 @@ mod tests {
             source("kick", "ghost", "", false),
         ];
         assert_eq!(handles(&cfg), vec!["petro_live", "petrokick"]);
+    }
+
+    #[test]
+    fn the_phone_is_told_which_live_it_sees() {
+        let live = EngineSnapshot {
+            operation_id: Some("the one on air".into()),
+            ..snapshot("live", Some(1_000))
+        };
+        let state = build(&Input {
+            cfg: &AppConfig::default(),
+            snapshot: Some(&live),
+            viewers: None,
+            obs: &LinkState::default(),
+            session: &Session::default(),
+            ready: (0, 0),
+            pc: "PC",
+            now: 0,
+        });
+        assert_eq!(state["live"]["id"], "the one on air");
     }
 
     #[test]

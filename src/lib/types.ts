@@ -209,8 +209,12 @@ export interface AppSettings {
   streamOverrides: StreamOverrides;
   chatAutoConnect: boolean;
   chatPopoutTab: "chat" | "alerts" | "both" | "questions";
+  /** Opt-in: "both" shows chat and alerts in panels of their own instead of one mixed feed. */
+  chatPopoutSplit: boolean;
   chatShowAlertsPanel: boolean;
   overlayEnabled: boolean;
+  /** Overlays taken off the screen without touching OBS, by name. */
+  overlayOff: string[];
   overlaySound: boolean;
   overlayPosition: string;
   overlayPort: number;
@@ -320,6 +324,23 @@ export interface ObsScenes {
   onAir: string | null;
 }
 
+/** The picture OBS is set to send to Corneta, even with OBS closed. */
+export interface ObsStream {
+  width: number;
+  height: number;
+  fps: number;
+  videoCodec: VideoCodec;
+  /** Unknown while OBS aims for a quality instead of a bitrate. */
+  kbps: number | null;
+  /** What compresses it there; unknown while OBS was left to pick one and is closed. */
+  encoder: EncoderKind | null;
+  /** Only x264 has one, and OBS hides it in some of its settings. */
+  x264Preset: string | null;
+  audioKbps: number | null;
+  /** Ids of the destinations that Smart re-encodes because of this picture. */
+  smartTranscodes: string[];
+}
+
 export interface ObsVideoCheck {
   current: ObsVideo;
   /** What fits every destination that copies OBS's signal; null when it already fits. */
@@ -327,6 +348,14 @@ export interface ObsVideoCheck {
   limitKbps: number | null;
   canUndo: boolean;
 }
+
+/** What became of an order to start or stop the stream of OBS. */
+export type ObsAnswer =
+  | "done"
+  /** It sends the picture to another server, so it was left alone. */
+  | "elsewhere"
+  /** It would not do it. Asking again could open the same prompt in it twice. */
+  | "refused";
 
 export interface ObsCheck {
   reachable: boolean;
@@ -621,6 +650,13 @@ export interface TargetStatus {
   action: EncodingAction;
   /** The user asked mid-live to re-encode what OBS sent, so platform warnings may lag behind. */
   reencoded?: boolean;
+  /**
+   * It is the channel of its platform's account, for as long as the live lasts. Another one from the
+   * same platform is a channel Corneta only has the key of.
+   */
+  ownChannel: boolean;
+  /** It sends the separate vertical input, encoded apart from the picture OBS tells about. */
+  verticalFeed?: boolean;
   state: TargetState;
   bitrateKbps: number;
   fps: number;
@@ -658,11 +694,26 @@ export interface RehearsalTarget {
   skip?: "noKey" | "noTestMode";
 }
 
+/** What OBS did when the rehearsal asked it for the picture. */
+export type RehearsalObs =
+  | "notAsked"
+  /** Corneta started the stream, and stops it at the end. */
+  | "started"
+  /** It was streaming here already. */
+  | "streaming"
+  /** It would send the picture to another server, where pressing play airs it for real. */
+  | "elsewhere"
+  /** It sends the picture here, and did not start. */
+  | "refused"
+  /** Closed, out of reach or a program Corneta does not control: nobody knows where it sends. */
+  | "unknown";
+
 /** Progress and result of a private run of the whole chain. */
 export interface RehearsalReport {
+  /** The name it was asked for with. */
+  id: string;
   phase: "starting" | "waitingObs" | "sending" | "done";
-  /** Corneta pressed play in OBS itself. */
-  obsStarted: boolean;
+  obs: RehearsalObs;
   signalArrived: boolean;
   hasAudio: boolean;
   signalKbps?: number;
@@ -725,6 +776,8 @@ export interface EngineSnapshot {
   frozenScreen?: boolean;
   /** OBS has sent no audible sound long enough to warn. */
   silentAudio?: boolean;
+  /** The recorder is writing this live to the disk, whatever the setting says now. */
+  recording?: boolean;
 }
 
 /** What a platform did with a moment marked during the live. */
@@ -786,7 +839,22 @@ export interface DeckPairRequest {
 export interface DeckDesktopRequest {
   id: string;
   action: "start" | "stop";
+  /** The live it is about: the one it wants to begin, or the one it saw when it asked to end it. */
+  live?: string | null;
 }
+
+/** What became of a live that was asked to end. */
+export type LiveEnding =
+  /** It never went on the air. */
+  | "cancelled"
+  | "ended"
+  /** It is not the one that runs now. */
+  | "another";
+
+/** What the PC adds to a start or an end that worked; the phone words it in its own language. */
+export type DeckNote =
+  /** The picture waits for someone at the PC. */
+  "needsHand" | LiveEnding;
 
 export interface EncoderInfo {
   kind: EncoderKind;

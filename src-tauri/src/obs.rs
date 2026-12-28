@@ -88,9 +88,22 @@ pub enum ConnFailure {
     Identification,
     #[serde(rename = "requestRefused")]
     RequestRefused,
+    /// Still opening. The UI needs no other word for it.
+    #[serde(rename = "requestRefused")]
+    NotReady,
 }
 
+/// obs-websocket's NotReady status, while OBS opens or changes scene collections.
+const NOT_READY: i64 = 207;
+
 impl ConnFailure {
+    fn of_refusal(status: Option<&Value>) -> Self {
+        match status.and_then(|s| s.get("code")).and_then(Value::as_i64) {
+            Some(NOT_READY) => Self::NotReady,
+            _ => Self::RequestRefused,
+        }
+    }
+
     fn code(self) -> &'static str {
         match self {
             Self::Connect => "connection_failed",
@@ -99,6 +112,7 @@ impl ConnFailure {
             Self::AuthenticationFailed => "authentication_failed",
             Self::Identification => "identification_failed",
             Self::RequestRefused => "request_refused",
+            Self::NotReady => "not_ready",
         }
     }
 
@@ -109,10 +123,10 @@ impl ConnFailure {
         )
     }
 
-    /// OBS closed, its WebSocket server off or a stale password: the UI explains these, so they
-    /// are not reported as Corneta defects.
+    /// OBS closed or opening, its WebSocket server off or a stale password: the UI explains these,
+    /// so they are not reported as Corneta defects.
     fn is_user_setup(self) -> bool {
-        self == Self::Connect || self.is_auth()
+        matches!(self, Self::Connect | Self::NotReady) || self.is_auth()
     }
 }
 
@@ -150,6 +164,11 @@ pub(crate) struct ConnErr {
 impl ConnErr {
     pub(crate) fn is_user_setup(&self) -> bool {
         self.failure.is_user_setup()
+    }
+
+    /// OBS answered, and would not do it.
+    pub(crate) fn is_refusal(&self) -> bool {
+        self.failure == ConnFailure::RequestRefused
     }
 }
 
@@ -281,44 +300,48 @@ pub fn autoconfigure(
     }
 }
 
-pub(crate) fn set_stream(
-    host: &str,
-    port: u16,
-    password: &str,
-    start: bool,
-) -> Result<(), ConnErr> {
-    let mut socket = connect_identify(host, port, password)?;
-    change_stream(&mut socket, start).map(|_| ())
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StreamChange {
+    Changed,
+    /// It already streamed here, or was already stopped.
+    Already,
+    /// OBS sends the picture to another server, so it was left alone.
+    Elsewhere,
+    /// Nobody wanted that anymore, so OBS was left as it was.
+    TooLate,
 }
 
-pub(crate) fn set_rehearsal_stream(
+/// Starts or stops OBS only while it sends the picture to `ingest_url`. Starting any other OBS would
+/// air the picture on that server, and stopping it would end a stream that is not ours. OBS can take
+/// seconds to answer, so `awaited` is asked at the last moment.
+pub(crate) fn set_stream(
     host: &str,
     port: u16,
     password: &str,
     ingest_url: &str,
     start: bool,
-) -> Result<bool, ConnErr> {
-    let Some((expected_server, expected_key)) = ingest_url.rsplit_once('/') else {
-        return Ok(false);
-    };
+    awaited: impl FnOnce() -> bool,
+) -> Result<StreamChange, ConnErr> {
     let mut socket = connect_identify(host, port, password)?;
-    let service = request(&mut socket, "GetStreamServiceSettings", "corneta-rehearsal")?;
-    let server = service
-        .pointer("/streamServiceSettings/server")
-        .and_then(Value::as_str);
-    let key = service
-        .pointer("/streamServiceSettings/key")
-        .and_then(Value::as_str);
-    if service["streamServiceType"] != "rtmp_custom"
-        || server.map(|url| url.trim_end_matches('/')) != Some(expected_server)
-        || key != Some(expected_key)
-    {
-        return Ok(false);
+    const WHERE: &str = "GetStreamServiceSettings";
+    // One that is still opening does not say where it sends, which is not the same as elsewhere.
+    let answer = request_with(&mut socket, WHERE, "corneta-service", json!({}))?;
+    let service = checked(answer, WHERE)?;
+    let left_alone = if !sends_to(&service, ingest_url) {
+        Some(StreamChange::Elsewhere)
+    } else if !awaited() {
+        Some(StreamChange::TooLate)
+    } else {
+        None
+    };
+    if let Some(left_alone) = left_alone {
+        let _ = socket.close(None);
+        return Ok(left_alone);
     }
     change_stream(&mut socket, start)
 }
 
-fn change_stream(socket: &mut Socket, start: bool) -> Result<bool, ConnErr> {
+fn change_stream(socket: &mut Socket, start: bool) -> Result<StreamChange, ConnErr> {
     let req_type = if start { "StartStream" } else { "StopStream" };
     send_json(
         socket,
@@ -337,11 +360,13 @@ fn change_stream(socket: &mut Socket, start: bool) -> Result<bool, ConnErr> {
     let _ = socket.close(None);
     // OutputRunning (500) and OutputNotRunning (501) acknowledge an already satisfied request.
     let already = if start { 500 } else { 501 };
-    if ok || code == already {
-        Ok(ok)
+    if ok {
+        Ok(StreamChange::Changed)
+    } else if code == already {
+        Ok(StreamChange::Already)
     } else {
         Err(ConnErr {
-            failure: ConnFailure::RequestRefused,
+            failure: ConnFailure::of_refusal(status),
             msg: Msg::ObsRefusedRequest {
                 req_type,
                 response: &response.to_string(),
@@ -370,7 +395,48 @@ pub struct ObsCheck {
     pub error_code: Option<ConnFailure>,
 }
 
-pub fn check(host: &str, port: u16, password: &str, expected_server: &str) -> ObsCheck {
+/// Where an RTMP address leads: scheme, host, port and application. People also paste this PC's as
+/// `localhost`, in any case, or without the port RTMP already implies.
+fn rtmp_place(url: &str) -> Option<(String, String, u16, &str)> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    let (authority, app) = rest.split_once('/').unwrap_or((rest, ""));
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) => (host, port.parse().ok()?),
+        None => (authority, 1935),
+    };
+    let mut host = host.to_ascii_lowercase();
+    if host == "localhost" {
+        host = "127.0.0.1".into();
+    }
+    Some((
+        scheme.to_ascii_lowercase(),
+        host,
+        port,
+        app.trim_end_matches('/'),
+    ))
+}
+
+fn same_server(server: &str, expected: &str) -> bool {
+    rtmp_place(server).is_some_and(|place| rtmp_place(expected) == Some(place))
+}
+
+/// The key counts too: with another one, the picture never reaches the live.
+fn sends_to(service: &Value, ingest_url: &str) -> bool {
+    let Some((server, key)) = ingest_url.rsplit_once('/') else {
+        return false;
+    };
+    let setting = |name: &str| {
+        service["streamServiceSettings"][name]
+            .as_str()
+            .unwrap_or_default()
+    };
+    service["streamServiceType"] == "rtmp_custom"
+        && same_server(setting("server"), server)
+        // OBS leaves out the spaces that came along with a pasted key.
+        && setting("key").trim() == key
+}
+
+pub fn check(host: &str, port: u16, password: &str, ingest_url: &str) -> ObsCheck {
     let mut socket = match connect_identify(host, port, password) {
         Ok(s) => s,
         Err(e) => {
@@ -383,15 +449,8 @@ pub fn check(host: &str, port: u16, password: &str, expected_server: &str) -> Ob
             };
         }
     };
-    let svc = request(&mut socket, "GetStreamServiceSettings", "corneta-svc").ok();
-    let server = svc
-        .as_ref()
-        .and_then(|v| v.pointer("/streamServiceSettings/server"))
-        .and_then(|x| x.as_str())
-        .unwrap_or("")
-        .to_string();
-    let pointing =
-        !server.is_empty() && server.trim_end_matches('/') == expected_server.trim_end_matches('/');
+    let pointing = request(&mut socket, "GetStreamServiceSettings", "corneta-svc")
+        .is_ok_and(|service| sends_to(&service, ingest_url));
 
     let vid = request(&mut socket, "GetVideoSettings", "corneta-vid").ok();
     let g = |k: &str| {
@@ -454,6 +513,62 @@ fn req_ok(resp: &Value) -> bool {
         .unwrap_or(false)
 }
 
+/// What compresses the stream inside OBS, as far as its settings tell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ObsEncoder {
+    /// Named like Corneta's own encoders.
+    pub kind: Option<&'static str>,
+    pub x264_preset: Option<&'static str>,
+}
+
+const X264_PRESETS: [&str; 10] = [
+    "ultrafast",
+    "superfast",
+    "veryfast",
+    "faster",
+    "fast",
+    "medium",
+    "slow",
+    "slower",
+    "veryslow",
+    "placebo",
+];
+
+impl ObsEncoder {
+    /// Takes the names of the simple output mode and the ids of the advanced one.
+    pub fn new(encoder: &str, preset: Option<&str>) -> Self {
+        let encoder = encoder.to_ascii_lowercase();
+        let kind = [
+            ("nvenc", "nvenc"),
+            ("qsv", "qsv"),
+            ("amf", "amf"),
+            ("amd", "amf"),
+            ("apple", "videotoolbox"),
+            ("vaapi", "vaapi"),
+            ("x264", "software"),
+        ]
+        .into_iter()
+        .find_map(|(part, kind)| encoder.contains(part).then_some(kind));
+        Self {
+            kind,
+            x264_preset: preset
+                .filter(|_| kind == Some("software"))
+                .and_then(|preset| {
+                    X264_PRESETS
+                        .into_iter()
+                        .find(|known| known.eq_ignore_ascii_case(preset.trim()))
+                }),
+        }
+    }
+
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            kind: self.kind.or(other.kind),
+            x264_preset: self.x264_preset.or(other.x264_preset),
+        }
+    }
+}
+
 /// OBS's output video, plus the stream bitrate when the simple output mode exposes it.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -466,13 +581,25 @@ pub struct ObsVideo {
     pub simple_kbps: Option<u32>,
     #[serde(default)]
     pub video_codec: crate::platforms::VideoCodec,
+    #[serde(skip)]
+    pub encoder: ObsEncoder,
+    /// The size of the stream when the advanced mode scales it.
+    #[serde(skip)]
+    pub rescaled: Option<(u32, u32)>,
+    #[serde(skip)]
+    pub audio_kbps: Option<u32>,
+    #[serde(skip)]
+    pub cookie_id: Option<u64>,
 }
 
 impl ObsVideo {
     pub fn signal(&self) -> crate::engine::SourceSignal {
+        let (width, height) = self
+            .rescaled
+            .unwrap_or((self.output_width, self.output_height));
         crate::engine::SourceSignal {
-            width: self.output_width,
-            height: self.output_height,
+            width,
+            height,
             fps: f64::from(self.fps_numerator) / f64::from(self.fps_denominator.max(1)),
             video_kbps: self.simple_kbps,
             video_codec: self.video_codec,
@@ -495,7 +622,7 @@ fn checked(resp: Value, req_type: &str) -> Result<Value, ConnErr> {
         .cloned()
         .unwrap_or(Value::Null);
     Err(ConnErr {
-        failure: ConnFailure::RequestRefused,
+        failure: ConnFailure::of_refusal(Some(&status)),
         msg: if status.get("code").and_then(Value::as_i64) == Some(OUTPUT_RUNNING) {
             Msg::ObsVideoOutputActive.now()
         } else {
@@ -528,7 +655,7 @@ fn profile_value(v: &Value) -> Option<&str> {
 
 #[cfg(test)]
 fn parse_obs_video(video: &Value, mode: &Value, bitrate: &Value) -> Option<ObsVideo> {
-    parse_obs_video_with_encoder(video, mode, bitrate, None)
+    parse_obs_video_with_encoder(video, mode, bitrate, None, None)
 }
 
 fn parse_obs_video_with_encoder(
@@ -536,6 +663,7 @@ fn parse_obs_video_with_encoder(
     mode: &Value,
     bitrate: &Value,
     encoder: Option<&Value>,
+    preset: Option<&Value>,
 ) -> Option<ObsVideo> {
     let number = |key: &str| {
         video
@@ -545,10 +673,7 @@ fn parse_obs_video_with_encoder(
             .filter(|n| *n > 0)
     };
     let simple = profile_value(mode) == Some("Simple");
-    let video_codec = encoder
-        .and_then(profile_value)
-        .map(crate::platforms::VideoCodec::from_obs_encoder)
-        .unwrap_or_default();
+    let encoder = encoder.and_then(profile_value);
     Some(ObsVideo {
         output_width: number("outputWidth")?,
         output_height: number("outputHeight")?,
@@ -559,7 +684,19 @@ fn parse_obs_video_with_encoder(
         } else {
             None
         },
-        video_codec,
+        video_codec: encoder
+            .map(crate::platforms::VideoCodec::from_obs_encoder)
+            .unwrap_or_default(),
+        encoder: encoder
+            .map(|encoder| {
+                // The advanced mode keeps its preset where obs-websocket cannot reach it.
+                let preset = preset.filter(|_| simple).and_then(profile_value);
+                ObsEncoder::new(encoder, preset)
+            })
+            .unwrap_or_default(),
+        rescaled: None,
+        audio_kbps: None,
+        cookie_id: None,
     })
 }
 
@@ -607,13 +744,25 @@ fn read_video_with(socket: &mut Socket) -> Result<ObsVideo, ConnErr> {
         ("AdvOut", "Encoder")
     };
     let encoder = profile_parameter(socket, enc_cat, enc_name).ok();
-    let mut parsed = parse_obs_video_with_encoder(&video, &mode, &bitrate, encoder.as_ref())
-        .ok_or_else(|| ConnErr::from(Msg::ObsVideoUnreadable.now()))?;
+    let preset = profile_parameter(socket, "SimpleOutput", "Preset").ok();
+    let mut parsed =
+        parse_obs_video_with_encoder(&video, &mode, &bitrate, encoder.as_ref(), preset.as_ref())
+            .ok_or_else(|| ConnErr::from(Msg::ObsVideoUnreadable.now()))?;
     if encoder.is_none() {
         if let Some(fallback) = crate::obs_env::profile_video_codec() {
             parsed.video_codec = fallback;
         }
     }
+    let mut parameter = |category: &str, name: &str| {
+        let value = profile_parameter(socket, category, name).ok()?;
+        profile_value(&value).map(str::to_owned)
+    };
+    if !simple {
+        parsed.rescaled = crate::obs_env::rescaled_size(|name| parameter("AdvOut", name));
+    }
+    parsed.cookie_id =
+        parameter("Panels", "CookieId").and_then(|id| crate::obs_env::parse_cookie_id(&id));
+    parsed.audio_kbps = Some(crate::obs_env::sound_kbps(simple, parameter));
     Ok(parsed)
 }
 
@@ -665,7 +814,8 @@ fn even(n: u32) -> u32 {
 pub fn fit_video(current: &ObsVideo, limits: &crate::engine::CopyLimits) -> Option<ObsVideo> {
     let mut next = *current;
     let short = current.output_width.min(current.output_height);
-    if short > limits.max_height {
+    // A stream with a size of its own does not follow the output size.
+    if short > limits.max_height && current.rescaled.is_none() {
         let scale = f64::from(limits.max_height) / f64::from(short);
         next.output_width = even((f64::from(current.output_width) * scale).round() as u32);
         next.output_height = even((f64::from(current.output_height) * scale).round() as u32);
@@ -1388,12 +1538,45 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_spelling_of_this_pc_counts_as_corneta() {
+        let ours = "rtmp://127.0.0.1:1935/live";
+        for server in [
+            ours,
+            "rtmp://127.0.0.1:1935/live/",
+            " rtmp://localhost:1935/live ",
+            "rtmp://localhost/live",
+            "rtmp://LOCALHOST:1935/live",
+            "RTMP://Localhost/live/",
+        ] {
+            assert!(same_server(server, ours), "{server}");
+        }
+        for server in [
+            "",
+            "auto",
+            "rtmp://127.0.0.1:1936/live",
+            "rtmp://127.0.0.1:19350/live",
+            "rtmp://127.0.0.1:1935/other",
+            "rtmp://127.0.0.1:1935/Live",
+            "rtmps://127.0.0.1:1935/live",
+            "rtmp://live.example/live",
+            "rtmp://localhost.example/live",
+        ] {
+            assert!(!same_server(server, ours), "{server}");
+        }
+        assert!(!same_server(
+            "rtmp://localhost/live",
+            "rtmp://127.0.0.1:1936/live"
+        ));
+    }
+
+    #[test]
     fn only_protocol_failures_count_as_obs_defects() {
         for failure in [
             ConnFailure::Connect,
             ConnFailure::PasswordRequired,
             ConnFailure::AuthenticationFailed,
             ConnFailure::Identification,
+            ConnFailure::NotReady,
         ] {
             assert!(failure.is_user_setup(), "{failure:?}");
         }
@@ -1409,7 +1592,9 @@ mod tests {
             .map(|address| address.port())
             .unwrap();
         let started = std::time::Instant::now();
-        let error = set_stream("127.0.0.1", port, "", true).expect_err("a closed port must fail");
+        let url = "rtmp://127.0.0.1:1935/live/corneta";
+        let error =
+            set_stream("127.0.0.1", port, "", url, true, || true).expect_err("a closed port");
         assert!(error.is_user_setup());
         assert!(
             started.elapsed() < Duration::from_millis(1_500),
@@ -1562,6 +1747,7 @@ mod tests {
             (ConnFailure::PasswordRequired, "passwordRequired"),
             (ConnFailure::Identification, "identificationFailed"),
             (ConnFailure::RequestRefused, "requestRefused"),
+            (ConnFailure::NotReady, "requestRefused"),
         ] {
             assert_eq!(serde_json::to_value(failure).unwrap(), json!(code));
         }
@@ -1598,6 +1784,7 @@ mod tests {
     }
 
     /// Accepts one connection as an OBS that answers by request type and returns the requests it got.
+    /// `refuses` names a request it turns down, with the status code in `code`.
     pub(super) fn fake_obs(answers: Value) -> (u16, std::thread::JoinHandle<Vec<Value>>) {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -1613,9 +1800,15 @@ mod tests {
             while let Ok(Message::Text(message)) = ws.read() {
                 let request = serde_json::from_str::<Value>(&message).unwrap()["d"].take();
                 let data = &answers[request["requestType"].as_str().unwrap()];
+                let done = answers["refuses"] != request["requestType"];
+                let code = if done {
+                    json!(100)
+                } else {
+                    answers["code"].clone()
+                };
                 ws.send(text(json!({
                     "op": 7,
-                    "d": { "requestStatus": { "result": true, "code": 100 }, "responseData": data }
+                    "d": { "requestStatus": { "result": done, "code": code }, "responseData": data }
                 })))
                 .unwrap();
                 requests.push(request);
@@ -1623,6 +1816,100 @@ mod tests {
             requests
         });
         (port, server)
+    }
+
+    #[test]
+    fn only_an_obs_that_sends_here_is_started_or_stopped() {
+        let ours = "rtmp://127.0.0.1:1935/live/corneta";
+        let service = |kind: &str, server: &str, key: &str| {
+            json!({ "GetStreamServiceSettings": {
+                "streamServiceType": kind,
+                "streamServiceSettings": { "server": server, "key": key }
+            }})
+        };
+        for (answers, here) in [
+            (
+                service("rtmp_custom", "rtmp://127.0.0.1:1935/live", "corneta"),
+                true,
+            ),
+            (
+                service("rtmp_custom", "rtmp://localhost/live/", " corneta\n"),
+                true,
+            ),
+            (
+                service("rtmp_custom", "rtmp://live.example/live", "corneta"),
+                false,
+            ),
+            (
+                service("rtmp_custom", "rtmp://127.0.0.1:1935/live", "another"),
+                false,
+            ),
+            (service("rtmp_common", "auto", "corneta"), false),
+            (json!({}), false),
+        ] {
+            for (start, request) in [(true, "StartStream"), (false, "StopStream")] {
+                let (port, obs) = fake_obs(answers.clone());
+                let change = set_stream("127.0.0.1", port, "", ours, start, || true)
+                    .map_err(String::from)
+                    .unwrap();
+                let (expected, last) = if here {
+                    (StreamChange::Changed, request)
+                } else {
+                    (StreamChange::Elsewhere, "GetStreamServiceSettings")
+                };
+                assert_eq!(change, expected, "{answers}");
+                assert_eq!(obs.join().unwrap().pop().unwrap()["requestType"], last);
+            }
+            let (port, _obs) = fake_obs(answers.clone());
+            let seen = check("127.0.0.1", port, "", ours);
+            assert_eq!(seen.pointing_at_corneta, here, "{answers}");
+        }
+    }
+
+    #[test]
+    fn an_obs_that_will_not_start_is_told_from_one_out_of_reach() {
+        let ours = "rtmp://127.0.0.1:1935/live/corneta";
+        let start = |port| set_stream("127.0.0.1", port, "", ours, true, || true);
+        // 702 is OBS turning the stream down; 207 only means that it is still opening.
+        for (refuses, code, refusal) in [
+            ("StartStream", 702, true),
+            ("StartStream", 207, false),
+            ("GetStreamServiceSettings", 207, false),
+        ] {
+            let (port, obs) = fake_obs(json!({
+                "refuses": refuses,
+                "code": code,
+                "GetStreamServiceSettings": {
+                    "streamServiceType": "rtmp_custom",
+                    "streamServiceSettings": { "server": "rtmp://127.0.0.1:1935/live", "key": "corneta" }
+                }
+            }));
+            let error = start(port).expect_err("a refusal");
+            assert_eq!(error.is_refusal(), refusal, "{refuses} {code}");
+            obs.join().unwrap();
+        }
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = closed.local_addr().unwrap().port();
+        drop(closed);
+        assert!(start(port).is_err_and(|error| !error.is_refusal()));
+    }
+
+    #[test]
+    fn an_order_nobody_waits_for_anymore_leaves_obs_as_it_was() {
+        let ours = "rtmp://127.0.0.1:1935/live/corneta";
+        let here = json!({ "GetStreamServiceSettings": {
+            "streamServiceType": "rtmp_custom",
+            "streamServiceSettings": { "server": "rtmp://127.0.0.1:1935/live", "key": "corneta" }
+        }});
+        for start in [true, false] {
+            let (port, obs) = fake_obs(here.clone());
+            let change = set_stream("127.0.0.1", port, "", ours, start, || false)
+                .map_err(String::from)
+                .unwrap();
+            assert_eq!(change, StreamChange::TooLate);
+            let last = obs.join().unwrap().pop().unwrap();
+            assert_eq!(last["requestType"], "GetStreamServiceSettings");
+        }
     }
 
     #[test]
@@ -1785,6 +2072,10 @@ mod tests {
             fps_denominator: fps.1,
             simple_kbps,
             video_codec: crate::platforms::VideoCodec::H264,
+            encoder: ObsEncoder::default(),
+            rescaled: None,
+            audio_kbps: None,
+            cookie_id: None,
         }
     }
 
@@ -1811,15 +2102,80 @@ mod tests {
             parse_obs_video(&json!({ "outputWidth": 0 }), &simple, &unset_bitrate),
             None
         );
-        let hevc_enc = json!({ "parameterValue": "jim_hevc_nvenc" });
-        let parsed_hevc =
-            parse_obs_video_with_encoder(&settings, &advanced, &unset_bitrate, Some(&hevc_enc))
-                .unwrap();
-        assert_eq!(parsed_hevc.video_codec, crate::platforms::VideoCodec::Hevc);
+        let with = |mode: &Value, encoder: &str, preset: &str| {
+            parse_obs_video_with_encoder(
+                &settings,
+                mode,
+                &unset_bitrate,
+                Some(&json!({ "parameterValue": encoder })),
+                Some(&json!({ "parameterValue": null, "defaultParameterValue": preset })),
+            )
+            .unwrap()
+        };
+        let hevc = with(&advanced, "jim_hevc_nvenc", "veryfast");
+        assert_eq!(hevc.video_codec, crate::platforms::VideoCodec::Hevc);
         assert_eq!(
-            parsed_hevc.signal().video_codec,
+            hevc.signal().video_codec,
             crate::platforms::VideoCodec::Hevc
         );
+        assert_eq!(
+            hevc.encoder,
+            ObsEncoder {
+                kind: Some("nvenc"),
+                x264_preset: None
+            }
+        );
+        let x264 = |x264_preset| ObsEncoder {
+            kind: Some("software"),
+            x264_preset,
+        };
+        assert_eq!(
+            with(&simple, "x264", "faster").encoder,
+            x264(Some("faster"))
+        );
+        assert_eq!(
+            with(&advanced, "obs_x264", "faster").encoder,
+            x264(None),
+            "the preset of the simple mode does not apply to advanced output"
+        );
+    }
+
+    #[test]
+    fn obs_encoders_are_named_like_the_ones_of_corneta() {
+        for (kind, names) in [
+            ("software", ["x264", "obs_x264", "x264_lowcpu"].as_slice()),
+            (
+                "nvenc",
+                &[
+                    "nvenc",
+                    "nvenc_av1",
+                    "jim_nvenc",
+                    "ffmpeg_nvenc",
+                    "obs_nvenc_h264_tex",
+                    "obs_nvenc_hevc_soft",
+                ],
+            ),
+            ("qsv", &["qsv", "qsv_av1", "obs_qsv11_v2", "obs_qsv11_hevc"]),
+            (
+                "amf",
+                &["amd", "amd_hevc", "h264_texture_amf", "h265_fallback_amf"],
+            ),
+            (
+                "videotoolbox",
+                &["apple_h264", "com.apple.videotoolbox.videoencoder.ave.avc"],
+            ),
+            ("vaapi", &["ffmpeg_vaapi_tex", "hevc_ffmpeg_vaapi"]),
+        ] {
+            for name in names {
+                assert_eq!(ObsEncoder::new(name, None).kind, Some(kind), "{name}");
+            }
+        }
+        assert_eq!(ObsEncoder::new("ffmpeg_svt_av1", None).kind, None);
+        assert_eq!(
+            ObsEncoder::new("obs_x264", Some("-vf movie=x")).x264_preset,
+            None
+        );
+        assert_eq!(ObsEncoder::new("nvenc", Some("medium")).x264_preset, None);
     }
 
     #[test]
@@ -1842,6 +2198,11 @@ mod tests {
             fit_video(&video(1920, 1080, (60000, 1001), Some(6000)), &twitch),
             None
         );
+        let rescaled = ObsVideo {
+            rescaled: Some((1280, 720)),
+            ..video(2560, 1440, (60, 1), None)
+        };
+        assert_eq!(fit_video(&rescaled, &twitch), None);
     }
 
     #[test]

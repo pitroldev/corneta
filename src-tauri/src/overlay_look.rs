@@ -117,7 +117,15 @@ pub fn default_sound() -> String {
     DEFAULT_SOUND.to_owned()
 }
 
+pub fn is_surface(name: &str) -> bool {
+    matches!(name, "chat" | "alerts" | "highlight" | "counter")
+}
+
 pub fn normalize(settings: &mut Settings) {
+    let mut off = HashSet::new();
+    settings
+        .overlay_off
+        .retain(|name| is_surface(name) && off.insert(name.clone()));
     clean(&mut settings.overlay_look);
     clean_surfaces(&mut settings.overlay_surface_looks);
 
@@ -283,6 +291,16 @@ mod tests {
         let settings = normalized(|s| s.overlay_look = chosen.clone());
         assert_eq!(settings.overlay_look, chosen);
         assert_eq!(settings.overlay_look["size"].to_string(), "100");
+    }
+
+    #[test]
+    fn only_overlays_there_are_can_be_taken_off() {
+        let settings = normalized(|s| {
+            s.overlay_off = ["alerts", "banner", "alerts", "chat"]
+                .map(String::from)
+                .to_vec()
+        });
+        assert_eq!(settings.overlay_off, ["alerts", "chat"]);
     }
 
     #[test]

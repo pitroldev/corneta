@@ -1,218 +1,172 @@
-import { useMemo } from "react";
-import { m } from "framer-motion";
-import { Layers, Sparkles, Wand2 } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import { runWhenIdle } from "../lib/idle";
+import { useI18n, type I18n, type MessageKey } from "../lib/i18n";
+import {
+  MODES,
+  compareQuality,
+  type Comparison,
+  type Heft,
+  type Note,
+  type QualitySource,
+} from "../lib/quality";
 import { useStore } from "../lib/store";
-import { bandFit, estimate, type EngineEstimate } from "../lib/estimates";
-import { useI18n, useT, type MessageKey } from "../lib/i18n";
-import { cn } from "../lib/utils";
 import type { EncodingMode } from "../lib/types";
-import { Badge } from "./ui";
+import type { Counted } from "../lib/readiness";
+import { useCounted } from "../lib/useReadiness";
+import { useSource } from "../lib/useSource";
+import { cn } from "../lib/utils";
 
-// IDs are persisted Rust enum values; only translation keys are display copy.
-export const QUALITY_MODES: {
-  id: EncodingMode;
-  titleKey: MessageKey;
-  tagKey: MessageKey;
-  tone: "brass" | "neutral";
-  icon: typeof Wand2;
-  descKey: MessageKey;
-}[] = [
-  {
-    id: "passthrough",
-    titleKey: "encoding.mode.passthrough.title",
-    tagKey: "encoding.mode.passthrough.tag",
-    tone: "neutral",
-    icon: Layers,
-    descKey: "encoding.mode.passthrough.desc",
-  },
-  {
-    id: "hybrid",
-    titleKey: "encoding.mode.hybrid.title",
-    tagKey: "encoding.mode.hybrid.tag",
-    tone: "brass",
-    icon: Wand2,
-    descKey: "encoding.mode.hybrid.desc",
-  },
-  {
-    id: "per-platform",
-    titleKey: "encoding.mode.perPlatform.title",
-    tagKey: "encoding.mode.perPlatform.tag",
-    tone: "neutral",
-    icon: Sparkles,
-    descKey: "encoding.mode.perPlatform.desc",
-  },
-];
+const TITLES: Record<EncodingMode, MessageKey> = {
+  passthrough: "encoding.mode.passthrough.title",
+  hybrid: "encoding.mode.hybrid.title",
+  "per-platform": "encoding.mode.perPlatform.title",
+};
 
-export function modeTitleKey(mode: EncodingMode): MessageKey {
-  return (
-    QUALITY_MODES.find((x) => x.id === mode)?.titleKey ??
-    "encoding.mode.hybrid.title"
-  );
-}
+export const modeTitleKey = (mode: EncodingMode): MessageKey =>
+  TITLES[mode] ?? TITLES.hybrid;
 
-/** Estimate for every mode; estimate() is pure, so compute each once per config change. */
-export function useModeEstimates(): Map<EncodingMode, EngineEstimate> | null {
-  const config = useStore((s) => s.config);
+/** Long enough for a change to reach the settings file, which is where the engine reads it. */
+const SAVED_MS = 400;
+
+/** What each mode gives and costs right now. It reads OBS and this PC again while it is on screen. */
+export function useQuality(): Counted & {
+  source: QualitySource;
+  comparison: Comparison | null;
+  /** False until OBS and this PC answered for the first time. */
+  ready: boolean;
+} {
+  const { config, left, planned } = useCounted();
+  const source = useSource();
+  const uploadMbps = useStore((s) => s.uploadMbps);
   const encoders = useStore((s) => s.encoders);
-  const sourceCodec = useStore(
-    (s) =>
-      (s.obs && s.obs !== "loading" ? s.obs.videoCodec : undefined) ?? "h264",
-  );
-  const anyHw = encoders.some((e) => e.available && e.kind !== "software");
-  return useMemo(
-    () =>
-      config
-        ? new Map(
-            QUALITY_MODES.map((mode) => [
-              mode.id,
-              estimate(
-                { ...config, mode: mode.id },
-                { anyHwAvailable: anyHw, sourceCodec },
-              ),
-            ]),
-          )
-        : null,
-    [config, anyHw, sourceCodec],
-  );
+  const encodersError = useStore((s) => s.encodersError);
+  const refreshEncoders = useStore((s) => s.refreshEncoders);
+  const refreshObsStream = useStore((s) => s.refreshObsStream);
+  const knownStream = useStore((s) => s.obsStream !== null);
+  const [answered, setAnswered] = useState(false);
+  // Smart decides again for a destination that goes back to automatic.
+  const byHand = config?.targets
+    .map((target) => `${target.id} ${target.encoding.hybridOverride}`)
+    .join();
+
+  useEffect(() => {
+    if (encoders.length === 0) return runWhenIdle(() => void refreshEncoders());
+  }, [encoders.length, refreshEncoders]);
+
+  const first = useRef(true);
+  useEffect(() => {
+    const read = () => void refreshObsStream().then(() => setAnswered(true));
+    const timer = setTimeout(read, first.current ? 0 : SAVED_MS);
+    first.current = false;
+    window.addEventListener("focus", read);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", read);
+    };
+  }, [byHand, refreshObsStream]);
+
+  const comparison = useMemo(() => {
+    const sessions = encoders.flatMap((e) =>
+      e.available && e.kind !== "software" ? (e.maxSessions ?? []) : [],
+    );
+    return config
+      ? compareQuality(config, source, {
+          uploadMbps,
+          maxSessions: sessions.length ? Math.max(...sessions) : null,
+        })
+      : null;
+  }, [config, source, uploadMbps, encoders]);
+
+  return {
+    config,
+    left,
+    planned,
+    source,
+    comparison,
+    ready: (knownStream || answered) && (encoders.length > 0 || encodersError),
+  };
 }
 
-export function LoadBar({ load }: { load: number }) {
-  const t = useT();
-  const pct = Math.round(load * 100);
-  const tone = load > 0.66 ? "bg-bad" : load > 0.33 ? "bg-warn" : "bg-ok";
-  const word = t(
-    load >= 0.95
-      ? "encoding.load.word.max"
-      : load > 0.66
-        ? "encoding.load.word.heavy"
-        : load > 0.33
-          ? "encoding.load.word.warm"
-          : "encoding.load.word.easy",
-  );
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="font-semibold text-ink-faint">
-          {t("encoding.load.label")}
-        </span>
-        <span className="font-display font-bold text-ink-muted">{word}</span>
-      </div>
-      <div className="h-2 w-full overflow-hidden rounded-sm bg-surface">
-        <m.div
-          className={cn("h-full w-full origin-left rounded-sm", tone)}
-          animate={{ scaleX: Math.min(1, Math.max(0.04, pct / 100)) }}
-          transition={{ type: "spring", stiffness: 200, damping: 26 }}
-        />
-      </div>
-    </div>
-  );
+/** The line under the name of a mode, true for the destinations and the OBS of right now. */
+export function noteText(note: Note, { t, tp }: I18n): string {
+  switch (note.kind) {
+    case "refused":
+    case "sideways":
+    case "maybeSideways":
+    case "stretched":
+      return tp(`encoding.note.${note.kind}`, note.count);
+    case "same":
+      return t("encoding.note.same", { mode: t(modeTitleKey(note.as)) });
+    default:
+      return t(`encoding.note.${note.kind}`);
+  }
 }
 
-/** The three quality modes with upload, PC load and whether each fits the measured upload. */
-export function QualityModeCards({
-  compact = false,
+export const HEFTS: Record<Heft, MessageKey> = {
+  none: "encoding.weight.none",
+  hardly: "encoding.weight.hardly",
+  some: "encoding.weight.some",
+  heavy: "encoding.weight.heavy",
+  over: "encoding.weight.over",
+  unknown: "encoding.weight.unknown",
+};
+
+/** The three modes as one choice: arrows walk them, and each says what it gives. */
+export function ModePicker({
   className,
+  option,
+  children,
 }: {
-  /** One column with the description hidden, for narrow panels. */
-  compact?: boolean;
   className?: string;
+  option: (picked: boolean) => string;
+  children: (mode: EncodingMode, picked: boolean) => ReactNode;
 }) {
-  const { t, fmt } = useI18n();
+  const { t } = useI18n();
   const mode = useStore((s) => s.config?.mode);
   const setMode = useStore((s) => s.setMode);
-  const uploadMbps = useStore((s) => s.uploadMbps);
-  const estimates = useModeEstimates();
-  if (!estimates || !mode) return null;
+  const group = useRef<HTMLDivElement>(null);
+  const walk = (event: KeyboardEvent, at: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[
+      event.key
+    ];
+    if (!step) return;
+    event.preventDefault();
+    const next = (at + step + MODES.length) % MODES.length;
+    setMode(MODES[next]);
+    const radios =
+      group.current!.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    radios[next].focus();
+  };
   return (
     <div
-      className={cn(
-        "grid gap-3",
-        compact ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-3",
-        className,
-      )}
+      ref={group}
+      role="radiogroup"
+      aria-label={t("encoding.modes.label")}
+      className={className}
     >
-      {QUALITY_MODES.map((item) => {
-        const est = estimates.get(item.id)!;
-        const fit = bandFit(est.uploadKbps, uploadMbps);
-        const active = mode === item.id;
-        const Icon = item.icon;
+      {MODES.map((one, at) => {
+        const picked = one === mode;
         return (
-          <m.button
-            key={item.id}
+          <button
+            key={one}
             type="button"
-            onClick={() => setMode(item.id)}
-            whileTap={{ scale: 0.97 }}
-            aria-pressed={active}
-            className={cn(
-              "relative flex flex-col rounded-lg text-left transition",
-              compact ? "p-3" : "p-4",
-              active
-                ? "border-2 border-brass bg-surface pop-brass"
-                : "border-2 border-transparent bg-surface-2 hover:bg-surface-3",
-            )}
+            role="radio"
+            aria-checked={picked}
+            tabIndex={picked ? 0 : -1}
+            data-on-brass={picked ? "" : undefined}
+            onClick={() => setMode(one)}
+            onKeyDown={(event) => walk(event, at)}
+            className={cn("text-left transition-colors", option(picked))}
           >
-            {!compact && (
-              <Badge tone={item.tone} className="mb-2 self-start">
-                {t(item.tagKey)}
-              </Badge>
-            )}
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "grid size-7 shrink-0 place-items-center rounded-md transition-colors",
-                  active
-                    ? "bg-brass text-brass-ink"
-                    : "bg-surface text-ink-muted",
-                )}
-              >
-                <Icon className="size-4" strokeWidth={2.4} />
-              </span>
-              <span className="font-display text-lg font-bold">
-                {t(item.titleKey)}
-              </span>
-              {compact && (
-                <Badge tone={item.tone} className="ml-auto">
-                  {t(item.tagKey)}
-                </Badge>
-              )}
-            </div>
-            {!compact && (
-              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-                {t(item.descKey)}
-              </p>
-            )}
-            <div className="mt-auto space-y-2 pt-3">
-              <LoadBar load={est.load} />
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-ink-faint">
-                  {t("encoding.card.upload.label")}
-                </span>
-                <span className="font-display font-extrabold tabular-nums">
-                  {fmt.bitrate(est.uploadKbps)}
-                </span>
-              </div>
-              <div
-                className={cn(
-                  "min-h-4 text-xs font-bold",
-                  fit === "ok"
-                    ? "text-ok"
-                    : fit === "warn"
-                      ? "text-warn"
-                      : fit === "bad"
-                        ? "text-bad"
-                        : "text-ink-faint/60",
-                )}
-              >
-                {fit === "ok"
-                  ? t("encoding.fit.ok")
-                  : fit === "warn"
-                    ? t("encoding.fit.warn")
-                    : fit === "bad"
-                      ? t("encoding.fit.bad")
-                      : " "}
-              </div>
-            </div>
-          </m.button>
+            {children(one, picked)}
+          </button>
         );
       })}
     </div>

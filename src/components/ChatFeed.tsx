@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { CHAT_PLATFORMS } from "../platforms";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { elementScroll, useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDown,
   Ban,
@@ -23,11 +23,13 @@ import {
 } from "lucide-react";
 import { useStore } from "../lib/store";
 import { cn, readableInk } from "../lib/utils";
+import { isAlertLine, type FeedLine } from "../lib/chatLines";
 import type { ChatBadge, ChatHighlight, ChatMessage } from "../lib/types";
 import { Modal } from "./Modal";
 import { useConfirm } from "../lib/useConfirm";
 import { useT, useI18n, type MessageKey } from "../lib/i18n";
 import { PlatformGlyph } from "./ui";
+import { AHEAD, AlertLine } from "./AlertLine";
 import { ChatFragments } from "./ChatFragments";
 import { pruneChatMeasurements } from "../lib/chatMeasurements";
 
@@ -41,12 +43,25 @@ export interface ChatView {
   fontSize: number;
 }
 
-/** Estimated row height before measurement, in pixels. */
-const ROW_ESTIMATE = 28;
+/** Height of a row that was never measured, in pixels. */
+function estimatedHeight(
+  line: FeedLine,
+  view: ChatView,
+  alertFontSize: number,
+): number {
+  if (isAlertLine(line)) return Math.ceil(2.75 * alertFontSize) + 12;
+  return view.emotes &&
+    line.fragments?.some(
+      (f) => f.kind === "gif" || f.kind === "sticker" || f.giant,
+    )
+    ? 120
+    : Math.max(30, Math.ceil(1.4 * view.fontSize) + 10);
+}
 
 export const ChatFeed = memo(function ChatFeed({
   messages,
   view,
+  alertFontSize = 14,
   connected,
   allFilteredOut,
   className,
@@ -64,8 +79,10 @@ export const ChatFeed = memo(function ChatFeed({
   disconnectedHint,
   emptyAction,
 }: {
-  messages: ChatMessage[];
+  messages: readonly FeedLine[];
   view: ChatView;
+  /** Font size of the alerts among the messages, in pixels. */
+  alertFontSize?: number;
   connected: boolean;
   /** Messages exist, but the active filter hides them all. */
   allFilteredOut?: boolean;
@@ -87,9 +104,16 @@ export const ChatFeed = memo(function ChatFeed({
   /** Broadcaster channel handles used to subtly highlight direct @mentions. */
   mentionHandles?: readonly string[];
 }) {
-  const t = useT();
+  const { t, tp } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
+  // Where the feed last put itself; a scroll event from any other place is somebody's.
+  const placed = useRef<number | null>(null);
+  const place = (top: number) => {
+    const el = ref.current!;
+    el.scrollTop = top;
+    placed.current = el.scrollTop;
+  };
   const [aiming, setModerating] = useState(false);
   const idle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(idle.current), []);
@@ -113,7 +137,10 @@ export const ChatFeed = memo(function ChatFeed({
   }
   const [selection, select] = useState<string | null>(null);
   const chosen = selection
-    ? messages.find((item) => item.id === selection && !item.deleted)
+    ? messages.find(
+        (item): item is ChatMessage =>
+          item.id === selection && !isAlertLine(item) && !item.deleted,
+      )
     : undefined;
   const moderating = aiming || !!chosen;
   const [pausedAt, setPausedAt] = useState<string>();
@@ -151,19 +178,20 @@ export const ChatFeed = memo(function ChatFeed({
   const virt = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: messages.length,
     getScrollElement: () => ref.current,
-    estimateSize: (i) =>
-      view.emotes &&
-      messages[i].fragments?.some(
-        (f) => f.kind === "gif" || f.kind === "sticker" || f.giant,
-      )
-        ? 120
-        : Math.max(30, Math.ceil(1.4 * view.fontSize) + 8),
+    estimateSize: (i) => estimatedHeight(messages[i], view, alertFontSize),
     overscan: 6,
     getItemKey: (i) => messages[i].id,
+    scrollToFn: (...write) => {
+      elementScroll(...write);
+      placed.current = ref.current?.scrollTop ?? null;
+    },
     // A scroll correction inside the ResizeObserver callback re-renders with flushSync and makes
     // Chromium raise "ResizeObserver loop completed with undelivered notifications".
     useAnimationFrameWithResizeObserver: true,
   });
+  // A row measured above the fold must not move a feed that follows its end: the effects below place it.
+  virt.shouldAdjustScrollPositionOnItemSizeChange =
+    paused || moderating ? undefined : () => false;
   useLayoutEffect(() => {
     virt.measure();
     // Rebuild estimates before resizeItem compares unchanged rows with the old layout.
@@ -174,6 +202,7 @@ export const ChatFeed = memo(function ChatFeed({
     }
   }, [
     virt,
+    alertFontSize,
     view.fontSize,
     view.emotes,
     view.badges,
@@ -184,9 +213,8 @@ export const ChatFeed = memo(function ChatFeed({
   const totalSize = virt.getTotalSize();
 
   useLayoutEffect(() => {
-    if (!moderating && stick.current && ref.current) {
-      ref.current.scrollTop = ref.current.scrollHeight;
-    }
+    if (!moderating && stick.current && ref.current)
+      place(ref.current.scrollHeight);
   }, [totalSize, moderating, messages]);
 
   // A feed that gets shorter keeps its scroll position, which leaves the newest messages out of sight.
@@ -194,14 +222,14 @@ export const ChatFeed = memo(function ChatFeed({
     const el = ref.current;
     if (!el || moderating) return;
     const observer = new ResizeObserver(() => {
-      if (stick.current) el.scrollTop = el.scrollHeight;
+      if (stick.current) place(el.scrollHeight);
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, [moderating]);
 
   // Translated virtual rows bypass native scroll anchoring; compensate for evicted rows before paint.
-  const prevMsgs = useRef<ChatMessage[]>(messages);
+  const prevMsgs = useRef(messages);
   useLayoutEffect(() => {
     const prev = prevMsgs.current;
     prevMsgs.current = messages;
@@ -212,23 +240,18 @@ export const ChatFeed = memo(function ChatFeed({
     // Only prefix eviction preserves the anchor; a replaced list has no shared position.
     const cut = prev.findIndex((m) => m.id === firstId);
     if (cut <= 0) return;
-    // Measured heights remain available for evicted row IDs until pruning.
-    const sizes = virt.itemSizeCache;
-    let removed = 0;
-    let unknown = 0;
-    for (let i = 0; i < cut; i++) {
-      const h = sizes.get(prev[i].id);
-      if (h !== undefined) removed += h;
-      else unknown++;
-    }
-    if (unknown > 0) {
-      // Approximate unmeasured rows using the mean known height.
-      let sum = 0;
-      for (const h of sizes.values()) sum += h;
-      removed += unknown * (sizes.size > 0 ? sum / sizes.size : ROW_ESTIMATE);
-    }
-    el.scrollTop = Math.max(0, el.scrollTop - removed);
-  }, [moderating, messages, virt]);
+    // The heights they were laid out with; measured ones remain available until pruning.
+    const removed = prev
+      .slice(0, cut)
+      .reduce(
+        (sum, line) =>
+          sum +
+          (virt.itemSizeCache.get(line.id) ??
+            estimatedHeight(line, view, alertFontSize)),
+        0,
+      );
+    place(Math.max(0, el.scrollTop - removed));
+  }, [moderating, messages, virt, view, alertFontSize]);
 
   // Must follow anchor compensation, which still needs the evicted rows.
   useLayoutEffect(() => {
@@ -255,9 +278,9 @@ export const ChatFeed = memo(function ChatFeed({
 
   const onScroll = () => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || el.scrollTop === placed.current) return;
+    placed.current = null;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-    if (moderating) return;
     if (!atBottom && stick.current)
       setPausedAt(messages[messages.length - 1]?.id);
     stick.current = atBottom;
@@ -267,7 +290,7 @@ export const ChatFeed = memo(function ChatFeed({
   const jumpToBottom = () => {
     stick.current = true;
     setPaused(false);
-    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
+    if (ref.current) place(ref.current.scrollHeight);
   };
 
   return (
@@ -327,36 +350,52 @@ export const ChatFeed = memo(function ChatFeed({
               width: "100%",
             }}
           >
-            {virt.getVirtualItems().map((vi) => (
-              <div
-                key={vi.key}
-                data-index={vi.index}
-                className="[contain:layout_style_paint]"
-                ref={virt.measureElement}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                  transform: `translateY(${vi.start}px)`,
-                }}
-              >
-                <MsgRow
-                  onMenu={select}
-                  m={messages[vi.index]}
-                  view={view}
-                  modLevel={stableModLevel}
-                  onModerate={stableModerate}
-                  canReply={onReply ? stableCanReply : undefined}
-                  onReply={stableReply}
-                  isHighlighted={
-                    !!highlightedId && messages[vi.index].id === highlightedId
-                  }
-                  onHighlight={onHighlight ? stableHighlight : undefined}
-                  mentionHandles={mentionHandles}
-                />
-              </div>
-            ))}
+            {virt.getVirtualItems().map((vi) => {
+              const line = messages[vi.index];
+              const isHighlighted =
+                !!highlightedId && line.id === highlightedId;
+              return (
+                <div
+                  key={vi.key}
+                  data-index={vi.index}
+                  // The actions of a one-line message are taller than it is.
+                  className={cn(
+                    "[contain:layout_style_paint] focus-within:z-1 focus-within:[contain:layout_style] hover:z-1 hover:[contain:layout_style]",
+                    isHighlighted && "z-1 [contain:layout_style]",
+                  )}
+                  ref={virt.measureElement}
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    width: "100%",
+                    transform: `translateY(${vi.start}px)`,
+                  }}
+                >
+                  {isAlertLine(line) ? (
+                    <div style={{ fontSize: alertFontSize }}>
+                      <AlertLine
+                        alert={line.alert}
+                        timestamps={view.timestamps}
+                      />
+                    </div>
+                  ) : (
+                    <MsgRow
+                      onMenu={select}
+                      m={line}
+                      view={view}
+                      modLevel={stableModLevel}
+                      onModerate={stableModerate}
+                      canReply={onReply ? stableCanReply : undefined}
+                      onReply={stableReply}
+                      isHighlighted={isHighlighted}
+                      onHighlight={onHighlight ? stableHighlight : undefined}
+                      mentionHandles={mentionHandles}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -376,7 +415,7 @@ export const ChatFeed = memo(function ChatFeed({
         />
       )}
       {moderating && (
-        <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-surface-3 px-2 py-1 text-xs">
+        <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-surface-3 px-2 py-1 text-xs">
           {t("chat.mod.paused")}
         </span>
       )}
@@ -388,12 +427,12 @@ export const ChatFeed = memo(function ChatFeed({
           <ArrowDown className="size-3.5" strokeWidth={2.6} />
           {t("chat.feed.follow")}{" "}
           {pausedAt && pausedAt !== messages[messages.length - 1]?.id
-            ? t("chat.feed.new", {
-                n:
-                  messages.length -
+            ? tp(
+                "chat.feed.new",
+                messages.length -
                   1 -
                   messages.findIndex((m) => m.id === pausedAt),
-              })
+              )
             : null}
         </button>
       )}
@@ -438,6 +477,9 @@ export function classifyRegularMessage(
   return null;
 }
 
+const ROW =
+  "border-l-[3px] border-l-transparent py-1.25 pr-2 pl-3 leading-snug";
+
 const MsgRow = memo(function MsgRow({
   onMenu,
   m,
@@ -456,7 +498,7 @@ const MsgRow = memo(function MsgRow({
   const [focus, setFocus] = useState(false);
   if (m.deleted) {
     return (
-      <div className="flex flex-wrap items-center gap-1.5 px-3 py-1 leading-snug">
+      <div className={cn(ROW, "flex flex-wrap items-center gap-1.5")}>
         <span className="shrink-0 rounded-sm bg-bad/15 px-1 text-[9px] font-extrabold uppercase leading-4 text-bad">
           {t("chat.feed.deleted.stamp")}
         </span>
@@ -476,13 +518,20 @@ const MsgRow = memo(function MsgRow({
     return (
       <div
         className={cn(
-          "flex flex-wrap items-center gap-1.5 px-3 py-1 leading-snug",
+          ROW,
+          "wrap-anywhere",
           m.highlight === "error" ? "text-warn" : "text-ink-faint",
         )}
       >
-        {view.platform && <PlatformGlyph id={m.platform} size={13} />}
-        <span className="min-w-0 break-words text-[0.92em]">
-          <ChatFragments fragments={m.fragments} images={view.emotes} />
+        <span className="whitespace-nowrap">
+          {view.platform && (
+            <span className={AHEAD}>
+              <PlatformGlyph id={m.platform} size={13} />
+            </span>
+          )}
+          <span className="text-[0.92em] whitespace-normal">
+            <ChatFragments fragments={m.fragments} images={view.emotes} />
+          </span>
         </span>
       </div>
     );
@@ -500,25 +549,26 @@ const MsgRow = memo(function MsgRow({
         if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false);
       }}
       className={cn(
-        "group relative px-3 py-1 min-h-8 leading-snug hover:bg-surface-2",
-        isHighlighted && "border-l-[3px] border-l-brass bg-brass/15",
-        !isHighlighted && m.highlight && "border-l-[3px] bg-surface-2/60",
+        ROW,
+        "group relative hover:bg-surface-2",
+        isHighlighted && "border-l-brass bg-brass/15",
+        !isHighlighted && m.highlight && "bg-surface-2/60",
         !isHighlighted &&
           !m.highlight &&
           cue === "mention" &&
-          "border-l-[3px] border-l-brass bg-brass/10",
+          "border-l-brass bg-brass/10",
         !isHighlighted &&
           !m.highlight &&
           cue === "question" &&
-          "border-l-[3px] border-l-info bg-info/8",
+          "border-l-info bg-info/8",
       )}
       style={!isHighlighted && accent ? { borderLeftColor: accent } : undefined}
     >
       {(m.highlight || m.reply) && (
-        <div className="mb-0.5 flex min-w-0 items-center gap-1.5 text-[0.78em] text-ink-faint">
+        <div className="mb-0.5 flex flex-wrap items-center gap-x-1.5 text-[0.78em] text-ink-faint">
           {m.highlight && (
             <span
-              className="shrink-0 font-bold uppercase tracking-wide"
+              className="max-w-full truncate font-bold uppercase tracking-wide"
               style={accent ? { color: readableInk(accent, light) } : undefined}
             >
               {t(`chat.feed.highlight.${m.highlight}` as MessageKey)}
@@ -526,9 +576,9 @@ const MsgRow = memo(function MsgRow({
             </span>
           )}
           {m.reply && (
-            <span className="flex min-w-0 items-center gap-1">
+            <span className="flex max-w-full min-w-0 items-center gap-1">
               <CornerDownRight className="size-3 shrink-0" />
-              <span className="shrink-0">
+              <span className="max-w-[60%] shrink-0 truncate">
                 {t("chat.feed.reply", { author: m.reply.author })}:
               </span>
               <span className="truncate italic">{m.reply.text}</span>
@@ -536,46 +586,44 @@ const MsgRow = memo(function MsgRow({
           )}
         </div>
       )}
-      <div className="flex flex-wrap items-start gap-1.5">
-        {view.timestamps && (
-          <span className="mt-0.5 shrink-0 text-[10px] tabular-nums text-ink-faint">
-            {fmt.time(m.ts)}
+      <div className="wrap-anywhere">
+        {/* If a break could come between them, an endless word would leave the icons alone on a line. */}
+        <span className="whitespace-nowrap">
+          <span className={AHEAD}>
+            {view.timestamps && (
+              <span className="text-[10px] tabular-nums text-ink-faint">
+                {fmt.time(m.ts)}
+              </span>
+            )}
+            {view.platform && <PlatformGlyph id={m.platform} size={15} />}
+            {view.source && m.source && (
+              <span
+                className="max-w-40 min-w-0 truncate rounded bg-surface-3 px-1 text-[9px] font-bold uppercase leading-4 text-ink-faint"
+                title={m.source}
+              >
+                {m.source}
+              </span>
+            )}
+            {view.badges && m.badges.map((b, i) => <Badge key={i} b={b} />)}
+            {m.shared && (
+              <span
+                className="text-ink-faint"
+                title={t("chat.feed.shared")}
+                aria-label={t("chat.feed.shared")}
+              >
+                <Repeat2 className="size-3.5" />
+              </span>
+            )}
           </span>
-        )}
-        {view.platform && (
-          <span className="mt-0.5 shrink-0">
-            <PlatformGlyph id={m.platform} size={15} />
-          </span>
-        )}
-        {view.source && m.source && (
-          <span
-            className="mt-0.5 max-w-full truncate rounded bg-surface-3 px-1 text-[9px] font-bold uppercase leading-4 text-ink-faint"
-            title={m.source}
+          <bdi
+            className="mr-0.5 font-bold whitespace-normal"
+            style={m.color ? { color: readableInk(m.color, light) } : undefined}
           >
-            {m.source}
-          </span>
-        )}
-        {view.badges && m.badges.map((b, i) => <Badge key={i} b={b} />)}
-        {m.shared && (
-          <span
-            className="mt-0.5 shrink-0 text-ink-faint"
-            title={t("chat.feed.shared")}
-            aria-label={t("chat.feed.shared")}
-          >
-            <Repeat2 className="size-3.5" />
-          </span>
-        )}
-        <span
-          className="max-w-full wrap-anywhere font-bold"
-          style={m.color ? { color: readableInk(m.color, light) } : undefined}
-        >
-          {m.author}
-        </span>
-        <span
-          className={cn(
-            "min-w-0 break-words",
-            m.action ? "italic" : cue ? "text-ink" : "text-ink-muted",
-          )}
+            {m.author}
+          </bdi>
+        </span>{" "}
+        <bdi
+          className={m.action ? "italic" : cue ? "text-ink" : "text-ink-muted"}
           style={
             m.action && m.color
               ? { color: readableInk(m.color, light) }
@@ -583,7 +631,7 @@ const MsgRow = memo(function MsgRow({
           }
         >
           <ChatFragments fragments={m.fragments} images={view.emotes} />
-        </span>
+        </bdi>
       </div>
       {(onModerate || onReply || onHighlight) && (
         <button
@@ -632,7 +680,7 @@ function Badge({ b }: { b: ChatBadge }) {
         alt={b.title ?? b.label}
         title={b.title ?? b.label}
         loading="lazy"
-        className="mt-0.5 inline-block size-4 shrink-0 rounded-[3px] object-contain"
+        className="size-4 shrink-0 rounded-[3px] object-contain"
       />
     );
   if (!b.label) return null;
@@ -640,7 +688,7 @@ function Badge({ b }: { b: ChatBadge }) {
     <span
       title={b.title}
       className={cn(
-        "mt-0.5 shrink-0 rounded px-1 text-[9px] font-extrabold uppercase leading-4",
+        "shrink-0 rounded px-1 text-[9px] font-extrabold uppercase leading-4",
         badgeColor(b.kind),
       )}
     >
@@ -697,7 +745,7 @@ function ModButtons({
   return (
     <div
       data-moderation
-      className="absolute right-1 top-0 flex gap-0.5 rounded-md border border-border bg-surface"
+      className="absolute right-1 -top-0.5 flex gap-0.5 rounded-md border border-border bg-surface"
     >
       {reply && (
         <button

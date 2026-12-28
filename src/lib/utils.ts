@@ -9,6 +9,19 @@ export function errMsg(e: unknown): string {
   return String(e).replace(/^Error:\s*/, "");
 }
 
+/** Answers like `work`, or fails with this reason when that takes longer than `ms`. */
+export function within<T>(
+  work: Promise<T>,
+  ms: number,
+  reason: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(reason)), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 export function fmtResolution(w: number, h: number, fps: number): string {
   const vertical = h > w;
   // Portrait resolution labels use width: 720×1280 is 720p portrait.

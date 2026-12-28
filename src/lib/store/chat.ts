@@ -37,6 +37,8 @@ function applySide(
   return { ...side, [key]: next };
 }
 const CHAT_CAP = 400;
+/** As many as the notices on screen, each with its own way back. */
+const MAX_CLEARED = 3;
 let historyPending: ChatEvent[] | null = null;
 export function hydratePopout() {
   const pending: ChatEvent[] = [];
@@ -83,6 +85,12 @@ export function subscribeVisibleChat(listener: () => void) {
   };
 }
 
+/** Two lists as one, in the order everything arrived. */
+const together = <Line extends { ts: number }>(
+  one: readonly Line[],
+  other: readonly Line[],
+) => [...one, ...other].sort((a, b) => a.ts - b.ts);
+
 export function createChatSlice({
   set,
   get,
@@ -117,8 +125,13 @@ export function createChatSlice({
   | "viewers"
   | "bindViewers"
 > {
+  let flushAlerts = () => {};
   let discardAlerts = () => {};
+  let flushPendingChat = () => {};
   let discardPendingChat = () => {};
+  // What someone cleared keeps following moderation, so a removed message never comes back whole.
+  let cleared: { messages: ChatMessage[] }[] = [];
+  let clearedAlerts: AlertList[] = [];
   return {
     chatConnected: false,
     chatStatuses: {},
@@ -157,6 +170,9 @@ export function createChatSlice({
         timer = undefined;
         const events = queue;
         queue = [];
+        const deletions = events.filter(({ kind }) => kind === "delete");
+        for (const gone of cleared)
+          gone.messages = applyChatBatch(gone.messages, deletions, CHAT_CAP);
         if (events.length)
           useChatStore.setState((state) => {
             const chatMessages = applyChatBatch(
@@ -169,6 +185,7 @@ export function createChatSlice({
               : { chatMessages };
           });
       };
+      flushPendingChat = flush;
       const enqueue = (event: ChatEvent) => {
         if (event.kind === "delete" && historyPending) {
           if (historyPending.length < CHAT_CAP) historyPending.push(event);
@@ -213,6 +230,8 @@ export function createChatSlice({
         (deletion) => enqueue({ kind: "delete", deletion }),
         () => {
           historyPending = null;
+          cleared = [];
+          clearedAlerts = [];
           discardPendingChat();
           discardAlerts();
           useChatStore.setState({
@@ -243,6 +262,7 @@ export function createChatSlice({
         unsubscribeHighlight();
         flush();
         if (discardPendingChat === discard) discardPendingChat = () => {};
+        if (flushPendingChat === flush) flushPendingChat = () => {};
       };
     },
     bindChatRunning() {
@@ -361,8 +381,24 @@ export function createChatSlice({
     },
     clearChat() {
       historyPending = null;
-      discardPendingChat();
+      flushPendingChat();
+      const gone = { messages: useChatStore.getState().chatMessages };
+      cleared = [...cleared, gone].slice(-MAX_CLEARED);
       useChatStore.setState({ chatMessages: [] });
+      return () => {
+        if (!cleared.includes(gone)) return;
+        cleared = cleared.filter((one) => one !== gone);
+        useChatStore.setState(({ chatMessages }) => ({
+          chatMessages: applyChatBatch(
+            [],
+            together(gone.messages, chatMessages).map((message) => ({
+              kind: "message",
+              message,
+            })),
+            CHAT_CAP,
+          ),
+        }));
+      };
     },
     bindAlerts() {
       let queue: Alert[] = [];
@@ -384,6 +420,10 @@ export function createChatSlice({
           });
         queue = [];
       };
+      flushAlerts = () => {
+        clearTimeout(timer);
+        flush();
+      };
       discardAlerts = () => {
         clearTimeout(timer);
         timer = undefined;
@@ -404,8 +444,27 @@ export function createChatSlice({
     },
     clearAlerts() {
       historyPending = null;
-      discardAlerts();
+      flushAlerts();
+      const { alerts, alertsReceived } = useChatStore.getState();
+      const gone = { alerts, alertsReceived };
+      clearedAlerts = [...clearedAlerts, gone].slice(-MAX_CLEARED);
       useChatStore.setState({ alerts: [], alertsReceived: 0 });
+      return () => {
+        if (!clearedAlerts.includes(gone)) return;
+        clearedAlerts = clearedAlerts.filter((one) => one !== gone);
+        useChatStore.setState((now) => {
+          const all = together(gone.alerts, now.alerts);
+          // A platform can tell the same alert again after a reconnection.
+          const alerts = [...new Map(all.map((one) => [one.id, one])).values()];
+          return {
+            alerts: alerts.slice(-ALERT_CAP),
+            alertsReceived:
+              gone.alertsReceived +
+              now.alertsReceived -
+              (all.length - alerts.length),
+          };
+        });
+      };
     },
     viewers: { total: 0, anyLive: false, items: [] },
     bindViewers() {

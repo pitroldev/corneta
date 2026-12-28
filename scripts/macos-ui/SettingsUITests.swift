@@ -63,12 +63,17 @@ final class SettingsUITests: XCTestCase {
     }
 
     @MainActor
-    private func openGeneralSettings(in web: XCUIElement) throws {
-        try click(web.buttons["Settings"].firstMatch, in: web)
-        let general = web.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@ OR title == %@", "General", "General")
+    private func control(startingWith name: String, in web: XCUIElement) -> XCUIElement {
+        web.descendants(matching: .any).matching(
+            NSPredicate(format: "label BEGINSWITH %@ OR title BEGINSWITH %@", name, name)
         ).firstMatch
-        try click(general, in: web)
+    }
+
+    // Some topics are read together with how they stand, such as "Recording off".
+    @MainActor
+    private func openSettings(_ topic: String, in web: XCUIElement) throws {
+        try click(web.buttons["Settings"].firstMatch, in: web)
+        try click(control(startingWith: topic, in: web), in: web)
     }
 
     @MainActor
@@ -81,21 +86,33 @@ final class SettingsUITests: XCTestCase {
                       "The clicked button did not receive the keys. \(web.debugDescription)")
     }
 
+    @MainActor
+    private func checkInsideAndClose(_ item: XCUIElement, of name: String, in app: XCUIApplication) {
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "The \(name) did not open. \(web.debugDescription)")
+        XCTAssertTrue(web.frame.contains(item.frame), "The \(name) is outside the window: \(item.frame)")
+        app.typeKey(.escape, modifierFlags: [])
+    }
+
     // Hosted Macs turn on Reduce Motion, with which lists once opened outside the window on macOS 15.
     @MainActor
-    private func openLanguageList(in app: XCUIApplication) throws {
+    private func openMenuAndList(in app: XCUIApplication) throws {
         let web = app.webViews.firstMatch
+        try click(control(startingWith: "Protections", in: web), in: web)
+        checkInsideAndClose(control(startingWith: "Black screen", in: web), of: "protections menu", in: app)
+
+        try click(control(startingWith: "Overlays", in: web), in: web)
+        try click(web.buttons["More settings"].firstMatch, in: web)
         let list = web.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@ AND elementType IN %@", "Language",
+            NSPredicate(format: "label == %@ AND elementType IN %@", "Position",
                         [XCUIElement.ElementType.comboBox.rawValue, XCUIElement.ElementType.popUpButton.rawValue])
         ).firstMatch
         try click(list, in: web)
+        let top = "Top (scrolls down)"
         let option = web.descendants(matching: .any).matching(
-            NSPredicate(format: "label == %@ OR title == %@ OR value == %@", "Português", "Português", "Português")
+            NSPredicate(format: "label == %@ OR title == %@ OR value == %@", top, top, top)
         ).firstMatch
-        XCTAssertTrue(option.waitForExistence(timeout: 10), "The language list did not open. \(web.debugDescription)")
-        XCTAssertTrue(web.frame.contains(option.frame), "The language list is outside the window: \(option.frame)")
-        app.typeKey(.escape, modifierFlags: [])
+        checkInsideAndClose(option, of: "position list", in: app)
     }
 
     @MainActor
@@ -107,7 +124,7 @@ final class SettingsUITests: XCTestCase {
         let folder = URL(fileURLWithPath: path, isDirectory: true)
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.path), "Missing recording folder fixture")
         XCTAssertGreaterThan(folder.path.count, 400)
-        web.scroll(byDeltaX: 0, deltaY: 6000)
+        try openSettings("Recording", in: web)
         try click(web.buttons["Open folder"].firstMatch, in: web)
         let unavailable = "Couldn't open the recording folder. Check that it's available."
         let notice = web.descendants(matching: .any).matching(
@@ -135,8 +152,9 @@ final class SettingsUITests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(web.buttons["Settings"].firstMatch.waitForExistence(timeout: 60), "Settings did not load after relaunch")
-        try openGeneralSettings(in: web)
+        try openSettings("Recording", in: web)
         XCTAssertTrue(selected.waitForExistence(timeout: 15), "The recording folder was lost after relaunch")
+        try openSettings("Your data", in: web)
         let backup = output.deletingLastPathComponent().appendingPathComponent("after-relaunch/corneta-config.json")
         try click(web.buttons["Export"].firstMatch, in: web)
         try choose(backup, in: app, saving: true)
@@ -145,7 +163,7 @@ final class SettingsUITests: XCTestCase {
         let saved = URL(fileURLWithPath: try XCTUnwrap(settings["recordVideoDir"] as? String), isDirectory: true)
         XCTAssertEqual(saved.resolvingSymlinksInPath().path, folder.resolvingSymlinksInPath().path)
 
-        web.scroll(byDeltaX: 0, deltaY: 6000)
+        try openSettings("Recording", in: web)
         try click(web.buttons["Open folder"].firstMatch, in: web)
         let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
         XCTAssertTrue(finder.wait(for: .runningForeground, timeout: 15), "Finder did not open")
@@ -183,10 +201,11 @@ final class SettingsUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed, "The app did not leave first-time setup")
         if decline.exists && decline.isHittable { decline.click() }
-        try openGeneralSettings(in: web)
+        try openMenuAndList(in: app)
+        try openSettings("Hotkeys", in: web)
         try setHotkeyWithTheMouse(in: app)
-        try openLanguageList(in: app)
 
+        try openSettings("Your data", in: web)
         let backup = output.appendingPathComponent("corneta-config.json")
         try click(web.buttons["Export"].firstMatch, in: web)
         try choose(backup, in: app, saving: true)

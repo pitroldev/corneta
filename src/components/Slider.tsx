@@ -72,7 +72,8 @@ export function Slider({
           endPreview();
           if (v[0] !== value || onPreview) onChange(v[0]);
         }}
-        className="relative flex h-4 flex-1 cursor-pointer touch-none select-none items-center disabled:cursor-not-allowed"
+        // The line and the thumb take 32 px of touch around the 16 they draw.
+        className="relative flex h-4 flex-1 cursor-pointer touch-none select-none items-center before:absolute before:inset-x-0 before:-inset-y-2 disabled:cursor-not-allowed"
       >
         <RSlider.Track
           style={{ background: track }}
@@ -96,7 +97,7 @@ export function Slider({
                 : undefined
           }
           className={cn(
-            "block size-4 rounded-[3px] border-2 border-brass-ink bg-brass outline-none",
+            "relative block size-4 rounded-[3px] border-2 border-brass-ink bg-brass outline-none after:absolute after:-inset-2.5",
             "pop-sm transition-transform hover:scale-110",
             "focus-visible:ring-2 focus-visible:ring-brass",
           )}

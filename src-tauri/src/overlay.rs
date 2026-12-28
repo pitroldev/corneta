@@ -160,12 +160,20 @@ struct Pages {
 }
 
 impl Pages {
-    fn outdated(&self) -> Vec<&'static str> {
-        let outdated = self.open.iter().filter(|page| page.outdated);
-        let mut surfaces: Vec<_> = outdated.map(|page| page.surface).collect();
+    fn surfaces(&self, wanted: impl Fn(&Page) -> bool) -> Vec<&'static str> {
+        let pages = self.open.iter().filter(|page| wanted(page));
+        let mut surfaces: Vec<_> = pages.map(|page| page.surface).collect();
         surfaces.sort_unstable();
         surfaces.dedup();
         surfaces
+    }
+
+    fn outdated(&self) -> Vec<&'static str> {
+        self.surfaces(|page| page.outdated)
+    }
+
+    fn in_obs(&self) -> Vec<&'static str> {
+        self.surfaces(|page| page.in_obs)
     }
 
     fn asleep(&self, patience: Duration) -> Vec<String> {
@@ -262,6 +270,8 @@ pub struct OverlayInfo {
     pub outdated: Vec<&'static str>,
     /// Overlays that OBS has and only opens after it starts again.
     pub asleep: Vec<String>,
+    /// Overlays OBS has open right now.
+    pub in_obs: Vec<&'static str>,
 }
 
 #[derive(Clone)]
@@ -827,6 +837,7 @@ fn info_for(port: u16) -> OverlayInfo {
         counter_url: counter_url(port),
         outdated: Vec::new(),
         asleep: Vec::new(),
+        in_obs: Vec::new(),
     }
 }
 
@@ -977,6 +988,7 @@ pub fn info(server: &Mutex<OverlayServer>) -> Option<OverlayInfo> {
     (s.handle.is_some() && s.port != 0).then(|| OverlayInfo {
         outdated: pages.outdated(),
         asleep: pages.asleep(TIME_TO_OPEN),
+        in_obs: pages.in_obs(),
         ..info_for(s.port)
     })
 }
@@ -1171,8 +1183,10 @@ mod tests {
         // The streamer may look at the same page in a browser.
         let _tab = open(port, "chat-ws?style=1", own()).await;
         assert_eq!(asleep(), ["counter", "chat"]);
+        assert!(info(&server).unwrap().in_obs.is_empty());
         let page = open_in(OBS, port, "chat-ws?style=1", own()).await;
         assert_eq!(asleep(), ["counter"]);
+        assert_eq!(info(&server).unwrap().in_obs, ["chat"]);
         // Added again while OBS has it open, or closed with OBS after that.
         added_to_obs(&server, &chat_url(port));
         drop(page);

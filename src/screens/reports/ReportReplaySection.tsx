@@ -1,179 +1,143 @@
-import { memo, type ReactNode } from "react";
-import { Play, Video } from "lucide-react";
-import {
-  ReplayPlayer,
-  type ReplayTick,
-  type SeekRequest,
-} from "../../components/ReplayPlayer";
+import { lazy, Suspense, useEffect, useMemo, useState, type Ref } from "react";
+import { Film } from "lucide-react";
+import { ReplayPlayer, type SeekRequest } from "../../components/ReplayPlayer";
 import { Button } from "../../components/ui";
+import { collectMoments, type Moment } from "../../lib/export/moments";
 import { useI18n } from "../../lib/i18n";
-import { useStore } from "../../lib/store";
-import type { SessionData, SessionMarker } from "../../lib/types";
-import { StorySectionHeading } from "./ReportPrimitives";
-import { unrecordedCause } from "./reportUtils";
-import type { ReplayState } from "./useReportModels";
+import { lasted } from "../../lib/liveDays";
+import type { ReplayIndex } from "../../lib/replay";
 import type { ChatPage } from "../../lib/replayChatPage";
+import type { ReportAnalysis } from "../../lib/report";
+import type { SessionData, SessionMarker } from "../../lib/types";
+import { ReportFold } from "./ReportFold";
 
-type ReplayView = ReplayState | "deleted";
+const BatchClipsModal = lazy(() =>
+  import("./BatchClipsModal").then((module) => ({
+    default: module.BatchClipsModal,
+  })),
+);
 
-const UNAVAILABLE_COPY = {
-  empty: {
-    title: "reports.story.replay.emptyTitle",
-    body: "reports.story.replay.emptyBody",
-  },
-  deleted: {
-    title: "reports.story.replay.deletedTitle",
-    body: "reports.story.replay.deletedBody",
-  },
-} as const;
+interface ReplayProps {
+  data: SessionData;
+  analysis: ReportAnalysis;
+  sessionId: string;
+  chat: ChatPage;
+  /** With at least one recorded segment. */
+  replay: ReplayIndex;
+  readChatPage: (epoch: number) => Promise<ChatPage>;
+  seek: SeekRequest | null;
+  onPlayhead: (epoch: number | null) => void;
+  onMarkerAdded: (marker: SessionMarker) => void;
+  onOffsetChange: (offsetMs: number) => void;
+  onRecordingsDeleted: () => void;
+}
 
-const UNRECORDED_COPY = {
-  off: {
-    body: "reports.story.replay.missingBody",
-    action: "reports.story.replay.turnOn",
-  },
-  on: { body: "reports.story.replay.missingOnBody", action: null },
-  disk: {
-    body: "reports.story.replay.missingDiskBody",
-    action: "reports.story.replay.openSettings",
-  },
-  folder: {
-    body: "reports.story.replay.missingFolderBody",
-    action: "reports.story.replay.openSettings",
-  },
-  failed: {
-    body: "reports.story.replay.missingFailedBody",
-    action: "reports.story.replay.openSettings",
-  },
-} as const;
+export function ReportReplaySection({
+  open,
+  onToggle,
+  ref,
+  ...replay
+}: ReplayProps & {
+  open: boolean;
+  onToggle: () => void;
+  ref: Ref<HTMLElement>;
+}) {
+  const { t, fmt } = useI18n();
+  return (
+    <ReportFold
+      title={t("reports.replay.title")}
+      fact={t(
+        replay.chat.total > 0
+          ? "reports.replay.withChat"
+          : "reports.replay.length",
+        { dur: lasted(replay.replay.totalMs / 1000, fmt) },
+      )}
+      open={open}
+      onToggle={onToggle}
+      ref={ref}
+    >
+      <Replay {...replay} />
+    </ReportFold>
+  );
+}
 
-export const ReportReplaySection = memo(function ReportReplaySection({
-  state,
+function Replay({
   data,
+  analysis,
   sessionId,
   chat,
-  replayIndex,
+  replay,
   readChatPage,
-  ticks,
   seek,
   onPlayhead,
   onMarkerAdded,
   onOffsetChange,
   onRecordingsDeleted,
-  recordingsDeleted,
-}: {
-  state: ReplayState;
-  recordingsDeleted: boolean;
-  data: SessionData;
-  sessionId: string;
-  chat: ChatPage;
-  replayIndex: import("../../lib/replay").ReplayIndex | null;
-  readChatPage: (epoch: number) => Promise<ChatPage>;
-  ticks: ReplayTick[];
-  seek: SeekRequest | null;
-  onPlayhead: (timestamp: number | null) => void;
-  onMarkerAdded: (marker: SessionMarker) => void;
-  onOffsetChange: (offsetMs: number) => void;
-  onRecordingsDeleted: () => void;
-}) {
-  const t = useI18n().t;
-  // Only this visit's deletion flag distinguishes a removed recording from a session that never recorded.
-  const view: ReplayView =
-    state === "missing" && recordingsDeleted ? "deleted" : state;
-  // A replay without segments has nothing to play either.
-  const unavailable =
-    UNAVAILABLE_COPY[view === "deleted" ? "deleted" : "empty"];
-  const descriptionKey =
-    view === "ready"
-      ? "reports.story.replay.desc"
-      : view === "empty"
-        ? "reports.story.replay.emptyDesc"
-        : "reports.story.replay.missingDesc";
+}: ReplayProps) {
+  const { t } = useI18n();
+  // The chart follows the video only while there is one on the screen.
+  useEffect(() => () => onPlayhead(null), [onPlayhead]);
+  const ticks = useMemo(
+    () => [
+      ...analysis.events
+        .filter(({ kind }) => kind === "error" || kind === "reconnect")
+        .map(({ t, kind, label }) => ({
+          t,
+          color: kind === "error" ? "#ef4444" : "#f97316",
+          label,
+        })),
+      ...data.markers.map(({ t, label }) => ({ t, color: "#e0b040", label })),
+    ],
+    [analysis.events, data.markers],
+  );
+  const { moments } = useMemo(
+    () => collectMoments(data, analysis.highlights, replay),
+    [data, analysis.highlights, replay],
+  );
+  // The selection points at positions of this list, so it stays as it was when the dialog opened.
+  const [cutting, setCutting] = useState<readonly Moment[] | null>(null);
 
   return (
-    <section className="mt-12" aria-labelledby="report-replay-heading">
-      <StorySectionHeading
-        id="report-replay-heading"
-        icon={Play}
-        title={t("reports.story.replay.title")}
-        description={t(descriptionKey)}
-      />
-      {view === "ready" && replayIndex ? (
-        <div className="mt-5 overflow-hidden rounded-xl bg-night pop [&>h3]:sr-only [&>div]:mb-0">
-          <ReplayPlayer
-            data={data}
-            sessionId={sessionId}
-            initialChatPage={chat}
-            idx={replayIndex}
-            readChatPage={readChatPage}
-            ticks={ticks}
-            seek={seek}
-            onPlayhead={onPlayhead}
-            onMarkerAdded={onMarkerAdded}
-            onOffsetChange={onOffsetChange}
-            onRecordingsDeleted={onRecordingsDeleted}
-          />
-        </div>
-      ) : view === "missing" ? (
-        <Unrecorded reason={data.unrecordedReason} />
-      ) : (
-        <ReplayUnavailable
-          title={t(unavailable.title)}
-          body={t(unavailable.body)}
+    <>
+      <div className="overflow-hidden rounded-xl [&>h3]:sr-only [&>div]:mb-0">
+        <ReplayPlayer
+          data={data}
+          sessionId={sessionId}
+          initialChatPage={chat}
+          idx={replay}
+          readChatPage={readChatPage}
+          ticks={ticks}
+          seek={seek}
+          onPlayhead={onPlayhead}
+          onMarkerAdded={onMarkerAdded}
+          onOffsetChange={onOffsetChange}
+          onRecordingsDeleted={onRecordingsDeleted}
         />
-      )}
-    </section>
-  );
-});
-
-function Unrecorded({ reason }: { reason?: string }) {
-  const t = useI18n().t;
-  const recordsNow = useStore((s) => s.config?.settings.recordVideo ?? false);
-  const setSettingsTab = useStore((s) => s.setSettingsTab);
-  const requestNavigate = useStore((s) => s.requestNavigate);
-  const copy = UNRECORDED_COPY[unrecordedCause(reason, recordsNow)];
-  const openRecordingSettings = () => {
-    setSettingsTab("general");
-    requestNavigate("settings");
-  };
-  return (
-    <ReplayUnavailable
-      title={t("reports.story.replay.missingTitle")}
-      body={t(copy.body)}
-    >
-      {copy.action ? (
-        <Button
-          variant="primary"
-          size="sm"
-          className="mt-3"
-          onClick={openRecordingSettings}
-        >
-          <Video className="size-4" /> {t(copy.action)}
-        </Button>
-      ) : null}
-    </ReplayUnavailable>
-  );
-}
-
-function ReplayUnavailable({
-  title,
-  body,
-  children,
-}: {
-  title: string;
-  body: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="mt-5 flex items-center gap-4 rounded-xl border-2 border-dashed border-border bg-surface-2 p-5 text-sm text-ink-muted">
-      <span className="grid size-11 shrink-0 place-items-center rounded-md bg-surface-3 text-ink-faint">
-        <Play className="size-5" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h3 className="text-base text-ink">{title}</h3>
-        <p className="mt-1">{body}</p>
-        {children}
       </div>
-    </div>
+      <div className="mt-4 flex items-start justify-between gap-6">
+        <p className="max-w-lg text-[13px] text-pretty text-ink-muted">
+          {t("reports.replay.hint")}
+        </p>
+        {moments.length > 0 && (
+          <Button
+            className="shrink-0"
+            title={t("reports.clips.action.hint")}
+            onClick={() => setCutting(moments)}
+          >
+            <Film className="size-4" aria-hidden />
+            {t("reports.clips.action")}
+          </Button>
+        )}
+      </div>
+      {cutting && (
+        <Suspense fallback={null}>
+          <BatchClipsModal
+            moments={cutting}
+            replayIndex={replay}
+            onClose={() => setCutting(null)}
+          />
+        </Suspense>
+      )}
+    </>
   );
 }

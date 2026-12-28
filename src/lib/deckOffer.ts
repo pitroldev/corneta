@@ -18,7 +18,7 @@ function write(value: DeckOfferState): void {
   }
 }
 
-/** Call when a live ends: the first one arms the phone panel offer, later ones leave it alone. */
+/** Call during a live: after the first one, the Live screen offers the phone panel once. */
 export function armDeckOffer(): void {
   if (read() === null) write("pending");
 }

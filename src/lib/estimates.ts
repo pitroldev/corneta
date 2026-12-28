@@ -16,9 +16,9 @@ import { framingKey } from "./reframe";
 const REF_PIXELS_PER_SEC = 1920 * 1080 * 60;
 
 /** Relative transcode cost based on resolution, frame rate, encoder and bitrate. */
-function transcodeCost(p: VideoPreset, encoder: EncoderKind): number {
+function transcodeCost(p: VideoPreset, onHw: boolean): number {
   const pixelFactor = (p.width * p.height * p.fps) / REF_PIXELS_PER_SEC;
-  const encoderWeight = encoder === "software" ? 0.5 : 0.12;
+  const encoderWeight = onHw ? 0.12 : 0.5;
   const bitrateFactor = 0.8 + 0.2 * Math.min(2, p.videoBitrateKbps / 6000);
   return pixelFactor * encoderWeight * bitrateFactor;
 }
@@ -47,32 +47,51 @@ export function smartHybridAction(
     : "copy";
 }
 
+/** What is known of the picture OBS sends. */
+export interface Source {
+  sourceCodec?: VideoCodec;
+  /** Without it, copies count the bitrate Corneta recommends for OBS. */
+  sourceKbps?: number | null;
+  /** The sound a copy keeps; without it, copies count the one Corneta would make. */
+  sourceAudioKbps?: number | null;
+  /** Destinations whose limits this picture passes, which Smart re-encodes. */
+  smartTranscodes?: readonly string[];
+}
+
 export function effectiveAction(
   mode: EncodingMode,
   t: Target,
   sourceCodec: VideoCodec = "h264",
+  smartTranscodes: readonly string[] = [],
 ): EncodingAction {
   if (mode === "passthrough") return "copy";
   if (mode === "per-platform") return "transcode";
-  return (
-    t.encoding.hybridOverride ??
-    smartHybridAction(
-      t.platformId,
-      sourceCodec,
-      t.encoding.sourceFeed ?? "primary",
-    )
-  );
+  if (t.encoding.hybridOverride) return t.encoding.hybridOverride;
+  return smartTranscodes.includes(t.id)
+    ? "transcode"
+    : smartHybridAction(
+        t.platformId,
+        sourceCodec,
+        t.encoding.sourceFeed ?? "primary",
+      );
 }
 
 function recommended(t: Target) {
   return PLATFORMS[t.platformId].recommended;
 }
 
-function renditionKey(t: Target, p: VideoPreset): string {
+/** Destinations with the same key share one encode. `auto` is what the automatic choice uses on this PC. */
+export function renditionKey(
+  t: Target,
+  p: VideoPreset,
+  auto: EncoderKind | null = null,
+): string {
+  const chosen = t.encoding.encoder;
+  const encoder = (chosen === "auto" && auto) || chosen;
   const feed = t.encoding.sourceFeed ?? "primary";
   const rf =
     feed === "primary" && p.height > p.width ? framingKey(t.encoding) : feed;
-  return `${feed}:${p.width}x${p.height}@${p.fps}:${p.videoBitrateKbps}:${p.audioBitrateKbps}:${p.keyframeSec}:${t.encoding.encoder}:${rf}`;
+  return `${feed}:${p.width}x${p.height}@${p.fps}:${p.videoBitrateKbps}:${p.audioBitrateKbps}:${p.keyframeSec}:${encoder}:${rf}`;
 }
 
 /** Only copied primary-feed destinations constrain OBS input bitrate; re-encoded or separate vertical feeds do not. */
@@ -98,6 +117,14 @@ export function lowestCommonDenominator(
     capBy: capBy.name as string | null,
   };
 }
+
+/** What OBS counts for while nobody knows its bitrate: one signal, so the same whatever the mode is. */
+export const assumedKbps = (
+  config: AppConfig,
+  sourceCodec: VideoCodec = "h264",
+): number | null =>
+  lowestCommonDenominator({ ...config, mode: "hybrid" }, sourceCodec)
+    .videoKbps ?? lowestCommonDenominator(config, sourceCodec).videoKbps;
 
 /** Use a shared 20% upload margin across quality and live checks. */
 export function bandFit(
@@ -125,12 +152,15 @@ export interface EngineEstimate {
 /** Resolve auto encoder availability for hardware session counts; assume hardware when unknown. */
 export function estimate(
   config: AppConfig,
-  opts?: { anyHwAvailable?: boolean; sourceCodec?: VideoCodec },
+  opts?: Source & {
+    anyHwAvailable?: boolean;
+    autoEncoder?: EncoderKind | null;
+  },
 ): EngineEstimate {
   const anyHw = opts?.anyHwAvailable ?? true;
   const sourceCodec = opts?.sourceCodec ?? "h264";
   const enabled = config.targets.filter((t) => t.enabled);
-  const lcd = lowestCommonDenominator(config, sourceCodec).videoKbps;
+  const copied = opts?.sourceKbps ?? assumedKbps(config, sourceCodec);
 
   let uploadKbps = 0;
   let transcodeCount = 0;
@@ -140,18 +170,24 @@ export function estimate(
   const seenRenditions = new Set<string>();
 
   for (const t of enabled) {
-    const act = effectiveAction(config.mode, t, sourceCodec);
+    const act = effectiveAction(
+      config.mode,
+      t,
+      sourceCodec,
+      opts?.smartTranscodes,
+    );
     const rec = recommended(t);
     const p = t.encoding.preset ?? rec;
-    const video =
-      act === "copy" && t.encoding.sourceFeed !== "vertical"
-        ? (lcd ?? rec.videoBitrateKbps)
-        : p.videoBitrateKbps;
-    const audio = p.audioBitrateKbps;
+    // Nobody reads the settings of the separate vertical feed.
+    const asSent = act === "copy" && t.encoding.sourceFeed !== "vertical";
+    const video = asSent
+      ? (copied ?? rec.videoBitrateKbps)
+      : p.videoBitrateKbps;
+    const audio = (asSent ? opts?.sourceAudioKbps : null) ?? p.audioBitrateKbps;
     uploadKbps += video + audio;
     if (act === "transcode") {
       transcodeCount++;
-      const key = renditionKey(t, p);
+      const key = renditionKey(t, p, opts?.autoEncoder);
       if (!seenRenditions.has(key)) {
         seenRenditions.add(key);
         const onHw =
@@ -161,7 +197,7 @@ export function estimate(
               ? anyHw
               : true;
         if (onHw) hwTranscodeCount++;
-        load += transcodeCost(p, t.encoding.encoder);
+        load += transcodeCost(p, onHw);
       }
     } else copyCount++;
   }

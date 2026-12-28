@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { engineErrorCause, engineErrorText } from "./engineError";
+import {
+  engineErrorCause,
+  engineErrorTitle,
+  engineErrorWhy,
+} from "./engineError";
 import { en } from "./i18n/en";
+import { es } from "./i18n/es";
 import { pt } from "./i18n/pt";
 
 describe("engineErrorCause", () => {
@@ -23,19 +28,25 @@ describe("engineErrorCause", () => {
   });
 });
 
-describe("engineErrorText", () => {
+describe("the words of a failure", () => {
+  const CAUSES = ["port", "ingest", "generic"] as const;
+
   it("never says a live that fell did not go out", () => {
-    for (const dict of [pt, en])
-      for (const cause of ["port", "ingest", "generic"] as const) {
-        const say = (fell: boolean) => {
-          const { title, hint } = engineErrorText(cause, fell);
-          return [dict[title], hint && dict[hint]].join(" ");
-        };
-        expect(say(true)).toMatch(/caiu|dropped/);
-        expect(say(true)).not.toMatch(
-          /Não entrou|não receberam|Nada foi|Didn't go live|received nothing|Nothing went/,
+    for (const dict of [pt, en, es])
+      for (const cause of CAUSES) {
+        const why = engineErrorWhy(cause, true);
+        const said = [dict[engineErrorTitle(true)], why && dict[why]].join(" ");
+        expect(said).toMatch(/caiu|dropped|cayó/);
+        expect(said).not.toMatch(
+          /Não entrou|Nada foi|Didn't go live|Nothing went|No salió|Nada llegó/,
         );
-        expect(say(false)).not.toBe(say(true));
+        expect(dict[engineErrorTitle(false)]).not.toBe(
+          dict[engineErrorTitle(true)],
+        );
       }
+  });
+
+  it("leaves a failure it cannot name to the engine's own message", () => {
+    expect(engineErrorWhy("generic", false)).toBeNull();
   });
 });

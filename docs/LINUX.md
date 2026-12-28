@@ -20,7 +20,7 @@ Packages are built on Ubuntu 24.04. Both formats were verified on Ubuntu 24.04 a
 
 **Always on top.** Only the desktop can keep a window on top on Wayland. There, the pin of the floating chat opens the desktop's window menu.
 
-**Chat over the game.** **Game mode** puts the floating chat over the game with no background, and clicks go to the game. It works on X11 and on Wayland desktops with the layer shell protocol, such as KDE Plasma, COSMIC, Sway and Hyprland. GNOME does not have it, so the first use of the button there asks to reopen Corneta through X11, with `GDK_BACKEND=x11,wayland`. From then on it opens that way, until you turn off **Chat over the game** in **Settings → General → System**: GNOME can draw X11 programs blurry on a display with a fractional scale. On X11, a window manager without a compositor draws the chat on black. In OBS, capture only the game: a capture of the whole screen shows the chat.
+**Chat over the game.** **Game mode** puts the floating chat over the game with no background, and clicks go to the game. It works on X11 and on Wayland desktops with the layer shell protocol, such as KDE Plasma, COSMIC, Sway and Hyprland. GNOME does not have it, so the first use of the button there asks to reopen Corneta through X11, with `GDK_BACKEND=x11,wayland`. From then on it opens that way, until you turn off **Chat over the game** in **Settings → Corneta on your PC**: GNOME can draw X11 programs blurry on a display with a fractional scale. On X11, a window manager without a compositor draws the chat on black. In OBS, capture only the game: a capture of the whole screen shows the chat.
 
 **Reading questions aloud.** Install `espeak-ng`. The voice plays on the default output of the system.
 

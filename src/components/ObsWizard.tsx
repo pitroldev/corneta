@@ -1,19 +1,22 @@
 import { useRef, useState } from "react";
 import { Check, Plug, X } from "lucide-react";
 import { useT } from "../lib/i18n";
+import { useEncoder } from "../lib/useEncoder";
 import { Modal } from "./Modal";
 import { ObsSetupPanel, type ObsSetupStatus } from "./ObsSetup";
 import { Button } from "./ui";
 
 export function ObsWizard({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const { app, name } = useEncoder();
+  const title = t("golive.obs.setup", { app: name });
   const [status, setStatus] = useState<ObsSetupStatus>("idle");
   // Focus the heading rather than the close button, which is first in DOM order.
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <Modal
-      title={t("encoding.wizard.title")}
+      title={title}
       onClose={onClose}
       className="max-w-xl rounded-xl bg-surface pop"
       initialFocusRef={titleRef}
@@ -30,10 +33,14 @@ export function ObsWizard({ onClose }: { onClose: () => void }) {
               tabIndex={-1}
               className="text-xl outline-none"
             >
-              {t("encoding.wizard.title")}
+              {title}
             </h2>
             <p className="text-xs font-semibold opacity-80">
-              {t("encoding.wizard.subtitle")}
+              {t(
+                app === "obs"
+                  ? "encoding.wizard.subtitle"
+                  : "golive.obs.unset.body",
+              )}
             </p>
           </div>
         </div>

@@ -1,7 +1,132 @@
-import { type ReactNode } from "react";
-import { Badge } from "../../components/ui";
-import { useT } from "../../lib/i18n";
+import * as Collapsible from "@radix-ui/react-collapsible";
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { Toggle } from "../../components/ui";
 import { cn } from "../../lib/utils";
+
+/** One setting: what it is on the left, its control on the right, and `below` whatever needs room. */
+export function SettingRow({
+  id,
+  title,
+  desc,
+  children,
+  below,
+}: {
+  /** The line of `settingLines` this row is, where the search lands. */
+  id?: string;
+  title: ReactNode;
+  desc?: ReactNode;
+  children?: ReactNode;
+  below?: ReactNode;
+}) {
+  return (
+    <div
+      data-setting-row
+      className="border-t border-border-soft py-3 first:border-t-0"
+    >
+      <div className="flex min-h-10 items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <span
+            id={id}
+            tabIndex={-1}
+            className="text-[15px] font-semibold outline-none"
+          >
+            {title}
+          </span>
+          {desc && (
+            <div className="mt-0.5 text-[13px] leading-snug text-ink-muted">
+              {desc}
+            </div>
+          )}
+        </div>
+        {children}
+      </div>
+      {below}
+    </div>
+  );
+}
+
+export function SettingToggle({
+  title,
+  checked,
+  onChange,
+  disabled,
+  ...row
+}: {
+  id?: string;
+  title: string;
+  desc?: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <SettingRow title={title} {...row}>
+      <Toggle
+        checked={checked}
+        onChange={onChange}
+        disabled={disabled}
+        label={title}
+      />
+    </SettingRow>
+  );
+}
+
+/** A line that opens: what is rare or technical in a topic. */
+export function SettingFold({
+  title,
+  desc,
+  startOpen,
+  children,
+}: {
+  title: string;
+  desc?: string;
+  startOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible.Root
+      defaultOpen={startOpen}
+      className="border-t border-border-soft first:border-t-0"
+    >
+      <Collapsible.Trigger className="group flex min-h-16 w-full items-center gap-4 py-3 text-left">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">{title}</span>
+          {desc && (
+            <span className="mt-0.5 block text-[13px] leading-snug text-ink-muted">
+              {desc}
+            </span>
+          )}
+        </span>
+        <ChevronRight
+          aria-hidden
+          className="size-5 shrink-0 text-ink-faint transition-transform group-hover:text-ink group-data-[state=open]:rotate-90"
+        />
+      </Collapsible.Trigger>
+      <Collapsible.Content>{children}</Collapsible.Content>
+    </Collapsible.Root>
+  );
+}
+
+/** The small print that closes a topic. */
+export function SettingNote({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p
+      className={cn(
+        "border-t border-border-soft pt-3 text-xs leading-relaxed text-ink-faint",
+        className,
+      )}
+    >
+      {children}
+    </p>
+  );
+}
 
 export function Field({
   label,
@@ -15,110 +140,5 @@ export function Field({
       {label}
       {children}
     </label>
-  );
-}
-
-export function SubSettings({ children }: { children: ReactNode }) {
-  return (
-    <div className="-mt-1 mb-3 ml-1 rounded-md border-l-2 border-brass/30 bg-surface-2/40 px-3">
-      {children}
-    </div>
-  );
-}
-
-export function SecurityFeature({
-  preview,
-  on,
-  title,
-  desc,
-  badge,
-  children,
-}: {
-  preview: ReactNode;
-  on: boolean;
-  title: React.ReactNode;
-  desc: string;
-  badge?: ReactNode;
-  children: ReactNode;
-}) {
-  const t = useT();
-  return (
-    <div data-setting-row className="flex items-center gap-4 py-4">
-      <div
-        className={cn(
-          "relative aspect-video w-32 shrink-0 overflow-hidden rounded-md transition",
-          on
-            ? "pop-brass ring-2 ring-brass"
-            : "opacity-60 grayscale ring-1 ring-border",
-        )}
-      >
-        {preview}
-        {!on && (
-          <div className="absolute inset-0 grid place-items-center bg-night/45">
-            <span className="rounded-sm bg-surface-3/90 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-ink-faint">
-              {t("settings.safety.state.off")}
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2 font-display font-bold">
-          {title}
-          {badge}
-          {on && (
-            <Badge tone="brass" className="text-[10px]">
-              {t("settings.safety.state.armed")}
-            </Badge>
-          )}
-        </div>
-        <div className="mt-0.5 text-sm text-ink-muted">{desc}</div>
-      </div>
-      <div className="shrink-0">{children}</div>
-    </div>
-  );
-}
-
-export function SettingRow({
-  title,
-  desc,
-  badge,
-  children,
-}: {
-  title: React.ReactNode;
-  desc?: string;
-  badge?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      data-setting-row
-      className="flex items-center justify-between gap-4 py-3.5"
-    >
-      <div>
-        <div className="flex items-center gap-2 font-display font-bold">
-          {title}
-          {badge}
-        </div>
-        {desc && (
-          <div className="mt-0.5 max-w-xl text-sm text-ink-muted">{desc}</div>
-        )}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-export function RecordGroup({
-  icon,
-  children,
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-2 text-xs font-extrabold tracking-wide text-ink-faint uppercase [&>svg]:text-brass">
-      {icon}
-      {children}
-    </div>
   );
 }

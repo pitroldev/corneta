@@ -14,7 +14,12 @@ import {
 import { api } from "../lib/api";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
-import { byHandTitleKey, ENCODER_APPS, encoderApp } from "../lib/encoder";
+import {
+  byHandTitleKey,
+  ENCODER_APPS,
+  encoderApp,
+  OBS_DOWNLOAD_URL,
+} from "../lib/encoder";
 import { obsEnvSignature, obsLights } from "../lib/obsLights";
 import { draftInputProps, useDraft } from "../lib/useDraft";
 import { useFocusRescue } from "../lib/useFocusRescue";
@@ -183,8 +188,6 @@ function ObsMenuHint() {
     </div>
   );
 }
-
-const OBS_DOWNLOAD_URL = "https://obsproject.com/download";
 
 const ENCODER_OPTION: Record<
   EncoderApp,

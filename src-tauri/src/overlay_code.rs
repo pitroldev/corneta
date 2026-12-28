@@ -86,7 +86,7 @@ fn surface_of(key: &str) -> Option<&str> {
     match key.split_once('.') {
         Some(("alerts", kind)) => is_name(kind).then_some("alerts"),
         Some(_) => None,
-        None => matches!(key, "chat" | "alerts" | "highlight" | "counter").then_some(key),
+        None => crate::overlay_look::is_surface(key).then_some(key),
     }
 }
 

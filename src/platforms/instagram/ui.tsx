@@ -1,18 +1,17 @@
 import { Check, ExternalLink, Hand } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { SignOut } from "../../components/platforms/SignOut";
 import {
   QuickConnect,
   useCanLogin,
 } from "../../components/platforms/TargetConnect";
-import { Button, PlatformGlyph } from "../../components/ui";
-import { bold, useI18n, useT, type MessageKey } from "../../lib/i18n";
+import { Button } from "../../components/ui";
+import { bold, useT, type MessageKey } from "../../lib/i18n";
 import { comesWithAccount } from "../../lib/readiness";
-import { announceSignOut } from "../../lib/signOut";
 import { useStore } from "../../lib/store";
 import type { Target } from "../../lib/types";
 import { useReadinessContext } from "../../lib/useReadiness";
 import { openExternal } from "../../lib/utils";
-import { useAccountAction } from "../../screens/chat/useAccountAction";
 import type { DestinationUi, GuideProps } from "../destinationUi";
 
 // Instagram has no stable link to its producer page: a visitor without access lands on an error.
@@ -49,15 +48,6 @@ function Step({
   );
 }
 
-function Card({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-4 rounded-lg bg-surface-2 p-4">
-      <PlatformGlyph id="instagram" size={44} />
-      {children}
-    </div>
-  );
-}
-
 function ConnectCard({
   target,
   onPaste,
@@ -67,32 +57,23 @@ function ConnectCard({
 }) {
   const t = useT();
   return (
-    <Card>
-      <div className="min-w-0 flex-1">
-        <h4 className="font-display text-lg font-extrabold leading-tight">
-          {t("platforms.instagram.connect.title")}
-        </h4>
-        <p className="mb-3 mt-1 text-sm text-ink-muted">
-          {t("platforms.instagram.connect.needs")}
-        </p>
-        <QuickConnect target={target} size="md" onPaste={onPaste} />
-      </div>
-    </Card>
+    <div className="rounded-md bg-surface-2 p-4">
+      <h4 className="font-display text-lg font-extrabold leading-tight">
+        {t("platforms.instagram.connect.title")}
+      </h4>
+      <p className="mb-3 mt-1 text-sm text-ink-muted">
+        {t("platforms.instagram.connect.needs")}
+      </p>
+      <QuickConnect target={target} size="md" onPaste={onPaste} />
+    </div>
   );
 }
 
 function ConnectedCard() {
-  const { t, locale } = useI18n();
+  const t = useT();
   const username = useStore((s) => s.chatLogin.instagram.login);
-  const accountLogout = useStore((s) => s.accountLogout);
-  const { busy, run } = useAccountAction();
-  const signOut = async () =>
-    announceSignOut("instagram", await accountLogout("instagram"), {
-      t,
-      locale,
-    });
   return (
-    <Card>
+    <div className="flex items-start gap-4 rounded-md bg-surface-2 p-4">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
           {username && (
@@ -112,21 +93,13 @@ function ConnectedCard() {
           {t("platforms.instagram.connected.limit")}
         </p>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        loading={busy}
-        disabled={busy}
-        onClick={() => void run(signOut)}
-      >
-        {t("chat.loginrow.signout")}
-      </Button>
-    </Card>
+      <SignOut account="instagram" />
+    </div>
   );
 }
 
 function Guide({ target, pasting, onPaste, children }: GuideProps) {
-  const canLogin = useCanLogin(target.platformId);
+  const canLogin = useCanLogin(target);
   const signedIn = useStore((s) => s.chatLogin.instagram.state === "connected");
   const targets = useStore((s) => s.config!.targets);
   const ctx = useReadinessContext();

@@ -1,12 +1,20 @@
-import { Pin, Vote } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { BarChart2, ChevronDown, Pin } from "lucide-react";
 import { ChatFragments } from "../../components/ChatFragments";
 import { PlatformGlyph } from "../../components/ui";
+import { pollResult } from "../../lib/chatPoll";
 import { useI18n, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
-import { chatSideKey, type ChatSide } from "../../lib/store/types";
-import type { ChatModes, ChatPlatform, ChatPoll } from "../../lib/types";
+import { chatSideKey } from "../../lib/store/types";
+import type {
+  ChatMessage,
+  ChatModes,
+  ChatPlatform,
+  ChatPoll,
+} from "../../lib/types";
+import { cn } from "../../lib/utils";
 
-/** Pinned messages and running polls of the visible sources, above the feed. */
+/** Pinned messages and running polls of the visible sources, one line each above the feed. */
 export function PinnedAndPolls({
   platformFilter,
   images,
@@ -16,108 +24,203 @@ export function PinnedAndPolls({
 }) {
   const side = useStore((s) => s.chatSide);
   const shown = Object.values(side).filter(
-    (s) =>
-      (s.pin || s.poll) &&
-      (!platformFilter || platformFilter[s.platform as ChatPlatform]),
+    ({ platform }) =>
+      !platformFilter || platformFilter[platform as ChatPlatform],
   );
-  if (shown.length === 0) return null;
+  if (!shown.some(({ pin, poll }) => pin || poll)) return null;
   return (
-    <div className="flex max-h-[min(9rem,35%)] shrink-0 flex-col gap-1 overflow-y-auto border-b border-border-soft p-1.5">
-      {shown.map((s) => (
-        <SideEntries
-          key={chatSideKey(s.platform, s.source)}
-          side={s}
-          images={images}
-        />
-      ))}
+    <div className="max-h-3/5 shrink-0 divide-y divide-border-soft overflow-y-auto border-b border-border-soft bg-surface-2/60 text-[13px] text-ink-muted">
+      {shown.map(
+        ({ platform, source, pin }) =>
+          pin && (
+            <PinnedLine
+              key={chatSideKey(platform, source)}
+              pin={pin}
+              images={images}
+            />
+          ),
+      )}
+      {shown.map(
+        ({ platform, source, poll }) =>
+          poll && (
+            <PollLine
+              key={chatSideKey(platform, source)}
+              platform={platform as ChatPlatform}
+              poll={poll}
+            />
+          ),
+      )}
     </div>
   );
 }
 
-function SideEntries({ side, images }: { side: ChatSide; images: boolean }) {
+/** One line that opens to the rest of what it says. */
+function OpenLine({
+  icon: Icon,
+  platform,
+  label,
+  about,
+  action,
+  summary,
+  children,
+}: {
+  icon: typeof Pin;
+  platform: ChatPlatform;
+  label: string;
+  /** What only the open line says next to its label. */
+  about?: string;
+  /** What a click on the closed line shows, in words where there is room for them. */
+  action: string;
+  summary: ReactNode;
+  children: ReactNode;
+}) {
   const t = useT();
+  const [open, setOpen] = useState(false);
   return (
-    <>
-      {side.pin && (
-        <div className="flex items-start gap-2 rounded-md bg-surface-2 px-2 py-1 text-xs">
-          <Pin className="mt-0.5 size-3.5 shrink-0 text-brass" aria-hidden />
-          <PlatformGlyph id={side.platform as ChatPlatform} size={15} />
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-              {t("chat.pin.label")}
-              {side.pin.note ? ` · ${side.pin.note}` : ""}
-            </div>
-            <span
-              className="font-bold"
-              style={side.pin.color ? { color: side.pin.color } : undefined}
-            >
-              {side.pin.author}
-            </span>{" "}
-            <span className="break-words text-ink-muted">
-              <ChatFragments fragments={side.pin.fragments} images={images} />
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="group flex h-9 w-full items-center gap-2 px-3 text-left hover:bg-surface-2"
+      >
+        <Icon className="size-4 shrink-0 text-brass" aria-hidden />
+        <PlatformGlyph id={platform} size={15} />
+        {open ? (
+          <span className="min-w-0 flex-1 truncate">
+            <b className="text-ink">{label}</b>
+            {about && ` · ${about}`}
+          </span>
+        ) : (
+          <>
+            <span className="sr-only">{label}</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              {summary}
             </span>
-          </div>
+          </>
+        )}
+        <span className="flex shrink-0 items-center gap-1 font-bold group-hover:text-ink">
+          <span className="sr-only @min-[28rem]/feed:not-sr-only">
+            {open ? t("chat.side.close") : action}
+          </span>
+          <ChevronDown
+            className={cn("size-4 transition-transform", open && "rotate-180")}
+            aria-hidden
+          />
+        </span>
+      </button>
+      {open && (
+        <div data-selectable className="px-3 pt-0.5 pb-3 wrap-anywhere">
+          {children}
         </div>
       )}
-      {side.poll && <PollCard platform={side.platform} poll={side.poll} />}
-    </>
-  );
-}
-
-function PollCard({ platform, poll }: { platform: string; poll: ChatPoll }) {
-  const { t, tp } = useI18n();
-  const total =
-    poll.total ?? poll.options.reduce((sum, o) => sum + (o.votes ?? 0), 0);
-  const share = (o: ChatPoll["options"][number]) =>
-    o.percent ?? (total > 0 && o.votes != null ? (o.votes / total) * 100 : 0);
-  return (
-    <div className="rounded-md bg-surface-2 px-2 py-1 text-xs">
-      <div className="flex items-center gap-2">
-        <Vote className="size-3.5 shrink-0 text-info" aria-hidden />
-        <PlatformGlyph id={platform as ChatPlatform} size={15} />
-        <span className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-          {t(
-            poll.kind === "prediction"
-              ? "chat.poll.prediction"
-              : "chat.poll.poll",
-          )}
-          {poll.ended ? ` · ${t("chat.poll.ended")}` : ""}
-        </span>
-        {total > 0 && (
-          <span className="ml-auto text-[11px] text-ink-faint">
-            {tp("chat.poll.votes", total)}
-          </span>
-        )}
-      </div>
-      <div className="font-bold">{poll.question}</div>
-      <div className="mt-0.5 flex flex-col gap-0.5">
-        {poll.options.map((o, i) => {
-          const pct = Math.round(share(o));
-          return (
-            <div
-              key={i}
-              className="relative overflow-hidden rounded bg-surface-3"
-            >
-              <div
-                className="absolute inset-y-0 left-0 bg-info/25"
-                style={{ width: `${pct}%` }}
-                aria-hidden
-              />
-              <div className="relative flex justify-between gap-2 px-1.5 text-[11px] leading-4">
-                <span className="truncate">{o.label}</span>
-                <span className="shrink-0 tabular-nums text-ink-muted">
-                  {pct}%
-                </span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
 
-/** The restrictions a source reports, as small chips beside its status. */
+function PinnedLine({ pin, images }: { pin: ChatMessage; images: boolean }) {
+  const t = useT();
+  const author = <b className="text-ink">{pin.author}</b>;
+  // A link inside the button that opens the line could not be followed.
+  const plain = pin.fragments.map((part) =>
+    part.kind === "link" ? { ...part, kind: "text" as const } : part,
+  );
+  return (
+    <OpenLine
+      icon={Pin}
+      platform={pin.platform}
+      label={t("chat.pin.label")}
+      about={pin.note}
+      action={t("chat.pin.open")}
+      summary={
+        <span className="truncate [&_img]:h-[1.4em]">
+          {author} <ChatFragments fragments={plain} images={images} />
+        </span>
+      }
+    >
+      {author} <ChatFragments fragments={pin.fragments} images={images} />
+    </OpenLine>
+  );
+}
+
+function PollLine({
+  platform,
+  poll,
+}: {
+  platform: ChatPlatform;
+  poll: ChatPoll;
+}) {
+  const { t, tp } = useI18n();
+  const { total, shares, leader } = pollResult(poll);
+  const front = leader !== null && {
+    option: poll.options[leader].label,
+    pct: shares[leader],
+  };
+  return (
+    <OpenLine
+      icon={BarChart2}
+      platform={platform}
+      label={t(
+        poll.kind === "prediction" ? "chat.poll.prediction" : "chat.poll.poll",
+      )}
+      about={[
+        total > 0 && tp("chat.poll.votes", total),
+        poll.ended && t("chat.poll.ended"),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      action={t("chat.poll.open")}
+      summary={
+        <>
+          <b className="min-w-0 truncate text-ink">{poll.question}</b>
+          <span className="max-w-[60%] shrink-0 truncate">
+            {front ? (
+              <>
+                <span className="@min-[28rem]/feed:hidden">
+                  {front.option} {front.pct}%
+                </span>
+                <span className="hidden @min-[28rem]/feed:inline">
+                  {t(poll.ended ? "chat.poll.won" : "chat.poll.leading", front)}
+                </span>
+              </>
+            ) : (
+              t(shares.some(Boolean) ? "chat.poll.tied" : "chat.poll.noVotes")
+            )}
+          </span>
+        </>
+      }
+    >
+      <b className="text-ink">{poll.question}</b>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {poll.options.map((option, i) => (
+          <li
+            key={i}
+            className="relative flex min-h-6 items-center justify-between gap-2 overflow-hidden rounded-sm bg-surface-3 px-2 text-xs"
+          >
+            <span
+              className="absolute inset-y-0 left-0 bg-info/35"
+              style={{ width: `${shares[i]}%` }}
+              aria-hidden
+            />
+            <span
+              className={cn(
+                "relative min-w-0 text-ink",
+                i === leader && "font-bold",
+              )}
+            >
+              {option.label}
+            </span>
+            <span className="relative shrink-0 tabular-nums text-ink-muted">
+              {shares[i]}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </OpenLine>
+  );
+}
+
+/** The restrictions a source reports, as small chips. */
 export function ModeChips({ modes }: { modes?: ChatModes }) {
   const t = useT();
   if (!modes) return null;
@@ -134,17 +237,12 @@ export function ModeChips({ modes }: { modes?: ChatModes }) {
         ? t("chat.modes.followersOnlyFor", { n: modes.followersOnly })
         : t("chat.modes.followersOnly"),
     );
-  if (chips.length === 0) return null;
-  return (
-    <>
-      {chips.map((c) => (
-        <span
-          key={c}
-          className="rounded-sm bg-surface-3 px-1.5 text-[10px] font-semibold uppercase leading-5 tracking-wide text-ink-faint"
-        >
-          {c}
-        </span>
-      ))}
-    </>
-  );
+  return chips.map((chip) => (
+    <span
+      key={chip}
+      className="rounded-sm bg-surface-3 px-1.5 text-xs font-semibold leading-5 text-ink-muted"
+    >
+      {chip}
+    </span>
+  ));
 }

@@ -1,6 +1,8 @@
 import type { I18n, MessageKey } from "./i18n";
 import type { AppSettings, EncoderApp, ObsEnvironment } from "./types";
 
+export const OBS_DOWNLOAD_URL = "https://obsproject.com/download";
+
 export const ENCODER_APPS: readonly EncoderApp[] = [
   "obs",
   "streamlabs",

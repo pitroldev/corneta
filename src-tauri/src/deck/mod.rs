@@ -104,7 +104,7 @@ pub struct Hub {
     obs_state: Arc<Mutex<LinkState>>,
     obs_requests: Mutex<std::sync::mpsc::Sender<LinkRequest>>,
     obs_alive: Arc<AtomicBool>,
-    desktop_requests: Mutex<HashMap<String, oneshot::Sender<Result<(), String>>>>,
+    desktop_requests: Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>,
     failures: Mutex<HashMap<IpAddr, (usize, Instant)>>,
     build: Build,
 }

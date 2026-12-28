@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  addressSource,
   PLATFORMS,
   PLATFORM_LIST,
   SETUP_PLATFORMS,
@@ -53,6 +54,14 @@ describe("destination catalog", () => {
       expect(p.keyUrl).toBeTruthy();
       expect(INGEST_URL_RE.test(p.ingestUrl)).toBe(true);
     }
+  });
+
+  it("knows which addresses only the streamer has", () => {
+    const from = (source: string) =>
+      ids.filter((id) => addressSource(PLATFORMS[id]) === source);
+    expect(from("streamer")).toEqual(["tiktok", "x", "instagram", "custom"]);
+    expect(from("suggested")).toEqual(["kick"]);
+    expect(from("fixed")).toEqual(["twitch", "youtube", "facebook"]);
   });
 
   it("a new configuration starts with Twitch and YouTube", () => {

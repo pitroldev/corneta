@@ -27,12 +27,7 @@ export function ReopenForGame() {
   };
   return (
     <>
-      <Button
-        variant="subtle"
-        size="sm"
-        onClick={() => setAsking(true)}
-        title={t(GAME_CHAT_TITLE)}
-      >
+      <Button onClick={() => setAsking(true)} title={t(GAME_CHAT_TITLE)}>
         <Gamepad2 className="size-4" /> {t("chat.game.enter")}
       </Button>
       {asking && (

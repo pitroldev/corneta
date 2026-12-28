@@ -111,9 +111,9 @@ describe("estimate", () => {
       anyHwAvailable: false,
     });
     expect(noHw.hwTranscodeCount).toBe(0);
-    // Load estimation still weights the raw auto encoder as hardware; availability affects session counts only.
+    // Without a card, "auto" falls on the processor, which weighs more.
     expect(withHw.load).toBeGreaterThan(0);
-    expect(noHw.load).toBe(withHw.load);
+    expect(noHw.load).toBeGreaterThan(withHw.load);
   });
 
   it("computes upload and shared GPU session count when OBS sends HEVC or AV1 in hybrid mode", () => {
@@ -126,6 +126,35 @@ describe("estimate", () => {
       expect(est.hwTranscodeCount).toBe(1);
       expect(est.uploadKbps).toBe(9000 + 192 + 2 * (6000 + 160));
     }
+  });
+
+  it("counts what OBS really sends to the destinations that get a copy", () => {
+    const c = cfg("passthrough", ["twitch", "youtube"]);
+    const audio = 160 + 192;
+    expect(estimate(c).uploadKbps).toBe(2 * 6000 + audio);
+    expect(estimate(c, { sourceKbps: 8000 }).uploadKbps).toBe(2 * 8000 + audio);
+    expect(estimate(c, { sourceKbps: null }).uploadKbps).toBe(2 * 6000 + audio);
+  });
+
+  it("counts an unknown OBS bitrate the same in every mode, so they can be compared", () => {
+    const upload = (mode: EncodingMode) =>
+      estimate(cfg(mode, ["twitch", "tiktok"])).uploadKbps;
+    const audio = 160 + 128;
+    expect(upload("hybrid")).toBe(6000 + 3000 + audio);
+    expect(upload("passthrough")).toBe(2 * 6000 + audio);
+    const alone = cfg("passthrough", ["tiktok"]);
+    expect(estimate(alone).uploadKbps).toBe(3000 + 128);
+  });
+
+  it("re-encodes only in Smart what passes the limits of a destination", () => {
+    const c = cfg("hybrid", ["twitch", "youtube"]);
+    const source = { sourceKbps: 12000, smartTranscodes: [c.targets[0].id] };
+    const smart = estimate(c, source);
+    expect(smart.transcodeCount).toBe(1);
+    expect(smart.uploadKbps).toBe(6000 + 160 + 12000 + 192);
+    expect(estimate({ ...c, mode: "passthrough" }, source).transcodeCount).toBe(
+      0,
+    );
   });
 
   it("reports zero GPU transcode load when a portrait destination uses the dedicated vertical feed", () => {

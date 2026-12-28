@@ -379,11 +379,17 @@ pub struct Settings {
     pub chat_auto_connect: bool,
     #[serde(default = "default_popout_tab")]
     pub chat_popout_tab: String,
+    /// Opt-in: chat and alerts in panels of their own instead of one mixed feed.
+    #[serde(default)]
+    pub chat_popout_split: bool,
     #[serde(default)]
     pub chat_show_alerts_panel: bool,
     /// Loopback-only server with a stable URL between restarts.
     #[serde(default)]
     pub overlay_enabled: bool,
+    /// Overlays taken off the screen without touching OBS, by name.
+    #[serde(default)]
+    pub overlay_off: Vec<String>,
     #[serde(default = "default_true")]
     pub overlay_sound: bool,
     /// top | bottom | center | top-left | top-right | bottom-left | bottom-right
@@ -669,8 +675,10 @@ impl Default for Settings {
             stream_overrides: StreamOverrides::new(),
             chat_auto_connect: true,
             chat_popout_tab: default_popout_tab(),
+            chat_popout_split: false,
             chat_show_alerts_panel: false,
             overlay_enabled: false,
+            overlay_off: Vec::new(),
             overlay_sound: true,
             overlay_position: default_overlay_position(),
             overlay_port: default_overlay_port(),

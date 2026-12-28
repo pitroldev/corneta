@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 
 use super::domain::{
@@ -627,4 +628,20 @@ fn bundled_ffmpeg_accepts_and_decodes_the_recording() {
     let _ = std::fs::remove_file(source);
     let _ = std::fs::remove_file(recorded);
     let _ = std::fs::remove_dir(dir);
+}
+
+#[test]
+fn a_recorder_still_closing_its_file_never_takes_the_one_of_the_next_live() {
+    use super::ffmpeg::{put_recorder, take_recorder};
+    let own = |pid: &u32| *pid;
+    let mut children = HashMap::from([("twitch".to_owned(), 1)]);
+    put_recorder(&mut children, 10, own);
+    put_recorder(&mut children, 20, own);
+    // Both tasks still find the process they wait for, and a stop finds the newest one.
+    assert_eq!(children.get(super::RECORDER_KEY), Some(&20));
+    assert_eq!(take_recorder(&mut children, 10, own), Some(10));
+    assert_eq!(take_recorder(&mut children, 10, own), None);
+    assert_eq!(children.get(super::RECORDER_KEY), Some(&20));
+    assert_eq!(take_recorder(&mut children, 20, own), Some(20));
+    assert_eq!(children, HashMap::from([("twitch".to_owned(), 1)]));
 }

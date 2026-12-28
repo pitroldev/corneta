@@ -1,28 +1,31 @@
 import { create } from "zustand";
-import { api, IS_TAURI, START_CANCELLED } from "./api";
+import { api } from "./api";
 import { encoderApp } from "./encoder";
 import * as cfgOps from "./configOps";
 import { createChatSlice } from "./store/chat";
+import { createLiveSlice } from "./store/live";
 import { createNavigationSlice } from "./store/navigation";
 import { createOauthSlice } from "./store/oauth";
 import type { State, T } from "./store/types";
 import { addStep, capture } from "./telemetry";
 import {
-  createTelemetryId,
   fpsBucket,
-  isUuid,
   normalizeErrorCode,
   resolutionBucket,
-  type SafePlatform,
 } from "./telemetry-schema";
 import { toast } from "./toast";
-import type { AppConfig, EncoderInfo, EngineSnapshot, Target } from "./types";
+import type {
+  AppConfig,
+  EncoderInfo,
+  EngineSnapshot,
+  ObsCheck,
+  Target,
+} from "./types";
 import { errMsg, uid } from "./utils";
 import { createObsCoordinator, ObsConfigSaveError } from "./obsCoordinator";
 
-import { liveTargetsSignature } from "./liveTargets";
+import { addBitrates, liveTargetsSignature, markDrops } from "./liveTargets";
 export const EMPTY_TARGETS: Target[] = [];
-let pendingRemoval: { target: Target; index: number } | null = null;
 
 // Share one encoder probe per webview to avoid duplicate FFmpeg processes.
 let encoderLoadPromise: Promise<EncoderInfo[]> | null = null;
@@ -42,6 +45,16 @@ export function downTargets(snapshot: EngineSnapshot): number {
       t.state === "signal-lost",
   ).length;
 }
+
+/** Two answers of OBS about the same picture; what it sends needs no new read. */
+const samePicture = (before: State["obs"], now: ObsCheck) =>
+  before !== null &&
+  before !== "loading" &&
+  before.reachable === now.reachable &&
+  before.width === now.width &&
+  before.height === now.height &&
+  before.fps === now.fps &&
+  before.videoCodec === now.videoCodec;
 
 let prefetched: Promise<AppConfig> | undefined;
 export function prefetchConfig() {
@@ -111,8 +124,18 @@ export const useStore = create<State>((set, get) => {
   let saving = false;
   let saveFailed = false;
   let translate: T | null = null;
-  let liveOperation: { id: string } | null = null;
-  const flushSave = () => saveChain;
+  let obsReads = 0;
+  let newestObsRead = 0;
+  const keyChanged = () =>
+    set(({ keyChanges }) => ({ keyChanges: keyChanges + 1 }));
+  const flushSave = async () => {
+    // Whoever waits reads the file next, so it also needs the edits that arrive meanwhile.
+    let pending: Promise<void>;
+    do {
+      pending = saveChain;
+      await pending;
+    } while (pending !== saveChain);
+  };
   const confirmSaved = (config: AppConfig) => {
     savedConfig = config;
     saveRevision = config.revision;
@@ -179,12 +202,7 @@ export const useStore = create<State>((set, get) => {
 
   const obs = createObsCoordinator({
     async flushSave() {
-      // New edits can arrive while awaiting persistence; OBS must see the latest saved value.
-      let pending: Promise<void>;
-      do {
-        pending = saveChain;
-        await pending;
-      } while (pending !== saveChain);
+      await flushSave();
       if (saveFailed) throw new ObsConfigSaveError();
     },
     configKey() {
@@ -195,20 +213,45 @@ export const useStore = create<State>((set, get) => {
     check: () => api.obsCheck(),
     configure: () => api.obsAutoconfigure(),
   });
+  const publishObs = (now: ObsCheck, force = false) => {
+    const before = get().obs;
+    set({ obs: now });
+    if (force || !samePicture(before, now)) void get().refreshObsStream();
+  };
+  const readObs = async () => {
+    const now = await obs.check(true);
+    publishObs(now);
+    return now;
+  };
+  const live = createLiveSlice(
+    { set, get, persist, flushSave },
+    {
+      saveFailure: () =>
+        saveFailed
+          ? (translate?.("core.config.saveFailed") ?? "config_save_failed")
+          : null,
+      readObs,
+      say: (key) => translate?.(key) ?? key,
+    },
+  );
 
   return {
     ...createOauthSlice({ set, get, persist, flushSave }),
     ...createChatSlice({ set, get, persist, flushSave }),
     ...createNavigationSlice({ set, get, persist, flushSave }),
+    ...live.slice,
     loaded: false,
     bootError: null,
     config: null,
     snapshot: EMPTY_SNAPSHOT,
     downCount: 0,
-    onAirCount: 0,
     totalKbps: 0,
     targetsSignature: "[]",
     targetStates: [],
+    errorClosed: false,
+    closeError: () => set({ errorClosed: true, refusal: null }),
+    losses: {},
+    bitrates: {},
     encoders: [],
     encodersError: false,
     uploadMbps: cachedUpload(),
@@ -274,12 +317,16 @@ export const useStore = create<State>((set, get) => {
     bindEngine(t) {
       const onVideoStall = () => toast.error(t("core.video.stalled"));
       return api.subscribe((snapshot) => {
+        const news = live.hear(snapshot);
+        if (!news) return;
         const previousSnapshot = get().snapshot;
         const prev = previousSnapshot.state;
-        const operationId = isUuid(snapshot.operationId)
-          ? snapshot.operationId
-          : liveOperation?.id;
         const targets = Object.values(snapshot.targets);
+        // What the destinations of the last live went through says nothing about this one.
+        const { losses, bitrates } =
+          prev === "live" || prev === "starting"
+            ? get()
+            : { losses: {}, bitrates: {} };
         const before = get().targetStates;
         const targetStates =
           before.length === targets.length &&
@@ -295,35 +342,38 @@ export const useStore = create<State>((set, get) => {
                 targetId,
                 state,
               }));
-        let totalKbps = 0,
-          onAirCount = 0;
+        let totalKbps = 0;
         for (const item of targets) {
-          if (item.state === "brb" || item.state === "live") {
-            onAirCount++;
+          if (item.state === "brb" || item.state === "live")
             totalKbps += item.bitrateKbps ?? 0;
-          }
         }
         set({
+          ...news,
           snapshot,
           targetStates,
-          onAirCount,
+          ...(snapshot.state !== "error" && { errorClosed: false }),
+          losses: markDrops(
+            losses,
+            previousSnapshot.targets,
+            snapshot.targets,
+            Date.now(),
+          ),
+          bitrates: addBitrates(
+            bitrates,
+            previousSnapshot.targets,
+            snapshot.targets,
+          ),
           totalKbps,
           downCount: downTargets(snapshot),
           targetsSignature:
             targetStates === before
               ? get().targetsSignature
               : liveTargetsSignature(snapshot.targets),
-          ...(isUuid(operationId) ? { lastOperationId: operationId } : {}),
         });
-        if (prev !== "live" && snapshot.state === "live" && operationId)
-          addStep("live_became_active", { operation_id: operationId });
-        if (
-          liveOperation &&
-          (snapshot.state === "error" || snapshot.state === "stopped")
-        )
-          liveOperation = null;
         if (prev !== "live" && snapshot.state === "live") {
           const s = get();
+          if (s.lastOperationId)
+            addStep("live_became_active", { operation_id: s.lastOperationId });
           const st = s.config?.settings;
           const hasSources =
             (st?.chatSources ?? []).some((x) => x.enabled && x.value.trim()) ||
@@ -374,7 +424,10 @@ export const useStore = create<State>((set, get) => {
       if (!config) return;
       const { config: next, removed } = cfgOps.removeTarget(config, id);
       // Keep the vault key so undo can restore the destination completely.
-      if (removed) pendingRemoval = removed;
+      if (removed)
+        set({
+          removedTarget: { ...removed, profileId: config.activeProfileId },
+        });
       persist(next);
     },
     async joinTarget(id) {
@@ -406,11 +459,13 @@ export const useStore = create<State>((set, get) => {
       const next = cfgOps.moveTarget(config, id, dir);
       if (next !== config) persist(next);
     },
+    removedTarget: null,
     undoRemoveTarget() {
-      const config = get().config;
-      if (!config || !pendingRemoval) return;
-      const { target, index } = pendingRemoval;
-      pendingRemoval = null;
+      const { config, removedTarget } = get();
+      if (!config || removedTarget?.profileId !== config.activeProfileId)
+        return;
+      set({ removedTarget: null });
+      const { target, index } = removedTarget;
       persist(cfgOps.insertTarget(config, target, index));
     },
     setMode(mode) {
@@ -442,20 +497,17 @@ export const useStore = create<State>((set, get) => {
       }
     },
     loadProfile(id) {
-      pendingRemoval = null;
       const config = get().config;
       if (!config) return;
       const next = cfgOps.loadProfile(config, id);
       if (next !== config) persist(next);
     },
     addProfile(label) {
-      pendingRemoval = null;
       const config = get().config;
       if (!config) return;
       persist(cfgOps.addProfile(config, uid("prof"), label));
     },
     removeProfile(id) {
-      pendingRemoval = null;
       const config = get().config;
       if (!config) return;
       const next = cfgOps.removeProfile(config, id);
@@ -466,15 +518,18 @@ export const useStore = create<State>((set, get) => {
       if (!config) return;
       persist(cfgOps.renameProfile(config, id, name));
     },
+    keyChanges: 0,
     async setKey(id, key) {
       // Wait for the persisted namespace before writing a newly created destination's vault key.
       await flushSave();
       await api.setKey(id, key);
+      keyChanged();
       get().updateTarget(id, { hasKey: true });
     },
     async fetchStreamKey(platform, id) {
       await flushSave();
       const { login, url } = await api.fetchStreamKey(platform, id);
+      keyChanged();
       const target = get().config?.targets.find((t) => t.id === id);
       // The account's server only fills a destination that has none; a URL the user set stays.
       get().updateTarget(id, {
@@ -486,6 +541,7 @@ export const useStore = create<State>((set, get) => {
     async clearKey(id) {
       await flushSave();
       await api.clearKey(id);
+      keyChanged();
       get().updateTarget(id, { hasKey: false });
     },
     async refreshEncoders() {
@@ -501,12 +557,25 @@ export const useStore = create<State>((set, get) => {
         encoderLoadPromise = null;
       }
     },
+    obsStream: null,
+    async refreshObsStream() {
+      const read = ++obsReads;
+      try {
+        const obsStream = await api.obsStream();
+        // A slow answer tells how OBS was before the ones that came first.
+        if (read < newestObsRead) return;
+        newestObsRead = read;
+        if (!cfgOps.sameJson(obsStream, get().obsStream)) set({ obsStream });
+      } catch {
+        /* The last answer holds until the next read. */
+      }
+    },
     obs: null,
     async checkObs(force = false) {
       if (force || get().obs === null) set({ obs: "loading" });
       try {
         const r = await obs.check(force);
-        set({ obs: r });
+        publishObs(r, force);
         if (force)
           capture("obs_check_completed", {
             outcome: !r.reachable
@@ -563,40 +632,22 @@ export const useStore = create<State>((set, get) => {
         return null;
       }
     },
-    rehearsal: null,
-    rehearsing: false,
-    async runRehearsal() {
-      if (get().rehearsing) throw new Error("rehearsal_running");
-      // The rehearsal reads the settings file, like a live.
-      await flushSave();
-      set({ rehearsing: true, rehearsal: null });
-      const unsubscribe = api.subscribeRehearsal((rehearsal) =>
-        set({ rehearsal }),
-      );
-      try {
-        const rehearsal = await api.runRehearsal();
-        set({ rehearsal });
-        return rehearsal;
-      } finally {
-        unsubscribe();
-        set({ rehearsing: false });
-      }
-    },
-    async cancelRehearsal() {
-      await api.cancelRehearsal();
-    },
-    clearRehearsal() {
-      if (!get().rehearsing) set({ rehearsal: null });
-    },
     async moveIngestPort() {
       await flushSave();
       const config = await api.pickIngestPort();
       confirmSaved(config);
       set({ config });
+      if (encoderApp(config.settings, get().obsEnv) !== "obs") return false;
+      try {
+        await get().configureObs();
+        return true;
+      } catch {
+        return false;
+      }
     },
     async pollObs() {
       try {
-        set({ obs: await obs.check(true) });
+        await readObs();
       } catch {
         /* The next poll retries; an explicit check reports the failure. */
       }
@@ -604,6 +655,8 @@ export const useStore = create<State>((set, get) => {
     async configureObs() {
       await obs.configure();
       set({ obs: null });
+      // Not every caller goes on to ask it, and the screen shows the last answer until then.
+      void get().pollObs();
     },
     runUploadTest() {
       if (uploadTask) return uploadTask;
@@ -622,115 +675,6 @@ export const useStore = create<State>((set, get) => {
         uploadTask = null;
       });
       return uploadTask;
-    },
-    async start(resume) {
-      const config = get().config;
-      const operation = {
-        id: createTelemetryId(),
-      };
-      liveOperation = operation;
-      set({ lastOperationId: operation.id });
-      const enabledTargets = (config?.targets ?? []).filter(
-        (target) => target.enabled,
-      );
-      const requestProperties = {
-        operation_id: operation.id,
-        mode: config?.mode ?? "per-platform",
-        target_count: enabledTargets.length,
-        platforms: [
-          ...new Set(enabledTargets.map((target) => target.platformId)),
-        ].sort() as SafePlatform[],
-        brb_enabled: config?.settings.brbEnabled ?? false,
-        record_video_enabled: config?.settings.recordVideo ?? false,
-      } as const;
-      addStep("live_start_requested", {
-        operation_id: operation.id,
-        stage: "engine_start",
-      });
-      let requestCaptured = false;
-      try {
-        await flushSave();
-        // The engine reads the file, so unsaved edits would go live with the previous settings.
-        if (saveFailed && config) {
-          persist(get().config ?? config);
-          await flushSave();
-          if (saveFailed)
-            throw new Error(
-              translate?.("core.config.saveFailed") ?? "config_save_failed",
-            );
-        }
-        set({ viewers: { total: 0, anyLive: false, items: [] } });
-        // The UI owns request intent before invoke; native code owns subsequent outcomes.
-        capture("live_start_requested", requestProperties);
-        requestCaptured = true;
-        await api.start(operation.id, resume);
-      } catch (error) {
-        const rustSawOperation =
-          IS_TAURI &&
-          (error === START_CANCELLED ||
-            get().snapshot.operationId === operation.id ||
-            String(error).includes(`operation_id: ${operation.id}`));
-        if (!rustSawOperation) {
-          if (!requestCaptured)
-            capture("live_start_requested", requestProperties);
-          capture("live_start_failed", {
-            operation_id: operation.id,
-            stage: "ui_pre_command",
-            error_code: normalizeErrorCode(error, "engine_start_failed"),
-            cancelled: normalizeErrorCode(error) === "start_cancelled",
-          });
-        }
-        if (liveOperation?.id === operation.id) liveOperation = null;
-        throw error;
-      }
-      const liveSettings = get().config?.settings;
-      // Only OBS can be started for the user, and one pasted by hand that the WebSocket cannot
-      // reach would only report a failure on every live. The last answer can be old: the go-live
-      // screen repeats the check only while it is visible.
-      const reachable = async () =>
-        !liveSettings?.obsManual ||
-        (await get()
-          .checkObs()
-          .then((result) => result.reachable)
-          .catch(() => false));
-      if (
-        liveSettings?.autoStartObs &&
-        encoderApp(liveSettings, get().obsEnv) === "obs" &&
-        (await reachable())
-      ) {
-        try {
-          await api.obsSetStream(true);
-          return "obs-ok";
-        } catch {
-          return "obs-failed";
-        }
-      }
-      return "manual";
-    },
-    async stop() {
-      await flushSave();
-      // Cancelled startup does not produce a completed live report.
-      const wasLive = get().snapshot.state === "live";
-      const operationId =
-        liveOperation?.id ??
-        (isUuid(get().snapshot.operationId)
-          ? get().snapshot.operationId
-          : undefined);
-      if (operationId)
-        addStep("live_stop_requested", {
-          operation_id: operationId,
-          stage: "engine_stop",
-        });
-      if (get().config?.settings.autoStartObs) {
-        try {
-          await api.obsSetStream(false);
-        } catch {
-          /* OBS may be unavailable after the native stream has already stopped. */
-        }
-      }
-      await api.stop(operationId);
-      if (liveOperation?.id === operationId) liveOperation = null;
-      if (wasLive) set({ unseenReport: true });
     },
   };
 });

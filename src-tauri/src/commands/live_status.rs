@@ -1,7 +1,7 @@
 use super::{current_operation_id, notify, now_ms, quiet_command, update_tray};
 use crate::chat;
 use crate::config::{self, AppConfig};
-use crate::engine::{self, EngineSnapshot};
+use crate::engine::{self, EngineRuntime, EngineSnapshot};
 use crate::engine_policy::{
     is_current_live, parse_ingest_hostport, platform_check, platform_check_due,
     target_error_update, TargetErrorUpdate, TargetLine,
@@ -12,6 +12,8 @@ use crate::session;
 use crate::telemetry::{self, AppError};
 use crate::AppState;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 
 // Reuse the terminal error ID in start_engine instead of reporting it twice.
@@ -131,6 +133,32 @@ pub(super) fn set_ingest_live(app: &AppHandle, live: bool, vertical_live: Option
     let out = snap.clone();
     drop(eng);
     emit(app, &out);
+}
+
+/// The snapshot to publish when it changed. A recorder still closing the file of a live that ended
+/// says nothing about the one that runs now, so `running` tells whose recorder it is.
+fn note_recording(
+    engine: &mut EngineRuntime,
+    running: &Arc<AtomicBool>,
+    on: bool,
+) -> Option<EngineSnapshot> {
+    if !Arc::ptr_eq(&engine.running, running) || !running.load(Ordering::Relaxed) {
+        return None;
+    }
+    let snap = engine.snapshot.as_mut()?;
+    if snap.recording == on {
+        return None;
+    }
+    snap.recording = on;
+    Some(snap.clone())
+}
+
+pub(crate) fn set_recording(app: &AppHandle, running: &Arc<AtomicBool>, on: bool) {
+    let state = app.state::<AppState>();
+    let changed = note_recording(&mut state.engine.lock().unwrap(), running, on);
+    if let Some(snap) = changed {
+        emit(app, &snap);
+    }
 }
 
 pub(super) fn slate_forced(app: &AppHandle) -> bool {
@@ -883,8 +911,10 @@ pub async fn test_target(app: AppHandle, target_id: String) -> Result<String, St
 
 #[cfg(test)]
 mod status_tests {
-    use super::status_is_current;
-    use crate::engine::EngineSnapshot;
+    use super::{note_recording, status_is_current};
+    use crate::engine::{EngineRuntime, EngineSnapshot};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
 
     #[test]
     fn terminal_status_rejects_queued_live_samples() {
@@ -900,6 +930,34 @@ mod status_tests {
             assert!(!status_is_current(&terminal, &live));
             assert!(status_is_current(&terminal, &terminal));
         }
+    }
+
+    #[test]
+    fn the_snapshot_follows_only_the_recorder_of_the_live_that_runs() {
+        let start = |engine: &mut EngineRuntime| {
+            let mut snapshot = EngineSnapshot::stopped();
+            snapshot.state = "live".into();
+            engine.snapshot = Some(snapshot);
+            engine.running = Arc::new(AtomicBool::new(true));
+            engine.running.clone()
+        };
+        let mut engine = EngineRuntime::default();
+        let first = start(&mut engine);
+        let shown = |engine: &EngineRuntime| engine.snapshot.as_ref().unwrap().recording;
+        assert!(note_recording(&mut engine, &first, true).unwrap().recording);
+        assert!(note_recording(&mut engine, &first, true).is_none());
+        // The disk filled up in the middle of the live.
+        assert!(note_recording(&mut engine, &first, false).is_some() && !shown(&engine));
+
+        // The live ended, and its recorder still closes the file.
+        first.store(false, Ordering::Relaxed);
+        engine.snapshot = Some(EngineSnapshot::stopped());
+        assert!(note_recording(&mut engine, &first, true).is_none() && !shown(&engine));
+
+        // The next one already records.
+        let second = start(&mut engine);
+        assert!(note_recording(&mut engine, &second, true).is_some());
+        assert!(note_recording(&mut engine, &first, false).is_none() && shown(&engine));
     }
 
     #[test]

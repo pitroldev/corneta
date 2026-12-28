@@ -1,31 +1,20 @@
-import { type ReactNode, useEffect, useState } from "react";
-import { useConfirm } from "../lib/useConfirm";
-import {
-  Activity,
-  Bug,
-  ExternalLink,
-  RotateCcw,
-  ShieldCheck,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, Bug, ShieldCheck } from "lucide-react";
 import { acceptedCurrent, legalUrl } from "../lib/legal";
 import { useI18n } from "../lib/i18n";
 import {
-  regenerateTelemetryId,
   setTelemetryConsent,
   TELEMETRY_DECISION_READY_EVENT,
   useTelemetry,
 } from "../lib/telemetry";
 import {
   needsTelemetryDecision,
-  telemetryConsentChange,
   telemetryConsentDraft,
-  telemetryPurposeActive,
 } from "../lib/telemetry-schema";
-import { openExternal } from "../lib/utils";
 import { toast } from "../lib/toast";
 import { LegalLink } from "./legal";
 import { Modal } from "./Modal";
-import { Button, CopyField, Toggle } from "./ui";
+import { Button, Toggle } from "./ui";
 
 export function TelemetryConsentNotice() {
   const { t, locale } = useI18n();
@@ -169,165 +158,6 @@ function ConsentChoice({
         <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">{body}</p>
       </div>
       <Toggle checked={checked} onChange={onChange} label={title} />
-    </div>
-  );
-}
-
-export function TelemetrySettingsPanel() {
-  const { t, locale } = useI18n();
-  const telemetry = useTelemetry();
-  const regenerateStep = useConfirm(4000);
-
-  if (!telemetry.ready)
-    return (
-      <p className="border-b border-border-soft py-4 text-sm text-ink-faint">
-        {t("settings.telemetry.loading")}
-      </p>
-    );
-  if (!telemetry.available)
-    return (
-      <p className="border-b border-border-soft py-4 text-sm text-warn">
-        {t("settings.telemetry.unavailable")}
-      </p>
-    );
-
-  const change = async (which: "usage" | "crashReports", enabled: boolean) => {
-    try {
-      await setTelemetryConsent(
-        telemetryConsentChange(telemetry.status, which, enabled),
-      );
-      toast.success(t("settings.telemetry.saved"));
-    } catch {
-      toast.error(t("settings.telemetry.saveError"));
-    }
-  };
-
-  const regenerate = async () => {
-    if (!regenerateStep.confirm()) return;
-    try {
-      await regenerateTelemetryId();
-      toast.success(t("settings.telemetry.regenerate.ok"));
-    } catch {
-      toast.error(t("settings.telemetry.regenerate.error"));
-    }
-  };
-
-  const bothDisabled =
-    !telemetryPurposeActive(telemetry.status.usage, "usage") &&
-    !telemetryPurposeActive(telemetry.status.crashReports, "crashReports");
-
-  return (
-    <div className="border-b border-border-soft pb-4 pt-1">
-      <div className="divide-y divide-border-soft">
-        <TelemetrySettingRow
-          icon={Activity}
-          title={t("components.telemetry.usage.title")}
-          body={t("settings.telemetry.usage.desc")}
-        >
-          <Toggle
-            checked={telemetryPurposeActive(telemetry.status.usage, "usage")}
-            onChange={(enabled) => void change("usage", enabled)}
-            disabled={telemetry.saving}
-            label={t("components.telemetry.usage.title")}
-          />
-        </TelemetrySettingRow>
-        <TelemetrySettingRow
-          icon={Bug}
-          title={t("components.telemetry.crashes.title")}
-          body={t("settings.telemetry.crashes.desc")}
-        >
-          <Toggle
-            checked={telemetryPurposeActive(
-              telemetry.status.crashReports,
-              "crashReports",
-            )}
-            onChange={(enabled) => void change("crashReports", enabled)}
-            disabled={telemetry.saving}
-            label={t("components.telemetry.crashes.title")}
-          />
-        </TelemetrySettingRow>
-      </div>
-
-      <div className="mt-3 rounded-md bg-surface-2 p-3 text-xs leading-relaxed text-ink-muted">
-        <p>{t("settings.telemetry.explainer")}</p>
-        {!telemetry.configured && (
-          <p className="mt-2 font-semibold text-warn">
-            {t("settings.telemetry.buildDisabled")}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => void openExternal(legalUrl(locale, "privacy"))}
-          className="mt-2 inline-flex items-center gap-1 font-bold text-ink underline decoration-brass decoration-2 underline-offset-2 hover:text-brass"
-        >
-          {t("settings.telemetry.privacy")}
-          <ExternalLink className="size-3" aria-hidden />
-        </button>
-      </div>
-
-      {telemetry.status.installationId ? (
-        <div className="mt-3 space-y-2">
-          <CopyField
-            label={t("settings.telemetry.id")}
-            value={telemetry.status.installationId}
-            mono
-          />
-          {bothDisabled && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="max-w-md text-xs text-ink-faint">
-                {t("settings.telemetry.deletion.desc")}
-              </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="subtle"
-                  size="sm"
-                  onClick={() => void openExternal(legalUrl(locale, "privacy"))}
-                >
-                  {t("settings.telemetry.deletion.cta")}
-                </Button>
-                <Button
-                  variant={regenerateStep.armed ? "danger" : "subtle"}
-                  size="sm"
-                  onClick={() => void regenerate()}
-                  disabled={telemetry.saving}
-                >
-                  <RotateCcw className="size-3.5" aria-hidden />
-                  {regenerateStep.armed
-                    ? t("settings.telemetry.regenerate.confirm")
-                    : t("settings.telemetry.regenerate.cta")}
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : (
-        <p className="mt-3 text-xs text-ink-faint">
-          {t("settings.telemetry.id.pending")}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function TelemetrySettingRow({
-  icon: Icon,
-  title,
-  body,
-  children,
-}: {
-  icon: typeof Activity;
-  title: string;
-  body: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 py-3">
-      <Icon className="size-4 shrink-0 text-brass" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-bold">{title}</div>
-        <p className="text-xs text-ink-faint">{body}</p>
-      </div>
-      {children}
     </div>
   );
 }

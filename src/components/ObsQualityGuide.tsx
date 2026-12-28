@@ -1,8 +1,10 @@
 import { Check, Gauge, Route, X } from "lucide-react";
 import { useStore } from "../lib/store";
-import { PLATFORMS } from "../lib/platforms";
-import { effectiveAction, lowestCommonDenominator } from "../lib/estimates";
+import { effectiveAction } from "../lib/estimates";
 import { bold, useI18n, type I18n } from "../lib/i18n";
+import { adviceFor } from "../lib/quality";
+import { useCounted } from "../lib/useReadiness";
+import { useSource } from "../lib/useSource";
 import { Modal } from "./Modal";
 import { Badge, Button, PlatformGlyph } from "./ui";
 
@@ -12,47 +14,28 @@ function encoderLabel(t: I18n["t"], kind: string, label: string): string {
 }
 
 export function ObsQualityGuide({ onClose }: { onClose: () => void }) {
-  const config = useStore((s) => s.config)!;
+  const config = useCounted().config!;
   const encoders = useStore((s) => s.encoders);
   const encodersError = useStore((s) => s.encodersError);
-  const sourceCodec = useStore(
-    (s) =>
-      (s.obs && s.obs !== "loading" ? s.obs.videoCodec : undefined) ?? "h264",
-  );
+  const uploadMbps = useStore((s) => s.uploadMbps);
+  const source = useSource();
   const { t, fmt } = useI18n();
 
   const enabled = config.targets.filter((x) => x.enabled);
   // The BRB splicer preserves stream copy, so only per-destination choices re-encode.
   const copies = enabled.filter(
-    (x) => effectiveAction(config.mode, x, sourceCodec) === "copy",
+    (x) =>
+      effectiveAction(
+        config.mode,
+        x,
+        source.sourceCodec,
+        source.smartTranscodes,
+      ) === "copy",
   );
   const transcodes = enabled.filter((x) => !copies.includes(x));
-
-  const fps = Math.min(
-    60,
-    Math.max(30, ...enabled.map((x) => x.encoding.preset?.fps ?? 30)),
-  );
-
-  // Keep resolution selection aligned with engine.rs::program_resolution, including vertical crops.
-  const needsFullHd =
-    enabled.length === 0 ||
-    enabled.some((x) => {
-      const p = x.encoding.preset ?? PLATFORMS[x.platformId].recommended;
-      return p.height > p.width || Math.min(p.width, p.height) > 720;
-    });
-  const srcRes = needsFullHd ? "1920×1080" : "1280×720";
-
-  // Copied destinations constrain input bitrate; re-encoded destinations use a higher-quality local source.
-  const lcd = lowestCommonDenominator(config, sourceCodec);
-  const hasCopy = copies.length > 0 && lcd.videoKbps != null;
-  const contribKbps = needsFullHd
-    ? fps >= 60
-      ? 12000
-      : 10000
-    : fps >= 60
-      ? 8000
-      : 6500;
-  const obsKbps = hasCopy ? lcd.videoKbps! : contribKbps;
+  const { picture, kbps, because } = adviceFor(config, source, uploadMbps);
+  const { width, height, fps } = picture;
+  const fullHd = Math.min(width, height) > 720;
 
   const hw = encoders.find((e) => e.available && e.kind !== "software");
   const encAdvice =
@@ -106,9 +89,6 @@ export function ObsQualityGuide({ onClose }: { onClose: () => void }) {
                   <PlatformGlyph id={x.platformId} size={14} /> {x.name}
                 </span>
               ))}
-              <span className="text-ink-faint">
-                {bold(t, "encoding.guide.copy.suffix")}
-              </span>
             </div>
           )}
           {transcodes.length > 0 && (
@@ -141,33 +121,25 @@ export function ObsQualityGuide({ onClose }: { onClose: () => void }) {
           <GuideRow k={t("encoding.guide.row.rateControl")} v="CBR" />
           <GuideRow
             k={t("encoding.guide.row.bitrate")}
-            v={fmt.bitrate(obsKbps)}
-            note={
-              hasCopy
-                ? t("encoding.guide.row.bitrate.noteCopy", {
-                    platform: lcd.capBy ?? "",
-                  })
-                : t("encoding.guide.row.bitrate.noteFree")
-            }
+            v={fmt.bitrate(kbps)}
+            note={t(`encoding.guide.bitrate.${because.kind}`, {
+              platform: "target" in because ? because.target.name : "",
+            })}
           />
           <GuideRow k={t("encoding.guide.row.keyframe")} v="2 s" />
           <GuideRow
             k={t("encoding.guide.row.video")}
-            v={`${srcRes} · ${fps} FPS`}
-            note={
-              needsFullHd
-                ? t("encoding.guide.row.video.noteFullHd")
-                : t("encoding.guide.row.video.note720")
-            }
+            v={`${width}×${height} · ${fps} FPS`}
+            note={fullHd ? undefined : t("encoding.guide.row.video.note720")}
           />
         </div>
-        {!hw && (needsFullHd || fps >= 60) && (
+        {encoders.length > 0 && !hw && (fullHd || fps >= 60) && (
           <p className="mt-2 text-[11px] font-semibold leading-relaxed text-warn">
             {t(
               fps >= 60
                 ? "encoding.guide.nohw.fps60"
                 : "encoding.guide.nohw.fps30",
-              { res: needsFullHd ? "1080p" : "720p" },
+              { res: fullHd ? "1080p" : "720p" },
             )}
           </p>
         )}

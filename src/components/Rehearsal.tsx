@@ -6,13 +6,14 @@ import {
   Clapperboard,
   Info,
   Loader2,
-  Radio,
   RotateCcw,
   Square,
   Unplug,
 } from "lucide-react";
 import { useStore } from "../lib/store";
 import { useEncoder } from "../lib/useEncoder";
+import { obsQuiet, type ObsNeed } from "../lib/obsNeed";
+import { useObsNeed } from "../lib/useObsNeed";
 import { toast } from "../lib/toast";
 import { issueTopic, obsGuide } from "../lib/platformCheck";
 import { GUIDE_KEY, TOPIC_KEY } from "../lib/platformCheckText";
@@ -20,6 +21,7 @@ import { platformName } from "../lib/platforms";
 import {
   rehearsalTested,
   rehearsalVerdict,
+  rehearsalWait,
   type RehearsalVerdict,
 } from "../lib/rehearsal";
 import { errMsg } from "../lib/utils";
@@ -31,6 +33,7 @@ import type {
   RehearsalTarget,
 } from "../lib/types";
 import { Button, PlatformGlyph } from "./ui";
+import { useObsFix } from "./useObsFix";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "busy";
 
@@ -174,33 +177,77 @@ const VERDICT_LEAD: Record<RehearsalVerdict, MessageKey> = {
   cancelled: "components.rehearsal.verdict.cancelled.lead",
 };
 
-function SignalRow({ report }: { report: RehearsalReport }) {
+/** What the streamer solves in OBS before its picture can come. */
+function ObsRow({ need, onFixObs }: { need: ObsNeed; onFixObs: () => void }) {
+  const { title = "", body, action, busy } = useObsFix(need, onFixObs);
+  return (
+    // The titles of this list carry no full stop, unlike the bar where these words also show.
+    <Row tone="warn" title={title.replace(/\.$/, "")} body={body}>
+      {action && (
+        <div className="mt-2">
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busy}
+            onClick={action.run}
+          >
+            {action.label}
+          </Button>
+        </div>
+      )}
+    </Row>
+  );
+}
+
+function SignalRow({
+  report,
+  onFixObs,
+}: {
+  report: RehearsalReport;
+  onFixObs: () => void;
+}) {
   const { t, fmt } = useI18n();
-  // Only an OBS that Corneta set up can be started for the user; otherwise they are told where.
-  const encoder = useEncoder();
-  if (!report.signalArrived)
+  const { app, name } = useEncoder();
+  const pasted = useStore((s) => s.config!.settings.obsManual);
+  const need = useObsNeed();
+  const wait = rehearsalWait(report, need, pasted);
+  if (report.phase === "done" && wait)
     return (
       <Row
-        tone={report.phase === "done" ? "bad" : "busy"}
+        tone="bad"
+        title={t("components.rehearsal.signal.missing", { app: name })}
+      />
+    );
+  if (wait === "fix") return <ObsRow need={need} onFixObs={onFixObs} />;
+  if (wait === "byHand")
+    return (
+      <Row
+        tone="busy"
         title={t(
-          report.phase === "done"
-            ? "components.rehearsal.signal.missing"
-            : report.obsStarted
-              ? "components.rehearsal.signal.waiting"
-              : encoder.byHand
-                ? "components.rehearsal.signal.pressPlay.byHand"
-                : "components.rehearsal.signal.pressPlay",
-          { app: encoder.name },
+          app === "obs"
+            ? "components.rehearsal.signal.pressPlay"
+            : "components.rehearsal.signal.pressPlay.byHand",
+          { app: name },
         )}
-        body={
-          report.phase === "done" || report.obsStarted
-            ? undefined
-            : t(
-                encoder.byHand
-                  ? "components.rehearsal.signal.pressPlay.byHand.body"
-                  : "components.rehearsal.signal.pressPlay.body",
-              )
-        }
+        body={t(
+          app === "obs"
+            ? "components.rehearsal.signal.pressPlay.body"
+            : "components.rehearsal.signal.pressPlay.byHand.body",
+        )}
+      />
+    );
+  if (wait)
+    return (
+      <Row
+        tone="busy"
+        title={t(
+          report.obs === "notAsked"
+            ? "components.rehearsal.starting"
+            : report.obs === "started"
+              ? "components.rehearsal.signal.waiting"
+              : "components.rehearsal.signal.expected",
+          { app: name },
+        )}
       />
     );
   return (
@@ -210,6 +257,7 @@ function SignalRow({ report }: { report: RehearsalReport }) {
         report.hasAudio
           ? "components.rehearsal.signal.ok"
           : "components.rehearsal.signal.silent",
+        { app: name },
       )}
       body={
         report.signalKbps
@@ -225,29 +273,25 @@ function SignalRow({ report }: { report: RehearsalReport }) {
 /** Starts a rehearsal and reports a refusal, for the panel and for a host that offers "again". */
 export function useStartRehearsal() {
   const { t } = useI18n();
-  const runRehearsal = useStore((s) => s.runRehearsal);
   return () => {
-    runRehearsal().catch((error: unknown) =>
-      toast.error(
-        t("components.rehearsal.startFailed", { erro: errMsg(error) }),
-      ),
+    const { rehearsing, runRehearsal } = useStore.getState();
+    // Whoever clicked first gets the answer.
+    if (rehearsing) return;
+    runRehearsal().then(
+      (result) => {
+        if (result && !result.stands && !result.rehearsal.cancelled)
+          toast.info(t("components.rehearsal.outdated"));
+      },
+      (error: unknown) =>
+        toast.error(
+          t("components.rehearsal.startFailed", { erro: errMsg(error) }),
+        ),
     );
   };
 }
 
-/**
- * A private run of the whole chain before the first real live. Shared by first-run setup and the
- * Live screen, so the result reads the same in both.
- */
-export function RehearsalPanel({
-  onGoLive,
-  onFixObs,
-}: {
-  /** GO LIVE after a passed rehearsal. Without it the host owns the way forward, as first-run
-   * setup does in its footer. */
-  onGoLive?: () => void;
-  onFixObs: () => void;
-}) {
+/** A private run of the whole chain before the first real live, whose host owns the way forward. */
+export function RehearsalPanel({ onFixObs }: { onFixObs: () => void }) {
   const { t } = useI18n();
   const report = useStore((s) => s.rehearsal);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -256,7 +300,9 @@ export function RehearsalPanel({
   }, [report?.phase]);
   const rehearsing = useStore((s) => s.rehearsing);
   const cancelRehearsal = useStore((s) => s.cancelRehearsal);
+  const pasted = useStore((s) => s.config!.settings.obsManual);
   const encoder = useEncoder();
+  const need = useObsNeed();
   const start = useStartRehearsal();
 
   if (!report && !rehearsing)
@@ -288,7 +334,8 @@ export function RehearsalPanel({
       </div>
     );
 
-  if (!report || report.phase !== "done")
+  if (!report || report.phase !== "done") {
+    const wait = rehearsalWait(report, need, pasted);
     return (
       <div className="flex flex-col gap-4">
         <ul
@@ -297,7 +344,7 @@ export function RehearsalPanel({
         >
           {report ? (
             <>
-              <SignalRow report={report} />
+              <SignalRow report={report} onFixObs={onFixObs} />
               {report.targets.map((target) => (
                 <TargetRow
                   key={target.targetId}
@@ -318,17 +365,21 @@ export function RehearsalPanel({
             <Square className="size-3.5" />
             {t("components.rehearsal.stop")}
           </Button>
-          <span className="text-sm text-ink-muted tabular-nums">
-            {t("components.rehearsal.running", {
-              seconds: report?.secondsLeft ?? 0,
-            })}
-          </span>
+          {(wait === null || wait === "picture") && (
+            <span className="text-sm text-ink-muted tabular-nums">
+              {t("components.rehearsal.running", {
+                seconds: report?.secondsLeft ?? 0,
+              })}
+            </span>
+          )}
         </div>
       </div>
     );
+  }
 
   const verdict = rehearsalVerdict(report);
   const good = verdict === "passed" || verdict === "passedWithNotes";
+  const obsWrong = verdict === "noSignal" && !obsQuiet(need);
   const localOnly = good && !report.targets.some(rehearsalTested);
   return (
     <div className="flex flex-col gap-4">
@@ -347,17 +398,13 @@ export function RehearsalPanel({
         </span>
         <div className="min-w-0 flex-1">
           <h3 ref={headingRef} tabIndex={-1} className="text-2xl leading-tight">
-            {t(
-              localOnly
-                ? "components.rehearsal.verdict.local.title"
-                : VERDICT_TITLE[verdict],
-            )}
+            {t(localOnly ? "golive.rehearsal.local" : VERDICT_TITLE[verdict], {
+              app: encoder.name,
+            })}
           </h3>
           <p className="mt-1 text-pretty text-sm text-ink-muted">
             {t(
-              localOnly
-                ? "components.rehearsal.verdict.local.lead"
-                : VERDICT_LEAD[verdict],
+              localOnly ? "golive.rehearsal.local.body" : VERDICT_LEAD[verdict],
             )}
           </p>
         </div>
@@ -371,12 +418,13 @@ export function RehearsalPanel({
         )}
       </div>
       <ul className="overflow-hidden rounded-lg bg-surface">
-        <SignalRow report={report} />
+        <SignalRow report={report} onFixObs={onFixObs} />
         {report.signalArrived &&
           report.targets.map((target) => (
             <TargetRow key={target.targetId} target={target} />
           ))}
-        {verdict === "noSignal" && (
+        {obsWrong && <ObsRow need={need} onFixObs={onFixObs} />}
+        {verdict === "noSignal" && !obsWrong && (
           <>
             <Row
               tone="info"
@@ -397,25 +445,17 @@ export function RehearsalPanel({
           </>
         )}
       </ul>
-      {!good ? (
+      {!good && (
         <div>
-          <Button variant="primary" size="lg" onClick={start}>
+          <Button
+            variant={obsWrong ? "outline" : "primary"}
+            size="lg"
+            onClick={start}
+          >
             <RotateCcw className="size-5" />
             {t("components.rehearsal.again")}
           </Button>
         </div>
-      ) : (
-        onGoLive && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="tomato" size="lg" onClick={onGoLive}>
-              <Radio className="size-5" />
-              {t("golive.cta")}
-            </Button>
-            <Button variant="ghost" onClick={start}>
-              {t("components.rehearsal.again")}
-            </Button>
-          </div>
-        )
       )}
     </div>
   );

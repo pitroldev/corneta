@@ -5,11 +5,18 @@ import { useT } from "../lib/i18n";
 import { toast } from "../lib/toast";
 import type { CounterState } from "../lib/types";
 import { draftInputProps, useDraft } from "../lib/useDraft";
-import { errMsg } from "../lib/utils";
+import { cn, errMsg } from "../lib/utils";
 import { Button } from "./ui";
 
 /** Adds, takes or types a counter's number; the new value comes back through `useCounters`. */
-export function CounterStepper({ counter }: { counter: CounterState }) {
+export function CounterStepper({
+  counter,
+  quiet = false,
+}: {
+  counter: CounterState;
+  /** Where something else on the screen is the main thing to do. */
+  quiet?: boolean;
+}) {
   const t = useT();
   const { id, name, value } = counter;
   const send = (change: Promise<number>) =>
@@ -34,11 +41,14 @@ export function CounterStepper({ counter }: { counter: CounterState }) {
         inputMode="numeric"
         maxLength={5}
         aria-label={t("counter.value", { name })}
-        className="h-9 w-20 rounded-md border-2 border-transparent bg-transparent text-center font-display text-2xl font-extrabold tabular-nums text-brass outline-none hover:border-border focus:border-brass"
+        className={cn(
+          "h-9 rounded-md border-2 border-transparent bg-transparent text-center font-display font-extrabold tabular-nums outline-none hover:border-border focus:border-brass",
+          quiet ? "w-16 text-xl text-ink" : "w-20 text-2xl text-brass",
+        )}
       />
       <Button
         size="sm"
-        variant="primary"
+        variant={quiet ? "subtle" : "primary"}
         className="w-9 px-0"
         aria-label={t("counter.more", { name })}
         onClick={() => send(api.changeCounter(id, 1))}

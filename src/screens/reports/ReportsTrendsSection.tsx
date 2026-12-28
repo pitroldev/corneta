@@ -1,58 +1,47 @@
-import { useMemo, useState } from "react";
-import { Clock, Eye, Flame, MessageSquare, TrendingUp } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import { Choice } from "../../components/Choice";
 import { LineChart, type ChartSeries } from "../../components/LineChart";
-import { PlatformGlyph } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
 import {
   computeReportTrends,
   type ReportTrendWindow,
 } from "../../lib/reportTrends";
 import type { SessionMeta, SessionSummary } from "../../lib/types";
-import { cn } from "../../lib/utils";
+import { Figure } from "./Figure";
+import { LivePlatforms } from "./LivePlatforms";
 
-const WINDOWS: readonly ReportTrendWindow[] = [7, 30, 50];
-
+/** How the channel is going over the last lives; the caller knows there are enough of them. */
 export function ReportsTrendsSection({
+  id,
   sessions,
   summaries,
   onSelect,
 }: {
+  id: string;
   sessions: readonly SessionMeta[];
   summaries: Record<string, SessionSummary | null>;
   onSelect: (id: string) => void;
 }) {
   const { t, tp, fmt } = useI18n();
-  const [windowSize, setWindowSize] = useState<ReportTrendWindow>(7);
-
-  const availableWindows = useMemo(() => {
-    const out: ReportTrendWindow[] = [7];
-    if (sessions.length > 7) out.push(30);
-    if (sessions.length > 30) out.push(50);
-    return out;
-  }, [sessions.length]);
-
-  const effectiveWindow: ReportTrendWindow = availableWindows.includes(
-    windowSize,
-  )
-    ? windowSize
-    : 7;
+  const [picked, setPicked] = useState<ReportTrendWindow>(7);
+  const windows = ([7, 30, 50] as const).filter(
+    (_, i, sizes) => !i || sessions.length > sizes[i - 1],
+  );
+  const size = windows.includes(picked) ? picked : 7;
 
   const trends = useMemo(
-    () => computeReportTrends(sessions, summaries, effectiveWindow),
-    [sessions, summaries, effectiveWindow],
+    () => computeReportTrends(sessions, summaries, size),
+    [sessions, summaries, size],
   );
-
   const series = useMemo<ChartSeries[]>(() => {
-    if (!trends || trends.audience.measuredSessions === 0) return [];
-    const avgSeries: ChartSeries = {
-      label: t("reports.trends.chart.avg"),
-      color: "var(--color-ok)",
-      values: trends.points.map((point) => point.avgViewers),
-    };
-    const hasPeak = trends.points.some((point) => point.peakViewers != null);
-    if (!hasPeak) return [avgSeries];
-    return [
-      avgSeries,
+    if (!trends?.audience.measuredSessions) return [];
+    const all: ChartSeries[] = [
+      {
+        label: t("reports.trends.chart.avg"),
+        color: "var(--color-ok)",
+        values: trends.points.map((point) => point.avgViewers),
+      },
       {
         label: t("reports.trends.chart.peak"),
         color: "var(--color-brass)",
@@ -60,289 +49,204 @@ export function ReportsTrendsSection({
         dashed: true,
       },
     ];
+    return all.filter(({ values }) => values.some((value) => value != null));
   }, [trends, t]);
-
   if (!trends) return null;
 
-  const delta = trends.audience.deltaPct;
-  const deltaLabel =
-    delta == null
-      ? null
-      : delta > 0
-        ? `+${delta}%`
-        : delta < 0
-          ? `${delta}%`
-          : "0%";
-
+  const { audience, bestPeak, chat, cadence, pendingCount, points } = trends;
   return (
     <section
-      aria-labelledby="reports-trends-heading"
-      className="rounded-xl border border-border-soft bg-surface p-5 sm:p-6"
+      id={id}
+      aria-label={t("reports.trends.title")}
+      className="mt-3 rounded-lg bg-surface p-5"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3
-            id="reports-trends-heading"
-            className="flex items-center gap-2 text-xl"
-          >
-            <TrendingUp className="size-5 text-brass" aria-hidden />
-            {t("reports.trends.title")}
-          </h3>
-          <p className="mt-1 text-xs text-ink-muted">
-            {tp("reports.trends.subtitle", trends.cadence.sessionCount)}
-            {trends.pendingCount > 0
-              ? ` · ${t("reports.trends.loadingMore")}`
-              : null}
-          </p>
-        </div>
-
-        {availableWindows.length > 1 ? (
-          <div
-            role="group"
-            aria-label={t("reports.trends.window.label")}
-            className="inline-flex rounded-lg border border-border-soft bg-surface-2 p-0.5"
-          >
-            {WINDOWS.filter((size) => availableWindows.includes(size)).map(
-              (size) => {
-                const active = effectiveWindow === size;
-                return (
-                  <button
-                    key={size}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setWindowSize(size)}
-                    className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-bold transition-colors",
-                      active
-                        ? "bg-surface text-ink"
-                        : "text-ink-muted hover:text-ink",
-                    )}
-                  >
-                    {size === 50
-                      ? t("reports.trends.window.all")
-                      : t("reports.trends.window.last", { n: size })}
-                  </button>
-                );
-              },
-            )}
-          </div>
-        ) : null}
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+        <p className="text-[13px] text-ink-muted">
+          {tp("reports.trends.subtitle", cadence.sessionCount)}
+          {pendingCount > 0 && ` · ${t("reports.trends.loadingMore")}`}
+        </p>
+        {windows.length > 1 && (
+          <Choice
+            size="sm"
+            label={t("reports.trends.window.label")}
+            value={String(size)}
+            options={windows.map((one) => ({
+              value: String(one),
+              label:
+                one === 50
+                  ? t("reports.trends.window.all")
+                  : t("reports.trends.window.last", { n: one }),
+            }))}
+            onChange={(value) => setPicked(Number(value) as ReportTrendWindow)}
+          />
+        )}
       </div>
 
-      <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <TrendCard
-          icon={Eye}
-          iconClass="text-ok"
-          label={t("reports.trends.stat.avgViewers")}
-          value={
-            trends.audience.avgViewers != null
-              ? fmt.num(trends.audience.avgViewers)
-              : "—"
-          }
-          badge={
-            deltaLabel != null ? (
-              <span
-                className={cn(
-                  "rounded px-1.5 py-0.5 text-[11px] font-bold tabular-nums",
-                  delta != null && delta > 0
-                    ? "bg-ok/15 text-ok"
-                    : delta != null && delta < 0
-                      ? "bg-warn/15 text-warn"
-                      : "bg-surface-3 text-ink-muted",
-                )}
-                title={t("reports.trends.stat.deltaHint")}
-              >
-                {deltaLabel}
-              </span>
-            ) : null
-          }
+      <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 @min-[42rem]:grid-cols-4">
+        <Trend
           detail={
-            trends.audience.measuredSessions === 0
+            !audience.measuredSessions
               ? t("reports.trends.stat.noAudience")
-              : trends.audience.measuredSessions < trends.audience.totalSessions
+              : audience.measuredSessions < audience.totalSessions
                 ? t("reports.trends.stat.measuredShare", {
-                    measured: trends.audience.measuredSessions,
-                    total: trends.audience.totalSessions,
+                    measured: audience.measuredSessions,
+                    total: audience.totalSessions,
                   })
                 : t("reports.trends.stat.measuredAll", {
-                    n: trends.audience.measuredSessions,
+                    n: audience.measuredSessions,
                   })
           }
-        />
-
-        <TrendCard
-          icon={Flame}
-          iconClass="text-brass"
-          label={t("reports.trends.stat.bestPeak")}
-          value={trends.bestPeak ? fmt.num(trends.bestPeak.value) : "—"}
-          onClick={
-            trends.bestPeak
-              ? () => onSelect(trends.bestPeak!.sessionId)
-              : undefined
+          note={
+            audience.deltaPct != null &&
+            t("reports.trends.stat.delta", {
+              pct: `${audience.deltaPct > 0 ? "+" : ""}${audience.deltaPct}%`,
+            })
           }
+        >
+          <Figure
+            value={
+              audience.avgViewers == null ? "—" : fmt.num(audience.avgViewers)
+            }
+            label={t("reports.trends.stat.avgViewers")}
+          />
+        </Trend>
+        <Trend
+          onClick={bestPeak ? () => onSelect(bestPeak.sessionId) : undefined}
           detail={
-            trends.bestPeak ? (
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span>{fmt.date(trends.bestPeak.startedAt)}</span>
-                {trends.bestPeak.byPlatform.map((share) => (
+            bestPeak
+              ? fmt.date(bestPeak.startedAt)
+              : t("reports.trends.stat.noAudience")
+          }
+          note={
+            bestPeak &&
+            bestPeak.byPlatform.length > 1 && (
+              <span className="flex flex-wrap gap-x-3 gap-y-1">
+                {bestPeak.byPlatform.map(({ platform, viewers }) => (
                   <span
-                    key={share.platform}
-                    className="inline-flex items-center gap-1 font-semibold text-ink-muted"
+                    key={platform}
+                    className="inline-flex items-center gap-1 tabular-nums"
                   >
-                    <PlatformGlyph id={share.platform} size={13} />
-                    <span className="tabular-nums">
-                      {fmt.num(share.viewers)}
-                    </span>
+                    <LivePlatforms
+                      platforms={[
+                        { id: platform, name: platform, platformId: platform },
+                      ]}
+                      size={14}
+                      className="[&>div]:shadow-none"
+                    />
+                    {fmt.num(viewers)}
                   </span>
                 ))}
               </span>
-            ) : (
-              t("reports.trends.stat.noAudience")
             )
           }
-        />
-
-        <TrendCard
-          icon={MessageSquare}
-          iconClass="text-info"
-          label={t("reports.trends.stat.chat")}
-          value={
-            trends.chat.avgPerMin != null
-              ? t("reports.trends.stat.chatRate", {
-                  rate: fmt.num(trends.chat.avgPerMin),
-                })
-              : trends.chat.markersTotal > 0
-                ? tp(
-                    "reports.trends.stat.markersOnly",
-                    trends.chat.markersTotal,
-                    {
-                      count: fmt.num(trends.chat.markersTotal),
-                    },
-                  )
-                : "—"
-          }
+        >
+          <Figure
+            value={bestPeak ? fmt.num(bestPeak.value) : "—"}
+            label={t("reports.trends.stat.bestPeak")}
+          />
+        </Trend>
+        <Trend
           detail={
-            trends.chat.hasData
-              ? [
-                  tp("reports.trends.stat.chatTotal", trends.chat.total, {
-                    count: fmt.num(trends.chat.total),
-                  }),
-                  trends.chat.markersTotal > 0
-                    ? tp(
-                        "reports.trends.stat.markers",
-                        trends.chat.markersTotal,
-                        {
-                          count: fmt.num(trends.chat.markersTotal),
-                        },
-                      )
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
+            chat.hasData
+              ? tp("reports.trends.stat.chatTotal", chat.total, {
+                  count: fmt.num(chat.total),
+                })
               : t("reports.trends.stat.noChat")
           }
-        />
-
-        <TrendCard
-          icon={Clock}
-          iconClass="text-ink-muted"
-          label={t("reports.trends.stat.airtime")}
-          value={fmt.dur(trends.cadence.totalDurationSec)}
-          detail={
-            trends.cadence.streamsPerWeek != null
-              ? t("reports.trends.stat.cadence", {
-                  avg: fmt.dur(trends.cadence.avgDurationSec),
-                  rate: fmt.dec(trends.cadence.streamsPerWeek, 1),
-                })
-              : t("reports.trends.stat.avgDuration", {
-                  avg: fmt.dur(trends.cadence.avgDurationSec),
-                })
+          note={
+            chat.markersTotal > 0 &&
+            tp("reports.trends.stat.markers", chat.markersTotal, {
+              count: fmt.num(chat.markersTotal),
+            })
           }
-        />
-      </dl>
+        >
+          <Figure
+            value={
+              chat.avgPerMin == null
+                ? "—"
+                : t("reports.trends.stat.chatRate", {
+                    rate: fmt.num(chat.avgPerMin),
+                  })
+            }
+            label={t("reports.trends.stat.chat")}
+          />
+        </Trend>
+        <Trend
+          detail={t("reports.trends.stat.avgDuration", {
+            avg: fmt.dur(cadence.avgDurationSec),
+          })}
+          note={
+            cadence.streamsPerWeek != null &&
+            t("reports.trends.stat.cadence", {
+              rate: fmt.num(cadence.streamsPerWeek),
+            })
+          }
+        >
+          <Figure
+            value={fmt.dur(cadence.totalDurationSec)}
+            label={t("reports.trends.stat.airtime")}
+          />
+        </Trend>
+      </div>
 
-      {series.length > 0 && trends.points.length > 1 ? (
-        <div className="mt-5 border-t border-border-soft pt-4">
-          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
-              {t("reports.trends.chart.heading")}
-            </span>
-            <span className="text-[11px] text-ink-faint">
-              {t("reports.trends.chart.hint")}
-            </span>
-          </div>
+      {series.length > 0 && points.length > 1 && (
+        <div className="mt-6">
           <LineChart
             series={series}
-            n={trends.points.length}
+            n={points.length}
             height={176}
             formatValue={(value) => fmt.num(Math.round(value))}
             formatX={(index) =>
-              trends.points[index]
-                ? fmt.date(trends.points[index].startedAt)
-                : ""
+              points[index] ? fmt.date(points[index].startedAt) : ""
             }
             onSeek={(index) => {
-              const target = trends.points[index];
-              if (target) onSelect(target.sessionId);
+              if (points[index]) onSelect(points[index].sessionId);
             }}
             ariaLabel={t("reports.trends.chart.aria")}
           />
+          <p className="mt-2 text-xs text-ink-faint">
+            {t("reports.trends.chart.hint")}
+          </p>
         </div>
-      ) : null}
+      )}
     </section>
   );
 }
 
-function TrendCard({
-  icon: Icon,
-  iconClass,
-  label,
-  value,
-  badge,
+function Trend({
+  children,
   detail,
+  note,
   onClick,
 }: {
-  icon: typeof Eye;
-  iconClass: string;
-  label: string;
-  value: string;
-  badge?: React.ReactNode;
-  detail: React.ReactNode;
+  children: ReactNode;
+  detail: string;
+  note?: ReactNode;
   onClick?: () => void;
 }) {
-  const inner = (
+  const facts = (
     <>
-      <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-        <Icon className={cn("size-3.5 shrink-0", iconClass)} aria-hidden />
-        <span>{label}</span>
-      </dt>
-      <dd className="mt-2 flex items-baseline gap-2">
-        <span className="font-display text-2xl font-extrabold leading-none tabular-nums text-ink">
-          {value}
-        </span>
-        {badge}
-      </dd>
-      <p className="mt-2 text-[11px] leading-snug text-ink-muted">{detail}</p>
+      {children}
+      <span className="mt-2 block text-xs text-ink-muted">
+        {detail}
+        {onClick && (
+          <ChevronRight className="ml-0.5 inline size-3.5" aria-hidden />
+        )}
+      </span>
+      {note && (
+        <span className="mt-1 block text-xs text-ink-muted">{note}</span>
+      )}
     </>
   );
-
-  if (onClick) {
-    return (
-      <div className="rounded-lg border border-border-soft bg-surface-2/60">
-        <button
-          type="button"
-          onClick={onClick}
-          className="h-full w-full rounded-lg p-3.5 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
-        >
-          {inner}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="rounded-lg border border-border-soft bg-surface-2/60 p-3.5">
-      {inner}
-    </div>
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className="-m-2.5 rounded-md p-2.5 text-left transition-colors hover:bg-surface-2"
+    >
+      {facts}
+    </button>
+  ) : (
+    <div>{facts}</div>
   );
 }

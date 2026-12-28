@@ -814,6 +814,8 @@ mod tests {
             platform_id: "twitch".into(),
             action: "copy".into(),
             reencoded: false,
+            own_channel: true,
+            vertical_feed: false,
             state: state.into(),
             bitrate_kbps: kbps,
             fps: 0,
@@ -848,6 +850,7 @@ mod tests {
             black_screen: false,
             frozen_screen: false,
             silent_audio: false,
+            recording: false,
         }
     }
 

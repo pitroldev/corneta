@@ -46,15 +46,16 @@ async fn obs(hub: &Arc<Hub>, cmd: LinkCmd) -> Result<(), String> {
         .map_err(|_| Msg::DeckObsUnavailable.now())?
 }
 
-/// Start and stop also drive OBS and telemetry, so the desktop window runs them.
-async fn desktop(hub: &Arc<Hub>, action: &str) -> Result<(), String> {
+/// Start and stop also drive OBS and telemetry, so the desktop window runs them. `live` names the
+/// one the phone means: by the time it is heard, another may be running.
+async fn desktop(hub: &Arc<Hub>, action: &str, live: Option<String>) -> Result<Value, String> {
     let id = super::pairing::random_secret();
     let (tx, rx) = tokio::sync::oneshot::channel();
     hub.desktop_requests.lock().unwrap().insert(id.clone(), tx);
     let _ = hub.app.emit_to(
         "main",
         "deck://request",
-        json!({ "id": id, "action": action }),
+        json!({ "id": id, "action": action, "live": live }),
     );
     let result = tokio::time::timeout(Duration::from_secs(60), rx).await;
     hub.desktop_requests.lock().unwrap().remove(&id);
@@ -165,8 +166,26 @@ pub async fn run(
                 }
             })
             .await?;
-            let overrides = hub.config().settings.stream_overrides;
-            crate::stream_info::set_stream_info(app, Some(title), game, Some(overrides), None).await
+            let config = hub.config();
+            let accounts = crate::stream_info::accounts_reached(
+                &tauri::Manager::state::<crate::AppState>(&app)
+                    .engine
+                    .lock()
+                    .unwrap(),
+                &config,
+            );
+            if accounts.is_empty() {
+                return Ok(json!({}));
+            }
+            let overrides = config.settings.stream_overrides;
+            crate::stream_info::set_stream_info(
+                app,
+                Some(title),
+                game,
+                Some(overrides),
+                Some(accounts),
+            )
+            .await
         }
         "layout" => {
             let settings = hub.config().settings;
@@ -194,14 +213,7 @@ pub async fn run(
             persist(&app, move |cfg| cfg.settings.deck_combos = combos).await?;
             Ok(Value::Null)
         }
-        "start" => {
-            desktop(hub, "start").await?;
-            Ok(Value::Null)
-        }
-        "stop" => {
-            desktop(hub, "stop").await?;
-            Ok(Value::Null)
-        }
+        "start" | "stop" => desktop(hub, action, text_arg(args, "live", 36)).await,
         "counter" => {
             let id = text_arg(args, "id", 32).ok_or_else(|| Msg::DeckUnknownAction.now())?;
             let delta = args
@@ -265,7 +277,7 @@ async fn persist(
     .map_err(|e| e.to_string())?
 }
 
-pub fn desktop_done(app: &tauri::AppHandle, id: &str, outcome: Result<(), String>) {
+pub fn desktop_done(app: &tauri::AppHandle, id: &str, outcome: Result<Value, String>) {
     let Some(hub) = super::hub(app) else {
         return;
     };

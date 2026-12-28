@@ -57,12 +57,14 @@ import type {
   CounterState,
   EncoderInfo,
   EngineSnapshot,
+  ObsAnswer,
   ObsCheck,
   ObsEnvironment,
   ObsScenes,
   Reframe,
   RehearsalReport,
   ObsVideo,
+  ObsStream,
   ObsVideoCheck,
   DeckDesktopRequest,
   DeckPairRequest,
@@ -358,7 +360,11 @@ export interface CornetaApi {
     onStatus: (s: { source: string; status: string }) => void,
   ): () => void;
   subscribeViewers(onViewers: (v: Viewers) => void): () => void;
-  obsSetStream(start: boolean): Promise<void>;
+  /**
+   * The order only stands for the live of `operationId`, which may be over by the time OBS answers.
+   * It rejects when OBS does not answer.
+   */
+  obsSetStream(start: boolean, operationId?: string): Promise<ObsAnswer>;
   testTarget(targetId: string, t: I18n["t"]): Promise<string>;
   /** Resolve with a verification message or reject with the failure reason. */
   youtubeKeyCheck(key: string, t: I18n["t"]): Promise<string>;
@@ -402,10 +408,12 @@ export interface CornetaApi {
   /** Moves the local ingest to a free port and returns the saved settings. */
   pickIngestPort(): Promise<AppConfig>;
   /** Runs a private rehearsal to the end; progress arrives through `subscribeRehearsal`. */
-  runRehearsal(): Promise<RehearsalReport>;
-  cancelRehearsal(): Promise<void>;
+  runRehearsal(rehearsalId: string): Promise<RehearsalReport>;
+  cancelRehearsal(rehearsalId: string): Promise<void>;
   subscribeRehearsal(cb: (report: RehearsalReport) => void): () => void;
   obsAutoconfigure(): Promise<void>;
+  /** `null` when nothing on this PC tells. */
+  obsStream(): Promise<ObsStream | null>;
   obsVideoCheck(): Promise<ObsVideoCheck>;
   obsVideoApply(): Promise<ObsVideo>;
   obsScenes(): Promise<ObsScenes>;
@@ -424,6 +432,7 @@ export interface CornetaApi {
   deckPairStart(): Promise<DeckPairTicket>;
   deckPairAnswer(requestId: string, allow: boolean): Promise<void>;
   deckDeviceRemove(id: string): Promise<void>;
+  /** `message` is why it failed, or a DeckNote, which the phone words itself. */
   deckRequestDone(id: string, ok: boolean, message?: string): Promise<void>;
   /** `status` hears how the deck is now and then every change. */
   subscribeDeck(handlers: {
@@ -524,4 +533,6 @@ export interface OverlayInfo {
   outdated: Surface[];
   /** Overlays that OBS has and only opens after it starts again. */
   asleep: Surface[];
+  /** Overlays OBS has open right now. */
+  inObs: Surface[];
 }

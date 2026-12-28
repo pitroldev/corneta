@@ -1,7 +1,11 @@
 import type { StoreApi } from "zustand";
+import type { Surface } from "../../overlay/look";
 import type { AccountPlatform } from "../../platforms";
 import type { ChatReply, SignOutOutcome } from "../api";
 import type { I18n } from "../i18n";
+import type { BitrateTrails, TargetLosses } from "../liveTargets";
+import type { SettingsTopic } from "../settingsTopics";
+import type { ObsStart } from "../startObs";
 import type {
   AppConfig,
   AppSettings,
@@ -12,8 +16,10 @@ import type {
   EncodingMode,
   EngineSnapshot,
   IngestConfig,
+  LiveEnding,
   ObsCheck,
   ObsEnvironment,
+  ObsStream,
   RehearsalReport,
   PlatformId,
   Target,
@@ -48,19 +54,46 @@ export interface OauthModes {
   ownCreds: boolean;
   usingOwnCreds: boolean;
 }
+/**
+ * What comes before the engine in a start, such as pointing OBS here. `wanted` turns false once
+ * the start is cancelled; answering false gives the start up without a word.
+ */
+export type Prepare = (wanted: () => boolean) => Promise<boolean>;
+
+export interface StartRequest {
+  /** What to do about a live that fell; without it, the engine decides. */
+  resume?: boolean;
+  prepare?: Prepare;
+  /** The name that a phone gave to this live, to cancel this one and no other. */
+  id?: string;
+}
+
+export interface RehearsalResult {
+  rehearsal: RehearsalReport;
+  /** False when the platforms or the quality changed before it ended. */
+  stands: boolean;
+}
+
 export interface State {
   loaded: boolean;
   bootError: string | null;
   config: AppConfig | null;
   snapshot: EngineSnapshot;
   downCount: number;
-  onAirCount: number;
   totalKbps: number;
   targetsSignature: string;
   targetStates: Pick<
     import("../types").TargetStatus,
     "targetId" | "name" | "state"
   >[];
+  /** The message about the last failure was closed; the next failure shows again. */
+  errorClosed: boolean;
+  /** Closes what went wrong in the last live, or in the last try to start one. */
+  closeError: () => void;
+  /** The frames each destination lost lately, as this window saw it. */
+  losses: TargetLosses;
+  /** The last bitrates of each destination in this live. */
+  bitrates: BitrateTrails;
   encoders: EncoderInfo[];
   /** An empty encoder list caused by probe failure, not confirmed absence. */
   encodersError: boolean;
@@ -85,6 +118,8 @@ export interface State {
   reorderTargets: (ordered: Target[]) => void;
   duplicateTarget: (id: string) => void;
   moveTarget: (id: string, dir: -1 | 1) => void;
+  /** The last destination removed, which only its own profile can take back. */
+  removedTarget: { target: Target; index: number; profileId: string } | null;
   undoRemoveTarget: () => void;
 
   setMode: (mode: EncodingMode) => void;
@@ -100,11 +135,16 @@ export interface State {
   /** Fetches a destination's key through its account; resolves with the account's login, which may be empty. */
   fetchStreamKey: (platform: AccountPlatform, id: string) => Promise<string>;
   clearKey: (id: string) => Promise<void>;
+  /** Counts what the settings do not show: another key for a destination looks the same there. */
+  keyChanges: number;
 
   refreshEncoders: () => Promise<void>;
   runUploadTest: () => Promise<void>;
 
   obs: ObsCheck | "loading" | null;
+  /** What OBS sends; `null` until it is read, or when nothing on this PC tells. */
+  obsStream: ObsStream | null;
+  refreshObsStream: () => Promise<void>;
   /** Use a short cache; force bypasses cached results. */
   runObsCheck: (force?: boolean) => Promise<void>;
   /** `null` until the first read, or when the backend cannot tell. */
@@ -113,20 +153,37 @@ export interface State {
   /** Latest progress of a rehearsal, kept after it ends so the result stays on screen. */
   rehearsal: RehearsalReport | null;
   rehearsing: boolean;
-  runRehearsal: () => Promise<RehearsalReport>;
+  /** One at a time: asking again answers for the one running. `null` if cancelled before it began. */
+  runRehearsal: () => Promise<RehearsalResult | null>;
   cancelRehearsal: () => Promise<void>;
   clearRehearsal: () => void;
-  /** Moves the local ingest to a free port, for when another program holds the usual one. */
-  moveIngestPort: () => Promise<void>;
+  /**
+   * Moves the local ingest to a free port, for when another program holds the usual one, and tells
+   * OBS. `false` when someone has to paste the new address into the streaming program.
+   */
+  moveIngestPort: () => Promise<boolean>;
   /** Fresh OBS check for the setup poll: no loading state and no usage event. */
   pollObs: () => Promise<void>;
   /** Explicit checks propagate save and connection failures. */
   checkObs: (force?: boolean) => Promise<ObsCheck>;
   configureObs: () => Promise<void>;
 
-  /** `resume` answers what to do about a live that fell; without it, the engine decides. */
-  start: (resume?: boolean) => Promise<"obs-ok" | "obs-failed" | "manual">;
-  stop: () => Promise<void>;
+  /** Asking again while a live is on its way answers for that same live. */
+  start: (how?: StartRequest) => Promise<void>;
+  /** A live was asked for, and the engine has not told anything about it yet. */
+  entering: boolean;
+  /** Why the last start failed, when it never got as far as the engine's own error. */
+  refusal: string | null;
+  /** What became of OBS in the running start; "opening" until the OBS Corneta opened answers. */
+  obsStart: ObsStart | "opening" | null;
+  /** Points the OBS that would send the picture elsewhere at Corneta, and starts it. */
+  pointObsAndStream: () => Promise<void>;
+  /** Asks OBS for the picture again in the middle of a live. */
+  resumeObsStream: () => Promise<void>;
+  /** Ends the live of now, or only the one with this name. */
+  stop: (id?: string) => Promise<LiveEnding>;
+  /** Someone asked the live or its start to end, and that is under way. */
+  stopping: boolean;
 
   chatConnected: boolean;
   /** By `chatSideKey`: a channel often has the same name on two platforms. */
@@ -163,6 +220,11 @@ export interface State {
   clearChatSendToken: (id: string) => Promise<void>;
 
   chatLogin: Record<AccountPlatform, LoginState>;
+  /**
+   * How many times each account was signed in to since the app opened. Not every platform tells
+   * whose account it is, so what was asked for one login is not for the next.
+   */
+  signIns: Record<AccountPlatform, number>;
   /** Whether each account can sign in, for accounts whose readiness the backend reports. */
   oauthReady: Partial<Record<AccountPlatform, boolean>>;
   /** Available mode switches must leave at least one usable login path. */
@@ -196,10 +258,12 @@ export interface State {
       seconds?: number;
     },
   ) => Promise<void>;
-  clearChat: () => void;
+  /** Empties the chat of this window and returns the way back. */
+  clearChat: () => () => void;
 
   bindAlerts: () => () => void;
-  clearAlerts: () => void;
+  /** Empties the alerts of this window and returns the way back. */
+  clearAlerts: () => () => void;
 
   viewers: Viewers;
   bindViewers: () => () => void;
@@ -213,10 +277,13 @@ export interface State {
   setupOpen: boolean;
   setSetupOpen: (open: boolean) => void;
 
-  settingsTab: string | null;
-  setSettingsTab: (v: string | null) => void;
+  /** The Settings subject another screen asked for. */
+  settingsTopic: SettingsTopic | null;
+  openSettingsTopic: (topic: SettingsTopic | null) => void;
 
   targetFocus?: string | null;
+  /** The overlay another screen asked for. */
+  overlayFocus?: Surface | null;
   navRequest: string | null;
   requestNavigate: (screen: string | null) => void;
 

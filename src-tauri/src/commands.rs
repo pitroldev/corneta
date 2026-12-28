@@ -23,6 +23,7 @@ pub use ingest_slate::*;
 pub(crate) use ingest_slate::{ingest_frame, jpeg_bytes, start_rehearsal_ingest};
 pub(crate) use live::kill_engine_for_shutdown;
 pub use live::*;
+pub(crate) use live_status::set_recording;
 pub use live_status::*;
 pub use obs::*;
 pub use reports::*;

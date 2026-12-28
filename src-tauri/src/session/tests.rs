@@ -102,6 +102,8 @@ fn snapshot(cpu: Option<f64>) -> crate::engine::EngineSnapshot {
             platform_id: "twitch".into(),
             action: "copy".into(),
             reencoded: false,
+            own_channel: true,
+            vertical_feed: false,
             state: "live".into(),
             bitrate_kbps: 6000,
             fps: 60,
@@ -131,6 +133,7 @@ fn snapshot(cpu: Option<f64>) -> crate::engine::EngineSnapshot {
         black_screen: false,
         frozen_screen: false,
         silent_audio: false,
+        recording: false,
     }
 }
 

@@ -1,4 +1,4 @@
-import { OptionCheck } from "../golive/parts";
+import { OptionCheck } from "../../components/OptionCheck";
 import {
   useCallback,
   useEffect,

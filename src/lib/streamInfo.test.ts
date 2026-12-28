@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { ACCOUNT_PROVIDERS, accountProvider } from "../platforms";
 import {
   addTag,
   afterSending,
   changeOwn,
+  infoSignature,
   normalizeTag,
   ownFor,
+  pendingInfo,
   suggestTags,
+  type InfoSettings,
+  type SentInfo,
 } from "./streamInfo";
 import type { StreamOverrides } from "./types";
 
@@ -79,5 +84,64 @@ describe("what each platform has of its own", () => {
       youtube: { title: "b" },
     });
     expect(afterSending({ kick: { tags: [] } }, ["kick"])).toEqual({});
+  });
+});
+
+describe("what a platform still has to receive", () => {
+  const settings = (change: Partial<InfoSettings> = {}): InfoSettings => ({
+    streamTitle: "Zerando Elden Ring",
+    streamCategory: "ELDEN RING",
+    streamOverrides: {},
+    ...change,
+  });
+  const sent = (from: InfoSettings): SentInfo =>
+    Object.fromEntries(
+      ACCOUNT_PROVIDERS.map((provider) => [
+        provider.id,
+        infoSignature(from, provider),
+      ]),
+    );
+  const waiting = (now: InfoSettings, before: SentInfo) =>
+    pendingInfo(now, ACCOUNT_PROVIDERS, before);
+
+  it("has nothing to send before a title, a category, tags or a cover exist", () => {
+    const empty = settings({ streamTitle: "  ", streamCategory: "" });
+    expect(waiting(empty, {})).toEqual([]);
+    expect(
+      waiting({ ...empty, streamOverrides: { twitch: { tags: ["PT"] } } }, {}),
+    ).toEqual(["twitch"]);
+  });
+
+  it("waits only where something changed since the last update", () => {
+    const before = sent(settings());
+    expect(waiting(settings(), before)).toEqual([]);
+    expect(waiting(settings({ streamTitle: "Outra coisa" }), before)).toEqual(
+      ACCOUNT_PROVIDERS.map(({ id }) => id),
+    );
+    expect(
+      waiting(
+        settings({ streamOverrides: { youtube: { title: "Só aqui" } } }),
+        before,
+      ),
+    ).toEqual(["youtube"]);
+  });
+
+  it("does not bother a platform with a category it has no place for", () => {
+    const changed = waiting(
+      settings({ streamCategory: "Hades" }),
+      sent(settings()),
+    );
+    for (const { id, streamInfo } of ACCOUNT_PROVIDERS)
+      expect(changed.includes(id), id).toBe(
+        !!(streamInfo.games || streamInfo.broadCategories),
+      );
+  });
+
+  it("keeps the title of the platform when the general one changes", () => {
+    const own = { streamOverrides: { twitch: { title: "Só na Twitch" } } };
+    const provider = accountProvider("twitch")!;
+    expect(infoSignature(settings(own), provider)).toBe(
+      infoSignature(settings({ ...own, streamTitle: "Outra" }), provider),
+    );
   });
 });

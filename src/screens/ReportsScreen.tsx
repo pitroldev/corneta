@@ -7,16 +7,27 @@ import {
   useState,
 } from "react";
 import { api } from "../lib/api";
+import { liveOnAir } from "../lib/lives";
 import { ReportLibraryCache } from "../lib/reportLibraryCache";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
+import type { SessionMeta } from "../lib/types";
 import { errMsg } from "../lib/utils";
 import { ReportDetail } from "./reports/ReportDetail";
-import { ReportsList } from "./reports/ReportsList";
+import { FIRST_VIEW, ReportsList, type ListView } from "./reports/ReportsList";
 import { useLives } from "./reports/useLives";
 import { useReportSessions } from "./reports/useReportSessions";
 import { useReportSummaries } from "./reports/useReportSummaries";
 import type { ComponentProps } from "react";
+
+/** The live beside this one on the list, which gets the focus once this one is gone. */
+function neighbor(id: string): HTMLElement | undefined {
+  const lives = [
+    ...document.querySelectorAll<HTMLElement>("#screen-scroll [data-session]"),
+  ];
+  const at = lives.findIndex((live) => live.dataset.session === id);
+  return lives[at + 1] ?? lives[at - 1];
+}
 
 function ReportLibrary({
   cache,
@@ -36,10 +47,17 @@ export function ReportsScreen() {
 }
 function ReportsContent() {
   const { t } = useI18n();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<SessionMeta | null>(null);
+  const selectedId = selected?.id ?? null;
+  const [view, setView] = useState<ListView>(FIRST_VIEW);
   const [summaryCache] = useState(() => new ReportLibraryCache());
   const { sessions, error, refresh } = useReportSessions();
   const lives = useLives(sessions);
+  const running = useStore(
+    ({ snapshot }) =>
+      snapshot.state === "live" || snapshot.state === "starting",
+  );
+  const onAir = running ? liveOnAir(sessions, lives) : null;
   const unseen = useStore((state) => state.unseenReport);
   const markReportSeen = useStore((state) => state.markReportSeen);
   // A live can also end while its report shows up in the open list.
@@ -47,13 +65,19 @@ function ReportsContent() {
     if (!selectedId) markReportSeen();
   }, [selectedId, unseen, markReportSeen]);
   const restore = useRef<string | null>(null);
-  const selectReport = useCallback((id: string) => {
-    restore.current = id;
-    setSelectedId(id);
-  }, []);
-  const closeReport = useCallback(() => setSelectedId(null), []);
+  const beside = useRef<string | null>(null);
+  const selectReport = useCallback(
+    (id: string) => {
+      restore.current = id;
+      beside.current = neighbor(id)?.dataset.session ?? null;
+      setSelected(sessions?.find((session) => session.id === id) ?? null);
+    },
+    [sessions],
+  );
+  const closeReport = useCallback(() => setSelected(null), []);
   const handleDeleted = useCallback(() => {
-    setSelectedId(null);
+    restore.current = beside.current ?? restore.current;
+    setSelected(null);
     void refresh();
   }, [refresh]);
   const pin = useCallback(
@@ -70,9 +94,11 @@ function ReportsContent() {
   );
   const deleteSummary = useCallback(
     async (id: string) => {
+      const next = neighbor(id);
       try {
         await api.deleteSession(id);
         toast.info(t("reports.summary.deleted"));
+        next?.focus();
       } catch (error) {
         toast.error(errMsg(error));
       }
@@ -96,33 +122,34 @@ function ReportsContent() {
     }
   }, [selectedId]);
 
-  if (selectedId) {
-    const index =
-      sessions?.findIndex((session) => session.id === selectedId) ?? -1;
-    const previousId = (index >= 0 ? sessions?.[index + 1]?.id : null) ?? null;
+  if (selected)
     return (
       <ReportDetail
-        key={selectedId}
-        id={selectedId}
-        previousId={previousId}
-        pinned={sessions?.[index]?.pinned ?? false}
-        onPin={(pinned) => void pin(selectedId, pinned)}
+        key={selected.id}
+        session={
+          sessions?.find((session) => session.id === selected.id) ?? selected
+        }
+        lives={lives}
+        onAir={onAir === selected.id}
+        onPin={(pinned) => void pin(selected.id, pinned)}
         onBack={closeReport}
         onDeleted={handleDeleted}
       />
     );
-  }
 
   return (
     <ReportLibrary
       cache={summaryCache}
       sessions={sessions}
       lives={lives}
+      onAir={onAir}
       error={error}
+      view={view}
+      onView={setView}
       onRetry={() => void refresh()}
       onSelect={selectReport}
-      onPin={(id, pinned) => void pin(id, pinned)}
-      onDelete={(id) => void deleteSummary(id)}
+      onPin={pin}
+      onDelete={deleteSummary}
     />
   );
 }

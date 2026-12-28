@@ -1,6 +1,7 @@
 import { DESTINATIONS } from "../platforms/destinations";
 import type { I18n, MessageKey } from "./i18n";
 import type { PlatformId, PlatformPreset } from "./types";
+import { INGEST_URL_RE } from "./validation";
 
 /** Every destination, in picker order; the Rust engine reads the same catalog. */
 export const PLATFORM_LIST: readonly PlatformPreset[] = DESTINATIONS;
@@ -30,6 +31,18 @@ export const isVertical = (id: PlatformId): boolean => {
   const r = PLATFORMS[id].recommended;
   return r.height > r.width;
 };
+
+/**
+ * Who knows the server address: the streamer, who gets it along with the key; the catalog, whose
+ * suggestion may differ from the one of the account; or only the catalog.
+ */
+export type AddressSource = "streamer" | "suggested" | "fixed";
+
+export function addressSource(preset: PlatformPreset): AddressSource {
+  if (preset.userServer || !INGEST_URL_RE.test(preset.ingestUrl.trim()))
+    return "streamer";
+  return preset.regionalIngest ? "suggested" : "fixed";
+}
 
 // Catalog ids map to dictionary keys by name; platforms.test.ts checks each one exists.
 export const platformNote = (id: PlatformId, t: I18n["t"]): string =>

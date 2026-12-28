@@ -1,4 +1,4 @@
-import { Check, Bell } from "lucide-react";
+import { Bell } from "lucide-react";
 import {
   memo,
   useMemo,
@@ -6,13 +6,16 @@ import {
   useCallback,
   useRef,
   useLayoutEffect,
+  type ReactNode,
 } from "react";
 import { attention, useAttention } from "../lib/liveAttention";
+import { useFitRow } from "../lib/useFitRow";
 import { cn } from "../lib/utils";
 import { useI18n } from "../lib/i18n";
 import { ALERT_KIND_META, alertDetail } from "../lib/alertText";
 import { TIP_SERVICES } from "../lib/platforms";
 import { PlatformGlyph } from "./ui";
+import { AHEAD, ThankLabel } from "./AlertLine";
 import { ChatFragments } from "./ChatFragments";
 import type { Alert, PlatformId } from "../lib/types";
 
@@ -38,6 +41,7 @@ const AlertRow = memo(function AlertRow({
   const meta = ALERT_KIND_META[a.kind];
   const accent = ACCENT[meta.accent] ?? ACCENT.brass;
   const d = alertDetail(a, { t, tp });
+  const action = t(thanked ? "chat.thanked" : "chat.thank");
   return (
     <div
       data-alert-id={a.id}
@@ -47,38 +51,46 @@ const AlertRow = memo(function AlertRow({
         accent.bar,
       )}
     >
-      <span className="leading-none" style={{ fontSize: "1.25em" }} aria-hidden>
+      <span
+        className="leading-none @max-[13rem]/alerts:hidden"
+        style={{ fontSize: "1.25em" }}
+        aria-hidden
+      >
         {meta.emoji}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          {TIP_SERVICES[a.platform] ? (
-            <span className="shrink-0 rounded-sm bg-surface-3 px-1 text-[0.62em] font-bold uppercase tracking-wide text-ink-faint">
-              {TIP_SERVICES[a.platform]}
+      <div className="min-w-0 flex-1 @max-[13rem]/alerts:flex @max-[13rem]/alerts:flex-col">
+        <div className="leading-tight @max-[13rem]/alerts:contents">
+          <span>
+            <span className={cn(AHEAD, "mr-1.5")}>
+              {TIP_SERVICES[a.platform] ? (
+                <span className="rounded-sm bg-surface-3 px-1 text-[0.62em] font-bold uppercase tracking-wide text-ink-faint">
+                  {TIP_SERVICES[a.platform]}
+                </span>
+              ) : (
+                <PlatformGlyph id={a.platform as PlatformId} size={13} />
+              )}
             </span>
-          ) : (
-            <PlatformGlyph id={a.platform as PlatformId} size={13} />
-          )}
-          <span className="truncate font-bold leading-tight">{a.user}</span>
+            <bdi className="font-bold wrap-anywhere">{a.user}</bdi>
+          </span>
+          {/* Floating, it takes the end of the first line with room for it; a narrow panel has none. */}
           <button
             type="button"
+            aria-label={`${action}: ${a.user}`}
             aria-pressed={thanked}
             onClick={() => toggle(a.id, !thanked)}
-            className="ml-auto flex h-8 shrink-0 items-center gap-1 rounded-md bg-surface px-2 text-xs font-semibold text-ink-muted hover:text-ink aria-pressed:text-ok"
+            className="float-right ml-1.5 inline-flex h-8 min-w-8 items-center justify-center rounded-md bg-surface px-2 text-xs font-semibold text-ink-muted hover:text-ink aria-pressed:text-ok @max-[13rem]/alerts:order-last @max-[13rem]/alerts:self-end"
           >
-            <Check className="size-3.5" />
-            {t(thanked ? "chat.thankUndo" : "chat.thank")}
+            <ThankLabel thanked={thanked} />
           </button>
         </div>
         <div className="text-ink-muted" style={{ fontSize: "0.85em" }}>
           {t(meta.verbKey)}
-          {d && <span className="font-bold text-ink"> · {d}</span>}
-          {/* Rewards, gifts, charities and upgrades name what was given. */}
-          {a.title && a.kind !== "superchat" && (
-            <span className="text-ink"> · {a.title}</span>
+          {d && (
+            <span className="font-bold text-ink wrap-anywhere"> · {d}</span>
           )}
-          {a.title && a.kind === "superchat" && a.image && (
-            <span className="text-ink"> · {a.title}</span>
+          {/* Rewards, gifts, charities and upgrades name what was given. */}
+          {a.title && (a.kind !== "superchat" || a.image) && (
+            <span className="text-ink wrap-anywhere"> · {a.title}</span>
           )}
         </div>
         {a.image && (
@@ -93,7 +105,7 @@ const AlertRow = memo(function AlertRow({
         )}
         {(a.fragments?.length || a.message) && (
           <div
-            className="mt-0.5 whitespace-pre-wrap break-words italic text-ink-muted"
+            className="mt-0.5 whitespace-pre-wrap italic text-ink-muted wrap-anywhere"
             style={{ fontSize: "0.85em" }}
             title={a.message}
           >
@@ -116,21 +128,26 @@ export function AlertsFeed({
   className,
   fontSize = 14,
   total = alerts.length,
+  action,
 }: {
   alerts: Alert[];
   total?: number;
+  /** At the end of the line of lists. */
+  action?: ReactNode;
   className?: string;
   /** Base row font size in pixels. */
   fontSize?: number;
 }) {
   const { t } = useI18n();
+  const lists = useFitRow(3);
   const { seen, thanked } = useAttention();
   const [mode, setMode] = useState<"fresh" | "pending" | "history">("history");
   const [last, setLast] = useState<string>();
   const history = useMemo(() => [...alerts].reverse(), [alerts]);
   const fresh = history.filter((a) => !seen.has(a.id));
   const pending = history.filter((a) => !thanked.has(a.id));
-  const list = { fresh, pending, history }[mode];
+  const listed = { history, fresh, pending };
+  const list = listed[mode];
   const scroll = useRef<HTMLDivElement>(null);
   const anchor = useRef<{ id: string; offset: number } | null>(null);
   function remember() {
@@ -164,12 +181,17 @@ export function AlertsFeed({
     history.some((a) => a.id === last) &&
     mode !== "history";
   return (
-    <div className={cn("flex min-h-0 flex-col", className)}>
-      <div className="flex min-h-9 shrink-0 items-center gap-1 overflow-x-auto border-b border-border-soft px-1">
+    <div className={cn("@container/alerts flex min-h-0 flex-col", className)}>
+      <div
+        ref={lists}
+        className="group/lists flex min-h-10 shrink-0 items-center gap-0.5 overflow-hidden border-b border-border-soft px-1 data-[fit~=3]:flex-wrap"
+      >
         {(["history", "fresh", "pending"] as const).map((key) => (
           <button
             key={key}
-            className="shrink-0 rounded px-1.5 py-1.5 text-xs font-semibold text-ink-muted aria-pressed:bg-surface-3 aria-pressed:text-brass-text"
+            type="button"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded px-1.5 text-xs font-semibold text-ink-muted hover:text-ink aria-pressed:bg-surface-3 aria-pressed:text-brass-text"
+            aria-label={`${t(`chat.${key}`)}, ${listed[key].length}`}
             aria-pressed={mode === key}
             onClick={() => {
               anchor.current = null;
@@ -177,9 +199,24 @@ export function AlertsFeed({
               setMode(key);
             }}
           >
-            {t(`chat.${key}`, { n: { fresh, pending, history }[key].length })}
+            {t(`chat.${key}`)}
+            <span
+              className={cn(
+                "tabular-nums",
+                key === "history"
+                  ? "group-data-[fit~=1]/lists:hidden"
+                  : "group-data-[fit~=2]/lists:hidden",
+              )}
+            >
+              {listed[key].length}
+            </span>
           </button>
         ))}
+        {action && (
+          <span className="ml-auto flex group-data-[fit~=3]/lists:hidden">
+            {action}
+          </span>
+        )}
       </div>
       {(undo ||
         (mode === "fresh" && fresh.length > 0) ||
@@ -199,7 +236,7 @@ export function AlertsFeed({
             t("chat.historyCount", { n: history.length, total })}
           {undo && (
             <button onClick={() => toggle(last, false)}>
-              {t("chat.thankUndo")}
+              {t("core.undo")}
             </button>
           )}
         </div>

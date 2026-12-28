@@ -35,5 +35,6 @@ export const shared = {
   "deck.tabs.health": "Saúde",
   "deck.tabs.label": "Seções do deck",
   "deck.tabs.unread": "{n} mensagens novas",
+  "golive.toast.canceled": "Cancelei. Você não entrou no ar.",
   "golive.toast.live": "No ar! A corneta tá tocando 📣",
 } as const;

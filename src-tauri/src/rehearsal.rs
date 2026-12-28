@@ -5,7 +5,7 @@
 //! declared in its `destination.json`, or through a broadcast its account provider opens as
 //! private. Every other destination is reported as skipped and never contacted.
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -14,11 +14,12 @@ use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
 use crate::config::{AppConfig, Settings, Target};
-use crate::engine;
+use crate::engine::{self, EngineRuntime};
 use crate::engine_policy::{
-    classify_target_line, target_error_update, TargetErrorUpdate, TargetLine,
+    classify_target_line, is_current_live, target_error_update, TargetErrorUpdate, TargetLine,
 };
 use crate::http_client as ureq;
+use crate::obs::{ConnErr, StreamChange};
 use crate::platforms::provider::{
     AccountProvider, LiveEnd, Opening, PlatformIssue, ProvisionedIngest,
 };
@@ -26,12 +27,22 @@ use crate::AppState;
 
 /// OBS gets this long to deliver its first frame after being asked to start.
 const SIGNAL_WAIT: Duration = Duration::from_secs(15);
+/// The streamer gets this long instead, who has to read what is missing and do it.
+const STREAMER_WAIT: Duration = Duration::from_secs(60);
+/// How often OBS is asked again meanwhile.
+const ASK_AGAIN: Duration = Duration::from_secs(1);
 /// How long the platforms receive once the signal is there.
 const SEND_FOR: Duration = Duration::from_secs(24);
 /// A platform's own verdict is asked once, late enough for it to have graded the ingest.
 const VERDICT_AFTER: Duration = Duration::from_secs(18);
 
-static CANCEL: AtomicBool = AtomicBool::new(false);
+/// The rehearsal last asked to stop. One stopped before it starts never reaches OBS or a platform,
+/// and a late request never ends the next one.
+static CANCELLED: Mutex<String> = Mutex::new(String::new());
+
+pub fn cancel(id: String) {
+    *CANCELLED.lock().unwrap() = id;
+}
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -92,12 +103,55 @@ pub enum RehearsalPhase {
     Done,
 }
 
+/// What OBS did when the rehearsal asked it for the picture.
+#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum ObsAnswer {
+    NotAsked,
+    /// Corneta started the stream, and stops it at the end.
+    Started,
+    /// It was streaming here already, so the stream is the user's.
+    Streaming,
+    /// It would send the picture to another server, where pressing play airs it for real.
+    Elsewhere,
+    /// It sends the picture here, and did not start.
+    Refused,
+    /// Closed, out of reach, or a program Corneta does not control: nobody knows where it sends.
+    Unknown,
+}
+
+impl ObsAnswer {
+    fn needs_streamer(self) -> bool {
+        matches!(self, Self::Elsewhere | Self::Refused | Self::Unknown)
+    }
+
+    /// Whether OBS may start once the streamer opened it or pointed it here. Asking one that
+    /// refused again could open the same prompt in it twice.
+    fn may_change(self) -> bool {
+        matches!(self, Self::Elsewhere | Self::Unknown)
+    }
+}
+
+impl From<Result<StreamChange, ConnErr>> for ObsAnswer {
+    fn from(answer: Result<StreamChange, ConnErr>) -> Self {
+        match answer {
+            Ok(StreamChange::Changed) => Self::Started,
+            Ok(StreamChange::Already) => Self::Streaming,
+            Ok(StreamChange::Elsewhere) => Self::Elsewhere,
+            Ok(StreamChange::TooLate) => Self::NotAsked,
+            Err(error) if error.is_refusal() => Self::Refused,
+            Err(_) => Self::Unknown,
+        }
+    }
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct RehearsalReport {
+    /// The name it was asked for with, because the end of one may be told during the next.
+    pub id: String,
     pub phase: RehearsalPhase,
-    /// Corneta pressed play in OBS itself; false means the user has to.
-    pub obs_started: bool,
+    pub obs: ObsAnswer,
     pub signal_arrived: bool,
     pub has_audio: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -222,31 +276,57 @@ fn probe_ingest(config: &AppConfig) -> Option<IngestProbe> {
     parse_ingest_probe(&body, &engine::ingest_path_name(config))
 }
 
-/// The engine's own start claim, so a live and a rehearsal can never share the ingest port.
-struct Claim<'a> {
-    app: &'a AppHandle,
+/// Names one rehearsal, for work that ends after another one or a live may have begun.
+#[derive(Clone)]
+struct Owner {
+    id: String,
     generation: u64,
 }
 
+impl Owner {
+    fn cancelled(&self) -> bool {
+        *CANCELLED.lock().unwrap() == self.id
+    }
+
+    fn is_over(&self, engine: &EngineRuntime) -> bool {
+        self.cancelled() || !is_current_live(engine.live, engine.start_gen, self.generation)
+    }
+
+    /// A cancelled rehearsal still stops the OBS it started, unless something else runs by then.
+    fn may_order_obs(&self, engine: &EngineRuntime, start: bool) -> bool {
+        if start {
+            !self.is_over(engine)
+        } else {
+            engine.start_gen == self.generation
+        }
+    }
+}
+
+/// The engine's own start claim, so a live and a rehearsal can never share the ingest port.
+struct Claim<'a> {
+    app: &'a AppHandle,
+    owner: Owner,
+}
+
 impl Claim<'_> {
-    fn take(app: &AppHandle) -> Result<Claim<'_>, String> {
+    fn take(app: &AppHandle, id: String) -> Result<Claim<'_>, String> {
         let state = app.state::<AppState>();
         let mut eng = state.engine.lock().unwrap();
         crate::updater::claim_start(&mut eng)?;
         crate::commands::interrupt_upload();
-        CANCEL.store(false, Ordering::SeqCst);
         eng.rehearsing = true;
         eng.start_gen = eng.start_gen.wrapping_add(1);
-        Ok(Claim {
-            app,
+        let owner = Owner {
+            id,
             generation: eng.start_gen,
-        })
+        };
+        Ok(Claim { app, owner })
     }
 
-    fn held(&self) -> bool {
+    fn is_over(&self) -> bool {
         let state = self.app.state::<AppState>();
         let eng = state.engine.lock().unwrap();
-        eng.live && eng.start_gen == self.generation
+        self.owner.is_over(&eng)
     }
 }
 
@@ -254,7 +334,7 @@ impl Drop for Claim<'_> {
     fn drop(&mut self) {
         let state = self.app.state::<AppState>();
         let mut eng = state.engine.lock().unwrap();
-        if eng.start_gen == self.generation {
+        if eng.start_gen == self.owner.generation {
             eng.live = false;
             eng.rehearsing = false;
         }
@@ -277,24 +357,28 @@ fn emit(app: &AppHandle, report: &RehearsalReport) {
     let _ = app.emit("rehearsal://progress", report);
 }
 
-async fn set_obs_stream(config: &AppConfig, start: bool) -> bool {
-    if config.settings.obs_manual
-        || matches!(
-            config.settings.encoder_app.as_deref(),
-            Some("streamlabs" | "other")
-        )
-    {
-        return false;
+async fn set_obs_stream(claim: &Claim<'_>, config: &AppConfig, start: bool) -> ObsAnswer {
+    if matches!(
+        config.settings.encoder_app.as_deref(),
+        Some("streamlabs" | "other")
+    ) {
+        return ObsAnswer::Unknown;
     }
     let configured = config.settings.obs_password.clone();
     let url = engine::ingest_url(config);
+    let (app, owner) = (claim.app.clone(), claim.owner.clone());
     tauri::async_runtime::spawn_blocking(move || {
         let (port, password) = crate::obs_env::connection(&configured);
-        crate::obs::set_rehearsal_stream(crate::commands::OBS_WS_HOST, port, &password, &url, start)
-            .unwrap_or(false)
+        let host = crate::commands::OBS_WS_HOST;
+        crate::obs::set_stream(host, port, &password, &url, start, || {
+            let state = app.state::<AppState>();
+            let engine = state.engine.lock().unwrap();
+            owner.may_order_obs(&engine, start)
+        })
+        .into()
     })
     .await
-    .unwrap_or(false)
+    .unwrap_or(ObsAnswer::Unknown)
 }
 
 async fn grab_frame(app: &AppHandle, config: &AppConfig) -> Option<String> {
@@ -327,8 +411,8 @@ fn private_provider(
 }
 
 /// Runs the rehearsal to the end, or until it is cancelled, and always leaves everything stopped.
-pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
-    let claim = Claim::take(&app)?;
+pub async fn run(app: AppHandle, id: String) -> Result<RehearsalReport, String> {
+    let claim = Claim::take(&app, id)?;
     let config = crate::config::load(&app);
     let enabled = crate::platforms::reachable_targets(&config);
     let keys: HashMap<String, String> = enabled
@@ -339,8 +423,9 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
     let private_target_id = private.as_ref().map(|(_, id, _)| id.as_str());
 
     let mut report = RehearsalReport {
+        id: claim.owner.id.clone(),
         phase: RehearsalPhase::Starting,
-        obs_started: false,
+        obs: ObsAnswer::NotAsked,
         signal_arrived: false,
         has_audio: false,
         signal_kbps: None,
@@ -369,19 +454,41 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         thumbnail: None,
         cancelled: false,
     };
+    if claim.is_over() {
+        return Ok(finish(claim, report));
+    }
     emit(&app, &report);
 
     let (mut ingest_events, ingest) =
         crate::commands::start_rehearsal_ingest(&app, &config).await?;
-    let stopped = |claim: &Claim<'_>| CANCEL.load(Ordering::SeqCst) || !claim.held();
 
+    if !claim.is_over() {
+        report.obs = set_obs_stream(&claim, &config, true).await;
+    }
+    // Only now is it known what the picture waits for.
     report.phase = RehearsalPhase::WaitingObs;
-    report.obs_started = !stopped(&claim) && set_obs_stream(&config, true).await;
     emit(&app, &report);
 
-    let wait_started = Instant::now();
+    let mut wait_started = Instant::now();
+    let mut asked = Instant::now();
     let mut ingest_alive = true;
-    while !report.signal_arrived && wait_started.elapsed() < SIGNAL_WAIT && !stopped(&claim) {
+    while !report.signal_arrived && !claim.is_over() {
+        let patience = if report.obs.needs_streamer() {
+            STREAMER_WAIT
+        } else {
+            SIGNAL_WAIT
+        };
+        if wait_started.elapsed() >= patience {
+            break;
+        }
+        if report.obs.may_change() && asked.elapsed() >= ASK_AGAIN {
+            let answer = set_obs_stream(&claim, &config, true).await;
+            asked = Instant::now();
+            if answer != report.obs {
+                report.obs = answer;
+                wait_started = asked;
+            }
+        }
         while let Ok(event) = ingest_events.try_recv() {
             if matches!(event, CommandEvent::Terminated(_)) {
                 ingest_alive = false;
@@ -401,8 +508,12 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
             report.signal_arrived = true;
             report.has_audio = probe.has_audio;
         }
-        report.seconds_left =
-            (SIGNAL_WAIT.saturating_sub(wait_started.elapsed()) + SEND_FOR).as_secs() as u32;
+        let signal_left = if report.obs.needs_streamer() {
+            SIGNAL_WAIT
+        } else {
+            SIGNAL_WAIT.saturating_sub(wait_started.elapsed())
+        };
+        report.seconds_left = (signal_left + SEND_FOR).as_secs() as u32;
         emit(&app, &report);
         if !report.signal_arrived {
             tokio::time::sleep(Duration::from_millis(500)).await;
@@ -411,10 +522,11 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
 
     let mut outputs: Vec<Output> = Vec::new();
     let mut private_open: Option<ProvisionedIngest> = None;
-    if report.signal_arrived && !stopped(&claim) {
+    if report.signal_arrived && !claim.is_over() {
         report.phase = RehearsalPhase::Sending;
         if let Some((provider, target_id, settings)) = &private {
-            let (app2, settings, generation) = (app.clone(), settings.clone(), claim.generation);
+            let (app2, settings) = (app.clone(), settings.clone());
+            let generation = claim.owner.generation;
             let provider: &'static dyn AccountProvider = *provider;
             let opened = tauri::async_runtime::spawn_blocking(move || {
                 provider
@@ -505,7 +617,7 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         };
         let mut verdict_asked = false;
         let mut thumbnail = None;
-        while send_started.elapsed() < SEND_FOR && !stopped(&claim) {
+        while send_started.elapsed() < SEND_FOR && !claim.is_over() {
             for output in &mut outputs {
                 while let Ok(event) = output.events.try_recv() {
                     let entry = &mut report.targets[output.index];
@@ -620,30 +732,25 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         if let Some(last) = last {
             report.has_audio |= last.has_audio;
         }
-        if !stopped(&claim) {
+        if !claim.is_over() {
             if let Some(task) = thumbnail {
                 report.thumbnail = task.await.ok().flatten();
             }
         }
     }
 
-    for entry in &mut report.targets {
-        if entry.outcome == RehearsalOutcome::Pending {
-            entry.outcome = RehearsalOutcome::Failed;
-        }
-    }
     for output in &mut outputs {
         if let Some(child) = output.child.take() {
             crate::commands::kill_sidecar(child);
         }
     }
     // Stop OBS before the server goes away, so it does not sit retrying a dead address.
-    if report.obs_started {
-        set_obs_stream(&config, false).await;
+    if report.obs == ObsAnswer::Started {
+        set_obs_stream(&claim, &config, false).await;
     }
     crate::commands::kill_sidecar(ingest);
     if let (Some((provider, _, _)), Some(_)) = (&private, &private_open) {
-        let (app2, generation) = (app.clone(), claim.generation);
+        let (app2, generation) = (app.clone(), claim.owner.generation);
         let provider: &'static dyn AccountProvider = *provider;
         let closed = tauri::async_runtime::spawn_blocking(move || {
             provider
@@ -656,16 +763,22 @@ pub async fn run(app: AppHandle) -> Result<RehearsalReport, String> {
         }
     }
 
-    report.phase = RehearsalPhase::Done;
-    report.seconds_left = 0;
-    report.cancelled = CANCEL.load(Ordering::SeqCst);
-    drop(claim);
-    emit(&app, &report);
-    Ok(report)
+    Ok(finish(claim, report))
 }
 
-pub fn cancel() {
-    CANCEL.store(true, Ordering::SeqCst);
+fn finish(claim: Claim<'_>, mut report: RehearsalReport) -> RehearsalReport {
+    for entry in &mut report.targets {
+        if entry.outcome == RehearsalOutcome::Pending {
+            entry.outcome = RehearsalOutcome::Failed;
+        }
+    }
+    report.phase = RehearsalPhase::Done;
+    report.seconds_left = 0;
+    report.cancelled = claim.owner.cancelled();
+    let app = claim.app;
+    drop(claim);
+    emit(app, &report);
+    report
 }
 
 #[cfg(test)]
@@ -696,6 +809,56 @@ mod tests {
         crate::platforms::destinations()
             .iter()
             .find(|destination| destination.rehearsal.is_some())
+    }
+
+    #[test]
+    fn the_rehearsal_tells_what_obs_did_when_asked() {
+        // Corneta stops at the end only what it started, and never tells anyone to press play in an
+        // OBS nobody heard from. That one is asked again, as soon as it is open or points here.
+        for (answer, told, asked_again) in [
+            (Ok(StreamChange::Changed), ObsAnswer::Started, false),
+            (Ok(StreamChange::Already), ObsAnswer::Streaming, false),
+            (Ok(StreamChange::Elsewhere), ObsAnswer::Elsewhere, true),
+            (Ok(StreamChange::TooLate), ObsAnswer::NotAsked, false),
+            (
+                Err(ConnErr::from("no answer".to_owned())),
+                ObsAnswer::Unknown,
+                true,
+            ),
+        ] {
+            assert_eq!(ObsAnswer::from(answer), told);
+            assert_eq!(told.may_change(), asked_again, "{told:?}");
+        }
+        assert!(ObsAnswer::Refused.needs_streamer() && !ObsAnswer::Refused.may_change());
+    }
+
+    #[test]
+    fn a_rehearsal_only_answers_for_itself() {
+        let mut engine = EngineRuntime {
+            live: true,
+            rehearsing: true,
+            start_gen: 4,
+            ..Default::default()
+        };
+        let owner = Owner {
+            id: "this".into(),
+            generation: 4,
+        };
+        let orders = |engine: &EngineRuntime| [true, false].map(|s| owner.may_order_obs(engine, s));
+        cancel("the one before".into());
+        assert!(!owner.is_over(&engine));
+        assert_eq!(orders(&engine), [true, true]);
+
+        cancel("this".into());
+        assert!(owner.is_over(&engine) && owner.cancelled());
+        assert_eq!(orders(&engine), [false, true]);
+
+        // A live began: neither OBS nor its picture belongs to the rehearsal anymore.
+        engine.start_gen = 5;
+        engine.rehearsing = false;
+        cancel("another".into());
+        assert!(owner.is_over(&engine) && !owner.cancelled());
+        assert_eq!(orders(&engine), [false, false]);
     }
 
     #[test]

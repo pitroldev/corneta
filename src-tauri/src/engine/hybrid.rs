@@ -37,7 +37,7 @@ pub struct SourceSignal {
     pub width: u32,
     pub height: u32,
     pub fps: f64,
-    /// Known only in OBS's simple output mode.
+    /// Missing while OBS aims for a quality instead of a bitrate, or when nothing tells it.
     pub video_kbps: Option<u32>,
     pub video_codec: VideoCodec,
 }
@@ -102,6 +102,21 @@ pub fn apply_source_signal(config: &mut AppConfig, signal: &SourceSignal) -> Vec
         }
     }
     transcoded
+}
+
+/// The destinations Smart would re-encode because of `signal`, whatever the mode is now.
+pub fn smart_transcodes(config: &AppConfig, signal: &SourceSignal) -> Vec<String> {
+    let mut smart = config.clone();
+    smart.mode = "hybrid".into();
+    for target in &mut smart.targets {
+        target.enabled = true;
+    }
+    apply_source_signal(&mut smart, signal);
+    let changed = smart.targets.iter().zip(&config.targets);
+    changed
+        .filter(|(after, before)| after.encoding.hybrid_override != before.encoding.hybrid_override)
+        .map(|(after, _)| after.id.clone())
+        .collect()
 }
 
 /// The tightest limits among the enabled destinations that receive OBS's primary signal as-is.
@@ -354,6 +369,32 @@ mod tests {
         config.mode = "passthrough".into();
         config.targets[0].encoding.hybrid_override = None;
         assert!(apply_source_signal(&mut config, &signal(2560, 1440, 60.0, None)).is_empty());
+    }
+
+    #[test]
+    fn tells_what_smart_would_re_encode_before_it_is_the_mode() {
+        let named = |id: &str, platform: &str| Target {
+            id: id.into(),
+            enabled: false,
+            ..tgt(platform, None)
+        };
+        let mut chosen = named("chosen", "twitch");
+        chosen.encoding.hybrid_override = Some("copy".into());
+        let config = AppConfig {
+            mode: "passthrough".into(),
+            targets: vec![
+                named("tw", "twitch"),
+                named("yt", "youtube"),
+                named("tt", "tiktok"),
+                chosen,
+            ],
+            ..Default::default()
+        };
+        let heavy = signal(1920, 1080, 60.0, Some(12000));
+        // A vertical destination is re-encoded whatever OBS sends.
+        assert_eq!(smart_transcodes(&config, &heavy), ["tw"]);
+        assert!(smart_transcodes(&config, &signal(1920, 1080, 60.0, Some(6000))).is_empty());
+        assert_eq!(config.targets[0].encoding.hybrid_override, None);
     }
 
     #[test]

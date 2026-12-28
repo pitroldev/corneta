@@ -1,17 +1,44 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { ImageIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Popup } from "../../components/Popup";
+import { Button } from "../../components/ui";
 import { api } from "../../lib/api";
 import { brbSlateGeneration, renderBrbSlate } from "../../lib/brbSlate";
 import { useI18n, useT } from "../../lib/i18n";
 import { useStore } from "../../lib/store";
 import { toast } from "../../lib/toast";
-import { cn } from "../../lib/utils";
 
-export function BrbSlateChooser() {
+/** The button that shows the pause screen in use and swaps it for a file or for the default one. */
+export function BrbScreen() {
+  const t = useT();
+  return (
+    <Popup
+      label={t("settings.brb.slate.label")}
+      className="w-80"
+      trigger={(props) => (
+        <Button
+          id="protection-brb-screen"
+          size="sm"
+          variant="ghost"
+          className="-mr-2"
+          {...props}
+        >
+          <ImageIcon className="size-4" aria-hidden />
+          {t("settings.brb.slate.change")}
+        </Button>
+      )}
+    >
+      <BrbScreenChooser />
+    </Popup>
+  );
+}
+
+function BrbScreenChooser() {
   const { t, locale } = useI18n();
   const kind = useStore((s) => s.config!.settings.brbSlateKind) ?? "auto";
   const fileName = useStore((s) => s.config!.settings.brbSlateFileName);
   const setSettings = useStore((s) => s.setSettings);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"pick" | "default" | null>(null);
   const [preview, setPreview] = useState<string>("");
 
   // Backend previews are base64 JPEGs; an empty string means unavailable.
@@ -27,7 +54,7 @@ export function BrbSlateChooser() {
   }, [loadPreview]);
 
   const pick = async () => {
-    setBusy(true);
+    setBusy("pick");
     try {
       const r = await api.setBrbSlate();
       if (r) {
@@ -40,12 +67,12 @@ export function BrbSlateChooser() {
         t("settings.brb.slate.toast.fileError", { error: String(e) }),
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const useDefault = async () => {
-    setBusy(true);
+  const putDefault = async () => {
+    setBusy("default");
     try {
       await api.clearBrbSlate();
       const slate = await renderBrbSlate(t);
@@ -58,7 +85,7 @@ export function BrbSlateChooser() {
         t("settings.brb.slate.toast.defaultError", { error: String(e) }),
       );
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -74,59 +101,51 @@ export function BrbSlateChooser() {
           })
         : t("settings.brb.slate.using.default");
 
-  const opt = (active: boolean) =>
-    cn(
-      "flex-1 rounded-md border-2 px-3 py-2 font-display text-sm font-bold transition-colors disabled:opacity-50",
-      active
-        ? "border-brass bg-brass/10 text-brass"
-        : "border-border text-ink-muted hover:border-brass/60",
-    );
-  const isDefault = kind === "auto";
-  const isCustom = kind === "image" || kind === "video";
-  const labelId = useId();
-
   return (
-    <div className="flex items-start gap-4 py-3.5">
-      {preview && (
-        <div className="relative aspect-video w-32 shrink-0 overflow-hidden rounded-md ring-1 ring-border">
+    <>
+      <div className="relative grid aspect-video place-items-center overflow-hidden rounded-sm bg-surface-3">
+        {preview ? (
           <img
             src={`data:image/jpeg;base64,${preview}`}
             alt={t("settings.brb.slate.preview.alt")}
-            className="h-full w-full object-cover"
+            className="size-full bg-black object-contain"
           />
-        </div>
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <span id={labelId} className="text-sm font-semibold text-ink-muted">
-          {t("settings.brb.slate.label")}
-        </span>
-        <div className="flex gap-2" role="group" aria-labelledby={labelId}>
-          <button
-            className={opt(isDefault)}
-            aria-pressed={isDefault}
-            disabled={busy}
-            onClick={useDefault}
+        ) : kind === "auto" ? (
+          <DefaultScreen />
+        ) : (
+          <ImageIcon className="size-8 text-ink-faint" aria-hidden />
+        )}
+      </div>
+      <p className="mt-3 break-words font-semibold">{current}</p>
+      <p className="mt-1 text-[13px] leading-snug text-ink-muted">
+        {t("protections.brb.about")}
+      </p>
+      <div className="mt-3 flex flex-col gap-2">
+        <Button
+          variant="primary"
+          loading={busy === "pick"}
+          disabled={busy !== null}
+          onClick={() => void pick()}
+        >
+          {t("settings.brb.slate.custom")}
+        </Button>
+        {kind !== "auto" && (
+          <Button
+            variant="ghost"
+            loading={busy === "default"}
+            disabled={busy !== null}
+            onClick={() => void putDefault()}
           >
             {t("settings.brb.slate.default")}
-          </button>
-          <button
-            className={opt(isCustom)}
-            aria-pressed={isCustom}
-            disabled={busy}
-            onClick={pick}
-          >
-            {t("settings.brb.slate.custom")}
-          </button>
-        </div>
-        <span className="text-xs font-semibold text-ink-faint">
-          {t("settings.brb.slate.note", { current })}
-        </span>
+          </Button>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
-export function BrbPreview() {
+/** Stands in for the default screen while the native side has no picture of it. */
+function DefaultScreen() {
   const t = useT();
   return (
     <div className="absolute inset-0 grid place-items-center bg-[#14100a]">
@@ -135,10 +154,10 @@ export function BrbPreview() {
         style={{
           backgroundImage:
             "radial-gradient(circle at 1px 1px, rgba(255,179,35,0.16) 1px, transparent 0)",
-          backgroundSize: "7px 7px",
+          backgroundSize: "12px 12px",
         }}
       />
-      <div className="relative -rotate-3 bg-brass px-2 py-0.5 font-display text-[9px] font-extrabold leading-none text-brass-ink shadow-[2px_2px_0_#0b0805]">
+      <div className="relative -rotate-3 bg-brass px-4 py-1.5 font-display text-2xl font-extrabold leading-none text-brass-ink shadow-[4px_4px_0_#0b0805]">
         {t("brb.slate.title")}
       </div>
     </div>

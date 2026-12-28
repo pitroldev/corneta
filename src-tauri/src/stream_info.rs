@@ -2,9 +2,11 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use tauri::AppHandle;
 
+use crate::config::AppConfig;
+use crate::engine::EngineRuntime;
 use crate::i18n::Msg;
 use crate::platforms::{account_provider, account_providers};
 use crate::stream_cover::Cover;
@@ -188,6 +190,33 @@ fn send(
     Ok(Value::Object(out))
 }
 
+/// The accounts with a destination in the live, or in the next one while nothing is on air. The others
+/// keep the title they show, because this live is not theirs.
+pub(crate) fn accounts_reached(engine: &EngineRuntime, config: &AppConfig) -> Vec<String> {
+    let on_air = engine
+        .snapshot
+        .as_ref()
+        .filter(|live| !live.targets.is_empty());
+    let platforms: Vec<&str> = match on_air {
+        Some(live) => live
+            .targets
+            .values()
+            .map(|target| target.platform_id.as_str())
+            .collect(),
+        None => config
+            .targets
+            .iter()
+            .filter(|target| target.enabled)
+            .map(|target| target.platform_id.as_str())
+            .collect(),
+    };
+    let accounts: BTreeSet<_> = platforms
+        .into_iter()
+        .filter_map(crate::platforms::destination_account)
+        .collect();
+    accounts.into_iter().map(str::to_owned).collect()
+}
+
 /// `platforms` leaves the other accounts out.
 #[tauri::command]
 pub async fn set_stream_info(
@@ -228,6 +257,36 @@ mod tests {
             tags: tags.map(|tags| tags.iter().map(|tag| tag.to_string()).collect()),
             cover: cover.map(str::to_owned),
         }
+    }
+
+    #[test]
+    fn the_phone_reaches_only_the_accounts_of_this_live() {
+        let destination = |platform: &str, enabled: bool| -> crate::config::Target {
+            serde_json::from_value(json!({
+                "id": platform, "platformId": platform, "name": platform, "enabled": enabled,
+                "protocol": "rtmp", "ingestUrl": "rtmp://127.0.0.1/app", "hasKey": true,
+                "encoding": { "action": "copy", "encoder": "auto" },
+            }))
+            .unwrap()
+        };
+        let mut config = AppConfig {
+            targets: vec![
+                destination("twitch", true),
+                destination("kick", false),
+                destination("tiktok", true),
+            ],
+            ..Default::default()
+        };
+        let mut engine = EngineRuntime::default();
+        assert_eq!(accounts_reached(&engine, &config), ["twitch"]);
+
+        // What is switched during the live only counts for the next one.
+        engine.snapshot = Some(crate::engine::EngineSnapshot::live(&config, 1));
+        config.targets[0].enabled = false;
+        config.targets[1].enabled = true;
+        assert_eq!(accounts_reached(&engine, &config), ["twitch"]);
+        engine.snapshot = Some(crate::engine::EngineSnapshot::stopped());
+        assert_eq!(accounts_reached(&engine, &config), ["kick"]);
     }
 
     #[test]

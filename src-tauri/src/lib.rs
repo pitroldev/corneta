@@ -492,6 +492,7 @@ pub fn run() {
             commands::test_upload,
             commands::set_autostart,
             commands::obs_autoconfigure,
+            commands::obs_stream,
             commands::obs_video_check,
             commands::obs_video_apply,
             commands::obs_video_undo,

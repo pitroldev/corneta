@@ -30,8 +30,9 @@ const labels = {
     usage: "Send usage data",
     crashes: "Send crash reports",
     reports: "Reports",
-    story: "Open the stream story",
-    questions: "Questions",
+    moments: "Moments",
+    display: "Display",
+    questions: "Questions only",
     questionPanel: "Questions & audio",
     download: "Download",
     noVideo: "This stream was not recorded",
@@ -41,19 +42,21 @@ const labels = {
     usage: "Enviar dados de uso",
     crashes: "Enviar relatórios de falha",
     reports: "Relatórios",
-    story: "Abrir a história da live",
-    questions: "Perguntas",
+    moments: "Momentos",
+    display: "Exibição",
+    questions: "Só perguntas",
     questionPanel: "Perguntas e fone",
     download: "Baixar",
-    noVideo: "Esta live não foi gravada",
+    noVideo: "Essa live não foi gravada",
   },
   es: {
     consent: "Desactivar las dos",
     usage: "Enviar datos de uso",
     crashes: "Enviar informes de fallos",
     reports: "Informes",
-    story: "Abrir la historia del stream",
-    questions: "Preguntas",
+    moments: "Momentos",
+    display: "Vista",
+    questions: "Solo preguntas",
     questionPanel: "Preguntas y auriculares",
     download: "Descargar",
     noVideo: "Este stream no se grabó",
@@ -162,6 +165,18 @@ try {
     }
     throw new Error(`UI condition timed out: ${expression}`);
   };
+  const resize = (width, height) =>
+    call("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+  const press = async (key, windowsVirtualKeyCode, text) => {
+    const event = { key, code: key, windowsVirtualKeyCode };
+    await call("Input.dispatchKeyEvent", { type: "keyDown", ...event, text });
+    await call("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  };
   await call("Runtime.enable");
   await call("Page.enable");
   browserVersion = (await call("Browser.getVersion")).product;
@@ -172,12 +187,7 @@ try {
   await call("Fetch.enable", {
     patterns: [{ urlPattern: "https://*" }, { urlPattern: "http://*" }],
   });
-  await call("Emulation.setDeviceMetricsOverride", {
-    width: 1440,
-    height: 600,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await resize(1080, 800);
   const legal = await readFile("src/lib/legal.ts", "utf8");
   const version = legal.match(/LEGAL_ACCEPT_VERSION = "([^"]+)"/)[1];
   await call("Page.addScriptToEvaluateOnNewDocument", {
@@ -213,14 +223,19 @@ try {
   await until(`!document.querySelector('[role="dialog"]')`);
   stage = "report-list";
   await until(
-    `[...document.querySelectorAll('button')].some(button => button.textContent.includes(${JSON.stringify(labels.reports)}))`,
+    `[...document.querySelectorAll('button')].some(button => (button.getAttribute('aria-label') || button.textContent).includes(${JSON.stringify(labels.reports)}))`,
   );
   await evaluate(
-    `[...document.querySelectorAll('button')].find(button => button.textContent.includes(${JSON.stringify(labels.reports)})).click()`,
+    `[...document.querySelectorAll('button')].find(button => (button.getAttribute('aria-label') || button.textContent).includes(${JSON.stringify(labels.reports)})).click()`,
   );
-  await until(
-    `[...document.querySelectorAll('button')].some(button => (button.getAttribute('aria-label') || button.textContent).includes(${JSON.stringify(labels.story)}))`,
+  await until(`document.querySelectorAll('[data-session]').length > 1`);
+  assert(
+    await evaluate(
+      `document.querySelectorAll('[data-session]')[1].getBoundingClientRect().bottom <= innerHeight`,
+    ),
+    "Earlier streams must show in the default window without scrolling",
   );
+  await resize(1440, 600);
   const previousScroll = await evaluate(
     `(() => { const scroller = document.getElementById('screen-scroll'); scroller.scrollTop = scroller.scrollHeight; return scroller.scrollTop; })()`,
   );
@@ -229,12 +244,11 @@ try {
     "The list must actually be scrolled before testing report navigation",
   );
   stage = "report-open-top";
-  await evaluate(
-    `[...document.querySelectorAll('button')].find(button => (button.getAttribute('aria-label') || button.textContent).includes(${JSON.stringify(labels.story)})).click()`,
+  const session = await evaluate(
+    `(() => { const latest = document.querySelector('[data-session]'); latest.click(); return latest.dataset.session; })()`,
   );
-  await until(
-    `[...document.querySelectorAll('button')].some(button => button.textContent.trim() === ${JSON.stringify(labels.download)})`,
-  );
+  const download = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(labels.download)} && !button.disabled)`;
+  await until(`!!${download}`);
   await until(`document.getElementById('screen-scroll').scrollTop <= 1`);
   assert(
     await evaluate(
@@ -242,47 +256,33 @@ try {
     ),
     "Synthetic no-video state must be visible",
   );
-  await call("Emulation.setDeviceMetricsOverride", {
-    width: 1440,
-    height: 1000,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await resize(1080, 800);
+  assert(
+    await evaluate(
+      `[...document.querySelectorAll('h3')].find(title => title.textContent === ${JSON.stringify(labels.moments)}).closest('.grid').getBoundingClientRect().bottom <= innerHeight`,
+    ),
+    "Audience and moments must fit the default window without scrolling",
+  );
+  await resize(1440, 1000);
   stage = "download-keyboard-focus";
   await call("Page.bringToFront");
-  await evaluate(
-    `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(labels.download)}).focus()`,
+  await evaluate(`${download}.focus()`);
+  await press("Enter", 13, "\r");
+  await until(`!!document.activeElement?.closest('[role="menu"]')`);
+  await press("Escape", 27);
+  await until(`!document.querySelector('[role="menu"]')`);
+  assert(
+    await evaluate(`document.activeElement === ${download}`),
+    "Escape must return the focus to the download button",
   );
-  await call("Input.dispatchKeyEvent", {
-    type: "keyDown",
-    key: "Enter",
-    code: "Enter",
-    windowsVirtualKeyCode: 13,
-    text: "\r",
-  });
-  await call("Input.dispatchKeyEvent", {
-    type: "keyUp",
-    key: "Enter",
-    code: "Enter",
-    windowsVirtualKeyCode: 13,
-  });
+  await press("Enter", 13, "\r");
+  await until(`!!document.activeElement?.closest('[role="menu"]')`);
+  await press("End", 35);
+  await press("Enter", 13, "\r");
   await until(`!!document.activeElement?.closest('[role="dialog"]')`);
-  await call("Input.dispatchKeyEvent", {
-    type: "keyDown",
-    key: "Escape",
-    code: "Escape",
-    windowsVirtualKeyCode: 27,
-  });
-  await call("Input.dispatchKeyEvent", {
-    type: "keyUp",
-    key: "Escape",
-    code: "Escape",
-    windowsVirtualKeyCode: 27,
-  });
+  await press("Escape", 27);
   await until(`!document.querySelector('[role="dialog"]')`);
-  await until(
-    `document.activeElement.textContent.trim() === ${JSON.stringify(labels.download)}`,
-  );
+  await until(`document.activeElement === ${download}`);
   // Browser zoom/text scaling: avoid a horizontal document scrollbar or clipped
   // main story when a streamer uses larger fonts.
   await evaluate(`document.documentElement.style.fontSize = '20px'`);
@@ -297,6 +297,11 @@ try {
   );
   await evaluate(`document.documentElement.style.fontSize = ''`);
   await captureScreenshot();
+  stage = "report-back-focus";
+  await evaluate(`document.querySelector('article header button').click()`);
+  await until(
+    `document.activeElement?.dataset.session === ${JSON.stringify(session)}`,
+  );
 
   const assets = await readdir("dist/assets");
   stage = "camera-worker";
@@ -386,19 +391,16 @@ try {
   assert(result.seekChangedPage);
   assert(result.exportBytes > 0);
   stage = "small-chat-window";
-  await call("Emulation.setDeviceMetricsOverride", {
-    width: 320,
-    height: 600,
-    deviceScaleFactor: 1,
-    mobile: false,
-  });
+  await resize(320, 600);
   await call("Page.navigate", { url: base + "/chat.html" });
-  await until("document.querySelectorAll('[role=tab]').length===4");
-  await until("!!document.querySelector('button[aria-expanded=false]')");
+  await until("!!document.querySelector('button[aria-haspopup=menu]')");
   assert.equal(await evaluate("document.documentElement.lang"), locale);
   await evaluate(
-    "document.querySelector('button[aria-expanded=false]').click()",
+    "document.querySelector('button[aria-haspopup=menu]').click()",
   );
+  const displayItem = `[...document.querySelectorAll('[role=menuitem]')].find(item => item.textContent.trim() === ${JSON.stringify(labels.display)})`;
+  await until(`!!${displayItem}`);
+  await evaluate(`${displayItem}.click()`);
   await until("!!document.getElementById('popout-settings')");
   assert(
     await evaluate(
@@ -406,19 +408,14 @@ try {
     ),
     "Floating chat settings must fit the viewport",
   );
-  await call("Input.dispatchKeyEvent", {
-    type: "keyDown",
-    key: "Escape",
-    code: "Escape",
-    windowsVirtualKeyCode: 27,
-  });
+  await press("Escape", 27);
   await until("!document.getElementById('popout-settings')");
   stage = "small-chat-questions";
   await evaluate(
-    `[...document.querySelectorAll('[role=tab]')].find(tab => tab.textContent.trim() === ${JSON.stringify(labels.questions)}).focus()`,
+    `document.querySelector('button[aria-label^=${JSON.stringify(labels.questions)}]').click()`,
   );
   await until(
-    `[...document.querySelectorAll('[role=tabpanel] section')].some(panel => panel.getAttribute("aria-label") === ${JSON.stringify(labels.questionPanel)} && panel.clientHeight > 0)`,
+    `[...document.querySelectorAll('section')].some(panel => panel.getAttribute("aria-label") === ${JSON.stringify(labels.questionPanel)} && panel.clientHeight > 0)`,
   );
   assert(
     await evaluate("document.documentElement.scrollWidth<=321"),

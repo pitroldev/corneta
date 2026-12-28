@@ -1,6 +1,7 @@
 use super::{capture_native_error, OBS_WS_HOST};
 use crate::config::AppConfig;
-use crate::engine;
+use crate::engine::{self, EngineRuntime};
+use crate::i18n::Msg;
 use crate::AppState;
 use serde::Serialize;
 use std::sync::Mutex;
@@ -194,33 +195,77 @@ pub async fn obs_video_undo(app: AppHandle) -> Result<(), crate::obs::ObsFailure
     .await
 }
 
-/// Smart reads what OBS sends before planning outputs; when WebSocket is off, local profile codec still routes legacy platforms.
-pub(super) async fn pin_smart_choices(config: &mut AppConfig) {
-    if config.mode != "hybrid" {
-        return;
-    }
+async fn read_obs_video(config: &AppConfig) -> Option<crate::obs::ObsVideo> {
     let configured = config.settings.obs_password.clone();
     let read = tauri::async_runtime::spawn_blocking(move || {
         let (port, password) = crate::obs_env::connection(&configured);
         crate::obs::read_video(OBS_WS_HOST, port, &password)
     });
     // A hung OBS must not hold the live back.
-    let signal = match tokio::time::timeout(std::time::Duration::from_secs(2), read).await {
-        Ok(Ok(Ok(video))) => Some(video.signal()),
-        _ => tauri::async_runtime::spawn_blocking(crate::obs_env::profile_video_codec)
-            .await
-            .ok()
-            .flatten()
-            .filter(|codec| *codec != crate::platforms::VideoCodec::H264)
-            .map(|video_codec| engine::SourceSignal {
-                width: 1920,
-                height: 1080,
-                fps: 60.0,
-                video_kbps: None,
-                video_codec,
-            }),
-    };
-    let Some(signal) = signal else {
+    match tokio::time::timeout(Duration::from_secs(2), read).await {
+        Ok(Ok(Ok(video))) => Some(video),
+        _ => None,
+    }
+}
+
+/// What OBS is set to send and what compresses it, even with OBS closed: a live can start before Corneta
+/// opens it. `None` when nothing on this PC tells.
+async fn obs_signal(config: &AppConfig) -> Option<crate::obs_env::StreamSent> {
+    let chosen = config.settings.encoder_app.clone();
+    let profile = tauri::async_runtime::spawn_blocking(move || {
+        (!crate::obs_env::sent_by_another_program(chosen.as_deref()))
+            .then(crate::obs_env::stream_profile)
+    })
+    .await
+    .ok()??;
+    let video = read_obs_video(config).await;
+    crate::obs_env::stream_sent(video.as_ref(), profile.as_ref())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ObsStream {
+    width: u32,
+    height: u32,
+    fps: f64,
+    video_codec: crate::platforms::VideoCodec,
+    /// Unknown while OBS aims for a quality instead of a bitrate.
+    kbps: Option<u32>,
+    /// Unknown when OBS was left to pick one and does not answer.
+    encoder: Option<&'static str>,
+    x264_preset: Option<&'static str>,
+    audio_kbps: Option<u32>,
+    /// Destinations that Smart would re-encode because of this picture.
+    smart_transcodes: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn obs_stream(app: AppHandle) -> Option<ObsStream> {
+    let config = crate::config::load(&app);
+    let crate::obs_env::StreamSent {
+        signal,
+        encoder,
+        audio_kbps,
+    } = obs_signal(&config).await?;
+    Some(ObsStream {
+        width: signal.width,
+        height: signal.height,
+        fps: signal.fps,
+        video_codec: signal.video_codec,
+        kbps: signal.video_kbps,
+        encoder: encoder.kind,
+        x264_preset: encoder.x264_preset,
+        audio_kbps,
+        smart_transcodes: engine::smart_transcodes(&config, &signal),
+    })
+}
+
+/// Smart reads what OBS sends before planning outputs.
+pub(super) async fn pin_smart_choices(config: &mut AppConfig) {
+    if config.mode != "hybrid" {
+        return;
+    }
+    let Some(crate::obs_env::StreamSent { signal, .. }) = obs_signal(config).await else {
         return;
     };
     let pinned = engine::apply_source_signal(config, &signal);
@@ -254,18 +299,51 @@ pub async fn obs_autoconfigure(app: AppHandle) -> Result<(), crate::obs::ObsFail
     .map_err(crate::obs::ObsFailure::from)
 }
 
+/// Whether an order still stands once OBS is ready for it. It belongs to one live, and by then
+/// another live or a rehearsal may be using the same OBS.
+fn order_stands(engine: &EngineRuntime, start: bool, operation_id: Option<&str>) -> bool {
+    if !engine.live {
+        return !start;
+    }
+    !engine.rehearsing && operation_id.is_none_or(|id| engine.operation_id.as_deref() == Some(id))
+}
+
+/// What became of an order to OBS, unless it did not answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ObsOrder {
+    Done,
+    /// OBS sends the picture somewhere else, so it was left alone.
+    Elsewhere,
+    /// OBS would not do it, and asking again could open the same prompt in it twice.
+    Refused,
+}
+
 #[tauri::command]
-pub async fn obs_set_stream(app: AppHandle, start: bool) -> Result<(), String> {
-    let configured = crate::config::load(&app).settings.obs_password;
+pub async fn obs_set_stream(
+    app: AppHandle,
+    start: bool,
+    operation_id: Option<String>,
+) -> Result<ObsOrder, String> {
+    let config = crate::config::load(&app);
+    let handle = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let (port, password) = crate::obs_env::connection(&configured);
-        crate::obs::set_stream(OBS_WS_HOST, port, &password, start)
+        let (port, password) = crate::obs_env::connection(&config.settings.obs_password);
+        let url = engine::ingest_url(&config);
+        crate::obs::set_stream(OBS_WS_HOST, port, &password, &url, start, || {
+            let state = handle.state::<AppState>();
+            let engine = state.engine.lock().unwrap();
+            order_stands(&engine, start, operation_id.as_deref())
+        })
     })
     .await;
     match result {
-        Ok(Ok(())) => Ok(()),
+        Ok(Ok(crate::obs::StreamChange::TooLate)) if start => Err(Msg::BrbStreamNotLive.now()),
+        Ok(Ok(crate::obs::StreamChange::Elsewhere)) => Ok(ObsOrder::Elsewhere),
+        Ok(Ok(_)) => Ok(ObsOrder::Done),
         Ok(Err(error)) => {
             let report = !error.is_user_setup();
+            let refused = error.is_refusal();
             let kind = error.to_string();
             let error = String::from(error);
             if report {
@@ -284,7 +362,11 @@ pub async fn obs_set_stream(app: AppHandle, start: bool) -> Result<(), String> {
                 let action = if start { "start" } else { "stop" };
                 log::info!("obs: stream {action} failed with {kind}");
             }
-            Err(error)
+            if refused {
+                Ok(ObsOrder::Refused)
+            } else {
+                Err(error)
+            }
         }
         Err(error) => {
             let error = format!("join: {error}");
@@ -302,15 +384,11 @@ pub async fn obs_set_stream(app: AppHandle, start: bool) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn obs_check(app: AppHandle) -> Result<crate::obs::ObsCheck, String> {
-    let cfg = crate::config::load(&app);
-    let server = format!(
-        "{}://{}:{}/{}",
-        cfg.ingest.protocol, cfg.ingest.host, cfg.ingest.port, cfg.ingest.app
-    );
-    let configured = cfg.settings.obs_password.clone();
+    let config = crate::config::load(&app);
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let (port, password) = crate::obs_env::connection(&configured);
-        crate::obs::check(OBS_WS_HOST, port, &password, &server)
+        let (port, password) = crate::obs_env::connection(&config.settings.obs_password);
+        let url = engine::ingest_url(&config);
+        crate::obs::check(OBS_WS_HOST, port, &password, &url)
     })
     .await;
     let check = match result {
@@ -390,4 +468,35 @@ pub async fn mesa_obs_remove_source(
     .map_err(|e| format!("join: {e}"))??;
     crate::studio::removed_from_obs(&state.studio);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::order_stands;
+    use crate::engine::EngineRuntime;
+
+    #[test]
+    fn an_order_to_obs_only_stands_for_the_live_that_gave_it() {
+        let order = |engine: &EngineRuntime, live: Option<&str>| {
+            [true, false].map(|start| order_stands(engine, start, live))
+        };
+        let mut engine = EngineRuntime {
+            live: true,
+            operation_id: Some("second".into()),
+            ..Default::default()
+        };
+        assert_eq!(order(&engine, Some("second")), [true, true]);
+        assert_eq!(order(&engine, None), [true, true]);
+        // The first live ended, and its orders only reach OBS now.
+        assert_eq!(order(&engine, Some("first")), [false, false]);
+
+        engine.rehearsing = true;
+        engine.operation_id = None;
+        assert_eq!(order(&engine, Some("second")), [false, false]);
+        assert_eq!(order(&engine, None), [false, false]);
+
+        // OBS may still have to stop after its live is over, but never to start.
+        engine = EngineRuntime::default();
+        assert_eq!(order(&engine, Some("second")), [false, true]);
+    }
 }

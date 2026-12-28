@@ -86,6 +86,40 @@ export function Button({
   return title ? <Tooltip content={title}>{button}</Tooltip> : button;
 }
 
+/** A button that is only an icon; `label` names it for the tooltip and for screen readers. */
+export function IconButton({
+  label,
+  on,
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string;
+  /** Makes it a switch: pressed or not. */
+  on?: boolean;
+}) {
+  return (
+    <Tooltip content={label}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={on}
+        data-on-brass={on ? "" : undefined}
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+          on
+            ? "bg-brass text-brass-ink"
+            : "text-ink-muted hover:bg-surface-3 hover:text-ink",
+          className,
+        )}
+        {...rest}
+      >
+        {children}
+      </button>
+    </Tooltip>
+  );
+}
+
 export function Card({
   className,
   accent,
@@ -217,7 +251,7 @@ export function Toggle({
       disabled={disabled}
       aria-label={label}
       className={cn(
-        "inline-flex h-6 w-11 shrink-0 items-center rounded-md px-1 transition-colors",
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-md px-1 transition-colors before:absolute before:inset-x-0 before:-inset-y-1",
         "bg-surface-3 data-[state=checked]:bg-brass",
         "disabled:pointer-events-none disabled:opacity-40",
       )}
@@ -351,7 +385,7 @@ export function Hint({
         type="button"
         aria-label={text}
         className={cn(
-          "inline-flex cursor-help align-middle text-ink-faint transition-colors hover:text-ink",
+          "relative inline-flex cursor-help align-middle text-ink-faint transition-colors before:absolute before:-inset-x-1.5 before:-inset-y-[9px] hover:text-ink",
           className,
         )}
       >

@@ -38,5 +38,6 @@ export const shared: Record<keyof typeof pt, string> = {
   "deck.tabs.health": "Estado",
   "deck.tabs.label": "Secciones del deck",
   "deck.tabs.unread": "{n} sin leer",
+  "golive.toast.canceled": "Cancelado. No saliste al aire.",
   "golive.toast.live": "¡Al aire! La corneta está sonando 📣",
 };

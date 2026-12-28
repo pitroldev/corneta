@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { defaultConfig, makeTarget } from "./factory";
 import {
+  accountsReached,
   comesWithAccount,
   joinNames,
   obsConfigured,
   readiness,
   readinessContext,
+  signInHelps,
   targetBlockers,
+  counted,
+  withoutPending,
   type ReadinessContext,
 } from "./readiness";
 import { es } from "./i18n/es";
@@ -33,6 +37,40 @@ describe("readiness", () => {
     expect(r.pending).toEqual([{ target: youtube, issues: ["noKey"] }]);
   });
 
+  it("takes out what would stay off the live, and keeps the rest as it is", () => {
+    const twitch = target("twitch", { hasKey: true });
+    const off = target("kick", { enabled: false });
+    const targets = [target("youtube"), twitch, off];
+    const { pending } = readiness(targets, MANUAL);
+    const config = withoutPending({ ...defaultConfig(), targets }, pending);
+    expect(config.targets).toHaveLength(2);
+    expect(config.targets[0]).toBe(twitch);
+    expect(config.targets[1]).toBe(off);
+  });
+
+  it("counts who is ready, or says that nobody is and counts what was chosen", () => {
+    const twitch = target("twitch", { hasKey: true });
+    const youtube = target("youtube");
+    const count = (targets: Target[]) => {
+      const now = counted(
+        { ...defaultConfig(), targets },
+        readiness(targets, MANUAL),
+      );
+      return [
+        now.config!.targets.map(({ id }) => id),
+        now.left.map(({ id }) => id),
+        now.planned,
+      ];
+    };
+    expect(count([twitch, youtube])).toEqual([
+      [twitch.id],
+      [youtube.id],
+      false,
+    ]);
+    expect(count([youtube])).toEqual([[youtube.id], [], true]);
+    expect(count([{ ...youtube, enabled: false }])[2]).toBe(false);
+  });
+
   it("lets automatic YouTube start without a pasted key", () => {
     const youtube = target("youtube");
     expect(targetBlockers(youtube, [youtube], AUTO)).toEqual([]);
@@ -51,6 +89,28 @@ describe("readiness", () => {
     ]);
     expect(targetBlockers(first, all, AUTO)).toEqual([]);
     expect(targetBlockers(second, all, AUTO)).toEqual(["noKey"]);
+  });
+
+  it("reaches the live an account opens only through a destination that is on", () => {
+    const youtube = target("youtube");
+    const twitch = target("twitch", { hasKey: true });
+    expect(accountsReached([twitch, youtube], AUTO)).toEqual(["youtube"]);
+    expect(accountsReached([twitch, youtube], MANUAL)).toEqual([]);
+    const off = { ...youtube, enabled: false };
+    expect(accountsReached([twitch, off], AUTO)).toEqual([]);
+  });
+
+  it("offers the sign-in only to the destination it would connect", () => {
+    const off = target("youtube", { enabled: false });
+    const first = target("youtube", { hasKey: true });
+    const second = target("youtube");
+    const all = [off, first, second];
+    expect(all.map((t) => signInHelps(t, all))).toEqual([false, true, false]);
+    expect(signInHelps(off, [off])).toBe(true);
+    // Reading a key changes nothing but the destination that asked for it.
+    const channels = [target("twitch"), target("twitch")];
+    expect(channels.every((t) => signInHelps(t, channels))).toBe(true);
+    expect(signInHelps(target("custom"), [])).toBe(false);
   });
 
   it("needs neither address nor key where the account brings both", () => {

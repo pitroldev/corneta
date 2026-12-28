@@ -264,19 +264,19 @@ messages! {
         en: "Couldn't use {label} — 1 to 80 characters, letters, numbers, hyphen (-) and underscore (_) only",
         es: "no pude usar {label}: de 1 a 80 caracteres, solo letras, números, guion (-) y guion bajo (_)";
     ConfigLabelIngestApp = "rust.config.label.ingestApp" =>
-        pt: "app do ingest",
-        en: "the ingest app",
-        es: "la app de la ingesta";
+        pt: "a aplicação (app)",
+        en: "the application (app)",
+        es: "la aplicación (app)";
     ConfigLabelIngestKey = "rust.config.label.ingestKey" =>
-        pt: "chave do ingest",
-        en: "the ingest key",
-        es: "la clave de la ingesta";
+        pt: "a chave local",
+        en: "the local key",
+        es: "la clave local";
     ConfigLabelTargetName = "rust.config.label.targetName" =>
-        pt: "nome do destino",
-        en: "the destination name",
-        es: "el nombre del destino";
+        pt: "o nome da plataforma",
+        en: "the platform name",
+        es: "el nombre de la plataforma";
     ConfigLabelProfileName = "rust.config.label.profileName" =>
-        pt: "nome do perfil",
+        pt: "o nome do perfil",
         en: "the profile name",
         es: "el nombre del perfil";
     ConfigInvalidSecretNamespace = "rust.config.invalidSecretNamespace" =>
@@ -288,37 +288,37 @@ messages! {
         en: "these settings came from a newer version of Corneta (schema {n})",
         es: "estos ajustes vienen de una versión más nueva de Corneta (schema {n})";
     ConfigTooManyTargetsOrProfiles = "rust.config.tooManyTargetsOrProfiles" =>
-        pt: "config excede o limite de destinos ou perfis",
-        en: "too many destinations or profiles in this file",
-        es: "hay demasiados destinos o perfiles en este archivo";
+        pt: "são plataformas ou perfis demais",
+        en: "that's too many platforms or profiles",
+        es: "son demasiadas plataformas o perfiles";
     ConfigIngestMustBeRtmp = "rust.config.ingestMustBeRtmp" =>
-        pt: "o ingest local deve usar RTMP",
-        en: "the local ingest has to be RTMP",
-        es: "la ingesta local tiene que usar RTMP";
+        pt: "o endereço local tem que usar RTMP",
+        en: "the local address has to use RTMP",
+        es: "la dirección local tiene que usar RTMP";
     ConfigIngestMustBeLoopback = "rust.config.ingestMustBeLoopback" =>
-        pt: "o ingest deve escutar somente em 127.0.0.1",
-        en: "the local ingest can only listen on 127.0.0.1",
-        es: "la ingesta local solo puede escuchar en 127.0.0.1";
+        pt: "o endereço local só pode ser 127.0.0.1",
+        en: "the local address can only be 127.0.0.1",
+        es: "la dirección local solo puede ser 127.0.0.1";
     ConfigInvalidIngestPort = "rust.config.invalidIngestPort" =>
-        pt: "porta de ingest inválida",
-        en: "that ingest port isn't valid",
-        es: "ese puerto de ingesta no es válido";
+        pt: "a porta vai de 1 a 65535",
+        en: "the port goes from 1 to 65535",
+        es: "el puerto va de 1 a 65535";
     ConfigInvalidEncodingMode = "rust.config.invalidEncodingMode" =>
         pt: "modo de encoding inválido",
         en: "that encoding mode isn't valid",
         es: "ese modo de codificación no es válido";
     ConfigInvalidTarget = "rust.config.invalidTarget" =>
-        pt: "destino possui id ou plataforma inválida",
-        en: "a destination has an invalid id or platform",
-        es: "un destino tiene un id o una plataforma no válidos";
+        pt: "uma das plataformas não é válida",
+        en: "one of the platforms isn't valid",
+        es: "una de las plataformas no es válida";
     ConfigUnsupportedProtocol = "rust.config.unsupportedProtocol" =>
         pt: "protocolo de saída não suportado; use RTMP ou RTMPS",
         en: "that output protocol isn't supported — use RTMP or RTMPS",
         es: "ese protocolo de salida no es compatible; usa RTMP o RTMPS";
     ConfigInvalidIngestUrl { name: &'a str } = "rust.config.invalidIngestUrl" =>
-        pt: "URL de ingest inválida em {name}",
-        en: "the ingest URL in {name} isn't valid",
-        es: "la URL de ingesta de {name} no es válida";
+        pt: "o endereço do servidor de {name} não vale",
+        en: "the server address of {name} won't work",
+        es: "la dirección del servidor de {name} no sirve";
     ConfigInvalidEncodingIn { name: &'a str } = "rust.config.invalidEncodingIn" =>
         pt: "encoding inválido em {name}",
         en: "the encoding in {name} isn't valid",
@@ -328,9 +328,9 @@ messages! {
         en: "the preset in {name} is out of range",
         es: "el preset de {name} está fuera de los límites";
     ConfigInvalidProfile = "rust.config.invalidProfile" =>
-        pt: "perfil possui id inválido ou destinos demais",
-        en: "a profile has an invalid id or too many destinations",
-        es: "un perfil tiene un id no válido o demasiados destinos";
+        pt: "um dos perfis não é válido ou tem plataformas demais",
+        en: "one of the profiles isn't valid or has too many platforms",
+        es: "uno de los perfiles no es válido o tiene demasiadas plataformas";
     ConfigInvalidProfileMode = "rust.config.invalidProfileMode" =>
         pt: "perfil possui modo inválido",
         en: "a profile has an invalid mode",
@@ -429,22 +429,22 @@ messages! {
         es: "YA VUELVO no está activado en este stream; actívalo en Ajustes y empieza de nuevo.";
 
     FrameNoSignal = "rust.frame.noSignal" =>
-        pt: "sem sinal — entre ao vivo no OBS pra capturar o frame",
-        en: "no signal — go live in OBS so I can grab the frame",
-        es: "sin señal; empieza a transmitir en OBS para capturar el fotograma";
+        pt: "Sem imagem do OBS. Comece a transmitir nele e tente de novo.",
+        en: "No picture from OBS. Start streaming there and try again.",
+        es: "Sin imagen de OBS. Empieza a transmitir allí e inténtalo de nuevo.";
     FrameGrabFailed = "rust.frame.grabFailed" =>
-        pt: "não consegui capturar o frame (sinal instável?)",
-        en: "Couldn't grab the frame — signal acting up?",
-        es: "no pude capturar el fotograma (¿señal inestable?)";
+        pt: "Não consegui pegar a imagem do OBS. Tente de novo.",
+        en: "Couldn't get the picture from OBS. Try again.",
+        es: "No pude obtener la imagen de OBS. Inténtalo de nuevo.";
 
     NotifyIngestRestartedTitle = "rust.notify.ingestRestarted.title" =>
-        pt: "O servidor de ingestão voltou",
-        en: "The ingest server is back",
-        es: "El servidor de ingesta volvió";
+        pt: "O OBS já pode voltar",
+        en: "OBS can connect again",
+        es: "OBS ya puede volver";
     NotifyIngestRestartedBody = "rust.notify.ingestRestarted.body" =>
-        pt: "Ele caiu no meio da live e a Corneta subiu de novo sozinha. O OBS e as plataformas reconectam em alguns segundos.",
-        en: "It went down mid-stream and Corneta brought it back on its own. OBS and the platforms reconnect in a few seconds.",
-        es: "Se cayó en pleno stream y Corneta lo levantó de nuevo sola. OBS y las plataformas se reconectan en unos segundos.";
+        pt: "A conexão dele com a Corneta caiu no meio da live, e ela abriu de novo sozinha. O OBS e as plataformas voltam em alguns segundos.",
+        en: "Its connection to Corneta went down mid-stream, and Corneta opened it again on its own. OBS and the platforms are back in a few seconds.",
+        es: "Su conexión con Corneta se cayó en pleno stream, y Corneta la abrió de nuevo sola. OBS y las plataformas vuelven en unos segundos.";
     NotifyTargetDownTitle = "rust.notify.targetDown.title" =>
         pt: "Plataforma caiu",
         en: "A platform went down",
@@ -478,9 +478,9 @@ messages! {
         en: "couldn't open the deck on port {port}: {e}",
         es: "no pude abrir el modo deck en el puerto {port}: {e}";
     DeckOff = "rust.deck.off" =>
-        pt: "O modo deck tá desligado. Ligue em Configurações → Geral.",
-        en: "The deck is off. Turn it on in Settings → General.",
-        es: "El modo deck está desactivado. Actívalo en Ajustes → General.";
+        pt: "O modo deck tá desligado. Ligue em Configurações → Celular.",
+        en: "The deck is off. Turn it on in Settings → Phone.",
+        es: "El modo deck está desactivado. Actívalo en Ajustes → Teléfono.";
     DeckNoNetwork = "rust.deck.noNetwork" =>
         pt: "Não achei uma rede local neste PC. Conecte o PC ao Wi-Fi ou ao cabo de rede.",
         en: "I couldn't find a local network on this PC. Connect it to Wi-Fi or a network cable.",
@@ -522,9 +522,9 @@ messages! {
         en: "That platform isn't part of the stream.",
         es: "Esa plataforma no está en el stream.";
     DeckTooManyDevices { max: u16 } = "rust.deck.tooManyDevices" =>
-        pt: "Já tem {max} celulares pareados. Remova um em Configurações → Geral → Modo deck.",
-        en: "{max} phones are already paired. Remove one in Settings → General → Phone deck.",
-        es: "Ya hay {max} teléfonos emparejados. Quita uno en Ajustes → General → Modo deck.";
+        pt: "Já tem {max} celulares pareados. Remova um em Configurações → Celular.",
+        en: "{max} phones are already paired. Remove one in Settings → Phone.",
+        es: "Ya hay {max} teléfonos emparejados. Quita uno en Ajustes → Teléfono.";
     DeckTooFast = "rust.deck.tooFast" =>
         pt: "Calma, muitos toques seguidos. Tenta de novo em um instante.",
         en: "Too many taps in a row. Try again in a moment.",
@@ -594,13 +594,13 @@ messages! {
         en: "{target_name}: quality's back to normal.",
         es: "{target_name}: la calidad volvió a la normalidad.";
     NotifyEncoderFallbackTitle = "rust.notify.encoderFallback.title" =>
-        pt: "O encoder da placa de vídeo falhou",
-        en: "The GPU encoder failed",
-        es: "Falló el codificador de la tarjeta gráfica";
+        pt: "A placa de vídeo não deu conta",
+        en: "Your graphics card couldn't handle it",
+        es: "La tarjeta gráfica no dio abasto";
     NotifyEncoderFallbackBody { target_name: &'a str } = "rust.notify.encoderFallback.body" =>
-        pt: "{target_name}: passei a codificar no processador (x264) até o fim da live.",
-        en: "{target_name}: I switched to encoding on the processor (x264) until the stream ends.",
-        es: "{target_name}: pasé a codificar con el procesador (x264) hasta el final del stream.";
+        pt: "{target_name}: passei a imagem pro processador até o fim da live.",
+        en: "{target_name}: I moved the picture to the processor until the stream ends.",
+        es: "{target_name}: pasé la imagen al procesador hasta el final del stream.";
     NotifyLiveTitle = "rust.notify.live.title" =>
         pt: "Corneta no ar 📣",
         en: "Corneta's on air 📣",
@@ -610,9 +610,9 @@ messages! {
         en: "Your stream started.",
         es: "Tu transmisión empezó.";
     NotifyTargetErrorTitle = "rust.notify.targetError.title" =>
-        pt: "Destino com erro",
-        en: "Destination error",
-        es: "Destino con error";
+        pt: "Plataforma com erro",
+        en: "Platform error",
+        es: "Plataforma con error";
     NotifyTargetErrorBody { name: &'a str, msg: &'a str } = "rust.notify.targetError.body" =>
         pt: "{name}: {msg}",
         en: "{name}: {msg}",
@@ -631,9 +631,9 @@ messages! {
         en: "YouTube autopilot failed — using your manual setup.",
         es: "YouTube automático falló: uso tu configuración manual.";
     TargetNotLive = "rust.target.notLive" =>
-        pt: "destino não está ao vivo",
-        en: "that destination isn't live",
-        es: "el destino no está en vivo";
+        pt: "essa plataforma não está ao vivo",
+        en: "that platform isn't live",
+        es: "esa plataforma no está en vivo";
     TargetNotInThisStream = "rust.target.notInThisStream" =>
         pt: "essa plataforma não está nesta transmissão.",
         en: "that platform isn't in this stream.",
@@ -642,18 +642,22 @@ messages! {
         pt: "A live ainda está começando. Espere uns segundos e tente de novo.",
         en: "Your live is still starting. Wait a few seconds and try again.",
         es: "El stream todavía está empezando. Espera unos segundos e inténtalo de nuevo.";
+    TargetNeedsKey = "rust.target.needsKey" =>
+        pt: "falta o endereço ou a chave dessa plataforma.",
+        en: "that platform is missing its address or key.",
+        es: "a esa plataforma le falta la dirección o la clave.";
     TargetNotFound = "rust.target.notFound" =>
-        pt: "destino não encontrado",
-        en: "destination not found",
-        es: "destino no encontrado";
+        pt: "plataforma não encontrada",
+        en: "platform not found",
+        es: "plataforma no encontrada";
     TargetErrorNoConnection = "rust.target.error.noConnection" =>
         pt: "Sem conexão com a plataforma — tentando de novo.",
         en: "No connection to the platform — trying again.",
         es: "Sin conexión con la plataforma: lo intento de nuevo.";
     TargetErrorDestinationRefused = "rust.target.error.destinationRefused" =>
-        pt: "Endereço ou chave recusados — confira o destino em Plataformas e clique em Tentar de novo.",
-        en: "Address or key rejected — check the destination in Platforms and click Try again.",
-        es: "Dirección o clave rechazadas: revisa el destino en Plataformas y haz clic en Intentar de nuevo.";
+        pt: "Endereço ou chave recusados — confira os dois em Plataformas e clique em Tentar de novo.",
+        en: "Address or key rejected — check both in Platforms and click Try again.",
+        es: "Dirección o clave rechazadas: revisa las dos en Plataformas y haz clic en Intentar de nuevo.";
     TargetErrorConnectionDropped = "rust.target.error.connectionDropped" =>
         pt: "A conexão caiu — reconectando.",
         en: "The connection dropped — reconnecting.",
@@ -725,25 +729,25 @@ messages! {
         en: "Corneta's own files are missing — reinstall the app.",
         es: "Faltan archivos internos de Corneta: reinstala la app.";
     EngineMediamtxNoStart = "rust.engine.mediamtxNoStart" =>
-        pt: "Não consegui subir o servidor de ingestão — reinicie a Corneta e tente de novo.",
-        en: "Couldn't start the ingest server — restart Corneta and try again.",
-        es: "No pude iniciar el servidor de ingesta: reinicia Corneta e inténtalo de nuevo.";
+        pt: "Não consegui abrir a entrada do OBS — reinicie a Corneta e tente de novo.",
+        en: "Couldn't open the connection for OBS — restart Corneta and try again.",
+        es: "No pude abrir la entrada de OBS: reinicia Corneta e inténtalo de nuevo.";
     EngineIngestPortInUse { port: u16 } = "rust.engine.ingestPortInUse" =>
-        pt: "O servidor de ingestão caiu: a porta {port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.",
-        en: "The ingest server crashed: port {port} is taken by another program or reserved by the system. Close whatever's using it and try again.",
-        es: "El servidor de ingesta se cayó: otro programa está usando el puerto {port} o el sistema lo tiene reservado. Cierra lo que use ese puerto e inténtalo de nuevo.";
+        pt: "A porta {port}, por onde o OBS entra, tá ocupada. Em geral é outro programa de live aberto junto: feche ele e tenta de novo.",
+        en: "Port {port}, where OBS comes in, is taken. It's usually another streaming program: close it and try again.",
+        es: "El puerto {port}, por donde entra OBS, está ocupado. Suele ser otro programa de streaming: ciérralo e inténtalo de nuevo.";
     EngineNoFreePort = "rust.engine.noFreePort" =>
         pt: "Não achei uma porta livre neste PC. Feche o programa que está usando a porta e tenta de novo.",
         en: "I couldn't find a free port on this PC. Close the program that's using the port and try again.",
         es: "No encontré un puerto libre en este equipo. Cierra el programa que está usando el puerto e inténtalo de nuevo.";
     EngineInvalidIngestUrl = "rust.engine.invalidIngestUrl" =>
-        pt: "URL de ingestão inválida",
-        en: "Invalid ingest URL",
-        es: "URL de ingesta no válida";
+        pt: "Endereço inválido — ele começa com rtmp:// ou rtmps://",
+        en: "Invalid address — it starts with rtmp:// or rtmps://",
+        es: "Dirección no válida: empieza con rtmp:// o rtmps://";
     EngineMediamtxDied = "rust.engine.mediamtxDied" =>
-        pt: "O servidor de ingestão caiu — tenta de novo.",
-        en: "The ingest server crashed — try again.",
-        es: "El servidor de ingesta se cayó: inténtalo de nuevo.";
+        pt: "A entrada do OBS caiu — tenta de novo.",
+        en: "The connection for OBS went down — try again.",
+        es: "La entrada de OBS se cayó: inténtalo de nuevo.";
 
     YoutubeDefaultBroadcastTitle = "rust.youtube.defaultBroadcastTitle" =>
         pt: "Ao vivo",

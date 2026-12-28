@@ -8,6 +8,7 @@ import { obsConfigured } from "../../lib/readiness";
 import { rehearsalVerdict } from "../../lib/rehearsal";
 import { useEncoder } from "../../lib/useEncoder";
 import { useReadiness } from "../../lib/useReadiness";
+import { useSource } from "../../lib/useSource";
 import { cn } from "../../lib/utils";
 import { useI18n, type MessageKey } from "../../lib/i18n";
 import { Mascot, SoundWaves } from "../decor";
@@ -88,6 +89,7 @@ export function SetupWizard({
   const r = useReadiness();
   const config = useStore((s) => s.config!);
   const obs = useStore((s) => s.obs);
+  const source = useSource();
   const uploadMbps = useStore((s) => s.uploadMbps);
   const runUploadTest = useStore((s) => s.runUploadTest);
   const refreshObsEnv = useStore((s) => s.refreshObsEnv);
@@ -149,7 +151,7 @@ export function SetupWizard({
   // Only the platforms that are ready count: the starter ones a user never connected would
   // otherwise raise a false alarm about the upload.
   const neededKbps = r.ready.length
-    ? estimate({ ...config, targets: r.ready }).uploadKbps
+    ? estimate({ ...config, targets: r.ready }, source).uploadKbps
     : 0;
   const fit = r.ready.length ? bandFit(neededKbps, uploadMbps) : "ok";
 

@@ -22,8 +22,8 @@ pub(crate) use args::{ffmpeg_args_for_relay, fit_frame, reframe_filter, shorten_
 pub use hybrid::copy_limits;
 pub(crate) use hybrid::effective_preset;
 pub use hybrid::{
-    apply_source_signal, destination_accepts_codec, effective_action, strictest_copy_limits,
-    CopyLimits, SourceSignal,
+    apply_source_signal, destination_accepts_codec, effective_action, smart_transcodes,
+    strictest_copy_limits, CopyLimits, SourceSignal,
 };
 pub use runtime::{
     EngineActivityGuard, EngineRuntime, EngineSnapshot, LiveOutputs, LostBroadcast, ObsStats,

@@ -10,8 +10,8 @@ export function createNavigationSlice({
   | "replayTour"
   | "setupOpen"
   | "setSetupOpen"
-  | "settingsTab"
-  | "setSettingsTab"
+  | "settingsTopic"
+  | "openSettingsTopic"
   | "navRequest"
   | "requestNavigate"
   | "chatConfigRequest"
@@ -35,9 +35,9 @@ export function createNavigationSlice({
     setSetupOpen(open) {
       set({ setupOpen: open });
     },
-    settingsTab: null,
-    setSettingsTab(v) {
-      set({ settingsTab: v });
+    settingsTopic: null,
+    openSettingsTopic(topic) {
+      set({ settingsTopic: topic });
     },
     navRequest: null,
     requestNavigate(screen) {

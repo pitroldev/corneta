@@ -52,7 +52,6 @@ export const kickAccount: AccountProviderSpec = {
   id: "kick",
   name: "Kick",
   keyScope: KICK_KEY_SCOPE,
-  fetchKeyTitle: "platforms.key.fetchTitleKick",
   banScope: KICK_BAN_SCOPE,
   banScopeNotice: "chat.mod.kickReconnect",
   scopesOnDemand: true,

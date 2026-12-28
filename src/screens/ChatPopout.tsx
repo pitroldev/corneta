@@ -4,92 +4,77 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import {
   AppWindow,
-  Bell,
   Eye,
   Gamepad2,
-  Headphones,
+  MapPin,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Minus,
-  Settings2,
+  MoreHorizontal,
+  PanelBottom,
+  Pin,
   Trash2,
+  Tv2,
   Wifi,
-  Search,
-  MapPin,
+  WifiOff,
   X,
 } from "lucide-react";
-import * as Tabs from "@radix-ui/react-tabs";
-import { Pin } from "lucide-react";
-import { DisconnectChat } from "./chat/DisconnectChat";
+import type { ChatView } from "../components/ChatFeed";
+import { Mascot } from "../components/decor";
 import { LiveNotice } from "../components/LiveNotice";
-import { bindAttention, useAttention } from "../lib/liveAttention";
-import { saveMarker } from "../lib/saveMarker";
-import { GameChat } from "./chat/GameChat";
-import { QuestionsPanel } from "./chat/QuestionsPanel";
-import { bindQuestionSession, useQuestions } from "./chat/questionSession";
-import type { AppSettings } from "../lib/types";
-import { hydratePopout } from "../lib/store/chat";
-import { useChatActions } from "./chat/useChatActions";
-import { chatProvider, type ChatPlatform } from "../platforms";
-import { useConfirm } from "../lib/useConfirm";
+import { MenuItem, Popup } from "../components/Popup";
+import { Tooltip } from "../components/Tooltip";
+import { Button, IconButton } from "../components/ui";
 import { api, IS_TAURI } from "../lib/api";
-import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { useCanPinWindows } from "../lib/desktop";
 import { GAME_CHAT_TITLE } from "../lib/gameChat";
-import { useGameChat, useGameChatKeys } from "../lib/useGameChat";
-import { useStore } from "../lib/store";
-import { type Translate } from "../lib/chatSend";
 import { useI18n } from "../lib/i18n";
-import { shortcutLabel } from "../lib/shortcuts";
+import { bindAttention, useAttention } from "../lib/liveAttention";
+import { saveMarker } from "../lib/saveMarker";
+import { useStore } from "../lib/store";
+import { hydratePopout } from "../lib/store/chat";
 import { toast } from "../lib/toast";
+import type { AppSettings } from "../lib/types";
+import { useGameChat, useGameChatKeys } from "../lib/useGameChat";
 import { cn, errMsg } from "../lib/utils";
-import { Mascot } from "../components/decor";
+import { AlertsButton, QuestionsButton } from "./chat/BarButtons";
+import { ChannelList } from "./chat/ChannelList";
+import { ChatBar } from "./chat/ChatBar";
 import { ChatComposer } from "./chat/ChatComposer";
-import { Button, Toggle } from "../components/ui";
-import { Select } from "../components/Select";
-import { Slider } from "../components/Slider";
-import { type ChatView } from "../components/ChatFeed";
-import { AudienceDetails } from "../components/AudienceDetails";
-import {
-  AlertCountLabel,
-  LiveAlertsFeed,
-  LiveChatFeed,
-} from "./chat/LiveFeeds";
+import type { ChatSearch } from "./chat/ChatSearch";
+import { DisconnectDialog } from "./chat/DisconnectDialog";
+import { DisconnectedLine } from "./chat/DisconnectedLine";
+import { clearAlerts, clearChat } from "./chat/feedLines";
+import { GameChat } from "./chat/GameChat";
+import { LiveAlertsFeed, LiveChatFeed } from "./chat/LiveFeeds";
+import { PopoutDisplay } from "./chat/PopoutDisplay";
+import { PopoutPanel } from "./chat/PopoutPanel";
+import { bindQuestionSession } from "./chat/questionSession";
+import { QuestionsPanel } from "./chat/QuestionsPanel";
+import { splitAlerts } from "./chat/SplitOptions";
+import { SplitPanels } from "./chat/SplitPanels";
+import { useChatActions } from "./chat/useChatActions";
+import { useChatPlatforms } from "./chat/useChatPlatforms";
+import { useConnectChat } from "./chat/useConnectChat";
 
-// Keep Tailwind classes literal so the compiler discovers both layouts.
-const BOTH_DIR: Record<string, string> = {
-  auto: "flex-col min-[820px]:flex-row",
-  row: "flex-row",
-  col: "flex-col",
-};
-const DIVIDER_CLS: Record<string, string> = {
-  auto: "h-1.5 w-full cursor-row-resize min-[820px]:h-auto min-[820px]:w-1.5 min-[820px]:cursor-col-resize",
-  row: "w-1.5 cursor-col-resize",
-  col: "h-1.5 w-full cursor-row-resize",
-};
-const layoutOpts = (t: Translate) => [
-  { value: "auto", label: t("chat.popout.bothLayout.auto") },
-  { value: "row", label: t("chat.popout.bothLayout.row") },
-  { value: "col", label: t("chat.popout.bothLayout.col") },
-];
+type Tab = AppSettings["chatPopoutTab"];
+
+/** Whether the window has a chat to search and to write in. */
+const hasChat = (tab: Tab): tab is "both" | "chat" =>
+  tab === "both" || tab === "chat";
 
 export function ChatPopout() {
-  const { t, fmt, locale } = useI18n();
+  const { t, locale } = useI18n();
   const config = useStore((s) => s.config);
   const loaded = useStore((s) => s.loaded);
-  const viewers = useStore((s) => s.viewers);
   const connected = useStore((s) => s.chatConnected);
   const connectChat = useStore((s) => s.connectChat);
-
-  const clearChat = useStore((s) => s.clearChat);
-  const clearAlerts = useStore((s) => s.clearAlerts);
   const setSettings = useStore((s) => s.setSettings);
   const load = useStore((s) => s.loadForPopout);
   const error = useStore((s) => s.bootError);
@@ -98,6 +83,8 @@ export function ChatPopout() {
   const bindConfigSync = useStore((s) => s.bindConfigSync);
   const bindAlerts = useStore((s) => s.bindAlerts);
   const bindViewers = useStore((s) => s.bindViewers);
+  const bindChatAuth = useStore((s) => s.bindChatAuth);
+  const bindAuthFlow = useStore((s) => s.bindAuthFlow);
   const {
     connectLabel,
     modLevel,
@@ -109,31 +96,11 @@ export function ChatPopout() {
     setReplyTo,
     composerRef,
   } = useChatActions();
+  const chat = useChatPlatforms();
+  const { connecting, connect } = useConnectChat();
   const [compact, setCompact] = useState(false);
   const [pinned, setPinned] = useState(true);
   const canPin = useCanPinWindows();
-  const [selected, setSelected] = useState<string>("");
-  const platforms = useMemo(
-    () => [
-      ...new Set(
-        config?.settings.chatSources
-          ?.filter((s) => s.enabled)
-          .map((s) => s.platform),
-      ),
-    ],
-    [config?.settings.chatSources],
-  );
-  const platformFilter = useMemo(
-    () =>
-      platforms.some((p) => p === selected)
-        ? (Object.fromEntries(
-            platforms.map((p) => [p, p === selected]),
-          ) as Record<ChatPlatform, boolean>)
-        : null,
-    [platforms, selected],
-  );
-  const bindChatAuth = useStore((s) => s.bindChatAuth);
-  const bindAuthFlow = useStore((s) => s.bindAuthFlow);
   const savedTheme = useStore((s) => s.config?.settings.theme ?? "dark");
   const gameChat = useGameChat();
   const gameKeys = useGameChatKeys(gameChat.available, config?.settings);
@@ -143,33 +110,13 @@ export function ChatPopout() {
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-over-game", overGame);
   }, [overGame]);
-  const [tab, setTab] = useState<AppSettings["chatPopoutTab"]>("both");
-  const listening = useQuestions((s) => s.listening.enabled);
-  const questions = tab === "questions";
   useEffect(() => (IS_TAURI ? bindQuestionSession("chat") : undefined), []);
-  const [search, setSearch] = useState(false);
-  const [showMark, setShowMark] = useState(true);
+  const [markButton, setMarkButton] = useState(true);
   const live = useAttention((s) => s.live);
-  const canWrite = tab === "chat" || tab === "both";
   useEffect(() => (IS_TAURI ? bindAttention(true) : undefined), []);
-  useEffect(() => {
-    function openSearch(e: KeyboardEvent) {
-      if (
-        canWrite &&
-        (e.ctrlKey || e.metaKey) &&
-        e.key.toLowerCase() === "f" &&
-        !document.querySelector('[role="dialog"]')
-      ) {
-        e.preventDefault();
-        setSearch(true);
-      }
-    }
-    window.addEventListener("keydown", openSearch);
-    return () => window.removeEventListener("keydown", openSearch);
-  }, [canWrite]);
-  const [showConfig, setShowConfig] = useState(false);
-  const clearStep = useConfirm(3000, { resetKey: tab });
-  const clearAlertsStep = useConfirm();
+  const [search, setSearch] = useState<ChatSearch | null>(null);
+  const [panel, setPanel] = useState<"display" | "channels" | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [maximized, setMaximized] = useState(false);
 
   const translation = useRef(t);
@@ -214,21 +161,6 @@ export function ChatPopout() {
       theme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
-  useEffect(() => {
-    if (!showConfig) return;
-    const close = (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" &&
-        !e.defaultPrevented &&
-        !document.querySelector('[role="dialog"],[role="listbox"]')
-      ) {
-        e.preventDefault();
-        setShowConfig(false);
-      }
-    };
-    window.addEventListener("keydown", close, true);
-    return () => window.removeEventListener("keydown", close, true);
-  }, [showConfig]);
   // Window-edge gestures can maximize without using our button; resync on resize.
   useEffect(() => {
     if (!IS_TAURI) return;
@@ -253,49 +185,25 @@ export function ChatPopout() {
       unlisten?.();
     };
   }, []);
-  // Keep separator orientation aligned with the 820 px auto-layout breakpoint.
-  const [wide, setWide] = useState(
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(min-width: 820px)").matches,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(min-width: 820px)");
-    const onChange = (e: MediaQueryListEvent) => setWide(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
-  // Preview the font size while dragging; the setting is saved once when the drag ends.
+  // Preview the letter sizes while dragging; the setting is saved once when the drag ends.
   const [fontPreview, setFontPreview] = useState<number | null>(null);
   const [alertFontPreview, setAlertFontPreview] = useState<number | null>(null);
-  const st = config?.settings;
+  const settings = config?.settings;
   const view: ChatView = useMemo(
     () => ({
-      emotes: !compact && (st?.chatShowEmotes ?? true),
-      badges: !compact && (st?.chatShowBadges ?? true),
-      platform: st?.chatShowPlatform ?? true,
-      source: st?.chatShowSource ?? false,
-      timestamps: st?.chatShowTimestamps ?? false,
-      fontSize: fontPreview ?? st?.chatFontSize ?? 14,
+      emotes: !compact && (settings?.chatShowEmotes ?? true),
+      badges: !compact && (settings?.chatShowBadges ?? true),
+      platform: settings?.chatShowPlatform ?? true,
+      source: settings?.chatShowSource ?? false,
+      timestamps: settings?.chatShowTimestamps ?? false,
+      fontSize: fontPreview ?? settings?.chatFontSize ?? 14,
     }),
-    [
-      st?.chatShowEmotes,
-      st?.chatShowBadges,
-      st?.chatShowPlatform,
-      st?.chatShowSource,
-      st?.chatShowTimestamps,
-      st?.chatFontSize,
-      compact,
-      fontPreview,
-    ],
+    [settings, compact, fontPreview],
   );
-  const bothLayout = st?.chatBothLayout ?? "auto";
-  const alertsFirst = st?.chatBothAlertsFirst ?? false;
   const configured =
-    (st?.chatSources ?? []).some((x) => x.enabled && x.value.trim()) ||
-    (st?.alertSources ?? []).some((x) => x.enabled && x.hasToken);
+    (settings?.chatSources ?? []).some((x) => x.enabled && x.value.trim()) ||
+    (settings?.alertSources ?? []).some((x) => x.enabled && x.hasToken);
   // Over a game nothing in the window can be pressed, so the chat connects by itself.
   const connectNow = overGame && loaded && configured && !connected;
   useEffect(() => {
@@ -304,40 +212,14 @@ export function ChatPopout() {
         toast.error(translation.current("chat.error.connect")),
       );
   }, [connectNow, connectChat]);
-  const containerRef = useRef<HTMLDivElement>(null);
-  // Keep drag state local and persist only on release.
-  const [split, setSplit] = useState(35);
-  useEffect(() => {
-    if (st?.chatBothSplit != null) setSplit(st.chatBothSplit);
-  }, [st?.chatBothSplit]);
-  useEffect(() => {
-    if (st?.chatPopoutTab) setTab(st.chatPopoutTab);
-  }, [st?.chatPopoutTab]);
 
-  if (error)
-    return (
-      <div role="alert" className="bg-panel p-3 text-bad">
-        {error}
-        <button className="block p-2" onClick={() => void load(t)}>
-          {t("chat.popout.retry")}
-        </button>
-      </div>
-    );
-  if (!loaded || !config) {
-    return overGame ? null : (
-      <div
-        data-tauri-drag-region
-        className="grid h-screen place-items-center border border-border-soft bg-panel"
-      >
-        <div className="grid size-12 animate-shout place-items-center rounded-lg bg-brass text-brass-ink pop-brass">
-          <Mascot className="size-7" />
-        </div>
-      </div>
-    );
-  }
+  const tab = settings?.chatPopoutTab ?? "both";
+  // Where the window goes back to from the questions or the alerts.
+  const home = useRef<"both" | "chat">("both");
+  useEffect(() => {
+    if (hasChat(tab)) home.current = tab;
+  }, [tab]);
 
-  const iconBtn =
-    "rounded p-1.5 text-ink-faint transition-colors hover:bg-surface-2 hover:text-ink";
   const winApi = async () =>
     (await import("@tauri-apps/api/window")).getCurrentWindow();
   // A window permission the capability does not grant rejects here, so without a
@@ -364,13 +246,6 @@ export function ChatPopout() {
       .catch((error: unknown) => toast.error(errMsg(error)));
   };
 
-  const pickTab = (next: typeof tab) => {
-    setShowConfig(false);
-    setSearch(false);
-    setTab(next);
-    setSettings({ chatPopoutTab: next });
-  };
-
   const focusMain = async () => {
     try {
       const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
@@ -384,329 +259,262 @@ export function ChatPopout() {
       /* Window APIs are unavailable outside Tauri. */
     }
   };
-  const doConnect = async () => {
-    try {
-      await connectChat(t);
-    } catch {
-      toast.error(t("chat.error.connect"));
-    }
-  };
 
-  const isRow = bothLayout === "row" || (bothLayout === "auto" && wide);
-  const nudgeSplit = (delta: number) => {
-    const next = Math.max(15, Math.min(75, split + delta));
-    if (next === split) return;
-    setSplit(next);
-    setSettings({ chatBothSplit: next });
-  };
-  const onDividerKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const fwd = isRow ? e.key === "ArrowRight" : e.key === "ArrowDown";
-    const back = isRow ? e.key === "ArrowLeft" : e.key === "ArrowUp";
-    if (!fwd && !back) return;
-    e.preventDefault();
-    nudgeSplit((fwd ? 5 : -5) * (alertsFirst ? 1 : -1));
-  };
-
-  const onDividerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const container = containerRef.current;
-    if (!container) return;
-    const r = container.getBoundingClientRect();
-    let frame = 0;
-    document.body.style.userSelect = "none";
-    document.body.style.cursor = isRow ? "col-resize" : "row-resize";
-    let latest = split;
-    const move = (ev: PointerEvent) => {
-      const pct = isRow
-        ? alertsFirst
-          ? ((ev.clientX - r.left) / r.width) * 100
-          : ((r.right - ev.clientX) / r.width) * 100
-        : alertsFirst
-          ? ((ev.clientY - r.top) / r.height) * 100
-          : ((r.bottom - ev.clientY) / r.height) * 100;
-      latest = Math.max(15, Math.min(75, Math.round(pct)));
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setSplit(latest));
-    };
-    const up = () => {
-      cancelAnimationFrame(frame);
-      setSplit(latest);
-      document.body.style.userSelect = "";
-      document.body.style.cursor = "";
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
-      setSettings({ chatBothSplit: latest });
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
-  };
-
-  const alertsPanel = (
+  const title = (children?: ReactNode) => (
     <div
-      key="alerts"
-      style={{ flexBasis: `${split}%` }}
-      className="flex min-h-0 min-w-0 shrink-0 grow-0 flex-col overflow-hidden"
+      data-tauri-drag-region
+      className="flex h-9 shrink-0 items-center gap-2 border-b border-border-soft bg-panel pl-2.5 select-none"
     >
-      <div className="flex shrink-0 items-center justify-between border-b-2 border-border-soft px-2.5 py-1.5">
-        <span className="flex items-center gap-1.5 font-display text-xs font-extrabold">
-          <Bell className="size-3.5 text-brass" />{" "}
-          <AlertCountLabel>
-            {(n) =>
-              n > 0
-                ? t("chat.popout.tab.alerts.count", { n })
-                : t("chat.popout.tab.alerts")
-            }
-          </AlertCountLabel>
-        </span>
+      <div
+        data-tauri-drag-region
+        className="brand-tile brand-tile--small pointer-events-none grid size-5 shrink-0 place-items-center rounded-[5px] bg-brass text-brass-ink"
+      >
+        <Mascot className="size-3.5" />
       </div>
-      <LiveAlertsFeed
-        className="min-h-0 flex-1"
-        fontSize={alertFontPreview ?? st?.alertFontSize ?? 14}
-      />
+      {/* Without room for the whole word it wraps out of sight, instead of being cut to "C…". */}
+      <span
+        data-tauri-drag-region
+        className="pointer-events-none flex h-5 min-w-0 flex-1 flex-wrap overflow-hidden font-display text-sm font-bold before:h-5 before:w-px"
+      >
+        <span>{t("chat.popout.tab.chat")}</span>
+      </span>
+      <div className="flex h-full shrink-0 items-center">
+        {children}
+        <WinBtn onClick={minimize} label={t("chat.popout.win.minimize")}>
+          <Minus className="size-3.5" strokeWidth={2.4} />
+        </WinBtn>
+        <WinBtn
+          onClick={toggleMaximize}
+          label={t(
+            maximized ? "chat.popout.win.restore" : "chat.popout.win.maximize",
+          )}
+        >
+          {maximized ? (
+            <Minimize2 className="size-3.5" strokeWidth={2.4} />
+          ) : (
+            <Maximize2 className="size-3.5" strokeWidth={2.4} />
+          )}
+        </WinBtn>
+        <WinBtn onClick={closeWin} label={t("chat.popout.win.close")} danger>
+          <X className="size-3.5" strokeWidth={2.4} />
+        </WinBtn>
+      </div>
     </div>
   );
-  const chatPanel = (
+
+  if (error)
+    return (
+      <div className="flex h-screen flex-col border border-border-soft bg-bg">
+        {title()}
+        <div
+          role="alert"
+          className="m-auto flex max-w-sm flex-col items-center gap-3 p-4 text-center text-sm text-bad"
+        >
+          {error}
+          <Button onClick={() => void load(t)}>{t("chat.popout.retry")}</Button>
+        </div>
+      </div>
+    );
+  if (!loaded || !settings) {
+    return overGame ? null : (
+      <div
+        data-tauri-drag-region
+        className="grid h-screen place-items-center border border-border-soft bg-panel"
+      >
+        <div className="grid size-12 animate-shout place-items-center rounded-lg bg-brass text-brass-ink pop-brass">
+          <Mascot className="size-7" />
+        </div>
+      </div>
+    );
+  }
+
+  const show = (next: Tab, byPointer = false) => {
+    setPanel(null);
+    setSearch(null);
+    setSettings({ chatPopoutTab: next });
+    // A draft waits for whoever comes back to the chat; the keyboard stays where it is.
+    if (byPointer && hasChat(next) && composerRef.current?.value)
+      requestAnimationFrame(() => composerRef.current?.focus());
+  };
+  const flip = (which: "questions" | "alerts") => (event: ReactMouseEvent) =>
+    show(tab === which ? home.current : which, event.detail > 0);
+  const split = settings.chatPopoutSplit ?? false;
+  const connectOrSetUp = () => void (configured ? connect() : focusMain());
+
+  const alerts = (
+    <LiveAlertsFeed
+      className="min-h-0 flex-1"
+      fontSize={alertFontPreview ?? settings.alertFontSize ?? 14}
+    />
+  );
+  const messages = (withAlerts: boolean) => (
     <LiveChatFeed
-      searchable={search}
-      onCloseSearch={() => setSearch(false)}
-      key="chat"
-      platformFilter={platformFilter}
+      search={search ?? undefined}
+      withAlerts={withAlerts}
+      pinnedAndPolls={!panel}
+      platformFilter={chat.filter}
       mentionHandles={mentionHandles}
       canReply={canReply}
       onReply={startReply}
       modLevel={modLevel}
       onModerate={onModerate}
       view={view}
+      alertFontSize={alertFontPreview ?? settings.alertFontSize ?? 14}
       connected={connected}
       className="min-h-0 min-w-0 flex-1"
-      onFontSize={(n) => setSettings({ chatFontSize: n })}
-      disconnectedHint={
+      onFontSize={(chatFontSize) => setSettings({ chatFontSize })}
+      emptyTitle={configured || connected ? undefined : t("chat.status.empty")}
+      disconnectedHint={t(
         configured
-          ? t("chat.popout.feed.hint.ready")
-          : t("chat.popout.feed.hint.setup")
-      }
-      emptyAction={
-        configured ? (
-          <Button variant="primary" size="sm" onClick={() => void doConnect()}>
-            <Wifi className="size-4" /> {connectLabel}
-          </Button>
-        ) : (
-          <Button variant="primary" size="sm" onClick={() => void focusMain()}>
-            <AppWindow className="size-4" /> {t("chat.popout.openMain")}
-          </Button>
-        )
-      }
-    />
-  );
-  // WAI-ARIA separators support keyboard interaction; jsx-a11y treats this widget as decorative.
-  const divider = (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <div
-      key="divider"
-      role="separator"
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-      tabIndex={0}
-      aria-orientation={isRow ? "vertical" : "horizontal"}
-      aria-valuenow={split}
-      aria-valuemin={15}
-      aria-valuemax={75}
-      aria-label={t("chat.popout.divider")}
-      onPointerDown={onDividerDown}
-      onKeyDown={onDividerKey}
-      title={t("chat.popout.divider")}
-      className={cn(
-        "shrink-0 bg-border-soft transition-colors hover:bg-brass focus-visible:bg-brass",
-        DIVIDER_CLS[bothLayout],
+          ? "chat.popout.feed.hint.ready"
+          : "chat.popout.feed.hint.setup",
       )}
+      emptyAction={
+        <Button variant="primary" loading={connecting} onClick={connectOrSetUp}>
+          {configured ? (
+            !connecting && <Wifi className="size-4" />
+          ) : (
+            <AppWindow className="size-4" />
+          )}{" "}
+          {configured ? connectLabel : t("chat.popout.openMain")}
+        </Button>
+      }
     />
   );
 
   return (
-    <Tabs.Root
-      value={tab}
-      onValueChange={(value) => pickTab(value as typeof tab)}
+    <div
       className={cn(
         "flex h-screen flex-col",
-        !overGame && "border border-border-soft bg-panel",
+        !overGame && "border border-border-soft bg-bg",
       )}
     >
       {!overGame && (
         <>
-          <div
-            data-tauri-drag-region
-            className="flex h-8 shrink-0 items-center gap-2 border-b border-border-soft pl-2 select-none"
-          >
-            <div
-              data-tauri-drag-region
-              className="brand-tile brand-tile--small pointer-events-none grid size-5 place-items-center rounded bg-brass text-brass-ink"
-            >
-              <Mascot className="size-3.5" />
-            </div>
-            <span
-              data-tauri-drag-region
-              className="pointer-events-none min-w-0 truncate font-display text-xs font-extrabold"
-            >
-              <span className="max-[360px]:hidden">
-                {t("chat.popout.windowTitle")}
-              </span>
-              <span className="min-[361px]:hidden">
-                {t("chat.popout.tab.chat")}
-              </span>
-            </span>
-            <div className="ml-auto flex h-full shrink-0 items-center">
+          {title(
+            <>
+              {live && markButton && (
+                <IconButton
+                  label={t("chat.markMoment.title")}
+                  onClick={() => void saveMarker({ t, locale })}
+                  className="size-8"
+                >
+                  <MapPin className="size-4 text-brass-text" />
+                </IconButton>
+              )}
               {gameChat.available && (
-                <button
-                  type="button"
+                <IconButton
+                  label={`${t("chat.game.enter")}. ${t(GAME_CHAT_TITLE)}`}
+                  aria-label={t("chat.game.enter")}
                   onClick={() =>
                     void api
                       .setGameChat(true)
                       .catch((error) => toast.error(errMsg(error)))
                   }
-                  title={t(GAME_CHAT_TITLE)}
-                  aria-label={t("chat.game.enter")}
-                  data-on-brass=""
-                  className="mr-1 inline-flex h-6 items-center gap-1 rounded bg-brass px-2 font-display text-[11px] font-extrabold text-brass-ink hover:bg-brass-strong"
+                  className="size-8"
                 >
-                  <Gamepad2 className="size-3.5" aria-hidden />
-                  <span className="max-[440px]:hidden">
-                    {t("chat.game.enter")}
-                  </span>
-                </button>
+                  <Gamepad2 className="size-4" />
+                </IconButton>
               )}
-              {live && showMark && (
-                <button
-                  className={iconBtn}
-                  title={t("chat.markMoment.title")}
-                  aria-label={t("chat.markMoment.title")}
-                  onClick={() => void saveMarker({ t, locale })}
-                >
-                  <MapPin className="size-4 text-brass-text" />
-                </button>
-              )}
-              {canWrite && (
-                <button
-                  className={cn(
-                    iconBtn,
-                    search && "bg-surface-3 text-brass-text",
-                  )}
-                  title={`${t("chat.feed.search")} · ${shortcutLabel("CmdOrCtrl+KeyF")}`}
-                  aria-label={t("chat.feed.search")}
-                  aria-pressed={search}
-                  onClick={() => setSearch(!search)}
-                >
-                  <Search className="size-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowConfig(!showConfig)}
-                aria-expanded={showConfig}
-                aria-label={t("chat.menu")}
-                title={t("chat.menu")}
-                className={cn(
-                  iconBtn,
-                  "relative",
-                  showConfig && "bg-surface-2 text-ink",
-                )}
-              >
-                <Settings2 className="size-4" />
-                <span
-                  className={cn(
-                    "absolute right-0.5 bottom-0.5 size-1.5 rounded-full",
-                    connected ? "bg-ok" : "bg-ink-faint",
-                  )}
-                />
-              </button>
-              <button
-                type="button"
-                title={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
-                aria-label={t(
-                  canPin ? "chat.popout.pin" : "chat.popout.pin.menu",
-                )}
+              <IconButton
+                label={t(canPin ? "chat.popout.pin" : "chat.popout.pin.menu")}
                 aria-pressed={canPin ? pinned : undefined}
-                className="grid w-8 place-items-center text-ink-faint aria-pressed:text-brass"
                 onClick={canPin ? togglePin : openWindowMenu}
+                className="size-8 aria-pressed:text-brass-text"
               >
-                <Pin className="size-3.5" />
-              </button>{" "}
-              <WinBtn onClick={minimize} label={t("chat.popout.win.minimize")}>
-                <Minus className="size-3.5" strokeWidth={2.4} />
-              </WinBtn>
-              <WinBtn
-                onClick={toggleMaximize}
-                label={
-                  maximized
-                    ? t("chat.popout.win.restore")
-                    : t("chat.popout.win.maximize")
-                }
+                <Pin className="size-4" />
+              </IconButton>
+              <Popup
+                menu
+                label={t("chat.menu")}
+                className="w-72"
+                trigger={(button) => (
+                  <IconButton
+                    label={t("chat.menu")}
+                    {...button}
+                    className="size-8"
+                  >
+                    <MoreHorizontal className="size-4" />
+                  </IconButton>
+                )}
               >
-                {maximized ? (
-                  <Minimize2 className="size-3.5" strokeWidth={2.4} />
+                <MenuItem
+                  icon={PanelBottom}
+                  checked={split && tab !== "chat"}
+                  onClick={() => {
+                    const on = !split || tab === "chat";
+                    if (on) show("both");
+                    setSettings(splitAlerts(on));
+                  }}
+                >
+                  {t("chat.popout.split")}
+                </MenuItem>
+                <MenuItem
+                  icon={MessageSquare}
+                  checked={tab === "chat"}
+                  onClick={() => show(tab === "chat" ? "both" : "chat")}
+                >
+                  {t("chat.popout.chatOnly")}
+                </MenuItem>
+                <hr className="my-1 border-border-soft" />
+                <MenuItem icon={Eye} onClick={() => setPanel("display")}>
+                  {t("chat.config.tab.display")}
+                </MenuItem>
+                <MenuItem icon={Tv2} onClick={() => setPanel("channels")}>
+                  {t("chat.config.tab.channels")}
+                </MenuItem>
+                <hr className="my-1 border-border-soft" />
+                <MenuItem icon={Trash2} onClick={() => clearChat(t)}>
+                  {t("chat.clearchat")}
+                </MenuItem>
+                <MenuItem icon={Trash2} onClick={() => clearAlerts(t)}>
+                  {t("chat.alerts.clear.title")}
+                </MenuItem>
+                <hr className="my-1 border-border-soft" />
+                {connected ? (
+                  <MenuItem
+                    icon={WifiOff}
+                    onClick={() => setDisconnecting(true)}
+                  >
+                    {t("chat.action.disconnect")}
+                  </MenuItem>
                 ) : (
-                  <Maximize2 className="size-3.5" strokeWidth={2.4} />
+                  configured && (
+                    <MenuItem icon={Wifi} onClick={() => void connect()}>
+                      {connectLabel}
+                    </MenuItem>
+                  )
                 )}
-              </WinBtn>
-              <WinBtn
-                onClick={closeWin}
-                label={t("chat.popout.win.close")}
-                danger
-              >
-                <X className="size-3.5" strokeWidth={2.4} />
-              </WinBtn>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b-2 border-border-soft px-2 py-1.5">
-            <Tabs.List
-              aria-label={t("chat.popout.windowTitle")}
-              onClick={(event) => {
-                // Keyboard tab navigation keeps focus on the tab strip.
-                if (event.detail && composerRef.current?.value && canWrite)
-                  composerRef.current.focus();
-              }}
-              className="flex min-w-0 items-center gap-0.5 rounded-md bg-surface-2 p-0.5 max-[460px]:w-full [&>button]:min-w-0 [&>button]:grow [&>button]:whitespace-nowrap max-[360px]:[&>button]:px-1 [&>button]:truncate"
-            >
-              <Tabs.Trigger
-                value="both"
-                className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-              >
-                {t("chat.popout.tab.both")}
-              </Tabs.Trigger>
-              <Tabs.Trigger
-                value="chat"
-                className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-              >
-                {t("chat.popout.tab.chat")}
-              </Tabs.Trigger>
-              <Tabs.Trigger
-                value="alerts"
-                className="rounded px-2 py-1 font-display text-xs font-extrabold text-ink-faint hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-              >
-                <AlertCountLabel>
-                  {(n) =>
-                    n > 0
-                      ? t("chat.popout.tab.alerts.count", { n })
-                      : t("chat.popout.tab.alerts")
-                  }
-                </AlertCountLabel>
-              </Tabs.Trigger>
-              <Tabs.Trigger
-                value="questions"
-                title={t("questions.title")}
-                className="flex items-center justify-center gap-1 rounded px-2 py-1 font-display text-xs font-extrabold text-ink hover:text-ink data-[state=active]:bg-brass data-[state=active]:text-brass-ink"
-              >
-                {listening && (
-                  <Headphones
-                    className="size-3.5 shrink-0"
-                    aria-label={t("questions.active")}
-                  />
-                )}
-                {t("questions.tab")}
-              </Tabs.Trigger>
-            </Tabs.List>
-          </div>
+                <MenuItem icon={AppWindow} onClick={() => void focusMain()}>
+                  {t("chat.popout.openMain")}
+                </MenuItem>
+              </Popup>
+            </>,
+          )}
+          <ChatBar
+            compact
+            chat={chat}
+            audience={settings.chatShowViewers ?? true}
+            connecting={connecting}
+            onReconnect={() => void connect()}
+            search={search}
+            onSearch={hasChat(tab) ? setSearch : undefined}
+          >
+            <QuestionsButton
+              compact
+              filter={chat.filter}
+              label={t("chat.feed.questions")}
+              on={tab === "questions"}
+              onClick={flip("questions")}
+            />
+            <AlertsButton
+              compact
+              label={t("chat.popout.alertsOnly")}
+              on={tab === "alerts"}
+              visible={tab === "alerts" || tab === "both"}
+              onClick={flip("alerts")}
+            />
+          </ChatBar>
         </>
       )}
       <div
@@ -717,187 +525,45 @@ export function ChatPopout() {
       >
         <LiveNotice focusMain={focusMain} />
       </div>
-      {!overGame && !questions && (st?.chatShowViewers ?? true) && (
-        <AudienceDetails items={viewers.items} />
+      {!overGame && panel === "display" && (
+        <PopoutDisplay
+          compact={compact}
+          onCompact={setCompact}
+          markButton={markButton}
+          onMarkButton={setMarkButton}
+          onFontPreview={setFontPreview}
+          onAlertFontPreview={setAlertFontPreview}
+          onClose={() => setPanel(null)}
+        />
       )}
-
-      {showConfig && !overGame && (
-        <div
-          id="popout-settings"
-          className="flex max-h-[min(60vh,calc(100vh-12rem))] shrink-0 flex-col overflow-y-auto gap-3 border-b-2 border-border-soft bg-surface-2 px-2.5 py-2.5 text-xs"
+      {!overGame && panel === "channels" && (
+        <PopoutPanel
+          title={t("chat.config.tab.channels")}
+          onClose={() => setPanel(null)}
+          className="max-h-[max(50vh,100vh-16rem)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <strong>{t("chat.menu")}</strong>
-            {connected ? (
-              <DisconnectChat />
-            ) : configured ? (
-              <Button size="sm" onClick={() => void doConnect()}>
-                <Wifi className="size-4" />
-                {connectLabel}
-              </Button>
-            ) : (
-              <Button size="sm" onClick={() => void focusMain()}>
-                <AppWindow className="size-4" />
-                {t("chat.popout.openMain")}
-              </Button>
-            )}
-          </div>
-          {showAudience(viewers) && (
-            <span
-              className="flex items-center gap-1"
-              title={audienceTooltip(viewers.items, { t, fmt })}
+          <ChannelList
+            platforms={chat.platforms}
+            connected={connected}
+            connectLabel={connectLabel}
+            connecting={connecting}
+            onConnect={() => void connect()}
+          >
+            <Button
+              size="sm"
+              onClick={() => void focusMain()}
+              className="bg-surface-3"
             >
-              <Eye className="size-4" />
-              {audienceTotal(viewers, fmt)}
-            </span>
-          )}
-          <div className="flex flex-wrap gap-2">
-            {[
-              { step: clearStep, clear: clearChat, text: t("chat.clearchat") },
-              {
-                step: clearAlertsStep,
-                clear: clearAlerts,
-                text: t("chat.alerts.clear.title"),
-              },
-            ].map(({ step, clear, text }) => (
-              <button
-                type="button"
-                className={cn(
-                  "flex min-h-8 items-center gap-1 rounded-md bg-surface px-2 text-sm",
-                  step.armed && "text-bad",
-                )}
-                key={text}
-                onClick={() => {
-                  if (step.confirm()) {
-                    clear();
-                    setShowConfig(false);
-                  }
-                }}
-              >
-                <Trash2 className="size-3.5" />
-                {step.armed
-                  ? t("chat.mod.confirmAction", { action: text })
-                  : text}
-              </button>
-            ))}
-          </div>
-          <CfgToggle
-            checked={showMark}
-            onChange={setShowMark}
-            label={t("live.markQuick")}
-          />
-          <CfgToggle
-            checked={compact}
-            onChange={setCompact}
-            label={t("chat.popout.compact")}
-          />
-          <div>
-            <span className="mb-1.5 block font-bold uppercase tracking-wide text-ink-faint">
-              {t("chat.display.section")}
-            </span>
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-x-3 gap-y-1.5">
-              {compact ? (
-                <span className="col-span-full text-ink-muted">
-                  {t("chat.compactHint")}
-                </span>
-              ) : (
-                <>
-                  <CfgToggle
-                    label={t("chat.display.emotes")}
-                    checked={view.emotes}
-                    onChange={(v) => setSettings({ chatShowEmotes: v })}
-                  />
-                  <CfgToggle
-                    label={t("chat.display.badges")}
-                    checked={view.badges}
-                    onChange={(v) => setSettings({ chatShowBadges: v })}
-                  />
-                </>
-              )}
-              <CfgToggle
-                label={t("chat.display.platform")}
-                checked={view.platform}
-                onChange={(v) => setSettings({ chatShowPlatform: v })}
-              />
-              <CfgToggle
-                label={t("chat.display.source")}
-                checked={view.source}
-                onChange={(v) => setSettings({ chatShowSource: v })}
-              />
-              <CfgToggle
-                label={t("chat.display.timestamps")}
-                checked={view.timestamps}
-                onChange={(v) => setSettings({ chatShowTimestamps: v })}
-              />
-              <CfgToggle
-                label={t("chat.display.viewers")}
-                checked={st?.chatShowViewers ?? true}
-                onChange={(v) => setSettings({ chatShowViewers: v })}
-              />
-            </div>
-          </div>
-          <label className="flex items-center gap-2.5">
-            <span className="shrink-0 font-semibold text-ink-muted">
-              {t("chat.popout.chatFont")}
-            </span>
-            <Slider
-              className="ml-auto max-w-44 flex-1"
-              value={st?.chatFontSize ?? 14}
-              min={8}
-              max={44}
-              onChange={(v) => setSettings({ chatFontSize: v })}
-              onPreview={setFontPreview}
-              suffix="px"
-              aria-label={t("chat.display.chatFontSize")}
-            />
-          </label>
-          <label className="flex items-center gap-2.5">
-            <span className="shrink-0 font-semibold text-ink-muted">
-              {t("chat.popout.alertFont")}
-            </span>
-            <Slider
-              className="ml-auto max-w-44 flex-1"
-              value={st?.alertFontSize ?? 14}
-              min={8}
-              max={44}
-              onChange={(v) => setSettings({ alertFontSize: v })}
-              onPreview={setAlertFontPreview}
-              suffix="px"
-              aria-label={t("chat.display.alertFontSize")}
-            />
-          </label>
-          {tab === "both" && (
-            <div className="flex flex-col gap-2 border-t-2 border-border-soft pt-2.5">
-              <span className="font-bold uppercase tracking-wide text-ink-faint">
-                {t("chat.popout.bothLayout.section")}
-              </span>
-              <label className="flex items-center justify-between">
-                <span className="font-semibold text-ink-muted">
-                  {t("chat.popout.bothLayout.arrangement")}
-                </span>
-                <Select
-                  className="w-32"
-                  value={bothLayout}
-                  options={layoutOpts(t)}
-                  onChange={(v) =>
-                    setSettings({ chatBothLayout: v as "auto" | "row" | "col" })
-                  }
-                />
-              </label>
-              <CfgToggle
-                label={t("chat.popout.alertsFirst")}
-                checked={alertsFirst}
-                onChange={(v) => setSettings({ chatBothAlertsFirst: v })}
-              />
-            </div>
-          )}
-        </div>
+              <AppWindow className="size-3.5" /> {t("chat.popout.openMain")}
+            </Button>
+          </ChannelList>
+        </PopoutPanel>
       )}
       {overGame ? (
         <GameChat
           show={tab === "chat" || tab === "alerts" ? tab : "both"}
           view={view}
-          platformFilter={platformFilter}
+          platformFilter={chat.filter}
           upper={gameChat.upper}
           draggable={gameChat.draggable}
           shortcut={gameKeys.leave}
@@ -911,81 +577,38 @@ export function ChatPopout() {
           )}
         />
       ) : (
-        <Tabs.Content
-          key={tab}
-          value={tab}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {tab !== "alerts" && platforms.length > 1 && (
-            <div className="flex shrink-0 flex-wrap gap-1 border-b border-border-soft p-1">
-              <span className="self-center px-1 text-xs font-bold text-ink-muted">
-                {t("chat.feed.see")}
-              </span>
-              {platforms.map((p) => (
-                <button
-                  type="button"
-                  key={p}
-                  className="rounded px-2 py-1 text-xs aria-pressed:bg-surface-3"
-                  aria-pressed={!platformFilter || platformFilter[p]}
-                  onClick={() => setSelected(selected === p ? "" : p)}
-                >
-                  {chatProvider(p)?.name ?? p}
-                </button>
-              ))}
-            </div>
-          )}
-          {questions ? (
-            <QuestionsPanel filter={platformFilter} />
-          ) : tab === "both" ? (
-            <div
-              ref={containerRef}
-              className={cn(
-                "flex min-h-0 flex-1 overflow-hidden",
-                BOTH_DIR[bothLayout],
-              )}
-            >
-              {alertsFirst
-                ? [alertsPanel, divider, chatPanel]
-                : [chatPanel, divider, alertsPanel]}
-            </div>
-          ) : tab === "chat" ? (
-            chatPanel
+        <div key={tab} className="flex min-h-0 flex-1 flex-col">
+          <DisconnectedLine
+            label={connectLabel}
+            connecting={connecting}
+            onConnect={connectOrSetUp}
+          />
+          {tab === "questions" ? (
+            <QuestionsPanel filter={chat.filter} />
+          ) : tab === "alerts" ? (
+            alerts
+          ) : tab === "both" && split ? (
+            <SplitPanels chat={messages(false)} alerts={alerts} />
           ) : (
-            <LiveAlertsFeed
-              className="flex-1"
-              fontSize={alertFontPreview ?? st?.alertFontSize ?? 14}
-            />
+            messages(tab === "both")
           )}
-        </Tabs.Content>
+        </div>
       )}
       {IS_TAURI && (
-        <div hidden={!canWrite || overGame} className="shrink-0">
+        <div hidden={!hasChat(tab) || overGame} className="shrink-0">
           <ChatComposer
             compact
             replyTo={replyTo}
             onReply={setReplyTo}
             inputRef={composerRef}
+            onSignIn={() => void focusMain()}
           />
         </div>
       )}
-    </Tabs.Root>
-  );
-}
-
-function CfgToggle({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <label className="flex items-center justify-between gap-2">
-      <span className="font-semibold text-ink-muted">{label}</span>
-      <Toggle checked={checked} onChange={onChange} label={label} />
-    </label>
+      {disconnecting && (
+        <DisconnectDialog onClose={() => setDisconnecting(false)} />
+      )}
+    </div>
   );
 }
 
@@ -1001,18 +624,20 @@ function WinBtn({
   danger?: boolean;
 }) {
   return (
-    <button
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "grid h-full w-9 place-items-center text-ink-muted transition-colors",
-        danger
-          ? "hover:bg-bad hover:text-night"
-          : "hover:bg-surface-2 hover:text-ink",
-      )}
-    >
-      {children}
-    </button>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        className={cn(
+          "grid h-full w-9 place-items-center text-ink-muted transition-colors",
+          danger
+            ? "hover:bg-bad hover:text-night"
+            : "hover:bg-surface-2 hover:text-ink",
+        )}
+      >
+        {children}
+      </button>
+    </Tooltip>
   );
 }

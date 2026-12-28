@@ -19,7 +19,9 @@ export function useLives(sessions: SessionMeta[] | null): LiveSummary[] | null {
         if (current) setLives(next);
       })
       // The reports still open without the summaries of the older lives.
-      .catch(() => {});
+      .catch(() => {
+        if (current) setLives((known) => known ?? []);
+      });
     return () => {
       current = false;
     };

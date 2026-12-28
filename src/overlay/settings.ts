@@ -39,6 +39,9 @@ const clamp = (value: unknown, min: number, max: number, base: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : base;
 };
 
+export const isOff = (settings: OverlaySettings, surface: Surface): boolean =>
+  settings.overlayOff?.includes(surface) ?? false;
+
 /** Everything a surface wears, before the options nobody touched are filled in. */
 export function lookOf(settings: OverlaySettings, surface: Surface): Look {
   const chat = readLook(settings.overlayLook);

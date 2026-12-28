@@ -1,31 +1,40 @@
-import { useSyncExternalStore } from "react";
-import { subscribeVisibleChat, useChatStore } from "../../lib/store/chat";
 import {
   memo,
-  useState,
   useEffect,
-  useRef,
   useMemo,
+  useState,
+  useSyncExternalStore,
   type ComponentProps,
-  type ReactNode,
 } from "react";
-import { MonitorPlay, X } from "lucide-react";
-import { useAttention } from "../../lib/liveAttention";
+import { MonitorPlay, Trash2, X } from "lucide-react";
 import { AlertsFeed } from "../../components/AlertsFeed";
 import { ChatFeed, classifyRegularMessage } from "../../components/ChatFeed";
+import { IconButton } from "../../components/ui";
+import { isAlertLine, lineMatches } from "../../lib/chatLines";
 import { useT } from "../../lib/i18n";
+import { useAttention } from "../../lib/liveAttention";
 import { useStore } from "../../lib/store";
+import { subscribeVisibleChat, useChatStore } from "../../lib/store/chat";
 import { toast, useToasts } from "../../lib/toast";
 import type { ChatMessage, ChatPlatform } from "../../lib/types";
 import { cn, errMsg } from "../../lib/utils";
+import { ChatSearchField, NO_SEARCH, type ChatSearch } from "./ChatSearch";
 import { PinnedAndPolls } from "./ChatSide";
+// Going live connects the chat, and this feed is on that screen long before the chat screen opens.
+import "./connectedWith";
+import { clearAlerts, mixedLines } from "./feedLines";
 
 // These wrappers own the high-frequency subscriptions, so a chat batch or an alert re-renders the
 // feed instead of the whole chat screen or popout window.
 
+const onlyMessages = () => useChatStore.getState().chatMessages;
+
 export const LiveChatFeed = memo(function LiveChatFeed({
   searchable = false,
   onCloseSearch,
+  search = NO_SEARCH,
+  withAlerts = false,
+  pinnedAndPolls = true,
   platformFilter,
   className,
   ...props
@@ -33,15 +42,20 @@ export const LiveChatFeed = memo(function LiveChatFeed({
   ComponentProps<typeof ChatFeed>,
   "messages" | "allFilteredOut" | "highlightedId" | "onHighlight"
 > & {
-  /** Platforms to show; `null` shows everything and keeps the store's array identity. */
+  /** Brings a search field of its own; `search` is what a field somewhere else looks for. */
   searchable?: boolean;
   onCloseSearch?: () => void;
+  search?: ChatSearch;
+  /** Puts the alerts in the middle of the messages. */
+  withAlerts?: boolean;
+  pinnedAndPolls?: boolean;
+  /** Platforms to show; `null` shows everything and keeps the store's array identity. */
   platformFilter: Record<ChatPlatform, boolean> | null;
 }) {
   const t = useT();
-  const messages = useSyncExternalStore(
+  const lines = useSyncExternalStore(
     subscribeVisibleChat,
-    () => useChatStore.getState().chatMessages,
+    withAlerts ? mixedLines : onlyMessages,
   );
   const highlighted = useStore((s) => s.highlightedMessage);
   const highlightMessage = useStore((s) => s.highlightMessage);
@@ -76,85 +90,44 @@ export const LiveChatFeed = memo(function LiveChatFeed({
     void highlightMessage(message).catch((err) => toast.error(errMsg(err)));
   };
 
-  const input = useRef<HTMLInputElement>(null);
-  const collapsible = !!onCloseSearch;
-  useEffect(() => {
-    if (searchable && collapsible) input.current?.focus();
-  }, [searchable, collapsible]);
-  const [query, setQuery] = useState("");
-  const [cue, setCue] = useState<"mention" | "question" | null>(null);
+  const [own, setOwn] = useState(NO_SEARCH);
+  const { query, cue } = searchable ? own : search;
+  const term = query.trim().toLocaleLowerCase();
+  const { mentionHandles } = props;
   const shown = useMemo(() => {
-    const term = searchable ? query.trim().toLocaleLowerCase() : "";
-    if (!platformFilter && (!searchable || !cue) && !term) return messages;
-    const filtered = messages.filter(
-      (message) =>
-        (!platformFilter || platformFilter[message.platform]) &&
-        (!searchable ||
-          !cue ||
-          classifyRegularMessage(message, props.mentionHandles) === cue) &&
-        (!term ||
-          message.author.toLocaleLowerCase().includes(term) ||
-          message.text.toLocaleLowerCase().includes(term)),
+    if (!platformFilter && !cue && !term) return lines;
+    const isCue =
+      cue &&
+      ((message: ChatMessage) =>
+        classifyRegularMessage(message, mentionHandles) === cue);
+    const filtered = lines.filter(
+      (line) =>
+        // Hiding the chat of a platform must not hide who subscribed there.
+        (!platformFilter ||
+          isAlertLine(line) ||
+          platformFilter[line.platform]) &&
+        lineMatches(line, term, isCue),
     );
-    return filtered.length === messages.length ? messages : filtered;
-  }, [messages, platformFilter, query, cue, searchable, props.mentionHandles]);
+    return filtered.length === lines.length ? lines : filtered;
+  }, [lines, platformFilter, term, cue, mentionHandles]);
+  const nothingFound = (!!term || !!cue) && lines.length > 0;
   return (
-    <div className={cn("flex min-h-0 flex-col", className)}>
+    <div className={cn("@container/feed flex min-h-0 flex-col", className)}>
       {searchable && (
-        <div className="flex flex-wrap items-center gap-1 border-b border-border-soft p-1.5 text-xs">
-          <input
-            type="search"
-            ref={input}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setQuery("");
-                setCue(null);
-                onCloseSearch?.();
-              }
-            }}
-            aria-label={t("chat.feed.search")}
-            placeholder={t("chat.feed.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-8 min-w-0 flex-[1_1_8rem] rounded border border-border bg-surface-2 px-2"
+        <div className="flex shrink-0 items-center gap-1 border-b border-border-soft p-1.5">
+          <ChatSearchField
+            value={own}
+            onChange={setOwn}
+            onClose={onCloseSearch}
           />
-          {(["mention", "question"] as const).map((key) => (
-            <button
-              type="button"
-              key={key}
-              className="h-8 rounded px-2 font-semibold text-ink-muted hover:bg-surface-3 aria-pressed:bg-brass aria-pressed:text-brass-ink"
-              aria-pressed={cue === key}
-              onClick={() => setCue((value) => (key === value ? null : key))}
-            >
-              {t(
-                key === "mention"
-                  ? "chat.feed.mentions"
-                  : "chat.feed.questions",
-              )}
-            </button>
-          ))}
-          {(cue || query || onCloseSearch) && (
-            <button
-              type="button"
-              className="grid size-8 place-items-center"
-              aria-label={t("chat.feed.clearSearch")}
-              onClick={() => {
-                setQuery("");
-                setCue(null);
-                onCloseSearch?.();
-              }}
-            >
-              <X className="size-4" />
-            </button>
-          )}
         </div>
       )}
       {highlighted && (
         <div
           role="status"
-          className="flex shrink-0 items-center gap-2 border-b-2 border-brass/50 bg-brass/15 px-3 py-1.5 text-xs"
+          className="flex h-9 shrink-0 items-center gap-2 bg-brass/15 pr-1 pl-3 text-[13px]"
         >
-          <MonitorPlay className="size-3.5 shrink-0 text-brass" aria-hidden />
+          <MonitorPlay className="size-4 shrink-0 text-brass" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-ink">
             <strong className="font-bold">
               {t("chat.highlight.bar.label", { author: highlighted.author })}
@@ -166,22 +139,28 @@ export const LiveChatFeed = memo(function LiveChatFeed({
             onClick={() =>
               void clearHighlight().catch((err) => toast.error(errMsg(err)))
             }
-            className="inline-flex shrink-0 items-center gap-1 rounded bg-surface px-2 py-0.5 text-[11px] font-bold text-ink ring-1 ring-border transition-colors hover:bg-surface-2"
+            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-sm px-2 text-xs font-bold text-ink hover:bg-brass/20"
           >
-            <X className="size-3" aria-hidden />
+            <X className="size-3.5" aria-hidden />
             {t("chat.highlight.bar.clear")}
           </button>
         </div>
       )}
-      <PinnedAndPolls
-        platformFilter={platformFilter}
-        images={props.view.emotes}
-      />
+      {pinnedAndPolls && (
+        <PinnedAndPolls
+          platformFilter={platformFilter}
+          images={props.view.emotes}
+        />
+      )}
       <ChatFeed
         {...props}
         className="min-h-0 flex-1"
         messages={shown}
-        allFilteredOut={messages.length > 0 && shown.length === 0}
+        allFilteredOut={lines.length > 0 && shown.length === 0}
+        emptyTitle={
+          nothingFound ? t("chat.search.none.title") : props.emptyTitle
+        }
+        emptyBody={nothingFound ? t("chat.search.none.body") : props.emptyBody}
         highlightedId={highlighted?.id ?? null}
         onHighlight={onHighlight}
       />
@@ -190,8 +169,9 @@ export const LiveChatFeed = memo(function LiveChatFeed({
 });
 
 export function LiveAlertsFeed(
-  props: Omit<ComponentProps<typeof AlertsFeed>, "alerts">,
+  props: Omit<ComponentProps<typeof AlertsFeed>, "alerts" | "total" | "action">,
 ) {
+  const t = useT();
   const alerts = useSyncExternalStore(
     subscribeVisibleChat,
     () => useChatStore.getState().alerts,
@@ -200,20 +180,33 @@ export function LiveAlertsFeed(
     subscribeVisibleChat,
     () => useChatStore.getState().alertsReceived,
   );
-  return <AlertsFeed {...props} alerts={alerts} total={total} />;
+  return (
+    <AlertsFeed
+      {...props}
+      alerts={alerts}
+      total={total}
+      action={
+        alerts.length > 0 && (
+          <IconButton
+            label={t("chat.alerts.clear.title")}
+            onClick={() => clearAlerts(t)}
+            className="size-8"
+          >
+            <Trash2 className="size-4" />
+          </IconButton>
+        )
+      }
+    />
+  );
 }
 
-export function AlertCountLabel({
-  children,
-}: {
-  children: (count: number) => ReactNode;
-}) {
+/** Alerts nobody has thanked or marked as seen. */
+export function useFreshAlerts(): number {
   const seen = useAttention((s) => s.seen);
-  const count = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribeVisibleChat,
     () =>
       useChatStore.getState().alerts.filter((item) => !seen.has(item.id))
         .length,
   );
-  return <>{children(count)}</>;
 }

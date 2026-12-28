@@ -1,25 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import {
-  Check,
-  ClipboardPaste,
-  Download,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  LogIn,
-  Pencil,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { ClipboardPaste, ExternalLink, Loader2, LogIn } from "lucide-react";
 import { useStore } from "../../lib/store";
 import type { LoginState } from "../../lib/store/types";
 import { PLATFORMS, platformName } from "../../lib/platforms";
 import { toast } from "../../lib/toast";
-import { useConfirm } from "../../lib/useConfirm";
 import { cn, errMsg, openExternal, uid } from "../../lib/utils";
+import { signInHelpsNow } from "../../lib/liveTargets";
 import { sanitizeStreamKey, type TargetIssue } from "../../lib/validation";
 import { useI18n, useT, type I18n, type Locale } from "../../lib/i18n";
 import type { PlatformId, Target } from "../../lib/types";
@@ -36,11 +23,14 @@ import { Button, Input } from "../ui";
 import { CHAT_PROVIDERS, accountProvider } from "../../platforms";
 import { useLoginReady } from "../../platforms/ui";
 
-/** Whether this build can sign in to the platform; without it, pasting the key is the only path. */
-export function useCanLogin(platformId: PlatformId): boolean {
+/** Whether signing in is a way to connect this destination; without it, only its key is. */
+export function useCanLogin(target: Target): boolean {
   const ready = useLoginReady();
-  const account = destinationAccount(platformId);
-  return !!account && ready[account];
+  const account = destinationAccount(target.platformId);
+  const helps = useStore((s) =>
+    signInHelpsNow(target, s.targetsSignature, s.config!.targets),
+  );
+  return !!account && ready[account] && helps;
 }
 
 /** Tells whether the quick connect is all a listed destination needs. */
@@ -52,8 +42,12 @@ export function useQuickConnectCheck(): (
   const logins = useStore((s) => s.chatLogin);
   return (target, issues) => {
     const account = destinationAccount(target.platformId);
+    const { config, targetsSignature } = useStore.getState();
     const canLogin =
-      !!account && ready[account] && logins[account].state !== "connected";
+      !!account &&
+      ready[account] &&
+      logins[account].state !== "connected" &&
+      signInHelpsNow(target, targetsSignature, config!.targets);
     return quickConnectIsEnough(account, issues, canLogin);
   };
 }
@@ -83,7 +77,7 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
   const { t } = useI18n();
   const platform = destinationAccount(target.platformId);
   const account = useStore((s) => (platform ? s.chatLogin[platform] : null));
-  const canLogin = useCanLogin(target.platformId);
+  const canLogin = useCanLogin(target);
   const [phase, setPhase] = useState<ConnectPhase>("idle");
   const [failure, setFailure] = useState("");
   const phaseRef = useRef(phase);
@@ -148,6 +142,8 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
 
   return {
     canLogin: canLogin && !!platform,
+    /** The account is in already, so pressing the button finishes at once. */
+    signedIn: !!platform && connectAction(platform, account) === "finish",
     /** Signing in lets the account open each live instead of reading a key. */
     autoBroadcast:
       !!platform && accountProvider(platform)?.connect === "auto-broadcast",
@@ -159,6 +155,24 @@ export function useConnectAccount(target: Target, onDone?: () => void) {
     connect,
     cancel: () => setPhase("idle"),
   };
+}
+
+/** What its button says: the step under way, or what pressing it does. */
+export function connectLabel(
+  link: ReturnType<typeof useConnectAccount>,
+  platformId: PlatformId,
+  { t, locale }: Pick<I18n, "t" | "locale">,
+): string {
+  const platform = platformName(platformId, t);
+  if (link.phase === "login") return t("components.connect.waiting");
+  if (link.phase === "fetching")
+    return link.autoBroadcast
+      ? t("components.connect.turningOnAuto", { platform })
+      : t("components.connect.fetching");
+  if (!link.signedIn) return loginLabel(platformId, t, locale);
+  return link.autoBroadcast
+    ? t("connect.auto", { platform })
+    : t("connect.fetch");
 }
 
 /** Browser or device-code hint shown while a login waits for the user to authorize. */
@@ -231,20 +245,118 @@ export function useSaveKey(target: Target) {
   };
 }
 
-/**
- * The one action a target without a key needs: sign in (primary when available) or paste the key.
- * Used by the Platforms list, the Live drawer and first-run setup.
- */
+/** The field for a key, with the way to the page that shows it. */
+export function PasteKey({
+  target,
+  primary = true,
+  autoFocus = false,
+  onDone,
+  onCancel,
+}: {
+  target: Target;
+  /** False next to a sign-in, which is the easier way. */
+  primary?: boolean;
+  autoFocus?: boolean;
+  onDone: () => void;
+  /** Leaves the key as it was. */
+  onCancel?: () => void;
+}) {
+  const t = useT();
+  const saveKey = useSaveKey(target);
+  const keyUrl = PLATFORMS[target.platformId]?.keyUrl;
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const save = async (raw = value) => {
+    if (!raw.trim() || saving) return;
+    setSaving(true);
+    const saved = await saveKey(raw);
+    setSaving(false);
+    if (!saved) return;
+    setValue("");
+    onDone();
+  };
+  const pasteFromClipboard = async () => {
+    try {
+      const clip = await navigator.clipboard.readText();
+      if (clip.trim()) await save(clip);
+    } catch {
+      /* Clipboard access may be denied; typing the key remains available. */
+    }
+  };
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Input
+          type="password"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- Only for a field the user has just opened.
+          autoFocus={autoFocus}
+          aria-label={t("platforms.key.placeholder")}
+          placeholder={t("components.connect.pastePlaceholder")}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save();
+            if (e.key === "Escape") onCancel?.();
+          }}
+        />
+        <Button
+          variant={primary ? "primary" : "subtle"}
+          disabled={!value.trim() || saving}
+          loading={saving}
+          onClick={() => void save()}
+        >
+          {t("platforms.key.save")}
+        </Button>
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel}>
+            {t("components.connect.cancel")}
+          </Button>
+        )}
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        {keyUrl && (
+          <button
+            type="button"
+            onClick={() => void openExternal(keyUrl)}
+            className="flex items-center gap-1 text-xs font-semibold text-brass hover:underline"
+          >
+            {t("components.connect.whereKey")}{" "}
+            <ExternalLink className="size-3" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void pasteFromClipboard()}
+          title={t("platforms.key.pasteSaveTitle")}
+          className="ml-auto flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink"
+        >
+          <ClipboardPaste className="size-3.5" />
+          {t("platforms.key.pasteSave")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The two ways to give a platform its key: sign in, which is the easier one, or paste it. */
 export function QuickConnect({
   target,
   onDone,
   onPaste,
+  onCancel,
+  withField = false,
+  autoFocus = false,
   chatBridge = true,
   size = "sm",
   className,
 }: {
   target: Target;
   onDone?: () => void;
+  /** Swaps a key that is saved, which this leaves as it was. */
+  onCancel?: () => void;
+  /** Shows the field for the key along with the sign-in, for whoever came to paste it. */
+  withField?: boolean;
+  autoFocus?: boolean;
   /** Where the key is pasted, for a destination that needs more than the field here. */
   onPaste?: () => void;
   /** Offer to add the platform's chat after connecting; first-run setup handles chat itself. */
@@ -258,30 +370,8 @@ export function QuickConnect({
     onDone?.();
   };
   const connect = useConnectAccount(target, done);
-  const saveKey = useSaveKey(target);
-  const preset = PLATFORMS[target.platformId];
-  const [pasting, setPasting] = useState(!connect.canLogin);
-  const [value, setValue] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const save = async (raw = value) => {
-    if (!raw.trim() || saving) return;
-    setSaving(true);
-    const ok = await saveKey(raw);
-    setSaving(false);
-    if (ok) {
-      setValue("");
-      done();
-    }
-  };
-  const pasteFromClipboard = async () => {
-    try {
-      const clip = await navigator.clipboard.readText();
-      if (clip.trim()) await save(clip);
-    } catch {
-      /* Clipboard access may be denied; typing the key remains available. */
-    }
-  };
+  const [asked, setAsked] = useState(false);
+  const pasting = asked || withField || !!onCancel || !connect.canLogin;
 
   const waiting =
     connect.phase === "login" && connect.account?.state === "code";
@@ -296,17 +386,11 @@ export function QuickConnect({
             onClick={connect.connect}
             loading={connect.busy}
             disabled={connect.busy}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- Another screen sent the streamer here to solve this.
+            autoFocus={autoFocus && !pasting}
           >
-            {!connect.busy && <LogIn className="size-4" />}
-            {connect.phase === "fetching"
-              ? connect.autoBroadcast
-                ? t("components.connect.turningOnAuto", {
-                    platform: platformName(target.platformId, t),
-                  })
-                : t("components.connect.fetching")
-              : connect.phase === "login"
-                ? t("components.connect.waiting")
-                : loginLabel(target.platformId, t, locale)}
+            {!connect.busy && !connect.signedIn && <LogIn className="size-4" />}
+            {connectLabel(connect, target.platformId, { t, locale })}
           </Button>
           {connect.phase === "login" ? (
             <button
@@ -320,7 +404,7 @@ export function QuickConnect({
             !pasting && (
               <button
                 type="button"
-                onClick={onPaste ?? (() => setPasting(true))}
+                onClick={onPaste ?? (() => setAsked(true))}
                 className="text-xs font-bold text-brass hover:underline"
               >
                 {t("components.connect.pasteInstead")}
@@ -347,50 +431,18 @@ export function QuickConnect({
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="overflow-hidden"
+            // The margin and the padding leave room for the ring of a focused field.
+            className="-m-1 overflow-hidden"
           >
-            <div className="flex items-center gap-2 pt-0.5">
-              <div className="relative min-w-0 flex-1">
-                <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
-                <Input
-                  type="password"
-                  className="pl-9"
-                  aria-label={t("platforms.key.placeholder")}
-                  placeholder={t("components.connect.pastePlaceholder")}
-                  value={value}
-                  onChange={(e) => setValue(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && void save()}
-                />
-              </div>
-              <Button
-                variant={connect.canLogin ? "subtle" : "primary"}
-                disabled={!value.trim() || saving}
-                loading={saving}
-                onClick={() => void save()}
-              >
-                {t("platforms.key.save")}
-              </Button>
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 pb-0.5">
-              {preset.keyUrl && (
-                <button
-                  type="button"
-                  onClick={() => void openExternal(preset.keyUrl!)}
-                  className="flex items-center gap-1 text-xs font-semibold text-brass hover:underline"
-                >
-                  {t("components.connect.whereKey")}{" "}
-                  <ExternalLink className="size-3" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => void pasteFromClipboard()}
-                title={t("platforms.key.pasteSaveTitle")}
-                className="ml-auto flex items-center gap-1 text-xs font-semibold text-ink-muted hover:text-ink"
-              >
-                <ClipboardPaste className="size-3.5" />
-                {t("platforms.key.pasteSave")}
-              </button>
+            <div className="p-1">
+              <PasteKey
+                target={target}
+                primary={!connect.canLogin}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- Only for a field the user has just asked for.
+                autoFocus={autoFocus || asked}
+                onDone={done}
+                onCancel={onCancel}
+              />
             </div>
           </m.div>
         )}
@@ -447,178 +499,5 @@ export function offerChatBridge(
       st.requestChatConfig("canais");
       st.requestNavigate("chat");
     },
-  );
-}
-
-/** The full key editor shown inside an expanded platform: saved state, change, remove, fetch. */
-export function KeyField({
-  target,
-  autoFocusKey,
-}: {
-  target: Target;
-  autoFocusKey?: boolean;
-}) {
-  const { t, locale } = useI18n();
-  const clearKey = useStore((s) => s.clearKey);
-  const saveKey = useSaveKey(target);
-  const connect = useConnectAccount(target, () =>
-    offerChatBridge(target.platformId, t, locale),
-  );
-  const keySpec = accountProvider(destinationAccount(target.platformId) ?? "");
-  const isKeyPlatform = keySpec?.connect === "fetch-key";
-  const [editing, setEditing] = useState(() => !!autoFocusKey && target.hasKey);
-  const [value, setValue] = useState("");
-  const [reveal, setReveal] = useState(false);
-  const clearKeyStep = useConfirm();
-
-  const save = async (raw: string = value) => {
-    if (await saveKey(raw)) {
-      setValue("");
-      setEditing(false);
-      offerChatBridge(target.platformId, t, locale);
-    }
-  };
-  const paste = async () => {
-    try {
-      const clip = await navigator.clipboard.readText();
-      if (!clip.trim()) return;
-      await save(clip);
-    } catch {
-      /* Clipboard access may be denied; manual entry remains available. */
-    }
-  };
-
-  if (target.hasKey && !editing) {
-    return (
-      <div className="flex items-center gap-2 rounded-md bg-surface-2 px-3 py-2">
-        <Check className="size-4 text-ok" strokeWidth={2.6} />
-        <span className="text-sm font-semibold">
-          {t("platforms.key.saved")}
-        </span>
-        <span className="font-mono text-sm text-ink-faint">•••••••••••</span>
-        <div className="ml-auto flex gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setValue("");
-              setEditing(true);
-            }}
-          >
-            <Pencil className="size-3.5" /> {t("platforms.key.change")}
-          </Button>
-          <Button
-            variant={clearKeyStep.armed ? "danger" : "ghost"}
-            size="sm"
-            onClick={async () => {
-              if (!clearKeyStep.confirm()) return;
-              try {
-                await clearKey(target.id);
-                toast.info(t("platforms.key.removed"));
-              } catch (e) {
-                toast.error(
-                  t("platforms.key.removeFailed", { err: String(e) }),
-                );
-              }
-            }}
-          >
-            {clearKeyStep.armed
-              ? t("platforms.key.removeConfirm")
-              : t("platforms.key.remove")}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  const accountReady = connect.account?.state === "connected";
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <KeyRound className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
-          <Input
-            revealable={false}
-            type={reveal ? "text" : "password"}
-            // eslint-disable-next-line jsx-a11y/no-autofocus -- Only focus after editing or adding a destination, never on initial load.
-            autoFocus={editing || autoFocusKey}
-            aria-label={t("platforms.key.placeholder")}
-            className="pl-9 pr-9"
-            placeholder={t("platforms.key.placeholder")}
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && value.trim() && void save()}
-          />
-          <button
-            type="button"
-            onClick={() => setReveal((v) => !v)}
-            className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-ink-faint hover:text-ink"
-            aria-label={
-              reveal ? t("platforms.key.hide") : t("platforms.key.show")
-            }
-            title={reveal ? t("platforms.key.hide") : t("platforms.key.show")}
-          >
-            {reveal ? (
-              <EyeOff className="size-4" />
-            ) : (
-              <Eye className="size-4" />
-            )}
-          </button>
-        </div>
-        {isKeyPlatform && connect.canLogin && accountReady && (
-          <Button
-            variant="subtle"
-            size="sm"
-            disabled={connect.busy}
-            loading={connect.busy}
-            onClick={connect.connect}
-            title={
-              keySpec?.fetchKeyTitle &&
-              t(keySpec.fetchKeyTitle, {
-                login: connect.account?.login ?? "",
-              })
-            }
-          >
-            {!connect.busy &&
-              ((connect.account?.missingScopes ?? []).length > 0 ? (
-                <RefreshCw className="size-4" />
-              ) : (
-                <Download className="size-4" />
-              ))}
-            {t("platforms.key.fetch")}
-          </Button>
-        )}
-        <Button
-          variant="subtle"
-          size="sm"
-          onClick={paste}
-          title={t("platforms.key.pasteSaveTitle")}
-        >
-          <ClipboardPaste className="size-4" /> {t("platforms.key.pasteSave")}
-        </Button>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={!value.trim()}
-          onClick={() => void save()}
-        >
-          {t("platforms.key.save")}
-        </Button>
-        {editing && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setEditing(false)}
-            aria-label={t("platforms.key.cancelEdit")}
-            title={t("platforms.key.cancelEdit")}
-          >
-            <X className="size-4" />
-          </Button>
-        )}
-      </div>
-      {connect.phase === "login" && connect.account?.state === "code" && (
-        <LoginWaitNotice account={connect.account} />
-      )}
-    </div>
   );
 }

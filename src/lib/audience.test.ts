@@ -4,13 +4,16 @@ import {
   audienceStatusText,
   audienceTooltip,
   audienceTotal,
+  destinationAudience,
   embeddedAudienceText,
   showAudience,
 } from "./audience";
 import { buildI18n } from "./i18n/core";
 import { pt } from "./i18n/pt";
 import { en } from "./i18n/en";
-import type { ViewerItem, Viewers } from "./types";
+import { makeTarget } from "./factory";
+import { liveTargetsSignature, streamedTargets } from "./liveTargets";
+import type { ChatSource, TargetStatus, ViewerItem, Viewers } from "./types";
 
 const native: ViewerItem = {
   platform: "cinefy",
@@ -142,3 +145,104 @@ describe.each([
     });
   },
 );
+
+describe("audience of one destination", () => {
+  const twitch = (source: string, viewers: number | null): ViewerItem => ({
+    platform: "twitch",
+    source,
+    viewers,
+    live: viewers !== null,
+  });
+  const sources = [
+    { id: "a", platform: "twitch", value: "petro", name: "", enabled: true },
+    {
+      id: "b",
+      platform: "twitch",
+      value: "amiga",
+      name: "Canal da amiga",
+      enabled: true,
+    },
+  ] satisfies ChatSource[];
+  const destination = { id: "t", platformId: "twitch" };
+  const alone = (
+    items: ViewerItem[],
+    chats: ChatSource[],
+    login: string | undefined,
+  ) => destinationAudience(destination, [destination], items, chats, login);
+
+  it("reads the count of the platform the destination belongs to", () => {
+    expect(alone([twitch("petro", 212)], [], undefined)).toBe(212);
+    expect(alone([twitch("petro", 0)], [], "")).toBe(0);
+  });
+
+  it("picks the signed-in channel when a friend's chat is open too", () => {
+    const items = [twitch("Canal da amiga", 900), twitch("petro", 212)];
+    expect(alone(items, sources, "Petro")).toBe(212);
+    // Without an account there is no way to tell whose channel is whose.
+    expect(alone(items, sources, undefined)).toBe("unknown");
+  });
+
+  it("never repeats one channel's count on two destinations of the platform", () => {
+    const second = { id: "u", platformId: "twitch" };
+    const count = (login: string | undefined, items = [twitch("petro", 212)]) =>
+      [destination, second].map((one) =>
+        destinationAudience(one, [destination, second], items, sources, login),
+      );
+    expect(count("petro")).toEqual([212, "unknown"]);
+    // The only chat open may be the one of the second destination.
+    expect(count(undefined)).toEqual(["unknown", "unknown"]);
+    expect(count("petro", [twitch("Canal da amiga", 900)])).toEqual([
+      "unknown",
+      "unknown",
+    ]);
+  });
+
+  it("stays with the same destination when the list is reordered or loses one", () => {
+    const mine = { ...makeTarget("twitch"), id: "t" };
+    const guest = { ...makeTarget("twitch"), id: "u" };
+    const status = (id: string, ownChannel: boolean): TargetStatus => ({
+      targetId: id,
+      name: id,
+      platformId: "twitch",
+      action: "copy",
+      ownChannel,
+      state: "live",
+      bitrateKbps: 6000,
+      fps: 60,
+      droppedFrames: 0,
+      uptimeSec: 10,
+    });
+    const signature = liveTargetsSignature({
+      t: status("t", true),
+      u: status("u", false),
+    });
+    const items = [twitch("petro", 212)];
+    for (const list of [[mine, guest], [guest, mine], [guest]]) {
+      const live = streamedTargets(signature, list);
+      expect(
+        [mine, guest].map((one) =>
+          destinationAudience(one, live, items, sources, "petro"),
+        ),
+      ).toEqual([212, "unknown"]);
+    }
+  });
+
+  it("tells a count that did not arrive from a platform nobody can ask", () => {
+    expect(alone([], [], "petro")).toBe("unknown");
+    expect(alone([twitch("petro", null)], [], "petro")).toBe("unknown");
+    const custom = { id: "c", platformId: "custom" };
+    expect(destinationAudience(custom, [custom], [], [], undefined)).toBe(
+      "none",
+    );
+  });
+
+  it("does not take the audience of a player embedded elsewhere", () => {
+    expect(
+      alone(
+        [{ ...twitch("petro", 50), audienceStatus: "embedded" }],
+        [],
+        undefined,
+      ),
+    ).toBe("unknown");
+  });
+});

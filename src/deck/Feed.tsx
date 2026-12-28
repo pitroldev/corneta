@@ -24,6 +24,7 @@ import {
   type DeckTarget,
 } from "./model";
 import { chipName, stateText } from "./parts";
+import { DECK_PROTECTIONS } from "./protections";
 import { Sheet, PlatformGlyph, platformLabel } from "./ui";
 
 export interface Draft {
@@ -351,38 +352,6 @@ export const Health = memoComponent(function Health({
   );
   const mic = state.obs.mic;
   const { cpu, gpu } = state.machine;
-  const protections = [
-    {
-      id: "brb",
-      on: state.protections.brb,
-      name: t("deck.health.protect.brb"),
-      desc: t("deck.health.protect.brb.desc"),
-    },
-    {
-      id: "autoBitrate",
-      on: state.protections.autoBitrate,
-      name: t("deck.health.protect.autoBitrate"),
-      desc: t("deck.health.protect.autoBitrate.desc"),
-    },
-    {
-      id: "blackScreen",
-      on: state.protections.blackScreen,
-      name: t("deck.health.protect.blackScreen"),
-      desc: t("deck.health.protect.blackScreen.desc"),
-    },
-    {
-      id: "frozenScreen",
-      on: state.protections.frozenScreen,
-      name: t("deck.health.protect.frozen"),
-      desc: t("deck.health.protect.frozen.desc"),
-    },
-    {
-      id: "silentAudio",
-      on: state.protections.silentAudio,
-      name: t("deck.health.protect.silent"),
-      desc: t("deck.health.protect.silent.desc"),
-    },
-  ];
   return (
     <>
       <h3 className="sec first">{t("deck.health.platforms")}</h3>
@@ -490,17 +459,20 @@ export const Health = memoComponent(function Health({
       )}
       <h3 className="sec">{t("deck.health.protections")}</h3>
       <div className="group">
-        {protections.map(({ id, on, name, desc }) => (
-          <div key={id} className="row">
-            <span className="main">
-              <b>{name}</b>
-              <small>{desc}</small>
-            </span>
-            <span className={`end ${on ? "ok" : "faint"}`}>
-              {on ? t("deck.health.armed") : t("deck.health.off")}
-            </span>
-          </div>
-        ))}
+        {DECK_PROTECTIONS.map(({ id, name, desc }) => {
+          const on = state.protections[id];
+          return (
+            <div key={id} className="row">
+              <span className="main">
+                <b>{t(name)}</b>
+                <small>{t(desc)}</small>
+              </span>
+              <span className={`end ${on ? "ok" : "faint"}`}>
+                {on ? t("deck.health.armed") : t("deck.health.off")}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </>
   );

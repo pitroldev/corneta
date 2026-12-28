@@ -191,6 +191,7 @@ export function fpsBucket(value: number): FpsBucket {
 
 export type ScreenId =
   | "platforms"
+  | "overlays"
   | "encoding"
   | "golive"
   | "chat"
@@ -548,6 +549,7 @@ const ENUMS: Record<string, ReadonlySet<string>> = {
   reconnect_count_bucket: new Set(["0", "1", "2_3", "4_10", "gte_11"]),
   screen_id: new Set([
     "platforms",
+    "overlays",
     "encoding",
     "golive",
     "chat",

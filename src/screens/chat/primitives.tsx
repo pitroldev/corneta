@@ -1,8 +1,5 @@
 import { Smile } from "lucide-react";
-import { type ReactNode } from "react";
-import { PlatformGlyph, Toggle } from "../../components/ui";
-import type { ChatPlatform } from "../../lib/types";
-import { cn } from "../../lib/utils";
+import { Toggle } from "../../components/ui";
 
 /** Insert rich content into a complete translated sentence to preserve word order. */
 export function splitAt(text: string, mark: string): [string, string] {
@@ -10,78 +7,19 @@ export function splitAt(text: string, mark: string): [string, string] {
   return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + mark.length)];
 }
 
-export function FilterChip({
-  label,
-  id,
-  on,
-  dotClass,
-  viewers,
-  onClick,
-}: {
-  label: string;
-  id: ChatPlatform;
-  on: boolean;
-  dotClass?: string;
-  viewers?: string | null;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1.5 rounded-md border-2 px-2.5 py-1 text-xs font-bold transition-colors",
-        on
-          ? "border-brass bg-brass/10 text-ink"
-          : "border-border bg-surface text-ink-faint hover:text-ink-muted",
-      )}
-    >
-      <PlatformGlyph id={id} size={14} />
-      {dotClass && (
-        <span
-          className={cn("size-2 shrink-0 rounded-full", dotClass)}
-          aria-hidden
-        />
-      )}
-      <span>{label}</span>
-      {viewers && (
-        <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-muted">
-          {viewers}
-        </span>
-      )}
-    </button>
-  );
-}
-
-export function OptRow({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="shrink-0 text-xs font-semibold text-ink-muted">
-        {label}
-      </span>
-      {children}
-    </div>
-  );
-}
-
 export function ToggleRow({
   icon: Icon,
   label,
   hint,
   checked,
+  disabled,
   onChange,
 }: {
   icon: typeof Smile;
   label: string;
   hint?: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
@@ -99,8 +37,31 @@ export function ToggleRow({
           )}
         </span>
       </span>
-      <Toggle checked={checked} onChange={onChange} label={label} />
+      <Toggle
+        checked={checked}
+        onChange={onChange}
+        label={label}
+        disabled={disabled}
+      />
     </div>
+  );
+}
+
+/** A switch with nothing but its name. */
+export function SwitchRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-9 items-center justify-between gap-2 text-sm font-semibold text-ink-muted">
+      {label}
+      <Toggle checked={checked} onChange={onChange} label={label} />
+    </label>
   );
 }
 

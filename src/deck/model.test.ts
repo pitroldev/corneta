@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { isUuid } from "../lib/telemetry-schema";
 import { keyView, platformPaused } from "./keys";
 import {
   DEFAULT_LAYOUT,
@@ -17,14 +18,18 @@ import {
   clearCredentials,
   countEcho,
   effectiveLayout,
+  entryStep,
   forgetToken,
   guessDeviceName,
   hms,
   liveElapsed,
+  liveToEnd,
   loadCredentials,
   marksText,
   matchesDelete,
   mentions,
+  newLiveId,
+  stillAsked,
   pendingToken,
   rememberToken,
   saveCredentials,
@@ -37,6 +42,7 @@ import {
   type DeckChat,
   type DeckState,
   type DeckTarget,
+  type EngineState,
 } from "./model";
 
 function target(platform: string, state = "live", id = platform): DeckTarget {
@@ -80,6 +86,7 @@ function deckState(over: Partial<DeckState> = {}): DeckState {
     protections: {
       brb: true,
       autoBitrate: true,
+      loudness: false,
       blackScreen: false,
       frozenScreen: false,
       silentAudio: false,
@@ -97,6 +104,59 @@ function deckState(over: Partial<DeckState> = {}): DeckState {
 
 const t = (key: string, vars?: Record<string, unknown>) =>
   vars ? `${key} ${JSON.stringify(vars)}` : key;
+
+describe("entryStep", () => {
+  const live = (state: EngineState, ingestLive = false) => ({
+    state,
+    ingestLive,
+  });
+
+  it("waits from the press until the PC answers", () => {
+    expect(entryStep(live("stopped"), false, false)).toBeNull();
+    expect(entryStep(live("stopped"), true, false)).toBe("waiting");
+    expect(entryStep(live("error"), true, false)).toBe("waiting");
+  });
+
+  it("tells a picture on its way from one that needs someone at the PC", () => {
+    expect(entryStep(live("starting"), true, false)).toBe("waiting");
+    expect(entryStep(live("starting"), false, false)).toBe("waiting");
+    expect(entryStep(live("starting"), false, true)).toBe("late");
+    expect(entryStep(live("starting", true), false, true)).toBe("picture");
+  });
+});
+
+describe("the live a phone means", () => {
+  it("has a name that the PC takes, and never the same one", () => {
+    const names = Array.from({ length: 200 }, newLiveId);
+    expect(names.every(isUuid)).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("is not waited for once the PC tells its end, with the answer still to come", () => {
+    const told = (id: string | null, state: EngineState) =>
+      stillAsked("asked", { id, state });
+    for (const over of ["stopped", "error"] as const) {
+      expect(told("asked", over)).toBeNull();
+      // The last one, before the PC tells about this.
+      expect(told("last", over)).toBe("asked");
+      expect(told(null, over)).toBe("asked");
+    }
+    for (const state of ["starting", "live"] as const)
+      expect(told("asked", state)).toBe("asked");
+    expect(stillAsked(null, { id: null, state: "stopped" })).toBeNull();
+  });
+
+  it("ends the one on screen, or the one it asked for and still waits", () => {
+    const live = (state: EngineState) => ({ id: "seen", state });
+    expect(liveToEnd(live("live"), null)).toBe("seen");
+    expect(liveToEnd(live("starting"), "asked")).toBe("seen");
+    // The last one is over, and the next was not told yet.
+    expect(liveToEnd(live("stopped"), "asked")).toBe("asked");
+    expect(liveToEnd(live("error"), "asked")).toBe("asked");
+    expect(liveToEnd(live("stopped"), null)).toBeNull();
+    expect(liveToEnd({ state: "live" }, null)).toBeNull();
+  });
+});
 
 describe("deck layout", () => {
   it("falls back to the built-in keys", () => {

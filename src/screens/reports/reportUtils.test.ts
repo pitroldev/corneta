@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { unrecordedCause } from "./reportUtils";
+import { sampleAt, unrecordedCause } from "./reportUtils";
+
+describe("sampleAt", () => {
+  const samples = [{ t: 100 }, { t: 200 }, { t: 300 }];
+
+  it.each([
+    [50, 0],
+    [100, 0],
+    [101, 1],
+    [200, 1],
+    [299, 2],
+    [900, 2],
+  ])("puts the instant %i on reading %i", (epoch, index) => {
+    expect(sampleAt(samples, epoch)).toBe(index);
+  });
+
+  it("stays at the start without any reading", () => {
+    expect(sampleAt([], 100)).toBe(0);
+  });
+});
 
 describe("unrecordedCause", () => {
   it.each([

@@ -1,10 +1,11 @@
 import { create } from "zustand";
-import { ACCOUNT_PLATFORMS, accountProvider } from "../platforms";
+import { accountProvider } from "../platforms";
 import type { AccountPlatform } from "../platforms";
 import { api } from "./api";
 import { encoderApp } from "./encoder";
 import { findFirstCategory, sameCategory } from "./gameCategory";
 import { runWhenIdle } from "./idle";
+import { noteReached, titleReach } from "./liveInfo";
 import { useStore } from "./store";
 import type { CategorySuggestion } from "./types";
 
@@ -46,12 +47,17 @@ async function categoryOf(names: string[]): Promise<CategorySuggestion | null> {
   return searched?.category ?? null;
 }
 
+/** The ones that this live, or the next one, goes to. An account alone may be another channel. */
+const inTheLive = (platforms: readonly AccountPlatform[]) => {
+  const { now } = titleReach(useStore.getState());
+  return platforms.filter((id) => now.includes(id));
+};
+
 async function look(): Promise<void> {
-  const { config, chatLogin, obsEnv } = useStore.getState();
-  const canChange = ACCOUNT_PLATFORMS.some(
-    (id) =>
-      accountProvider(id)?.streamInfo.games &&
-      chatLogin[id].state === "connected",
+  const state = useStore.getState();
+  const { config, obsEnv } = state;
+  const canChange = titleReach(state).now.some(
+    (id) => accountProvider(id)!.streamInfo.games,
   );
   if (!config || !canChange || encoderApp(config.settings, obsEnv) !== "obs") {
     useOpenGame.setState({ offer: null });
@@ -62,9 +68,12 @@ async function look(): Promise<void> {
   if (useOpenGame.getState().busy) return;
   if (category && category.name !== answered) answered = null;
   const current = useStore.getState().config?.settings.streamCategory ?? "";
-  const known =
-    !category || answered !== null || sameCategory(category.name, current);
-  useOpenGame.setState({ offer: known ? null : category });
+  const wanted =
+    category &&
+    answered === null &&
+    !sameCategory(category.name, current) &&
+    inTheLive(category.platforms).length > 0;
+  useOpenGame.setState({ offer: wanted ? category : null });
 }
 
 /** Watches for a game to offer until the returned function is called. */
@@ -94,29 +103,39 @@ export async function changeCategory(): Promise<{
 } | null> {
   const { offer, busy } = useOpenGame.getState();
   if (!offer || busy) return null;
+  // It may have been offered before a live began or a platform left it.
+  const asked = inTheLive(offer.platforms);
+  if (asked.length === 0) {
+    useOpenGame.setState({ offer: null });
+    return null;
+  }
   useOpenGame.setState({ busy: true });
   try {
     const results = await api.setStreamInfo({
       category: offer.name,
-      platforms: offer.platforms,
+      platforms: asked,
     });
     // A category on its own either goes whole or comes back as a warning.
     const reason = (id: AccountPlatform) =>
       results[id]?.error ?? results[id]?.warn;
-    const platforms = offer.platforms.filter(
-      (id) => results[id]?.ok && !reason(id),
-    );
+    const platforms = asked.filter((id) => results[id]?.ok && !reason(id));
     if (platforms.length === 0)
-      throw new Error(offer.platforms.map(reason).find(Boolean));
+      throw new Error(asked.map(reason).find(Boolean));
     answered = offer.name;
-    useStore.getState().setSettings({ streamCategory: offer.name });
+    const { config, setSettings } = useStore.getState();
+    setSettings({ streamCategory: offer.name });
+    if (config)
+      noteReached(platforms, config.settings, {
+        ...config.settings,
+        streamCategory: offer.name,
+      });
     const changed = { game: offer.name, platforms };
     useOpenGame.setState({ offer: null, changed });
     setTimeout(() => {
       if (useOpenGame.getState().changed === changed)
         useOpenGame.setState({ changed: null });
     }, SHOW_CHANGED_MS);
-    return { took: platforms.length, asked: offer.platforms.length };
+    return { took: platforms.length, asked: asked.length };
   } finally {
     useOpenGame.setState({ busy: false });
   }

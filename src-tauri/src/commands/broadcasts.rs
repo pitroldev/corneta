@@ -4,7 +4,7 @@ use super::live::live_is_current;
 use super::live_status::{lose_broadcast, set_target_message, take_lost_broadcast, target_flow};
 use super::{capture_native_error, notify};
 use crate::config::{Settings, Target};
-use crate::engine::LostBroadcast;
+use crate::engine::{EngineSnapshot, LostBroadcast};
 use crate::i18n::Msg;
 use crate::keys;
 use crate::platforms::provider::{
@@ -44,6 +44,21 @@ pub(super) fn assign<'a>(
             Some((broadcaster, target))
         })
         .collect()
+}
+
+/// The account that opens a broadcast for a destination joining the live, if any. One already in use
+/// opens no other, so that destination needs a server and a key of its own.
+pub(super) fn for_joining(
+    live: &EngineSnapshot,
+    target: &Target,
+    key: &str,
+    broadcaster: Option<Broadcaster>,
+) -> Result<Option<Broadcaster>, String> {
+    let broadcaster = broadcaster.filter(|_| !live.account_in_use(&target.platform_id));
+    if broadcaster.is_none() && (target.ingest_url.is_empty() || key.trim().is_empty()) {
+        return Err(Msg::TargetNeedsKey.now());
+    }
+    Ok(broadcaster)
 }
 
 /// The live a broadcast is opened for.
@@ -250,4 +265,43 @@ pub(super) fn close_auto_broadcasts_later(app: &AppHandle, generation: u64, end:
         let _activity = activity;
         close_or_notify(&app, generation, end);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{broadcasters, destination_account, for_joining};
+    use crate::config::{AppConfig, Target};
+    use crate::engine::EngineSnapshot;
+
+    #[test]
+    fn a_second_destination_of_an_account_joins_only_with_a_key_of_its_own() {
+        for broadcaster in broadcasters() {
+            let platform = crate::platforms::destinations()
+                .iter()
+                .find(|one| destination_account(&one.id) == Some(broadcaster.0.id()))
+                .unwrap();
+            let destination = |id: &str| -> Target {
+                serde_json::from_value(serde_json::json!({
+                    "id": id, "platformId": platform.id, "name": id, "enabled": true,
+                    "protocol": "rtmp", "ingestUrl": "rtmp://127.0.0.1/app", "hasKey": true,
+                    "encoding": { "action": "copy", "encoder": "auto" },
+                }))
+                .unwrap()
+            };
+            let (first, guest) = (destination("first"), destination("guest"));
+            let opens = |live: &EngineSnapshot, key: &str| {
+                for_joining(live, &guest, key, Some(broadcaster)).map(|account| account.is_some())
+            };
+            let free = EngineSnapshot::stopped();
+            assert_eq!(opens(&free, ""), Ok(true));
+
+            let config = AppConfig {
+                targets: vec![first],
+                ..Default::default()
+            };
+            let taken = EngineSnapshot::live(&config, 1);
+            assert!(opens(&taken, " ").is_err());
+            assert_eq!(opens(&taken, "a-key-of-its-own"), Ok(false));
+        }
+    }
 }

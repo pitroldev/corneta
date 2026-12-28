@@ -18,31 +18,21 @@ export function engineErrorCause(code: string | undefined): EngineErrorCause {
   return code && INGEST_CODES.has(code) ? "ingest" : "generic";
 }
 
-interface EngineErrorText {
-  title: MessageKey;
-  hint?: MessageKey;
-}
+/**
+ * Why, in the words of somebody who only wants to be on air. Viewers saw a live that fell, so its
+ * words must not say that nothing went out. Without one, the engine's own message tells it.
+ */
+export const engineErrorWhy = (
+  cause: EngineErrorCause,
+  fell: boolean,
+): MessageKey | null =>
+  cause === "port"
+    ? "golive.error.port"
+    : cause === "ingest"
+      ? fell
+        ? "golive.error.ingest.fell"
+        : "golive.error.ingest"
+      : null;
 
-const NEVER_STARTED: Record<EngineErrorCause, EngineErrorText> = {
-  port: { title: "golive.error.port.title", hint: "golive.error.port.hint" },
-  ingest: {
-    title: "golive.error.ingest.title",
-    hint: "golive.error.ingest.hint",
-  },
-  generic: { title: "golive.error.title" },
-};
-const FELL: Record<EngineErrorCause, EngineErrorText> = {
-  port: {
-    title: "golive.error.fell.port.title",
-    hint: "golive.error.fell.port.hint",
-  },
-  ingest: {
-    title: "golive.error.fell.ingest.title",
-    hint: "golive.error.fell.ingest.hint",
-  },
-  generic: { title: "golive.error.fell.title" },
-};
-
-/** Viewers saw a live that fell, so its panel must not say that nothing went out. */
-export const engineErrorText = (cause: EngineErrorCause, fell: boolean) =>
-  (fell ? FELL : NEVER_STARTED)[cause];
+export const engineErrorTitle = (fell: boolean): MessageKey =>
+  fell ? "golive.error.fell" : "golive.error.title";

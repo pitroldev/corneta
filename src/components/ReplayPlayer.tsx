@@ -531,12 +531,11 @@ export function ReplayPlayer({
       <h3 className="mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-ink-faint">
         <Play className="size-4" /> {t("replay.title")}
       </h3>
-      <div className="mb-4 overflow-hidden bg-night">
+      <div className="mb-4 overflow-hidden">
         <div
           className={cn(
             "grid min-h-0 gap-px bg-border-soft",
-            initialChatPage.total > 0 &&
-              "xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start",
+            initialChatPage.total > 0 && "xl:grid-cols-[minmax(0,1fr)_20rem]",
           )}
         >
           <div
@@ -564,6 +563,7 @@ export function ReplayPlayer({
                   <Button
                     size="sm"
                     variant="subtle"
+                    className="bg-ink/15 hover:bg-ink/25"
                     onClick={openRecordingFolder}
                   >
                     <FolderOpen className="size-4" />
@@ -638,7 +638,7 @@ export function ReplayPlayer({
                             <Button
                               size="sm"
                               variant="subtle"
-                              className="mt-4"
+                              className="mt-4 bg-ink/15 hover:bg-ink/25"
                               onClick={() => renewRecording(false)}
                             >
                               {t("replay.retry")}
@@ -839,7 +839,7 @@ export function ReplayPlayer({
               {clipFrom != null && (
                 <button
                   onClick={() => setClipFrom(null)}
-                  className="text-xs font-semibold text-ink-faint hover:text-brass"
+                  className="min-h-8 text-xs font-semibold text-ink-faint hover:text-brass"
                 >
                   {t("replay.clip.cancel")}
                 </button>
@@ -883,7 +883,7 @@ export function ReplayPlayer({
               {!showOffset && !hasEstimatedAnchor(tuned) && offset === 0 && (
                 <button
                   onClick={() => setShowOffset(true)}
-                  className="font-semibold hover:text-brass"
+                  className="min-h-8 font-semibold hover:text-brass"
                 >
                   {t("replay.offset.open")}
                 </button>
@@ -920,31 +920,35 @@ export function ReplayPlayer({
               {offset !== 0 && (
                 <button
                   onClick={() => void applyOffset(0)}
-                  className="font-semibold text-brass hover:underline"
+                  className="min-h-8 font-semibold text-brass hover:underline"
                 >
                   {t("replay.offset.reset")}
                 </button>
               )}
             </div>
 
-            {hasEstimatedAnchor(tuned) && (
-              <Note tone="warn">{t("replay.warn.estimated")}</Note>
-            )}
-            {hasUnplayableCodec(tuned) && !codecUnsupported && (
-              <Note tone="bad">
-                {sessionEnhancedCodec
-                  ? t("replay.warn.enhancedCodec", {
-                      codec: sessionEnhancedCodec,
-                    })
-                  : t("replay.warn.codec")}
-              </Note>
-            )}
-            {truncated && <Note tone="warn">{t("replay.warn.truncated")}</Note>}
-            {tuned.segments.length > 1 && (
-              <Note tone="warn">
-                {t("replay.warn.segments", { n: tuned.segments.length })}
-              </Note>
-            )}
+            <div className="pb-2 empty:hidden">
+              {hasEstimatedAnchor(tuned) && (
+                <Note tone="warn">{t("replay.warn.estimated")}</Note>
+              )}
+              {hasUnplayableCodec(tuned) && !codecUnsupported && (
+                <Note tone="bad">
+                  {sessionEnhancedCodec
+                    ? t("replay.warn.enhancedCodec", {
+                        codec: sessionEnhancedCodec,
+                      })
+                    : t("replay.warn.codec")}
+                </Note>
+              )}
+              {truncated && (
+                <Note tone="warn">{t("replay.warn.truncated")}</Note>
+              )}
+              {tuned.segments.length > 1 && (
+                <Note tone="warn">
+                  {t("replay.warn.segments", { n: tuned.segments.length })}
+                </Note>
+              )}
+            </div>
           </div>
 
           {initialChatPage.total > 0 && (

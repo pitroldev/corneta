@@ -16,8 +16,8 @@ use super::{capture_native_error, kill_sidecar, notify, now_ms, OBS_WS_HOST};
 use crate::chat;
 use crate::config::{InputFeed, Target};
 use crate::engine::{
-    self, EncoderLine, EncoderLog, EngineSnapshot, LiveOutputs, Parking, PauseView, SceneSlots,
-    TargetStatus,
+    self, EncoderLine, EncoderLog, EngineRuntime, EngineSnapshot, LiveOutputs, Parking, PauseView,
+    SceneSlots,
 };
 use crate::engine_policy::{
     brb_slate_is_video, classify_target_line, hardware_encoder_failed, is_current_live,
@@ -74,7 +74,7 @@ fn set_engine_error(app: &AppHandle, failure: EngineFailure, generation: u64) {
         mark_port_failure(app, port);
     }
     log::error!("engine: error_id={error_id}");
-    let was_live = stop_engine_internal(app, Some(msg), "error");
+    let was_live = stop_engine_internal(app, Which::Generation(generation), Some(msg), "error");
     let end = if was_live {
         LiveEnd::Dropped
     } else {
@@ -140,16 +140,91 @@ fn may_use_gpu_encoder(mode: &str, target: &Target) -> bool {
         && matches!(target.encoding.encoder.as_str(), "auto" | "vaapi")
 }
 
+/// Reserves the engine for one start before any wait, so that two never run together, and answers
+/// the generation that names it from here on.
+fn claim(engine: &mut EngineRuntime, operation_id: &str) -> Result<u64, String> {
+    if engine.cancelled_starts.iter().any(|id| id == operation_id) {
+        return Err(START_CANCELLED.into());
+    }
+    crate::updater::claim_start(engine)?;
+    engine.start_gen = engine.start_gen.wrapping_add(1);
+    engine.operation_id = Some(operation_id.to_owned());
+    engine.telemetry_reconnect_count = 0;
+    engine.telemetry_last_error_id = None;
+    engine.last_error_code = None;
+    engine.telemetry_last_error_operation_id = None;
+    Ok(engine.start_gen)
+}
+
+/// What a stop is meant for. By the time it arrives, another live or a rehearsal may be running.
+#[derive(Clone, Copy)]
+enum Which<'a> {
+    Any,
+    Operation(&'a str),
+    Generation(u64),
+}
+
+impl Which<'_> {
+    fn runs(self, engine: &EngineRuntime) -> bool {
+        match self {
+            Self::Any => engine.live,
+            Self::Operation(id) => {
+                engine.live && !engine.rehearsing && engine.operation_id.as_deref() == Some(id)
+            }
+            Self::Generation(generation) => {
+                is_current_live(engine.live, engine.start_gen, generation)
+            }
+        }
+    }
+}
+
+/// More than anyone cancels while the first of their starts is still on its way.
+const CANCELLED_STARTS: usize = 32;
+
+/// Whether a stop may go on: it is for what runs, or nothing does. One that came before its own
+/// start is remembered, so that the start never goes live.
+fn accept_stop(engine: &mut EngineRuntime, operation_id: Option<&str>) -> bool {
+    let Some(id) = operation_id else { return true };
+    if Which::Operation(id).runs(engine) {
+        return true;
+    }
+    engine.cancelled_starts.push_back(id.to_owned());
+    if engine.cancelled_starts.len() > CANCELLED_STARTS {
+        engine.cancelled_starts.pop_front();
+    }
+    !engine.live
+}
+
 // Failed or cancelled setup must release the session and clean partially started sidecars.
 struct StartGuard<'a> {
     app: &'a AppHandle,
     generation: u64,
     armed: bool,
 }
+
+impl<'a> StartGuard<'a> {
+    /// The engine, while this start still holds it. One cancelled or replaced during a wait must
+    /// not touch what runs now.
+    fn engine(&mut self) -> Result<std::sync::MutexGuard<'a, EngineRuntime>, String> {
+        let engine = self.app.state::<AppState>().inner().engine.lock().unwrap();
+        if Which::Generation(self.generation).runs(&engine) {
+            return Ok(engine);
+        }
+        drop(engine);
+        log::info!("engine: startup cancelled while it waited; aborting");
+        self.armed = false;
+        Err(START_CANCELLED.into())
+    }
+
+    fn still_mine(&mut self) -> Result<(), String> {
+        self.engine().map(drop)
+    }
+}
+
 impl Drop for StartGuard<'_> {
     fn drop(&mut self) {
         if self.armed {
-            kill_engine(self.app);
+            stop_engine_internal(self.app, Which::Generation(self.generation), None, "user");
             close_auto_broadcasts_later(self.app, self.generation, LiveEnd::NeverAired);
         }
     }
@@ -164,43 +239,33 @@ pub async fn start_engine(
 ) -> Result<(), String> {
     let operation_id = telemetry::normalize_or_new_id(operation_id);
 
-    let result = start_engine_inner(app.clone(), state, operation_id.clone(), resume).await;
-    if result
-        .as_ref()
-        .err()
-        .is_some_and(|error| error == crate::updater::START_UPDATE_BLOCKED)
-    {
-        // An expected refusal must not replace the current snapshot with an error.
-        return Err(Msg::UpdateInProgress.now());
-    }
+    let claimed = {
+        let mut engine = state.engine.lock().unwrap();
+        claim(&mut engine, &operation_id)
+            .map(|generation| (generation, engine.begin_pending_activity()))
+    };
+    let (generation, _startup_activity) = match claimed {
+        Ok(claimed) => claimed,
+        // An expected refusal must not replace the snapshot of what holds the engine.
+        Err(refusal) if refusal != START_CANCELLED => {
+            log::info!("engine: start refused");
+            return Err(if refusal == crate::updater::START_UPDATE_BLOCKED {
+                Msg::UpdateInProgress.now()
+            } else {
+                refusal
+            });
+        }
+        Err(cancelled) => {
+            capture_start_failure(&app, &operation_id, true);
+            return Err(cancelled);
+        }
+    };
+    super::encoders::interrupt_upload();
+
+    let result =
+        start_engine_inner(app.clone(), state, operation_id.clone(), resume, generation).await;
     if let Err(error) = &result {
-        let cancelled = error == START_CANCELLED;
-        let mut properties = serde_json::Map::new();
-        properties.insert(
-            "operation_id".into(),
-            serde_json::Value::String(operation_id.clone()),
-        );
-        properties.insert(
-            "stage".into(),
-            serde_json::Value::String(if cancelled { "shutdown" } else { "native" }.into()),
-        );
-        properties.insert(
-            "error_code".into(),
-            serde_json::Value::String(
-                if cancelled {
-                    "start_cancelled"
-                } else {
-                    "engine_start_failed"
-                }
-                .into(),
-            ),
-        );
-        properties.insert("cancelled".into(), serde_json::Value::Bool(cancelled));
-        properties.insert("retryable".into(), serde_json::Value::Bool(true));
-        let _ = app
-            .state::<AppState>()
-            .telemetry
-            .capture("live_start_failed", properties);
+        capture_start_failure(&app, &operation_id, error == START_CANCELLED);
     }
     match result {
         Err(error) if error != START_CANCELLED => {
@@ -228,19 +293,24 @@ pub async fn start_engine(
                 )
             });
             // StartGuard has cleaned up; publish failure details without reclaiming the session.
-            let snapshot = {
+            let mut snapshot = EngineSnapshot::stopped();
+            snapshot.state = "error".into();
+            snapshot.message = Some(error.clone());
+            snapshot.operation_id = Some(operation_id.clone());
+            snapshot.error_id = Some(error_id.clone());
+            snapshot.error_code = error_code;
+            let last_to_run = {
                 let state = app.state::<AppState>();
                 let mut engine = state.engine.lock().unwrap();
-                let mut snapshot = EngineSnapshot::stopped();
-                snapshot.state = "error".into();
-                snapshot.message = Some(error.clone());
-                snapshot.operation_id = Some(operation_id.clone());
-                snapshot.error_id = Some(error_id.clone());
-                snapshot.error_code = error_code;
-                engine.snapshot = Some(snapshot.clone());
-                snapshot
+                let last_to_run = !engine.live && engine.start_gen == generation;
+                if last_to_run {
+                    engine.snapshot = Some(snapshot.clone());
+                }
+                last_to_run
             };
-            emit(&app, &snapshot);
+            if last_to_run {
+                emit(&app, &snapshot);
+            }
             Err(format!(
                 "{error}\n(error_id: {error_id}; operation_id: {operation_id})"
             ))
@@ -249,25 +319,31 @@ pub async fn start_engine(
     }
 }
 
+fn capture_start_failure(app: &AppHandle, operation_id: &str, cancelled: bool) {
+    let (stage, error_code) = if cancelled {
+        ("shutdown", "start_cancelled")
+    } else {
+        ("native", "engine_start_failed")
+    };
+    let mut properties = serde_json::Map::new();
+    properties.insert("operation_id".into(), operation_id.into());
+    properties.insert("stage".into(), stage.into());
+    properties.insert("error_code".into(), error_code.into());
+    properties.insert("cancelled".into(), cancelled.into());
+    properties.insert("retryable".into(), true.into());
+    let _ = app
+        .state::<AppState>()
+        .telemetry
+        .capture("live_start_failed", properties);
+}
+
 async fn start_engine_inner(
     app: AppHandle,
     state: State<'_, AppState>,
     operation_id: String,
     resume: Option<bool>,
+    my_gen: u64,
 ) -> Result<(), String> {
-    // Claim startup atomically before any await or side effect to prevent duplicate supervisors.
-    let (my_gen, _startup_activity) = {
-        let mut eng = state.engine.lock().unwrap();
-        crate::updater::claim_start(&mut eng)?;
-        super::encoders::interrupt_upload();
-        eng.start_gen = eng.start_gen.wrapping_add(1);
-        eng.operation_id = Some(operation_id.clone());
-        eng.telemetry_reconnect_count = 0;
-        eng.telemetry_last_error_id = None;
-        eng.last_error_code = None;
-        eng.telemetry_last_error_operation_id = None;
-        (eng.start_gen, eng.begin_pending_activity())
-    };
     let mut start_guard = StartGuard {
         app: &app,
         generation: my_gen,
@@ -280,7 +356,7 @@ async fn start_engine_inner(
     // The frontend blocks going live with a destination that has nowhere to send; never start one.
     let enabled = reachable_targets(&config);
     {
-        let mut eng = state.engine.lock().unwrap();
+        let mut eng = start_guard.engine()?;
         eng.target_platforms = enabled
             .iter()
             .map(|target| {
@@ -299,9 +375,9 @@ async fn start_engine_inner(
     // Publish progress before blocking orphan cleanup so startup responds immediately.
     let started = now_ms();
     let mut snap = EngineSnapshot::starting(&config, started);
-    snap.operation_id = Some(operation_id.clone());
+    snap.operation_id = Some(operation_id);
     {
-        let mut eng = state.engine.lock().unwrap();
+        let mut eng = start_guard.engine()?;
         eng.snapshot = Some(snap.clone());
         eng.started_ms = started;
         eng.telemetry_start_requested_ms = started;
@@ -337,6 +413,7 @@ async fn start_engine_inner(
         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         blocked = first_unavailable_port(&listen_addresses);
     }
+    start_guard.still_mine()?;
     if let Some(port) = blocked {
         let message = Msg::EngineIngestPortInUse { port }.now();
         capture_engine_error(
@@ -349,7 +426,9 @@ async fn start_engine_inner(
         mark_port_failure(&app, port);
         return Err(message);
     }
-    let yml = mediamtx_config_path(&app).await.inspect_err(|error| {
+    let yml = mediamtx_config_path(&app).await;
+    start_guard.still_mine()?;
+    let yml = yml.inspect_err(|error| {
         capture_engine_error(
             &app,
             "mediamtx_config_path_failed",
@@ -358,18 +437,18 @@ async fn start_engine_inner(
             Some(error.clone()),
         );
     })?;
-    tokio::fs::write(&yml, engine::mediamtx_config(&config))
-        .await
-        .map_err(|error| {
-            capture_engine_error(
-                &app,
-                "mediamtx_config_write_failed",
-                "config",
-                true,
-                Some(error.to_string()),
-            );
-            format!("MediaMTX config: {error}")
-        })?;
+    let written = tokio::fs::write(&yml, engine::mediamtx_config(&config)).await;
+    start_guard.still_mine()?;
+    written.map_err(|error| {
+        capture_engine_error(
+            &app,
+            "mediamtx_config_write_failed",
+            "config",
+            true,
+            Some(error.to_string()),
+        );
+        format!("MediaMTX config: {error}")
+    })?;
 
     let (mut mtx_rx, mtx_child) = app
         .shell()
@@ -463,8 +542,6 @@ async fn start_engine_inner(
     .await
     .ok()
     .flatten();
-    chat::reset_msg_counts();
-    session::set_chat_recording(config.settings.record_chat);
     let pause_flags: HashMap<String, Arc<AtomicBool>> = enabled
         .iter()
         .map(|t| (t.id.clone(), Arc::new(AtomicBool::new(false))))
@@ -479,19 +556,19 @@ async fn start_engine_inner(
         .map(|t| (t.id.clone(), Arc::new(AtomicBool::new(false))))
         .collect();
     {
-        let mut eng = state.engine.lock().unwrap();
-        // An await may outlive cancellation or a newer startup; do not install stale handles.
-        if !eng.live || eng.start_gen != my_gen {
-            drop(eng);
-            log::info!("engine: startup cancelled during setup; aborting");
-            let _ = mtx_child.kill();
-            // This session never went live, so its newly created report has no replay value.
-            if let Some(p) = session_path {
-                let _ = std::fs::remove_file(p);
+        let mut eng = match start_guard.engine() {
+            Ok(eng) => eng,
+            Err(cancelled) => {
+                let _ = mtx_child.kill();
+                // This session never went live, so its newly created report has no replay value.
+                if let Some(p) = session_path {
+                    let _ = std::fs::remove_file(p);
+                }
+                return Err(cancelled);
             }
-            start_guard.armed = false;
-            return Err(START_CANCELLED.into());
-        }
+        };
+        chat::reset_msg_counts();
+        session::set_chat_recording(config.settings.record_chat);
         eng.mediamtx = Some(mtx_child);
         eng.snapshot = Some(snap.clone());
         eng.started_ms = started;
@@ -504,14 +581,16 @@ async fn start_engine_inner(
     }
     emit(&app, &snap);
 
-    if let Err(failure) = wait_mediamtx_ready(
+    let ready = wait_mediamtx_ready(
         &mut mtx_rx,
         ingest_port,
         MEDIAMTX_READY_TIMEOUT,
         mediamtx_api_answers,
     )
-    .await
-    {
+    .await;
+    // Cancelling ends MediaMTX too, which must not read as a failure.
+    start_guard.still_mine()?;
+    if let Err(failure) = ready {
         log::error!("engine: {failure} before provisioning");
         let message = failure.message().now();
         capture_engine_error(
@@ -526,15 +605,7 @@ async fn start_engine_inner(
     let keymap = key_task
         .await
         .map_err(|_| "Failed to read destination credentials".to_owned())?;
-    {
-        let eng = state.engine.lock().unwrap();
-        if !eng.live || eng.start_gen != my_gen {
-            drop(eng);
-            log::info!("engine: startup cancelled while MediaMTX started; aborting");
-            start_guard.armed = false;
-            return Err(START_CANCELLED.into());
-        }
-    }
+    start_guard.still_mine()?;
 
     // Provision only after local startup succeeds to avoid broadcasts orphaned by setup failure.
     let current = CurrentLive {
@@ -899,17 +970,11 @@ async fn start_engine_inner(
         });
     }
     let (hw_codec, prepared_slate) = media_setup.await.unwrap_or_default();
-    // Recheck generation after slow provisioning/probes before starting new supervisors.
-    {
-        let eng = state.engine.lock().unwrap();
-        if !eng.live || eng.start_gen != my_gen {
-            drop(eng);
-            log::info!("engine: startup cancelled after setup; aborting before supervisors");
-            start_guard.armed = false;
-            // A stop during provisioning ran before the broadcast existed.
-            close_auto_broadcasts_later(&app, my_gen, LiveEnd::NeverAired);
-            return Err(START_CANCELLED.into());
-        }
+    // Recheck after slow provisioning and probes, before starting new supervisors.
+    if let Err(cancelled) = start_guard.still_mine() {
+        // A stop during provisioning ran before the broadcast existed.
+        close_auto_broadcasts_later(&app, my_gen, LiveEnd::NeverAired);
+        return Err(cancelled);
     }
     let follows_program = Arc::new(AtomicBool::new(
         enabled.iter().any(|t| engine::crops_main_canvas(t)),
@@ -1521,32 +1586,30 @@ fn supervise(app: &AppHandle, live: &LiveOutputs, destination: Destination) {
     });
 }
 
-// Blocking process cleanup stays off the event loop; kill_engine publishes stopped first.
+// Blocking process cleanup stays off the event loop; the stopped state is published first.
 #[tauri::command]
 pub async fn stop_engine(app: AppHandle, operation_id: Option<String>) -> Result<(), String> {
-    let (generation, activity) = {
-        let state = app.state::<AppState>();
-        let engine = state.engine.lock().unwrap();
-        (engine.start_gen, engine.begin_pending_activity())
-    };
     if operation_id
         .as_deref()
         .is_some_and(|value| uuid::Uuid::parse_str(value).is_err())
     {
         return Err("invalid operationId".into());
     }
-    if let Some(operation_id) = operation_id {
+    let (generation, activity) = {
         let state = app.state::<AppState>();
         let mut engine = state.engine.lock().unwrap();
-        // Preserve the startup ID; use the argument only when restoring missing correlation.
-        if engine.operation_id.is_none() {
-            engine.operation_id = Some(operation_id);
+        if !accept_stop(&mut engine, operation_id.as_deref()) {
+            log::info!("engine: ignoring a stop for a live that is not the one running");
+            return Ok(());
         }
-    }
+        (engine.start_gen, engine.begin_pending_activity())
+    };
     let app2 = app.clone();
-    let was_live = tauri::async_runtime::spawn_blocking(move || kill_engine(&app2))
-        .await
-        .map_err(|e| e.to_string())?;
+    let was_live = tauri::async_runtime::spawn_blocking(move || {
+        stop_engine_internal(&app2, Which::Generation(generation), None, "user")
+    })
+    .await
+    .map_err(|e| e.to_string())?;
     let end = if was_live {
         LiveEnd::Finished
     } else {
@@ -1597,7 +1660,6 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
         .map_err(|e| e.to_string())?
         .unwrap_or_default();
 
-    let account = crate::platforms::destination_account(&target.platform_id);
     let flags = OutputFlags::default();
     let (snapshot, config, session_path, broadcaster) = {
         let state = app.state::<AppState>();
@@ -1613,21 +1675,11 @@ pub async fn join_target(app: AppHandle, target_id: String) -> Result<(), String
         if snapshot.targets.contains_key(&target_id) {
             return Ok(());
         }
-        // An account opens one broadcast per live, for its first destination.
-        let broadcaster = broadcaster.filter(|_| {
-            !eng.target_platforms
-                .values()
-                .any(|platform| crate::platforms::destination_account(platform) == account)
-        });
-        if target.ingest_url.is_empty() && broadcaster.is_none() {
-            return Err(Msg::TargetNotFound.now());
-        }
+        let broadcaster = broadcasts::for_joining(snapshot, &target, &key, broadcaster)?;
         let config = Arc::make_mut(&mut outputs.config);
         config.targets.retain(|other| other.id != target_id);
         config.targets.push(target.clone());
-        snapshot
-            .targets
-            .insert(target_id.clone(), TargetStatus::connecting(&mode, &target));
+        snapshot.take_in(&mode, &target);
         eng.paused.insert(target_id.clone(), flags.paused.clone());
         eng.parking.insert(target_id.clone(), flags.parking.clone());
         eng.reencode
@@ -1840,21 +1892,23 @@ pub fn set_force_brb(app: AppHandle, on: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn kill_engine(app: &AppHandle) -> bool {
-    stop_engine_internal(app, None, "user")
-}
-
 pub(crate) fn kill_engine_for_shutdown(app: &AppHandle) -> bool {
-    stop_engine_internal(app, None, "app_exit")
+    stop_engine_internal(app, Which::Any, None, "app_exit")
 }
 
 /// Tells whether the live was on the air.
 // First shutdown wins; duplicate errors must not replace the terminal snapshot or kill twice.
-fn stop_engine_internal(app: &AppHandle, error: Option<String>, reason: &str) -> bool {
+fn stop_engine_internal(
+    app: &AppHandle,
+    which: Which<'_>,
+    error: Option<String>,
+    reason: &str,
+) -> bool {
     let state = app.state::<AppState>();
     let (children, session_path, out, telemetry_end, target_transitions, _cleanup_activity) = {
         let mut eng = state.engine.lock().unwrap();
-        if !eng.live {
+        // Checked where `live` is cleared, so nothing that starts meanwhile is ended instead.
+        if !which.runs(&eng) {
             return false;
         }
         let cleanup_activity = eng.begin_pending_activity();
@@ -2036,6 +2090,96 @@ mod supervisor_wait_tests {
             }
         );
         assert!(first && second && retry.load(Ordering::Relaxed));
+    }
+}
+
+#[cfg(test)]
+mod owner_tests {
+    use super::{accept_stop, claim, Which, CANCELLED_STARTS, START_CANCELLED};
+    use crate::engine::EngineRuntime;
+    use crate::i18n::Msg;
+
+    #[test]
+    fn a_start_that_arrives_after_its_own_cancel_never_goes_live() {
+        let mut engine = EngineRuntime::default();
+        assert!(accept_stop(&mut engine, Some("first")));
+        assert_eq!(claim(&mut engine, "first"), Err(START_CANCELLED.into()));
+        assert!(!engine.live);
+
+        // Only that one was cancelled.
+        assert!(claim(&mut engine, "second").is_ok());
+        assert!(engine.live);
+        // A stop during the live ends it, and says nothing about the next start.
+        assert!(accept_stop(&mut engine, Some("second")));
+        engine.live = false;
+        assert_eq!(engine.cancelled_starts, ["first"]);
+        assert!(claim(&mut engine, "third").is_ok());
+    }
+
+    #[test]
+    fn every_cancel_that_overtook_its_start_is_remembered() {
+        let mut engine = EngineRuntime::default();
+        for id in ["first", "second"] {
+            assert!(accept_stop(&mut engine, Some(id)));
+        }
+        for id in ["first", "second"] {
+            assert_eq!(claim(&mut engine, id), Err(START_CANCELLED.into()));
+        }
+        // The list never grows without end, and only the oldest are forgotten.
+        for i in 0..CANCELLED_STARTS {
+            accept_stop(&mut engine, Some(&i.to_string()));
+        }
+        assert_eq!(engine.cancelled_starts.len(), CANCELLED_STARTS);
+        assert_eq!(claim(&mut engine, "0"), Err(START_CANCELLED.into()));
+    }
+
+    #[test]
+    fn a_late_stop_or_failure_leaves_the_next_live_alone() {
+        let mut engine = EngineRuntime::default();
+        let first = claim(&mut engine, "first").unwrap();
+        assert!(Which::Generation(first).runs(&engine));
+        engine.live = false;
+        let second = claim(&mut engine, "second").unwrap();
+
+        assert!(!Which::Generation(first).runs(&engine));
+        assert!(!accept_stop(&mut engine, Some("first")));
+        assert!(engine.live && engine.operation_id.as_deref() == Some("second"));
+        assert!(Which::Generation(second).runs(&engine));
+        assert!(accept_stop(&mut engine, Some("second")));
+        // Closing Corneta ends whatever runs, and so does a stop that names nothing.
+        assert!(Which::Any.runs(&engine) && accept_stop(&mut engine, None));
+        engine.live = false;
+        assert!(!Which::Any.runs(&engine) && !Which::Generation(second).runs(&engine));
+    }
+
+    #[test]
+    fn a_late_stop_leaves_a_rehearsal_alone() {
+        let mut engine = EngineRuntime {
+            live: true,
+            rehearsing: true,
+            operation_id: Some("last".into()),
+            ..Default::default()
+        };
+        assert!(!accept_stop(&mut engine, Some("last")));
+        assert!(!accept_stop(&mut engine, Some("next")));
+        assert!(engine.live);
+        // The one asked for during the rehearsal is still cancelled when it finally arrives.
+        engine.live = false;
+        assert_eq!(claim(&mut engine, "next"), Err(START_CANCELLED.into()));
+    }
+
+    #[test]
+    fn a_refused_start_changes_nothing_about_what_runs() {
+        let mut engine = EngineRuntime::default();
+        let first = claim(&mut engine, "first").unwrap();
+        engine.last_error_code = Some("kept".into());
+        assert_eq!(
+            claim(&mut engine, "second"),
+            Err(Msg::EngineAlreadyLive.now())
+        );
+        assert_eq!(engine.start_gen, first);
+        assert_eq!(engine.operation_id.as_deref(), Some("first"));
+        assert_eq!(engine.last_error_code.as_deref(), Some("kept"));
     }
 }
 

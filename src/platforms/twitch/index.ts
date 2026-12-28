@@ -74,7 +74,6 @@ export const twitchAccount: AccountProviderSpec = {
   id: "twitch",
   name: "Twitch",
   keyScope: "channel:read:stream_key",
-  fetchKeyTitle: "platforms.key.fetchTitle",
   connect: "fetch-key",
   streamInfo: {
     titleMax: 140,

@@ -13,7 +13,7 @@ export const instagramAccount: AccountProviderSpec = {
   name: "Instagram",
   connect: "auto-broadcast",
   // Meta publishes no limit; the backend opens the live without a title it refuses.
-  streamInfo: { titleMax: 140 },
+  streamInfo: { titleMax: 140, fixedOnAir: true },
   pt: { with: "com o Instagram", of: "do Instagram", on: "no Instagram" },
   readStatus(status) {
     const a = status as AuthStatus & InstagramStatus;

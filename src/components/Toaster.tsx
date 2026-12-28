@@ -1,25 +1,25 @@
 import { useEffect } from "react";
 import { AnimatePresence, m } from "framer-motion";
-import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react";
+import { AlertTriangle, Check, Info, X } from "lucide-react";
 import { useToasts, type ToastKind } from "../lib/toast";
 import { useT } from "../lib/i18n";
+import { cn } from "../lib/utils";
 
 const ICON: Record<ToastKind, typeof Info> = {
-  success: CheckCircle2,
+  success: Check,
   error: AlertTriangle,
   info: Info,
 };
-const ACCENT: Record<ToastKind, string> = {
-  success: "text-ok",
-  error: "text-bad",
-  info: "text-info",
-};
-const STRIPE: Record<ToastKind, string> = {
-  success: "border-l-ok",
-  error: "border-l-bad",
-  info: "border-l-info",
+const LOOK: Record<ToastKind, string> = {
+  success: "bg-ok text-night",
+  error: "bg-bad text-night",
+  info: "bg-surface-3 text-ink ring-1 ring-border",
 };
 
+/**
+ * Notices hang from the title bar, the one strip with nothing to read or press. The floating chat
+ * has no room there, so its notices start right below the bar.
+ */
 export function Toaster({ compact = false }: { compact?: boolean }) {
   const t = useT();
   const toasts = useToasts((s) => s.toasts);
@@ -46,21 +46,23 @@ export function Toaster({ compact = false }: { compact?: boolean }) {
     <div
       role="region"
       aria-label={t("components.toaster.region.aria")}
-      className={
-        "pointer-events-none fixed z-[100] flex w-80 max-w-[calc(100vw-1.5rem)] flex-col gap-2 " +
-        (compact ? "bottom-14 right-3" : "bottom-28 right-5")
-      }
+      // Both sides stay free for the app name and the window buttons.
+      className={cn(
+        "pointer-events-none fixed z-[100] flex flex-col-reverse items-center justify-end gap-1.5",
+        compact ? "inset-x-2 top-10" : "inset-x-40 top-1",
+      )}
     >
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {toasts.map((item) => {
           const Icon = ICON[item.kind];
           return (
             <m.div
               key={item.id}
-              initial={{ opacity: 0, x: 40, scale: 0.9 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 40, scale: 0.9 }}
-              transition={{ type: "spring", stiffness: 380, damping: 30 }}
+              layout="position"
+              initial={{ opacity: 0, y: -14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -14 }}
+              transition={{ type: "spring", stiffness: 520, damping: 38 }}
               role={item.kind === "error" ? "alert" : "status"}
               // Pause dismissal while hovered or focused so actions remain reachable.
               onMouseEnter={() => pause(item.id)}
@@ -69,13 +71,17 @@ export function Toaster({ compact = false }: { compact?: boolean }) {
               onBlur={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget)) resume(item.id);
               }}
-              className={`pointer-events-auto flex items-start gap-3 rounded-md border-l-4 bg-surface-2 pop p-3.5 ${STRIPE[item.kind]}`}
+              className={cn(
+                "pointer-events-auto flex min-h-7 max-w-full items-start gap-2 rounded-md pl-2.5 pr-1 text-[13px] font-bold leading-5",
+                LOOK[item.kind],
+              )}
             >
               <Icon
-                className={`mt-0.5 size-5 shrink-0 ${ACCENT[item.kind]}`}
+                className="mt-1.5 size-4 shrink-0"
+                strokeWidth={item.kind === "success" ? 3 : 2.4}
                 aria-hidden
               />
-              <p className="min-w-0 flex-1 break-words text-sm text-ink [overflow-wrap:anywhere]">
+              <p className="min-w-0 max-w-[34rem] py-1 [overflow-wrap:anywhere]">
                 {item.message}
               </p>
               {item.action && (
@@ -84,7 +90,7 @@ export function Toaster({ compact = false }: { compact?: boolean }) {
                     item.action?.onClick();
                     dismiss(item.id);
                   }}
-                  className="shrink-0 font-display text-xs font-extrabold uppercase text-brass hover:underline"
+                  className="mt-0.5 h-6 shrink-0 rounded-sm bg-current/15 px-2 font-display text-xs font-extrabold hover:bg-current/25"
                 >
                   {item.action.label}
                 </button>
@@ -92,9 +98,9 @@ export function Toaster({ compact = false }: { compact?: boolean }) {
               <button
                 aria-label={t("components.toaster.dismiss.aria")}
                 onClick={() => dismiss(item.id)}
-                className="-m-1 grid size-8 shrink-0 place-items-center text-ink-faint hover:text-ink"
+                className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-sm opacity-70 hover:opacity-100"
               >
-                <X className="size-4" aria-hidden />
+                <X className="size-3.5" strokeWidth={2.6} aria-hidden />
               </button>
             </m.div>
           );

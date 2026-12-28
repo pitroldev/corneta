@@ -33,6 +33,8 @@ export interface DeckState {
   now: number;
   device?: { id: string; name: string };
   live: {
+    /** The one on its way, on the air or, when nothing runs, the last one. */
+    id?: string | null;
     state: EngineState;
     startedAt: number | null;
     forcedBrb: boolean;
@@ -60,6 +62,7 @@ export interface DeckState {
   protections: {
     brb: boolean;
     autoBitrate: boolean;
+    loudness: boolean;
     blackScreen: boolean;
     frozenScreen: boolean;
     silentAudio: boolean;
@@ -98,6 +101,48 @@ export interface DeckChat {
   ts: number;
   highlight?: string | null;
   system?: boolean;
+}
+
+/** Names a live the way the PC does, without `randomUUID`, which a page over HTTP does not have. */
+export function newLiveId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"))
+    .join("")
+    .replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
+/** The live this phone asked for, while the PC has neither answered nor told its end. */
+export const stillAsked = (
+  asked: string | null,
+  { id, state }: Pick<DeckState["live"], "id" | "state">,
+): string | null =>
+  id === asked && (state === "stopped" || state === "error") ? null : asked;
+
+/** What an order to end is about: the live on screen, or the one the PC has not told about yet. */
+export const liveToEnd = (
+  { id, state }: Pick<DeckState["live"], "id" | "state">,
+  asked: string | null,
+): string | null =>
+  (state === "starting" || state === "live" ? id : asked) ?? null;
+
+/** Where a start is, from the button of the phone to the first picture on the air. */
+export type EntryStep =
+  | "waiting"
+  /** The picture is taking longer than it should. */
+  | "late"
+  | "picture";
+
+export function entryStep(
+  live: Pick<DeckState["live"], "state" | "ingestLive">,
+  /** This phone asked for it, and the PC has not answered yet. */
+  asking: boolean,
+  late: boolean,
+): EntryStep | null {
+  if (live.state === "starting")
+    return live.ingestLive ? "picture" : late ? "late" : "waiting";
+  return asking ? "waiting" : null;
 }
 
 export interface DeckAlert {

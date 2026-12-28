@@ -4,11 +4,11 @@ import { api } from "../../lib/api";
 import { useI18n } from "../../lib/i18n";
 import { buildReplayIndex } from "../../lib/replay";
 import { withReportMarkers } from "../../lib/report";
-import { getCachedSummary, setCachedSummary } from "../../lib/summaryCache";
+import { setCachedSummary } from "../../lib/summaryCache";
 import { ReportClient } from "../../lib/reportClient";
 import type { ReportDetailResult } from "../../lib/reportTasks";
 import type { ChatPage } from "../../lib/replayChatPage";
-import type { SessionMarker, SessionSummary } from "../../lib/types";
+import type { SessionMarker } from "../../lib/types";
 
 const EMPTY_CHAT: ChatPage = {
   messages: [],
@@ -20,15 +20,13 @@ const EMPTY_CHAT: ChatPage = {
   validUntil: null,
 };
 
-export function useReportDetailData(id: string, previousId: string | null) {
+export function useReportDetailData(id: string) {
   const { t, locale } = useI18n();
   const [loaded, setLoaded] = useState<ReportDetailResult | null | "loading">(
     "loading",
   );
-  const [previousSummary, setPreviousSummary] = useState<SessionSummary | null>(
-    null,
-  );
   const [chat, setChat] = useState(EMPTY_CHAT);
+  const [checkingChat, setCheckingChat] = useState(false);
   const [recordingsDeleted, setRecordingsDeleted] = useState(false);
   const [revision, setRevision] = useState(0);
   const clientRef = useRef<ReportClient | null>(null);
@@ -85,7 +83,7 @@ export function useReportDetailData(id: string, previousId: string | null) {
     clientRef.current = client;
     setLoaded("loading");
     setChat(EMPTY_CHAT);
-    setPreviousSummary(null);
+    setCheckingChat(false);
     setRecordingsDeleted(false);
     void (async () => {
       try {
@@ -114,6 +112,7 @@ export function useReportDetailData(id: string, previousId: string | null) {
           setCachedSummary(id, result.summary);
         // Load detail first; navigation terminates pending worker work.
         if (checkChat) {
+          setCheckingChat(true);
           let highlights = result.analysis.highlights;
           try {
             const raw = await api.readSessionBytes(id, true);
@@ -135,32 +134,13 @@ export function useReportDetailData(id: string, previousId: string | null) {
           } catch {
             /* Missing chat must not prevent loading the session. */
           }
-          if (alive)
-            setLoaded((current) =>
-              current && current !== "loading"
-                ? { ...current, analysis: { ...current.analysis, highlights } }
-                : current,
-            );
-        }
-        if (!alive || !previousId) return;
-        const cached = getCachedSummary(previousId);
-        if (cached) {
-          setPreviousSummary(cached);
-          return;
-        }
-        try {
-          const raw = await api.readSessionBytes(previousId);
           if (!alive) return;
-          const next = await client.run({
-            kind: "summary",
-            raw,
-            locale,
-          });
-          if (alive && next?.complete)
-            setCachedSummary(previousId, next.summary);
-          if (alive) setPreviousSummary(next?.summary ?? null);
-        } catch {
-          /* Comparison is optional. */
+          setCheckingChat(false);
+          setLoaded((current) =>
+            current && current !== "loading"
+              ? { ...current, analysis: { ...current.analysis, highlights } }
+              : current,
+          );
         }
       } catch {
         if (alive) setLoaded(null);
@@ -171,7 +151,7 @@ export function useReportDetailData(id: string, previousId: string | null) {
       if (clientRef.current === client) clientRef.current = null;
       client.dispose();
     };
-  }, [id, previousId, revision, locale]);
+  }, [id, revision, locale]);
 
   const parsed = loaded && loaded !== "loading" ? loaded.data : null;
   const analysis = loaded && loaded !== "loading" ? loaded.analysis : null;
@@ -206,11 +186,10 @@ export function useReportDetailData(id: string, previousId: string | null) {
   return {
     exportReport,
     data: loaded === "loading" ? ("loading" as const) : parsed,
-    parsed,
     analysis,
     replayIndex,
-    previousSummary,
     chat,
+    checkingChat,
     readChatPage,
     recordingsDeleted,
     reload,

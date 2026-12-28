@@ -92,6 +92,25 @@ it("does not draw again for a change that is not its own", async () => {
   expect(page.all("msg")[0]).toBe(box);
 });
 
+it("leaves the screen when the app takes it off, and comes back", async () => {
+  const page = await open("/alerts");
+  const wear = (overlayOff: string[]) =>
+    page.wear({ overlaySound: false, overlayOff });
+  const follow = {
+    kind: "follow",
+    platform: CHAT_PLATFORMS[0],
+    user: "viewer",
+  };
+  wear(["alerts"]);
+  expect(document.body.style.display).toBe("none");
+  page.send(follow);
+  wear(["chat"]);
+  expect(document.body.style.display).toBe("");
+  expect(page.all("alert")).toHaveLength(0);
+  page.send(follow);
+  expect(page.all("alert")).toHaveLength(1);
+});
+
 it("survives a broken frame", async () => {
   const page = await open("/counter");
   page.send({ counters: [{ id: "a", name: "Wins", icon: "star", value: 1 }] });

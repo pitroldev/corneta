@@ -1,201 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ChartMarker, ChartSeries } from "../../components/LineChart";
-import type { ReplayTick, SeekRequest } from "../../components/ReplayPlayer";
-import type { I18n } from "../../lib/i18n";
-import { fractionalIndexAt, type ReplayIndex } from "../../lib/replay";
+import { useI18n } from "../../lib/i18n";
+import type { PlaybackSource } from "../../lib/playbackClock";
+import { fractionalIndexAt } from "../../lib/replay";
 import {
   bitrateSeries,
-  chatRateSeries,
-  chatRateSeriesFor,
   cpuSeries,
   gpuSeries,
   memorySeries,
   obsRenderSeries,
-  viewerSeries,
-  viewerSeriesFor,
   type ReportAnalysis,
 } from "../../lib/report";
 import type { SessionData } from "../../lib/types";
-import { channelColors, platformColor, relativeTime } from "./reportUtils";
-import {
-  createPlaybackClock,
-  type PlaybackSource,
-} from "../../lib/playbackClock";
+import { platformColor, relativeTime, sampleAt } from "./reportUtils";
 
-export type ReplayState = "ready" | "empty" | "missing";
-
-export interface ReportStoryModel {
-  sampleCount: number;
-  viewerCount: number;
-  replayState: ReplayState;
-  replayTicks: ReplayTick[];
-  raidMarkers: ChartMarker[];
-  momentMarkers: ChartMarker[];
-  channelColors: Record<string, string>;
-  canSplitViewers: boolean;
-  canSplitChat: boolean;
-  viewerSeries: ChartSeries[];
-  chatSeries: ChartSeries[];
-  chatMarkers: ChartMarker[];
-}
-
-export function useReportStoryModel({
-  data,
-  analysis,
-  replayIndex,
-  splitViewers,
-  splitChat,
-  t,
-}: {
-  data: SessionData | null;
-  analysis: ReportAnalysis | null;
-  replayIndex: ReplayIndex | null;
-  splitViewers: boolean;
-  splitChat: boolean;
-  t: I18n["t"];
-}): ReportStoryModel | null {
-  const base = useMemo(() => {
-    if (!data || !analysis) return null;
-    const sampleCount = data.samples.length;
-    const viewerCount = data.viewerSamples.length;
-    const replayState: ReplayState = replayIndex?.segments.length
-      ? "ready"
-      : data.recordings.length > 0
-        ? "empty"
-        : "missing";
-    const indexAt = (timestamp: number) => {
-      let low = 0;
-      let high = sampleCount;
-      while (low < high) {
-        const middle = low + ((high - low) >> 1);
-        if (data.samples[middle].t < timestamp) low = middle + 1;
-        else high = middle;
-      }
-      return Math.min(low, Math.max(0, sampleCount - 1));
-    };
-    const viewerIndexAt = (timestamp: number) => {
-      let low = 0;
-      let high = viewerCount;
-      while (low < high) {
-        const middle = low + ((high - low) >> 1);
-        if (data.viewerSamples[middle].t < timestamp) low = middle + 1;
-        else high = middle;
-      }
-      return Math.min(low, Math.max(0, viewerCount - 1));
-    };
-    const colors = channelColors(analysis.byChannel.channels);
-    const viewerChannels = analysis.byChannel.channels.filter(
-      (channel) => channel.viewers.hasData,
-    );
-    const chatChannels = analysis.byChannel.channels.filter(
-      (channel) => channel.chat.total > 0,
-    );
-    const canSplitViewers = viewerChannels.length > 1;
-    const canSplitChat =
-      analysis.byChannel.hasChatByChannel && chatChannels.length > 1;
-
-    return {
-      sampleCount,
-      viewerCount,
-      replayState,
-      replayTicks:
-        replayState === "ready"
-          ? [
-              ...analysis.events
-                .filter(
-                  (event) =>
-                    event.kind === "error" || event.kind === "reconnect",
-                )
-                .map((event) => ({
-                  t: event.t,
-                  color: event.kind === "error" ? "#ef4444" : "#f97316",
-                  label: event.label,
-                })),
-              ...data.markers.map((marker) => ({
-                t: marker.t,
-                color: "#e0b040",
-                label: marker.label,
-              })),
-            ]
-          : [],
-      raidMarkers: data.alertEvents
-        .filter((event) => event.kind === "raid")
-        .map((event) => ({
-          index: viewerIndexAt(event.t),
-          color: "#7c9cff",
-        })),
-      momentMarkers: analysis.highlights.map((highlight) => ({
-        index: viewerIndexAt(highlight.t),
-        color:
-          highlight.kind === "raid"
-            ? "#7c9cff"
-            : highlight.kind === "viewers"
-              ? "#56e39b"
-              : highlight.kind === "alert"
-                ? "#ff5a36"
-                : "#ffb323",
-      })),
-      channelColors: colors,
-      canSplitViewers,
-      canSplitChat,
-      viewerChannels,
-      chatChannels,
-      chatMarkers: analysis.highlights
-        .filter((highlight) => highlight.kind === "chat")
-        .map((highlight) => ({
-          index: indexAt(highlight.t),
-          color: "#ffb323",
-        })),
-    };
-  }, [analysis, data, replayIndex]);
-  const viewerSeriesData = useMemo(() => {
-    if (!base || !data) return [];
-    const { viewerChannels, channelColors: colors, canSplitViewers } = base;
-    return splitViewers && canSplitViewers
-      ? viewerChannels.map((channel) => ({
-          label: channel.source,
-          color: colors[channel.key],
-          values: viewerSeriesFor(data, channel.key),
-        }))
-      : [
-          {
-            label: t("reports.viewers.series"),
-            color: "#56e39b",
-            values: viewerSeries(data),
-          },
-        ];
-  }, [base, data, t, splitViewers]);
-  const chatSeriesData = useMemo(() => {
-    if (!base || !data) return [];
-    const { chatChannels, channelColors: colors, canSplitChat } = base;
-    return splitChat && canSplitChat
-      ? chatChannels.map((channel) => ({
-          label: channel.source,
-          color: colors[channel.key],
-          values: chatRateSeriesFor(data, channel.key),
-        }))
-      : [
-          {
-            label: t("reports.chat.series"),
-            color: "#ffb323",
-            values: chatRateSeries(data),
-          },
-        ];
-  }, [base, data, t, splitChat]);
-  return useMemo(
-    () =>
-      base
-        ? {
-            ...base,
-            viewerSeries: viewerSeriesData,
-            chatSeries: chatSeriesData,
-          }
-        : null,
-    [base, viewerSeriesData, chatSeriesData],
-  );
-}
-
-export interface ReportTechnicalModel {
+interface ReportTechnicalModel {
   markers: ChartMarker[];
   bitrateSeries: ChartSeries[];
   machineSeries: ChartSeries[];
@@ -203,29 +22,12 @@ export interface ReportTechnicalModel {
   hasMachineData: boolean;
 }
 
-export function useReportTechnicalModel({
-  data,
-  analysis,
-  open,
-  t,
-}: {
-  data: SessionData | null;
-  analysis: ReportAnalysis | null;
-  open: boolean;
-  t: I18n["t"];
-}): ReportTechnicalModel | null {
+export function useReportTechnicalModel(
+  data: SessionData,
+  analysis: ReportAnalysis,
+): ReportTechnicalModel {
+  const { t } = useI18n();
   return useMemo(() => {
-    if (!data || !analysis || !open) return null;
-    const indexAt = (timestamp: number) => {
-      let low = 0;
-      let high = data.samples.length;
-      while (low < high) {
-        const middle = low + ((high - low) >> 1);
-        if (data.samples[middle].t < timestamp) low = middle + 1;
-        else high = middle;
-      }
-      return Math.min(low, Math.max(0, data.samples.length - 1));
-    };
     const cpu = cpuSeries(data);
     const gpu = gpuSeries(data);
     const memory = memorySeries(data);
@@ -242,7 +44,7 @@ export function useReportTechnicalModel({
             event.kind === "signal",
         )
         .map((event) => ({
-          index: indexAt(event.t),
+          index: sampleAt(data.samples, event.t),
           color:
             event.kind === "error"
               ? "#ef4444"
@@ -281,113 +83,61 @@ export function useReportTechnicalModel({
       ],
       hasMachineData,
     };
-  }, [analysis, data, open, t]);
+  }, [analysis, data, t]);
 }
 
-export interface ReportTimelineModel {
-  seek: SeekRequest | null;
+/** Ties the charts of the closed subjects to the times of the live and to its video. */
+export interface ReportTimeline {
   sampleClock: PlaybackSource;
   viewerClock: PlaybackSource;
-  setPlayhead: (timestamp: number | null) => void;
-  seekTo: (timestamp: number) => void;
-  seekSample?: (index: number) => void;
-  seekViewer?: (index: number) => void;
-  relative: (timestamp: number) => string;
+  /** Opens the video at an instant; absent when there is none. */
+  watch?: (epoch: number) => void;
+  watchSample?: (index: number) => void;
+  watchViewer?: (index: number) => void;
+  relative: (epoch: number) => string;
   relativeAtSample: (index: number) => string;
   relativeAtViewer: (index: number) => string;
 }
 
+/** The same clock, in positions of a list of readings. */
+const clockOver = (clock: PlaybackSource, times: number[]): PlaybackSource => ({
+  subscribe: clock.subscribe,
+  getSnapshot: () => {
+    const epoch = clock.getSnapshot();
+    return epoch == null ? null : fractionalIndexAt(times, epoch);
+  },
+});
+
 export function useReportTimeline(
   data: SessionData | null,
-  replayState: ReplayState,
-): ReportTimelineModel {
-  const clock = useMemo(createPlaybackClock, []);
-  const [seek, setSeek] = useState<SeekRequest | null>(null);
-  const sampleTimes = useMemo(
-    () => data?.samples.map((sample) => sample.t) ?? [],
-    [data?.samples],
-  );
-  const viewerTimes = useMemo(
-    () => data?.viewerSamples.map((sample) => sample.t) ?? [],
-    [data?.viewerSamples],
-  );
-  const seekTo = useCallback(
-    (timestamp: number) =>
-      setSeek((current) => ({
-        epoch: timestamp,
-        nonce: (current?.nonce ?? 0) + 1,
-      })),
-    [],
-  );
-  const seekSampleAt = useCallback(
-    (index: number) => {
-      const timestamp = sampleTimes[Math.round(index)];
-      if (timestamp != null) seekTo(timestamp);
-    },
-    [sampleTimes, seekTo],
-  );
-  const seekViewerAt = useCallback(
-    (index: number) => {
-      const timestamp = viewerTimes[Math.round(index)];
-      if (timestamp != null) seekTo(timestamp);
-    },
-    [seekTo, viewerTimes],
-  );
-  const relative = useCallback(
-    (timestamp: number) => relativeTime(data?.meta.startedAt ?? 0, timestamp),
-    [data?.meta.startedAt],
-  );
-  const relativeAtSample = useCallback(
-    (index: number) =>
-      relative(
-        data?.samples[Math.min(index, data.samples.length - 1)]?.t ??
-          data?.meta.startedAt ??
-          0,
-      ),
-    [data, relative],
-  );
-  const relativeAtViewer = useCallback(
-    (index: number) =>
-      relative(
-        data?.viewerSamples[Math.min(index, data.viewerSamples.length - 1)]
-          ?.t ??
-          data?.meta.startedAt ??
-          0,
-      ),
-    [data, relative],
-  );
-  const hasReplay = replayState === "ready";
-  const sampleClock = useMemo<PlaybackSource>(
-    () => ({
-      subscribe: clock.subscribe,
-      getSnapshot: () => {
-        const value = clock.getSnapshot();
-        return value == null ? null : fractionalIndexAt(sampleTimes, value);
-      },
-    }),
-    [clock, sampleTimes],
-  );
-  const viewerClock = useMemo<PlaybackSource>(
-    () => ({
-      subscribe: clock.subscribe,
-      getSnapshot: () => {
-        const value = clock.getSnapshot();
-        return value == null ? null : fractionalIndexAt(viewerTimes, value);
-      },
-    }),
-    [clock, viewerTimes],
-  );
-
-  return {
-    seek,
-    sampleClock,
-    viewerClock,
-    setPlayhead: clock.set,
-    seekTo,
-    seekSample: hasReplay ? seekSampleAt : undefined,
-    seekViewer: hasReplay ? seekViewerAt : undefined,
-    relative,
-    relativeAtSample,
-    relativeAtViewer,
-  };
+  clock: PlaybackSource,
+  watch: ((epoch: number) => void) | undefined,
+): ReportTimeline {
+  const startedAt = data?.meta.startedAt ?? 0;
+  const samples = data?.samples;
+  const viewerSamples = data?.viewerSamples;
+  return useMemo(() => {
+    const over = (readings: readonly { t: number }[] = []) => {
+      const times = readings.map(({ t }) => t);
+      const at = (index: number) =>
+        times[Math.min(Math.round(index), times.length - 1)] ?? startedAt;
+      return {
+        clock: clockOver(clock, times),
+        watch: watch && ((index: number) => watch(at(index))),
+        relative: (index: number) => relativeTime(startedAt, at(index)),
+      };
+    };
+    const sample = over(samples);
+    const viewer = over(viewerSamples);
+    return {
+      sampleClock: sample.clock,
+      viewerClock: viewer.clock,
+      watch,
+      watchSample: sample.watch,
+      watchViewer: viewer.watch,
+      relative: (epoch) => relativeTime(startedAt, epoch),
+      relativeAtSample: sample.relative,
+      relativeAtViewer: viewer.relative,
+    };
+  }, [startedAt, samples, viewerSamples, clock, watch]);
 }

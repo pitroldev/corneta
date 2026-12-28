@@ -6,10 +6,12 @@ import { cn } from "../lib/utils";
 export function Tooltip({
   children,
   content,
+  side = "top",
   className,
 }: {
   children: ReactNode;
   content: ReactNode;
+  side?: "top" | "right";
   className?: string;
 }) {
   const single = isValidElement(children) && children.type !== Fragment;
@@ -20,7 +22,7 @@ export function Tooltip({
       </RTooltip.Trigger>
       <RTooltip.Portal>
         <RTooltip.Content
-          side="top"
+          side={side}
           sideOffset={6}
           collisionPadding={8}
           className={cn(

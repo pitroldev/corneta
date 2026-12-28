@@ -35,6 +35,7 @@ export function PosterModal({
 }) {
   const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [busy, setBusy] = useState<"copy" | "download" | null>(null);
 
   useEffect(() => {
@@ -105,12 +106,15 @@ export function PosterModal({
     <Modal
       title={name}
       onClose={onClose}
+      initialFocusRef={headingRef}
       className="max-h-[calc(100vh-2rem)] max-w-7xl overflow-hidden rounded-xl bg-surface pop"
     >
       <div className="flex h-[calc(100vh-2rem)] max-h-[60rem] flex-col">
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border-soft px-4 py-3 sm:px-5 sm:py-4">
           <div className="min-w-0">
-            <h3 className="text-xl sm:text-2xl">{heading}</h3>
+            <h3 ref={headingRef} tabIndex={-1} className="text-xl sm:text-2xl">
+              {heading}
+            </h3>
             <p className="mt-1 max-w-2xl text-xs text-ink-muted sm:text-sm">
               {description}
             </p>

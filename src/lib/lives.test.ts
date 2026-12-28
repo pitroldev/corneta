@@ -5,16 +5,23 @@ import { buildI18n } from "./i18n/core";
 import { pt } from "./i18n/pt";
 import {
   liveDurationSec,
+  liveName,
+  liveOnAir,
   liveRows,
+  livesBefore,
   liveSubs,
   liveTitles,
-  rowText,
+  matchesSearch,
+  percentFrom,
+  searchText,
+  usualLive,
   wasLive,
 } from "./lives";
 import { analyzeHistoryRow, parseSession, summarize } from "./report";
 import type { LiveSummary, SessionMeta } from "./types";
 
-const { t } = buildI18n("pt-BR", pt);
+const i18n = buildI18n("pt-BR", pt);
+const { t } = i18n;
 
 const live = (id: number, over: Partial<LiveSummary> = {}): LiveSummary => ({
   id: String(id),
@@ -99,19 +106,150 @@ describe("list of lives", () => {
     expect(liveRows([report(30)], [failed])).toHaveLength(1);
     expect(liveRows([], [failed])).toHaveLength(0);
   });
+});
 
-  it("finds a live by title, game, platform or date", () => {
-    const [row] = liveRows(
-      [],
-      [
-        live(30, {
-          title: "Zerei o Chefe",
-          categories: [{ name: "Elden Ring", sec: 600 }],
-        }),
-      ],
+describe("live on air", () => {
+  it("is the newest report while it has no summary", () => {
+    expect(liveOnAir([report(1), report(3), report(2)], [live(2)])).toBe("3");
+    expect(liveOnAir([report(3), report(2)], [live(3), live(2)])).toBeNull();
+  });
+
+  it("is unknown until the reports and the summaries are read", () => {
+    expect(liveOnAir([report(3)], null)).toBeNull();
+    expect(liveOnAir(null, [])).toBeNull();
+    expect(liveOnAir([], [])).toBeNull();
+  });
+});
+
+describe("name of a live", () => {
+  const at = new Date(2026, 11, 26, 22, 2).getTime();
+  const now = new Date(2026, 11, 27, 14).getTime();
+  const game = [{ name: "Balatro", sec: 2_880 }];
+
+  it("is its title, else the game, else the day", () => {
+    const name = (over: Partial<LiveSummary>) =>
+      liveName(live(at, over), at, now, i18n);
+    expect(name({ title: " modo difícil até zerar ", categories: game })).toBe(
+      "modo difícil até zerar",
     );
-    const text = rowText(row, () => "18 de nov.");
-    for (const term of ["zerei", "elden", "twitch", "nov", "per-platform"])
-      expect(text).toContain(term);
+    expect(name({ title: "  ", categories: game })).toBe("Balatro");
+    expect(name({})).toBe("Live de 26 de dezembro");
+    expect(liveName(undefined, at, now, i18n)).toBe("Live de 26 de dezembro");
+  });
+
+  it("tells the year of an older one", () => {
+    const old = new Date(2025, 2, 5, 21).getTime();
+    expect(liveName(undefined, old, now, i18n)).toBe(
+      "Live de 5 de março de 2025",
+    );
+  });
+});
+
+describe("search", () => {
+  const now = new Date(2026, 11, 27, 14).getTime();
+  const at = (month: number, day: number) =>
+    new Date(2026, month - 1, day, 22, 2).getTime();
+  const text = (startedAt: number, over: Partial<LiveSummary> = {}) =>
+    searchText(liveRows([], [live(startedAt, over)])[0], now, "pt-BR");
+  const boss = text(at(12, 26), {
+    title: "Zerei o Chefão às cegas",
+    categories: [{ name: "Pokémon Legends", sec: 600 }],
+  });
+
+  it("finds a live by title, game or platform, with or without accents", () => {
+    for (const typed of [
+      "zerei",
+      "CHEFAO",
+      "às cegas",
+      "pokemon",
+      "twitch",
+      "  chefão   pokémon ",
+    ])
+      expect(matchesSearch(boss, typed), typed).toBe(true);
+    expect(matchesSearch(boss, "zerei minecraft")).toBe(false);
+  });
+
+  it("finds a live by its day in any language", () => {
+    for (const typed of [
+      "26/12",
+      "26/12/26",
+      "26/12/2026",
+      "26 de dezembro",
+      "December 26",
+      "diciembre",
+      "sabado",
+      "ontem",
+      "yesterday",
+      "ayer",
+    ])
+      expect(matchesSearch(boss, typed), typed).toBe(true);
+    expect(matchesSearch(text(at(3, 5)), "5/3")).toBe(true);
+    expect(matchesSearch(text(at(3, 5)), "05/03")).toBe(true);
+  });
+
+  it("does not take the year for a day", () => {
+    const twelfth = text(at(12, 12));
+    expect(matchesSearch(twelfth, "26")).toBe(false);
+    expect(matchesSearch(twelfth, "26 de dezembro")).toBe(false);
+    expect(matchesSearch(twelfth, "12 de dezembro")).toBe(true);
+    expect(matchesSearch(twelfth, "2026")).toBe(true);
+  });
+});
+
+describe("what is usual on a channel", () => {
+  const viewers = (peak: number, avg: number): LiveSummary["viewers"] => ({
+    peak,
+    peakAt: 0,
+    avg,
+    peakByPlatform: {},
+    avgByPlatform: {},
+    curve: [],
+  });
+  const HOUR = 3_600_000;
+  const measured = (hour: number, peak: number, chat = 100) =>
+    live(hour * HOUR, { viewers: viewers(peak, peak / 2), chat });
+
+  it("averages the ten lives before this one, never this one", () => {
+    const lives = [
+      ...Array.from({ length: 12 }, (_, i) =>
+        measured(i + 1, i < 2 ? 9e6 : 100),
+      ),
+      measured(13, 5_000),
+    ];
+    const usual = usualLive(livesBefore(lives, 13 * HOUR));
+    expect(usual).toEqual({ peak: 100, avg: 50, chat: 100, durationSec: 3600 });
+  });
+
+  it("says nothing with fewer than three lives that measured it", () => {
+    const lives = [
+      measured(1, 100),
+      measured(2, 200, 0),
+      live(3 * HOUR),
+      live(4 * HOUR, { airSec: 5 }),
+    ];
+    expect(usualLive(livesBefore(lives, 9 * HOUR))).toEqual({
+      peak: null,
+      avg: null,
+      chat: null,
+      durationSec: 3600,
+    });
+  });
+
+  it("reaches past the lives that could not be measured", () => {
+    const lives = [
+      measured(1, 100),
+      measured(2, 100),
+      measured(3, 100),
+      ...Array.from({ length: 11 }, (_, i) => live((4 + i) * HOUR)),
+    ];
+    expect(usualLive(livesBefore(lives, 99 * HOUR)).peak).toBe(100);
+  });
+
+  it("compares only with something above zero", () => {
+    expect(percentFrom(623, 582)).toBe(7);
+    expect(percentFrom(50, 100)).toBe(-50);
+    expect(percentFrom(50, 0)).toBeNull();
+    expect(percentFrom(50, null)).toBeNull();
+    expect(percentFrom(undefined, 100)).toBeNull();
   });
 });

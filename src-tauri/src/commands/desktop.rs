@@ -294,13 +294,15 @@ pub async fn deck_device_remove(app: AppHandle, id: String) -> Result<(), String
         .map_err(|_| "Background task failed".to_owned())?
 }
 
-/// The main window reports how a start or stop asked by the phone went.
+/// The main window reports how a start or stop asked by the phone went. `message` says why it
+/// failed; one that worked may carry a code there, which the phone words by itself.
 #[tauri::command]
 pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<String>) {
+    let message = message.map(|text| text.chars().take(400).collect::<String>());
     let outcome = if ok {
-        Ok(())
+        Ok(serde_json::json!(message))
     } else {
-        Err(message.unwrap_or_default().chars().take(400).collect())
+        Err(message.unwrap_or_default())
     };
     crate::deck::desktop_done(&app, &id, outcome);
 }

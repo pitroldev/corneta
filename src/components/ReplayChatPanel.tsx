@@ -85,49 +85,52 @@ export const ReplayChatPanel = memo(function ReplayChatPanel({
   );
 
   return (
-    <aside
-      className="flex h-80 min-h-0 w-full flex-col overflow-hidden bg-surface xl:h-[clamp(32rem,64vh,44rem)] xl:w-80"
-      aria-labelledby="replay-chat-heading"
-    >
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border-soft px-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-brass">
-          <MessageSquare className="size-4" aria-hidden />
-        </span>
-        <h4 id="replay-chat-heading" className="min-w-0 flex-1 text-sm">
-          {t("replay.chat.title")}
-        </h4>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleDeleted}
-          className="px-2 text-[11px] text-ink-faint"
-        >
-          {showDeleted
-            ? t("replay.chat.hideDeleted")
-            : t("replay.chat.showDeleted")}
-        </Button>
-      </header>
+    // Beside the video the chat is as tall as the player, so its messages must not add height.
+    <div className="min-w-0 xl:relative xl:min-h-128">
+      <aside
+        className="flex h-80 min-h-0 w-full flex-col overflow-hidden bg-surface xl:absolute xl:inset-0 xl:h-auto"
+        aria-labelledby="replay-chat-heading"
+      >
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border-soft px-3">
+          <span className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-2 text-brass">
+            <MessageSquare className="size-4" aria-hidden />
+          </span>
+          <h4 id="replay-chat-heading" className="min-w-0 flex-1 text-sm">
+            {t("replay.chat.title")}
+          </h4>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onToggleDeleted}
+            className="px-2 text-[11px] text-ink-faint"
+          >
+            {showDeleted
+              ? t("replay.chat.hideDeleted")
+              : t("replay.chat.showDeleted")}
+          </Button>
+        </header>
 
-      {gap ? (
-        <p className="shrink-0 bg-warn/15 px-3 py-2 text-[11px] font-semibold text-warn">
-          {t("replay.chat.gap")}
-        </p>
-      ) : null}
+        {gap ? (
+          <p className="shrink-0 bg-warn/15 px-3 py-2 text-[11px] font-semibold text-warn">
+            {t("replay.chat.gap")}
+          </p>
+        ) : null}
 
-      <ChatFeed
-        messages={liveMessages}
-        view={view}
-        connected
-        className="min-h-0 flex-1"
-        emptyTitle={t("replay.chat.title")}
-        emptyBody={t("replay.chat.empty")}
-        aria-label={t("replay.chat.scrollAria")}
-        onFontSize={
-          settings
-            ? (fontSize) => setSettings({ chatFontSize: fontSize })
-            : undefined
-        }
-      />
-    </aside>
+        <ChatFeed
+          messages={liveMessages}
+          view={view}
+          connected
+          className="min-h-0 flex-1"
+          emptyTitle={t("replay.chat.title")}
+          emptyBody={t("replay.chat.empty")}
+          aria-label={t("replay.chat.scrollAria")}
+          onFontSize={
+            settings
+              ? (fontSize) => setSettings({ chatFontSize: fontSize })
+              : undefined
+          }
+        />
+      </aside>
+    </div>
   );
 });

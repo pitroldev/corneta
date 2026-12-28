@@ -12,12 +12,32 @@ const perAccount = <V>(value: (platform: AccountPlatform) => V) =>
   Object.fromEntries(
     ACCOUNT_PROVIDERS.map((p) => [p.id, value(p.id)]),
   ) as Record<AccountPlatform, V>;
+
+/** An account before the first read, which may find it signed in since the last time. */
+const UNREAD: LoginState = { state: "unread" };
+
+const withLogins = (
+  before: Pick<State, "chatLogin" | "signIns">,
+  chatLogin: State["chatLogin"],
+) => ({
+  chatLogin,
+  signIns: perAccount((id) => {
+    const { state } = before.chatLogin[id];
+    const signedIn =
+      chatLogin[id].state === "connected" &&
+      state !== "connected" &&
+      state !== UNREAD.state;
+    return before.signIns[id] + Number(signedIn);
+  }),
+});
+
 export function createOauthSlice({
   set,
   get,
 }: SliceContext): Pick<
   State,
   | "chatLogin"
+  | "signIns"
   | "oauthReady"
   | "oauthModes"
   | "oauthBrokerError"
@@ -46,20 +66,22 @@ export function createOauthSlice({
         if (status.oauthReady !== undefined) oauthReady[id] = status.oauthReady;
         if (status.modes) oauthModes[id] = status.modes;
       }
-      set({
-        chatLogin: Object.fromEntries(
-          read.map(([id, status]) => [id, status.login]),
-        ) as Record<AccountPlatform, LoginState>,
+      const chatLogin = Object.fromEntries(
+        read.map(([id, status]) => [id, status.login]),
+      ) as Record<AccountPlatform, LoginState>;
+      set((s) => ({
+        ...withLogins(s, chatLogin),
         oauthReady,
         oauthModes,
         oauthBrokerError: a.brokerError,
-      });
+      }));
     } catch {
       /* Keep login unavailable if session status cannot be read. */
     }
   };
   return {
-    chatLogin: perAccount((): LoginState => ({ state: "out" })),
+    chatLogin: perAccount(() => UNREAD),
+    signIns: perAccount(() => 0),
     oauthReady: {},
     oauthModes: {},
     oauthBrokerError: null,
@@ -108,7 +130,7 @@ export function createOauthSlice({
               message: a.login || t("core.auth.login.error.fallback"),
             };
           else if (a.state === "loggedout") next = { state: "out" };
-          return { chatLogin: { ...s.chatLogin, [k]: next } };
+          return withLogins(s, { ...s.chatLogin, [k]: next });
         });
         const login = pendingLogins.get(who);
         if (a.state === "code") {

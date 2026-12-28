@@ -204,34 +204,18 @@ function Group({ group }: { group: QuestionGroup }) {
   );
 }
 
-export function QuestionsPanel({
-  filter,
-  onClose,
-}: {
-  filter: PlatformFilter;
-  onClose?: () => void;
-}) {
-  const { t } = useI18n();
+/** The questions still waiting for an answer, the most asked first. */
+export function useQuestionGroups(filter: PlatformFilter): QuestionGroup[] {
   const removed = useQuestions((s) => s.removed);
   const separated = useQuestions((s) => s.separated);
-  const highlightFailed = useQuestions((s) => s.highlightFailed);
   const members = useQuestions((s) => s.listening.members);
-  const fontSize = useStore((s) => s.config?.settings.chatFontSize ?? 14);
   const list = useSyncExternalStore(subscribe, messages);
-  const [repeats, setRepeats] = useState(false);
-  const [limit, setLimit] = useState(24);
   const [now, setNow] = useState(Date.now);
-  const [settings, setSettings] = useState(false);
-  const scroller = useRef<HTMLUListElement>(null);
-  const [order, setOrder] = useState<Map<string, number> | null>(null);
-  useEffect(() => {
-    act({ type: "filter", filter });
-  }, [filter]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 10000);
     return () => clearInterval(id);
   }, []);
-  const groups = useMemo(
+  return useMemo(
     () =>
       groupQuestions(
         members ? list.filter(isMember) : list,
@@ -242,6 +226,28 @@ export function QuestionsPanel({
       ),
     [members, list, now, filter, removed, separated],
   );
+}
+
+export function QuestionsPanel({
+  filter,
+  onClose,
+}: {
+  filter: PlatformFilter;
+  onClose?: () => void;
+}) {
+  const { t } = useI18n();
+  const highlightFailed = useQuestions((s) => s.highlightFailed);
+  const members = useQuestions((s) => s.listening.members);
+  const fontSize = useStore((s) => s.config?.settings.chatFontSize ?? 14);
+  const [repeats, setRepeats] = useState(false);
+  const [limit, setLimit] = useState(24);
+  const [settings, setSettings] = useState(false);
+  const scroller = useRef<HTMLUListElement>(null);
+  const [order, setOrder] = useState<Map<string, number> | null>(null);
+  useEffect(() => {
+    act({ type: "filter", filter });
+  }, [filter]);
+  const groups = useQuestionGroups(filter);
   const repeated = groups.filter((g) => g.items.length > 1);
   const visible = repeats ? repeated : groups;
   // Keep a moving chat from replacing a question underneath the pointer.
@@ -261,10 +267,7 @@ export function QuestionsPanel({
   return (
     <section
       aria-label={t("questions.title")}
-      className={cn(
-        "@container/questions flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface text-ink",
-        onClose && "rounded-lg border border-border",
-      )}
+      className="@container/questions flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface text-ink"
     >
       {settings && (
         <VoiceSettings filter={filter} onSettings={() => setSettings(false)} />

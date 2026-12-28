@@ -13,11 +13,13 @@ import type {
   CounterState,
   EncoderInfo,
   EngineSnapshot,
+  ObsAnswer,
   ObsCheck,
   ObsEnvironment,
   ObsScenes,
   RehearsalReport,
   ObsVideo,
+  ObsStream,
   ObsVideoCheck,
   DeckDesktopRequest,
   DeckPairRequest,
@@ -702,9 +704,12 @@ export function tauriApi(): CornetaApi {
         unlisten = null;
       };
     },
-    async obsSetStream(start) {
+    async obsSetStream(start, operationId) {
       const { invoke } = await core();
-      await invoke("obs_set_stream", { start });
+      return invoke<ObsAnswer>("obs_set_stream", {
+        start,
+        operationId: operationId ?? null,
+      });
     },
     async testTarget(targetId) {
       const { invoke } = await core();
@@ -825,13 +830,13 @@ export function tauriApi(): CornetaApi {
       const { invoke } = await core();
       return invoke<AppConfig>("pick_ingest_port");
     },
-    async runRehearsal() {
+    async runRehearsal(rehearsalId) {
       const { invoke } = await core();
-      return invoke<RehearsalReport>("run_rehearsal");
+      return invoke<RehearsalReport>("run_rehearsal", { rehearsalId });
     },
-    async cancelRehearsal() {
+    async cancelRehearsal(rehearsalId) {
       const { invoke } = await core();
-      await invoke("cancel_rehearsal");
+      await invoke("cancel_rehearsal", { rehearsalId });
     },
     subscribeRehearsal(cb) {
       let cancelled = false;
@@ -864,6 +869,10 @@ export function tauriApi(): CornetaApi {
         overlays,
         onPicture: channel,
       });
+    },
+    async obsStream() {
+      const { invoke } = await core();
+      return invoke<ObsStream | null>("obs_stream");
     },
     async obsVideoCheck() {
       const { invoke } = await core();

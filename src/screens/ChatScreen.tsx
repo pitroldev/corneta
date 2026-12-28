@@ -1,117 +1,62 @@
-import { useChatStore } from "../lib/store/chat";
-import * as RTabs from "@radix-ui/react-tabs";
-import { useConfirm } from "../lib/useConfirm";
-import { GAME_CHAT_TITLE } from "../lib/gameChat";
-import { useGameChat } from "../lib/useGameChat";
+import { useEffect, useMemo, useState } from "react";
 import {
-  AtSign,
-  BadgeCheck,
-  Bell,
-  Clock,
-  Eye,
+  ChevronDown,
   Gamepad2,
-  LogIn,
   MapPin,
   PictureInPicture2,
-  Plus,
-  RefreshCw,
   Settings2,
-  Smile,
   Trash2,
   TriangleAlert,
-  Tv2,
   Wifi,
-  X,
+  WifiOff,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { type ChatView } from "../components/ChatFeed";
-import { AudienceDetails } from "../components/AudienceDetails";
-import { LegalLink } from "../components/legal";
-import { Modal } from "../components/Modal";
-import { ChatComposer } from "./chat/ChatComposer";
-import { DisconnectChat } from "./chat/DisconnectChat";
-import { ReopenForGame } from "./chat/ReopenForGame";
-import { QuestionsPanel } from "./chat/QuestionsPanel";
-import { useQuestions } from "./chat/questionSession";
-import { MessagesSquare, Headphones } from "lucide-react";
-import { Slider } from "../components/Slider";
-import { Tooltip } from "../components/Tooltip";
-import {
-  Button,
-  Card,
-  ExperimentalBadge,
-  PlatformGlyph,
-  SectionTitle,
-} from "../components/ui";
-import { api, IS_TAURI, type AccountChatChannel } from "../lib/api";
+import type { ChatView } from "../components/ChatFeed";
+import { MenuItem, Popup } from "../components/Popup";
+import { Button, IconButton } from "../components/ui";
+import { api, IS_TAURI } from "../lib/api";
+import { GAME_CHAT_TITLE } from "../lib/gameChat";
+import { useI18n } from "../lib/i18n";
 import { saveMarker } from "../lib/saveMarker";
-import { sameChatChannel } from "../lib/chatChannel";
-import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
-import { useChatActions } from "./chat/useChatActions";
-import { bold, useI18n } from "../lib/i18n";
-import { legalUrl } from "../lib/legal";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
-import type {
-  AlertSource,
-  AlertSourceKind,
-  ChatPlatform,
-  ChatSource,
-} from "../lib/types";
-import { cn, errMsg, uid } from "../lib/utils";
-import { AlertSourceCard } from "./chat/AlertSourceCard";
+import { useGameChat } from "../lib/useGameChat";
+import { errMsg } from "../lib/utils";
+import { ACCOUNT_PROVIDERS, chatProvider } from "../platforms";
+import { ACCOUNT_UI } from "../platforms/ui";
+import { AlertsButton, QuestionsButton } from "./chat/BarButtons";
+import { ChannelList } from "./chat/ChannelList";
+import { ChatBar } from "./chat/ChatBar";
+import { ChatComposer } from "./chat/ChatComposer";
+import { ChatConfig } from "./chat/ChatConfig";
+import type { ChatSearch } from "./chat/ChatSearch";
+import { ConnectOffer } from "./chat/ConnectOffer";
 import {
-  ALERT_META,
-  alertSourceLabel,
   CONFIG_TABS,
-  ConfigTab,
-  statusDot,
-  statusExplain,
-  statusLabel,
+  stoppedAlertSources,
+  type ConfigTab,
 } from "./chat/constants";
-import { OverlayCard } from "./chat/OverlaySettings";
-import { FilterChip, splitAt, ToggleRow } from "./chat/primitives";
-import { SourceCard } from "./chat/SourceCard";
-import { ModeChips } from "./chat/ChatSide";
-import {
-  ACCOUNT_PLATFORMS,
-  ACCOUNT_PROVIDERS,
-  CHAT_PLATFORMS,
-  CHAT_PROVIDERS,
-  chatProvider,
-} from "../platforms";
-import { ACCOUNT_UI, accountPanels, CHAT_UI } from "../platforms/ui";
-import {
-  AlertCountLabel,
-  LiveAlertsFeed,
-  LiveChatFeed,
-} from "./chat/LiveFeeds";
+import { DisconnectDialog } from "./chat/DisconnectDialog";
+import { DisconnectedLine } from "./chat/DisconnectedLine";
+import { clearChat } from "./chat/feedLines";
+import { LiveAlertsFeed, LiveChatFeed } from "./chat/LiveFeeds";
+import { QuestionsPanel } from "./chat/QuestionsPanel";
+import { ReopenForGame } from "./chat/ReopenForGame";
+import { useAccountSuggestions } from "./chat/useAccountSuggestions";
+import { useChatActions } from "./chat/useChatActions";
+import { useChatPlatforms } from "./chat/useChatPlatforms";
+import { useConnectChat } from "./chat/useConnectChat";
+
+const report = (error: unknown) => toast.error(errMsg(error));
 
 export function ChatScreen() {
-  const { t, fmt, locale } = useI18n();
-  const config = useStore((s) => s.config);
+  const { t, locale } = useI18n();
+  const settings = useStore((s) => s.config?.settings);
   const setSettings = useStore((s) => s.setSettings);
   const connected = useStore((s) => s.chatConnected);
-  const statuses = useStore((s) => s.chatStatuses);
-  const chatSide = useStore((s) => s.chatSide);
-  const connectChat = useStore((s) => s.connectChat);
-
-  const clearChat = useStore((s) => s.clearChat);
-  const clearAlerts = useStore((s) => s.clearAlerts);
-  const viewers = useStore((s) => s.viewers);
-  const isLive = useStore((s) => s.snapshot.state === "live");
-  const [marking, setMarking] = useState(false);
-  const setAlertToken = useStore((s) => s.setAlertToken);
   const alertStatuses = useStore((s) => s.alertStatuses);
-  const chatLogin = useStore((s) => s.chatLogin);
-  const oauthBrokerError = useStore((s) => s.oauthBrokerError);
-  const chatConfigRequest = useStore((s) => s.chatConfigRequest);
+  const isLive = useStore((s) => s.snapshot.state === "live");
+  const configRequest = useStore((s) => s.chatConfigRequest);
   const requestChatConfig = useStore((s) => s.requestChatConfig);
-
-  const [showConfig, setShowConfig] = useState(false);
-  const [configTab, setConfigTab] = useState<ConfigTab>("canais");
-  const [adding, setAdding] = useState(false);
-  const [addingAlert, setAddingAlert] = useState(false);
   const {
     connectLabel,
     modLevel,
@@ -122,1067 +67,288 @@ export function ChatScreen() {
     replyTo,
     setReplyTo,
     composerRef,
-    sendableSources,
   } = useChatActions();
-  const [connecting, setConnecting] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
-  const clearChatStep = useConfirm();
+  const chat = useChatPlatforms();
+  const { connecting, connect } = useConnectChat();
   const gameChat = useGameChat();
-  const clearAlertsStep = useConfirm();
-  const [alertPulse, setAlertPulse] = useState(false);
-  useEffect(() => {
-    if (!alertPulse) return;
-    const timer = setTimeout(() => setAlertPulse(false), 3000);
-    return () => clearTimeout(timer);
-  }, [alertPulse]);
-  const [filter, setFilter] = useState<Record<ChatPlatform, boolean>>(
-    () =>
-      Object.fromEntries(CHAT_PLATFORMS.map((p) => [p, true])) as Record<
-        ChatPlatform,
-        boolean
-      >,
-  );
 
+  const [configTab, setConfigTab] = useState<ConfigTab | null>(null);
   useEffect(() => {
-    if (chatConfigRequest) {
-      setConfigTab(chatConfigRequest as ConfigTab);
-      setShowConfig(true);
-      requestChatConfig(null);
-    }
-  }, [chatConfigRequest, requestChatConfig]);
-
-  const [questionsOpen, setQuestionsOpen] = useState(false);
-  const listening = useQuestions((s) => s.listening.enabled);
-  const showAlerts =
-    !questionsOpen && (config?.settings.chatShowAlertsPanel ?? false);
-  // Do not auto-open on new alerts: reflow would interrupt reading during a live stream.
-  // Watch the store directly so each alert does not re-render this whole screen.
-  const showAlertsRef = useRef(showAlerts);
-  useEffect(() => {
-    showAlertsRef.current = showAlerts;
-  }, [showAlerts]);
-  useEffect(
-    () =>
-      useChatStore.subscribe((state, previous) => {
-        if (
-          state.alertsReceived > previous.alertsReceived &&
-          !showAlertsRef.current
-        )
-          setAlertPulse(true);
-      }),
-    [],
-  );
-
-  // Preview the font size while dragging; the setting is saved once when the drag ends.
+    if (!configRequest) return;
+    setConfigTab(configRequest as ConfigTab);
+    requestChatConfig(null);
+  }, [configRequest, requestChatConfig]);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [questions, setQuestions] = useState(false);
+  const [search, setSearch] = useState<ChatSearch | null>(null);
+  // Preview the letter sizes while dragging; the setting is saved once when the drag ends.
   const [fontPreview, setFontPreview] = useState<number | null>(null);
   const [alertFontPreview, setAlertFontPreview] = useState<number | null>(null);
 
-  const [accountChannels, setAccountChannels] = useState<AccountChatChannel[]>(
-    [],
-  );
-  const channelsTabOpen = showConfig && configTab === "canais";
-  const sourceCount = useStore(
-    (state) => state.config?.settings.chatSources?.length ?? 0,
-  );
-  // A login or logout changes which account channels can be suggested.
-  const loginStates = ACCOUNT_PLATFORMS.map((p) => chatLogin[p].state).join();
-  // The empty chat offers the signed-in accounts' channels, so they load before any setup too.
-  const needsAccountChannels = channelsTabOpen || sourceCount === 0;
-  useEffect(() => {
-    if (!needsAccountChannels) return;
-    let cancelled = false;
-    api.accountChatChannels().then(
-      (channels) => {
-        if (!cancelled) setAccountChannels(channels);
-      },
-      () => undefined,
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [needsAccountChannels, loginStates]);
-  if (!config) return null;
-  const s = config.settings;
-  const sources = s.chatSources ?? [];
-  const hasDup = (() => {
-    const seen = new Set<string>();
-    for (const x of sources)
-      if (x.enabled) {
-        if (seen.has(x.platform)) return true;
-        seen.add(x.platform);
-      }
-    return false;
-  })();
-  const view: ChatView = {
-    emotes: s.chatShowEmotes ?? true,
-    badges: s.chatShowBadges ?? true,
-    platform: s.chatShowPlatform ?? true,
-    source: (s.chatShowSource ?? false) || hasDup,
-    timestamps: s.chatShowTimestamps ?? false,
-    fontSize: fontPreview ?? s.chatFontSize ?? 14,
-  };
-  const alertSources = s.alertSources ?? [];
+  const sources = settings?.chatSources ?? [];
   const configured =
     sources.some((x) => x.enabled && x.value.trim()) ||
-    alertSources.some((x) => x.enabled && x.hasToken);
-  const downAlertSources = Object.entries(alertStatuses)
-    .filter(([, x]) => x.status === "error" || x.status === "disconnected")
-    .map(([name]) => alertSourceLabel(name));
-  const feedPlatforms = [
-    ...new Set(
-      sources.filter((x) => x.enabled && x.value.trim()).map((x) => x.platform),
-    ),
-  ];
-  const showFilters = feedPlatforms.length > 1;
-  const platformFilter =
-    !showFilters || feedPlatforms.every((platform) => filter[platform])
-      ? null
-      : filter;
-
-  const accountSuggestions = accountChannels.filter(
-    (channel) =>
-      !sources.some(
-        (source) =>
-          source.platform === channel.platform &&
-          [channel.value, ...channel.aliases].some((spelling) =>
-            sameChatChannel(channel.platform, source.value, spelling),
-          ),
-      ),
+    (settings?.alertSources ?? []).some((x) => x.enabled && x.hasToken);
+  const suggestions = useAccountSuggestions(!configured);
+  const enabled = sources.filter((x) => x.enabled).map((x) => x.platform);
+  const sharedPlatform = new Set(enabled).size < enabled.length;
+  const view: ChatView = useMemo(
+    () => ({
+      emotes: settings?.chatShowEmotes ?? true,
+      badges: settings?.chatShowBadges ?? true,
+      platform: settings?.chatShowPlatform ?? true,
+      source: (settings?.chatShowSource ?? false) || sharedPlatform,
+      timestamps: settings?.chatShowTimestamps ?? false,
+      fontSize: fontPreview ?? settings?.chatFontSize ?? 14,
+    }),
+    [settings, sharedPlatform, fontPreview],
   );
-  const addAccountSource = (channel: AccountChatChannel) =>
-    setSettings({
-      chatSources: [
-        ...sources,
-        {
-          id: uid("src"),
-          platform: channel.platform,
-          value: channel.value,
-          name: channel.name,
-          enabled: true,
-        },
-      ],
-    });
+  if (!settings) return null;
 
-  const addSource = (platform: ChatPlatform) =>
-    setSettings({
-      chatSources: [
-        ...sources,
-        { id: uid("src"), platform, value: "", name: "", enabled: true },
-      ],
-    });
-  const updateSource = (id: string, patch: Partial<ChatSource>) =>
-    setSettings({
-      chatSources: sources.map((x) => (x.id === id ? { ...x, ...patch } : x)),
-    });
-  const removeSource = async (id: string) => {
-    try {
-      await useStore.getState().clearChatSendToken(id);
-      const current = useStore.getState().config?.settings.chatSources ?? [];
-      setSettings({
-        chatSources: current.filter((source) => source.id !== id),
-      });
-    } catch (error) {
-      toast.error(errMsg(error));
-    }
-  };
-
-  const addAlertSource = (kind: AlertSourceKind) =>
-    setSettings({
-      alertSources: [
-        ...alertSources,
-        { id: uid("alert"), kind, name: "", enabled: true },
-      ],
-    });
-  const updateAlertSource = (id: string, patch: Partial<AlertSource>) =>
-    setSettings({
-      alertSources: alertSources.map((x) =>
-        x.id === id ? { ...x, ...patch } : x,
-      ),
-    });
-  const removeAlertSource = async (id: string) => {
-    try {
-      await useStore.getState().clearAlertToken(id);
-      const current = useStore.getState().config?.settings.alertSources ?? [];
-      setSettings({
-        alertSources: current.filter((source) => source.id !== id),
-      });
-    } catch (error) {
-      toast.error(errMsg(error));
-    }
-  };
-
-  // Accounts whose login matters here: the user has a chat channel on that platform.
-  const accountsWithChannel = ACCOUNT_PROVIDERS.filter((account) =>
-    sources.some((x) => chatProvider(x.platform)?.account === account.id),
+  const showAlerts = !questions && (settings.chatShowAlertsPanel ?? false);
+  const audience = settings.chatShowViewers ?? true;
+  // Turning the chat off stops them too, and each one still says that it stopped.
+  const stopped = connected ? stoppedAlertSources(alertStatuses) : [];
+  const canSignIn = ACCOUNT_PROVIDERS.some(
+    ({ id }) =>
+      ACCOUNT_UI[id]?.setupAvailable &&
+      sources.some((x) => chatProvider(x.platform)?.account === id),
   );
-  const canLoginSomewhere = accountsWithChannel.some(
-    (account) => ACCOUNT_UI[account.id]?.setupAvailable,
-  );
-  const listedAccounts = accountPanels(sources, chatLogin);
-
-  const doConnect = async () => {
-    if (IS_TAURI && !configured) {
-      setConfigTab("canais");
-      setShowConfig(true);
-      return;
-    }
-    setConnecting(true);
-    try {
-      await connectChat(t);
-    } catch {
-      toast.error(t("chat.error.connect"));
-    } finally {
-      setConnecting(false);
-    }
+  const openChannels = () => setConfigTab("canais");
+  const connectChat = () => {
+    if (IS_TAURI && !configured) openChannels();
+    else void connect();
   };
-  // The accounts signed in for the platforms already name the channels, so the empty chat offers
-  // them in one click instead of sending the user to the channel settings.
-  const offerAccounts = !configured && accountSuggestions.length > 0;
-  const connectAccounts = async () => {
-    setSettings({
-      chatSources: [
-        ...sources,
-        ...accountSuggestions.map((channel) => ({
-          id: uid("src"),
-          platform: channel.platform,
-          value: channel.value,
-          name: channel.name,
-          enabled: true,
-        })),
-      ],
-    });
-    setConnecting(true);
-    try {
-      await connectChat(t);
-    } catch {
-      toast.error(t("chat.error.connect"));
-    } finally {
-      setConnecting(false);
-    }
-  };
-  // Restart source generations and alerts without clearing message history.
-  const hasErrored = Object.values(statuses).some((x) => x.status === "error");
-  const reconnect = async () => {
-    setReconnecting(true);
-    try {
-      await connectChat(t);
-    } catch (e) {
-      toast.error(errMsg(e));
-    } finally {
-      setReconnecting(false);
-    }
-  };
-
-  const [privacyBefore, privacyAfter] = splitAt(
-    t("chat.account.privacy.text"),
-    "{link}",
-  );
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col">
-      <SectionTitle
-        title={t("chat.header.title")}
-        subtitle={t("chat.header.subtitle")}
-        right={
-          <div className="flex items-center gap-2">
-            {IS_TAURI && (
-              <Button
-                variant="subtle"
-                size="sm"
-                onClick={() =>
-                  void api
-                    .openChatWindow()
-                    .catch((error: unknown) => toast.error(errMsg(error)))
-                }
-                title={t("chat.action.popout.title")}
-              >
-                <PictureInPicture2 className="size-4" />{" "}
-                {t("chat.action.popout")}
-              </Button>
-            )}
-            {!gameChat.available && gameChat.x11 !== null && <ReopenForGame />}
-            {gameChat.available && (
-              <Button
-                variant={gameChat.on ? "primary" : "subtle"}
-                size="sm"
-                onClick={() =>
-                  void api
-                    .setGameChat(!gameChat.on)
-                    .catch((error: unknown) => toast.error(errMsg(error)))
-                }
-                title={t(GAME_CHAT_TITLE)}
-              >
-                <Gamepad2 className="size-4" />{" "}
-                {t(gameChat.on ? "chat.game.leave" : "chat.game.enter")}
-              </Button>
-            )}
-            {connected ? (
-              <DisconnectChat />
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                loading={connecting}
-                onClick={() => void doConnect()}
-                title={
-                  IS_TAURI && !configured
-                    ? t("chat.action.connect.needChannel")
-                    : undefined
-                }
-              >
-                {!connecting && <Wifi className="size-4" />} {connectLabel}
-              </Button>
-            )}
-          </div>
-        }
-      />
-
-      <Card className="mb-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            {Object.keys(statuses).length === 0 ? (
-              <span className="text-sm font-semibold text-ink-muted">
-                {connected
-                  ? t("chat.status.connecting")
-                  : configured
-                    ? (s.chatAutoConnect ?? true)
-                      ? t("chat.status.ready.auto")
-                      : t("chat.status.ready")
-                    : t("chat.status.empty")}
-              </span>
-            ) : (
-              Object.entries(statuses).map(([key, st]) => (
-                <Tooltip
-                  key={key}
-                  content={t("chat.status.tooltip", {
-                    source: st.source,
-                    explain: statusExplain(t, st.platform, st.status),
-                  })}
-                >
-                  <button
-                    type="button"
-                    className="flex cursor-help items-center gap-1.5 text-sm"
-                  >
-                    <PlatformGlyph id={st.platform as ChatPlatform} size={16} />
-                    <span
-                      className={cn(
-                        "size-2 rounded-full",
-                        statusDot(st.status),
-                      )}
-                      aria-hidden
-                    />
-                    <span className="text-ink-muted">{st.source}</span>
-                    <ModeChips modes={chatSide[key]?.modes} />
-                    {st.status !== "connected" ? (
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-faint">
-                        {statusLabel(t, st.status)}
-                      </span>
-                    ) : (
-                      <span className="sr-only">
-                        {statusLabel(t, st.status)}
-                      </span>
-                    )}
-                  </button>
-                </Tooltip>
-              ))
-            )}
-            {connected && hasErrored && (
-              <Button
-                variant="subtle"
-                size="sm"
-                loading={reconnecting}
-                onClick={() => void reconnect()}
-                title={t("chat.action.reconnect.title")}
-              >
-                {!reconnecting && <RefreshCw className="size-3.5" />}{" "}
-                {t("chat.action.reconnect")}
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-3">
-            {showAudience(viewers) && (s.chatShowViewers ?? true) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSettings({ chatShowViewers: false });
-                  toast.action(
-                    t("chat.viewers.hidden"),
-                    t("chat.viewers.undo"),
-                    () => setSettings({ chatShowViewers: true }),
-                  );
-                }}
-                className="flex items-center gap-1.5 text-sm font-bold text-ink-muted transition-colors hover:text-ink"
-                title={
-                  audienceTooltip(viewers.items, { t, fmt }) +
-                  "\n" +
-                  t("chat.viewers.tooltip.hide")
-                }
-              >
-                <Eye className="size-4 text-brass" />
-                {t("chat.viewers.count", { n: audienceTotal(viewers, fmt) })}
-              </button>
-            )}
-            <Button
-              variant={configured ? "ghost" : "primary"}
-              size="sm"
-              onClick={() => setShowConfig(true)}
-            >
-              <Settings2 className="size-4" /> {t("chat.action.configure")}
-            </Button>
-          </div>
-        </div>
-        {(s.chatShowViewers ?? true) && (
-          <AudienceDetails items={viewers.items} />
-        )}
-      </Card>
-
-      {showConfig && (
-        <Modal
-          title={t("chat.config.title")}
-          onClose={() => setShowConfig(false)}
-          className="max-w-2xl rounded-xl bg-surface p-5 pop"
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <h3 id="chatcfg-title" className="text-xl">
-              {t("chat.config.title")}
-            </h3>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowConfig(false)}
-              aria-label={t("encoding.close")}
-            >
-              <X className="size-4" />
-            </Button>
-          </div>
-          <RTabs.Root
-            value={configTab}
-            onValueChange={(v) => setConfigTab(v as ConfigTab)}
-          >
-            <RTabs.List className="mb-4 flex flex-wrap gap-2">
-              {CONFIG_TABS.map((tab) => {
-                const Icon = tab.icon;
-                return (
-                  <RTabs.Trigger
-                    key={tab.id}
-                    value={tab.id}
-                    className={cn(
-                      "inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 font-display text-sm font-bold transition",
-                      "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink",
-                      "data-[state=active]:bg-brass data-[state=active]:text-brass-ink data-[state=active]:pop-brass",
-                    )}
-                  >
-                    <Icon className="size-4" strokeWidth={2.4} />{" "}
-                    {t(tab.labelKey)}
-                  </RTabs.Trigger>
-                );
-              })}
-            </RTabs.List>
-
-            <RTabs.Content value="canais">
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
-                    {t("chat.channels.section")}
-                  </span>
-                  <Button
-                    variant={adding ? "ghost" : "subtle"}
-                    size="sm"
-                    onClick={() => setAdding((v) => !v)}
-                  >
-                    {adding ? (
-                      <X className="size-3.5" />
-                    ) : (
-                      <Plus className="size-3.5" />
-                    )}
-                    {adding ? t("chat.common.cancel") : t("chat.channels.add")}
-                  </Button>
-                </div>
-
-                {adding && (
-                  <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-2 p-2">
-                    <span className="px-1 text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-                      {t("chat.channels.which")}
-                    </span>
-                    {CHAT_PROVIDERS.map((p) => (
-                      <button
-                        key={p.id}
-                        onClick={() => {
-                          addSource(p.id);
-                          setAdding(false);
-                        }}
-                        className="flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-1.5 text-xs font-bold ring-1 ring-border transition hover:-translate-y-px hover:text-ink"
-                      >
-                        <PlatformGlyph id={p.id} size={18} />
-                        {p.name}
-                        {p.experimental && (
-                          <ExperimentalBadge className="ml-0.5 scale-90" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {accountSuggestions.length > 0 && (
-                  <div className="mb-2 flex flex-col gap-1.5 rounded-md bg-surface-2 p-2">
-                    <span className="px-1 text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-                      {t("chat.channels.fromAccounts")}
-                    </span>
-                    {accountSuggestions.map((channel) => (
-                      <div
-                        key={`${channel.platform}:${channel.value}`}
-                        className="flex items-center gap-2 px-1"
-                      >
-                        <PlatformGlyph id={channel.platform} size={18} />
-                        <span className="min-w-0 flex-1 truncate text-sm">
-                          {channel.name || channel.value}
-                        </span>
-                        <Button
-                          variant="subtle"
-                          size="sm"
-                          onClick={() => addAccountSource(channel)}
-                        >
-                          <Plus className="size-3.5" />{" "}
-                          {t("chat.channels.fromAccounts.add")}
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {sources.length === 0 ? (
-                  <div className="rounded-md border-2 border-dashed border-border bg-surface-2 px-3 py-5 text-center text-sm text-ink-muted">
-                    {bold(t, "chat.channels.empty")}
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {sources.map((src) => (
-                      <SourceCard
-                        key={src.id}
-                        src={src}
-                        onChange={(p) => updateSource(src.id, p)}
-                        onRemove={() => removeSource(src.id)}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {/* Alert-only setups also auto-connect, so they must expose this toggle. */}
-                {(sources.length > 0 || alertSources.length > 0) && (
-                  <div className="mt-3 border-t border-border-soft pt-3">
-                    <ToggleRow
-                      icon={Wifi}
-                      label={t("chat.autoconnect.label")}
-                      hint={t("chat.autoconnect.hint")}
-                      checked={s.chatAutoConnect ?? true}
-                      onChange={(v) => setSettings({ chatAutoConnect: v })}
-                    />
-                  </div>
-                )}
-
-                {CHAT_PROVIDERS.map((p) => {
-                  const Settings = CHAT_UI[p.id]?.ChannelSettings;
-                  return Settings &&
-                    sources.some((x) => x.platform === p.id) ? (
-                    <Settings key={p.id} />
-                  ) : null;
-                })}
-              </div>
-            </RTabs.Content>
-
-            <RTabs.Content value="alertas">
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wide text-ink-faint">
-                    {t("chat.alertsrc.section")}
-                  </span>
-                  <Button
-                    variant={addingAlert ? "ghost" : "subtle"}
-                    size="sm"
-                    onClick={() => setAddingAlert((v) => !v)}
-                  >
-                    {addingAlert ? (
-                      <X className="size-3.5" />
-                    ) : (
-                      <Plus className="size-3.5" />
-                    )}
-                    {addingAlert
-                      ? t("chat.common.cancel")
-                      : t("chat.alertsrc.add")}
-                  </Button>
-                </div>
-                <p className="mb-2 text-[11px] text-ink-faint">
-                  {bold(t, "chat.alertsrc.lede")}
-                </p>
-
-                {addingAlert && (
-                  <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-surface-2 p-2">
-                    <span className="px-1 text-[11px] font-bold uppercase tracking-wide text-ink-faint">
-                      {t("chat.channels.which")}
-                    </span>
-                    {(["streamlabs", "streamelements"] as const).map((k) => (
-                      <button
-                        key={k}
-                        onClick={() => {
-                          addAlertSource(k);
-                          setAddingAlert(false);
-                        }}
-                        className="flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-1.5 text-xs font-bold ring-1 ring-border transition hover:-translate-y-px hover:text-ink"
-                      >
-                        <Bell className="size-3.5 text-brass" />
-                        {ALERT_META[k].label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {alertSources.length === 0 ? (
-                  <div className="rounded-md border-2 border-dashed border-border bg-surface-2 px-3 py-4 text-center text-xs text-ink-muted">
-                    {bold(t, "chat.alertsrc.empty")}
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-2">
-                    {alertSources.map((src) => (
-                      <AlertSourceCard
-                        key={src.id}
-                        src={src}
-                        status={
-                          alertStatuses[src.name.trim() || src.kind]?.status
-                        }
-                        onChange={(p) => updateAlertSource(src.id, p)}
-                        onRemove={() => removeAlertSource(src.id)}
-                        onToken={(token) => setAlertToken(src.id, token)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </RTabs.Content>
-
-            <RTabs.Content value="overlays">
-              <OverlayCard settings={s} setSettings={setSettings} />
-            </RTabs.Content>
-
-            <RTabs.Content value="conta">
-              {!IS_TAURI ? (
-                <p className="text-xs text-ink-muted">
-                  {t("chat.account.desktopOnly")}
-                </p>
-              ) : listedAccounts.length === 0 ? (
-                <p className="text-xs text-ink-muted">
-                  {bold(t, "chat.account.needChannel")}
-                </p>
-              ) : (
-                <>
-                  {oauthBrokerError && (
-                    <p className="mb-2 rounded-md border-2 border-warn/40 bg-warn/10 px-3 py-2 text-[11px] leading-relaxed text-ink-muted">
-                      {t("chat.account.brokerError", {
-                        error: oauthBrokerError,
-                      })}
-                    </p>
-                  )}
-                  {/* Keep data-use disclosure visible during authorization. */}
-                  <p className="mb-2 text-[11px] leading-relaxed text-ink-faint">
-                    {privacyBefore}
-                    <LegalLink href={legalUrl(locale, "privacy")}>
-                      {t("chat.account.privacy.link")}
-                    </LegalLink>
-                    {privacyAfter}
-                  </p>
-                  <div className="flex flex-col gap-2">
-                    {listedAccounts.map((id) => {
-                      const Panel = ACCOUNT_UI[id]?.AccountPanel;
-                      return Panel && <Panel key={id} />;
-                    })}
-                  </div>
-                  <p className="mt-3 text-[11px] text-ink-faint">
-                    {bold(t, "chat.account.footer")}
-                  </p>
-                </>
-              )}
-            </RTabs.Content>
-
-            <RTabs.Content value="exibicao">
-              <div>
-                <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-ink-faint">
-                  {t("chat.display.section")}
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <ToggleRow
-                    icon={Smile}
-                    label={t("chat.display.emotes")}
-                    hint={t("chat.display.emotes.hint")}
-                    checked={view.emotes}
-                    onChange={(v) => setSettings({ chatShowEmotes: v })}
-                  />
-                  <ToggleRow
-                    icon={BadgeCheck}
-                    label={t("chat.display.badges")}
-                    hint={t("chat.display.badges.hint")}
-                    checked={view.badges}
-                    onChange={(v) => setSettings({ chatShowBadges: v })}
-                  />
-                  <ToggleRow
-                    icon={Tv2}
-                    label={t("chat.display.platform")}
-                    hint={t("chat.display.platform.hint")}
-                    checked={view.platform}
-                    onChange={(v) => setSettings({ chatShowPlatform: v })}
-                  />
-                  <ToggleRow
-                    icon={AtSign}
-                    label={t("chat.display.source")}
-                    hint={t("chat.display.source.hint")}
-                    checked={view.source}
-                    onChange={(v) => setSettings({ chatShowSource: v })}
-                  />
-                  <ToggleRow
-                    icon={Clock}
-                    label={t("chat.display.timestamps")}
-                    hint={t("chat.display.timestamps.hint")}
-                    checked={view.timestamps}
-                    onChange={(v) => setSettings({ chatShowTimestamps: v })}
-                  />
-                  <ToggleRow
-                    icon={Eye}
-                    label={t("chat.display.viewers")}
-                    hint={t("chat.display.viewers.hint")}
-                    checked={s.chatShowViewers ?? true}
-                    onChange={(v) => setSettings({ chatShowViewers: v })}
-                  />
-                </div>
-                <div className="mt-3 flex items-center gap-3 border-t border-border-soft pt-3">
-                  <span className="shrink-0 text-sm font-semibold text-ink-muted">
-                    {t("chat.display.chatFontSize")}
-                  </span>
-                  <Slider
-                    className="ml-auto max-w-52 flex-1"
-                    value={s.chatFontSize ?? 14}
-                    min={8}
-                    max={44}
-                    onChange={(v) => setSettings({ chatFontSize: v })}
-                    onPreview={setFontPreview}
-                    suffix="px"
-                    aria-label={t("chat.display.chatFontSize")}
-                  />
-                </div>
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="shrink-0 text-sm font-semibold text-ink-muted">
-                    {t("chat.display.alertFontSize")}
-                  </span>
-                  <Slider
-                    className="ml-auto max-w-52 flex-1"
-                    value={s.alertFontSize ?? 14}
-                    min={8}
-                    max={44}
-                    onChange={(v) => setSettings({ alertFontSize: v })}
-                    onPreview={setAlertFontPreview}
-                    suffix="px"
-                    aria-label={t("chat.display.alertFontSize")}
-                  />
-                </div>
-              </div>
-            </RTabs.Content>
-          </RTabs.Root>
-        </Modal>
-      )}
-
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        {showFilters && (
-          <span className="text-xs font-bold text-ink-muted">
-            {t("chat.feed.see")}
-          </span>
-        )}
-        {showFilters &&
-          feedPlatforms.map((p) => {
-            const platStatuses = Object.values(statuses).filter(
-              (st) => st.platform === p,
-            );
-            const worst = platStatuses.find((st) => st.status === "error")
-              ? "error"
-              : platStatuses.find((st) => st.status === "connecting")
-                ? "connecting"
-                : platStatuses.find((st) => st.status === "connected")
-                  ? "connected"
-                  : null;
-            const platViewers = viewers.items
-              .filter(
-                (item) =>
-                  item.platform === p &&
-                  typeof item.viewers === "number" &&
-                  item.viewers > 0,
-              )
-              .reduce((sum, item) => sum + (item.viewers ?? 0), 0);
-            return (
-              <FilterChip
-                key={p}
-                id={p}
-                label={chatProvider(p)?.name ?? p}
-                on={filter[p]}
-                dotClass={worst ? statusDot(worst) : undefined}
-                viewers={
-                  (s.chatShowViewers ?? true) && platViewers > 0
-                    ? fmt.num(platViewers)
-                    : null
-                }
-                onClick={() => setFilter((f) => ({ ...f, [p]: !f[p] }))}
-              />
-            );
-          })}
+    <div className="mx-auto flex h-full w-full max-w-5xl flex-col pb-4">
+      <header className="flex items-center gap-2">
+        <h2 className="flex-1 text-3xl">{t("chat.header.title")}</h2>
         {isLive && (
-          <Button
-            variant="subtle"
-            size="sm"
-            loading={marking}
-            disabled={marking}
-            title={t("chat.markMoment.title")}
-            onClick={() => {
-              if (marking) return;
-              setMarking(true);
-              void saveMarker({ t, locale }).finally(() => setMarking(false));
-            }}
+          // The menu keeps this button, except in a window too short for it.
+          <IconButton
+            label={t("chat.markMoment")}
+            onClick={() => void saveMarker({ t, locale })}
+            className="hidden size-10 bg-surface-2 [@media(max-height:719px)]:grid"
           >
-            {!marking && <MapPin className="size-3.5 text-brass" />}{" "}
-            {t("chat.markMoment")}
+            <MapPin className="size-4" />
+          </IconButton>
+        )}
+        {IS_TAURI && (
+          <Button
+            onClick={() => void api.openChatWindow().catch(report)}
+            title={t("chat.action.popout.title")}
+          >
+            <PictureInPicture2 className="size-4" /> {t("chat.action.popout")}
           </Button>
         )}
-        <Button
-          className="ml-auto"
-          variant={questionsOpen ? "primary" : "ghost"}
-          size="sm"
-          aria-expanded={questionsOpen}
-          onClick={() => setQuestionsOpen(!questionsOpen)}
+        {!gameChat.available && gameChat.x11 !== null && <ReopenForGame />}
+        {gameChat.available && (
+          <Button
+            variant={gameChat.on ? "primary" : "subtle"}
+            onClick={() => void api.setGameChat(!gameChat.on).catch(report)}
+            title={t(GAME_CHAT_TITLE)}
+          >
+            <Gamepad2 className="size-4" />{" "}
+            {t(gameChat.on ? "chat.game.leave" : "chat.game.enter")}
+          </Button>
+        )}
+        <Popup
+          menu
+          label={t("chat.menu")}
+          trigger={(button) => (
+            <IconButton
+              label={t("chat.menu")}
+              {...button}
+              className="size-10 bg-surface-2"
+            >
+              <Settings2 className="size-[18px]" />
+            </IconButton>
+          )}
         >
-          {listening ? (
-            <Headphones className="size-4" />
+          {CONFIG_TABS.map(({ id, icon, labelKey }) => (
+            <MenuItem key={id} icon={icon} onClick={() => setConfigTab(id)}>
+              {t(labelKey)}
+            </MenuItem>
+          ))}
+          <hr className="my-1 border-border-soft" />
+          <MenuItem icon={Trash2} onClick={() => clearChat(t)}>
+            {t("chat.clear")}
+          </MenuItem>
+          {connected ? (
+            <MenuItem icon={WifiOff} onClick={() => setDisconnecting(true)}>
+              {t("chat.action.disconnect")}
+            </MenuItem>
           ) : (
-            <MessagesSquare className="size-4" />
+            <MenuItem icon={Wifi} onClick={connectChat}>
+              {connectLabel}
+            </MenuItem>
           )}
-          {t("questions.title")}
-          {listening && (
-            <span className="sr-only">{t("questions.active")}</span>
-          )}
-        </Button>
-        <Button
-          variant={showAlerts ? "primary" : "ghost"}
-          size="sm"
-          aria-expanded={showAlerts}
-          className={cn(alertPulse && "animate-pulse text-brass")}
-          onClick={() => {
-            setAlertPulse(false);
-            setQuestionsOpen(false);
-            setSettings({ chatShowAlertsPanel: !showAlerts });
-          }}
-          title={alertPulse ? t("chat.alerts.newPulse") : undefined}
-        >
-          <Bell className="size-4" />{" "}
-          <AlertCountLabel>
-            {(n) =>
-              n > 0
-                ? t("chat.alerts.button.count", { n })
-                : t("chat.alerts.button")
-            }
-          </AlertCountLabel>
-        </Button>
-        <Button
-          variant={clearChatStep.armed ? "danger" : "ghost"}
-          size="sm"
-          onClick={() => {
-            if (!clearChatStep.confirm()) return;
-            clearChat();
-          }}
-        >
-          <Trash2 className="size-4" />{" "}
-          {clearChatStep.armed ? t("chat.clear.confirm") : t("chat.clear")}
-        </Button>
-      </div>
+        </Popup>
+      </header>
 
-      <div
-        className={cn(
-          "flex min-h-0 flex-1 gap-3",
-          questionsOpen
-            ? "flex-col-reverse @min-[46rem]:flex-row"
-            : "flex-col @min-[60rem]:flex-row",
-        )}
-      >
-        <Card
-          className={cn(
-            "flex h-[clamp(20rem,55vh,52rem)] min-h-0 min-w-0 flex-col overflow-hidden p-0",
-            questionsOpen ? "@min-[46rem]:flex-1" : "@min-[60rem]:flex-1",
-          )}
+      <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface">
+        <ChatBar
+          chat={chat}
+          audience={audience}
+          connecting={connecting}
+          onReconnect={() => void connect()}
+          search={search}
+          onSearch={setSearch}
+          details={
+            chat.platforms.length > 0 && (
+              <Popup
+                label={t("chat.channels.see")}
+                align="start"
+                className="w-80"
+                trigger={(button) => (
+                  <IconButton
+                    label={t("chat.channels.see")}
+                    {...button}
+                    className="size-8"
+                  >
+                    <ChevronDown className="size-4" />
+                  </IconButton>
+                )}
+              >
+                {(close) => (
+                  <ChannelList
+                    platforms={chat.platforms}
+                    connected={connected}
+                    connectLabel={connectLabel}
+                    connecting={connecting}
+                    onConnect={() => void connect()}
+                  >
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        close();
+                        openChannels();
+                      }}
+                      className="bg-surface-3"
+                    >
+                      {t("chat.channels.manage")}
+                    </Button>
+                  </ChannelList>
+                )}
+              </Popup>
+            )
+          }
         >
-          <LiveChatFeed
-            searchable
-            platformFilter={platformFilter}
-            view={view}
-            connected={connected}
-            className="flex-1"
-            onFontSize={(n) => setSettings({ chatFontSize: n })}
-            modLevel={modLevel}
-            onModerate={onModerate}
-            canReply={canReply}
-            onReply={startReply}
-            mentionHandles={mentionHandles}
-            disconnectedHint={
-              configured
-                ? t("chat.feed.hint.ready")
-                : offerAccounts
-                  ? t("chat.feed.hint.accounts")
-                  : t("chat.feed.hint.setup")
-            }
-            emptyAction={
-              offerAccounts ? (
-                <div className="flex flex-col items-center gap-3">
-                  <ul className="w-72 rounded-lg bg-surface-2 px-3 text-left">
-                    {accountSuggestions.map((channel) => (
-                      <li
-                        key={`${channel.platform}:${channel.value}`}
-                        className="flex items-center gap-2.5 border-b border-border-soft py-2.5 last:border-0"
-                      >
-                        <PlatformGlyph id={channel.platform} size={26} />
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {channel.name || channel.value}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button
-                    variant="primary"
-                    loading={connecting}
-                    onClick={() => void connectAccounts()}
-                  >
-                    {!connecting && <Wifi className="size-4" />}{" "}
-                    {t("chat.feed.accounts.connect")}
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfigTab("canais");
-                      setShowConfig(true);
-                    }}
-                    className="inline-flex min-h-6 items-center text-xs font-bold text-brass hover:underline"
-                  >
-                    {t("chat.feed.accounts.other")}
-                  </button>
-                </div>
-              ) : configured ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  loading={connecting}
-                  onClick={() => void doConnect()}
-                >
-                  {!connecting && <Wifi className="size-4" />} {connectLabel}
-                </Button>
-              ) : (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setConfigTab("canais");
-                    setShowConfig(true);
-                  }}
-                >
-                  <Plus className="size-4" /> {t("chat.channels.add")}
-                </Button>
-              )
-            }
+          <QuestionsButton
+            filter={chat.filter}
+            label={t("questions.tab")}
+            on={questions}
+            onClick={() => setQuestions(!questions)}
           />
-        </Card>
-        {questionsOpen && (
-          <div className="grid h-[clamp(20rem,55vh,52rem)] min-w-0 shrink-0 grid-rows-[minmax(0,1fr)] @min-[46rem]:w-[45%] @min-[60rem]:w-[24rem]">
-            <QuestionsPanel
-              filter={platformFilter}
-              onClose={() => setQuestionsOpen(false)}
+          <AlertsButton
+            label={t("chat.alerts.button")}
+            on={showAlerts}
+            stopped={stopped}
+            onClick={() => {
+              setQuestions(false);
+              setSettings({ chatShowAlertsPanel: !showAlerts });
+            }}
+          />
+        </ChatBar>
+
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <DisconnectedLine
+              label={connectLabel}
+              connecting={connecting}
+              onConnect={connectChat}
             />
-          </div>
-        )}
-        {showAlerts && (
-          <Card className="flex h-64 min-w-0 shrink-0 @min-[60rem]:h-[clamp(20rem,55vh,52rem)] @min-[60rem]:w-72 flex-col overflow-hidden p-0">
-            <div className="flex items-center justify-between border-b-2 border-border-soft px-3 py-2">
-              <span className="flex items-center gap-1.5 font-display text-sm font-extrabold">
-                <Bell className="size-4 text-brass" /> {t("chat.alerts.button")}
-              </span>
-              <button
-                onClick={() => {
-                  if (!clearAlertsStep.confirm()) return;
-                  clearAlerts();
-                }}
-                className={cn(
-                  "grid h-8 min-w-8 place-items-center rounded px-1 text-xs font-bold transition-colors",
-                  clearAlertsStep.armed
-                    ? "text-bad"
-                    : "text-ink-faint hover:text-bad",
-                )}
-                title={
-                  clearAlertsStep.armed
-                    ? t("chat.alerts.clear.confirmTitle")
-                    : t("chat.alerts.clear.title")
-                }
-                aria-label={
-                  clearAlertsStep.armed
-                    ? undefined
-                    : t("chat.alerts.clear.title")
-                }
-              >
-                {clearAlertsStep.armed ? (
-                  t("chat.alerts.clear.confirmLabel")
-                ) : (
-                  <Trash2 className="size-3.5" />
-                )}
-              </button>
-            </div>
-            {downAlertSources.length > 0 && (
-              <div
-                role="status"
-                className="flex flex-col gap-1 border-b-2 border-border-soft bg-warn/10 px-3 py-1.5 text-[11px] text-ink-muted"
-              >
-                {downAlertSources.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => {
-                      setConfigTab("alertas");
-                      setShowConfig(true);
-                    }}
-                    className="flex items-start gap-1.5 text-left font-semibold hover:underline"
-                  >
-                    <TriangleAlert className="mt-px size-3.5 shrink-0 text-warn" />
-                    <span>{t("chat.alerts.sourceDown", { source: name })}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <LiveAlertsFeed
+            <LiveChatFeed
+              search={search ?? undefined}
+              platformFilter={chat.filter}
+              view={view}
+              connected={connected}
               className="flex-1"
-              fontSize={alertFontPreview ?? s.alertFontSize ?? 14}
+              onFontSize={(chatFontSize) => setSettings({ chatFontSize })}
+              modLevel={modLevel}
+              onModerate={onModerate}
+              canReply={canReply}
+              onReply={startReply}
+              mentionHandles={mentionHandles}
+              emptyTitle={
+                configured || connected ? undefined : t("chat.status.empty")
+              }
+              disconnectedHint={t(
+                suggestions.length > 0
+                  ? "chat.feed.hint.accounts"
+                  : !configured
+                    ? "chat.feed.hint.setup"
+                    : (settings.chatAutoConnect ?? true)
+                      ? "chat.status.ready.auto"
+                      : "chat.feed.hint.ready",
+              )}
+              emptyAction={
+                <ConnectOffer
+                  suggestions={suggestions}
+                  configured={configured}
+                  connectLabel={connectLabel}
+                  connecting={connecting}
+                  onConnect={() => void connect()}
+                  onChannels={openChannels}
+                />
+              }
             />
-          </Card>
-        )}
+            {IS_TAURI && (
+              <ChatComposer
+                replyTo={replyTo}
+                onReply={setReplyTo}
+                inputRef={composerRef}
+                onSignIn={canSignIn ? () => setConfigTab("conta") : undefined}
+              />
+            )}
+          </div>
+          {questions && (
+            <div className="flex w-[45%] max-w-96 shrink-0 border-l border-border-soft">
+              <QuestionsPanel
+                filter={chat.filter}
+                onClose={() => setQuestions(false)}
+              />
+            </div>
+          )}
+          {showAlerts && (
+            <div className="flex w-80 shrink-0 flex-col border-l border-border-soft">
+              {stopped.map((source) => (
+                <button
+                  key={source}
+                  type="button"
+                  onClick={() => setConfigTab("alertas")}
+                  className="flex min-h-9 shrink-0 items-center gap-2 border-b border-border-soft bg-warn/10 px-3 py-1 text-left text-xs font-semibold text-ink hover:bg-warn/20"
+                >
+                  <TriangleAlert
+                    className="size-4 shrink-0 text-warn"
+                    aria-hidden
+                  />
+                  {t("chat.alerts.sourceDown", { source })}
+                </button>
+              ))}
+              <LiveAlertsFeed
+                className="flex-1"
+                fontSize={alertFontPreview ?? settings.alertFontSize ?? 14}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
-      {IS_TAURI && (
-        <ChatComposer
-          replyTo={replyTo}
-          onReply={setReplyTo}
-          inputRef={composerRef}
+      {configTab && (
+        <ChatConfig
+          tab={configTab}
+          onTab={setConfigTab}
+          onClose={() => setConfigTab(null)}
+          view={view}
+          channelLocked={sharedPlatform}
+          onFontPreview={setFontPreview}
+          onAlertFontPreview={setAlertFontPreview}
         />
       )}
-
-      {IS_TAURI && sendableSources.length === 0 && canLoginSomewhere && (
-        <button
-          onClick={() => {
-            setConfigTab("conta");
-            setShowConfig(true);
-          }}
-          className="mt-3 flex w-full items-center gap-2 rounded-md bg-surface-2 px-3 py-2 text-sm text-ink-muted ring-1 ring-border transition-colors hover:text-ink"
-        >
-          <LogIn className="size-4 shrink-0 text-brass" />
-          <span>{bold(t, "chat.login.prompt")}</span>
-          <span className="ml-auto shrink-0 text-xs font-bold text-brass">
-            {t("chat.login.prompt.cta")}
-          </span>
-        </button>
+      {disconnecting && (
+        <DisconnectDialog onClose={() => setDisconnecting(false)} />
       )}
     </div>
   );

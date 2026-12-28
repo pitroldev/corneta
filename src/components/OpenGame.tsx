@@ -11,7 +11,7 @@ import { joinNames } from "../lib/readiness";
 import { toast } from "../lib/toast";
 import { errMsg } from "../lib/utils";
 import { accountProvider } from "../platforms";
-import { AlertCard } from "./AlertCard";
+import { NoticeLine } from "./NoticeLine";
 import { Button } from "./ui";
 
 /** Looks for a new game while mounted. */
@@ -35,104 +35,58 @@ function useAnswer() {
   };
 }
 
-function useWhere() {
+/** Asks once whether the live follows the game that has just opened, and says where it did. */
+export function OpenGameNotice({ className }: { className?: string }) {
   const { t, locale } = useI18n();
-  const changed = useOpenGame((s) => s.changed);
-  if (!changed) return null;
-  const names = changed.platforms.map((id) => {
-    const provider = accountProvider(id)!;
-    return locale === "pt-BR" ? provider.pt.on : provider.name;
-  });
-  return {
-    title: t("golive.game.changed", { game: changed.game }),
-    where: t("golive.game.where", { platforms: joinNames(names, t) }),
-  };
-}
-
-export function OpenGameCard() {
-  const { t } = useI18n();
   const offer = useOpenGame((s) => s.offer);
   const busy = useOpenGame((s) => s.busy);
-  const changed = useWhere();
+  const changed = useOpenGame((s) => s.changed);
   const accept = useAnswer();
-  if (changed)
+  if (changed) {
+    const names = changed.platforms.map((id) => {
+      const { pt, name } = accountProvider(id)!;
+      return locale === "pt-BR" ? pt.on : name;
+    });
     return (
-      <AlertCard
+      <NoticeLine
         tone="ok"
         icon={Check}
-        title={changed.title}
-        body={changed.where}
-      />
+        title={t("golive.game.changed", { game: changed.game })}
+        className={className}
+      >
+        {t("golive.game.where", { platforms: joinNames(names, t) })}
+      </NoticeLine>
     );
+  }
   if (!offer) return null;
   return (
-    <AlertCard
+    <NoticeLine
       tone="brass"
       icon={Gamepad2}
       title={t("golive.game.opened", { game: offer.name })}
-      body={t("golive.game.ask")}
+      className={className}
+      actions={
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={keepCategory}
+          >
+            {t("golive.game.notNow")}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={busy}
+            onClick={() => void accept()}
+          >
+            {t("golive.game.change")}
+          </Button>
+        </>
+      }
     >
-      <Button
-        variant="primary"
-        size="sm"
-        loading={busy}
-        disabled={busy}
-        onClick={() => void accept()}
-      >
-        {t("golive.game.change")}
-      </Button>
-      <Button variant="ghost" size="sm" disabled={busy} onClick={keepCategory}>
-        {t("golive.game.notNow")}
-      </Button>
-    </AlertCard>
-  );
-}
-
-/** The same question in one line, for the screens without the card. */
-export function OpenGameNotice() {
-  const { t } = useI18n();
-  const offer = useOpenGame((s) => s.offer);
-  const busy = useOpenGame((s) => s.busy);
-  const changed = useWhere();
-  const accept = useAnswer();
-  if (changed)
-    return (
-      <div
-        role="status"
-        className="flex min-h-9 shrink-0 items-center gap-1.5 bg-ok/15 px-3 text-sm font-bold text-ok"
-      >
-        <Check className="size-4 shrink-0" strokeWidth={2.8} />
-        <span className="truncate">
-          {changed.title} · {changed.where}
-        </span>
-      </div>
-    );
-  if (!offer) return null;
-  return (
-    <div
-      role="status"
-      className="flex min-h-9 shrink-0 items-center gap-3 bg-brass/15 px-3 text-sm font-bold text-brass"
-    >
-      <Gamepad2 className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">
-        {t("golive.game.line", { game: offer.name })}
-      </span>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void accept()}
-        className="min-h-7 shrink-0 rounded-sm bg-brass px-2.5 font-display text-xs font-bold text-brass-ink disabled:opacity-60"
-      >
-        {t("golive.game.change")}
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={keepCategory}
-        className="min-h-7 shrink-0 text-xs text-ink-muted hover:text-ink"
-      >
-        {t("golive.game.notNow")}
-      </button>
-    </div>
+      {t("golive.game.ask")}
+    </NoticeLine>
   );
 }

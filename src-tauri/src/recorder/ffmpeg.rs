@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -114,18 +115,16 @@ pub async fn run(
                 return;
             }
         };
-        crate::job::adopt_pid(child.pid());
+        let pid = child.pid();
+        crate::job::adopt_pid(pid);
         {
             let st = app.state::<AppState>();
-            st.engine
-                .lock()
-                .unwrap()
-                .ffmpegs
-                .insert(RECORDER_KEY.into(), child);
+            let children = &mut st.engine.lock().unwrap().ffmpegs;
+            put_recorder(children, child, |child| child.pid());
         }
         // Stop may drain the child map between spawn and insert; kill a child inserted after cancellation.
         if !running.load(Ordering::Relaxed) {
-            take_and_kill(&app);
+            take_and_kill(&app, &running, pid);
             break;
         }
 
@@ -160,6 +159,7 @@ pub async fn run(
                                 codec.as_str(),
                                 false,
                             );
+                            crate::commands::set_recording(&app, &running, true);
                             budget.earned();
                         }
                         if let Some(sync_out) = act.sync_out_ms {
@@ -207,6 +207,7 @@ pub async fn run(
                             codec.as_str(),
                             true,
                         );
+                        crate::commands::set_recording(&app, &running, true);
                         progress.estimate_anchor();
                         toast(&app, "estimatedAnchor", None);
                     }
@@ -222,7 +223,7 @@ pub async fn run(
             }
         }
 
-        take_and_kill(&app);
+        take_and_kill(&app, &running, pid);
         let stopping = !running.load(Ordering::Relaxed);
         let closed_with = domain::final_reason(stopping, reason);
         let outcome =
@@ -280,11 +281,36 @@ pub async fn run(
     }
 }
 
-fn take_and_kill(app: &AppHandle) {
+/// A live can start while the recorder of the last one still closes its file. That one leaves the
+/// shared key, and stays within reach of the task that waits for it.
+pub(super) fn put_recorder<C>(
+    children: &mut HashMap<String, C>,
+    child: C,
+    pid: impl Fn(&C) -> u32,
+) {
+    if let Some(older) = children.insert(RECORDER_KEY.into(), child) {
+        children.insert(format!("{RECORDER_KEY}:{}", pid(&older)), older);
+    }
+}
+
+pub(super) fn take_recorder<C>(
+    children: &mut HashMap<String, C>,
+    own: u32,
+    pid: impl Fn(&C) -> u32,
+) -> Option<C> {
+    let retired = format!("{RECORDER_KEY}:{own}");
+    let key = [RECORDER_KEY, retired.as_str()]
+        .into_iter()
+        .find(|key| children.get(*key).is_some_and(|child| pid(child) == own))?;
+    children.remove(key)
+}
+
+fn take_and_kill(app: &AppHandle, running: &Arc<AtomicBool>, pid: u32) {
+    crate::commands::set_recording(app, running, false);
     let child = {
         let st = app.state::<AppState>();
-        let mut eng = st.engine.lock().unwrap();
-        eng.ffmpegs.remove(RECORDER_KEY)
+        let children = &mut st.engine.lock().unwrap().ffmpegs;
+        take_recorder(children, pid, |child| child.pid())
     };
     if let Some(c) = child {
         crate::commands::kill_sidecar(c);

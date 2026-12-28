@@ -113,7 +113,7 @@ pub(crate) fn chat_window(
     let mut window =
         tauri::WebviewWindowBuilder::new(app, "chat", tauri::WebviewUrl::App(page.into()))
             .title(Msg::WindowChatPopoutTitle.now())
-            .inner_size(380.0, 600.0)
+            .inner_size(380.0, 640.0)
             .min_inner_size(least.0, least.1)
             .resizable(true)
             .always_on_top(true)

@@ -117,11 +117,11 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         TcpStream::connect((HOST, engine::MEDIAMTX_API_PORT)).is_ok()
     });
     assert_eq!(
-        check(HOST, port, "incorrect-fixture-password", server).error_code,
+        check(HOST, port, "incorrect-fixture-password", &url).error_code,
         Some(ConnFailure::AuthenticationFailed)
     );
     autoconfigure(HOST, port, &password, server, key).map_err(String::from)?;
-    let status = check(HOST, port, &password, server);
+    let status = check(HOST, port, &password, &url);
     assert!(status.reachable && status.pointing_at_corneta);
     assert_eq!((status.width, status.height), (320, 180));
     let service = request(&mut socket, "GetStreamServiceSettings", "service")?;
@@ -130,7 +130,11 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         format!("rtmp://127.0.0.1:19401/live/{key}"),
         format!("{server}/another-fixture"),
     ] {
-        assert!(!set_rehearsal_stream(HOST, port, &password, &other, true).map_err(String::from)?);
+        assert!(!check(HOST, port, &password, &other).pointing_at_corneta);
+        assert_eq!(
+            set_stream(HOST, port, &password, &other, true, || true).map_err(String::from)?,
+            StreamChange::Elsewhere
+        );
         assert_eq!(
             request(&mut socket, "GetStreamStatus", "idle")?["outputActive"],
             false
@@ -139,7 +143,10 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
     let path = engine::ingest_path_name(&cfg);
     let program = engine::program_path_name(&cfg);
     let signal = || commands::mediamtx_paths_with_codec(&path, &program, false);
-    set_stream(HOST, port, &password, true).map_err(String::from)?;
+    assert_eq!(
+        set_stream(HOST, port, &password, &url, true, || true).map_err(String::from)?,
+        StreamChange::Changed
+    );
     let mut next_status = Instant::now();
     wait_for("Corneta to recognize OBS video", || {
         let (ready, bytes, _, codec) = signal();
@@ -152,18 +159,16 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         }
         ready && bytes > 0 && codec == Some(VideoCodec::H264)
     });
-    assert!(
-        !set_rehearsal_stream(HOST, port, &password, &url, true).map_err(String::from)?,
+    assert_eq!(
+        set_stream(HOST, port, &password, &url, true, || true).map_err(String::from)?,
+        StreamChange::Already,
         "A rehearsal must not claim an already running stream"
     );
-    assert!(!set_rehearsal_stream(
-        HOST,
-        port,
-        &password,
-        &format!("{server}/another-fixture"),
-        false
-    )
-    .map_err(String::from)?);
+    let other = format!("{server}/another-fixture");
+    assert_eq!(
+        set_stream(HOST, port, &password, &other, false, || true).map_err(String::from)?,
+        StreamChange::Elsewhere
+    );
     assert_eq!(
         request(&mut socket, "GetStreamStatus", "still-active")?["outputActive"],
         true
@@ -231,7 +236,7 @@ fn authenticated_obs_loopback() -> Result<(), Box<dyn std::error::Error>> {
         "Expected moving video"
     );
     assert!(peak > 100, "Expected an audible tone");
-    set_stream(HOST, port, &password, false).map_err(String::from)?;
+    set_stream(HOST, port, &password, &url, false, || true).map_err(String::from)?;
     wait_for("OBS to disconnect from Corneta", || !signal().0);
 
     let has = |list: &Value, key: &str| {

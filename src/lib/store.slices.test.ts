@@ -1,9 +1,17 @@
 import { hydratePopout, useChatStore } from "./store/chat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultConfig } from "./factory";
-import type { Alert, AppConfig, ChatMessage, ChatStatus } from "./types";
+import type {
+  Alert,
+  AppConfig,
+  ChatMessage,
+  ChatStatus,
+  EngineSnapshot,
+  EngineState,
+} from "./types";
 
 const mocks = vi.hoisted(() => ({
+  subscribe: vi.fn(),
   saveConfig: vi.fn(),
   clearKey: vi.fn(),
   accountLogout: vi.fn(),
@@ -112,6 +120,75 @@ describe("store slices preserve shared contracts", () => {
       expect(mocks.saveConfig).not.toHaveBeenCalled();
     },
   );
+
+  it("takes a removed platform back in its own profile, even after a look at another", async () => {
+    mocks.saveConfig.mockImplementation(async (config: AppConfig) => config);
+    const store = () => useStore.getState();
+    const ids = () => store().config!.targets.map(({ id }) => id);
+    const [first] = store().config!.profiles;
+    store().addProfile((n) => `Profile ${n}`);
+    const second = store().config!.activeProfileId;
+    const before = ids();
+    store().removeTarget(before[0]);
+    expect(ids()).toEqual(before.slice(1));
+
+    store().loadProfile(first.id);
+    const others = ids();
+    store().undoRemoveTarget();
+    expect(ids()).toEqual(others);
+
+    store().loadProfile(second);
+    store().undoRemoveTarget();
+    expect(ids()).toEqual(before);
+    store().undoRemoveTarget();
+    expect(ids()).toEqual(before);
+  });
+
+  it("starts a live without what the last one went through", () => {
+    let receive!: (snapshot: EngineSnapshot) => void;
+    mocks.subscribe.mockImplementation((callback) => {
+      receive = callback;
+      return () => {};
+    });
+    useStore.getState().bindEngine((key) => key);
+    const { snapshot } = useStore.getState();
+    const tell = (
+      state: EngineState,
+      droppedFrames: number,
+      bitrateKbps: number,
+    ) =>
+      receive({
+        ...snapshot,
+        state,
+        targets: {
+          a: {
+            targetId: "a",
+            name: "Twitch",
+            platformId: "twitch",
+            action: "copy",
+            ownChannel: true,
+            state: "live",
+            bitrateKbps,
+            fps: 60,
+            droppedFrames,
+            uptimeSec: 1,
+          },
+        },
+      });
+    tell("starting", 0, 0);
+    tell("live", 0, 6000);
+    tell("live", 30, 2000);
+    tell("stopped", 30, 2000);
+    expect(useStore.getState().losses.a).toHaveLength(1);
+    expect(useStore.getState().bitrates.a).toEqual([6000, 2000]);
+
+    tell("starting", 0, 0);
+    expect(useStore.getState().losses).toEqual({});
+    expect(useStore.getState().bitrates).toEqual({});
+    tell("live", 0, 5900);
+    expect(useStore.getState().losses).toEqual({});
+    expect(useStore.getState().bitrates.a).toEqual([5900]);
+  });
 
   it("applies another window's config without saving it back", () => {
     let receive!: (config: AppConfig) => void;
@@ -314,6 +391,49 @@ describe("store slices preserve shared contracts", () => {
         "streamkey:read",
       ]),
     );
+  });
+
+  it("counts each login after the first read, whatever tells about it first", async () => {
+    let hear: (who: string, event: { state: string }) => void = () => undefined;
+    mocks.subscribeAuthFlow.mockImplementation((callback) => {
+      hear = callback;
+      return () => undefined;
+    });
+    const read = async (youtube: boolean, kick: boolean) => {
+      mocks.authStatus.mockResolvedValue({ youtube, kick });
+      await useStore.getState().loadAuthStatus();
+    };
+    const counted = () => {
+      const { youtube, kick } = useStore.getState().signIns;
+      return [youtube, kick];
+    };
+    useStore.getState().bindAuthFlow(((key: string) => key) as never);
+    await read(true, false);
+    await read(true, false);
+    expect(counted()).toEqual([0, 0]);
+
+    mocks.accountLogout.mockResolvedValue({});
+    await useStore.getState().accountLogout("youtube");
+    await useStore.getState().accountLogin("youtube");
+    await useStore.getState().accountLogin("kick");
+    mocks.authStatus.mockResolvedValue({ youtube: false, kick: true });
+    hear("kick", { state: "connected" });
+    await vi.waitFor(() =>
+      expect(useStore.getState().chatLogin.youtube.state).toBe("out"),
+    );
+    expect(counted()).toEqual([0, 1]);
+    await read(true, true);
+    hear("youtube", { state: "connected" });
+    expect(counted()).toEqual([1, 1]);
+  });
+
+  it("counts a login even when the first read failed", async () => {
+    mocks.authStatus.mockRejectedValue(new Error("synthetic vault failure"));
+    await useStore.getState().loadAuthStatus();
+    await useStore.getState().accountLogin("kick");
+    mocks.authStatus.mockResolvedValue({ youtube: true, kick: true });
+    await useStore.getState().loadAuthStatus();
+    expect(useStore.getState().signIns).toMatchObject({ youtube: 0, kick: 1 });
   });
 
   it("fills the Kick server only for a destination without one", async () => {

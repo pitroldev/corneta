@@ -3,6 +3,7 @@ import { MonitorCog, Undo2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useT, type I18n } from "../lib/i18n";
 import { obsFailure } from "../lib/obsErrors";
+import { useStore } from "../lib/store";
 import type { ObsVideo, ObsVideoCheck } from "../lib/types";
 import { Button } from "./ui";
 
@@ -20,8 +21,14 @@ function describe(t: I18n["t"], video: ObsVideo): string {
 }
 
 /** Offers to bring OBS's video within what the active destinations take as-is, with undo. */
-export function ObsVideoFit() {
+export function ObsVideoFit({
+  onlyIfNeeded = false,
+}: {
+  /** Stays out of the way while there is nothing to adjust or undo. */
+  onlyIfNeeded?: boolean;
+}) {
   const t = useT();
+  const refreshObsStream = useStore((s) => s.refreshObsStream);
   const [check, setCheck] = useState<ObsVideoCheck | null>(null);
   const [applied, setApplied] = useState<ObsVideo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -60,17 +67,19 @@ export function ObsVideoFit() {
       const video = await api.obsVideoApply();
       if (!active.current) return;
       setApplied(video);
-      await refresh();
+      await Promise.all([refresh(), refreshObsStream()]);
     });
   const undo = () =>
     run(async () => {
       await api.obsVideoUndo();
       if (!active.current) return;
       setApplied(null);
-      await refresh();
+      await Promise.all([refresh(), refreshObsStream()]);
     });
 
   if (!check && !error) return null;
+  if (onlyIfNeeded && !error && !check?.proposal && !check?.canUndo)
+    return null;
   const advancedBitrate =
     check && check.current.simpleKbps === null && check.limitKbps !== null;
 

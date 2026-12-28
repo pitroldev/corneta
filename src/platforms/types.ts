@@ -55,6 +55,10 @@ export interface StreamInfoFields {
   cover?: boolean;
   /** Each game is a category, found by name. */
   games?: boolean;
+  /** Has a few broad categories, picked from the name of the game. */
+  broadCategories?: boolean;
+  /** The live opens with the title and keeps it until the end. */
+  fixedOnAir?: boolean;
 }
 
 /** What an account reads from the shared auth status. */
@@ -75,8 +79,6 @@ export interface AccountProviderSpec {
   banScope?: string;
   /** Why a timeout or ban needs that extra permission. */
   banScopeNotice?: MessageKey;
-  /** Tooltip of the button that reads the stream key through the login; it may name the {login}. */
-  fetchKeyTitle?: MessageKey;
   /** Extra scopes are requested only when a feature needs them. */
   scopesOnDemand?: boolean;
   /** What signing in from a destination does: read its stream key, or let the account open each live. */

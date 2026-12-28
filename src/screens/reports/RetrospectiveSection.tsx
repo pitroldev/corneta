@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { ChevronRight, Image, Trophy, X } from "lucide-react";
 import { m } from "framer-motion";
-import { Button, Card, PlatformGlyph } from "../../components/ui";
+import { Button, Card, IconButton, PlatformGlyph } from "../../components/ui";
 import { normalizeChatChannel } from "../../lib/chatChannel";
 import { useI18n, type I18n } from "../../lib/i18n";
 import { presetOf } from "../../lib/platforms";
@@ -19,6 +19,7 @@ import {
 import { useStore } from "../../lib/store";
 import type { ChatSource, LiveSummary } from "../../lib/types";
 import { cn, readableOn } from "../../lib/utils";
+import { focusOnMount } from "./reportUtils";
 
 const PosterModal = lazy(() =>
   import("./PosterModal").then((module) => ({ default: module.PosterModal })),
@@ -50,6 +51,7 @@ export function RetrospectiveSection({ lives }: { lives: LiveSummary[] }) {
   const years = useMemo(() => periodsOf(lives), [lives]);
   const featured = useMemo(() => featuredYear(years, Date.now()), [years]);
   const [period, setPeriod] = useState<Period | null>(null);
+  const [closed, setClosed] = useState(false);
   const [posting, setPosting] = useState(false);
   const data = useMemo(
     () => (period ? retrospective(lives, period) : null),
@@ -65,26 +67,24 @@ export function RetrospectiveSection({ lives }: { lives: LiveSummary[] }) {
     return (
       <button
         type="button"
+        data-on-brass=""
+        ref={closed ? focusOnMount : undefined}
         onClick={() => setPeriod({ year: featured.year })}
-        className="group mb-5 flex w-full items-center gap-4 rounded-xl bg-brass p-5 text-left text-brass-ink pop-brass transition-transform duration-150 hover:-translate-y-0.5"
+        className="mt-3 flex h-12 w-full items-center gap-3 rounded-lg bg-brass px-4 text-left font-display text-base font-bold text-brass-ink transition-colors hover:bg-brass-strong"
       >
-        <span className="grid size-14 shrink-0 -rotate-6 place-items-center rounded-lg bg-brass-ink text-brass">
-          <Trophy className="size-7" aria-hidden />
+        <Trophy className="size-5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 truncate">
+          {t(
+            featured.finished
+              ? "reports.retro.card.done"
+              : "reports.retro.card.soFar",
+            { year: featured.year },
+          )}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-2xl leading-tight font-extrabold">
-            {t(
-              featured.finished
-                ? "reports.retro.card.done"
-                : "reports.retro.card.soFar",
-              { year: featured.year },
-            )}
-          </span>
-          <span className="text-sm font-semibold">
-            {t("reports.retro.card.body")}
-          </span>
+        <span className="inline-flex shrink-0 items-center gap-1 font-sans text-sm font-semibold">
+          {t("reports.retro.card.open")}
+          <ChevronRight className="size-4" aria-hidden />
         </span>
-        <ChevronRight className="size-7 shrink-0 transition-transform group-hover:translate-x-1" />
       </button>
     );
 
@@ -105,25 +105,24 @@ export function RetrospectiveSection({ lives }: { lives: LiveSummary[] }) {
   return (
     <section
       aria-label={t("reports.retro.label", { period: periodName(period, fmt) })}
-      className="mb-8"
+      className="mt-7"
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto text-2xl">
+        <h3 ref={focusOnMount} tabIndex={-1} className="mr-auto text-xl">
           {t("reports.retro.label", { period: periodName(period, fmt) })}
         </h3>
         <Button size="sm" variant="tomato" onClick={() => setPosting(true)}>
           <Image className="size-4" /> {t("reports.retro.image")}
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="size-8 px-0"
-          aria-label={t("reports.retro.close")}
-          title={t("reports.retro.close")}
-          onClick={() => setPeriod(null)}
+        <IconButton
+          label={t("reports.retro.close")}
+          onClick={() => {
+            setClosed(true);
+            setPeriod(null);
+          }}
         >
-          <X className="size-4" />
-        </Button>
+          <X className="size-5" />
+        </IconButton>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {years.map(({ year }) =>

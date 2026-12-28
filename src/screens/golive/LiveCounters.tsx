@@ -1,5 +1,4 @@
 import { CounterStepper } from "../../components/CounterStepper";
-import { Card } from "../../components/ui";
 import { COUNTER_ICONS } from "../../lib/counterIcons";
 import { useCounters } from "../../lib/useCounters";
 
@@ -8,22 +7,22 @@ export function LiveCounters() {
   const shown = useCounters().filter((counter) => counter.shown);
   if (!shown.length) return null;
   return (
-    <div className="grid gap-2 @min-[46rem]:grid-cols-2">
+    <ul className="shrink-0 divide-y divide-border-soft rounded-lg bg-surface">
       {shown.map((counter) => {
         const Icon = COUNTER_ICONS[counter.icon];
         return (
-          <Card
+          <li
             key={counter.id}
-            className="flex items-center gap-3 border border-border-soft bg-surface-2 px-3.5 py-2.5"
+            className="flex min-h-14 items-center gap-3 pl-4 pr-3"
           >
-            <Icon className="size-6 shrink-0 text-brass" aria-hidden />
-            <span className="min-w-0 flex-1 truncate font-display font-bold">
+            <Icon className="size-[18px] shrink-0 text-ink-faint" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-muted">
               {counter.name}
             </span>
             <CounterStepper counter={counter} />
-          </Card>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 }

@@ -1,32 +1,41 @@
 import { useState, useRef, type RefObject } from "react";
-import { Send, Reply, X } from "lucide-react";
+import { ChevronRight, Loader2, LogIn, Send, Reply, X } from "lucide-react";
 import { Select } from "../../components/Select";
-import { Input, Button } from "../../components/ui";
+import { Tooltip } from "../../components/Tooltip";
+import { IconButton, PlatformGlyph } from "../../components/ui";
+import { channelName } from "../../lib/chatPlatforms";
 import {
   resolveSendTargets,
   srcLabel,
   sendMaxLength,
   sendStatusLine,
 } from "../../lib/chatSend";
-import { useT } from "../../lib/i18n";
+import { bold, useI18n } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { cn, errMsg } from "../../lib/utils";
 import { useStore } from "../../lib/store";
 import type { ChatMessage } from "../../lib/types";
-import { ACCOUNT_PLATFORMS, type AccountPlatform } from "../../platforms";
+import {
+  ACCOUNT_PLATFORMS,
+  chatProvider,
+  type AccountPlatform,
+} from "../../platforms";
 
 export function ChatComposer({
   compact = false,
   replyTo = null,
   onReply,
   inputRef,
+  onSignIn,
 }: {
   compact?: boolean;
   replyTo?: ChatMessage | null;
   onReply?: (m: ChatMessage | null) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** Where the accounts sign in, offered while none of them can write. */
+  onSignIn?: () => void;
 }) {
-  const t = useT();
+  const { t, fmt } = useI18n();
   const sources = useStore((s) => s.config?.settings.chatSources) ?? [];
   const chatLogin = useStore((s) => s.chatLogin);
   const fallback = useRef<HTMLInputElement>(null);
@@ -113,95 +122,111 @@ export function ChatComposer({
   };
   const unavailable =
     !replyTo && effectiveSendTo !== "all" && !sendTargets.length;
-  const sendStatus = unavailable
+  const blocked = sendTargets.filter(
+    (x) => !resolveSendTargets(sources, x.id, sendReady, chatAuth).canSend,
+  );
+  const problem = unavailable
     ? t("chat.disabled")
     : invalidReply
       ? t("golive.chat.cantSend")
-      : sendStatusLine(sendTargets, chatAuth, sendReady, t);
+      : sendStatusLine(blocked, chatAuth, sendReady, t);
   const limit = sendMaxLength(sendTargets);
-  if (!sendableSources.length && !draft && !unavailable && !replyTo)
+  const over = limit != null && draft.length > limit;
+  if (!sendableSources.length && !draft && !unavailable && !replyTo) {
+    // Some platforms have no account to write with.
+    const needsAccount = sources.some(
+      (x) => x.enabled && x.value.trim() && chatProvider(x.platform)?.account,
+    );
+    if (!needsAccount) return null;
+    if (onSignIn)
+      return (
+        <div className={compact ? "p-2 pt-1" : "p-2.5 pt-1.5"}>
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="flex min-h-11 w-full items-center gap-2 rounded-md bg-surface-2 px-3 py-1.5 text-left text-sm text-ink-muted transition-colors hover:bg-surface-3 hover:text-ink"
+          >
+            <LogIn className="size-4 shrink-0 text-brass" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {bold(t, "chat.login.prompt")}
+            </span>
+            <ChevronRight className="size-4 shrink-0" aria-hidden />
+          </button>
+        </div>
+      );
     return compact ? (
       <p className="p-2 text-xs text-ink-muted">{t("golive.chat.cantSend")}</p>
     ) : null;
+  }
+  const placeholder = t(
+    compact ? "chat.send.placeholder.short" : "chat.send.placeholder",
+  );
   return (
-    <div
-      className={compact ? "min-w-0 border-t border-border-soft p-2" : "mt-3"}
-    >
+    <div className={cn("min-w-0", compact ? "p-2 pt-1" : "p-2.5 pt-1.5")}>
       {replyTo && (
-        <div className="mb-1.5 flex min-w-0 items-center gap-1.5 px-0.5 text-xs text-ink-muted">
-          <Reply className="size-3.5 shrink-0 text-brass" />
-          <span className="min-w-0 wrap-anywhere">
+        <div className="mb-1 flex min-w-0 items-center gap-1.5 pl-1 text-xs text-ink-muted">
+          <Reply className="size-3.5 shrink-0 text-brass" aria-hidden />
+          <span className="min-w-0 flex-1 wrap-anywhere">
             {t("chat.reply.to", {
               author: replyTo.author,
               source: replySource ? srcLabel(replySource) : replyTo.source,
             })}
           </span>
-          <button
-            type="button"
+          <IconButton
+            label={t("chat.reply.cancel")}
             onClick={() => setReplyTo(null)}
-            title={t("chat.reply.cancel")}
-            aria-label={t("chat.reply.cancel")}
-            className="grid size-8 shrink-0 place-items-center rounded text-ink-faint hover:text-ink"
+            className="size-8"
           >
             <X className="size-3.5" />
-          </button>
+          </IconButton>
         </div>
       )}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {!replyTo && (
-          <div
-            className={cn(
-              "flex min-w-0 items-center gap-2",
-              compact ? "w-full" : "w-52",
-            )}
-          >
-            <span className="shrink-0 text-xs font-bold text-ink-muted">
-              {t("chat.send.to")}
-            </span>
-            {sendableSources.length > 1 || unavailable ? (
-              <Select
-                size="sm"
-                className={cn(
-                  "min-w-0 flex-1 [&>span:first-child]:truncate",
-                  effectiveSendTo === "all" && "text-brass-text",
-                  unavailable && "border-bad",
-                )}
-                aria-label={t("chat.send.target.aria")}
-                disabled={sending}
-                value={effectiveSendTo}
-                options={[
-                  ...(unavailable
-                    ? [
-                        {
-                          value: effectiveSendTo,
-                          label: t("chat.send.unavailable"),
-                        },
-                      ]
-                    : []),
-                  {
-                    value: "all",
-                    label: t("chat.send.every", { n: sendableSources.length }),
-                  },
-                  ...sendableSources.map((x) => ({
-                    value: x.id,
-                    label: srcLabel(x),
-                  })),
-                ]}
-                onChange={(id) => {
-                  setSendTo(id);
-                  requestAnimationFrame(() => composerRef.current?.focus());
-                }}
-              />
-            ) : (
-              <strong className="truncate text-sm">
-                {sendableSources[0]
-                  ? srcLabel(sendableSources[0])
-                  : t("chat.send.unavailable")}
-              </strong>
-            )}
-          </div>
-        )}
-        <Input
+      <div className="flex min-w-0 items-center gap-1.5 rounded-md border-2 border-border bg-surface-2 p-1 transition-colors focus-within:border-brass">
+        {!replyTo &&
+          (sendableSources.length > 1 || unavailable ? (
+            <Select
+              className={cn(
+                "h-9 w-auto max-w-[45%] shrink-0 gap-1.5 rounded-sm border-0 bg-surface-3 px-2.5 text-[13px] font-bold [&>span:first-child]:truncate",
+                unavailable && "text-bad",
+              )}
+              aria-label={t("chat.send.target.aria")}
+              disabled={sending}
+              value={effectiveSendTo}
+              options={[
+                ...(unavailable
+                  ? [
+                      {
+                        value: effectiveSendTo,
+                        label: t("chat.send.unavailable"),
+                      },
+                    ]
+                  : []),
+                {
+                  value: "all",
+                  label: t("chat.send.every", { n: sendableSources.length }),
+                },
+                ...sendableSources.map((x) => ({
+                  value: x.id,
+                  label: channelName(x, sendableSources),
+                })),
+              ]}
+              onChange={(id) => {
+                setSendTo(id);
+                requestAnimationFrame(() => composerRef.current?.focus());
+              }}
+            />
+          ) : sendableSources[0] ? (
+            <Tooltip content={srcLabel(sendableSources[0])}>
+              <span
+                role="img"
+                aria-label={srcLabel(sendableSources[0])}
+                className="ml-1.5 shrink-0"
+              >
+                <PlatformGlyph id={sendableSources[0].platform} size={20} />
+              </span>
+            </Tooltip>
+          ) : null)}
+        <input
           ref={composerRef}
           spellCheck
           value={draft}
@@ -229,40 +254,52 @@ export function ChatComposer({
               setReplyTo(null);
             }
           }}
-          placeholder={t("chat.send.placeholder")}
+          placeholder={placeholder}
           aria-label={t("chat.send.placeholder")}
           maxLength={limit}
-          disabled={sending}
-          className="min-w-24 flex-1"
+          // A disabled field would lose the focus with every message sent.
+          readOnly={sending}
+          className="h-9 min-w-0 flex-1 bg-transparent px-1.5 text-sm text-ink outline-none! first:pl-2.5 placeholder:text-ink-faint read-only:opacity-50"
         />
-        <Button
-          variant="primary"
-          loading={sending}
-          aria-label={t("chat.send.button")}
-          disabled={
-            !draft.trim() ||
-            sending ||
-            !canSend ||
-            (limit != null && draft.length > limit)
-          }
-          onClick={doSend}
-          title={!canSend ? sendStatus : undefined}
-        >
-          {!sending && <Send className="size-4" />}{" "}
-          {!compact && t("chat.send.button")}
-        </Button>
-      </div>
-      <div
-        role="status"
-        className="mt-1 px-0.5 text-[11px] text-ink-faint empty:hidden"
-      >
-        {(!compact || !canSend) && sendStatus}
         {limit != null && draft.length >= limit * 0.8 && (
-          <span className="float-right font-bold tabular-nums">
-            {draft.length}/{limit}
+          <span
+            role="status"
+            className={cn(
+              "shrink-0 text-xs font-bold tabular-nums",
+              over ? "text-bad" : "text-ink-faint",
+            )}
+          >
+            {fmt.num(draft.length)}/{fmt.num(limit)}
           </span>
         )}
+        <Tooltip content={(!canSend && problem) || t("chat.send.button")}>
+          <button
+            type="button"
+            aria-label={t("chat.send.button")}
+            aria-busy={sending || undefined}
+            data-on-brass={draft.trim() && canSend ? "" : undefined}
+            disabled={!draft.trim() || sending || !canSend || over}
+            onClick={() => void doSend()}
+            className={cn(
+              "grid size-9 shrink-0 place-items-center rounded-sm transition-colors disabled:cursor-not-allowed",
+              draft.trim() && canSend && !over
+                ? "bg-brass text-brass-ink hover:bg-brass-strong"
+                : "text-ink-faint",
+            )}
+          >
+            {sending ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Send className="size-4" aria-hidden />
+            )}
+          </button>
+        </Tooltip>
       </div>
+      {problem && (draft || unavailable || invalidReply) && (
+        <p role="status" className="mt-1 px-1 text-xs text-ink-muted">
+          {problem}
+        </p>
+      )}
     </div>
   );
 }

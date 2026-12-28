@@ -5,7 +5,7 @@ import { useI18n } from "../../lib/i18n";
 import type { ProblemWindow, ReportAnalysis } from "../../lib/report";
 import { cn } from "../../lib/utils";
 import { EventRow, WindowCard } from "./ReportPrimitives";
-import type { ReportTimelineModel } from "./useReportModels";
+import type { ReportTimeline } from "./useReportModels";
 
 const PREVIEW_ROWS = 6;
 const PAGE_ROWS = 48;
@@ -106,17 +106,16 @@ export function groupProblemWindows(
 export function ReportTechnicalEventsPanel({
   analysis,
   timeline,
-  canSeek,
   startedAt,
   endedAt,
 }: {
   analysis: ReportAnalysis;
-  timeline: ReportTimelineModel;
-  canSeek: boolean;
+  timeline: ReportTimeline;
   startedAt: number;
   endedAt: number;
 }) {
   const { t } = useI18n();
+  const { watch } = timeline;
   const [showAllWindows, setShowAllWindows] = useState(false);
   const [showAllEvents, setShowAllEvents] = useState(false);
   const [windowPage, setWindowPage] = useState(0);
@@ -141,9 +140,12 @@ export function ReportTechnicalEventsPanel({
         <section aria-labelledby="report-incident-groups-heading">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h3 id="report-incident-groups-heading" className="text-base">
+              <h4
+                id="report-incident-groups-heading"
+                className="font-display text-base font-bold"
+              >
                 {t("reports.technical.incidents.title")}
-              </h3>
+              </h4>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-ink-muted">
                 {t("reports.technical.incidents.desc")}
               </p>
@@ -164,7 +166,6 @@ export function ReportTechnicalEventsPanel({
                 startedAt={startedAt}
                 endedAt={endedAt}
                 timeline={timeline}
-                canSeek={canSeek}
               />
             ))}
           </div>
@@ -181,9 +182,7 @@ export function ReportTechnicalEventsPanel({
                     window={window}
                     time={timeline.relative(window.tStart)}
                     showCause
-                    onSeek={
-                      canSeek ? () => timeline.seekTo(window.tStart) : undefined
-                    }
+                    onSeek={watch && (() => watch(window.tStart))}
                   />
                 ))}
               </div>
@@ -212,7 +211,7 @@ export function ReportTechnicalEventsPanel({
                 key={`${event.t}-${index}`}
                 event={event}
                 time={timeline.relative(event.t)}
-                onSeek={canSeek ? () => timeline.seekTo(event.t) : undefined}
+                onSeek={watch && (() => watch(event.t))}
               />
             ))}
           </div>
@@ -236,15 +235,14 @@ function WindowGroupDisclosure({
   startedAt,
   endedAt,
   timeline,
-  canSeek,
 }: {
   group: ProblemWindowGroup;
   startedAt: number;
   endedAt: number;
-  timeline: ReportTimelineModel;
-  canSeek: boolean;
+  timeline: ReportTimeline;
 }) {
   const { t, tp, fmt } = useI18n();
+  const { watch } = timeline;
   const [open, setOpen] = useState(false);
   const longest = useMemo(
     () =>
@@ -334,9 +332,9 @@ function WindowGroupDisclosure({
             <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-8">
               {visibleSignals.length > 0 ? (
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-ink-faint">
+                  <h5 className="text-xs font-bold uppercase tracking-wide text-ink-faint">
                     {t("reports.technical.incidents.why")}
-                  </h4>
+                  </h5>
                   <ol className="mt-2 space-y-0">
                     {visibleSignals.map((signal, index) => (
                       <li
@@ -380,17 +378,17 @@ function WindowGroupDisclosure({
 
               <div className="space-y-4">
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-ink-faint">
+                  <h5 className="text-xs font-bold uppercase tracking-wide text-ink-faint">
                     {t("reports.technical.incidents.next")}
-                  </h4>
+                  </h5>
                   <p className="mt-1 text-sm leading-relaxed text-ink">
                     {group.advice}
                   </p>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wide text-ink-faint">
+                  <h5 className="text-xs font-bold uppercase tracking-wide text-ink-faint">
                     {t("reports.technical.incidents.confirm")}
-                  </h4>
+                  </h5>
                   <p className="mt-1 text-sm leading-relaxed text-ink-muted">
                     {group.confirm}
                   </p>
@@ -405,18 +403,16 @@ function WindowGroupDisclosure({
             endedAt={endedAt}
           />
 
-          <h4 className="mt-4 text-xs font-bold uppercase tracking-wide text-ink-faint">
+          <h5 className="mt-4 text-xs font-bold uppercase tracking-wide text-ink-faint">
             {t("reports.technical.incidents.longest")}
-          </h4>
+          </h5>
           <div className="mt-1 divide-y divide-border-soft">
             {longest.map((window, index) => (
               <WindowCard
                 key={`${window.tStart}-${index}`}
                 window={window}
                 time={timeline.relative(window.tStart)}
-                onSeek={
-                  canSeek ? () => timeline.seekTo(window.tStart) : undefined
-                }
+                onSeek={watch && (() => watch(window.tStart))}
               />
             ))}
           </div>
@@ -559,7 +555,7 @@ function ShowAllButton({
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-soft px-3 py-2">
       <Button variant="ghost" size="sm" onClick={onClick}>
         {expanded
-          ? t("reports.technical.showLess")
+          ? t("reports.showLess")
           : t("reports.technical.showAll", { count })}
       </Button>
       {expanded && pages > 1 ? (

@@ -3,9 +3,14 @@ import { MapPin, MessageSquareReply, RefreshCw, RotateCcw } from "lucide-react";
 import { useI18n, type MessageKey } from "../lib/i18n";
 import { ALERT_KIND_META, alertDetail } from "../lib/alertText";
 import { markFeedback } from "../lib/markMoment";
-import type { AlertKind, DeckCombo, PlatformMark } from "../lib/types";
+import type {
+  AlertKind,
+  DeckCombo,
+  DeckNote,
+  PlatformMark,
+} from "../lib/types";
 import type { Link } from "./client";
-import { EditGrid, Grid, Ready } from "./Board";
+import { EditGrid, Grid, Ready, Starting } from "./Board";
 import { Chat, Composer, Health, type Draft } from "./Feed";
 import { pausePlatform, platformPaused, type KeyContext } from "./keys";
 import {
@@ -16,6 +21,10 @@ import {
   alertWanted,
   builtInLayout,
   effectiveLayout,
+  entryStep,
+  liveToEnd,
+  newLiveId,
+  stillAsked,
   swap,
   viewport,
   type DeckAlert,
@@ -103,6 +112,8 @@ function useViewport() {
 }
 
 const SUMMARY_SEEN = "corneta.deck.summarySeen";
+/** A picture that takes longer than this needs someone at the PC. */
+const LATE_MS = 20_000;
 
 function summarySeen(): number | null {
   try {
@@ -454,23 +465,75 @@ export function Shell({
     [chatOk, command, confirm, run, t, postMessage],
   );
 
+  const engine = state.live.state;
+  const [lastAsked, setAsked] = useState<string | null>(null);
+  const asked = stillAsked(lastAsked, state.live);
+  const toEnd = liveToEnd(state.live, asked);
+  /** The live this phone asked for, until it is on the air. */
+  const awaited = useRef<string | null>(null);
+  const lastEngine = useRef(engine);
+  useEffect(() => {
+    const before = lastEngine.current;
+    lastEngine.current = engine;
+    if (engine === "live" && awaited.current)
+      confirm("actions", "ok", t("golive.toast.live"));
+    if (engine === "live" || before === "starting") awaited.current = null;
+  }, [engine, confirm, t]);
+
+  const noPicture = engine === "starting" && !state.live.ingestLive;
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!noPicture) return setLate(false);
+    const timer = setTimeout(() => setLate(true), LATE_MS);
+    return () => clearTimeout(timer);
+  }, [noPicture]);
+
+  const step = entryStep(state.live, asked !== null, late);
+
+  const forgetStart = useCallback((id: string | null) => {
+    setAsked((now) => (now === id ? null : now));
+    if (awaited.current === id) awaited.current = null;
+  }, []);
+
   const goLive = useCallback(
     () =>
       run("start", async () => {
-        await command("start", {}, 70_000);
-        confirm("actions", "ok", t("golive.toast.live"));
+        const id = newLiveId();
+        awaited.current = id;
+        setAsked(id);
+        setLate(false);
+        let note: DeckNote | null;
+        try {
+          note = (await command("start", { live: id }, 70_000)) as typeof note;
+        } catch (error) {
+          forgetStart(id);
+          throw error;
+        }
+        if (note === "cancelled") return forgetStart(id);
+        setAsked((now) => (now === id ? null : now));
+        if (note === "needsHand" && awaited.current === id) setLate(true);
       }),
-    [command, confirm, run, t],
+    [command, forgetStart, run],
   );
 
   const stop = useCallback(
     () =>
       run("stop", async () => {
-        await command("stop", {}, 70_000);
+        const note = (await command(
+          "stop",
+          { live: toEnd },
+          70_000,
+        )) as DeckNote | null;
+        // The PC may take longer to answer the start that this has just ended.
+        forgetStart(asked);
+        if (note === "cancelled")
+          return confirm("actions", "info", t("golive.toast.canceled"));
+        if (note === "another")
+          return confirm("actions", "info", t("deck.toast.alreadyOver"));
         buzz(40);
         confirm("actions", "ok", t("deck.toast.stopped"));
       }),
-    [command, confirm, run, t],
+    [asked, command, confirm, forgetStart, run, t, toEnd],
   );
 
   const openReply = useCallback(
@@ -949,6 +1012,7 @@ export function Shell({
     [],
   );
   const openLabels = useCallback(() => setSheet({ kind: "labels" }), []);
+  const openTitle = () => setSheet({ kind: "title" });
   const showBlocked = useCallback((why: string) => toast("info", why), [toast]);
   const showHint = useCallback(
     (id: string) =>
@@ -1095,12 +1159,23 @@ export function Shell({
           onBlocked={showBlocked}
           onTooShort={showHint}
         />
+      ) : step ? (
+        <Starting
+          // A finger that went down on Cancel for one live must not cancel the next.
+          key={toEnd}
+          step={step}
+          offline={offline}
+          cancelling={busy.has("stop")}
+          title={state.title}
+          onTitle={openTitle}
+          onCancel={stop}
+          onBlocked={showBlocked}
+        />
       ) : (
         <Ready
           state={state}
           offline={offline}
-          busy={busy.has("start")}
-          onTitle={() => setSheet({ kind: "title" })}
+          onTitle={openTitle}
           onGoLive={goLive}
           onBlocked={showBlocked}
         />

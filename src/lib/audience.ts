@@ -1,6 +1,9 @@
-import { chatProvider } from "../platforms";
+import { CHAT_PROVIDERS, chatProvider } from "../platforms";
+import { srcLabel } from "./chatSend";
 import type { I18n } from "./i18n";
-import type { ViewerItem, Viewers } from "./types";
+import type { LiveTarget } from "./liveTargets";
+import { PLATFORMS } from "./platforms";
+import type { ChatSource, ViewerItem, Viewers } from "./types";
 
 type AudienceMetadata = Pick<ViewerItem, "audienceStatus" | "audienceOrigin">;
 type AudienceI18n = Pick<I18n, "t" | "fmt">;
@@ -109,4 +112,47 @@ export function audienceStartedAt(
     date: fmt.date(timestamp),
     time: fmt.time(timestamp),
   });
+}
+
+/** Who watches on one destination: a count, a platform nobody can ask, or a count nobody told yet. */
+export type DestinationAudience = number | "none" | "unknown";
+
+/**
+ * The count comes from the chats, and one may belong to a friend's channel. With more than one chat
+ * or destination from the platform, only the account's own channel is known: it takes the first
+ * destination, and any other is a channel Corneta only has the key of.
+ */
+export function destinationAudience(
+  target: Pick<LiveTarget, "id" | "platformId">,
+  /** The destinations of this live, the channel of an account before others of its platform. */
+  live: readonly Pick<LiveTarget, "id" | "platformId">[],
+  items: readonly ViewerItem[],
+  sources: readonly ChatSource[],
+  login: string | undefined,
+): DestinationAudience {
+  const account = PLATFORMS[target.platformId]?.account;
+  const provider =
+    account && CHAT_PROVIDERS.find((one) => one.account === account);
+  if (!provider) return "none";
+  const twins = live.filter(
+    ({ platformId }) => PLATFORMS[platformId]?.account === account,
+  );
+  if (twins.length > 1 && twins[0].id !== target.id) return "unknown";
+  const found = items.filter(
+    (item) =>
+      item.platform === provider.id && item.audienceStatus !== "embedded",
+  );
+  const own = sources.filter(
+    (source) =>
+      source.platform === provider.id &&
+      !!login &&
+      source.value.trim().toLowerCase() === login.toLowerCase(),
+  );
+  const mine =
+    found.length > 1 || twins.length > 1
+      ? found.find((item) =>
+          own.some((source) => srcLabel(source) === item.source),
+        )
+      : found[0];
+  return mine?.live && mine.viewers !== null ? mine.viewers : "unknown";
 }

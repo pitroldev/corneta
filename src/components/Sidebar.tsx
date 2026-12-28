@@ -1,35 +1,28 @@
-import { memo, useState } from "react";
-import { m } from "framer-motion";
+import { memo, type ReactNode } from "react";
 import {
   BarChart3,
-  Circle,
-  Eye,
   Info,
-  MapPin,
   MessageSquare,
-  Pause,
-  Play,
+  MonitorPlay,
   Radio,
   Settings,
   Sliders,
   Tv2,
   Users,
 } from "lucide-react";
-import { api } from "../lib/api";
-import { saveMarker } from "../lib/saveMarker";
 import { shortcutLabel } from "../lib/shortcuts";
-import { toast } from "../lib/toast";
-import { cn, errMsg } from "../lib/utils";
+import { cn } from "../lib/utils";
 import { useI18n, type MessageKey } from "../lib/i18n";
 import { useStore } from "../lib/store";
-import { LiveUptime } from "./LiveUptime";
 import { useReadiness } from "../lib/useReadiness";
-import { audienceTooltip, audienceTotal, showAudience } from "../lib/audience";
 import { MESA_ENABLED } from "../lib/flags";
 import { Mascot } from "./decor";
+import { LiveCard, LiveTile } from "./SidebarLive";
+import { Tooltip } from "./Tooltip";
 
 export type Screen =
   | "platforms"
+  | "overlays"
   | "encoding"
   | "golive"
   | "chat"
@@ -85,6 +78,12 @@ const PREPARE_NAV: NavItem[] = [
     hintKey: "sidebar.nav.platforms.hint",
   },
   {
+    id: "overlays",
+    labelKey: "sidebar.nav.overlays.label",
+    icon: MonitorPlay,
+    hintKey: "sidebar.nav.overlays.hint",
+  },
+  {
     id: "encoding",
     labelKey: "sidebar.nav.encoding.label",
     icon: Sliders,
@@ -92,26 +91,36 @@ const PREPARE_NAV: NavItem[] = [
   },
 ];
 
+const FOOTER_NAV: Pick<NavItem, "id" | "labelKey" | "icon">[] = [
+  { id: "settings", labelKey: "sidebar.settings", icon: Settings },
+  { id: "about", labelKey: "sidebar.about", icon: Info },
+];
+
 /** Visual order; App derives the Alt+N shortcuts from it. */
 export const NAV_ORDER: Screen[] = [
-  ...LIVE_NAV.map((item) => item.id),
-  ...PREPARE_NAV.map((item) => item.id),
-  "settings",
-  "about",
-];
+  ...LIVE_NAV,
+  ...PREPARE_NAV,
+  ...FOOTER_NAV,
+].map((item) => item.id);
 
 const shortcutOf = (id: Screen) =>
   shortcutLabel(`Alt+${NAV_ORDER.indexOf(id) + 1}`);
 
-export const Sidebar = memo(function Sidebar({
-  screen,
-  onNavigate,
-  onPreload,
-}: {
+interface SidebarProps {
   screen: Screen;
   onNavigate: (s: Screen) => void;
   onPreload?: (s: Screen) => void;
-}) {
+}
+
+/** The slim menu keeps the same entries as icons, so the content gets the width back. */
+export const Sidebar = memo(function Sidebar({
+  slim = false,
+  ...props
+}: SidebarProps & { slim?: boolean }) {
+  return slim ? <Rail {...props} /> : <Menu {...props} />;
+});
+
+function Menu({ screen, onNavigate, onPreload }: SidebarProps) {
   const { t, tp } = useI18n();
   const unseenReport = useStore((s) => s.unseenReport);
   const pending = useReadiness().pending.length;
@@ -130,15 +139,16 @@ export const Sidebar = memo(function Sidebar({
             "ml-auto shrink-0 rounded-sm px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide tabular-nums",
             active ? "bg-brass-ink/15 text-brass-ink" : "bg-warn/20 text-warn",
           )}
-          title={t("sidebar.pending.title")}
+          title={tp("sidebar.pending", pending)}
         >
-          {tp("sidebar.pending.count", pending)}
+          <span aria-hidden>{pending}</span>
+          <span className="sr-only">{tp("sidebar.pending", pending)}</span>
         </span>
       ) : (
         <span
           aria-hidden
           className={cn(
-            "ml-auto hidden shrink-0 font-mono text-[10px] font-bold group-hover:inline group-focus-visible:inline",
+            "absolute top-2.5 right-2.5 hidden font-mono text-[10px] font-bold group-hover:inline group-focus-visible:inline",
             active ? "text-brass-ink/75" : "text-ink-faint",
           )}
         >
@@ -189,33 +199,9 @@ export const Sidebar = memo(function Sidebar({
     );
   };
 
-  const footer = (id: "settings" | "about", Icon: typeof Info) => (
-    <button
-      onClick={() => onNavigate(id)}
-      onPointerEnter={() => onPreload?.(id)}
-      onFocus={() => onPreload?.(id)}
-      aria-current={screen === id ? "page" : undefined}
-      title={shortcutOf(id)}
-      className={cn(
-        "flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors",
-        screen === id
-          ? "bg-surface-2 text-ink"
-          : "text-ink-faint hover:bg-surface-2 hover:text-ink-muted",
-      )}
-    >
-      <Icon className="size-4" strokeWidth={2.3} />
-      {t(id === "settings" ? "sidebar.settings" : "sidebar.about")}
-      {id === "about" && (
-        <span className="ml-auto text-[11px] font-bold text-brass">
-          pitrol.dev
-        </span>
-      )}
-    </button>
-  );
-
   return (
     <aside className="flex w-64 shrink-0 flex-col border-r border-border-soft bg-panel p-4">
-      <div className="mb-5 flex items-center gap-3 px-1 pt-1 [@media(max-height:680px)]:mb-3">
+      <div className="mb-5 flex items-center gap-3 px-1 pt-1">
         <div className="brand-tile grid size-11 place-items-center rounded-lg bg-brass text-brass-ink">
           <Mascot className="size-6" />
         </div>
@@ -229,34 +215,129 @@ export const Sidebar = memo(function Sidebar({
         </div>
       </div>
 
-      <LiveStatus onOpen={() => onNavigate("golive")} />
+      <LiveCard onOpen={() => onNavigate("golive")} />
 
       <nav
-        className="mt-5 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 -mx-1 [@media(max-height:680px)]:mt-3"
+        className="-mx-1 mt-5 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-1"
         aria-label={t("sidebar.aria")}
       >
         <GroupLabel>{t("sidebar.group.live")}</GroupLabel>
         {LIVE_NAV.map(item)}
-        <GroupLabel className="mt-4 [@media(max-height:680px)]:mt-2">
-          {t("sidebar.group.prepare")}
-        </GroupLabel>
+        <GroupLabel className="mt-4">{t("sidebar.group.prepare")}</GroupLabel>
         {PREPARE_NAV.map(item)}
       </nav>
 
-      {/* At the 600 px minimum height the footer only fits with the tighter spacing above. */}
-      <div className="mt-auto flex flex-col gap-1 pt-4 [@media(max-height:680px)]:pt-1">
-        {footer("settings", Settings)}
-        {footer("about", Info)}
+      <div className="mt-auto flex flex-col gap-1 pt-3">
+        {FOOTER_NAV.map(({ id, labelKey, icon: Icon }) => (
+          <button
+            key={id}
+            onClick={() => onNavigate(id)}
+            onPointerEnter={() => onPreload?.(id)}
+            onFocus={() => onPreload?.(id)}
+            aria-current={screen === id ? "page" : undefined}
+            title={shortcutOf(id)}
+            className={cn(
+              "flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors",
+              screen === id
+                ? "bg-surface-2 text-ink"
+                : "text-ink-faint hover:bg-surface-2 hover:text-ink-muted",
+            )}
+          >
+            <Icon className="size-4" strokeWidth={2.3} />
+            {t(labelKey)}
+            {id === "about" && (
+              <span className="ml-auto text-[11px] font-bold text-brass">
+                pitrol.dev
+              </span>
+            )}
+          </button>
+        ))}
       </div>
     </aside>
   );
-});
+}
+
+function Rail({ screen, onNavigate, onPreload }: SidebarProps) {
+  const { t, tp } = useI18n();
+  const unseenReport = useStore((s) => s.unseenReport);
+  const pending = useReadiness().pending.length;
+
+  const item = ({ id, labelKey, icon: Icon }: (typeof FOOTER_NAV)[number]) => {
+    const active = screen === id;
+    const news =
+      id === "reports" && unseenReport && !active
+        ? t("sidebar.new")
+        : id === "platforms" && pending > 0
+          ? tp("sidebar.pending", pending)
+          : null;
+    return (
+      <Tooltip
+        key={id}
+        side="right"
+        content={
+          <>
+            {t(labelKey)}
+            {news && ` · ${news}`}
+            <span className="ml-2 font-mono text-ink-faint">
+              {shortcutOf(id)}
+            </span>
+          </>
+        }
+      >
+        <button
+          onClick={() => onNavigate(id)}
+          onPointerEnter={() => onPreload?.(id)}
+          onFocus={() => onPreload?.(id)}
+          aria-label={news ? `${t(labelKey)}: ${news}` : t(labelKey)}
+          aria-current={active ? "page" : undefined}
+          data-on-brass={active ? "" : undefined}
+          className={cn(
+            "relative grid size-11 shrink-0 place-items-center rounded-md transition",
+            active
+              ? "bg-brass text-brass-ink pop-brass"
+              : "text-ink-muted hover:bg-surface-2 hover:text-ink",
+          )}
+        >
+          <Icon className="size-5" strokeWidth={2.3} />
+          {news && (
+            <span
+              aria-hidden
+              className={cn(
+                "absolute right-1.5 top-1.5 size-2.5 rounded-full border-2 border-panel",
+                id === "reports" ? "bg-tomato" : "bg-warn",
+                active && "border-brass",
+              )}
+            />
+          )}
+        </button>
+      </Tooltip>
+    );
+  };
+
+  return (
+    <aside className="flex w-16 shrink-0 flex-col items-center gap-2 border-r border-border-soft bg-panel py-3">
+      <div className="brand-tile grid size-9 place-items-center rounded-lg bg-brass text-brass-ink [--brand-tile-shadow:3px]">
+        <Mascot className="size-5" />
+      </div>
+      <LiveTile onOpen={() => onNavigate("golive")} />
+      <nav
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-1 [scrollbar-width:none]"
+        aria-label={t("sidebar.aria")}
+      >
+        {LIVE_NAV.map(item)}
+        <span aria-hidden className="my-0.5 h-px w-8 shrink-0 bg-border-soft" />
+        {PREPARE_NAV.map(item)}
+      </nav>
+      <div className="flex flex-col gap-1">{FOOTER_NAV.map(item)}</div>
+    </aside>
+  );
+}
 
 function GroupLabel({
   children,
   className,
 }: {
-  children: string;
+  children: ReactNode;
   className?: string;
 }) {
   return (
@@ -268,230 +349,5 @@ function GroupLabel({
     >
       {children}
     </div>
-  );
-}
-
-/** The live state stays at the top of the menu so it is visible from every screen. */
-function LiveStatus({ onOpen }: { onOpen: () => void }) {
-  const { t, fmt, locale } = useI18n();
-  const state = useStore((s) => s.snapshot.state);
-  const ingestLive = useStore((s) => s.snapshot.ingestLive ?? false);
-  const startedAt = useStore((s) => s.snapshot.startedAt);
-  const forcedBrb = useStore((s) => s.snapshot.forcedBrb ?? false);
-  const targets = useStore((s) => s.targetStates);
-  const brbEnabled = useStore((s) => s.config?.settings.brbEnabled ?? false);
-  const recordVideo = useStore((s) => s.config?.settings.recordVideo ?? false);
-  const viewers = useStore((s) => s.viewers);
-  const [brbBusy, setBrbBusy] = useState(false);
-  const [markBusy, setMarkBusy] = useState(false);
-
-  const live = state === "live";
-  const audience = live && showAudience(viewers);
-  const activeTargets = live
-    ? targets
-        .slice()
-        .sort(
-          (a, b) =>
-            Number(["error", "signal-lost", "reconnecting"].includes(b.state)) -
-            Number(["error", "signal-lost", "reconnecting"].includes(a.state)),
-        )
-        .slice(0, 4)
-    : [];
-
-  const tone =
-    state === "live"
-      ? "bg-live text-night"
-      : state === "starting"
-        ? "bg-brass/15 text-brass"
-        : state === "error"
-          ? "bg-bad/15 text-bad"
-          : "bg-surface-2 text-ink-muted hover:text-ink";
-  const label =
-    state === "live"
-      ? t("sidebar.state.live")
-      : state === "starting"
-        ? t(
-            ingestLive
-              ? "sidebar.state.connectingTargets"
-              : "sidebar.state.starting",
-          )
-        : state === "error"
-          ? t("sidebar.state.error")
-          : t("sidebar.state.stopped");
-
-  const toggleBrb = async () => {
-    if (brbBusy || (!brbEnabled && !forcedBrb)) return;
-    setBrbBusy(true);
-    try {
-      await api.setForceBrb(!forcedBrb);
-      toast.success(
-        forcedBrb ? t("golive.brb.toast.back") : t("golive.brb.toast.on"),
-      );
-    } catch (error) {
-      toast.error(errMsg(error));
-    } finally {
-      setBrbBusy(false);
-    }
-  };
-
-  const doMark = async () => {
-    if (markBusy) return;
-    setMarkBusy(true);
-    try {
-      await saveMarker({ t, locale });
-    } finally {
-      setMarkBusy(false);
-    }
-  };
-
-  if (!live) {
-    return (
-      <m.button
-        onClick={onOpen}
-        title={t(
-          state === "stopped" ? "sidebar.start.title" : "sidebar.live.title",
-        )}
-        transition={{ type: "spring", stiffness: 420, damping: 32 }}
-        className={cn(
-          "flex w-full flex-col gap-1 rounded-md px-3 py-2.5 text-left transition-colors",
-          tone,
-        )}
-      >
-        <span className="flex w-full items-center gap-2">
-          <span
-            className={cn(
-              "size-2.5 shrink-0 rounded-full",
-              state === "starting"
-                ? "animate-pulse bg-brass"
-                : state === "error"
-                  ? "bg-bad"
-                  : "bg-ink-faint",
-            )}
-          />
-          <span className="min-w-0 flex-1 truncate font-display text-sm font-extrabold uppercase tracking-wide">
-            {label}
-          </span>
-        </span>
-      </m.button>
-    );
-  }
-
-  return (
-    <m.div
-      transition={{ type: "spring", stiffness: 420, damping: 32 }}
-      className="overflow-hidden rounded-lg border-2 border-live bg-surface pop"
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        title={t("sidebar.live.title")}
-        className="flex w-full flex-col gap-1 bg-live px-3 py-2 text-left text-night transition-opacity hover:opacity-95"
-      >
-        <span className="flex w-full items-center gap-2">
-          <span className="live-dot size-2.5 shrink-0 rounded-full bg-current" />
-          <span className="min-w-0 flex-1 truncate font-display text-sm font-extrabold uppercase tracking-wide">
-            {forcedBrb ? t("sidebar.quick.brb") : label}
-          </span>
-          {startedAt && (
-            <span className="font-display text-sm font-extrabold tabular-nums">
-              <LiveUptime startedAt={startedAt} />
-            </span>
-          )}
-        </span>
-        {(audience || recordVideo) && (
-          <span className="flex w-full items-center justify-between gap-2 text-xs font-semibold text-white/90">
-            {audience ? (
-              <span
-                className="flex items-center gap-1.5"
-                title={audienceTooltip(viewers.items, { t, fmt })}
-              >
-                <Eye className="size-3.5" />
-                <span className="font-display font-extrabold text-white">
-                  {audienceTotal(viewers, fmt)}
-                </span>
-                {t("sidebar.viewers")}
-              </span>
-            ) : (
-              <span />
-            )}
-            {recordVideo && (
-              <span className="inline-flex items-center gap-1 rounded bg-black/35 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-                <Circle className="size-2 fill-current" aria-hidden />
-                {t("sidebar.quick.rec")}
-              </span>
-            )}
-          </span>
-        )}
-      </button>
-
-      {activeTargets.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border-soft px-2.5 py-1.5 text-[11px] font-bold [@media(max-height:660px)]:hidden">
-          {activeTargets.map((tg) => {
-            const dotCls =
-              tg.state === "error" || tg.state === "signal-lost"
-                ? "text-bad"
-                : tg.state === "reconnecting" || tg.state === "connecting"
-                  ? "text-warn"
-                  : tg.state === "live" || tg.state === "brb"
-                    ? "text-ok"
-                    : "text-ink-faint";
-            return (
-              <span
-                key={tg.targetId}
-                className={cn(
-                  "inline-flex items-center gap-1 truncate",
-                  dotCls,
-                )}
-                title={`${tg.name}: ${t(("golive.state." + (tg.state === "signal-lost" ? "signalLost" : tg.state)) as import("../lib/i18n").MessageKey)}`}
-              >
-                <span aria-hidden>●</span>
-                <span className="max-w-16 truncate">{tg.name}</span>
-              </span>
-            );
-          })}
-          {targets.length > 4 && <span>+{targets.length - 4}</span>}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-1.5 bg-surface-2 p-1.5 [@media(max-height:640px)]:hidden">
-        <button
-          type="button"
-          disabled={brbBusy || (!brbEnabled && !forcedBrb)}
-          onClick={() => void toggleBrb()}
-          title={
-            !brbEnabled && !forcedBrb
-              ? t("golive.brb.armHint.title")
-              : forcedBrb
-                ? t("golive.brb.title.back")
-                : t("golive.brb.title.on")
-          }
-          className={cn(
-            "inline-flex h-7 items-center justify-center gap-1 rounded px-1.5 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-45",
-            forcedBrb
-              ? "bg-tomato text-night"
-              : "bg-surface text-ink hover:bg-surface-3",
-          )}
-        >
-          {forcedBrb ? (
-            <Play className="size-3 shrink-0" />
-          ) : (
-            <Pause className="size-3 shrink-0" />
-          )}
-          <span className="truncate">
-            {forcedBrb ? t("sidebar.quick.back") : t("sidebar.quick.brb")}
-          </span>
-        </button>
-        <button
-          type="button"
-          disabled={markBusy}
-          onClick={() => void doMark()}
-          title={t("chat.markMoment.title")}
-          className="inline-flex h-7 items-center justify-center gap-1 rounded bg-brass px-1.5 text-[11px] font-extrabold text-brass-ink transition-colors hover:bg-brass-strong disabled:opacity-50"
-        >
-          <MapPin className="size-3 shrink-0" />
-          <span className="truncate">{t("sidebar.quick.mark")}</span>
-        </button>
-      </div>
-    </m.div>
   );
 }

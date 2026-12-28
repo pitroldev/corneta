@@ -170,7 +170,7 @@ Interface copy follows the [voice and tone guide](docs/VOICE-AND-TONE.md), share
 
 Corneta is a desktop tool in **Operate** mode with the authorial voice of a poster and a comic: dark ink, warm paper, brass, tomato, solid blocks, sturdy type and dry shadows. The visual expression serves fast reading of a live-stream operation; the brand shows up in precise details, without competing with state, content or the next action.
 
-In reports, the narrative is live-first and editorial. Each viewport must have one clear protagonist, and the reading order keeps the portrait of the stream before the replay, then evolution, audience and moments, community and, finally, technical data under progressive disclosure. Health and incidents are secondary notes inside the technical chapter, never the headline of the stream. Empty, missing, loading, unavailable and error states must say honestly what happened and which action is still possible.
+In reports, the narrative is live-first and editorial. Each viewport must have one clear protagonist: the title and the numbers of the stream, then its audience with the moments beside it, and every other subject folded below, with the technical data last. Health and incidents are secondary notes inside the technical chapter, never the headline of the stream. Empty, missing, loading, unavailable and error states must say honestly what happened and which action is still possible.
 
 The dark theme is the normative reference for the tokens above. The light theme keeps the same semantic roles, swapping ink for warm paper/comic surfaces while keeping brass, tomato and dark shadows; the actual overrides live in `src/index.css` and must not create a second component naming scheme.
 
@@ -227,7 +227,7 @@ The palette combines brown-black ink, warm papers, ivory and two high-energy pri
 
 ### Hierarchy
 
-- **Display** (800, 2.25rem; 3rem from 640px up, line-height 1): protagonist title of the report and of the featured session.
+- **Display** (800, 2.125rem in a report, 1.75rem on its card in the list, line-height 1.05): the title of a stream. A long one shrinks so it still fits two lines.
 - **Headline** (800, 1.875rem, line-height 1.05): screen title, stream portrait and editorial section.
 - **Title** (800, 1.25rem, line-height 1.05): panel, modal and technical disclosure titles.
 - **Navigation** (700, 1rem, line-height 1.25): main sidebar navigation.
@@ -243,13 +243,13 @@ The palette combines brown-black ink, warm papers, ivory and two high-energy pri
 
 ## Layout
 
-The desktop shell uses a fixed 16rem sidebar and a scrollable main area with 2rem padding. Measure responsiveness by the width left after the sidebar, not by the whole window. The report list is capped at 64rem; the editorial detail opens up to 72rem.
+The desktop shell uses a 16rem sidebar and a scrollable main area with 2rem padding. Below 1024px of width or 720px of height the sidebar shrinks to a 4rem rail of icons, so the content keeps its room down to the smallest window, 920×600. Measure responsiveness by the width left after the sidebar, with container queries, not by the whole window. Live, Chat and Overlays fill the window and scroll inside their panels; the other screens scroll as a page. Those pages are capped at 64rem.
 
-The base rhythm uses 4px steps and relies mostly on 8, 12, 16, 20, 24 and 32px. Narrative sections of the report are 48px apart. Within a section, titles, cards and controls sit closer together so each block reads as one unit.
+The base rhythm uses 4px steps and relies mostly on 8, 12, 16, 20, 24 and 32px. Blocks of a page are 16px apart. Within a block, titles, cards and controls sit closer together so each block reads as one unit.
 
-At the base size, content and controls stack in one column. At 640px, titles and paddings can grow. At 1280px, only pairings that gain a real comparison become two columns: stream portrait with stats, replay with chat, evolution with moments, and technical grids. The main narrative column always gets more width than the supporting one.
+Content and controls stack in one column. Only pairings that gain a real comparison sit side by side: the audience of a stream with its moments, the platforms of a live with the chat, the three quality modes, the replay with its chat on a wide window. The main column always gets more width than the supporting one.
 
-In reports, keep this progression: editorial summary → replay → evolution/audience/moments → community → technical. The technical section starts collapsed; replay adjustment details also stay hidden until there is a need or evidence of a problem.
+In reports, keep this progression: title and numbers → audience and moments → replay → community → channels → comparison → technical. From the replay on, each subject is a line that opens; replay adjustment details stay hidden until there is a need or evidence of a problem.
 
 ### Named Rules
 
@@ -316,15 +316,49 @@ Borders are firm, usually 2px on fields, options and empty states; structural di
 
 ### Navigation
 
-The sidebar separates what you use during the stream (**Streaming**: Live, Chat, Reports) from what you prepare beforehand (**Set up**: Platforms, Quality), with no step numbers — the screens are not a mandatory sequence. The stream state (off air, connecting, on air with the elapsed time, error) sits at the top of the sidebar, visible on every screen. The active item is a brass block with an icon, Baloo 2 bold, a short hint in Inter and a dry shadow; inactive items use faded ink and only get a surface on hover. An attention dot marks Platforms when an enabled platform is not ready yet. The sidebar stays at 16rem in the desktop shell.
+The sidebar separates what you use during the stream (**Streaming**: Live, Chat, Reports) from what you prepare beforehand (**Set up**: Platforms, Overlays, Quality), with no step numbers — the screens are not a mandatory sequence. The active item is a brass block with an icon, Baloo 2 bold, a short hint in Inter and a dry shadow; inactive items use faded ink and only get a surface on hover. Platforms counts the enabled platforms that still miss something. In a small window the same entries become icons that say their name on hover and on focus.
+
+The state of the stream sits at the top of the sidebar on every screen. On air it becomes the live card: time on air, audience, BE RIGHT BACK and Mark moment. A platform is only named there while it has a problem.
 
 ### Live Screen
 
-The Live screen has one protagonist per state. Off air, four indicators (Platforms, OBS, Internet, Safety nets) say what is ready; each one opens its detail in a side drawer without leaving the screen. GO LIVE sits in a fixed bottom bar with a single status line — the same pending item never appears in more than one block. On air, the screen becomes a cockpit: per-platform numbers, machine load and, from 1280px up, the unified chat alongside.
+Everything a live needs fits one screen, and nothing sends the streamer elsewhere to fix it. Off air: a strip with OBS, Internet and Protections, the title and the game, and one row per platform with its switch. Below them, a fixed bar holds GO LIVE, Rehearse and the one sentence that says what is missing, with the button that solves it. An error appears in that same bar, next to the button that was pressed. At 1080×800 its message takes one line and the detail another, in every language: write a shorter one instead of letting it wrap. When the bar changes under the pointer it ignores the mouse for half a second, so the second click of a hurry never presses a button that has just appeared; the keyboard always works.
 
-### Drawer
+On air each platform keeps its row: how it goes, who is watching and a **⋯** menu with the rare actions and the technical data. The chat stays beside the rows at every window size. One line says whether the PC keeps up, words first and numbers after, and the bar offers BE RIGHT BACK, Mark moment and Cut the stream.
 
-On-demand detail opens in a 26rem side drawer, with a brass icon header, scrollable content and, when there is one, a footer with the path to the full screen. The drawer uses a 2px border and a dry shadow offset to the left; the backdrop darkens with ink, without blur.
+**The Now Rule.** Yellow and red say that something is happening now. When it is over the color goes away; what happened is told by the report.
+
+### Boxes and Menus
+
+Short detail opens in a small box next to the button that called it, over everything and inside the window. It holds a few lines and at most one action, or a menu of actions; the arrow keys walk a menu, and Escape, a click elsewhere or leaving it closes the box and returns the focus. Anything longer unfolds in place, below its own row, or opens its screen.
+
+### Notices
+
+Passing notices hang from the title bar, the one strip with nothing to read or press, so they never cover the chat or a button. One line each, with an action when there is something to undo. They wait while the pointer or the focus is on them.
+
+### Chat
+
+The feed starts at the top. One thin bar above it holds a button for each platform with its audience, which also hides that platform, the search, the questions and the alerts. What is set up once, such as channels and accounts, opens in a dialog from the button at the top right. Alerts enter the feed in the order they arrive, so nothing has to be watched in a second place. As the bar narrows it drops the names, then the words, then the numbers, and each button keeps its name for the pointer and the screen reader.
+
+The floating window gives its height to the feed, with the same bar and a **⋯** menu. **Alerts in their own panel** is opt-in: chat and alerts at the same time, stacked or side by side, with a divider to drag.
+
+### Platforms
+
+One row per platform: what it is, one sentence on how it stands and, when something is missing, the one button that solves it. Only what is missing is in yellow. One row opens at a time, with what that platform needs from the streamer first and the rare fields folded at the end.
+
+### Overlays
+
+The scene on top shows what the viewers will see, with the piece in use outlined; the panel below edits that piece and nothing else: its switch, a row of styles, the color of the channel and what is rare folded in **More settings**. The state in OBS is one line of the panel, with the button that puts it there when it is missing.
+
+### Quality
+
+A table compares the three modes with what each platform would receive and what each one costs, in words first. A column never repeats a fixed description: every cell is computed from what OBS sends, the platforms that are ready to stream, the graphics card and the measured internet. A platform that still lacks something keeps its row, with the way to connect it, and stays out of the count. With none ready, the count is of the chosen platforms, and a line says that it shows how the stream will be. What does not change between modes fades, and what goes wrong is named in red. Corneta says it does not know instead of guessing, and the numbers behind the words are folded below the table.
+
+### Settings
+
+Settings opens one topic at a time. The index on the left lists the topics, each with how it stands in a word or two, and the search finds any line by its name or by a similar word and takes the streamer to it. A line has its name, one sentence and its control on the right; what needs more room goes below it. Rare options fold at the end of their topic.
+
+Protections are one list with one name for each, here, on the Live screen and on the phone, divided by what they do: the ones that act on their own and the ones that only warn.
 
 ### First-run Setup
 
@@ -334,21 +368,23 @@ Every step lists its items as full-width rows: a platform with its one action in
 
 The OBS step never says only that OBS was not found. Three lights (OBS open, remote control on, stream pointed at Corneta) turn on by themselves as the user acts, and only the first pending one carries an instruction and a button. The rehearsal ends in a verdict with the frame that arrived from OBS and one line per platform; a failure names its cause and the way out.
 
-OBS is the only program Corneta can set up and start by itself, so the step opens with a three-way picker: OBS Studio, Streamlabs, another app. Detection only pre-selects (Streamlabs when it is on the PC and OBS is not); the streamer's answer is saved and wins from then on. The step title, the track label, the Live tile and its drawer take the name of the chosen program. Outside OBS the step is one panel with the two fields to paste, shown at once; lights that only OBS can turn on are never shown for another program, and copy about starting the stream names the program in use.
+OBS is the only program Corneta can set up and start by itself, so the step opens with a three-way picker: OBS Studio, Streamlabs, another app. Detection only pre-selects (Streamlabs when it is on the PC and OBS is not); the streamer's answer is saved and wins from then on. The step title, the track label, the Live strip and its box take the name of the chosen program. Outside OBS the step is one panel with the two fields to paste, shown at once; lights that only OBS can turn on are never shown for another program, and copy about starting the stream names the program in use.
 
 Optional extras stay out of the first run. The phone panel is offered once on the Live screen after the first live ends.
 
 ### Report Story
 
-The report opens with a title and context, followed by a protagonist portrait of the stream that combines reach, duration, conversation and up to four stats. Story headers use a brass icon with a short shadow, a Baloo title and an Inter description. The replay takes the night stage; evolution, moments and community come in solid blocks; health, incidents and technical instrumentation live together inside `details` and start collapsed.
+The list opens with the latest stream by its title, its numbers next to what is usual on the channel and its audience curve. The earlier ones follow as rows, already in view, and the search reads the title, the game, the platform and the date.
+
+A report shows a whole stream in one screen: the title, one row of numbers, the audience and the moments beside it. Picking a moment moves the chart, and the video when there is one. A percentage appears only on a gain; drops are told in the comparison, further down. Every download sits behind one button, and no number is told twice.
 
 ### Replay
 
-The synced player keeps video, timeline and controls as the protagonist. Chat moves to a side column only at 1280px; below that, it stacks. Timeline and volume accept the keyboard, controls expose accessible names, a missing recording gets its own state, and sync adjustments only appear when needed.
+The synced player opens from its own line and keeps video, timeline and controls as the protagonist. Chat moves to a side column, as tall as the player, only at 1280px; below that, it stacks. Timeline and volume accept the keyboard, controls expose accessible names, a missing recording gets its own state, and sync adjustments only appear when needed.
 
 ### Motion
 
-Button transitions take 75ms; screen entry takes 110ms with `easeOut`; the featured session reacts in 150ms. The live pulse (1.4s), the mascot (2.4s) and the marquee (14s) only appear where state or brand justify them. `prefers-reduced-motion` shortens transitions and removes infinite animations.
+Button transitions take 75ms; screen entry takes 110ms with `easeOut`. The live pulse (1.4s), the mascot (2.4s) and the marquee (14s) only appear where state or brand justify them. `prefers-reduced-motion` shortens transitions and removes infinite animations.
 
 ## Do's and Don'ts
 

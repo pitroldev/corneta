@@ -25,7 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { COUNTER_ICONS } from "../lib/counterIcons";
-import { useI18n } from "../lib/i18n";
+import { useI18n, type MessageKey } from "../lib/i18n";
 import type { CounterState } from "../lib/types";
 import {
   GO_LIVE_HOLD_MS,
@@ -33,7 +33,14 @@ import {
   type KeyContext,
   type KeyView,
 } from "./keys";
-import { MAX_KEYS, countEcho, findCounter, type DeckState } from "./model";
+import {
+  MAX_KEYS,
+  countEcho,
+  findCounter,
+  type DeckState,
+  type EntryStep,
+} from "./model";
+import { DECK_PROTECTIONS } from "./protections";
 import { HoldMode, buzz, platformLabel, useHold } from "./ui";
 
 const LONG_PRESS_MS = 480;
@@ -438,35 +445,113 @@ function ReadyRow({
   );
 }
 
+const ENTRY_COPY: Record<EntryStep, { title: MessageKey; lede: MessageKey }> = {
+  waiting: {
+    title: "deck.ready.startingTitle",
+    lede: "deck.ready.waitingLede",
+  },
+  late: { title: "deck.ready.lateTitle", lede: "deck.ready.lateLede" },
+  picture: {
+    title: "deck.ready.startingTitle",
+    lede: "deck.ready.startingLede",
+  },
+};
+
+function TitleRow({ title, onOpen }: { title: string; onOpen: () => void }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <h3 className="sec">{t("deck.ready.titleSection")}</h3>
+      <div className="group">
+        <button type="button" className="row" onClick={onOpen}>
+          <span className="tile">
+            <PenLine className="ic" aria-hidden />
+          </span>
+          <span className="main">
+            <b>{title.trim() || t("deck.ready.titleEmpty")}</b>
+            <small>{t("deck.ready.titleHint")}</small>
+          </span>
+          <ChevronRight className="ic chev" aria-hidden />
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The live is on its way: what it waits for, and the way out. */
+export function Starting({
+  step,
+  offline,
+  cancelling,
+  title,
+  onTitle,
+  onCancel,
+  onBlocked,
+}: {
+  step: EntryStep;
+  offline: boolean;
+  cancelling: boolean;
+  title: string;
+  onTitle: () => void;
+  onCancel: () => void;
+  onBlocked: (why: string) => void;
+}) {
+  const { t } = useI18n();
+  // It can show up under the finger that still holds GO LIVE, so only a new press counts.
+  const pressed = useRef(false);
+  const copy = ENTRY_COPY[step];
+  return (
+    <>
+      <div className="ready-head" role="status">
+        <h2>{t(copy.title)}</h2>
+        <p>{t(copy.lede)}</p>
+      </div>
+      <TitleRow title={title} onOpen={onTitle} />
+      <div className="golive">
+        <button
+          type="button"
+          className="btn btn-subtle btn-lg btn-block"
+          aria-disabled={offline || cancelling || undefined}
+          aria-busy={cancelling || undefined}
+          onPointerDown={() => {
+            pressed.current = true;
+          }}
+          onClick={(e) => {
+            // The keyboard and screen readers click without a pointer.
+            if (cancelling || (!pressed.current && e.detail !== 0)) return;
+            if (offline) onBlocked(t("deck.link.offToast"));
+            else onCancel();
+          }}
+        >
+          {cancelling && <LoaderCircle className="ic spin" aria-hidden />}
+          {t("deck.ready.cancel")}
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function Ready({
   state,
   offline,
-  busy,
   onTitle,
   onGoLive,
   onBlocked,
 }: {
   state: DeckState;
   offline: boolean;
-  busy: boolean;
   onTitle: () => void;
   onGoLive: () => void;
   onBlocked: (why: string) => void;
 }) {
   const { t } = useI18n();
-  const starting = state.live.state === "starting" || busy;
   const { platforms, total } = state.ready;
   const names = [
     ...new Set(state.targets.map((target) => platformLabel(target.platform))),
   ];
-  const protections = [
-    [state.protections.brb, t("deck.health.protect.brb")],
-    [state.protections.autoBitrate, t("deck.health.protect.autoBitrate")],
-    [state.protections.blackScreen, t("deck.health.protect.blackScreen")],
-    [state.protections.frozenScreen, t("deck.health.protect.frozen")],
-    [state.protections.silentAudio, t("deck.health.protect.silent")],
-  ] as const;
-  const armed = protections.filter(([on]) => on).map(([, name]) => name);
+  const armed = DECK_PROTECTIONS.filter(({ id }) => state.protections[id]).map(
+    ({ name }) => t(name),
+  );
   const blocked = offline
     ? t("deck.link.offToast")
     : platforms === 0
@@ -476,17 +561,15 @@ export function Ready({
     GO_LIVE_HOLD_MS,
     onGoLive,
     () => onBlocked(t("deck.ready.holdHint")),
-    !!blocked || starting,
+    !!blocked,
   );
   const mic = state.obs.mic;
   const hintId = useId();
   return (
     <>
       <div className="ready-head">
-        <h2>
-          {starting ? t("deck.ready.startingTitle") : t("deck.ready.title")}
-        </h2>
-        <p>{starting ? t("deck.ready.startingLede") : t("deck.ready.lede")}</p>
+        <h2>{t("deck.ready.title")}</h2>
+        <p>{t("deck.ready.lede")}</p>
       </div>
       {state.live.state === "error" && state.live.message && (
         <div className="alert bad" role="alert">
@@ -548,58 +631,33 @@ export function Ready({
             kind: "text",
             text: t("deck.ready.count", {
               n: armed.length,
-              total: protections.length,
+              total: DECK_PROTECTIONS.length,
             }),
             tone: armed.length ? "ok" : "faint",
           }}
         />
       </div>
-      <h3 className="sec">{t("deck.ready.titleSection")}</h3>
-      <div className="group">
-        <button type="button" className="row" onClick={onTitle}>
-          <span className="tile">
-            <PenLine className="ic" aria-hidden />
-          </span>
-          <span className="main">
-            <b>{state.title.trim() || t("deck.ready.titleEmpty")}</b>
-            <small>{t("deck.ready.titleHint")}</small>
-          </span>
-          <ChevronRight className="ic chev" aria-hidden />
-        </button>
-      </div>
+      <TitleRow title={state.title} onOpen={onTitle} />
       <div className="golive">
-        {starting ? (
-          <button
-            type="button"
-            className="btn btn-subtle btn-lg btn-block"
-            aria-disabled="true"
-          >
-            <LoaderCircle className="ic spin" aria-hidden />
-            {t("deck.ready.connecting")}
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              ref={hold.ref}
-              className={`btn btn-tomato btn-lg btn-block ${hold.holding ? "holding" : ""}`}
-              aria-disabled={blocked ? true : undefined}
-              aria-describedby={hintId}
-              {...hold.handlers}
-              onClick={(e) => (blocked ? onBlocked(blocked) : hold.activate(e))}
-            >
-              <span className="fill" />
-              <span className="lbl">
-                <Radio className="ic" aria-hidden />
-                {hold.holding ? t("deck.key.holding") : t("deck.ready.goLive")}
-              </span>
-            </button>
-            {hold.confirmation}
-            <p className="fine" id={hintId}>
-              {blocked ?? t("deck.ready.goLiveHint")}
-            </p>
-          </>
-        )}
+        <button
+          type="button"
+          ref={hold.ref}
+          className={`btn btn-tomato btn-lg btn-block ${hold.holding ? "holding" : ""}`}
+          aria-disabled={blocked ? true : undefined}
+          aria-describedby={hintId}
+          {...hold.handlers}
+          onClick={(e) => (blocked ? onBlocked(blocked) : hold.activate(e))}
+        >
+          <span className="fill" />
+          <span className="lbl">
+            <Radio className="ic" aria-hidden />
+            {hold.holding ? t("deck.key.holding") : t("deck.ready.goLive")}
+          </span>
+        </button>
+        {hold.confirmation}
+        <p className="fine" id={hintId}>
+          {blocked ?? t("deck.ready.goLiveHint")}
+        </p>
       </div>
     </>
   );

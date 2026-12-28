@@ -15,6 +15,7 @@ import {
   type AppShortcut,
 } from "../../lib/shortcuts";
 import { toast } from "../../lib/toast";
+import { SettingFold } from "./SettingPrimitives";
 
 /** Matches the native `Action::desktop_id`. */
 const COMMANDS: Record<ShortcutAction, string> = {
@@ -27,6 +28,7 @@ const COMMANDS: Record<ShortcutAction, string> = {
   chatCorner: "chat-corner",
 };
 
+/** For a desktop that keeps the keys itself. */
 export function DesktopShortcutSettings({
   shortcuts,
 }: {
@@ -76,57 +78,64 @@ export function DesktopShortcutSettings({
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-ink-faint">
-        {t("settings.hotkey.desktop.desc")}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {!status?.active && (
-          <Button
-            disabled={busy || !status}
-            onClick={() => void manage("enable")}
-          >
-            {t("settings.hotkey.desktop.enable")}
-          </Button>
-        )}
-        {status?.canConfigure && (
-          <Button disabled={busy} onClick={() => void manage("configure")}>
-            {t("settings.hotkey.desktop.configure")}
-          </Button>
-        )}
-        {(status?.active || enabled) && (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            onClick={() => void manage("disable")}
-          >
-            {t("settings.hotkey.desktop.disable")}
-          </Button>
+    <>
+      <div
+        data-setting-row
+        className="border-t border-border-soft py-3 first:border-t-0"
+      >
+        <p
+          id="shortcuts.desktop"
+          tabIndex={-1}
+          className="text-sm text-ink-muted outline-none"
+        >
+          {t("settings.hotkey.desktop.desc")}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {!status?.active && (
+            <Button
+              variant="primary"
+              disabled={busy || !status}
+              onClick={() => void manage("enable")}
+            >
+              {t("settings.hotkey.desktop.enable")}
+            </Button>
+          )}
+          {status?.canConfigure && (
+            <Button disabled={busy} onClick={() => void manage("configure")}>
+              {t("settings.hotkey.desktop.configure")}
+            </Button>
+          )}
+          {(status?.active || enabled) && (
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void manage("disable")}
+            >
+              {t("settings.hotkey.desktop.disable")}
+            </Button>
+          )}
+        </div>
+        {status?.active && !status.canConfigure && (
+          <p className="mt-2 text-[13px] text-ink-muted">
+            {t("settings.hotkey.desktop.systemSettings")}
+          </p>
         )}
       </div>
-      {status?.active && !status.canConfigure && (
-        <p className="text-xs text-ink-faint">
-          {t("settings.hotkey.desktop.systemSettings")}
-        </p>
-      )}
-      <details className="text-sm text-ink-muted">
-        <summary className="cursor-pointer">
-          {t("settings.hotkey.desktop.manual")}
-        </summary>
-        <p className="mt-2 text-xs text-ink-faint">
+      <SettingFold title={t("settings.hotkey.desktop.manual")}>
+        <p className="text-[13px] leading-snug text-ink-muted">
           {t("settings.hotkey.desktop.manualHelp")}
         </p>
-        <ul className="mt-2 space-y-1">
+        <ul className="mt-3 mb-4 space-y-2.5">
           {shortcuts.map(({ action, label }) => (
-            <li key={action} className="flex flex-wrap gap-x-2">
-              <span>{t(label)}</span>
-              <code data-selectable>
+            <li key={action} className="text-sm">
+              <span className="block font-semibold">{t(label)}</span>
+              <code data-selectable className="text-xs text-ink-muted">
                 corneta --shortcut-action {COMMANDS[action]}
               </code>
             </li>
           ))}
         </ul>
-      </details>
-    </div>
+      </SettingFold>
+    </>
   );
 }

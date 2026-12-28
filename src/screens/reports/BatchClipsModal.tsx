@@ -1,4 +1,4 @@
-import { OptionCheck } from "../golive/parts";
+import { OptionCheck } from "../../components/OptionCheck";
 import { SmartCut } from "./SmartCut";
 import { limits, preflight } from "../../lib/export/preflight";
 import { useEffect, useMemo, useState, useRef } from "react";

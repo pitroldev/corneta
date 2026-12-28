@@ -1,5 +1,9 @@
-import type { AccountPlatform, StreamInfoFields } from "../platforms/types";
-import type { PlatformStreamInfo, StreamOverrides } from "./types";
+import type {
+  AccountPlatform,
+  AccountProviderSpec,
+  StreamInfoFields,
+} from "../platforms/types";
+import type { AppSettings, PlatformStreamInfo, StreamOverrides } from "./types";
 
 type TagLimits = NonNullable<StreamInfoFields["tags"]>;
 
@@ -82,4 +86,42 @@ export function afterSending(
         : next,
     overrides,
   );
+}
+
+export type InfoSettings = Pick<
+  AppSettings,
+  "streamTitle" | "streamCategory" | "streamOverrides"
+>;
+
+/** What a platform would receive now, to compare with what it last got; "" when it is nothing. */
+export function infoSignature(
+  settings: InfoSettings,
+  { id, streamInfo }: Pick<AccountProviderSpec, "id" | "streamInfo">,
+): string {
+  const { title: own, tags, cover } = settings.streamOverrides[id] ?? {};
+  const title = own || settings.streamTitle.trim();
+  const category =
+    streamInfo.games || streamInfo.broadCategories
+      ? settings.streamCategory.trim()
+      : "";
+  return title || category || tags || cover
+    ? JSON.stringify([title, category, tags, cover])
+    : "";
+}
+
+/** By platform, the signature of what it last received. */
+export type SentInfo = Partial<Record<AccountPlatform, string>>;
+
+/** The platforms whose title, category, tags or cover changed here since they last got one. */
+export function pendingInfo(
+  settings: InfoSettings,
+  providers: readonly Pick<AccountProviderSpec, "id" | "streamInfo">[],
+  sent: SentInfo,
+): AccountPlatform[] {
+  return providers
+    .filter((provider) => {
+      const now = infoSignature(settings, provider);
+      return now !== "" && now !== sent[provider.id];
+    })
+    .map(({ id }) => id);
 }

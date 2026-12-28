@@ -31,13 +31,16 @@ pub async fn pick_ingest_port(app: AppHandle) -> Result<AppConfig, String> {
 }
 
 #[tauri::command]
-pub async fn run_rehearsal(app: AppHandle) -> Result<crate::rehearsal::RehearsalReport, String> {
-    crate::rehearsal::run(app).await
+pub async fn run_rehearsal(
+    app: AppHandle,
+    rehearsal_id: String,
+) -> Result<crate::rehearsal::RehearsalReport, String> {
+    crate::rehearsal::run(app, rehearsal_id).await
 }
 
 #[tauri::command]
-pub fn cancel_rehearsal() {
-    crate::rehearsal::cancel();
+pub fn cancel_rehearsal(rehearsal_id: String) {
+    crate::rehearsal::cancel(rehearsal_id);
 }
 
 /// Starts the ingest server alone, for a rehearsal: the same port checks and readiness wait as a

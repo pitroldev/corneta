@@ -3,6 +3,7 @@ import { useT } from "../../lib/i18n";
 import { cn } from "../../lib/utils";
 import { captureShortcut, shortcutLabel } from "../../lib/shortcuts";
 
+/** Press it, then press the shortcut. */
 export function ShortcutCapture({
   value,
   onChange,
@@ -21,6 +22,10 @@ export function ShortcutCapture({
   const [hint, setHint] = useState<"needsModifier" | "unsupported" | null>(
     null,
   );
+  const stop = () => {
+    setCapturing(false);
+    setHint(null);
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (!capturing || disabled || e.key === "Tab") return;
     e.preventDefault();
@@ -33,53 +38,53 @@ export function ShortcutCapture({
       repeat: e.repeat,
       isComposing: e.nativeEvent.isComposing,
     });
-    if (result.kind === "cancel") {
-      setCapturing(false);
-      setHint(null);
-      return;
-    }
-    if (result.kind === "ignore") return;
-    if (result.kind === "needsModifier" || result.kind === "unsupported") {
+    if (result.kind === "cancel") stop();
+    else if (result.kind === "needsModifier" || result.kind === "unsupported")
       setHint(result.kind);
-      return;
+    else if (result.kind === "shortcut") {
+      onChange(result.value);
+      stop();
     }
-    if (result.kind !== "shortcut") return;
-    onChange(result.value);
-    setCapturing(false);
-    setHint(null);
   };
 
   return (
-    <button
-      id={id}
-      // WebKit on macOS focuses a clicked button only when its tabIndex is explicit.
-      tabIndex={0}
-      aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
-      disabled={disabled}
-      onClick={() => setCapturing(true)}
-      onBlur={() => {
-        setCapturing(false);
-        setHint(null);
-      }}
-      onKeyDown={onKey}
-      className={cn(
-        "rounded-md border-2 px-3 py-2 font-mono text-sm transition-colors",
-        capturing && hint
-          ? "border-warn text-warn"
-          : capturing
-            ? "border-brass text-brass"
-            : "border-border text-ink hover:border-brass/60",
-      )}
-    >
-      {capturing
-        ? hint
-          ? t(
-              hint === "unsupported"
-                ? "settings.hotkey.capture.unsupported"
-                : "settings.hotkey.capture.needsModifier",
-            )
-          : t("settings.hotkey.capture.prompt")
-        : (value && shortcutLabel(value)) || t("settings.hotkey.capture.idle")}
-    </button>
+    <div className="flex flex-col items-end">
+      <button
+        id={id}
+        type="button"
+        // WebKit on macOS focuses a clicked button only when its tabIndex is explicit.
+        tabIndex={0}
+        aria-labelledby={labelledBy ? `${labelledBy} ${id}` : undefined}
+        disabled={disabled}
+        data-on-brass={capturing ? "" : undefined}
+        onClick={() => setCapturing(true)}
+        onBlur={stop}
+        onKeyDown={onKey}
+        className={cn(
+          "h-9 whitespace-nowrap rounded-md px-3 text-sm font-bold transition-colors disabled:opacity-40",
+          capturing
+            ? "bg-brass text-brass-ink"
+            : value
+              ? "bg-surface-3 text-ink hover:text-brass"
+              : "bg-surface-2 text-ink-muted hover:bg-surface-3 hover:text-ink",
+        )}
+      >
+        {capturing
+          ? t("settings.hotkey.capture.prompt")
+          : (value && shortcutLabel(value)) ||
+            t("settings.hotkey.capture.idle")}
+      </button>
+      <span
+        role="status"
+        className="text-xs font-semibold text-warn not-empty:mt-1"
+      >
+        {hint &&
+          t(
+            hint === "unsupported"
+              ? "settings.hotkey.capture.unsupported"
+              : "settings.hotkey.capture.needsModifier",
+          )}
+      </span>
+    </div>
   );
 }

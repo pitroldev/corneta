@@ -25,13 +25,15 @@ import type {
   DeckStatus,
   EncodingMode,
   EngineSnapshot,
+  PlatformId,
   SessionMeta,
   Target,
-  TargetStatus,
   Viewers,
+  RehearsalObs,
   RehearsalReport,
 } from "../types";
 import { demoScenes } from "./demoScenes";
+import { START_CANCELLED } from "./runtime";
 import { CornetaApi, type OverlayInfo } from "./types";
 
 /** Real Twitch and Kick category names, so the demo autocomplete looks like the live one. */
@@ -54,6 +56,8 @@ export function mockApi(): CornetaApi {
   const CONFIG_KEY = "corneta.config";
   const VAULT_KEY = "corneta.vault";
   const DEMO_OBS_KEY = "corneta.demo.obs";
+  /** What a closed OBS turns into once opened: `ready`, `notPointed` or, by default, `remoteOff`. */
+  const DEMO_OBS_OPENS_KEY = "corneta.demo.obsOpens";
   const DEMO_START_KEY = "corneta.demo.start";
   /** `{"minutesAgo":6,"viewers":83}`: a live that fell and is still open. */
   const DEMO_DROPPED_KEY = "corneta.demo.dropped";
@@ -64,8 +68,14 @@ export function mockApi(): CornetaApi {
   /** `["chat"]`: overlays that OBS would have open with an old address. */
   const DEMO_OUTDATED_KEY = "corneta.demo.outdatedOverlays";
   const DEMO_ASLEEP_KEY = "corneta.demo.asleepOverlays";
+  /** `["chat"]`: overlays that OBS would have open right now. */
+  const DEMO_IN_OBS_KEY = "corneta.demo.overlaysInObs";
+  /** `{"kbps":12000}`: what OBS would be sending instead of 1080p60 at 6000. */
+  const DEMO_OBS_STREAM_KEY = "corneta.demo.obsStream";
+  /** Platform ID whose destination loses frames while this is set. */
+  const DEMO_LOSING_KEY = "corneta.demo.losing";
   const rehearsalListeners = new Set<(report: RehearsalReport) => void>();
-  let rehearsalCancelled = false;
+  let cancelledRehearsal = "";
   // Colour bars stand in for the frame a real rehearsal grabs from OBS.
   const DEMO_FRAME =
     "data:image/svg+xml;utf8," +
@@ -106,6 +116,15 @@ export function mockApi(): CornetaApi {
       stored === "streamlabs"
       ? stored
       : "ready";
+  };
+  /** Whether the picture would reach Corneta by now in a start that had to open OBS. */
+  const demoObsSends = () => {
+    const scenario = demoObsScenario();
+    return !(
+      scenario === "closed" ||
+      (scenario === "notPointed" &&
+        localStorage.getItem(DEMO_OBS_OPENS_KEY) === "notPointed")
+    );
   };
   const TELEMETRY_KEY = "corneta.telemetry.v1";
 
@@ -581,6 +600,8 @@ export function mockApi(): CornetaApi {
   let timer: ReturnType<typeof setInterval> | null = null;
   let rec: { id: string; lines: string[] } | null = null;
   const pausedTargets = new Set<string>();
+  /** Stops that overtook their own start, as in the engine. */
+  const cancelledStarts = new Set<string>();
   const sendingSince = new Map<string, number>();
   const targetPlatforms = new Map<string, string>();
 
@@ -596,6 +617,7 @@ export function mockApi(): CornetaApi {
     counterUrl: "http://127.0.0.1:7393/counter",
     outdated: JSON.parse(localStorage.getItem(DEMO_OUTDATED_KEY) ?? "[]"),
     asleep: JSON.parse(localStorage.getItem(DEMO_ASLEEP_KEY) ?? "[]"),
+    inObs: JSON.parse(localStorage.getItem(DEMO_IN_OBS_KEY) ?? "[]"),
   });
   const clipsProgressListeners = new Set<
     (p: { done: number; total: number; currentName: string }) => void
@@ -730,13 +752,23 @@ export function mockApi(): CornetaApi {
 
   const emit = () => listeners.forEach((l) => l(structuredClone(snapshot)));
 
-  const connecting = (mode: EncodingMode, target: Target): TargetStatus => {
+  const takeIn = (mode: EncodingMode, target: Target) => {
     targetPlatforms.set(target.id, target.platformId);
-    return {
+    const { account } = PLATFORMS[target.platformId];
+    const streaming = Object.values(snapshot.targets);
+    snapshot.targets[target.id] = {
       targetId: target.id,
       name: target.name,
       platformId: target.platformId,
       action: effectiveAction(mode, target),
+      ownChannel:
+        !!account &&
+        !streaming.some(
+          (other) =>
+            other.ownChannel &&
+            PLATFORMS[other.platformId as PlatformId].account === account,
+        ),
+      ...(target.encoding.sourceFeed === "vertical" && { verticalFeed: true }),
       state: "connecting",
       bitrateKbps:
         target.encoding.preset?.videoBitrateKbps ??
@@ -757,11 +789,14 @@ export function mockApi(): CornetaApi {
         .map(({ id, name, platformId }) => ({ id, name, platformId })),
     });
 
+  // A change to the setting waits for the next live, as in the engine.
+  let recordsLive = false;
   const tick = () => {
     const now = Date.now();
-    if (snapshot.state === "starting") {
+    if (snapshot.state === "starting" && demoObsSends()) {
       snapshot.ingestLive = true;
       snapshot.state = "live";
+      snapshot.recording = recordsLive;
     }
     for (const st of Object.values(snapshot.targets)) {
       if (pausedTargets.has(st.targetId)) continue;
@@ -773,6 +808,11 @@ export function mockApi(): CornetaApi {
         st.fps = 30 + Math.round(Math.random() * 30);
         if (Math.random() < 0.04)
           st.droppedFrames += Math.round(Math.random() * 3);
+        if (
+          localStorage.getItem(DEMO_LOSING_KEY) ===
+          targetPlatforms.get(st.targetId)
+        )
+          st.droppedFrames += 2;
       }
       const since = sendingSince.get(st.targetId) ?? snapshot.startedAt ?? now;
       st.uptimeSec = (now - since) / 1000;
@@ -901,14 +941,16 @@ export function mockApi(): CornetaApi {
       return Math.round(25 + Math.random() * 35);
     },
     async setAutostart() {},
-    async start(_operationId, _resume) {
+    async start(operationId) {
+      if (operationId && cancelledStarts.has(operationId))
+        throw new Error(START_CANCELLED);
       const cfg = loadConfig();
       // Contributor scenario: the first start fails the way a taken ingest port does.
       if (localStorage.getItem(DEMO_START_KEY) === "portInUse") {
         const message = {
-          "pt-BR": `O servidor de ingestão caiu: a porta ${cfg.ingest.port} está ocupada por outro programa ou reservada pelo sistema. Feche o que estiver usando essa porta e tenta de novo.`,
-          en: `The ingest server crashed: port ${cfg.ingest.port} is taken by another program or reserved by the system. Close whatever's using it and try again.`,
-          es: `El servidor de ingesta se cayó: otro programa está usando el puerto ${cfg.ingest.port} o el sistema lo tiene reservado. Cierra lo que use ese puerto e inténtalo de nuevo.`,
+          "pt-BR": `A porta ${cfg.ingest.port}, por onde o OBS entra, tá ocupada. Em geral é outro programa de live aberto junto: feche ele e tenta de novo.`,
+          en: `Port ${cfg.ingest.port}, where OBS comes in, is taken. It's usually another streaming program: close it and try again.`,
+          es: `El puerto ${cfg.ingest.port}, por donde entra OBS, está ocupado. Suele ser otro programa de streaming: ciérralo e inténtalo de nuevo.`,
         }[demoLocale()];
         snapshot = {
           state: "error",
@@ -916,11 +958,13 @@ export function mockApi(): CornetaApi {
           targets: {},
           message,
           errorCode: "ingest_port_in_use",
+          operationId,
         };
         emit();
         throw new Error(message);
       }
       localStorage.removeItem(DEMO_DROPPED_KEY);
+      recordsLive = cfg.settings.recordVideo;
       pausedTargets.clear();
       sendingSince.clear();
       targetPlatforms.clear();
@@ -928,19 +972,22 @@ export function mockApi(): CornetaApi {
         state: "starting",
         startedAt: Date.now(),
         ingestLive: false,
-        targets: Object.fromEntries(
-          cfg.targets
-            .filter((target) => target.enabled)
-            .map((target) => [target.id, connecting(cfg.mode, target)]),
-        ),
+        targets: {},
+        operationId,
       };
+      for (const target of cfg.targets)
+        if (target.enabled) takeIn(cfg.mode, target);
       const sid = String(snapshot.startedAt);
       rec = { id: sid, lines: [metaLine(cfg, sid)] };
       emit();
       if (timer) clearInterval(timer);
       timer = setInterval(tick, 1000);
     },
-    async stop(_operationId) {
+    async stop(operationId) {
+      if (operationId && operationId !== snapshot.operationId) {
+        cancelledStarts.add(operationId);
+        return;
+      }
       if (timer) clearInterval(timer);
       timer = null;
       if (rec) {
@@ -957,6 +1004,7 @@ export function mockApi(): CornetaApi {
         startedAt: null,
         ingestLive: false,
         targets: {},
+        operationId: snapshot.operationId,
       };
       emit();
     },
@@ -964,6 +1012,9 @@ export function mockApi(): CornetaApi {
       const fallen = JSON.parse(
         localStorage.getItem(DEMO_DROPPED_KEY) ?? "null",
       ) as { minutesAgo: number; viewers?: number } | null;
+      const { settings, targets } = loadConfig();
+      const on = targets.some((t) => t.enabled && t.platformId === "youtube");
+      if (!on || !settings.youtubeAutoLive) return null;
       return (
         fallen && {
           platform: "youtube",
@@ -980,7 +1031,7 @@ export function mockApi(): CornetaApi {
       const target = cfg.targets.find(({ id }) => id === targetId);
       if (!target || !rec || targetId in snapshot.targets) return;
       sendingSince.set(targetId, Date.now());
-      snapshot.targets[targetId] = connecting(cfg.mode, target);
+      takeIn(cfg.mode, target);
       // As in the native journal, readers use the last one.
       rec.lines.push(metaLine(cfg, rec.id));
       emit();
@@ -1637,7 +1688,12 @@ export function mockApi(): CornetaApi {
       viewerListeners.add(onViewers);
       return () => viewerListeners.delete(onViewers);
     },
-    async obsSetStream() {},
+    async obsSetStream(start) {
+      const scenario = demoObsScenario();
+      if (start && scenario !== "ready" && scenario !== "notPointed")
+        throw new Error("OBS does not answer");
+      return scenario === "notPointed" ? "elsewhere" : "done";
+    },
     async testTarget(_targetId, t) {
       return t("core.mock.target.test.ok");
     },
@@ -1741,27 +1797,38 @@ export function mockApi(): CornetaApi {
     },
     async openObs() {
       if (demoObsScenario() === "closed")
-        localStorage.setItem(DEMO_OBS_KEY, "remoteOff");
+        localStorage.setItem(
+          DEMO_OBS_KEY,
+          localStorage.getItem(DEMO_OBS_OPENS_KEY) ?? "remoteOff",
+        );
     },
     async pickIngestPort() {
       localStorage.removeItem(DEMO_START_KEY);
       const cfg = loadConfig();
       cfg.ingest.port = 1936;
+      cfg.settings.obsManual = false;
       localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
       return cfg;
     },
-    async runRehearsal() {
+    async runRehearsal(rehearsalId) {
       const config = loadConfig();
-      const scenario = demoObsScenario();
-      const signal = scenario === "ready" || scenario === "notPointed";
+      const cancelled = () => cancelledRehearsal === rehearsalId;
+      const askObs = (): RehearsalObs => {
+        const { encoderApp } = config.settings;
+        if (encoderApp === "streamlabs" || encoderApp === "other")
+          return "unknown";
+        const scenario = demoObsScenario();
+        if (scenario === "ready") return "started";
+        return scenario === "notPointed" ? "elsewhere" : "unknown";
+      };
       const privateTargetId =
         config.settings.youtubeAutoLive &&
         config.targets.find((t) => t.enabled && t.platformId === "youtube")?.id;
-      rehearsalCancelled = false;
       const vault = loadVault();
       const base = (): RehearsalReport => ({
+        id: rehearsalId,
         phase: "starting",
-        obsStarted: signal,
+        obs: "notAsked",
         signalArrived: false,
         hasAudio: false,
         secondsLeft: 8,
@@ -1799,12 +1866,17 @@ export function mockApi(): CornetaApi {
         report = { ...report, ...patch };
         for (const cb of rehearsalListeners) cb(report);
       };
-      await step(300, { phase: "waitingObs" });
-      if (!signal || rehearsalCancelled) {
-        await step(signal ? 100 : 2500, {
+      await step(300, { phase: "waitingObs", obs: askObs() });
+      // As in the engine, OBS gets a minute to open or to point here.
+      for (let left = 120; report.obs !== "started" && left > 0; left--) {
+        if (cancelled()) break;
+        await step(500, { obs: askObs() });
+      }
+      if (report.obs !== "started" || cancelled()) {
+        await step(100, {
           phase: "done",
           secondsLeft: 0,
-          cancelled: rehearsalCancelled,
+          cancelled: cancelled(),
           targets: report.targets.map((target) =>
             target.route ? { ...target, outcome: "failed" as const } : target,
           ),
@@ -1829,7 +1901,7 @@ export function mockApi(): CornetaApi {
         phase: "done",
         secondsLeft: 0,
         signalKbps: 6000,
-        cancelled: rehearsalCancelled,
+        cancelled: cancelled(),
         thumbnail: DEMO_FRAME,
         targets: report.targets.map((target) =>
           target.route === "privateBroadcast"
@@ -1843,8 +1915,8 @@ export function mockApi(): CornetaApi {
       });
       return report;
     },
-    async cancelRehearsal() {
-      rehearsalCancelled = true;
+    async cancelRehearsal(rehearsalId) {
+      cancelledRehearsal = rehearsalId;
     },
     subscribeRehearsal(cb) {
       rehearsalListeners.add(cb);
@@ -1867,6 +1939,20 @@ export function mockApi(): CornetaApi {
         await new Promise((resolve) => setTimeout(resolve, 90));
         if (pictures[scene]) onPicture(scene, pictures[scene]);
       }
+    },
+    async obsStream() {
+      return {
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        videoCodec: "h264",
+        kbps: 6000,
+        encoder: "nvenc",
+        x264Preset: null,
+        audioKbps: 160,
+        smartTranscodes: [],
+        ...JSON.parse(localStorage.getItem(DEMO_OBS_STREAM_KEY) ?? "{}"),
+      };
     },
     async obsVideoCheck() {
       return {
@@ -1998,7 +2084,13 @@ export function mockApi(): CornetaApi {
       highlightListeners.add(cb);
       return () => highlightListeners.delete(cb);
     },
-    async overlayObsAddSource() {},
+    async overlayObsAddSource(url) {
+      const surfaces = new Set([
+        ...demoOverlay().inObs,
+        new URL(url).pathname.slice(1),
+      ]);
+      localStorage.setItem(DEMO_IN_OBS_KEY, JSON.stringify([...surfaces]));
+    },
     async overlayObsUpdateSource() {
       localStorage.removeItem(DEMO_OUTDATED_KEY);
       return 1;

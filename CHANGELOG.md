@@ -10,7 +10,7 @@ in English and Portuguese, with the installers.
 
 ### Added
 
-- **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → General** changes the language right away.
+- **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → Language and theme** changes the language right away.
 - **Chat over the game:** **Game mode** puts the chat window over your game with no background, and clicks go to the game. **Ctrl+Alt+H** turns it on and off, and **Ctrl+Alt+Y** moves the chat to the next corner of the screen. Both can be changed or cleared in Settings. On Windows the game needs a borderless window, and viewers do not see the chat. On macOS and Linux, capture only the game in OBS, because a capture of the whole screen shows the chat. On Linux it works on X11 and on Wayland desktops. GNOME only lets a window stay over a game through X11, so there Corneta asks to reopen the first time.
 - **Overlays that look like your channel:** give the chat, alerts, highlights and counters the colors, font and style of your stream. Start from one of 61 ready-made styles or from your logo's colors and change whatever you want: 179 options cover 119 fonts or any font on your computer, message shapes, borders, shadows, gradients, patterns, a background picture of yours, decorations such as crowns, cat ears and Christmas lights, names, avatars and badges. The preview shows what OBS will show, and a search finds any option. Each overlay follows the chat or gets a look of its own, and looks can be saved, undone and passed on with a code.
 - **Overlays that move:** 31 ways to come in and 22 to leave, movements for names, letters, emotes, icons, numbers, backgrounds and borders, and 19 effects that fill the screen, from confetti to coins. Each one plays under the mouse before you choose it.
@@ -33,6 +33,22 @@ in English and Portuguese, with the installers.
 
 ### Changed
 
+- **Everything to go live on one screen:** the Live screen shows OBS, internet, protections, title, game and one line per platform, and each thing that is missing is solved right there. An error appears beside the button you pressed.
+- **Corneta opens OBS for you:** with OBS closed, **GO LIVE** opens it and waits for the picture. If OBS points somewhere else, Corneta does not start it and offers to fix that first.
+- **One line per platform on air:** how it goes, who is watching and a **⋯** menu with the rest. The chat stays beside the platforms at any window size, and yellow and red only show while something is happening.
+- **Notices out of the way:** they appear in the title bar, one line each, and no longer cover the chat.
+- **More messages in the chat:** the default window shows 15 or more instead of about 6. Platforms, search, questions and alerts share one line above them, each platform shows its audience and hides with a click, and clearing the chat can be undone.
+- **More chat in the floating window:** alerts arrive in the middle of the messages. To see the chat and the alerts at the same time, as before, turn on **Alerts in their own panel**.
+- **Overlays in the menu:** see the scene as your viewers will, pick a style and the color of your channel, and turn each overlay on or off without touching OBS.
+- **Platforms with one button for what is missing:** each line says what it needs, and only the line you open shows its settings.
+- **Quality compares the three modes:** for each platform it says how the picture arrives, and for each mode what it takes from your PC and your internet. It also says which mode is the best for your setup. The answer comes from the size, bitrate, encoder and preset that OBS uses, with scores measured on eight games, and Corneta says so when it cannot know. Platforms you have not connected yet stay out of the count. With none connected, it says how the stream will be.
+- **Smart** also reads the bitrate of OBS in Advanced output mode and while OBS is closed, so it converts only the platforms that need it.
+- **Reports with the title first:** the latest stream shows its numbers next to what is usual on your channel, and the search also finds a platform or a date. A report fits the numbers, the audience and the moments on one screen. Pick a moment and the chart goes there, and so does the recording.
+- **Settings by topic:** one topic at a time, with a search that finds any option.
+- **Protections are one list,** with the same names in Settings, on the Live screen and on the phone.
+- **Room in small windows:** below 1024×720 the menu shrinks to icons, and the chat stays in sight down to 920×600.
+- **Alt+1** to **Alt+8** follow the new menu: 4 is Platforms, 5 is Overlays, 6 is Quality, 7 is Settings and 8 is About.
+- Notices use fewer technical words: they say that the picture may freeze or that another streaming app is open, instead of talking about keyframes and port 1935.
 - Changes to the overlays reach OBS by themselves, without a new address or a refresh. Sources added before this version keep the position, size and time written in their address. Corneta shows which ones, and **Update in OBS** changes them where they are, whatever their name.
 - Lives keep going when a game or a shader compilation uses the whole CPU, instead of falling behind or switching to the pause screen. On Windows, Corneta and the programs that carry the stream run one priority step above normal while you are live.
 - On Linux, NVIDIA cards also resize converted destinations, which takes less CPU. Those destinations no longer fail once and start again at the beginning of every live.
@@ -49,15 +65,19 @@ in English and Portuguese, with the installers.
 ### Fixed
 
 - Signing out of Kick ends Corneta's access on Kick too. Since 17 December, Kick refused the request and the access stayed open there.
-- An account signed in from **Platforms** appears in **Set up the chat → Account** even without a chat channel, so you can sign out of it.
+- An account signed in from **Platforms** appears in **Chat settings → Account** even without a chat channel, so you can sign out of it.
 - Adding the chat overlay to OBS no longer replaces the alerts overlay.
 - In OBS 30, alerts no longer leave a black box on the stream, and the platform's name can be read.
-- Overlays fit the OBS canvas, whatever its size. On a canvas smaller than 1080p they went past the edges, and on a larger one they left part of it empty. If you already have one, press **Add to OBS** again. Anything you arranged by hand stays as it is.
+- Overlays fit the OBS canvas, whatever its size. On a canvas smaller than 1080p they went past the edges, and on a larger one they left part of it empty. If you already have one, use **More settings → Add to the current OBS scene**. Anything you arranged by hand stays as it is.
 - On macOS, Corneta says when an overlay it added needs OBS to be closed and reopened to appear, which happens with the first Browser source of an OBS.
 - The list of connected chats shows both platforms when your channel has the same name on two of them.
 - The preview of a report's recap image fits the window instead of being cut off.
-- During a live, the newest chat messages and the field to answer them stay above the bar with **Cut the stream**. At the default window size the chat sits beside the platforms.
+- The buttons of the recording's player can be read in the light theme.
+- During a live, the newest chat messages and the field to answer them stay above the bar with **Cut the stream**.
+- Scrolling up in the chat keeps your place while new messages arrive.
 - Cancelling while Corneta waits for OBS no longer leaves an open live on YouTube that stops the next one from starting. It becomes private and is used for your next live.
+- **Cancel** always keeps you off the air, even while Corneta still prepares the live or sets OBS up, and the end of one live no longer cuts the next.
+- The phone Deck says that you are live only when the picture arrives. Until then it can cancel, and it tells you when something is missing on the PC.
 - Signing out of YouTube also removes the stream key that Corneta kept for that account.
 - Trying a destination again right after it fails no longer leaves it stopped.
 - The pause screen keeps its exact colors on every destination, whatever color settings OBS uses.

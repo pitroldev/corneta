@@ -1,5 +1,5 @@
 use super::hybrid::effective_action;
-use crate::config::{AppConfig, Target};
+use crate::config::{AppConfig, InputFeed, Target};
 use crate::platforms::provider::{PlatformHealth, PlatformIssue};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -18,6 +18,12 @@ pub struct TargetStatus {
     /// The user asked mid-live to re-encode what OBS sent, so platform warnings may lag behind.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub reencoded: bool,
+    /// It is the channel of its platform's account, for as long as the live lasts. Another one from
+    /// the same platform is a channel Corneta only has the key of.
+    pub own_channel: bool,
+    /// It sends the separate vertical input, encoded apart from the picture OBS tells about.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub vertical_feed: bool,
     pub state: String, // idle | connecting | live | reconnecting | error | paused | waiting | signal-lost | brb
     pub bitrate_kbps: u32,
     pub fps: u32,
@@ -50,6 +56,8 @@ impl TargetStatus {
             platform_id: target.platform_id.clone(),
             action: effective_action(mode, target).to_string(),
             reencoded: false,
+            own_channel: false,
+            vertical_feed: target.encoding.source_feed == InputFeed::Vertical,
             state: "connecting".into(),
             // Do not seed metrics from presets: only measured output may appear healthy.
             bitrate_kbps: 0,
@@ -121,6 +129,8 @@ pub struct EngineSnapshot {
     pub frozen_screen: bool,
     /// OBS has sent no audible sound long enough to warn; set only with the opt-in watch.
     pub silent_audio: bool,
+    /// The recorder is writing this live to the disk, whatever the setting says now.
+    pub recording: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
@@ -155,6 +165,7 @@ impl EngineSnapshot {
             black_screen: false,
             frozen_screen: false,
             silent_audio: false,
+            recording: false,
         }
     }
 
@@ -164,12 +175,26 @@ impl EngineSnapshot {
         s
     }
 
+    /// Whether an account already serves another destination of this live.
+    pub fn account_in_use(&self, platform_id: &str) -> bool {
+        let account = crate::platforms::destination_account(platform_id);
+        account.is_some()
+            && self.targets.values().any(|other| {
+                other.own_channel
+                    && crate::platforms::destination_account(&other.platform_id) == account
+            })
+    }
+
+    /// An account serves the first destination of its platform to come in, until the live ends.
+    pub fn take_in(&mut self, mode: &str, target: &Target) {
+        let mut status = TargetStatus::connecting(mode, target);
+        status.own_channel = crate::platforms::destination_account(&target.platform_id).is_some()
+            && !self.account_in_use(&target.platform_id);
+        self.targets.insert(target.id.clone(), status);
+    }
+
     pub fn live(config: &AppConfig, started_at: u128) -> Self {
-        let mut targets = HashMap::new();
-        for t in crate::platforms::reachable_targets(config) {
-            targets.insert(t.id.clone(), TargetStatus::connecting(&config.mode, t));
-        }
-        EngineSnapshot {
+        let mut live = EngineSnapshot {
             state: "live".into(),
             started_at: Some(started_at),
             ingest_live: false,
@@ -178,7 +203,7 @@ impl EngineSnapshot {
             error_id: None,
             error_code: None,
             dropped: false,
-            targets,
+            targets: HashMap::new(),
             message: None,
             cpu: None,
             gpu: None,
@@ -188,7 +213,12 @@ impl EngineSnapshot {
             black_screen: false,
             frozen_screen: false,
             silent_audio: false,
+            recording: false,
+        };
+        for target in crate::platforms::reachable_targets(config) {
+            live.take_in(&config.mode, target);
         }
+        live
     }
 }
 
@@ -267,6 +297,9 @@ pub struct EngineRuntime {
     pub last_emit_ms: u128,
     /// Random operation ID; never derive it from target names or IDs.
     pub operation_id: Option<String>,
+    /// Stops that came for something else than what runs. Commands run in parallel, so the start
+    /// that one of them cancels may still be on its way.
+    pub cancelled_starts: std::collections::VecDeque<String>,
     /// Map target IDs to safe platform enums; target IDs must not enter telemetry.
     pub target_platforms: HashMap<String, String>,
     pub telemetry_encoder_kind: String,
@@ -348,6 +381,54 @@ impl Drop for EngineActivityGuard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_account_serves_the_first_destination_of_its_platform_until_the_live_ends() {
+        let destination = |id: &str, platform: &str| -> Target {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "platformId": platform, "name": id, "enabled": true,
+                "protocol": "rtmp", "ingestUrl": "rtmp://127.0.0.1/app", "hasKey": true,
+                "encoding": { "action": "copy", "encoder": "auto" },
+            }))
+            .unwrap()
+        };
+        let platform = |has_account: bool| {
+            crate::platforms::destinations()
+                .iter()
+                .find(|one| crate::platforms::destination_account(&one.id).is_some() == has_account)
+                .unwrap()
+        };
+        let (with_account, without) = (platform(true), platform(false));
+        let mut config = AppConfig {
+            targets: vec![
+                destination("free", &without.id),
+                destination("mine", &with_account.id),
+                destination("guest", &with_account.id),
+            ],
+            ..Default::default()
+        };
+        let mut live = EngineSnapshot::live(&config, 1);
+        let owners = |live: &EngineSnapshot| {
+            let mut owners: Vec<_> = live
+                .targets
+                .values()
+                .filter(|target| target.own_channel)
+                .map(|target| target.target_id.clone())
+                .collect();
+            owners.sort();
+            owners
+        };
+        assert_eq!(owners(&live), ["mine"]);
+        assert!(live.account_in_use(&with_account.id) && !live.account_in_use(&without.id));
+        // Whoever comes in later is a guest, wherever the list has it.
+        live.take_in("passthrough", &destination("late", &with_account.id));
+        assert_eq!(owners(&live), ["mine"]);
+
+        config.targets.retain(|target| target.id == "free");
+        let mut live = EngineSnapshot::live(&config, 1);
+        live.take_in("passthrough", &destination("late", &with_account.id));
+        assert_eq!(owners(&live), ["late"]);
+    }
 
     #[test]
     fn a_retry_asked_before_the_supervisor_looked_is_not_lost() {
