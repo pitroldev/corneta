@@ -96,6 +96,7 @@ in English and Portuguese, with the installers.
 - Scrolling up in the chat keeps your place while new messages arrive, and the chat keeps following the newest ones when the window changes size.
 - Cancelling while Corneta waits for OBS no longer leaves an open live on YouTube that stops the next one from starting. It becomes private and is used for your next live.
 - **Cancel** always keeps you off the air, even while Corneta still prepares the live or sets OBS up, and the end of one live no longer cuts the next.
+- A raid, a resub, gift subs, bits, KICKs or Jewels during a live no longer leave the phone Deck blank. Each alert says what happened, and **Mark moment** confirms on the phone where the moment was saved.
 - The phone Deck says that you are live only when the picture arrives. Until then it can cancel, and it tells you when something is missing on the PC.
 - Signing out of YouTube also removes the stream key that Corneta kept for that account.
 - Trying a destination again right after it fails no longer leaves it stopped.

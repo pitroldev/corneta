@@ -4,10 +4,11 @@ import { interpolate, isLocale, pluralSuffix, type Locale } from "./locale";
 import type { Dict, MessageKey } from "./pt";
 
 export function buildI18n(locale: Locale, dict: Dict, fallback?: I18n): I18n {
+  // A missing text shows its key: an error here would take the whole page down.
   const t: I18n["t"] = (key, vars) =>
     dict[key] === undefined && fallback
       ? fallback.t(key, vars)
-      : interpolate(dict[key], vars);
+      : interpolate(dict[key] ?? key, vars);
   return {
     locale,
     t,
@@ -16,7 +17,8 @@ export function buildI18n(locale: Locale, dict: Dict, fallback?: I18n): I18n {
         ? fallback.tp(key, count, vars)
         : interpolate(
             dict[`${key}.${pluralSuffix(count)}` as MessageKey] ??
-              dict[key as MessageKey],
+              dict[key as MessageKey] ??
+              key,
             { count, ...vars },
           ),
     fmt: makeFmt(locale),

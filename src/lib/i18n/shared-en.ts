@@ -1,5 +1,32 @@
 import type { shared as pt } from "./shared-pt";
 export const shared: Record<keyof typeof pt, string> = {
+  "chat.alerts.detail.bits": "{n} bits",
+  "chat.alerts.detail.jewels": "{n} Jewels",
+  "chat.alerts.detail.kicks": "{n} KICKs",
+  "chat.alerts.detail.months.one": "1 month",
+  "chat.alerts.detail.months.other": "{count} months",
+  "chat.alerts.detail.raidViewers": "{n} viewers",
+  "chat.alerts.detail.streak.one": "1 stream in a row",
+  "chat.alerts.detail.streak.other": "{count} streams in a row",
+  "chat.alerts.detail.subs.one": "1 sub",
+  "chat.alerts.detail.subs.other": "{count} subs",
+  "chat.alerts.verb.bits": "sent bits",
+  "chat.alerts.verb.charity": "donated to charity",
+  "chat.alerts.verb.follow": "followed",
+  "chat.alerts.verb.gift": "sent a gift",
+  "chat.alerts.verb.kicks": "sent KICKs",
+  "chat.alerts.verb.member": "became a member",
+  "chat.alerts.verb.milestone": "hit a milestone",
+  "chat.alerts.verb.payforward": "paid the gift forward",
+  "chat.alerts.verb.raid": "brought a raid",
+  "chat.alerts.verb.resub": "resubscribed",
+  "chat.alerts.verb.reward": "redeemed",
+  "chat.alerts.verb.streak": "is on a watch streak",
+  "chat.alerts.verb.sub": "subscribed",
+  "chat.alerts.verb.subgift": "gifted",
+  "chat.alerts.verb.superchat": "sent a Super Chat",
+  "chat.alerts.verb.tip": "tipped",
+  "chat.alerts.verb.upgrade": "kept their gifted sub",
   "deck.desktop.alreadyLive": "You're already live.",
   "deck.head.brb": "BE RIGHT BACK",
   "deck.head.elapsed": "Live for {time}",
@@ -35,6 +62,18 @@ export const shared: Record<keyof typeof pt, string> = {
   "deck.tabs.health": "Health",
   "deck.tabs.label": "Deck sections",
   "deck.tabs.unread": "{n} new messages",
+  "golive.list.join": "{head} and {last}",
+  "golive.list.joinBeforeI": "{head} and {last}",
   "golive.toast.canceled": "Canceled. You didn't go live.",
   "golive.toast.live": "You're live! The horn's blowing 📣",
+  "golive.toast.marker.failed":
+    "Couldn't mark the VOD on {platform} right now. It's in the report.",
+  "golive.toast.marker.reconnect":
+    "Couldn't mark the VOD on {platform}: reconnect the account in Platforms. It's in the report.",
+  "golive.toast.marker.unavailable":
+    "Couldn't mark the VOD on {platform}: that only works when the stream is saved to your channel (VODs on). It's in the report.",
+  "golive.toast.markerSaved":
+    "Dropped a marker 📍 — it'll show up in the report",
+  "golive.toast.markerSavedOn":
+    "Dropped a marker 📍 — it's in the report and in the VOD on {platforms}",
 };
