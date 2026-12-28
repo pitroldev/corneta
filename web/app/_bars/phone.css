@@ -1,0 +1,920 @@
+/* The home page on a phone, on top of bars.css. Every section says what it is about, shows it right
+   below and keeps the control under the picture, all in one screen and within reach of a thumb. */
+
+@media (width < 760px) {
+  /* A pixel less than the header, as on wide screens. */
+  html:has(.b-page) {
+    scroll-padding-top: 59px;
+  }
+
+  .b-page {
+    --head: 60px;
+    --cap: 36px;
+    --pad: 20px;
+    /* Over and under every section. */
+    --air: 52px;
+
+    @media (width < 350px) {
+      --pad: 16px;
+    }
+
+    .b-wide {
+      display: none;
+    }
+
+    .b-tall {
+      display: inline;
+    }
+
+    .b-h2 {
+      font-size: clamp(33px, 10.4vw, 56px);
+      line-height: 0.95;
+    }
+  }
+
+  .b-main:not(:has(:target)) > section:nth-of-type(n + 3):not([data-laid]) {
+    contain-intrinsic-block-size: auto 130svh;
+  }
+
+  /* One picture from side to side needs no names over it. */
+  .b-layer[data-at="over"] :is(.b-cap, .b-pill),
+  .b-layer[data-at="look"] .b-cap {
+    display: none;
+  }
+
+  /* What a section says, in the same size all the way down. */
+  :is(
+      .b-hero-copy,
+      .b-drop-copy,
+      .b-foot > div,
+      .b-chat-title,
+      .b-deck-copy,
+      .b-upright-title,
+      .b-recap-copy,
+      .b-platforms-title,
+      .b-price-copy
+    )
+    > p {
+    max-width: 36em;
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 1.45;
+  }
+
+  /* ---- opening ---- */
+
+  .b-hero {
+    /* The second size is for a phone lying down. */
+    --stair: min(86vw, 120svh);
+
+    height: auto;
+    min-height: 0;
+    padding-top: 14px;
+
+    h1 {
+      font-size: min(15vw, 20svh);
+    }
+  }
+
+  .b-hero-copy {
+    position: static;
+    padding: 0 var(--pad);
+
+    /* In the room that the first steps leave. */
+    > small {
+      position: absolute;
+      top: calc(100% - var(--stair));
+      left: var(--pad);
+      width: 36vw;
+      margin: 0;
+      line-height: 1.35;
+      text-wrap: balance;
+    }
+  }
+
+  .b-gets {
+    margin-top: 18px;
+
+    /* From a phone there is one thing to do: send the link to the computer. */
+    > :is(.b-store, .b-link) {
+      @media (pointer: coarse) {
+        display: none;
+      }
+    }
+  }
+
+  .b-stair {
+    position: relative;
+    height: var(--stair);
+    margin-top: 16px;
+
+    > [data-frame],
+    > [data-bar] {
+      --fh: 157cqh;
+      --fx: calc(73.5cqw - 0.575 * var(--fw));
+      --fy: calc(43cqh - 0.3 * var(--fh));
+    }
+
+    > [data-bar] {
+      --x: calc(100cqw / 7 * var(--i) + 1.5px);
+
+      width: calc(100cqw / 7 - 3px);
+
+      &:nth-of-type(1) {
+        --y: 83.7cqh;
+      }
+
+      &:nth-of-type(2) {
+        --y: 77.3cqh;
+      }
+
+      &:nth-of-type(3) {
+        --y: 64.5cqh;
+      }
+
+      &:nth-of-type(4) {
+        --y: 42.4cqh;
+      }
+
+      &:nth-of-type(5) {
+        --y: 22cqh;
+      }
+
+      &:nth-of-type(6) {
+        --y: 9.3cqh;
+      }
+
+      &:nth-of-type(7) {
+        --y: 0cqh;
+      }
+    }
+  }
+
+  .b-illustrative {
+    font-size: 12px;
+  }
+
+  /* ---- how it works ---- */
+
+  .b-how {
+    padding-block: var(--air);
+  }
+
+  .b-app {
+    --w: calc(100cqw - 24px);
+    --row: 44px;
+    --between: 4px;
+    --first: 54px;
+    --start: 54cqw;
+
+    margin-top: 20px;
+  }
+
+  .b-app-back,
+  .b-app-face {
+    margin-left: 0;
+  }
+
+  .b-app-back {
+    border-radius: 0 12px 12px 0;
+  }
+
+  .b-app-dock > [data-bar] {
+    right: calc(100cqw - 24px - 34px);
+    left: 24px;
+  }
+
+  .b-app-face {
+    li {
+      padding-right: 0;
+
+      > em,
+      > p > small {
+        display: none;
+      }
+
+      > button {
+        position: absolute;
+        right: 6px;
+        min-width: 44px;
+        min-height: 44px;
+        justify-content: center;
+        padding: 0;
+        color: #fff;
+        background: rgb(15 11 7 / 82%);
+
+        span {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+
+        &:disabled {
+          opacity: 0;
+        }
+      }
+    }
+
+    > footer {
+      gap: 8px;
+      padding: 10px 14px 14px;
+
+      > p {
+        min-height: 26px;
+
+        > small {
+          display: none;
+        }
+      }
+    }
+  }
+
+  /* The questions and the price tell the rest. */
+  .b-facts {
+    grid-template-columns: none;
+    gap: 10px;
+    padding-top: 24px;
+
+    h3 {
+      font-size: 18px;
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+
+    p {
+      display: none;
+    }
+  }
+
+  /* ---- the film ---- */
+
+  .b-film {
+    > .b-h2 {
+      padding-top: 36px;
+    }
+
+    > small {
+      width: 100%;
+      max-width: none;
+      margin-bottom: 36px;
+      font-size: 14px;
+    }
+  }
+
+  .b-video {
+    width: 100%;
+    margin-top: 20px;
+  }
+
+  .b-video-cover > span {
+    top: calc(50% + 33px);
+    translate: -50% 0;
+  }
+
+  /* The film has a timeline of its own to look for them. */
+  .b-steps {
+    display: none;
+  }
+
+  /* Nothing passes behind these headings, so only the second line needs a block. */
+  :is(.b-drop-copy, .b-deck-copy) > .b-h2 > [data-tone="ink"] {
+    margin-left: -0.15em;
+    color: inherit;
+    background: none;
+  }
+
+  /* ---- one drops ---- */
+
+  .b-drop {
+    display: flex;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    flex-direction: column;
+    padding-top: var(--air);
+  }
+
+  .b-drop-copy {
+    position: static;
+    order: -1;
+    padding: 0 var(--pad) 20px;
+
+    > p {
+      padding: 0;
+      color: inherit;
+      background: none;
+
+      b {
+        color: inherit;
+        font-weight: 800;
+      }
+    }
+  }
+
+  .b-drop-wall {
+    --gap: 4px;
+
+    height: 312px;
+  }
+
+  /* ---- a picture between what it shows and what moves it ---- */
+
+  :is(.b-brb, .b-over, .b-look) {
+    display: flex;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    flex-direction: column;
+    padding-block: var(--air);
+    color: var(--cream);
+    background: var(--ink);
+    --focus: var(--brass);
+
+    > .b-foot,
+    > .b-foot > div:not(.b-combos) {
+      display: contents;
+      color: inherit;
+    }
+
+    > .b-foot > .b-h2,
+    > .b-foot > div > :is(p, small) {
+      margin-inline: var(--pad);
+    }
+
+    > .b-foot > .b-h2 {
+      order: -2;
+    }
+
+    > .b-foot > div > p {
+      order: -1;
+      margin-bottom: 20px;
+    }
+
+    > .b-foot > div > small {
+      order: 2;
+      margin-top: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+  }
+
+  .b-brb > .b-foot > .b-key {
+    width: auto;
+    min-height: 62px;
+    order: 1;
+    margin: 12px var(--pad) 0;
+  }
+
+  .b-brb-wall {
+    height: 276px;
+  }
+
+  /* ---- three chats, one window ---- */
+
+  .b-chat {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    grid-template:
+      "title" auto
+      "columns" 200px
+      "window" 316px / minmax(0, 1fr);
+    padding-bottom: var(--air);
+  }
+
+  .b-chat-title {
+    padding: var(--air) var(--pad) 20px;
+  }
+
+  /* Only the three that have a chat. */
+  .b-chat-columns {
+    --thin: 0px;
+    --gap: 1.5px;
+
+    li > b {
+      font-size: 12px;
+    }
+  }
+
+  .b-chat-window {
+    margin: 0;
+
+    > form > button {
+      gap: 7px;
+      padding-inline: 16px;
+    }
+  }
+
+  /* ---- the chat over the game ---- */
+
+  .b-over {
+    --tall: min(56.25vw, 78svh);
+  }
+
+  .b-over-screen {
+    height: var(--tall);
+    border-right: 0;
+
+    /* Leaves some of the game in sight. */
+    li:nth-last-child(n + 4) {
+      display: none;
+    }
+  }
+
+  .b-over-wall {
+    height: var(--tall);
+    margin-top: 6px;
+
+    > [data-frame] {
+      top: 0;
+    }
+
+    > h3 {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      left: 0;
+      padding: 0 18px 0 var(--pad);
+      color: #fff;
+      background: var(--live);
+      font-size: 21px;
+      line-height: var(--cap);
+    }
+  }
+
+  .b-combos {
+    order: 1;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin: 12px var(--pad) 0;
+
+    > button {
+      min-height: 56px;
+      justify-content: center;
+      padding: 6px 10px;
+      color: var(--ink);
+      background: var(--brass);
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1.15;
+      text-align: center;
+      white-space: normal;
+    }
+
+    /* A phone has no keys to press them on. */
+    kbd {
+      display: none;
+    }
+
+    span {
+      margin: 0;
+    }
+  }
+
+  /* ---- the look of the stream ---- */
+
+  .b-look {
+    color: var(--ink);
+    background: var(--brass);
+    --focus: var(--ink);
+
+    > .b-foot > .b-h2 > span + span {
+      padding: 0.08em 0.18em 0.05em 0.15em;
+      background: var(--ink);
+    }
+
+    > .b-foot > div > small {
+      color: inherit;
+    }
+  }
+
+  .b-look-wall {
+    height: min(86vw, 62svh);
+
+    > [data-frame] {
+      top: 0;
+    }
+  }
+
+  .b-looks > button {
+    min-height: 54px;
+    padding-inline: 4px;
+    font-size: 15px;
+
+    &[aria-pressed="true"] {
+      background: var(--cream);
+    }
+  }
+
+  /* ---- the phone runs the stream ---- */
+
+  .b-deck-copy {
+    padding: var(--air) var(--pad) 4px;
+
+    > p {
+      padding: 0;
+      color: inherit;
+      background: none;
+
+      b {
+        color: inherit;
+        font-size: inherit;
+        font-weight: 800;
+      }
+    }
+  }
+
+  .b-deck-wall {
+    /* The loudest bar ends right under the copy, and the pause screen a little lower. */
+    --paused: 82%;
+    --floor: 28%;
+    --rise: 100%;
+
+    height: 268px;
+    min-height: 0;
+  }
+
+  .b-phone {
+    padding: 14px 14px 16px;
+  }
+
+  .b-phone-top {
+    > p {
+      padding: 0 6px 12px;
+    }
+
+    > ul {
+      display: none;
+    }
+  }
+
+  .b-keys {
+    grid-auto-rows: minmax(66px, auto);
+    gap: 8px;
+
+    > button {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      column-gap: 10px;
+      padding: 6px 8px 6px 12px;
+      border-radius: 14px;
+
+      > svg {
+        width: 23px;
+        height: 23px;
+        grid-row: span 2;
+        align-self: center;
+        margin: 0;
+      }
+
+      > strong {
+        align-self: end;
+        font-size: 16.5px;
+      }
+
+      > span {
+        align-self: start;
+        font-size: 13px;
+        line-height: 1.15;
+      }
+
+      &[data-key="mark"] {
+        column-gap: 14px;
+        padding-inline: 18px;
+
+        > svg {
+          width: 30px;
+          height: 30px;
+        }
+
+        > strong {
+          font-size: 21px;
+        }
+
+        > span {
+          font-size: 14px;
+        }
+      }
+    }
+  }
+
+  .b-count {
+    --step: 50px;
+
+    grid-template: minmax(0, 1fr) / var(--step) minmax(0, 1fr) var(--step);
+    gap: 0;
+    padding: 8px;
+    border-radius: 14px;
+
+    @media (width < 380px) {
+      --step: 44px;
+
+      padding: 6px 4px;
+    }
+
+    > p {
+      display: grid;
+      grid-area: 1 / 2;
+      align-content: center;
+      justify-items: center;
+      gap: 0;
+      padding: 0;
+
+      > svg {
+        display: none;
+      }
+
+      > strong {
+        font-size: 12px;
+        line-height: 1;
+
+        @media (width < 350px) {
+          font-size: 10px;
+        }
+      }
+
+      > b {
+        margin: 0;
+        font-size: 28px;
+      }
+    }
+
+    > button {
+      grid-area: 1 / 1;
+      border-radius: 10px;
+
+      svg {
+        width: 22px;
+        height: 22px;
+      }
+
+      &:last-child {
+        grid-area: 1 / 3;
+      }
+    }
+  }
+
+  /* ---- lying down and standing up ---- */
+
+  .b-upright {
+    padding-block: var(--air);
+  }
+
+  .b-upright-title {
+    padding-bottom: 20px;
+
+    > .b-h2 {
+      font-size: clamp(33px, 10.4vw, 56px);
+    }
+  }
+
+  .b-both-row {
+    --between: 4px;
+    --tall: 56.25cqw;
+    --slim: min(36cqw, 190px);
+
+    width: auto;
+    height: calc(
+      var(--cap) * 2 + var(--tall) + var(--between) + var(--slim) * 16 / 9
+    );
+
+    > [data-bar] {
+      height: calc(var(--cap) + var(--tall));
+    }
+
+    > :is([data-bar="tiktok"], [data-bar="instagram"]) {
+      top: calc(var(--cap) + var(--tall) + var(--between));
+      right: auto;
+      left: calc(50% - var(--slim) - var(--between) / 2);
+      width: var(--slim);
+      height: calc(var(--cap) + var(--slim) * 16 / 9);
+    }
+
+    > [data-bar="instagram"] {
+      left: calc(50% + var(--between) / 2);
+    }
+  }
+
+  /* The sliders move the pictures above, so they come before what is said about the clip. */
+  .b-clip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 20px;
+    padding-top: 14px;
+
+    > *,
+    .b-clip-keys {
+      display: contents;
+    }
+
+    .b-h2,
+    .b-noise,
+    p,
+    small {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: grid;
+      order: -1;
+      gap: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .b-h2 {
+      margin-top: 44px;
+    }
+
+    .b-noise {
+      height: 132px;
+      margin-top: 22px;
+    }
+
+    p {
+      min-height: 2lh;
+    }
+
+    small {
+      order: 1;
+      margin-top: 18px;
+    }
+  }
+
+  .b-noise {
+    container-type: inline-size;
+
+    > div {
+      gap: 1px;
+    }
+
+    button {
+      min-height: 44px;
+      padding-inline: 8px;
+      font-size: 12.5px;
+      translate: -50% 0;
+
+      @media (width < 350px) {
+        padding-inline: 6px;
+        font-size: 12px;
+      }
+
+      svg {
+        display: none;
+      }
+    }
+
+    /* Flush with the end of the stream, clear of the one before. */
+    li:last-child button {
+      translate: calc((1 - var(--at)) * 100cqw - 100%) 0;
+    }
+  }
+
+  .b-save,
+  .b-live-again {
+    min-width: 0;
+    min-height: 58px;
+    margin-top: 12px;
+    padding-inline: 14px;
+    line-height: 1.15;
+    text-align: left;
+    white-space: normal;
+
+    svg {
+      flex: none;
+    }
+  }
+
+  /* ---- the month in a picture ---- */
+
+  .b-recap {
+    padding-block: 0 var(--air);
+  }
+
+  .b-recap-row {
+    --poster: min(100vw - var(--pad) * 2, 310px) * 1.25;
+
+    row-gap: 20px;
+  }
+
+  .b-spans {
+    margin-top: 18px;
+  }
+
+  /* ---- how many fit ---- */
+
+  .b-platforms {
+    padding-block: var(--air);
+  }
+
+  .b-shelf-board {
+    --pad: 12px;
+    --edge: 16px;
+    --tile: 46px;
+
+    height: 316px;
+    margin-top: 40px;
+  }
+
+  .b-shelf > p {
+    --lines: 3;
+
+    margin-top: 16px;
+
+    @media (width < 380px) {
+      --lines: 4;
+    }
+  }
+
+  .b-platforms-note {
+    font-size: 14px;
+  }
+
+  /* ---- for free ---- */
+
+  .b-price {
+    padding-bottom: var(--air);
+  }
+
+  .b-price-wall {
+    margin-top: 44px;
+  }
+
+  .b-price-copy {
+    padding-block: 14px 26px;
+  }
+
+  .b-paper {
+    padding: 34px 18px 30px;
+
+    /* Without JavaScript nothing could unfold it. */
+    @media (scripting: enabled) {
+      &:not([data-whole]) {
+        [data-extra] {
+          display: none;
+        }
+
+        > .b-more {
+          display: flex;
+        }
+      }
+    }
+
+    > .b-more {
+      width: calc(100% + 16px);
+      min-height: 50px;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px;
+      margin: -4px -8px 12px;
+      color: var(--ink);
+      background: var(--brass);
+      border: 0;
+      font-size: 16px;
+      font-weight: 800;
+
+      > span {
+        display: flex;
+        flex: 1;
+        align-items: baseline;
+        gap: 8px;
+
+        &::after {
+          flex: 1;
+          border-bottom: 2px dotted;
+          content: "";
+        }
+      }
+    }
+  }
+
+  /* ---- questions ---- */
+
+  .b-faq-title > p {
+    max-width: 19em;
+  }
+
+  .b-faq-end {
+    padding: 16px var(--pad) 32px;
+  }
+
+  /* ---- the horn ---- */
+
+  .b-final {
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--air);
+
+    > .b-foot {
+      gap: 18px;
+      padding: 0 var(--pad) 8px;
+    }
+
+    > .b-horn {
+      order: 1;
+    }
+  }
+}

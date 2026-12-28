@@ -13,7 +13,7 @@ import { Download, MessagesSquare, Smartphone, Undo2 } from "lucide-react";
 import { BARS, type BarId } from "./bars";
 import { clips, CUES } from "./clips";
 import { onAir } from "./clock";
-import { useCalm, useSeen } from "./hooks";
+import { useCalm, useMedia, useSeen } from "./hooks";
 import { Logo } from "./logo";
 import { clamp } from "./math";
 import { cover, drawCamera, shot } from "./picture";
@@ -52,7 +52,7 @@ const LARGEST = 0.5;
 const SLICES = 132;
 /** Bars that carry the vertical picture. */
 const STANDING = new Set<BarId>(["tiktok", "instagram"]);
-/** Only these show a status: one for each shape of the picture. */
+/** On a wide screen only these show a status: one for each shape of the picture. */
 const LABELLED = new Set<BarId>(["tiktok", "instagram", "x"]);
 
 const TYPES = [
@@ -141,6 +141,7 @@ export function ClipDesk({
   const [share, setShare] = useState(0.35);
   const [saving, setSaving] = useState(0);
   const calm = useCalm();
+  const phone = useMedia("(width < 760px)");
   const saves = useSyncExternalStore(nothing, canSave, () => false);
   const loudness = useMemo(() => noise(SLICES), []);
   const height = cropHeight(crop, share);
@@ -271,15 +272,15 @@ export function ClipDesk({
             data-bar={bar.id}
             data-pic={STANDING.has(bar.id) ? "both-tall" : undefined}
             data-own-frame={STANDING.has(bar.id) ? "" : undefined}
-            data-pill={LABELLED.has(bar.id) ? pill : undefined}
+            data-pill={phone || LABELLED.has(bar.id) ? pill : undefined}
             style={barStyle(bar, i)}
           />
         ))}
       </div>
-      <div ref={strip} className="b-clip">
+      <div className="b-clip">
         <div className="b-clip-copy">{children}</div>
         <div className="b-clip-desk">
-          <div className="b-noise">
+          <div ref={strip} className="b-noise">
             <div role="img" aria-label={copy.messages}>
               {loudness.map((loud, i) => {
                 const second = ((i + 0.5) / SLICES) * LENGTH;
@@ -305,7 +306,7 @@ export function ClipDesk({
               {MOMENTS.map((entry) => (
                 <li
                   key={entry.id}
-                  style={{ left: `${(entry.at / LENGTH) * 100}%` }}
+                  style={{ "--at": entry.at / LENGTH } as CSSProperties}
                 >
                   <button
                     type="button"

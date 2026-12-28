@@ -56,7 +56,7 @@ export const homeEs: Record<keyof typeof homePt, string> = {
     "El video y esta página ya muestran la próxima versión de Corneta, que todavía no salió.",
   "soon.part": "Llega en la próxima versión.",
 
-  "drop.title": "¿Se cayó una?|Las demás¦siguen.",
+  "drop.title": "¿Se cayó una?|Las demás siguen.",
   "drop.text":
     "Cada plataforma va por su cuenta. La que se cae vuelve sola, y la que olvidaste entra a mitad del stream.",
   "drop.hint": "Toca una barra para tumbarla.",
@@ -83,7 +83,7 @@ export const homeEs: Record<keyof typeof homePt, string> = {
   "chat.send": "Enviar",
   "chat.sent": "Llegó a los tres chats.",
 
-  "over.title": "Chat encima¦del juego.|Solo en¦tu pantalla.",
+  "over.title": "Chat encima¦del juego.|Solo en tu pantalla.",
   "over.text":
     "Twitch, YouTube y Kick aparecen delante del juego, y los clics lo atraviesan. Quien mira el stream no lo ve.",
   "over.honest":
@@ -110,7 +110,7 @@ export const homeEs: Record<keyof typeof homePt, string> = {
   "look.name.pocket": "Portátil",
   "look.name.note": "Nota",
 
-  "deck.title": "Tu teléfono|controla¦el stream.",
+  "deck.title": "Tu teléfono|controla el stream.",
   "deck.text": "Pulsa los botones y mira las barras.",
   "deck.how":
     "En la app, solo escaneas el código QR. Funciona en el Wi-\u2060Fi de tu casa, sin instalar nada en el teléfono. En un Wi-\u2060Fi público, déjalo apagado.",
@@ -190,6 +190,7 @@ export const homeEs: Record<keyof typeof homePt, string> = {
   "price.pay": "Forma de pago",
   "price.nothing": "ninguna",
   "price.hint": "Toca un renglón para ver qué hace.",
+  "price.more": "Otros {n} renglones",
   "price.1":
     "Multistream|El mismo stream en todas las plataformas que actives, cada una con su propia conexión.",
   "price.2":

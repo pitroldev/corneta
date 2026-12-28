@@ -85,11 +85,11 @@ export default async function LinuxDownloadPage({ params }: PageProps) {
                 )}
               </div>
               {appimage && (
-                <details className="mt-4 text-sm text-muted">
-                  <summary className="cursor-pointer font-bold">
+                <details className="mt-1 text-sm text-muted">
+                  <summary className="cursor-pointer py-3 font-bold">
                     {t("download.linux.appimage.run")}
                   </summary>
-                  <p className="mt-2">{t("download.linux.appimage.folder")}</p>
+                  <p>{t("download.linux.appimage.folder")}</p>
                   <pre className="mt-2 whitespace-pre-wrap break-all">
                     <code>{`chmod +x ./${appimage.filename}\n./${appimage.filename}`}</code>
                   </pre>

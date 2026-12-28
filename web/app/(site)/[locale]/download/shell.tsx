@@ -17,6 +17,7 @@ export function DownloadShell({
       <header className="border-b-[10px] [border-image:var(--bars)_1]">
         <Shell className="flex min-h-16 items-center">
           <a
+            className="inline-flex min-h-11 items-center"
             href={localePath(locale)}
             aria-label={translator(locale)("hero.header.brand.aria")}
           >

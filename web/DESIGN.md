@@ -139,8 +139,9 @@ each bar shows its own slice of it, which is what Corneta does.
 
 On the home page the same seven bars go down with the reader. They leave one section, cross the
 page and settle in the next one with another job: slices of a live picture, rows of the app, chat
-columns, letters of a word, books on a shelf. The sections are demonstrations to use, not
-illustrations to look at. Press the button and all seven go on air; tap one and only that one drops.
+columns, letters of a word, books on a shelf. On phones and tablets they do not travel: each section
+has its own seven. The sections are demonstrations to use, not illustrations to look at. Press the
+button and all seven go on air; tap one and only that one drops.
 
 Everything is flat: solid color, square corners and the brand's own letters. The interface of the
 app may look like the app, with its rounded corners, because it shows a real thing.
@@ -205,7 +206,7 @@ renderer reads neither variable fonts nor WOFF2.
 
 - **Display** (Baloo 2 800, `min(8.3vw, 15.4svh)`, 0.86, -0.03em): the promise in the hero. On phones
   it takes the width of the screen.
-- **Headline** (`.b-h2`, same voice, up to `min(7.2vw, 13.6svh)`; `13.2vw` on phones): one per
+- **Headline** (`.b-h2`, same voice, up to `min(7.2vw, 13.6svh)`; `10.4vw` on phones): one per
   section, in two short lines. The second line usually sits on a highlight.
 - **Title** (Baloo 2 800): items inside a section and every heading of the reading pages.
 - **Body** (Inter 500, `clamp(16px, 1.25vw, 20px)`, 1.4): one or two sentences under a headline.
@@ -234,7 +235,15 @@ Demonstrations use the whole width and most of the height of the window, and the
 or beside them. Reading pages use a shell of at most 1220px.
 
 The header is 64px tall (60px on phones), cream, and stays at the top. Below 1100px the links move
-into a menu that opens over the full width of a phone.
+into a menu that opens over the full width of a phone. Below 440px the motion button is in that menu
+too, which leaves room for the name of the app.
+
+On a phone the home page has a layout of its own, in `app/_bars/phone.css`. Every section goes in the
+same order: heading, one or two sentences, demonstration, the control that changes it and, last, the
+small print. That order is what lets a visitor who only scrolls know what each picture is about.
+All headings have one size there, and all sentences have another (17px). What a phone cannot use or
+does not need stays out: the hotkeys, the downloads for the computer, the index of the video and most
+of the receipt, which unfolds.
 
 The order of the home page: hero, how it works, the video, one platform drops, BE RIGHT BACK, chat,
 chat over the game, overlay styles, phone, vertical video and clips, recap, upload, price,
@@ -276,11 +285,22 @@ write it. The widths are in `app/_bars/letters.ts`; a new word needs the widths 
 To paint early on a slow phone, the page first lays out only the hero and the section after it. The
 engine unfolds the others right away, one at a time.
 
+Below 1000px (`--stacked`) the engine keeps a few sets of seven bars and sends one to each section
+that is up to a screen away. Bars that are still out of sight are painted once, so a section is
+complete when it shows up, even if the finger scrolls faster than the phone draws. A set never paints
+outside its section.
+
 ### Named Rules
 
 **The Rest Rule.** Bars rest while one section fills the screen and travel only while two share it.
+Below 1000px copy and demonstration are one under the other, a bar on a trip would cross both, and so
+none of them travels.
 
-**The Solid Ground Rule.** Text that a bar can pass behind sits on a solid block.
+**The Solid Ground Rule.** Text that a bar can pass behind sits on a solid block. On a phone nothing
+passes behind the text, and a block there is only emphasis.
+
+**The One Thing Rule.** On a phone each screen shows one idea and moves one thing. A demonstration
+starts when it reaches the middle of the screen and does not repeat what the visitor just saw.
 
 **The One Picture Rule.** Bars that show the stream are windows onto a single frame, so the picture
 lines up across all of them.
@@ -304,15 +324,20 @@ screen, as the app draws it, and a book that does not fit on the shelf.
   hover. On Windows it leads to the Microsoft Store and the installer is a link beside the other
   systems. On a phone, sending the link to the computer comes first.
 - **Header:** ink, 44px. It is the only button in the header.
-- **Demonstration:** brass, 72px, with the verb of what it does (“Reopen OBS”).
+- **Demonstration:** brass, 72px, with the verb of what it does (“Reopen OBS”). On phones it is right
+  under the picture that it changes.
 - **Link:** underlined, 2px. The background turns brass on hover.
 - **Focus:** 3px outline, 3px away, in ink on paper and in brass on ink (`--focus`).
+- **Touch:** a control that keeps the visitor on the page has its hover color inside
+  `@media (hover: hover)`, because a phone keeps that color on after the tap. Links outside running
+  text have 44px to touch.
 
 ### Inner pages
 
 Guides, articles, help, search, download and legal pages share the cream header, a strip with the
 seven colors under it, and square cards on raised paper. Collection pages open with the staircase in
-flat color (`BarSteps`). The 404 page is seven full bars with the message in the three languages.
+flat color (`BarSteps`). The 404 page is seven full bars with the message in the three languages. On
+phones the breadcrumb of an article stops before the title, which is right below it.
 
 ### Share images
 
@@ -354,7 +379,8 @@ Article cards use the title of the article.
 - **Do** keep the order and the colors of the bars everywhere.
 - **Do** let the visitor use the feature before reading about it.
 - **Do** give each section one headline, one or two sentences and one demonstration.
-- **Do** check every section at 1366×650, 1440×810, 1920×950, 820×1180, 390×844 and 320×640.
+- **Do** check every section at 1366×650, 1440×810, 1920×950 and 820×1180, and on phones with the bars
+  of the browser open: 390×664, 320×568 and 844×340.
 - **Do** test with the keyboard, with reduced motion and without JavaScript.
 
 ### Don't:

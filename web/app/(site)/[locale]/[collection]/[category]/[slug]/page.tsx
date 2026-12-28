@@ -380,7 +380,7 @@ export default async function EditorialArticlePage({
                       </a>
                     </DesktopDownloadVariant>
                     <Link
-                      className="mt-3 font-semibold underline underline-offset-4"
+                      className="mt-1 inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
                       href={`${localePath(locale)}#desktop-downloads`}
                       data-telemetry-cta="content_download"
                     >

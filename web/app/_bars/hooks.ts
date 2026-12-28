@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useSyncExternalStore,
@@ -17,6 +18,23 @@ export function useCalm() {
     server ? nothing : motion().watch,
     server ? moving : motion().calm,
     moving,
+  );
+}
+
+/** Whether a media query matches. Always false on the server. */
+export function useMedia(query: string) {
+  const watch = useCallback(
+    (tell: () => void) => {
+      const list = matchMedia(query);
+      list.addEventListener("change", tell);
+      return () => list.removeEventListener("change", tell);
+    },
+    [query],
+  );
+  return useSyncExternalStore(
+    watch,
+    () => matchMedia(query).matches,
+    () => false,
   );
 }
 

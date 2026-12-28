@@ -21,6 +21,7 @@ type KeyId = "hide" | "corner";
 
 export interface GameCopy {
   mine: string;
+  live: string;
   hide: string;
   show: string;
   corner: string;
@@ -222,6 +223,7 @@ export function GameDemo({
       >
         <div ref={frame} data-frame="" />
         <Slots each={(_, i) => ({ "data-pill": i ? undefined : "live" })} />
+        <h3 className="b-tall">{copy.live}</h3>
       </div>
       <div className="b-foot">
         {children}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { locate, plan, stagger } from "./track";
+import { arrived, locate, plan, stagger, within } from "./track";
 
 describe("bars along the page", () => {
   const rests = plan(
@@ -43,6 +43,33 @@ describe("bars along the page", () => {
       700,
     );
     expect(locate(short, 700)).toMatchObject({ at: 1, t: 0 });
+  });
+
+  it("sees a stretch from a margin away", () => {
+    const part = { top: 1000, bottom: 1300 };
+    const screen = (top: number) => ({ top, bottom: top + 600 });
+
+    expect(within(part, screen(410))).toBe(true);
+    expect(within(part, screen(400))).toBe(false);
+    expect(within(part, screen(350), 80)).toBe(true);
+    expect(within(part, screen(1290))).toBe(true);
+    expect(within(part, screen(1310))).toBe(false);
+    expect(within(part, screen(1370), 80)).toBe(true);
+    expect(within(part, screen(1390), 80)).toBe(false);
+  });
+
+  it("is at a dock once a third of it, or of the screen, shows", () => {
+    const small = { top: 1000, bottom: 1300 };
+    const huge = { top: 1000, bottom: 4000 };
+    const screen = (top: number) => ({ top, bottom: top + 600 });
+
+    expect(arrived(small, screen(480))).toBe(false);
+    expect(arrived(small, screen(500))).toBe(true);
+    expect(arrived(small, screen(1190))).toBe(true);
+    expect(arrived(small, screen(1210))).toBe(false);
+    expect(arrived(huge, screen(590))).toBe(false);
+    expect(arrived(huge, screen(600))).toBe(true);
+    expect(arrived(small, screen(3000))).toBe(false);
   });
 
   it("starts every bar at rest and brings all of them home", () => {

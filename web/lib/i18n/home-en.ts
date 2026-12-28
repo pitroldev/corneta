@@ -57,7 +57,7 @@ export const homeEn: Record<keyof typeof homePt, string> = {
     "The video and this page already show the next version of Corneta, which isn't out yet.",
   "soon.part": "Arrives in the next version.",
 
-  "drop.title": "One drops?|The rest¦stay live.",
+  "drop.title": "One drops?|The rest stay live.",
   "drop.text":
     "Each platform has its own connection. The one that drops comes back by itself, and the one you forgot can join mid-stream.",
   "drop.hint": "Tap a bar to knock it down.",
@@ -111,7 +111,7 @@ export const homeEn: Record<keyof typeof homePt, string> = {
   "look.name.pocket": "Handheld",
   "look.name.note": "Sticky note",
 
-  "deck.title": "Your phone|runs¦the stream.",
+  "deck.title": "Your phone|runs the stream.",
   "deck.text": "Press the keys and watch the bars.",
   "deck.how":
     "In the app, you just scan a QR code. It works over your home Wi-\u2060Fi, with nothing to install on the phone. Leave it off on public Wi-\u2060Fi.",
@@ -192,6 +192,7 @@ export const homeEn: Record<keyof typeof homePt, string> = {
   "price.pay": "Payment method",
   "price.nothing": "none",
   "price.hint": "Tap an item to see what it does.",
+  "price.more": "{n} more items",
   "price.1":
     "Multistream|The same stream on every platform you turn on, each over its own connection.",
   "price.2":

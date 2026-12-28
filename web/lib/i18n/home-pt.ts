@@ -57,7 +57,7 @@ export const homePt = {
     "O vídeo e esta página já mostram a próxima versão da Corneta, que ainda não saiu.",
   "soon.part": "Chega na próxima versão.",
 
-  "drop.title": "Caiu uma?|As outras¦seguem.",
+  "drop.title": "Caiu uma?|As outras seguem.",
   "drop.text":
     "Cada plataforma vai por conta própria. A que cair volta sozinha, e a que você esqueceu entra no meio da live.",
   "drop.hint": "Toca numa barra pra derrubar.",
@@ -191,6 +191,7 @@ export const homePt = {
   "price.pay": "Forma de pagamento",
   "price.nothing": "nenhuma",
   "price.hint": "Toca num item pra ver o que ele faz.",
+  "price.more": "Mais {n} itens",
   "price.1":
     "Multistream|A mesma live em todas as plataformas que você ligar, cada uma na própria conexão.",
   "price.2":

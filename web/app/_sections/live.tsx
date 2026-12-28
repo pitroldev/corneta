@@ -102,6 +102,7 @@ export function GameChat({ t, soon }: { t: T; soon: boolean }) {
         sample={Array.from({ length: 4 }, () => crowd.next())}
         copy={{
           mine: t("over.mine"),
+          live: t("bars.live"),
           hide: t("over.hide"),
           show: t("over.show"),
           corner: t("over.corner"),

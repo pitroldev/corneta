@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { borrowed } from "./clips";
 import { useCalm, useSeen } from "./hooks";
 import { drawPause, type PauseWords } from "./pause";
 import { useScene } from "./scene";
@@ -33,6 +34,20 @@ export function BrbDemo({
     setAct("leaving");
     timer.current = setTimeout(() => setAct("paused"), wait);
   };
+
+  // A wall with bars of its own is seen on its way up, and Nina is still on air then.
+  useSeen(
+    root,
+    (near) => {
+      const page = getComputedStyle(root.current!);
+      if (!near || touched.current || calm) return;
+      if (page.getPropertyValue("--stacked").trim() !== "1") return;
+      setAct("sitting");
+      // Drawn ahead of time: its lettering would hold back the first frame of the roll.
+      borrowed("brb-pause")?.get();
+    },
+    "200% 0px",
+  );
 
   useSeen(
     root,

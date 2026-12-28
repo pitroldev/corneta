@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef } from "react";
 import { BARS, type BarId } from "./bars";
 import { openClips, type FilmMedia } from "./clips";
 import { Engine } from "./engine";
 import { useCalm } from "./hooks";
 import { Logo } from "./logo";
+import { barStyle } from "./slots";
 
 export interface BarsCopy {
   names: Record<BarId, string>;
@@ -45,15 +46,11 @@ export function BarsLayer({
 
   return (
     <div ref={layer} className="b-layer" aria-hidden="true">
-      {BARS.map(({ id, color, mark }) => (
-        <div
-          key={id}
-          className="b-bar"
-          style={{ "--c": color, "--m": mark } as CSSProperties}
-        >
+      {BARS.map((bar, i) => (
+        <div key={bar.id} className="b-bar" style={barStyle(bar, i)}>
           <span className="b-cap">
-            <Logo id={id} />
-            <b>{copy.names[id]}</b>
+            <Logo id={bar.id} />
+            <b>{copy.names[bar.id]}</b>
           </span>
           <canvas width={1} height={1} />
           <span className="b-pill">

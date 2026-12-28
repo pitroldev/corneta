@@ -43,7 +43,7 @@ export function LegalHeader({ locale }: { locale: Locale }) {
     <header className="border-b-[10px] bg-paper [border-image:var(--bars)_1]">
       <Shell className="flex min-h-16 items-center justify-between gap-7">
         <Link
-          className="shrink-0"
+          className="inline-flex min-h-11 shrink-0 items-center"
           href={localePath(locale)}
           aria-label={ui.brandHome}
         >
@@ -90,7 +90,7 @@ export function LegalHero({
       <p className="mt-5 max-w-[62ch] text-[1.05rem] leading-[1.68] font-medium text-ink-muted">
         {intro}
       </p>
-      <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-2 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-[7px] [&>span]:bg-paper-sunk [&>span]:px-2.5 [&>span]:py-1.5 [&>span]:text-[0.74rem] [&>span]:font-bold [&>span]:text-ink">
+      <div className="mt-6 flex flex-wrap items-center gap-x-2.5 gap-y-2 pointer-coarse:gap-y-3.5 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-[7px] [&>span]:bg-paper-sunk [&>span]:px-2.5 [&>span]:py-1.5 [&>span]:text-[0.74rem] [&>span]:font-bold [&>span]:text-ink">
         <span>
           {ui.updatedAt}{" "}
           <time dateTime={updated?.iso ?? LEGAL_UPDATED_ISO}>
@@ -104,7 +104,7 @@ export function LegalHero({
         {LOCALES.filter((other) => other !== locale).map((other) => (
           <LocaleLink
             key={other}
-            className="inline-flex min-h-[30px] items-center bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
+            className="relative inline-flex min-h-[30px] items-center bg-paper-sunk px-2.5 py-1.5 text-[0.74rem] pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-[7px] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
             href={localePath(other, path)}
             hrefLang={other}
             lang={other}
@@ -135,7 +135,7 @@ export function LegalBindingNotice({
         {notice.body}
       </p>
       <Link
-        className="mt-3 inline-flex min-h-[30px] items-center gap-1.5 text-[0.86rem] font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
+        className="mt-3 inline-flex min-h-[30px] items-center gap-1.5 text-[0.86rem] pointer-coarse:min-h-11 font-bold text-tomato-ink underline decoration-2 underline-offset-[3px]"
         href={path}
         hrefLang="pt-BR"
       >
@@ -179,7 +179,7 @@ const TOC_LIST =
   "[&>li]:border-b-2 [&>li]:border-paper-line [&>li]:[counter-increment:toc] " +
   "[&_a]:flex [&_a]:gap-[9px] [&_a]:px-0.5 [&_a]:py-[9px] [&_a]:text-[0.82rem] [&_a]:leading-[1.35] [&_a]:font-[650] [&_a]:text-ink-muted [&_a]:transition-colors " +
   "[&_a]:before:font-display [&_a]:before:text-[0.76rem] [&_a]:before:font-extrabold [&_a]:before:text-ink-faint [&_a]:before:[content:counter(toc,decimal-leading-zero)] " +
-  "[&_a:hover]:text-tomato-ink";
+  "[&_a:hover]:text-tomato-ink pointer-coarse:[&_a]:py-[13px]";
 
 export function LegalToc({
   locale,
@@ -277,7 +277,7 @@ export function Callout({ children }: { children: React.ReactNode }) {
 }
 
 const PAIR_LINK =
-  "inline-flex min-h-[30px] items-center bg-paper-sunk px-3 py-1.5 text-[0.8rem] font-bold text-ink hover:bg-brass";
+  "inline-flex min-h-[30px] items-center bg-paper-sunk px-3 py-1.5 text-[0.8rem] font-bold text-ink hover:bg-brass pointer-coarse:min-h-11";
 
 export function LegalFoot({
   locale,
@@ -291,7 +291,7 @@ export function LegalFoot({
     <>
       <div className="mt-[clamp(34px,4vw,52px)] flex flex-wrap items-center justify-between gap-[18px] border-t-[3px] border-ink pt-[clamp(24px,3vw,34px)]">
         <Link
-          className="inline-flex min-h-[30px] items-center gap-[9px] font-display text-[0.95rem] font-extrabold text-ink [&>svg]:h-[19px] [&>svg]:w-[19px] [&>svg]:-scale-x-100 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:transition-transform [&>svg]:[stroke-linecap:round] [&>svg]:[stroke-linejoin:round] [&>svg]:[stroke-width:2.4] hover:[&>svg]:-translate-x-1"
+          className="inline-flex min-h-[30px] items-center gap-[9px] font-display pointer-coarse:min-h-11 text-[0.95rem] font-extrabold text-ink [&>svg]:h-[19px] [&>svg]:w-[19px] [&>svg]:-scale-x-100 [&>svg]:fill-none [&>svg]:stroke-current [&>svg]:transition-transform [&>svg]:[stroke-linecap:round] [&>svg]:[stroke-linejoin:round] [&>svg]:[stroke-width:2.4] hover:[&>svg]:-translate-x-1"
           href={localePath(locale)}
         >
           <ArrowIcon /> {ui.back}

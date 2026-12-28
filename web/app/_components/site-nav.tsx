@@ -18,9 +18,12 @@ export interface SiteNavCopy {
 export function SiteNav({
   copy,
   locale,
+  motion,
 }: {
   copy: SiteNavCopy;
   locale: ReactNode;
+  /** The motion button, for the menu of narrow phones. */
+  motion: ReactNode;
 }) {
   return (
     <>
@@ -49,6 +52,7 @@ export function SiteNav({
             </a>
           ))}
           {locale}
+          {motion}
         </nav>
       </MobileMenu>
     </>

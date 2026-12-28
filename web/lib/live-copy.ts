@@ -77,6 +77,7 @@ const NEW_FEATURES = [2, 4, 8, 9, 10, 11, 20];
 export const receiptCopy = (t: T, soon: boolean): ReceiptCopy => ({
   shop: t("price.shop"),
   hint: t("price.hint"),
+  more: t("price.more"),
   zero: t("price.zero"),
   total: t("price.total"),
   pay: t("price.pay"),

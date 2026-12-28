@@ -9,6 +9,12 @@ export interface Rest {
   to: number;
 }
 
+/** A stretch of the page, from top to bottom. */
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
 export interface Place {
   at: number;
   next: number;
@@ -18,6 +24,15 @@ export interface Place {
 
 /** The shortest trip between two docks, so neighbours that touch still travel. */
 const TRIP = 80;
+
+/** Whether any of a stretch is on screen, or as close to it as `margin`. */
+export const within = (part: Span, screen: Span, margin = 0) =>
+  part.bottom > screen.top - margin && part.top < screen.bottom + margin;
+
+/** Whether enough of a dock is on screen to say the visitor is there: a third of it, or of the screen. */
+export const arrived = (dock: Span, screen: Span) =>
+  Math.min(dock.bottom, screen.bottom) - Math.max(dock.top, screen.top) >=
+  Math.min(dock.bottom - dock.top, screen.bottom - screen.top) / 3;
 
 /**
  * Puts the rests in order without overlaps, and brings the last one within reach of the end of the

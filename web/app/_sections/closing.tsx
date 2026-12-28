@@ -219,17 +219,20 @@ export function SiteFooter({ t, locale }: { t: T; locale: Locale }) {
                     {t("hero.nav.search")}
                   </Link>
                 </li>
-                <li className="-ml-2">
+                <li>
                   <LocaleSwitch current={locale} label={t("hero.nav.lang")} />
                 </li>
               </ul>
             </div>
 
-            <div>
+            <div className="max-[560px]:col-span-2">
               <h2 className={FOOTER_GROUP_TITLE}>
                 {t("closing.footer.group.legal")}
               </h2>
-              <ul className="flex flex-col items-start gap-1" role="list">
+              <ul
+                className="flex flex-col items-start gap-1 max-[560px]:flex-row max-[560px]:flex-wrap max-[560px]:gap-x-8"
+                role="list"
+              >
                 <li>
                   <Link
                     className={FOOTER_LINK}
@@ -252,7 +255,8 @@ export function SiteFooter({ t, locale }: { t: T; locale: Locale }) {
         </div>
 
         <div className="border-t border-line-on-dark py-4 text-[0.8rem] leading-relaxed font-[550] text-faint">
-          {LEGAL_OPERATOR} · CNPJ {LEGAL_CNPJ}
+          {LEGAL_OPERATOR} ·{" "}
+          <span className="whitespace-nowrap">CNPJ {LEGAL_CNPJ}</span>
         </div>
       </Shell>
     </footer>

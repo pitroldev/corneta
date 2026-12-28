@@ -94,11 +94,15 @@ export function SkipLink({ t }: { t: T }) {
 }
 
 export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
+  const motion = {
+    pause: t("hero.motion.pause"),
+    resume: t("hero.motion.resume"),
+  };
   return (
     <header className="b-header">
       <div>
         <a href="#topo" aria-label={t("hero.header.brand.aria")}>
-          <BrandMark tight />
+          <BrandMark />
         </a>
         <SiteNav
           copy={{
@@ -125,13 +129,9 @@ export function SiteHeader({ t, locale }: { t: T; locale: Locale }) {
             ],
           }}
           locale={<LocaleSwitch current={locale} label={t("hero.nav.lang")} />}
+          motion={<MotionButton copy={motion} worded />}
         />
-        <MotionButton
-          copy={{
-            pause: t("hero.motion.pause"),
-            resume: t("hero.motion.resume"),
-          }}
-        />
+        <MotionButton copy={motion} />
         <DownloadButton
           t={t}
           locale={locale}

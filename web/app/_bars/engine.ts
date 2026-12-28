@@ -9,7 +9,15 @@ import {
 } from "./clips";
 import { drawLetter } from "./letters";
 import { clamp, lerp, settle, smooth } from "./math";
-import { locate, plan, stagger, type Rest } from "./track";
+import {
+  arrived,
+  locate,
+  plan,
+  stagger,
+  within,
+  type Rest,
+  type Span,
+} from "./track";
 
 // Seven bars live in the page itself and follow its docks. A section declares a dock with
 // `data-dock`, one `data-bar` slot per platform and, for pictures, a `data-frame` where the whole
@@ -29,6 +37,10 @@ import { locate, plan, stagger, type Rest } from "./track";
 //
 // Attributes on a slot win over the ones on its dock. Slots are measured on every frame, so CSS
 // transitions and animations on them move the bars too.
+//
+// Where the page sets `--stacked`, nothing travels: a flight would cross the copy that sits between
+// two demonstrations, so every dock gets seven bars of its own. They are painted a screen ahead,
+// because a flick of the finger scrolls faster than a phone draws.
 
 type Kind = "live" | "flat" | "word";
 
@@ -48,8 +60,10 @@ interface Look {
   key: string;
 }
 
-interface Dock {
+interface Dock extends Span {
   node: HTMLElement;
+  /** The part of the page that its section takes. */
+  section: Span;
   slots: HTMLElement[];
   frame: HTMLElement | null;
 }
@@ -78,12 +92,42 @@ interface Runner extends Bar {
   worn: string;
 }
 
+/** Seven bars in a layer of their own. */
+interface Crew {
+  layer: HTMLElement;
+  /** How far down the page the layer begins. */
+  base: number;
+  runners: Runner[];
+  /** The dock they stay in, where nothing travels. */
+  dock: HTMLElement | null;
+  /** Whether the visitor has seen enough of that dock to call it theirs. */
+  met: boolean;
+  /** Painted for a dock that is out of sight: nothing else to do until it shows up. */
+  posed: boolean;
+}
+
+/** Bars resting in `from` when `t` is 0, or on their way to `to`. */
+interface Trip {
+  crew: Crew;
+  from: Dock;
+  to: Dock;
+  t: number;
+  /** The dock that has its bars in place. */
+  here: HTMLElement | null;
+  /** Out of sight, where one picture is enough and no clip has to run. */
+  far: boolean;
+}
+
 const ROLL = 0.46;
 const RIPPLE = 0.045;
 const HOLD = 0.17;
 const CHUNK = 64;
+/** Painted past the edges of a bar, which cuts it off: a scaled canvas fades where its paint ends. */
+const BLEED = 1;
 /** Longest wait for the first picture before showing the bars without it. */
 const PATIENCE = 3000;
+/** Bars this close to the screen are painted already. */
+const NEAR = 80;
 
 const TONES: Record<string, (bar: Bar) => readonly [string, string]> = {
   own: ({ color, mark }) => [color, mark],
@@ -100,7 +144,7 @@ const mix = (a: Rect, b: Rect, t: number): Rect => ({
 });
 
 export class Engine {
-  private readonly runners: Runner[];
+  private readonly crews: Crew[];
   private readonly page: HTMLElement;
   private readonly watcher = new ResizeObserver(() => this.survey());
   private docks: Dock[] = [];
@@ -110,7 +154,8 @@ export class Engine {
   private last = 0;
   private begun = 0;
   private shown = false;
-  private docked: HTMLElement | null = null;
+  private stacked = false;
+  private docked: ReadonlySet<HTMLElement> = new Set();
   private ahead: HTMLElement | null = null;
   private unfolding: ReturnType<typeof setTimeout> | undefined;
   private edges: number[] = [];
@@ -123,7 +168,11 @@ export class Engine {
     private readonly pills: Readonly<Record<string, string>>,
   ) {
     this.page = layer.parentElement!;
-    this.runners = BARS.map((bar, i) => {
+    this.crews = [this.enlist(layer)];
+  }
+
+  private enlist(layer: HTMLElement): Crew {
+    const runners = BARS.map((bar, i): Runner => {
       const node = layer.children[i] as HTMLElement;
       const canvas = node.querySelector("canvas")!;
       return {
@@ -144,6 +193,45 @@ export class Engine {
         worn: "",
       };
     });
+    return { layer, base: 0, runners, dock: null, met: false, posed: false };
+  }
+
+  /** One more crew, for a screen that shows more docks than it ever did. */
+  private hire(): Crew {
+    const layer = this.layer.cloneNode(true) as HTMLElement;
+    this.crews.at(-1)!.layer.after(layer);
+    const crew = this.enlist(layer);
+    this.crews.push(crew);
+    return crew;
+  }
+
+  /** Sends a crew to a dock as if it had always been there, or home without one. */
+  private send(crew: Crew, dock: HTMLElement | null) {
+    crew.dock = dock;
+    crew.met = false;
+    crew.layer.toggleAttribute("data-idle", !dock);
+    crew.layer.dataset.at = dock?.dataset.dock ?? "";
+    for (const bar of crew.runners) {
+      bar.dim = bar.tilt = bar.swing = 0;
+      bar.drawn = "";
+    }
+    this.wake(crew);
+  }
+
+  /** Bars that stay in a dock never leave its section: one that falls would cover the next one. */
+  private seat(crew: Crew, { section }: Dock) {
+    crew.base = Math.floor(section.top);
+    crew.layer.style.top = `${crew.base}px`;
+    crew.layer.style.height = `${Math.ceil(section.bottom) - crew.base}px`;
+  }
+
+  /** What the bars show next is simply there, instead of rolling over what they showed last. */
+  private wake(crew: Crew) {
+    crew.posed = false;
+    for (const bar of crew.runners) {
+      bar.look = bar.old = null;
+      bar.roll = 1;
+    }
   }
 
   start() {
@@ -160,6 +248,7 @@ export class Engine {
     cancelAnimationFrame(this.raf);
     this.watcher.disconnect();
     removeEventListener("resize", this.survey);
+    for (const { layer } of this.crews.splice(1)) layer.remove();
     delete document.documentElement.dataset.bars;
   }
 
@@ -181,6 +270,11 @@ export class Engine {
 
   /** Finds the docks and works out where along the page the bars rest in each one. */
   private readonly survey = () => {
+    const { top } = this.page.getBoundingClientRect();
+    const span = (node: Element): Span => {
+      const box = node.getBoundingClientRect();
+      return { top: box.top - top, bottom: box.bottom - top };
+    };
     this.docks = [
       ...this.page.querySelectorAll<HTMLElement>("[data-laid] [data-dock]"),
     ]
@@ -191,34 +285,87 @@ export class Engine {
           node.querySelector<HTMLElement>(`[data-bar="${id}"]`)!,
         ),
         frame: node.querySelector<HTMLElement>("[data-frame]"),
+        section: span(node.closest("section") ?? node),
+        ...span(node),
       }));
-    const head =
-      parseFloat(getComputedStyle(this.page).getPropertyValue("--head")) || 0;
+    const style = getComputedStyle(this.page);
+    const stacked = style.getPropertyValue("--stacked").trim() === "1";
+    if (stacked !== this.stacked) {
+      this.stacked = stacked;
+      for (const crew of this.crews) {
+        this.send(crew, null);
+        crew.base = 0;
+        crew.layer.style.top = crew.layer.style.height = "";
+      }
+    }
+    // Whoever got ready out of sight may be in the wrong place by now.
+    for (const crew of this.crews) {
+      crew.posed = false;
+      const dock = this.docks.find(({ node }) => node === crew.dock);
+      if (dock) this.seat(crew, dock);
+    }
+    if (stacked) return;
+    const head = parseFloat(style.getPropertyValue("--head")) || 0;
     const room = innerHeight - head;
     this.line = head + room / 2;
-    const { top } = this.layer.getBoundingClientRect();
     const end =
       document.documentElement.scrollHeight -
       innerHeight -
       (scrollY + top) +
       this.line;
     // While one section fills the screen the bars stay in its dock; they travel while two share it.
-    this.rests = plan(
-      this.docks.map(({ node }) => {
-        const box = node.getBoundingClientRect();
-        const part = (node.closest("section") ?? node).getBoundingClientRect();
-        const centre = box.top - top + box.height / 2;
-        const hold = room * HOLD;
-        return {
-          from: Math.min(centre - hold, part.top - top + room / 2),
-          to:
-            Math.max(centre + hold, part.bottom - top - room / 2) +
-            room * (Number(node.dataset.stay) || 0),
-        };
-      }),
-      end,
-    );
+    const rest = ({ node, section, ...dock }: Dock): Rest => {
+      const centre = (dock.top + dock.bottom) / 2;
+      const hold = room * HOLD;
+      return {
+        from: Math.min(centre - hold, section.top + room / 2),
+        to:
+          Math.max(centre + hold, section.bottom - room / 2) +
+          room * (Number(node.dataset.stay) || 0),
+      };
+    };
+    this.rests = plan(this.docks.map(rest), end);
   };
+
+  /** The one crew that goes from dock to dock with the scroll. */
+  private travel(scroll: number): Trip {
+    const [crew] = this.crews;
+    crew.layer.removeAttribute("data-idle");
+    const place = locate(this.rests, scroll);
+    const t = this.calm ? Math.round(place.t) : place.t;
+    const from = this.docks[place.at];
+    const to = this.docks[place.next];
+    const here = t < 0.02 ? from.node : t > 0.98 ? to.node : null;
+    return { crew, from, to, t, here, far: false };
+  }
+
+  /** A crew for each dock up to a screen away; whoever is in one already stays there. */
+  private stay(screen: Span): Trip[] {
+    const soon = this.docks.filter((dock) =>
+      within(dock, screen, screen.bottom - screen.top),
+    );
+    for (const crew of this.crews)
+      if (crew.dock && !soon.some(({ node }) => node === crew.dock))
+        this.send(crew, null);
+    let sent = false;
+    return soon.flatMap((dock) => {
+      const { node } = dock;
+      const far = !within(dock, screen, NEAR);
+      let crew = this.crews.find((crew) => crew.dock === node);
+      if (!crew) {
+        // Getting two of them ready in the same frame would hold the page back.
+        if (far && sent) return [];
+        sent = true;
+        crew = this.crews.find((crew) => !crew.dock) ?? this.hire();
+        this.send(crew, node);
+        this.seat(crew, dock);
+      }
+      if (crew.posed && !far) this.wake(crew);
+      crew.met = !far && (crew.met || arrived(dock, screen));
+      const to = this.docks[this.docks.indexOf(dock) + 1] ?? dock;
+      return { crew, from: dock, to, t: 0, here: crew.met ? node : null, far };
+    });
+  }
 
   private measure({ node, slots, frame }: Dock, origin: DOMRect): Berth {
     const at = (node: HTMLElement): Rect => {
@@ -248,13 +395,15 @@ export class Engine {
     const text = kind === "word" ? (slot.dataset.text ?? "") : "";
     const tone = slot.dataset.tone ?? node.dataset.tone ?? "own";
     const [ground, color] = TONES[tone](bar);
+    // Two parts of a clip are the same picture: the bars have nothing to roll from one to the other.
+    const [picture] = filmOf(pic) ?? [pic];
     return {
       kind,
       pic,
       text,
       ground,
       color,
-      key: `${kind}|${pic}|${text}|${ground}`,
+      key: `${kind}|${picture}|${text}|${ground}`,
     };
   }
 
@@ -271,30 +420,39 @@ export class Engine {
     if (!this.docks.length) return;
     if (!this.docks[0].node.isConnected) this.survey();
 
-    const origin = this.layer.getBoundingClientRect();
-    const place = locate(this.rests, this.line - origin.top);
-    const t = this.calm ? Math.round(place.t) : place.t;
-    const from = this.docks[place.at];
-    const to = this.docks[place.next];
-    const a = this.measure(from, origin);
-    const b = t > 0 ? this.measure(to, origin) : a;
-    const wanted = new Map<FilmId, CueId | null>();
+    const origin = this.page.getBoundingClientRect();
+    const screen = { top: -origin.top, bottom: -origin.top + innerHeight };
+    const window = { top: screen.top - NEAR, bottom: screen.bottom + NEAR };
+    const trips = this.stacked
+      ? this.stay(screen)
+      : [this.travel(this.line - origin.top)];
+    const busy = trips.filter(({ crew }) => !crew.posed);
     const plates = new Map<string, Plate | null>();
+    const onAir = new Set<string>();
 
-    const jobs = this.runners.map((bar, i) => {
-      const k = smooth(stagger(t, i / (BARS.length - 1)));
-      const dock = k < 0.5 ? from : to;
-      const slot = dock.slots[i];
-      const rect = mix(a.slots[i], b.slots[i], k);
-      this.dress(bar, dock, slot, i, dt);
-      for (const look of [bar.look, bar.roll < 1 ? bar.old : null]) {
-        if (!look?.pic || plates.has(look.pic)) continue;
-        plates.set(look.pic, null);
-        for (const clip of borrowed(look.pic)?.needs ?? [look.pic]) {
-          const film = filmOf(clip);
-          if (film) wanted.set(film[0], film[1]);
+    // Every size is read before anything is written: reading in between, the browser would lay the
+    // page out again for each bar.
+    const berths = busy.map(({ from, to, t }) => {
+      const a = this.measure(from, origin);
+      return [a, t > 0 ? this.measure(to, origin) : a] as const;
+    });
+    const moves = busy.flatMap(({ crew, from, to, t, far }, n) => {
+      const [a, b] = berths[n];
+      return crew.runners.map((bar, i) => {
+        const k = smooth(stagger(t, i / (BARS.length - 1)));
+        const dock = k < 0.5 ? from : to;
+        const slot = dock.slots[i];
+        this.dress(bar, dock, slot, i, dt, this.calm || far);
+        for (const look of [bar.look, bar.roll < 1 ? bar.old : null]) {
+          if (!look?.pic) continue;
+          plates.set(look.pic, null);
+          if (!far) onAir.add(look.pic);
         }
-      }
+        return { crew, bar, dock, slot, a, b, i, k, far };
+      });
+    });
+    const jobs = moves.map(({ crew, bar, dock, slot, a, b, i, k, far }) => {
+      const rect = mix(a.slots[i], b.slots[i], k);
       const cap =
         dock.node.dataset.cap === undefined
           ? 0
@@ -306,34 +464,40 @@ export class Engine {
       const frame = own
         ? { ...rect, y: rect.y + cap, h: rect.h - cap }
         : shared && { ...shared, y: shared.y + sunk };
-      return { bar, slot, rect, frame, cap };
+      return { base: crew.base, bar, slot, rect, frame, cap, far };
     });
 
-    // The next dock's picture starts loading while the bars are still on their way.
-    const ahead = this.docks[Math.min(place.at + 1, this.docks.length - 1)];
-    if (ahead.node !== this.ahead) {
-      this.ahead = ahead.node;
-      this.show(ahead.node.dataset.pic ?? "");
+    // The next dock's picture starts loading while the bars are still on their way, unless this
+    // frame already has bars to get ready.
+    const ahead = trips.at(-1)?.to.node ?? null;
+    if (ahead && ahead !== this.ahead && !busy.some(({ far }) => far)) {
+      this.ahead = ahead;
+      this.show(ahead.dataset.pic ?? "");
     }
 
+    const wanted = new Map<FilmId, CueId | null>();
+    for (const pic of onAir)
+      for (const clip of borrowed(pic)?.needs ?? [pic]) {
+        const film = filmOf(clip);
+        if (film) wanted.set(film[0], film[1]);
+      }
     clips()?.run(wanted, this.calm);
     for (const pic of plates.keys()) plates.set(pic, this.show(pic));
 
-    const window = {
-      top: -origin.top - 80,
-      bottom: -origin.top + innerHeight + 80,
-    };
     this.edges = [];
-    for (const job of jobs) this.place(job, plates, window);
+    for (const job of jobs) this.place(job, plates, job.far ? null : window);
+    const waits = ({ look }: Runner) => !!look?.pic && !plates.get(look.pic);
+    for (const { crew, far } of busy)
+      crew.posed = far && !crew.runners.some(waits);
 
-    const here = t < 0.02 ? from.node : t > 0.98 ? to.node : null;
-    if (here !== this.docked) {
-      this.docked?.removeAttribute("data-docked");
-      here?.setAttribute("data-docked", "");
-      this.docked = here;
-    }
+    const docked = new Set(trips.flatMap(({ here }) => here ?? []));
+    for (const node of this.docked)
+      if (!docked.has(node)) node.removeAttribute("data-docked");
+    for (const node of docked)
+      if (!this.docked.has(node)) node.setAttribute("data-docked", "");
+    this.docked = docked;
     if (!this.shown) {
-      const waiting = [...plates.values()].some((entry) => !entry);
+      const waiting = jobs.some(({ bar, far }) => !far && waits(bar));
       if (!waiting || now - this.begun > PATIENCE) {
         this.shown = true;
         document.documentElement.dataset.bars = "on";
@@ -348,12 +512,13 @@ export class Engine {
     slot: HTMLElement,
     order: number,
     dt: number,
+    still: boolean,
   ) {
     const look = this.look(dock, slot, bar);
     if (look.key !== bar.look?.key) {
       bar.old = bar.look;
       bar.look = look;
-      bar.roll = bar.old && !this.calm ? 0 : 1;
+      bar.roll = bar.old && !still ? 0 : 1;
       // A change inside a dock ripples along the bars; on a trip the scroll staggers them already.
       bar.wait = bar.home === dock.node ? order * RIPPLE : 0;
     } else bar.look = look;
@@ -362,12 +527,10 @@ export class Engine {
     else if (bar.roll < 1) bar.roll = Math.min(1, bar.roll + dt / ROLL);
 
     const dim = slot.dataset.dim === undefined ? 0 : 1;
-    bar.dim = this.calm
-      ? dim
-      : clamp(bar.dim + Math.sign(dim - bar.dim) * dt * 5);
+    bar.dim = still ? dim : clamp(bar.dim + Math.sign(dim - bar.dim) * dt * 5);
 
     const tilt = Number(slot.dataset.tilt) || 0;
-    if (this.calm) bar.tilt = tilt;
+    if (still) bar.tilt = tilt;
     else {
       bar.swing += ((tilt - bar.tilt) * 120 - bar.swing * 13) * dt;
       bar.tilt += bar.swing * dt;
@@ -398,12 +561,14 @@ export class Engine {
 
   private place(
     {
+      base,
       bar,
       slot,
       rect,
       frame,
       cap,
     }: {
+      base: number;
       bar: Runner;
       slot: HTMLElement;
       rect: Rect;
@@ -411,7 +576,7 @@ export class Engine {
       cap: number;
     },
     plates: ReadonlyMap<string, Plate | null>,
-    window: { top: number; bottom: number },
+    window: Span | null,
   ) {
     const { node, look, old } = bar;
     if (!look) return;
@@ -423,13 +588,14 @@ export class Engine {
     const h = Math.max(0, snap(rect.y + rect.h) - y);
     const turn =
       Math.abs(bar.tilt) > 0.01 ? ` rotate(${bar.tilt.toFixed(2)}deg)` : "";
-    node.style.transform = `translate3d(${x}px,${y}px,0)${turn}`;
+    node.style.transform = `translate3d(${x}px,${y - base}px,0)${turn}`;
     node.style.transformOrigin = bar.tilt > 0 ? "100% 100%" : "0 100%";
     node.style.width = `${w}px`;
     node.style.height = `${h}px`;
     if (slot.dataset.tilt !== undefined)
       slot.style.setProperty("--tilt", `${bar.tilt.toFixed(2)}deg`);
-    if (w < 1 || h < 1 || y > window.bottom || y + h < window.top) return;
+    if (w < 1 || h < 1) return;
+    if (window && !within({ top: y, bottom: y + h }, window)) return;
 
     const stamp = look.pic ? (plates.get(look.pic)?.stamp ?? 0) : 0;
     const before =
@@ -457,7 +623,8 @@ export class Engine {
 
     const { canvas, ink } = bar;
     const ratio = Math.min(grid, look.kind === "live" ? 1.5 : 2);
-    const need = (size: number) => Math.ceil((size * ratio) / CHUNK) * CHUNK;
+    const need = (size: number) =>
+      Math.ceil(((size + BLEED) * ratio) / CHUNK) * CHUNK;
     const [cw, ch] = [need(w), need(h)];
     if (
       canvas.width < cw ||
@@ -480,10 +647,10 @@ export class Engine {
     if (bar.dim > 0) {
       ink.globalCompositeOperation = "saturation";
       ink.fillStyle = `rgb(0 0 0 / ${bar.dim})`;
-      ink.fillRect(0, 0, w, h);
+      ink.fillRect(0, 0, w + BLEED, h + BLEED);
       ink.globalCompositeOperation = "source-over";
       ink.fillStyle = `rgb(23 17 10 / ${bar.dim * 0.42})`;
-      ink.fillRect(0, 0, w, h);
+      ink.fillRect(0, 0, w + BLEED, h + BLEED);
     }
   }
 
@@ -499,7 +666,7 @@ export class Engine {
     ink.save();
     ink.translate(0, shift);
     ink.fillStyle = look.kind === "live" ? bar.color : look.ground;
-    ink.fillRect(0, 0, w, h);
+    ink.fillRect(0, 0, w + BLEED, h + BLEED);
     const picture = look.kind === "live" && plates.get(look.pic);
     // Bars sit on whole pixels and frames do not, so half a pixel more hides the ground color.
     if (picture && frame)

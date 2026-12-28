@@ -57,12 +57,14 @@ function paintLook(ink: Ink, { w, h, view }: Stage, src: string) {
     upright ? [0.52, 0.5] : [0.5, 0.4],
   );
   if (upright) {
-    const edge = view.w * 0.03;
     if (!sheet) return;
-    const chat = Math.min(view.w * 0.84, view.h * 0.62);
+    const edge = view.w * 0.03;
+    const counter = view.w * 0.46;
+    const room = view.h - counter * LOOK_CELLS.counter.shape - edge * 3;
+    const chat = Math.min(view.w * 0.88, room / LOOK_CELLS.chat.shape);
     const draw = (piece: LookPiece, place: Place) =>
       drawPiece(ink, sheet, piece, view, place, edge);
-    draw("counter", [view.w * 0.46, "left", edge]);
+    draw("counter", [counter, "left", edge]);
     draw("chat", [chat, "left", -edge]);
     return;
   }

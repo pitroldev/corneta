@@ -6,6 +6,7 @@ import { films } from "@/lib/lp-media";
 import { showsNextVersion } from "@/lib/server/download";
 import { BarsLayer } from "@/app/_bars/bars-layer";
 import "@/app/_bars/bars.css";
+import "@/app/_bars/phone.css";
 import { Hero, SiteHeader, SkipLink } from "@/app/_sections/hero";
 import { Film, How } from "@/app/_sections/how";
 import { Brb, Chat, Drop, GameChat, Look, Phone } from "@/app/_sections/live";
