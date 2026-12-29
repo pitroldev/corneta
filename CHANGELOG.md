@@ -8,6 +8,10 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-29
+
+Version 0.20.1 was never published; its changes, listed below, are included in this one.
+
 ### Added
 
 - **Spanish:** the app, the chat overlay, the phone Deck, the site, the guides and the help center also speak Spanish. Corneta opens in Spanish on a system in Spanish, and **Settings → Language and display** changes the language right away.
@@ -512,7 +516,8 @@ Versions 0.8.2, 0.8.3 and 0.8.4 were never published; their changes are included
 
 - First release published on GitHub, with the Windows installer, `SHA256SUMS.txt` and the third-party compliance bundle.
 
-[Unreleased]: https://github.com/pitroldev/corneta/compare/v0.20.1...HEAD
+[Unreleased]: https://github.com/pitroldev/corneta/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/pitroldev/corneta/compare/v0.20.1...v0.21.0
 [0.20.1]: https://github.com/pitroldev/corneta/compare/v0.20.0...v0.20.1
 [0.20.0]: https://github.com/pitroldev/corneta/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/pitroldev/corneta/compare/v0.18.1...v0.19.0
