@@ -1,0 +1,162 @@
+---
+contentId: guide_kick_live_with_obs_es
+title: "Cómo transmitir en Kick con OBS, paso a paso"
+description: "Dónde está la clave de Kick, dónde pegarla en OBS, qué calidad usar y qué completar para que el stream empiece bien. Con dibujos de cada pantalla."
+summary: "En el panel de Kick, copia la dirección y la clave. En OBS, elige el servicio Personalizado, pega las dos y usa un bitrate constante de hasta 8000 kbps en 1080p a 60 FPS. Pon título y categoría en Kick y haz clic en Iniciar Transmisión. Para llegar a otras plataformas a la vez, pon a Corneta en el medio."
+locale: es
+collection: guides
+kind: guide
+category: multistream
+slug: kick-live-with-obs
+translationKey: kick-live-with-obs
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "cómo transmitir en Kick con OBS"
+related:
+  - guide_twitch_youtube_kick_es
+  - guide_best_obs_settings_es
+  - guide_simulcasting_rules_es
+  - guide_protect_stream_key_es
+sources:
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Multistreaming and the Kick Partner Program, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/11091744-multistreaming-and-the-kick-partner-program
+    reviewedAt: 2026-12-28
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+images: []
+---
+
+Son dos campos para copiar de Kick, dos para pegar en OBS y un título. Tarda unos cinco minutos.
+
+<Drawing name="kick-key-page" />
+
+<Words names="obs server key bitrate keyframe">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Servidor** La dirección a la que va el video.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **Fotograma clave (keyframe)** Una imagen entera, enviada cada cierto tiempo. Entre una y otra viaja solo lo que cambió.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### Copia la dirección y la clave
+
+Entra en tu cuenta y abre [la página de la clave en Kick](https://kick.com/dashboard/settings/stream). Copia un campo a la vez. Si alguien te pide la clave por mensaje, es una estafa: [vale como una contraseña](/es/guides/security/protect-stream-key).
+
+### Pégalas en OBS
+
+<Where app="OBS" path="Ajustes > Emisión" />
+
+<Drawing name="obs-to-kick" />
+
+1. Elige **Personalizado...** en **Servicio**.
+2. En **Servidor**, pega la dirección.
+3. En **Clave de retransmisión**, pega la clave.
+
+### Ajusta la imagen
+
+<Where app="OBS" path="Ajustes > Salida" />
+
+<Drawing name="obs-output-settings" />
+
+Kick solo acepta bitrate constante, que OBS llama CBR, y un fotograma clave cada 2 segundos.
+
+### Pon título y categoría
+
+En el [panel de Kick](https://kick.com/dashboard), haz clic en **Edit Stream Info**, completa los dos y haz clic en **Save**. Sin eso, el stream puede no empezar bien.
+
+### Empieza
+
+Haz clic en **Iniciar Transmisión** en OBS y abre tu canal para comprobarlo. Cuando termines, Kick guarda la grabación en la página del canal.
+
+</Steps>
+
+## Los límites de Kick
+
+| Qué               | Límite              |
+| ----------------- | ------------------- |
+| Resolución        | 1920 × 1080         |
+| FPS               | 60                  |
+| Bitrate           | de 1000 a 8000 kbps |
+| Formato del video | H.264               |
+| Sonido            | estéreo, 48 kHz     |
+
+Con 6000 kbps, la misma imagen sirve también para Twitch y YouTube.
+
+## En Kick y en otras a la vez
+
+OBS envía a un solo lugar. Con Corneta en el medio, el mismo stream llega a todas:
+
+<Drawing name="obs-path" />
+
+En Corneta entras con tu cuenta de Kick y ella trae la clave sola. [Sigue los pasos](/es/guides/multistream/obs-multistream).
+
+¿Eres partner de Kick y también estás en Twitch o YouTube? Avísale a Kick apenas salgas al aire:
+
+<Drawing name="kick-multistreaming" />
+
+El programa paga menos mientras esté activo. TikTok e Instagram no cuentan. [Lee la regla](/es/guides/multistream/simulcasting-rules).
+
+## Si algo sale mal
+
+<Fixes>
+
+### OBS dice que no pudo conectarse
+
+Copia de nuevo los dos campos, sin espacios al principio ni al final. La dirección empieza con `rtmps://`.
+
+### OBS transmite, pero el stream no aparece
+
+Revisa el título y la categoría en el panel. Después, recarga la página del canal.
+
+### La imagen se traba
+
+Kick sugiere bajar el bitrate de 1000 en 1000 hasta que se mantenga. [Descubre qué la traba](/es/guides/quality/dropped-frames).
+
+### En Mac, OBS no ofrece CBR
+
+Cambia el codificador a x264. Es la indicación de la propia Kick.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Qué bitrate uso?
+
+Empieza con 6000 kbps en 1080p a 60 FPS. Sube a 8000 solo si tu internet tiene margen y transmites solo en Kick.
+
+### ¿Cómo cambio la clave?
+
+En el panel, haz clic en **Reset**. La anterior deja de funcionar en el acto, y tienes que pegar la nueva en OBS o en Corneta.
+
+### ¿Se puede con Streamlabs?
+
+Sí. En Settings, en la pestaña Stream, haz clic en Connect junto a Kick. El título todavía hay que escribirlo en el sitio.
+
+</Faq>

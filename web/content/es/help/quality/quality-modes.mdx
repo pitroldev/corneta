@@ -1,8 +1,8 @@
 ---
 contentId: help_quality_modes_es
-title: "Tal cual, Inteligente o A medida: ¿qué modo elegir?"
-description: "Compara los tres modos de calidad de Corneta, Tal cual, Inteligente y A medida, por subida, carga de recodificación y compatibilidad con cada plataforma."
-summary: "Usa Tal cual cuando la señal de OBS ya sirve para todas las plataformas. Inteligente copia OBS y recodifica solo las plataformas verticales. A medida recodifica todos los destinos y le pide más a tu equipo."
+title: "Tal cual, Inteligente o A medida: qué modo de calidad usar"
+description: "Qué cambia entre los tres modos de calidad de Corneta, cuál es el mejor para tu PC y tu internet, y por qué rehacer la imagen casi nunca la mejora."
+summary: "Déjalo en Inteligente, que ya viene elegido: envía la imagen de OBS igual a quien la acepta y rehace solo la que lo necesita. Tal cual envía la misma a todas. A medida la rehace para cada una, pesa más y casi nunca mejora. La pantalla Calidad dice cuál es el mejor para ti."
 locale: es
 collection: help
 kind: help
@@ -10,107 +10,159 @@ category: quality
 slug: quality-modes
 translationKey: quality-modes
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: Tal cual Inteligente o A medida en Corneta
+primaryQuery: "qué modo de calidad usar en Corneta"
 related:
-  - guide_multistream_upload_speed_es
-  - help_first_stream_es
-  - guide_why_stream_lags_es
+  - help_test_upload_es
+  - guide_best_obs_settings_es
+  - guide_copy_vs_transcode_es
+  - help_auto_bitrate_es
 sources:
-  - title: Corneta encoding screen
+  - title: "Quality screen"
     kind: internal
     repoPath: src/screens/EncodingScreen.tsx
-    reviewedAt: 2026-10-20
-  - title: Corneta platform estimates
+    reviewedAt: 2026-12-28
+  - title: "What each mode does to each platform"
     kind: internal
     repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
+  - title: "Picture ratings"
+    kind: internal
+    repoPath: src/lib/quality.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-es
-    alt: "Pantalla Calidad que compara Tal cual, Inteligente y A medida con la subida y la carga estimadas."
-    caption: "La estimación cambia con los destinos, los bitrates y los ajustes del perfil actual."
+  - baseName: corneta-quality-table-es
+    alt: "Tabla de los tres modos de calidad, con Inteligente elegido, la nitidez en cada plataforma y el costo en PC e internet."
+  - baseName: corneta-quality-adjust-es
+    alt: "Twitch abierta en la lista plataforma por plataforma, con las opciones de automático, rehacer o mandar igual, y la nota de la imagen."
 ---
 
-## La respuesta corta
+OBS arma el video una vez. El modo decide qué hace Corneta con él antes de enviarlo a cada plataforma.
 
-- **Tal cual:** cuando OBS ya entrega una resolución, unos FPS y un bitrate que
-  aceptan todas las plataformas.
-- **Inteligente:** cuando las plataformas horizontales aceptan la señal de OBS y
-  solo las verticales, como TikTok e Instagram, necesitan otro formato.
-- **A medida:** cuando cada plataforma tiene que recibir su propio preset y tu GPU
-  o CPU aguanta una recodificación por destino.
+<Drawing name="copy-or-remake" />
 
-<ContentImage baseName="corneta-quality-modes-es" />
+<Words names="obs bitrate redo copy vertical cbr">
 
-## Tal cual
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **Rehacer (recodificar)** Abrir el video y comprimirlo de nuevo, para cambiar el tamaño o el formato. Usa el PC y pierde un poco de calidad.
+- **Copiar (enviar igual)** Enviar el video tal como salió de OBS. No carga el PC ni pierde calidad.
+- **Vertical y horizontal** Vertical (9:16) es la forma del teléfono, como en TikTok. Horizontal (16:9) es la del televisor y el monitor.
+- **CBR** Un bitrate siempre igual, de principio a fin. Es lo que piden las plataformas.
 
-Corneta copia el video comprimido de OBS a todos los destinos. No abre una
-recodificación de video nueva por plataforma, así que es el modo más ligero.
+</Words>
 
-El límite aparece pronto: todas las plataformas reciben el mismo video. Si la
-configuración que va bien en YouTube supera lo que acepta otro destino, configura
-OBS en el límite más bajo o cambia de modo. Una plataforma vertical, como TikTok o
-Instagram, sale acostada si solo se copia.
+## Cuál elegir
 
-## Inteligente
+| Modo            | Qué hace                                                           | Cuándo usarlo                                               |
+| --------------- | ------------------------------------------------------------------ | ----------------------------------------------------------- |
+| **Inteligente** | La envía igual a quien la acepta y rehace solo la que lo necesita. | Casi siempre. Ya viene elegido.                             |
+| **Tal cual**    | Envía la misma imagen a todas.                                     | Un PC modesto, con plataformas que aceptan el video de OBS. |
+| **A medida**    | Rehace la imagen para cada una.                                    | Solo si la pantalla **Calidad** dice que es el mejor.       |
 
-Corneta copia OBS a las plataformas horizontales, como Twitch, YouTube y Kick, y
-recodifica por su cuenta solo las verticales. No compara la señal de OBS con el
-límite de cada plataforma: en las copias, sale el bitrate de OBS. La pantalla
-**Calidad** muestra el máximo que aceptan las plataformas copiadas.
+## Mira cuál es el mejor en tu caso
 
-Solo Inteligente te deja elegir, en **Ajuste fino por plataforma**, entre
-**Auto**, **Copiar** y **Recodificar** para cada destino.
+<Where path="Calidad" />
 
-Mira las tarjetas de los modos: muestran la **Subida** total y la **Carga en tu
-PC** estimada. Si las recodificaciones superan lo que aguanta la tarjeta gráfica,
-la pantalla te avisa.
+La pantalla compara los tres con tus plataformas, tu OBS y tu PC.
 
-## A medida
+<ContentImage baseName="corneta-quality-table-es" />
 
-Cada destino recibe su propia recodificación, con el preset de la plataforma. En
-**Ajuste fino por plataforma** eliges la calidad de imagen (**Económico**,
-**Estándar** o **Nítido**), el bitrate y **Quién recodifica**: la tarjeta gráfica
-o el procesador. La resolución y los FPS siguen el preset de cada plataforma. Es
-el modo que más carga la CPU o la GPU. En tarjetas con un límite de sesiones
-simultáneas, la cuenta puede no cerrar.
+<Pins>
 
-## Cómo decidir en tu PC
+1. El modo en uso. El aviso debajo del nombre dice si es **el mejor aquí**. Para cambiar, haz clic en otro.
+2. Cómo llega la imagen a cada plataforma cuando todo se mueve.
+3. Cuánto le pide el modo a tu PC y a tu internet.
 
-1. Empieza en **Tal cual** si todas las plataformas aceptan la salida de OBS.
-2. Pasa a **Inteligente** cuando tengas una plataforma vertical o cuando solo un
-   destino tenga que cambiar. En ese caso, elige **Recodificar** únicamente en
-   ese.
-3. Usa **A medida** cuando el ajuste por plataforma valga la carga adicional.
-4. Haz un stream de prueba con tu juego, tu cámara, tus alertas y tu movimiento
-   reales.
-5. En la pantalla **En vivo**, observa la CPU y la GPU en el panel **Máquina** y
-   los **FPS** y las **Caídas** de cada plataforma durante el tramo más pesado.
+</Pins>
 
-| Síntoma                         | Prueba rápida                             | Siguiente cambio                           |
-| ------------------------------- | ----------------------------------------- | ------------------------------------------ |
-| Encoder sobrecargado            | Pasa de A medida a Inteligente            | Reduce la cantidad de recodificaciones     |
-| GPU al límite con el juego      | Limita los FPS del juego                  | Deja tiempo de GPU para OBS y el encoder   |
-| Subida al límite                | Mira la **Subida** en la tarjeta del modo | Baja el bitrate o usa un relay en la nube  |
-| Una plataforma rechaza la señal | Compara su preset                         | Recodifica solo ese destino en Inteligente |
+### Qué quieren decir las palabras
 
-<Callout label="La estimación no reemplaza un stream de prueba" tone="limit">
-  Que haya un encoder disponible no significa un juego estable. Prueba la escena
-  más pesada y deja abierta la pantalla **En vivo** antes de llamar a tu
-  audiencia.
-</Callout>
+<Drawing name="score-levels" />
 
-Haz la cuenta en la [guía de subida para
-multistream](/es/guides/quality/multistream-upload-speed).
+| En pantalla              | Qué es                                                                     |
+| ------------------------ | -------------------------------------------------------------------------- |
+| **nítida**               | Buena incluso en la acción.                                                |
+| **borrosa en la acción** | Buena cuando el juego está tranquilo. Pierde detalle cuando todo se mueve. |
+| **borrosa a menudo**     | Pierde detalle con poco movimiento.                                        |
+| **de lado**              | La plataforma quiere video vertical y lo va a recibir horizontal.          |
+| **puede rechazarla**     | El video pasa de lo que acepta la plataforma.                              |
+
+La nota sale de mediciones nuestras con ocho juegos. [Mira la prueba](/es/guides/quality/bitrate-quality-test).
+
+## Por qué rehacer casi nunca mejora
+
+El video de OBS ya llega comprimido. Rehacerlo es comprimirlo otra vez, y cada vez se pierde un poco:
+
+<Drawing name="copied-or-redone" />
+
+Rehacer vale la pena en tres casos:
+
+- La plataforma quiere video vertical, como TikTok e Instagram.
+- El video de OBS pasa del límite de la plataforma.
+- Tu internet no da para enviar todo igual.
+
+¿Quieres mejor imagen en todas? El lugar para cambiarlo es OBS. [Mira los ajustes](/es/guides/quality/best-obs-settings).
+
+## Cambiar una sola plataforma
+
+En **Inteligente** puedes decidirlo tú:
+
+<ContentImage baseName="corneta-quality-adjust-es" />
+
+<Pins>
+
+1. Abre las opciones de esa plataforma.
+2. **Auto** deja que Corneta elija. **Rehacer** hace una imagen solo para ella. **Enviar igual** no toca nada.
+
+</Pins>
+
+En **Rehacer**, elige también la calidad: **Económico**, **Estándar** o **Nítido**. Cuanto mejor la imagen, más internet pide.
+
+## Si algo sale mal
+
+<Fixes>
+
+### Aparece que no se pudo leer cuánto envía OBS
+
+En OBS, abre **Ajustes → Salida**. Pon el **Control de frecuencia** en **CBR** y escribe la **Tasa de bits**.
+
+### El modo dice “demasiado para tu PC”
+
+Vuelve a **Inteligente**. Si sigue igual, baja la tasa de bits en OBS hasta el límite de las plataformas: Corneta pasa a enviarla igual en vez de rehacerla.
+
+### TikTok aparece como “de lado”
+
+En **Tal cual** recibe la imagen horizontal. **Inteligente** recorta tu video en vertical. [Cómo encuadrarlo](/es/guides/multistream/horizontal-and-vertical-live).
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo cambiar de modo con el stream al aire?
+
+El cambio vale a partir del próximo stream. Si una plataforma tiene problemas ahora, mira si aparece **Corregir** en su fila.
+
+### ¿La nota es igual en cualquier juego?
+
+No. Es el promedio de ocho juegos en sus momentos más agitados. Un juego tranquilo llega mejor, y uno con mucho pasto, lluvia o humo llega peor.
+
+### ¿Me conviene A medida porque mi PC es potente?
+
+No por eso. Un PC potente hace el trabajo sin trabarse, pero la imagen igual se comprime dos veces.
+
+</Faq>

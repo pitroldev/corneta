@@ -1,0 +1,151 @@
+---
+contentId: guide_blurry_stream_es
+title: "¿Por qué mi stream se ve borroso o pixelado?"
+description: "Stream borroso, pixelado o con cuadraditos: el momento en que se ve borroso muestra la causa. Mira qué cambiar en OBS, internet o el reproductor."
+summary: "Fíjate cuándo se ve borroso. Solo en la acción: falta bitrate, así que súbelo hasta el límite de la plataforma o baja a 30 FPS. Todo el tiempo: OBS está enviando una imagen pequeña. Va y vuelve: tu internet oscila. Solo para una persona: es su reproductor."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: blurry-stream
+translationKey: blurry-stream
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "por qué mi stream se ve borroso"
+related:
+  - guide_bitrate_quality_test_es
+  - guide_resolution_and_fps_es
+  - guide_why_stream_lags_es
+  - help_quality_modes_es
+sources:
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "Change the quality of your video, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/91449
+    reviewedAt: 2026-12-28
+  - title: "Every measured score"
+    kind: internal
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-quality-table-es
+    alt: "Tabla de los tres modos de calidad, con Inteligente elegido, la nitidez en cada plataforma y el costo en PC e internet."
+---
+
+Verse borroso no es lo mismo que trabarse. El video llega a tiempo, pero con poco detalle. El momento en que se ve borroso ya muestra la causa:
+
+<Drawing name="when-it-blurs" />
+
+<Words names="bitrate fps resolution obs">
+
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **FPS** Cuántas imágenes pasan por segundo. Con 60, el movimiento se ve fluido. Con 30, un juego rápido se ve menos fluido.
+- **Resolución** El tamaño de la imagen, en puntos. 1080p tiene 1920 por 1080. 720p tiene menos de la mitad de los puntos.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+
+</Words>
+
+## Solo en la acción: falta bitrate
+
+Cuando todo se mueve a la vez, el video necesita más datos para mostrar cada detalle. Si no caben en el bitrate, la imagen pierde nitidez:
+
+<Drawing name="score-levels" />
+
+Prueba en este orden, un cambio por vez:
+
+<Steps>
+
+### Sube el bitrate hasta el límite de la plataforma
+
+<Where app="OBS" path="Ajustes > Salida" />
+
+En Twitch, usa 6000 kbps. En Kick, hasta 8000. [Los números de cada una](/es/guides/quality/twitch-youtube-kick-bitrate).
+
+### ¿Ya está en el límite? Baja a 30 FPS
+
+<Where app="OBS" path="Ajustes > Vídeo" />
+
+Son menos imágenes por segundo, así que cada una recibe más datos. Fue lo que más ayudó en nuestra prueba en 1080p:
+
+<Drawing name="formats-at-6" />
+
+### Comprime en la tarjeta gráfica
+
+Con los mismos 6000 kbps, la tarjeta gráfica NVIDIA que probamos dio mejor imagen que el procesador con el ajuste estándar de OBS. [Cómo elegir](/es/guides/quality/live-stream-encoders).
+
+</Steps>
+
+## Todo el tiempo: la imagen sale pequeña
+
+Si hasta el juego quieto se ve sin nitidez, mira el tamaño que envía OBS:
+
+<Drawing name="obs-video-settings" />
+
+La **Resolución de salida (Escalada)** es la que va al stream. Si dice 1280×720, la imagen se estira en quien mira a pantalla completa. Pon 1920×1080, si tu PC y tu internet lo aguantan.
+
+## Va y vuelve: internet lenta
+
+<Drawing name="shaky-internet" />
+
+Con la protección **Internet lenta** activada, Corneta reduce el video para que el stream no se trabe. Cuando se estabiliza, la nitidez vuelve sola. [Cómo funciona](/es/help/quality/auto-bitrate).
+
+¿Pasa siempre a la misma hora? [Mide tu internet](/es/help/quality/test-upload) en ese momento.
+
+## Solo para una persona: es su reproductor
+
+El reproductor baja la calidad solo cuando el internet de quien mira se pone lento. Pídele que abra el engranaje del video, entre en **Calidad** y elija la más alta.
+
+## Mira antes del stream cómo va a llegar la imagen
+
+<Where path="Calidad" />
+
+<ContentImage baseName="corneta-quality-table-es" />
+
+<Pins>
+
+1. El modo elegido. El mejor para tu caso viene marcado.
+2. Aquí aparece **nítida** o **borrosa en la acción**: es la previsión para cada plataforma.
+3. Lo que le pide a tu PC y a tu internet.
+
+</Pins>
+
+## Preguntas comunes
+
+<Faq>
+
+### Solo mi cámara se ve borrosa
+
+Entonces no es el stream. Limpia el lente y pon una luz frente a tu cara. Después, en OBS, abre las propiedades de la cámara y elige una resolución más alta.
+
+### Subí el bitrate y ahora el stream se traba
+
+Tu internet no sostiene el número nuevo. Vuelve al anterior y baja a 30 FPS. [Cómo probar](/es/help/quality/test-upload).
+
+### ¿720p se ve menos borroso que 1080p?
+
+Un poco. En nuestra prueba, a 60 FPS y 6000 kbps, 720p sacó 60 y 1080p sacó 56. Bajar a 30 FPS ayudó más: 65.
+
+### ¿Corneta hace que la imagen se vea más nítida?
+
+No. Recibe el video ya hecho de OBS, y comprimirlo otra vez siempre pierde un poco. El lugar para cambiarlo es OBS. [Mira por qué](/es/guides/quality/copy-vs-transcode).
+
+</Faq>

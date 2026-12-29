@@ -32,7 +32,7 @@ caption are in Portuguese or Spanish. Examples:
 - `/help/getting-started/first-stream`;
 - `/en/help/troubleshooting/obs-not-found`;
 - `/es/help/troubleshooting/obs-not-found`;
-- `corneta-platform-status-connected.webp`.
+- `corneta-live-ready.webp`.
 
 The allowed categories and the versioned registry
 `EDITORIAL_ENGLISH_PATH_APPROVALS` are exported by
@@ -123,12 +123,73 @@ Images in the body only use a literal identifier already declared in
 `frontmatter.images`:
 
 ```mdx
-<ContentImage baseName="corneta-platform-status-connected" />
+<ContentImage baseName="corneta-live-ready" />
 ```
 
 Do not use `![]()`, `<img>` or `<EditorialImage>` directly. The template
 resolves src, alt, caption, dimensions and provenance from the frontmatter. Each
 item in `images` must appear exactly once in the body.
+
+## Article body
+
+Write for someone who has never gone live: they should understand what is
+happening from the drawings and the pictures alone, and find the details in the
+text. One article answers one question, in this order:
+
+1. one or two sentences and a drawing of the idea;
+2. every technical word the article uses, explained in `<Words>`;
+3. the task or the comparison, with the real screen next to each step and
+   numbers on what to press;
+4. what can go wrong, by what the person sees, each with its way out;
+5. short questions, and links to what comes next.
+
+Short sentences, one idea in each. Show at least three visuals, and never let a
+picture be the only place where something is said.
+
+These blocks wrap plain Markdown. Leave a blank line around the Markdown inside
+them, and pass attributes as literal strings: expressions are not evaluated.
+
+| Block                                    | What goes in it                                                                                                                                                            |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<Drawing name="obs-path" />`            | A drawing made in code, with its words in the three languages. It lives in `app/_components/editorial/drawings/` and is registered in its `index.tsx`.                     |
+| `<Words names="obs key upload">`         | A list with one item per name, in the same order: the word in bold and one or two plain sentences. Each name has its picture in `word-icons.tsx`. Use at most six of them. |
+| `<Where path="Settings > OBS" />`        | The way to a screen, with the labels of the interface. `app="OBS"` names another program.                                                                                  |
+| `<Steps>`                                | The steps, each one a `###`.                                                                                                                                               |
+| `<ContentImage baseName="…" />`          | A picture declared in the frontmatter.                                                                                                                                     |
+| `<Pins>`                                 | The numbered list right after a picture: one line for each number drawn over it.                                                                                           |
+| `<Beside>`                               | A narrow picture and the text that goes beside it.                                                                                                                         |
+| `<Facts>`                                | A list whose items start with a number to remember, in bold.                                                                                                               |
+| `<Fixes>` and `<Faq>`                    | Problems and questions, each one a `###`.                                                                                                                                  |
+| `<Callout tone="warning" label="Label">` | One warning that cannot be missed. The other tones are `note`, `important` and `limit`.                                                                                    |
+
+Tables are Markdown. On a phone, a table of three columns or more becomes one
+card per row, unless its cells are short enough to fit side by side. Use a table
+for values that people compare; a list of cases reads better as a drawing.
+
+The numbers over a picture are the `marks` of its entry in the manifest, so the
+file itself stays clean. Each one has a `box` (left, top, width and height, in
+percent of the picture), and `at` says on which side of the box the number sits.
+Their order is their number. In the enlarged picture the same list becomes a
+tour, one number at a time. `lib/editorial/article-visuals.test.ts` checks that
+every number has its line, that the three languages show the same visuals and
+that no drawing is left without an article.
+
+Drawings must fit a phone 320 pixels wide. An address may break only after a
+slash: write it inside `Address`, from `drawings/parts.tsx`.
+
+## How readers find an article
+
+Add the address of a new article to `lib/editorial/reading-order.ts`. Each topic
+of the Help and Guides pages, and of `llms.txt`, goes from what a newcomer needs
+first to the rarest case, and the first address of each collection opens its
+page. `reading-order.test.ts` fails while an article is missing from the list.
+
+People search with whole sentences, in their own words. The search ignores words
+such as "my" and "how", accepts another ending of the same word and gives more
+weight to rare words, but it cannot guess a synonym: put in the title, the
+summary or the `primaryQuery` the word that someone who does not know the
+technical term would write. `search-answers.test.ts` keeps sentences like that
+and the article that must come first for each one. Add yours there.
 
 ## Translations
 
@@ -154,7 +215,8 @@ Before capturing:
 4. turn off notifications and close the windows that are not part of the
    tutorial;
 5. reproduce the state from the start and confirm the expected result;
-6. capture the original image as PNG, without resizing or annotating it;
+6. capture the original image as PNG at twice the size it is read at, without
+   resizing or annotating it: the page draws the numbers;
 7. review the original at 100% zoom before producing the derivative.
 
 An image is rejected if it shows, even partially:
@@ -180,13 +242,14 @@ interface changes. Do not copy images from help centers.
 The master and the derivative are different files:
 
 ```text
-content/assets/originals/multistream/obs-multistream-flow.png
-public/images/editorial/multistream/obs-multistream-flow.webp
+content/assets/originals/live/corneta-live-ready.png
+public/images/editorial/live/corneta-live-ready.webp
 ```
 
 1. keep the sanitized master in `content/assets/originals/`;
 2. export screenshots or raster art as WebP or AVIF with the reproducible
-   command; diagrams may be SVG;
+   command; diagrams may be SVG. A screen has flat colors and small letters, so
+   `--lossless` keeps it sharp and usually makes it smaller;
 3. keep each derivative under **512 KiB**;
 4. preserve the aspect ratio, mobile legibility and declared dimensions;
 5. add the master and every derivative to `assets/manifest.json`;
@@ -198,7 +261,7 @@ public/images/editorial/multistream/obs-multistream-flow.webp
 Example run from `web/`:
 
 ```powershell
-pnpm content:image --input assets/originals/multistream/obs-multistream-flow.png --output images/editorial/multistream/obs-multistream-flow.webp --width 1600 --quality 82
+pnpm content:image --input assets/originals/live/corneta-live-ready.png --output images/editorial/live/corneta-live-ready.webp --lossless
 ```
 
 The command reads only inside `content/assets/originals`, writes only inside

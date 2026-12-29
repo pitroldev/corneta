@@ -1,0 +1,138 @@
+---
+contentId: help_counters_es
+title: "Contador de muertes y victorias para tu stream"
+description: "Pon un contador en tu stream y cambia el número con una tecla o desde el teléfono. Listo para muertes, victorias, derrotas o lo que quieras contar."
+summary: "En Overlays, abre Contador, elige Muertes, Victorias u otro y pulsa Poner en OBS. Después suma y resta con los botones de Corneta, con un atajo de teclado o desde el teléfono. El número queda guardado para el próximo stream, y tú eliges si cada contador aparece."
+locale: es
+collection: help
+kind: help
+category: chat-and-alerts
+slug: counters
+translationKey: counters
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "contador de muertes para stream en OBS"
+related:
+  - help_obs_overlay_es
+  - help_phone_deck_es
+  - help_shortcuts_es
+  - help_overlay_styles_es
+sources:
+  - title: "Counters"
+    kind: internal
+    repoPath: src-tauri/src/counters.rs
+    reviewedAt: 2026-12-28
+  - title: "Counters screen"
+    kind: internal
+    repoPath: src/screens/overlays/Counters.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-overlay-counter-es
+    alt: 'La pestaña Contador con "Muertes" en 7, la vista previa en el stream, modelos listos, atajos y el botón para ponerlo en OBS.'
+  - baseName: corneta-phone-deck-es
+    alt: "Un teléfono con el panel del stream: marcar momento, YA VUELVO, escena, contador, micrófono, título, mensaje en el chat y terminar."
+---
+
+¿Quieres mostrar en el stream cuántas veces moriste? El contador queda en la pantalla de quien mira, y cambias el número sin abrir OBS.
+
+<Drawing name="count-by-key" />
+
+<Words names="overlay scene source obs">
+
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Fuente** Cada pieza de una escena de OBS: el juego, la cámara, una imagen.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+
+</Words>
+
+## Pon el contador en el stream
+
+<Where path="Overlays > Contador" />
+
+<ContentImage baseName="corneta-overlay-counter-es" />
+
+<Pins>
+
+1. Suma y resta. Puedes hacer clic en el número y escribirlo.
+2. Muestra u oculta este contador en el stream.
+3. Empieza un contador ya listo. En **Contador** eliges el nombre.
+4. Las teclas para cambiarlo sin salir del juego.
+5. Lo pone en la escena abierta en OBS.
+
+</Pins>
+
+Caben hasta 6 contadores. El lugar y el tamaño se cambian ahí mismo, y la vista previa muestra cómo queda.
+
+## Cambia el número sin dejar de jugar
+
+| Forma                                                    | Buena para quien                         |
+| -------------------------------------------------------- | ---------------------------------------- |
+| [Atajo de teclado](/es/help/during-the-stream/shortcuts) | Quiere sumar en el momento en que muere. |
+| [Teléfono](/es/help/during-the-stream/phone-deck)        | Juega con mando, lejos del teclado.      |
+| Pantalla **En vivo**                                     | Tiene un segundo monitor.                |
+
+El atajo cambia el primer contador de la lista que aparece en el stream.
+
+<Callout tone="note" label="Ejemplo">
+
+En un juego difícil: **Muertes** con Ctrl+Alt+flecha arriba. Cada jefe derrotado suma una en **Victorias**, desde el teléfono.
+
+</Callout>
+
+En el teléfono, el contador está junto a los demás botones del stream:
+
+<ContentImage baseName="corneta-phone-deck-es" />
+
+<Pins>
+
+1. Marca un momento, para recortarlo después.
+2. Pone la pantalla de pausa.
+3. El contador. Toca + o −.
+4. Termina el stream.
+
+</Pins>
+
+## Si algo sale mal
+
+<Fixes>
+
+### El contador no aparece en OBS
+
+Entra en la escena que estaba abierta. Busca el contador en la lista de fuentes, o pulsa **Poner en OBS** con la escena correcta abierta.
+
+### El número volvió a cero
+
+La flecha en círculo pone el contador en cero. Haz clic en el número y escribe el valor otra vez.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿El número sigue en el próximo stream?
+
+Sí. Queda guardado en tu PC hasta que lo cambies.
+
+### ¿Se puede usar en más de una escena?
+
+Sí. Abre la otra escena en OBS y, en **Más ajustes**, pulsa **Poner en la escena abierta**. El número es el mismo en las dos.
+
+### ¿Puedo cambiarle la letra y el color?
+
+Sí. Nace con el mismo estilo del chat. [Mira cómo darle el estilo de tu canal](/es/help/chat-and-alerts/overlay-styles).
+
+</Faq>

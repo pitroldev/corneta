@@ -1,8 +1,8 @@
 ---
 contentId: guide_copy_vs_transcode
-title: "Copiar ou recodificar a live? Como escolher por plataforma"
-description: "Decida quando reaproveitar o sinal de entrada e quando criar outra resolução, bitrate ou enquadramento para um destino."
-summary: "Copie quando o mesmo H.264, resolução, FPS e bitrate servem para todas as plataformas. Recodifique apenas o destino que exige outro limite ou formato."
+title: "Copiar ou refazer o vídeo da live: o que muda na imagem"
+description: "O que acontece quando um programa copia ou recodifica a sua live pra cada plataforma: a qualidade que medimos, o peso no PC e quando refazer compensa."
+summary: "Copiar manda o vídeo do OBS sem mudar nada, não perde qualidade e quase não pesa no PC. Refazer, ou recodificar, abre o vídeo e comprime de novo: perde um pouco e usa a placa de vídeo. Copie sempre que a plataforma aceitar. Refaça pra mudar o formato ou caber no limite dela."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,64 +14,124 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: copiar ou recodificar live multistream
+primaryQuery: "copiar ou recodificar live multistream"
 related:
   - help_quality_modes
+  - guide_bitrate_quality_test
   - guide_live_stream_encoders
-  - guide_twitch_youtube_kick_bitrate
+  - guide_multistream_low_end_pc
 sources:
-  - title: Corneta encoding modes
+  - title: "Measured scores"
     kind: internal
-    repoPath: src-tauri/src/config.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta engine pipeline
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+  - title: "What each mode does to each platform"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
+    repoPath: src/lib/estimates.ts
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade comparando os modos Na lata, Esperto e Caprichado."
-    caption: "Na lata copia tudo; Esperto recodifica só o necessário; Caprichado prepara cada destino."
+  - baseName: corneta-quality-adjust
+    alt: 'Twitch aberta em "Plataforma por plataforma", com as opções Auto, Refazer e Mandar igual e a nota da imagem.'
 ---
 
-## Copiar preserva o que chegou
+Quem manda a live pra várias plataformas tem duas opções com o vídeo do OBS: passar adiante ou fazer outro.
 
-Na cópia, a Corneta encaminha o vídeo recebido sem recriar seus quadros. Isso reduz o trabalho de CPU e GPU, mas não muda resolução, FPS, bitrate do vídeo ou enquadramento.
+<Drawing name="copy-or-remake" />
 
-O áudio pode ser convertido para o formato da saída ou tratado pelo normalizador, quando ativado. O modo de vídeo não determina, sozinho, se o áudio será recodificado.
+<Words names="obs encoder redo bitrate codec">
 
-## Recodificar cria outra saída
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **Refazer (recodificar)** Abrir o vídeo e comprimir de novo, pra mudar o tamanho ou o formato. Usa o PC e perde um pouco de qualidade.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **H.264, HEVC e AV1** Três jeitos de comprimir vídeo. H.264 é aceito em todo lugar. Os outros rendem mais, mas poucas plataformas aceitam.
 
-Recodificação decodifica o vídeo e produz outra saída ao vivo. É o caminho quando:
+</Words>
 
-- uma plataforma aceita menos bitrate;
-- um destino precisa de resolução ou FPS diferente;
-- a live vertical exige recorte 9:16;
-- o codec recebido não cabe na plataforma.
+## Quanto a imagem perde
 
-<ContentImage baseName="corneta-quality-modes" />
+<Drawing name="copied-or-redone" />
 
-## A decisão em três perguntas
+A segunda compressão parte de um vídeo que já perdeu detalhe. Por isso a nota cai, mesmo com o mesmo bitrate. [Como medimos](/guides/quality/bitrate-quality-test).
 
-1. Todas aceitam exatamente o sinal que entrou? Use **Na lata**.
-2. Só uma ou duas precisam de ajuste? Use **Esperto**.
-3. Você quer um preset independente por plataforma e a máquina aguenta? Use **Caprichado**.
+## Quando copiar e quando refazer
 
-Não escolha Caprichado só porque o nome parece melhor. Se três saídas já aceitam o mesmo 1080p60, recodificar três vezes pode gastar GPU sem entregar diferença visível.
+| Situação                            | O melhor                  | Por quê                        |
+| ----------------------------------- | ------------------------- | ------------------------------ |
+| A plataforma aceita o vídeo do OBS  | Copiar                    | Chega igual e não pesa.        |
+| Ela quer vídeo em pé, como o TikTok | Refazer                   | O formato é outro.             |
+| O bitrate passa do limite dela      | Refazer                   | Senão ela pode recusar.        |
+| Seu OBS manda em HEVC ou AV1        | Refazer onde não aceitam  | A Twitch e a Kick pedem H.264. |
+| Sua internet não leva tudo igual    | Refazer com menos bitrate | Gasta menos subida.            |
 
-<Callout label="Cópia não corrige sinal ruim" tone="limit">
-  Se o software de transmissão já manda imagem borrada, áudio estourado ou
-  keyframe errado, Na lata replica o problema. Corrija a origem ou recodifique
-  com um objetivo claro.
-</Callout>
+## Quanto pesa no PC
 
-Veja os nomes e a estimativa na Ajuda: [qual modo de qualidade escolher](/help/quality/quality-modes).
+Copiar não cria vídeo novo. Cada imagem refeita é mais um vídeo pro seu PC comprimir ao vivo:
+
+<Drawing name="videos-at-once" />
+
+## Na Corneta
+
+No modo **Esperto**, que já vem escolhido, a Corneta decide sozinha pra cada plataforma. Se quiser, você muda:
+
+<Where path="Qualidade" />
+
+<ContentImage baseName="corneta-quality-adjust" />
+
+<Pins>
+
+1. Abre as opções daquela plataforma.
+2. **Auto** deixa a Corneta escolher. **Refazer** faz uma imagem só pra ela. **Mandar igual** copia.
+
+</Pins>
+
+[Conheça os três modos](/help/quality/quality-modes).
+
+## Se der errado
+
+<Fixes>
+
+### Uma plataforma chega pior que as outras
+
+Ela deve estar sendo refeita. Com a live no ar, abra o menu da plataforma: aparece **igual sai do OBS** ou **refeita aqui**.
+
+### O PC engasgou quando liguei mais uma plataforma
+
+Ela pede uma imagem própria, e isso é mais um vídeo pra comprimir. Escolha **Mandar igual** nela, se ela aceitar o vídeo do OBS.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Refazer conserta uma imagem borrada?
+
+Não. O detalhe que o OBS perdeu não volta. Pra melhorar, [ajuste o OBS](/guides/quality/best-obs-settings).
+
+### Mudar o volume também refaz a imagem?
+
+Não. O **Volume certo** mexe só no som. A imagem segue igual.
+
+### Os serviços na nuvem copiam ou refazem?
+
+Depende do serviço e do plano. Procure na página dele por “passthrough”, que é copiar, ou “transcoding”, que é refazer.
+
+</Faq>

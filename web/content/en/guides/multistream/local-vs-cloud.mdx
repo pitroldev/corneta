@@ -1,8 +1,8 @@
 ---
 contentId: guide_local_vs_cloud_en
-title: "Local vs cloud multistreaming: which makes sense for you?"
-description: "Compare upload, PC load, cost, per-destination control and privacy before choosing between local multistreaming and a cloud relay."
-summary: "Local multistreaming gives you direct control and keeps the keys on your PC, but it adds up the upload of every output. A cloud relay uses one local output and replicates it elsewhere, with another dependency in the path."
+title: "Local vs cloud multistreaming: which one fits you?"
+description: "On your PC, one video goes out per platform. In the cloud, only one does, and a service copies it. Compare internet, price, keys and what happens if it drops."
+summary: "With local multistreaming, your PC sends one video to each platform. It needs more internet, the keys stay with you and Corneta does it for free. In the cloud, only one video goes out and the service copies it to the others. It needs less internet and charges past a limit. Your upload usually decides."
 locale: en
 collection: guides
 kind: comparison
@@ -10,96 +10,125 @@ category: multistream
 slug: local-vs-cloud
 translationKey: local-vs-cloud
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-12
-productVersion: 0.20.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: local vs cloud multistreaming
+primaryQuery: "local vs cloud multistreaming"
 related:
   - guide_multistream_upload_speed_en
-  - guide_obs_multistream_en
-  - help_quality_modes_en
+  - guide_restream_alternative_en
+  - guide_what_is_multistream_en
+  - guide_multistream_low_end_pc_en
 sources:
-  - title: YouTube Stream across platforms
+  - title: "Stream across platforms, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/16404722
-    reviewedAt: 2026-08-01
-  - title: Corneta product reference
+    reviewedAt: 2026-12-28
+  - title: "Pricing Plans, Restream"
+    kind: primary
+    url: https://restream.io/pricing
+    reviewedAt: 2026-12-28
+  - title: "What leaves the PC"
     kind: internal
-    repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-en
-    alt: "Corneta destinations set up separately for local distribution."
-    caption: "On the local path, each platform can pause or reconnect without pulling the others down."
+  - baseName: corneta-internet-measured-en
+    alt: "The internet panel with 24 Mbps of upload, 18.5 used by the stream, and buttons to measure again and change the quality."
 ---
 
-## The short answer
+The difference is where your stream becomes several: on your PC or on a company's server.
 
-Choose **local** when your upload can handle the sum, you want to control each
-platform separately and you'd rather keep keys and reports on your PC. Choose a
-**cloud relay** when your connection can only sustain one good output or when
-taking the distribution load off your machine is worth the external dependency.
+<Drawing name="one-upload-each" />
 
-There's no winner without looking at your connection. The same streamer might go
-local at home and use a relay at an event with tight upload.
+<Words names="multistream upload cloud key server">
 
-## What changes in the path
+- **Multistream** The same stream on more than one platform at the same time. Also called simulcast.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Cloud service** A website that gets your stream once and copies it to the other platforms.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
 
-In local mode, OBS delivers one signal to the app, and the app opens one
-connection per platform. The upload math grows with every output.
+</Words>
 
-With a relay, OBS or an app sends one signal to the cloud. The relay opens the
-other outputs, so your PC's upload stays close to a single stream.
+## Find out which one is you
 
-## Side-by-side comparison
+<Drawing name="local-or-cloud" />
 
-| Factor                   | Local                                              | Cloud relay                                                            |
-| ------------------------ | -------------------------------------------------- | ---------------------------------------------------------------------- |
-| Upload at home           | Sum of the local bitrates                          | One main output                                                        |
-| Re-encoding load         | May use your PC's CPU or GPU                       | May happen on the service, depending on the plan                       |
-| Keys                     | Stay on your computer                              | Must be handed to the service                                          |
-| Per-destination control  | Depends on the local app; in Corneta it's separate | Depends on the dashboard and plan                                      |
-| What can fail in between | Your PC and local connection                       | The service, the account and the route to the relay also join the path |
-| Recurring cost           | Corneta's core is free                             | Varies by service and plan                                             |
+Not sure how much your internet sends out? [Measure it and do the math](/en/guides/quality/multistream-upload-speed). It takes a minute.
 
-<ContentImage baseName="corneta-platform-destinations-en" />
+## Side by side
 
-## When local fits better
+| What changes           | On your PC                             | In the cloud                             |
+| ---------------------- | -------------------------------------- | ---------------------------------------- |
+| Internet it uses       | one video per platform                 | just one video                           |
+| Price                  | Corneta is free                        | free up to a limit, then monthly         |
+| Platform keys          | kept on your PC                        | handed to the service                    |
+| Who copies the video   | your PC                                | the service's server                     |
+| If OBS closes          | Corneta holds on with the break screen | depends on the service and the plan      |
+| If your internet drops | it drops everywhere                    | the service is left without your picture |
 
-- your stable upload sits above the sum, with headroom;
-- your PC can handle copying or re-encoding the outputs you chose;
-- you want to pause, test and reconnect one destination at a time;
-- you don't want to hand your stream keys to a relay;
-- you already use OBS on Windows, macOS or Linux.
+## On your PC, upload decides
 
-## When the cloud saves you a headache
+Copying costs almost nothing: when they all get the same picture, the video is compressed only once. What grows is the internet. The **Live** screen already does that math:
 
-- your upload only sustains one good-quality output;
-- your machine is already at its limit with the game and OBS;
-- you need to stream from a temporary or unpredictable network;
-- the relay's plan delivers the destinations and settings you need;
-- you're fine with storing your keys on that service.
+<Where path="Live > Internet" />
 
-## The middle ground
+<ContentImage baseName="corneta-internet-measured-en" />
 
-Not every adaptation means re-encoding everything. In Corneta, **Smart** copies
-the compatible destinations and re-encodes only the ones that need to change.
-That reduces the load on your machine, but each output still uses upload.
+<Pins>
 
-<Callout label="A relay doesn't fix the internet on the way to it" tone="limit">
-  You still need to keep a stable output from your PC to the cloud. If that
-  first leg drops, every relay destination loses the signal.
+1. Measures your upload again.
+2. Lowers the quality, if it doesn't add up.
+
+</Pins>
+
+## In the cloud, price decides
+
+These are Restream's plans, read on December 28, 2026 on its [pricing page](https://restream.io/pricing):
+
+<Facts>
+
+- **Free** 2 channels, with Restream's branding on your stream.
+- **US$19 a month** 3 channels, no branding.
+- **US$49 a month** 5 channels, with vertical and horizontal streams.
+
+</Facts>
+
+<Callout tone="limit" label="The cloud doesn't fix your internet">
+
+The video still has to leave your place and reach the service. If that stretch fails, every platform is left without a picture.
+
 </Callout>
 
-Do the math with your own bitrates in the
-[multistream upload guide](/en/guides/quality/multistream-upload-speed).
+## Common questions
+
+<Faq>
+
+### Can I use both together?
+
+Yes. In Corneta, add a **Custom RTMP** destination with the server and key of the service. Corneta sends straight to one platform, and the service copies to the others. Just don't send to the same platform through both.
+
+### My PC is weak. Does the cloud solve it?
+
+Only if copying were the problem, and it almost never is. The heavy parts are the game and OBS, and they stay on your PC either way. [How to lighten the load](/en/guides/quality/multistream-low-end-pc).
+
+### Where is my key safer?
+
+On your PC, it stays in the system vault. In the cloud, a company has it too. If you suspect a leak, [change the key](/en/guides/security/protect-stream-key).
+
+### Which one does YouTube recommend?
+
+It points to the cloud for people who want it simple, have an older PC or plan on more than two channels. It points to your PC for people who want the best quality and control over everything. [Read it on YouTube](https://support.google.com/youtube/answer/16404722).
+
+</Faq>

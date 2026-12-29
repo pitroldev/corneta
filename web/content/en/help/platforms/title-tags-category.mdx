@@ -1,0 +1,195 @@
+---
+contentId: help_title_tags_category_en
+title: "Change title, game and tags on every platform"
+description: "Write the title once and send it to Twitch, YouTube and Kick together, before or during the stream. Plus tags, the cover and a title for just one."
+summary: "On the Live screen, write the title and pick the game. Both go to Twitch and Kick, and YouTube gets the title. Once live, press Change, type and send. Each platform can also have a title of its own. Twitch and Kick take tags, and YouTube takes a cover."
+locale: en
+collection: help
+kind: help
+category: platforms
+slug: title-tags-category
+translationKey: title-tags-category
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "change stream title on multiple platforms at once"
+related:
+  - help_youtube_automatic_en
+  - help_sign_in_accounts_en
+  - help_live_screen_en
+  - help_phone_deck_en
+sources:
+  - title: "Title, tags and cover of each platform"
+    kind: internal
+    repoPath: src/screens/golive/OwnInfo.tsx
+    reviewedAt: 2026-12-28
+  - title: "Titles used before"
+    kind: internal
+    repoPath: src/screens/golive/TitleField.tsx
+    reviewedAt: 2026-12-28
+  - title: "Limits of title and tags"
+    kind: internal
+    repoPath: src/platforms/twitch/index.ts
+    reviewedAt: 2026-12-28
+  - title: "Category of the open game"
+    kind: internal
+    repoPath: src/lib/gameCategory.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-title-used-before-en
+    alt: "The title box open with the list of titles used before: title, game, date, viewer peak and an X to remove it."
+  - baseName: corneta-live-change-title-en
+    alt: "Title and game being changed while live, with the list of titles used before and the Send button."
+  - baseName: corneta-title-own-en
+    alt: "The shared title on top and, inside Twitch, a title of its own with three tags."
+  - baseName: corneta-title-cover-en
+    alt: "YouTube's options: cover, its own title, public, unlisted or private, and Corneta creating the broadcast by itself."
+  - baseName: corneta-category-suggestion-en
+    alt: "Corneta notices the open game and asks whether to change the stream category, with Not now and Switch buttons."
+---
+
+You write the title in one place, and it goes to every connected platform.
+
+<Drawing name="one-title" />
+
+For this to work, [sign in with your account](/en/help/platforms/sign-in-accounts) on each platform. With only the key, you still change the title on its site.
+
+<Words names="tag category cover key">
+
+- **Tags** Short words you add to your stream so people looking for that subject can find it.
+- **Category** The game or the subject of your stream. It's how many people discover new channels.
+- **Cover (thumbnail)** The image people see in the list of videos before they click.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+
+</Words>
+
+## Before the stream
+
+<Where path="Live" />
+
+Write the title and the game at the top of the screen. They go to the platforms when you press **GO LIVE**. Want to change them now, without going live? Use **Send it now**.
+
+Clicking the box shows the titles you've used:
+
+<ContentImage baseName="corneta-title-used-before-en" />
+
+<Pins>
+
+1. The title box.
+2. Picking an old title fills in the game too. Next to it are the day and that stream's viewer peak.
+3. Takes the title off the list.
+
+</Pins>
+
+## During the stream
+
+<ContentImage baseName="corneta-live-change-title-en" />
+
+<Pins>
+
+1. Press **Change** and type the new title.
+2. Change the game here.
+3. Sends it to every connected platform.
+
+</Pins>
+
+You can also do it [from your phone](/en/help/during-the-stream/phone-deck).
+
+## A title for just one platform
+
+For example: on Twitch the title talks to people who already follow you, and on YouTube it helps people searching for the game.
+
+<ContentImage baseName="corneta-title-own-en" />
+
+<Pins>
+
+1. The title everyone gets.
+2. Opens that platform's options.
+3. The title only it gets. Left empty, it uses the shared one.
+4. Up to 10 tags, on Twitch and Kick. Type one and press Enter.
+
+</Pins>
+
+### On YouTube, the cover too
+
+<ContentImage baseName="corneta-title-cover-en" />
+
+<Pins>
+
+1. Pick a picture from your PC. PNG, JPG, WebP or BMP.
+2. A title just for YouTube.
+3. Who can watch the stream.
+4. When on, you don't need to open YouTube Studio. [How it works](/en/help/platforms/youtube-automatic).
+
+</Pins>
+
+## What each one takes
+
+| Field            | Twitch                    | YouTube              | Kick                      |
+| ---------------- | ------------------------- | -------------------- | ------------------------- |
+| Title            | up to 140 characters      | up to 100 characters | up to 140 characters      |
+| Game or category | Yes                       | No                   | Yes                       |
+| Tags             | up to 10, 25 letters each | No                   | up to 10, 25 letters each |
+| Cover            | No                        | Yes                  | No                        |
+
+## When you switch games
+
+Opened another game mid-stream? Corneta notices and asks whether to change the category on Twitch and Kick.
+
+<ContentImage baseName="corneta-category-suggestion-en" />
+
+<Pins>
+
+1. Changes it right away.
+2. Leaves it as it is.
+
+</Pins>
+
+Nothing changes unless you press.
+
+## If something goes wrong
+
+<Fixes>
+
+### The title didn't change on one platform
+
+The reason shows up under the box. Most of the time the account got disconnected: sign in again.
+
+### The game isn't on the list
+
+Type its name the way Twitch writes it. Brand new games sometimes don't have a category yet.
+
+### The tags I had on Twitch are gone
+
+The tags you send from Corneta replace the old ones. The list opens with the ones already on your channel, so you can add to them.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Do viewers get a notification when I change the title?
+
+Changing the title doesn't send a new one. The notification goes out when the stream starts.
+
+### Can I change the YouTube cover while live?
+
+Yes. The new one shows up on YouTube after a few moments.
+
+### What about Facebook, TikTok, X and Instagram?
+
+You write their titles on each one's site or app.
+
+</Faq>

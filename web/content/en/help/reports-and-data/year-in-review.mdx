@@ -1,0 +1,123 @@
+---
+contentId: help_year_in_review_en
+title: "Stream recap: your month and your year in one image"
+description: "How many streams you did, how many hours you were on air, your biggest day and the game that drew the most people. See the year and make an image to post."
+summary: "In Reports, press Your 2026 is ready. Corneta adds up every stream you did with it in that period and shows hours on air, biggest crowd, the game that drew the most people and the average per platform. Press Make the image for a poster in feed, story or square format."
+locale: en
+collection: help
+kind: help
+category: reports-and-data
+slug: year-in-review
+translationKey: year-in-review
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "streaming year in review recap"
+related:
+  - help_post_live_report_en
+  - help_recording_and_clips_en
+  - help_overlay_styles_en
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Month and year recap"
+    kind: internal
+    repoPath: src/lib/retrospective.ts
+    reviewedAt: 2026-12-28
+  - title: "Recap screen"
+    kind: internal
+    repoPath: src/screens/reports/RetrospectiveSection.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-report-year-en
+    alt: "The 2026 review with streams, hours on air, a chart by month, the record and the average per platform."
+  - baseName: corneta-report-month-en
+    alt: "The review open on November: 4 streams, 6 hours on air, bars by day, the record and the average on each platform."
+  - baseName: corneta-report-image-en
+    alt: "The picture to post with title, moment photo and peak, and the choices of color, content and format."
+---
+
+At the end of the year, Corneta adds up your streams and makes a poster for you to share.
+
+<Where path="Reports > Your 2026 is ready" />
+
+<ContentImage baseName="corneta-report-year-en" />
+
+<Pins>
+
+1. Turns this summary into an image.
+
+</Pins>
+
+The banner shows up above your list of streams after your third stream of the year. Until November it shows the year so far. In December the year is ready, and the banner stays there until the end of January.
+
+## See it month by month
+
+The buttons next to the year open each month.
+
+<ContentImage baseName="corneta-report-month-en" />
+
+<Pins>
+
+1. Opens November. The bars now show the hours on air each day.
+
+</Pins>
+
+For the whole year, the bars show how many streams you did per month. And this is where each number comes from:
+
+| Number                   | Where it comes from                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| **Biggest crowd**        | The most people at the same time, and the day it happened.                                                               |
+| **Biggest crowd-puller** | The game with the highest average audience, among those with at least 2 hours on air. If none got there, they all count. |
+| **Average per platform** | How many people watched on each one.                                                                                     |
+| **New followers**        | The sum of what each stream brought.                                                                                     |
+
+## Make the image
+
+<ContentImage baseName="corneta-report-image-en" />
+
+<Pins>
+
+1. Copies it, so you can paste it straight into a post.
+2. Keeps the file on your PC.
+
+</Pins>
+
+Each stream also has its own image, on the **Image to post** button of its [report](/en/help/reports-and-data/post-live-report). In both, you choose the color, what shows up and the format:
+
+<Drawing name="poster-shapes" />
+
+## Common questions
+
+<Faq>
+
+### The recap didn't show up. What's missing?
+
+At least 3 streams made with Corneta this year. Streams you did with OBS alone, without Corneta, aren't counted.
+
+### I lost my older reports. Is the count wrong?
+
+No. Corneta keeps the last 50 full reports, but the summary of each stream stays for good. The recap uses the summary.
+
+### Does anyone see these numbers before I post?
+
+No. It's all made on your PC. The image only leaves when you send it.
+
+### Can I use my channel's colors?
+
+Yes. Pick the color right there or set it once in [Your look](/en/help/chat-and-alerts/overlay-styles).
+
+</Faq>

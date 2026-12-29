@@ -1,0 +1,151 @@
+---
+contentId: guide_chat_on_one_monitor_es
+title: "Cómo leer el chat con un solo monitor: tres formas"
+description: "¿No tienes segundo monitor? Lee el chat del stream encima del juego, en el teléfono o en los auriculares. Mira cómo activar cada una y cuál te conviene."
+summary: "Con un solo monitor, puedes leer el chat encima del juego, en el teléfono al lado del teclado o por los auriculares, con una voz que lee las preguntas. Un juego en ventana sin bordes va bien con la primera. Uno en pantalla completa pide el teléfono. Las tres son gratis y se combinan."
+locale: es
+collection: guides
+kind: guide
+category: operations
+slug: chat-on-one-monitor
+translationKey: chat-on-one-monitor
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: "cómo leer el chat con un solo monitor"
+related:
+  - help_chat_over_game_es
+  - help_phone_deck_es
+  - help_chat_questions_es
+  - help_unified_chat_setup_es
+sources:
+  - title: "Game Capture Troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/game-capture-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "The chat over the game"
+    kind: internal
+    repoPath: src-tauri/src/game_chat.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-over-game-es
+    alt: "Mensajes del chat en cajitas oscuras sobre el juego, en la esquina de la pantalla de quien transmite."
+  - baseName: corneta-phone-chat-es
+    alt: "El chat en el teléfono, con mensajes de Twitch, YouTube y Kick en una sola lista y el campo para responder abajo."
+  - baseName: corneta-chat-questions-es
+    alt: "El panel de Preguntas con una pregunta contada tres veces, el botón que la muestra en el stream y el que la marca como respondida."
+---
+
+No tienes que minimizar el juego para leer el chat.
+
+<Drawing name="chat-places" />
+
+<Words names="obs qr">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Código QR** El cuadrado que la cámara del teléfono lee para abrir una dirección.
+
+</Words>
+
+## ¿Cuál te conviene?
+
+| Forma              | Buena cuando                             | El cuidado                                     |
+| ------------------ | ---------------------------------------- | ---------------------------------------------- |
+| Encima del juego   | Quieres verlo todo sin girar la cabeza   | El juego tiene que estar en ventana sin bordes |
+| En el teléfono     | El juego solo corre en pantalla completa | Teléfono y PC en el mismo Wi-Fi                |
+| En los auriculares | No puedes quitar los ojos del juego      | Solo lee las preguntas                         |
+
+Los ejemplos de abajo usan Corneta, que es gratis y junta los chats de Twitch, YouTube y Kick.
+
+## Encima del juego
+
+<ContentImage baseName="corneta-chat-over-game-es" />
+
+1. En el juego, elige **ventana sin bordes** en las opciones de video.
+2. En Corneta, abre **Chat** y pulsa **Modo juego**, o Ctrl+Alt+H.
+3. Cambia de esquina con Ctrl+Alt+Y.
+
+Los clics pasan directo al juego. En Windows, quien mira no ve esta ventana:
+
+<Drawing name="your-screen" />
+
+En Mac y en Linux, solo queda oculta si OBS captura el juego y no la pantalla entera. [Paso a paso completo](/es/help/chat-and-alerts/chat-over-game).
+
+## En el teléfono
+
+Apoya el teléfono cerca del teclado. El chat aparece con letra grande, y respondes desde ahí.
+
+<Beside>
+
+<ContentImage baseName="corneta-phone-chat-es" />
+
+<Pins>
+
+1. Abre el chat.
+2. Responde desde aquí.
+3. Elige si va a todas las plataformas o a una.
+
+</Pins>
+
+Para activarlo:
+
+1. En el PC, abre **Ajustes** y luego **Teléfono**.
+2. Activa **Usar el teléfono como panel**.
+3. Pulsa **Mostrar el QR** y apunta la cámara.
+
+</Beside>
+
+No tienes que instalar nada en el teléfono. [Mira qué más hace](/es/help/during-the-stream/phone-deck).
+
+## En los auriculares
+
+Una voz te lee al oído las preguntas del chat, y solo tú la escuchas.
+
+<Where path="Chat > Preguntas" />
+
+<ContentImage baseName="corneta-chat-questions-es" />
+
+<Pins>
+
+1. Junta las preguntas del chat.
+2. Cuántas personas preguntaron lo mismo.
+3. Muestra la pregunta en el stream.
+4. La quita de la lista cuando respondes.
+5. Activa la voz y elige los auriculares.
+
+</Pins>
+
+Elige unos auriculares que OBS no capture. Si no, el público también oye la voz. [Cómo configurarlo](/es/help/chat-and-alerts/chat-questions).
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo usar las tres juntas?
+
+Sí. Un buen comienzo es el teléfono para leer y responder, con la voz activada para las preguntas.
+
+### ¿Sirve una tablet en lugar del teléfono?
+
+Sí, en vertical o en horizontal. Es la misma página, con más espacio.
+
+### ¿Y si solo abro el chat en el navegador?
+
+Funciona, pero sales del juego cada vez que quieras leer. En algunos juegos, eso además minimiza la pantalla.
+
+### ¿El chat encima del juego puede dar problemas con el anticheat?
+
+Es una ventana común del sistema. No entra en el juego ni cambia sus archivos.
+
+</Faq>

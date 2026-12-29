@@ -1,0 +1,132 @@
+---
+contentId: help_chat_over_game_en
+title: "How to see chat over your game without showing it on stream"
+description: "Turn on Corneta's Game mode and read Twitch, YouTube and Kick chat over your game, with no background and no clicks in the way. Works with a single monitor."
+summary: "On Windows, set the game to a borderless window, open the Chat screen and press Game mode, or use Ctrl+Alt+H. Chat sits over the game with no background, and clicks go to the game. Viewers don't see it. On Mac and Linux, capture only the game in OBS."
+locale: en
+collection: help
+kind: help
+category: chat-and-alerts
+slug: chat-over-game
+translationKey: chat-over-game
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "chat overlay over game only streamer can see"
+related:
+  - guide_chat_on_one_monitor_en
+  - help_unified_chat_setup_en
+  - help_shortcuts_en
+  - help_phone_deck_en
+sources:
+  - title: "Game mode"
+    kind: internal
+    repoPath: src-tauri/src/game_chat.rs
+    reviewedAt: 2026-12-28
+  - title: "Notes for Linux"
+    kind: internal
+    repoPath: docs/LINUX.md
+    reviewedAt: 2026-12-28
+  - title: "Notes for macOS"
+    kind: internal
+    repoPath: docs/MACOS.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-over-game-en
+    alt: "Chat messages in small dark boxes over the game, in the corner of the streamer's own screen."
+---
+
+With a single monitor, you can read chat on top of the game itself. You see it, and your stream doesn't show it.
+
+<Drawing name="your-screen" />
+
+<Words names="obs scene">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Set the game to a borderless window
+
+It's in the game's video options. It may be called “borderless window”, “borderless” or “windowed fullscreen”. In exclusive fullscreen, Windows lets nothing sit on top.
+
+<Drawing name="window-modes" />
+
+### Put the chat window in place
+
+<Where path="Chat > Pop out" />
+
+Drag the window to the corner you want and pick its size.
+
+### Turn on Game mode
+
+Press **Game mode** on the **Chat** screen, or use the keys:
+
+| Keys       | What they do                        |
+| ---------- | ----------------------------------- |
+| Ctrl+Alt+H | Turns chat over the game on and off |
+| Ctrl+Alt+Y | Moves chat to another corner        |
+
+<ContentImage baseName="corneta-chat-over-game-en" />
+
+</Steps>
+
+Want other keys? [Change them in the hotkeys](/en/help/during-the-stream/shortcuts).
+
+## Do viewers see the chat?
+
+| Your system | Does it show on stream?                      |
+| ----------- | -------------------------------------------- |
+| Windows     | No. The window is hidden from every capture. |
+| Mac         | Only if OBS captures the whole screen.       |
+| Linux       | Only if OBS captures the whole screen.       |
+
+On Mac and Linux, use window or application capture and pick only the game.
+
+## If something goes wrong
+
+<Fixes>
+
+### Chat disappears when I enter the game
+
+The game is in exclusive fullscreen. Switch it to a borderless window.
+
+### I can't click on the chat
+
+That's how it works: with **Game mode** on, clicks go straight to the game. Turn it off with Ctrl+Alt+H to move the window.
+
+### On Linux, Corneta asked to reopen
+
+On GNOME, a window only stays over the game when Corneta opens through X11. Accept it once and it remembers.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Does it touch my game?
+
+No. It's an ordinary window, open on top. It doesn't get into the game or change its files.
+
+### I'd rather read chat away from the game. Can I?
+
+Yes: [use your phone](/en/help/during-the-stream/phone-deck), or see [other ways to stream with one monitor](/en/guides/operations/chat-on-one-monitor).
+
+</Faq>

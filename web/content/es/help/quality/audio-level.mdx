@@ -1,0 +1,140 @@
+---
+contentId: help_audio_level_es
+title: "Cómo mantener parejo el volumen de tu stream"
+description: "Ajusta el micrófono en OBS y activa Volumen parejo para que el stream no se oiga bajo ni saturado. Qué corrige, qué no corrige y qué objetivo elegir."
+summary: "Primero ajusta el micrófono en el mezclador de OBS. Después activa Volumen parejo, en Ajustes → Protecciones. Corneta sube lo que está bajo y contiene lo que se pasa antes de enviar el sonido a cada plataforma. Si ya haces esto en OBS, déjalo apagado."
+locale: es
+collection: help
+kind: help
+category: quality
+slug: audio-level
+translationKey: audio-level
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "volumen del stream muy bajo cómo arreglarlo"
+related:
+  - guide_black_screen_no_sound_es
+  - guide_best_obs_settings_es
+  - help_first_stream_es
+  - help_quality_modes_es
+sources:
+  - title: "Volume correction"
+    kind: internal
+    repoPath: src-tauri/src/engine/args.rs
+    reviewedAt: 2026-12-28
+  - title: "Volume target"
+    kind: internal
+    repoPath: src/screens/settings/QualityPreviews.tsx
+    reviewedAt: 2026-12-28
+  - title: "Audio mixer guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/audio-mixer-guide
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-audio-level-es
+    alt: "La protección Volumen parejo encendida, con el objetivo en −14, el predeterminado."
+---
+
+Quien mira no quiere tocar el volumen cada vez que cambias de escena.
+
+<Drawing name="steady-volume" />
+
+<Words names="obs scene loudness">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Volumen percibido (LUFS)** Qué tan fuerte se siente el sonido para quien escucha. -14 es más fuerte que -18.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### Ajusta el micrófono en OBS
+
+Habla como hablas en el stream y mira el **Mezclador de audio**:
+
+<Drawing name="obs-mixer" />
+
+| Color de la barra | Qué debe quedar ahí                           |
+| ----------------- | --------------------------------------------- |
+| Rojo              | Nada fijo ahí. Solo la punta de un grito.     |
+| Amarillo          | Tu voz en la parte alta, el juego en la baja. |
+| Verde             | Música de fondo y sonido de las alertas.      |
+
+### Activa Volumen parejo
+
+<Where path="Ajustes > Protecciones" />
+
+<ContentImage baseName="corneta-audio-level-es" />
+
+<Pins>
+
+1. Actívalo antes de salir al aire. En medio del stream, el cambio solo vale para el próximo.
+
+</Pins>
+
+### Elige el objetivo, si quieres
+
+Con la protección activada, el objetivo aparece a su lado.
+
+| Objetivo            | Para quién                        |
+| ------------------- | --------------------------------- |
+| **-14 · estándar**  | Le sirve a casi todo el mundo.    |
+| **-16 · más suave** | Un poco más bajo que el estándar. |
+| **-18 · voz**       | Charla, lectura, podcast.         |
+
+El número es el volumen promedio, medido en LUFS. Cuanto más cerca de cero, más alto.
+
+</Steps>
+
+## Qué resuelve y qué no
+
+<Drawing name="volume-fixes" />
+
+La música y la voz las equilibras en el mezclador de OBS. ¿Micrófono silenciado o equivocado? [Mira aquí](/es/guides/operations/black-screen-no-sound).
+
+## Si algo sale mal
+
+<Fixes>
+
+### Se oye un soplido cuando dejo de hablar
+
+Con todo en silencio, sube hasta el ruido del ambiente. En OBS, ponle al micrófono el filtro **Eliminación de ruido**.
+
+### El volumen sube y baja todo el tiempo
+
+Algo en OBS ya está haciendo el mismo trabajo. Deja activado solo uno de los dos.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Pesa en el PC?
+
+Casi nada. Solo el sonido pasa por la corrección. La imagen sigue saliendo igual.
+
+### ¿Vale para todas las plataformas?
+
+Sí, en cualquier modo de calidad. Lo activas una sola vez.
+
+### ¿Por qué el estándar es -14?
+
+Es una referencia común para video en internet. En sus páginas de ayuda para streams, ni Twitch ni YouTube piden un número.
+
+</Faq>

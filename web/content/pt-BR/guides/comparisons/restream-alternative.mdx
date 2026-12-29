@@ -1,8 +1,8 @@
 ---
 contentId: guide_restream_alternative
-title: "Alternativa ao Restream: quando um aplicativo local é melhor — e quando não é"
-description: "Compare Corneta e Restream por upload, custo, controle, privacidade e carga no PC antes de decidir entre multistream local e na nuvem."
-summary: "A Corneta faz mais sentido quando seu upload aguenta todas as saídas e você quer controle local sem mensalidade. O Restream leva vantagem quando sua conexão só sustenta uma saída ou quando você prefere que a distribuição aconteça na nuvem."
+title: "Alternativa grátis ao Restream: quando vale trocar"
+description: "A Corneta manda a live direto do seu PC, sem mensalidade. Veja quanta internet precisa, o que você ganha, o que você perde e como trocar passo a passo."
+summary: "A Corneta é uma alternativa grátis ao Restream pra quem transmite pelo OBS e tem internet pra mandar um vídeo por plataforma. Ela roda no seu PC, sem limite de canais por plano, e as chaves ficam com você. Se falta internet, ou se você usa o estúdio com convidados, o Restream continua melhor."
 locale: pt-BR
 collection: guides
 kind: comparison
@@ -14,95 +14,177 @@ publishedAt: 2026-08-01
 intent: commercial
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-12
-productVersion: 0.20.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11 com OBS Studio 32.2.1
-  - name: Restream
-    version: serviço web em 2026-08-01
-    environment: fluxo público até o login; saída não executada sem conta
+    version: 0.21.0
+    environment: Windows 11
 reviewIntervalDays: 60
 experimental: false
-primaryQuery: alternativa ao Restream
+primaryQuery: "alternativa ao Restream"
 related:
   - guide_local_vs_cloud
   - guide_multistream_tools
   - guide_multistream_upload_speed
+  - guide_obs_multistream
 sources:
-  - title: Restream free plan
-    kind: official
-    url: https://support.restream.io/en/articles/9127747-can-i-use-restream-for-free-yes
-    reviewedAt: 2026-08-01
-  - title: Restream with streaming software
-    kind: official
-    url: https://support.restream.io/en/articles/9241076-why-use-streaming-software-with-restream
-    reviewedAt: 2026-08-01
-  - title: Restream pricing
-    kind: official
+  - title: "Pricing Plans, Restream"
+    kind: primary
     url: https://restream.io/pricing
-    reviewedAt: 2026-08-01
-  - title: Corneta product reference
+    reviewedAt: 2026-12-28
+  - title: "Stream across platforms, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/16404722
+    reviewedAt: 2026-12-28
+  - title: "Corneta product reference"
     kind: internal
     repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
+    reviewedAt: 2026-12-28
+  - title: "What leaves the PC"
+    kind: internal
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations
-    alt: "Tela da Corneta com Twitch, YouTube e Kick configuradas como destinos locais independentes."
-    caption: "Na Corneta, as conexões saem do seu PC e cada destino continua sob controle separado."
+  - baseName: corneta-setup-pick-platforms
+    alt: 'Primeira tela da Corneta, "Onde você faz live?", com Twitch, YouTube e Kick marcadas e o botão "Bora com 3".'
+  - baseName: corneta-setup-obs-point
+    alt: "Duas luzes verdes e a última em amarelo, com o botão que configura o OBS sozinho."
+  - baseName: corneta-rehearsal-done
+    alt: "Resultado do ensaio: a Twitch recebeu, o YouTube recebeu com aviso, a Kick fica pra live, e o botão pra ensaiar de novo."
 ---
 
-## A diferença que decide quase tudo
+O Restream copia a sua live no servidor dele. A Corneta faz essa cópia no seu PC, de graça. O preço dessa escolha é internet.
 
-O Restream recebe **uma** transmissão e replica na nuvem. A Corneta recebe o sinal do OBS localmente e abre **uma conexão por destino**. Isso muda upload, dependências e controle.
+<Drawing name="one-upload-each" />
 
-| Se você precisa de…                                  | Melhor ponto de partida |
-| ---------------------------------------------------- | ----------------------- |
-| economizar upload em casa                            | Restream                |
-| evitar assinatura para distribuir localmente         | Corneta                 |
-| pausar ou reconectar um destino sem tocar nos outros | Corneta                 |
-| transmitir sem instalar outro aplicativo local       | Restream                |
-| manter stream keys no computador                     | Corneta                 |
-| usar estúdio no navegador e convidados remotos       | Restream                |
+<Words names="multistream upload cloud key obs bitrate">
 
-Não escolha pela lista de plataformas. Escolha pelo gargalo real do seu setup.
+- **Multistream** A mesma live em mais de uma plataforma ao mesmo tempo. Também chamam de simulcast.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Serviço na nuvem** Um site que recebe a sua live uma vez e copia pras outras plataformas.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
 
-## O teste e seu limite
+</Words>
 
-Em 1º de agosto de 2026, repetimos no Windows 11 o fluxo local com Corneta 0.6.0 e OBS 32.2.1: configurar destinos, estimar banda, iniciar o relay e controlar cada saída. No Restream, verificamos o onboarding público, o plano gratuito e a documentação atual; não criamos uma conta nem transmitimos por ela.
+## Vale pra você?
 
-Por isso, este artigo compara arquitetura, requisitos e recursos documentados. Ele não mede latência ou estabilidade do Restream e não finge que mediu.
+<Drawing name="local-or-cloud" />
 
-## Quando a Corneta encaixa melhor
+Fique no Restream se faltar internet, se você receber convidados pelo estúdio no navegador ou se quiser a gravação guardada na nuvem.
 
-<ContentImage baseName="corneta-platform-destinations" />
+## O que muda na troca
 
-- sua conexão sustenta a soma dos bitrates com margem;
-- você já usa OBS no Windows, no macOS ou no Linux;
-- quer testar, pausar e reconectar cada destino separadamente;
-- prefere guardar as chaves no cofre local do sistema;
-- quer juntar chat, alertas, métricas e relatório no mesmo aplicativo;
-- não precisa de um estúdio de convidados no navegador.
+<Drawing name="leaving-restream" />
 
-A desvantagem é física: três saídas de 6 Mbps consomem perto de 18 Mbps de vídeo, além de áudio e margem. A Corneta não inventa banda.
+## Quanto o Restream cobra
 
-## Quando o Restream é a escolha mais simples
+<Facts>
 
-- seu upload só segura uma boa saída;
-- seu PC já trabalha no limite com jogo e OBS;
-- você quer operar pelo navegador;
-- recursos de estúdio remoto pesam mais que controle local;
-- o plano escolhido cobre todos os destinos e integrações necessários.
+- **Grátis** 2 canais, com a marca do Restream na live.
+- **US$ 19 por mês** 3 canais, sem a marca. Aqui entram as estatísticas da live.
+- **US$ 49 por mês** 5 canais, e a live em pé e deitada ao mesmo tempo.
+- **US$ 239 por mês** 8 canais, com proteção pra quando a sua conexão cai.
 
-O plano gratuito informado pelo Restream permite duas plataformas e inclui marca do serviço. Mais destinos e alguns recursos dependem do plano vigente; confira o preço no dia da contratação.
+</Facts>
 
-<Callout label="Nuvem também entra no caminho" tone="limit">
-  O relay reduz o upload que sai da sua casa, mas adiciona conta, serviço e rota
-  externa. Se a conexão até a nuvem cair, todas as réplicas perdem o sinal.
-</Callout>
+Preços lidos em 28 de dezembro de 2026, na [página do Restream](https://restream.io/pricing). Pagando por ano, saem 20% mais baratos.
 
-## A decisão em 30 segundos
+Quem escreve este texto faz a Corneta. Do Restream, lemos as páginas oficiais, sem fazer live por ele. Por isso, não comparamos atraso nem estabilidade.
 
-Faça o [teste de upload](/help/quality/test-upload) com a cena real. Se a soma das saídas couber com folga, teste a Corneta. Se não couber, um relay na nuvem é a decisão técnica correta — mesmo que a alternativa local seja gratuita.
+## Como trocar, passo a passo
+
+Não cancele nada ainda. Primeiro veja se o seu PC e a sua internet dão conta.
+
+<Steps>
+
+### Meça a sua internet
+
+Some um vídeo por plataforma. Três a 6 Mbps pedem 18 Mbps de upload, mais uma folga:
+
+<Drawing name="upload-budget" />
+
+[Faça a conta com os seus números](/guides/quality/multistream-upload-speed).
+
+### Instale e marque as plataformas
+
+[Baixe a Corneta](/pt-BR#desktop-downloads) e escolha onde você faz live.
+
+<ContentImage baseName="corneta-setup-pick-platforms" />
+
+<Pins>
+
+1. Aperte em cada plataforma que usa hoje no Restream.
+2. Siga pro próximo passo.
+
+</Pins>
+
+### Troque o destino do OBS
+
+Hoje o seu OBS manda a live pro Restream. A Corneta troca isso por você.
+
+<ContentImage baseName="corneta-setup-obs-point" />
+
+<Pins>
+
+1. Aperte **Configurar o OBS pra mim**.
+
+</Pins>
+
+### Ensaie sem plateia
+
+<ContentImage baseName="corneta-rehearsal-done" />
+
+<Pins>
+
+1. Esta plataforma recebeu a live de teste.
+2. Aqui aparece o que dá pra melhorar.
+3. Esta não tem modo de teste. Fica pra live.
+4. Repita depois de mudar alguma coisa.
+
+</Pins>
+
+### Faça uma live curta
+
+Deu tudo certo? Agora sim, decida se ainda precisa do plano pago.
+
+</Steps>
+
+## Se der errado
+
+<Fixes>
+
+### A internet não aguentou
+
+Baixe o bitrate ou tire uma plataforma. Se ainda não couber, volte pro Restream: pra esse caso, ele é a escolha certa.
+
+### Quero voltar pro Restream
+
+No OBS, abra as configurações de transmissão e escolha o Restream de novo no serviço. Nada do que você fez na Corneta mexe na sua conta de lá.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### A Corneta tem limite de canais?
+
+Não por plano. O limite é a sua internet e o seu PC.
+
+### Posso usar os dois juntos?
+
+Pode. Na Corneta, adicione um destino **Personalizado** com o servidor e a chave do Restream. Ela manda direto pra uma plataforma, e ele copia pras outras. Só não mande pra mesma plataforma pelos dois.
+
+### Preciso deixar o PC ligado?
+
+Precisa, como em qualquer live pelo OBS. A diferença é que tudo sai dele: se a sua internet cair, cai em todas.
+
+### O YouTube recomenda a nuvem?
+
+Pra quem quer simplicidade, tem um PC mais antigo ou vai passar de dois canais, sim. Pra quem quer a melhor qualidade e o controle de tudo, ele aponta o PC. [Leia no YouTube](https://support.google.com/youtube/answer/16404722).
+
+</Faq>

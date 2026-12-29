@@ -1,8 +1,8 @@
 ---
 contentId: help_post_live_report_en
-title: "How to read and export the post-stream report"
-description: "Understand the summary, diagnosis, audience, chat and timeline of each stream, and download the stream's data in formats that are safe to share."
-summary: "Open Reports and pick a stream. Start with the diagnosis, confirm the minute in the charts and download the right format; the cause shown is a hypothesis based on the available metrics."
+title: "Stream report: what to look at and what each number means"
+description: "Viewers, chat, best moments and the cause of any freeze in each stream, in a report that stays on your PC. Learn how to read, keep and download it."
+summary: "Open Reports and pick a stream. At the top are peak, average, followers and messages. The chart shows when people came in, and Moments points to the best parts. To understand a freeze, open The broadcast, which gives the most likely cause."
 locale: en
 collection: help
 kind: help
@@ -10,76 +10,159 @@ category: reports-and-data
 slug: post-live-report
 translationKey: post-live-report
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-12
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: post stream report Corneta
+primaryQuery: "stream report viewers and chat"
 related:
+  - help_recording_and_clips_en
   - guide_analyze_stream_drop_en
   - help_stream_metrics_en
-  - help_export_safe_diagnostic_en
+  - help_year_in_review_en
 sources:
-  - title: Corneta report renderer and exports
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src/screens/ReportsScreen.tsx
-    reviewedAt: 2026-12-20
-  - title: Corneta report analysis
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Report analysis"
     kind: internal
     repoPath: src/lib/report.ts
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
+  - title: "Report screen"
+    kind: internal
+    repoPath: src/screens/reports/ReportDetail.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-post-live-report-en
-    alt: "Post-stream report with peak viewers, average, messages, followers and subs."
-    caption: "The summary shows the size of the stream; the diagnosis and the timeline explain where to look."
+  - baseName: corneta-report-list-en
+    alt: "The list of streams with search, the latest one on top, the year in review and the older ones."
+  - baseName: corneta-report-live-en
+    alt: "A stream's report with peak, average, followers and messages, the viewer chart, moments and the parts that open."
+  - baseName: corneta-report-technical-en
+    alt: "The technical part of the report: the sentence that says what happened and the bitrate chart with the bad stretch marked."
+  - baseName: corneta-report-download-en
+    alt: "The Download menu with moments for the editor, YouTube chapters, a spreadsheet of moments and the whole report."
 ---
 
-## Open the right stream
+Corneta puts the report together by itself when your stream ends. It stays on your PC, under **Reports**.
 
-1. Go to **Reports**.
-2. Pick the date and time.
-3. Check the platforms, duration and quality mode.
-4. Read the diagnosis notice before the charts.
+<ContentImage baseName="corneta-report-list-en" />
 
-<ContentImage baseName="corneta-post-live-report-en" />
+<Pins>
 
-Peak and average audience, messages and alerts only show up when that source delivered data. Missing data doesn't turn into a made-up zero.
+1. Searches by title, game or date.
+2. Your latest stream. Click it to open the report.
+3. The [year in review](/en/help/reports-and-data/year-in-review), once it's ready.
+4. Deletes that stream.
 
-When you have more than one saved stream, switch to the trends view at the top of **Reports** to compare airtime, peak and average audience, chat pace and health across recent streams.
+</Pins>
 
-## Export clips from a recording
+<Words names="obs moment lost encoder source">
 
-Manual markers are selected first. Otherwise, Corneta can suggest up to five moments from the whole stream. Saved chat lets it look for different viewers reacting together or asking for a clip. Without chat text, it looks for sustained bursts of messages. A quiet stream may have no suggestions.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Moment** A mark you make on the spot, to find that part later.
+- **Dropped frame** A picture that didn't arrive, or wasn't ready in time. Many in a row look like a freeze.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Source** Each piece of an OBS scene: the game, the camera, an image.
 
-Preview a reaction to see up to 30 seconds of lead-in. Select **Suggestions only** to focus on chat peaks when the list also includes other events. The default reaction window includes 30 seconds before the peak and 15 seconds after it. Check the timing and adjust the framing for each vertical clip before exporting.
+</Words>
 
-## Read the diagnosis as a hypothesis
+## What's in the report
 
-Corneta cross-checks CPU, GPU, OBS stats and the state of each destination. It can say “a quick stutter while preparing video” because the counters changed together; it can't see your router, your viewers' computers or every platform failure.
+<ContentImage baseName="corneta-report-live-en" />
 
-## Download the right format
+<Pins>
 
-- **HTML**: a readable report to open or attach.
-- **CSV**: a table for comparing streams.
-- **JSON**: structured data for technical analysis.
-- **Recap**: an image ready to share, after you review it.
+1. Keeps this stream. It isn't deleted when newer ones arrive.
+2. Makes an image with your numbers.
+3. Downloads the moments, the chapters or the whole report.
+4. The best parts. Click one to see it on the chart.
+5. The video and the chat, if you [recorded the stream](/en/help/reports-and-data/recording-and-clips).
+6. The technical details.
 
-## If the numbers look wrong
+</Pins>
 
-| Symptom                             | Check                    | Likely explanation                          |
-| ----------------------------------- | ------------------------ | ------------------------------------------- |
-| missing audience                    | account connections      | the source didn't provide samples           |
-| followers differ from the dashboard | period and attribution   | external events may lack a reliable channel |
-| chart ends early                    | end time                 | the session or the app was interrupted      |
-| cause doesn't match what you saw    | minute and other metrics | incomplete correlation                      |
+## The numbers at the top
 
-Before sharing, check channel names, messages and any personal data. For technical support, use the [safe diagnostics file](/en/help/reports-and-data/export-safe-diagnostic) instead.
+| Number         | What it counts                                              |
+| -------------- | ----------------------------------------------------------- |
+| **At peak**    | The most people at the same time, across platforms.         |
+| **On average** | How many people were there, averaged over the whole stream. |
+| **Followers**  | Who joined, with those who left already taken off.          |
+| **Messages**   | Everything that was said, in every chat.                    |
+
+The peak and the average count different things:
+
+<Drawing name="peak-and-average" />
+
+The percentage next to the number compares with your usual, which is the average of your earlier streams.
+
+<Callout tone="note" label="Is a number missing?">
+
+Not every platform shares its viewer count. When it doesn't, it stays out of the total. The report never turns missing data into a zero.
+
+</Callout>
+
+## Why the stream froze
+
+Open **The broadcast**. The first line gives you the short answer.
+
+<ContentImage baseName="corneta-report-technical-en" />
+
+<Pins>
+
+1. What happened, in one sentence.
+2. The bad stretch, marked on the chart.
+
+</Pins>
+
+| The report says                                | Start here                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------- |
+| **OBS took too long to assemble the picture**  | Turn off sources and filters nobody sees in the scene                     |
+| **OBS couldn't prepare every frame in time**   | [Lighten the encoding](/en/guides/quality/why-stream-lags)                |
+| **Your connection to the platforms got shaky** | [Measure your internet](/en/help/quality/test-upload) before the next one |
+| **Video stopped arriving from OBS**            | Check whether OBS closed or stopped streaming                             |
+
+Each cause comes with the reason and a way to confirm it. Treat it as a clue: Corneta can't see your router or your viewers' phones. [How to investigate a drop, step by step](/en/guides/operations/analyze-stream-drop).
+
+## Download what you need
+
+<ContentImage baseName="corneta-report-download-en" />
+
+- **Moments for your editor** become markers in DaVinci Resolve.
+- **YouTube chapters** copies the list for your video description. It needs 3 moments, 10 seconds apart.
+- **Spreadsheet of the moments** opens in Excel, one row per moment.
+- **The whole report** comes out as a page, a spreadsheet or data.
+
+Sending it to a sponsor? In the whole report, tick **No viewer names**.
+
+## Common questions
+
+<Faq>
+
+### How long is the report kept?
+
+Corneta keeps the last 50. When one goes, its summary stays. To never lose one, press **Keep**.
+
+### Why is the viewer count empty?
+
+The count comes from the connected account or from the chat you turned on in Corneta. Without either, there's nowhere to get the number.
+
+### Followers don't match my alerts. Is that wrong?
+
+No. The number comes from the platform and already takes off anyone who unfollowed during the stream.
+
+### I deleted one by mistake. Can I get it back?
+
+Yes, for a few seconds. Press **Undo** on the notice that appears.
+
+</Faq>

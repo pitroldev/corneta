@@ -1,8 +1,8 @@
 ---
 contentId: guide_one_platform_disconnected_es
 title: "¿Se cayó una plataforma? Qué revisar sin cortar las demás"
-description: "Aísla la clave, el servidor de ingesta, la regla y la ruta de la plataforma que se cayó de tu multistream sin interrumpir los destinos que siguen al aire."
-summary: "Si solo una plataforma se está reconectando, no detengas todo el stream. Pausa ese destino, revisa la clave y el servidor, consulta el estado de la plataforma y reanuda cuando hayas aislado la causa."
+description: "Si solo una plataforma salió del aire, no termines el stream. Mira si es la clave, el servidor o tu internet y tráela de vuelta con las demás al aire."
+summary: "Si se cayó una sola plataforma, el problema está en ella, como una clave cambiada, un servidor caído o una regla de la cuenta. No termines el stream. Pausa solo esa, lee el motivo en su fila, corrígelo y vuelve. Si se cayeron todas a la vez, el problema es tu internet o tu PC."
 locale: es
 collection: guides
 kind: guide
@@ -10,66 +10,160 @@ category: multistream
 slug: one-platform-disconnected
 translationKey: one-platform-disconnected
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: se cayó una plataforma durante el multistream
+primaryQuery: "se cayó una plataforma durante el multistream"
 related:
   - help_platform_reconnecting_es
+  - help_stream_statuses_es
+  - help_streaming_keys_and_urls_es
   - guide_dropped_frames_es
-  - help_export_safe_diagnostic_es
 sources:
-  - title: Corneta independent target engine
+  - title: "Twitch Stream Key FAQ"
+    kind: official
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Reconnection rules"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
-  - title: Corneta target controls
-    kind: internal
-    repoPath: src/screens/GoLiveScreen.tsx
-    reviewedAt: 2026-10-20
+    repoPath: src-tauri/src/engine_policy.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-es
-    alt: "Pantalla Plataformas con los destinos de Twitch, YouTube y Kick configurados por separado."
-    caption: "Cada tarjeta tiene su clave, su servidor y su estado; una corrección no tiene por qué tocar las demás salidas."
+  - baseName: corneta-live-states-es
+    alt: "Cinco plataformas en cinco estados: al aire, reconectando, pausada, fuera del aire con la clave rechazada y conectando."
+  - baseName: corneta-live-row-menu-es
+    alt: "Menú de YouTube abierto en la pantalla En vivo: pausar solo esta, abrir el canal, título y etiquetas propios y los números del envío."
+  - baseName: corneta-platform-open-es
+    alt: "Twitch abierta en la pantalla Plataformas: clave guardada en la bóveda, cambiarla, borrarla, probar el servidor y quitarla de la lista."
 ---
 
-## Primero: confirma que es un caso aislado
+No termines el stream. Primero mira si se cayó una o si se cayeron todas.
 
-En la pantalla **En vivo**, mira si Twitch, YouTube o Kick siguen **Al aire** mientras una aparece como **Reconectando** o **Error**. Si se cayeron todas juntas, pasa directo a tu red local o a la señal de entrada.
+<Drawing name="who-fell-together" />
 
-## No cortes las demás
+<Words names="multistream key server log">
 
-1. Pausa solo el destino con problemas.
-2. Abre **Plataformas** y usa **Probar el servidor** en esa tarjeta.
-3. Revisa si la clave cambió en el panel de la plataforma.
-4. Compara la URL de ingesta con la documentación oficial vigente.
-5. Consulta la página de estado de la plataforma.
-6. Reanuda el destino y observa su bitrate durante unos minutos.
+- **Multistream** El mismo stream en más de una plataforma a la vez. También lo llaman simulcast.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Servidor** La dirección a la que va el video.
+- **Registro (log)** El diario de un programa: qué hizo y a qué hora.
 
-<ContentImage baseName="corneta-platform-destinations-es" />
+</Words>
 
-## Cómo leer el resultado
+## Mira el estado de cada una
 
-| Resultado                      | Causa probable                           | Siguiente paso                        |
-| ------------------------------ | ---------------------------------------- | ------------------------------------- |
-| El servidor no responde        | ruta, DNS, firewall o caída del servicio | prueba la ingesta oficial alternativa |
-| Se conecta y después se cae    | clave, códec o límite de la plataforma   | revisa credenciales y preset          |
-| El bitrate varía solo ahí      | ruta hasta esa ingesta                   | cambia el servidor de ese destino     |
-| Todas empiezan a caerse juntas | subida local saturada                    | baja el bitrate total                 |
+En la pantalla **En vivo**, cada plataforma tiene su fila. La palabra de al lado dice qué está pasando:
 
-<Callout label="No pegues una clave en un pedido de soporte" tone="important">
-  Si la plataforma te pidió restablecer la clave de transmisión, actualízala en
-  la bóveda de Corneta. No la envíes en una captura, un chat ni un diagnóstico.
+<ContentImage baseName="corneta-live-states-es" />
+
+<Pins>
+
+1. Todo bien.
+2. Se cayó y está intentando volver sola.
+3. Tú la pausaste.
+4. Se detuvo. El botón lo intenta de nuevo.
+5. Abriendo la conexión.
+
+</Pins>
+
+Corneta lo intenta de nuevo sola, sin límite. Espera un minuto antes de tocar algo.
+
+## Arréglala sin tocar las demás
+
+<Steps>
+
+### Pausa solo la que se cayó
+
+<Where path="En vivo > ⋯" />
+
+<ContentImage baseName="corneta-live-row-menu-es" />
+
+<Pins>
+
+1. Abre las opciones de esa fila.
+2. Pausa solo esta. Las demás siguen al aire.
+3. Abre el canal en el navegador, para que veas cómo está allí.
+4. Cambia el título solo en ella.
+
+</Pins>
+
+### Lee el motivo
+
+| Qué dice la fila                   | Qué hacer                                                                                |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Clave rechazada**                | Copia la clave de nuevo en el panel de la plataforma.                                    |
+| **Sin conexión con la plataforma** | Prueba el servidor. Si no responde, espera.                                              |
+| **todavía no aparece en el canal** | Abre su panel. A veces [falta un clic allí](/es/help/platforms/streaming-keys-and-urls). |
+| **la cerró la plataforma**         | Busca un aviso en el panel o en el correo de la cuenta.                                  |
+
+### Cambia la clave y prueba
+
+<Where path="Plataformas" />
+
+<ContentImage baseName="corneta-platform-open-es" />
+
+<Pins>
+
+1. Pega la clave nueva.
+2. Borra la clave anterior.
+3. Dice si tu PC llega al servidor.
+4. Guarda la dirección del servidor.
+5. Quita la plataforma de la lista. Aquí no hace falta.
+
+</Pins>
+
+### Tráela de vuelta
+
+Vuelve a **En vivo** y elige **Volver con esta**. Vigila la fila unos minutos.
+
+</Steps>
+
+<Callout tone="important" label="La clave es una contraseña">
+
+No la mandes en una captura, por el chat ni en un pedido de ayuda. Si apareció en el stream, [cámbiala ahora](/es/guides/security/protect-stream-key).
+
 </Callout>
 
-El paso a paso para resolverlo está en [una plataforma se reconecta sin parar](/es/help/troubleshooting/platform-reconnecting).
+## Cuando la culpa es de la plataforma
+
+Si la prueba del servidor falla y las demás están bien, mira la página de estado de [Twitch](https://status.twitch.com) o de [Kick](https://status.kick.com). Si hay un problema allí, avisa al público en las demás y espera.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Tengo que reiniciar OBS?
+
+No. OBS solo manda la imagen a Corneta. Si las demás plataformas están al aire, OBS está bien.
+
+### ¿Quien estaba mirando vuelve solo?
+
+Casi siempre, la imagen se detiene y sigue en la misma página. Si la plataforma cerró el stream, la persona tiene que entrar de nuevo.
+
+### ¿Por qué se cae solo en YouTube?
+
+Revisa si el canal ya está habilitado para transmitir. La primera vez puede tardar 24 horas. [Mira cómo Corneta se ocupa de YouTube](/es/help/platforms/youtube-automatic).
+
+### ¿Y si se cae siempre en el mismo punto?
+
+Mira el informe del stream. Muestra el minuto de la caída y qué pasaba en tu PC en ese momento. [Cómo encontrar el minuto](/es/guides/operations/analyze-stream-drop).
+
+</Faq>

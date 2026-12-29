@@ -128,6 +128,23 @@ export const editorialSourceSchema = z
     }
   });
 
+const percent = z.number().min(0).max(100);
+
+/** Numbered marks drawn over a picture by the page, so the master stays clean. Their order is their number. */
+const editorialImageMarksSchema = z
+  .array(
+    z
+      .object({
+        /** Left, top, width and height of what is being pointed at, in percent of the picture. */
+        box: z.tuple([percent, percent, percent, percent]),
+        /** Which side the number sits on, outside the box; "end" is inside, on the right. The top left corner when omitted. */
+        at: z.enum(["left", "right", "top", "bottom", "end"]).optional(),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(9);
+
 const editorialImageBaseSchema = z
   .object({
     src: z
@@ -162,6 +179,7 @@ const editorialImageBaseSchema = z
     externalUiReviewedAt: isoDateSchema.optional(),
     generatedAt: isoDateSchema.optional(),
     generationModel: z.string().trim().min(2).max(120).optional(),
+    marks: editorialImageMarksSchema.optional(),
   })
   .strict();
 
@@ -494,6 +512,7 @@ export const editorialAssetManifestEntrySchema = z
     externalUiReviewedAt: isoDateSchema.optional(),
     generatedAt: isoDateSchema.optional(),
     generationModel: z.string().trim().min(2).max(120).optional(),
+    marks: editorialImageMarksSchema.optional(),
   })
   .strict()
   .superRefine((entry, context) => {

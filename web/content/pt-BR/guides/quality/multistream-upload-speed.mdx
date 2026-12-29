@@ -1,8 +1,8 @@
 ---
 contentId: guide_multistream_upload_speed
-title: "Quanto upload é necessário para fazer multistream?"
-description: "Some o bitrate de cada saída, aplique uma margem de estabilidade e teste o upload com a carga real da sua live."
-summary: "No multistream local, some o bitrate de vídeo e áudio de todas as saídas. Como ponto de partida, procure uma conexão estável entre 1,5 e 2 vezes esse total."
+title: "Quanto upload precisa pra fazer live em várias plataformas"
+description: "A conta do upload pra uma, duas, três ou quatro plataformas, com calculadora, a folga que evita travada e o que fazer quando a internet não chega lá."
+summary: "Some o bitrate de cada plataforma e ponha pelo menos 20% de folga. Em 1080p a 6.000 kbps, uma plataforma pede uns 8 Mbps de upload, duas pedem 15 e três pedem 23. O que conta é a subida medida na sua casa, e não o número do plano, que quase sempre é o da descida."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,101 +14,139 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: quanto upload precisa para multistream
+primaryQuery: "quanto upload precisa para fazer live"
 related:
-  - help_quality_modes
+  - help_test_upload
+  - guide_twitch_youtube_kick_bitrate
   - guide_local_vs_cloud
-  - guide_twitch_youtube_simultaneously
+  - help_auto_bitrate
 sources:
-  - title: YouTube Stream across platforms
+  - title: "Stream across platforms, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/16404722
-    reviewedAt: 2026-10-18
-  - title: OBS Stream Connection Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: Corneta upload estimates
+    reviewedAt: 2026-12-28
+  - title: "Upload check in the app"
     kind: internal
     repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade mostrando a estimativa de upload do perfil atual na Corneta."
-    caption: "A estimativa usa os bitrates dos destinos ligados no perfil atual."
+  - baseName: corneta-internet-measured
+    alt: "Janela da internet com 24 Mbps de subida, 18,5 usados pela live e os botões Medir de novo e Mudar a qualidade."
 ---
 
-## A conta que interessa
+Cada plataforma recebe um vídeo inteiro, e todos saem pela mesma internet, a sua.
 
-Some o bitrate de **vídeo e áudio** de cada saída local. Depois deixe margem
-para Wi-Fi, outras pessoas na rede e variações do provedor. O YouTube recomenda
-mirar entre 1,5 e 2 vezes o bitrate combinado em simulstream.
+<Drawing name="one-upload-each" />
 
-A tela **Qualidade** da Corneta já diz **cabe folgado** com 20% de sobra. Em
-Wi-Fi ou rede compartilhada, mire na faixa de 1,5× a 2×.
+<Words names="upload bitrate fps resolution cloud">
 
-Se a Twitch usa 6 Mb/s e o YouTube usa 4 Mb/s, a soma é 10 Mb/s. A referência de
-upload estável fica entre 15 e 20 Mb/s. Isso não é promessa do seu provedor:
-serve para decidir se vale testar essa configuração.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Resolução** O tamanho da imagem, em pontos. 1080p tem 1920 por 1080. 720p tem menos da metade dos pontos.
+- **Serviço na nuvem** Um site que recebe a sua live uma vez e copia pras outras plataformas.
+
+</Words>
+
+## Faça a sua conta
 
 <UploadCalculator />
 
-## O que entra na soma
+## Uma referência rápida
 
-Cada destino que sai direto do seu PC entra na conta. Se três plataformas
-recebem 6 Mb/s cada, você não está usando 6 Mb/s: está tentando sustentar perto
-de 18 Mb/s, mais áudio, protocolo e oscilações.
+| Plataformas | 720p a 30 FPS | 720p a 60 FPS | 1080p a 60 FPS |
+| ----------- | ------------- | ------------- | -------------- |
+| Uma         | 4 Mbps        | 6 Mbps        | 8 Mbps         |
+| Duas        | 8 Mbps        | 12 Mbps       | 15 Mbps        |
+| Três        | 12 Mbps       | 17 Mbps       | 23 Mbps        |
+| Quatro      | 16 Mbps       | 23 Mbps       | 30 Mbps        |
 
-Um relay na nuvem muda a conta local. Seu PC manda uma saída para o relay e ele
-replica do lado de lá. Você gasta menos upload em casa, mas passa a depender
-daquele serviço e dos limites do plano.
+Já com o som e a folga de 20%, com 3.000, 4.500 e 6.000 kbps de vídeo.
 
-## Mbps do plano não é Mbps estável
+## Pra que serve a folga
 
-O número contratado é teto, não garantia de estabilidade a cada segundo. Faça o
-teste na mesma rede, no mesmo horário e com o cabo ou Wi-Fi que você usa na
-live.
+<Drawing name="upload-budget" />
 
-O OBS explica que quadros perdidos aparecem quando a conexão com o servidor não
-consegue manter o bitrate definido. Um teste rápido pode dar um número alto e
-mesmo assim esconder perda, jitter ou queda curta.
+Sem ela, qualquer oscilação vira travada, e trava em todas as plataformas ao mesmo tempo.
 
-## Teste com a live de verdade
+Vinte por cento é o mínimo. Se mais gente usa a internet da casa, o YouTube [recomenda](https://support.google.com/youtube/answer/16404722) ter de 1,5 a 2 vezes a soma.
 
-1. Feche backup, sincronização e download em outros aparelhos.
-2. Abra jogo, câmera, microfone, alertas e a cena mais pesada.
-3. Na tela **Ao vivo**, use **Banda de upload → Medir agora** fora da
-   transmissão.
-4. Faça uma live não listada ou de teste com todos os destinos.
-5. Observe bitrate e quadros perdidos por alguns minutos, principalmente nas
-   cenas com movimento.
+## Descubra quanto você tem
 
-<ContentImage baseName="corneta-quality-modes" />
+<Where path="Ao vivo > Internet" />
 
-## Se a conta não fechar
+<ContentImage baseName="corneta-internet-measured" />
 
-Reduza primeiro o bitrate do destino menos exigente. Depois avalie FPS e
-resolução. Trocar de **Caprichado** para **Esperto** alivia o PC: Twitch, YouTube
-e Kick passam a receber cópia do OBS, e só quem pede vídeo em pé é recodificado.
-O upload muda junto, porque cada cópia sobe no bitrate do OBS. Confira o número
-no card do modo antes de decidir.
+<Pins>
 
-Se a conexão só sustenta uma boa saída, use um relay na nuvem. Brigar com um
-upload que já está no limite costuma virar quadros perdidos no pior momento.
+1. Mede de novo. Leva uns cinco segundos.
+2. Abre a tela **Qualidade**, pra live gastar menos.
 
-<Callout label="Não use download na conta" tone="warning">
-  Live sai do seu PC. O número relevante é upload estável, não download nem o
-  maior pico que apareceu no teste.
-</Callout>
+</Pins>
 
-Veja a diferença completa em [multistream local ou na
-nuvem](/guides/multistream/local-vs-cloud).
+Meça no cabo e no horário em que você costuma entrar ao vivo. [Passo a passo do teste](/help/quality/test-upload).
+
+## Se a conta não fecha
+
+<Steps>
+
+### Baixe o bitrate no OBS
+
+Vale pra todas as plataformas que recebem a imagem igual. De 6.000 pra 4.500 kbps, três plataformas economizam quase 5 Mbps.
+
+### Desligue uma plataforma
+
+É o corte mais direto: sai um vídeo inteiro da conta.
+
+### Mande uma vez só, pela nuvem
+
+Um serviço na nuvem recebe um envio e copia pras outras. Em troca, sua live passa por ele, com as regras e o preço dele. [Compare os dois jeitos](/guides/multistream/local-vs-cloud).
+
+</Steps>
+
+## Perguntas comuns
+
+<Faq>
+
+### Tenho 500 mega de fibra. Dá?
+
+Depende da subida. Muitos planos anunciam só a descida, e a subida pode ser bem menor. Meça antes de confiar.
+
+### Wi-Fi serve?
+
+Serve se o sinal for firme. O problema é a oscilação: outro aparelho ou uma parede no caminho já basta. No cabo, isso some.
+
+### O jogo online também usa upload?
+
+Usa, mas pouco perto da live. Quem pesa é backup, nuvem de fotos e outra pessoa em chamada de vídeo.
+
+### E se a internet cair um pouco no meio da live?
+
+O **Internet apertou** baixa a imagem das plataformas que a Corneta refaz e sobe de novo quando melhora. [Como funciona](/help/quality/auto-bitrate).
+
+</Faq>

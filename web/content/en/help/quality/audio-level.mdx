@@ -1,0 +1,140 @@
+---
+contentId: help_audio_level_en
+title: "How to keep your stream's volume steady"
+description: "Set your mic in OBS and turn on Steady volume so the stream is never too quiet or blown out. What it fixes, what it doesn't and which target to pick."
+summary: "First set your mic in the OBS mixer. Then turn on Steady volume, in Settings → Protections. Corneta raises what's quiet and holds back what's too loud before sending the sound to each platform. If you already do this in OBS, leave it off."
+locale: en
+collection: help
+kind: help
+category: quality
+slug: audio-level
+translationKey: audio-level
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "stream volume too low how to fix"
+related:
+  - guide_black_screen_no_sound_en
+  - guide_best_obs_settings_en
+  - help_first_stream_en
+  - help_quality_modes_en
+sources:
+  - title: "Volume correction"
+    kind: internal
+    repoPath: src-tauri/src/engine/args.rs
+    reviewedAt: 2026-12-28
+  - title: "Volume target"
+    kind: internal
+    repoPath: src/screens/settings/QualityPreviews.tsx
+    reviewedAt: 2026-12-28
+  - title: "Audio mixer guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/audio-mixer-guide
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-audio-level-en
+    alt: "The Steady volume protection on, with the target at −14, the default."
+---
+
+Viewers don't want to reach for the volume every time you switch scenes.
+
+<Drawing name="steady-volume" />
+
+<Words names="obs scene loudness">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Perceived volume (LUFS)** How loud the sound feels to whoever is listening. -14 is louder than -18.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Set your mic in OBS
+
+Speak the way you do on stream and look at the **Audio Mixer**:
+
+<Drawing name="obs-mixer" />
+
+| Bar color | What should sit there                                |
+| --------- | ---------------------------------------------------- |
+| Red       | Nothing for long. Just the tip of a shout.           |
+| Yellow    | Your voice at the top of it, the game at the bottom. |
+| Green     | Background music and alert sounds.                   |
+
+### Turn on Steady volume
+
+<Where path="Settings > Protections" />
+
+<ContentImage baseName="corneta-audio-level-en" />
+
+<Pins>
+
+1. Turn it on before going live. In the middle of a stream, the change only counts for the next one.
+
+</Pins>
+
+### Pick the target, if you like
+
+With the protection on, the target shows up next to it.
+
+| Target            | Who it's for                    |
+| ----------------- | ------------------------------- |
+| **-14 · default** | Works for almost everyone.      |
+| **-16 · softer**  | A bit quieter than the default. |
+| **-18 · voice**   | Chatting, reading, podcasts.    |
+
+The number is the average volume, measured in LUFS. The closer to zero, the louder.
+
+</Steps>
+
+## What it fixes and what it doesn't
+
+<Drawing name="volume-fixes" />
+
+You balance music and voice in the OBS mixer. Muted or wrong mic? [See here](/en/guides/operations/black-screen-no-sound).
+
+## If something goes wrong
+
+<Fixes>
+
+### A hiss comes up when I stop talking
+
+With everything silent, it raises even the room noise. In OBS, put the **Noise Suppression** filter on your mic.
+
+### The volume keeps going up and down
+
+Something in OBS is already doing the same job. Leave only one of the two on.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Is it heavy on the PC?
+
+Hardly. Only the sound goes through it. The picture goes out the same way as before.
+
+### Does it work on every platform?
+
+Yes, in any quality mode. You turn it on once.
+
+### Why is the default -14?
+
+It's a common reference for video on the internet. In their help pages for streaming, neither Twitch nor YouTube asks for a number.
+
+</Faq>

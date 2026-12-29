@@ -1,8 +1,8 @@
 ---
 contentId: help_brb_screen
-title: "Como usar e personalizar a tela JÁ VOLTO"
-description: "Arme a proteção contra queda do sinal, escolha a tela padrão ou um arquivo próprio e teste antes da live."
-summary: "Ative Proteção contra quedas em Configurações → Segurança ao vivo. A tela JÁ VOLTO entra quando o sinal some depois de a live começar e também pode ser acionada manualmente."
+title: "JÁ VOLTO: a tela de pausa que segura a sua live"
+description: "Pause a live com um clique, sem cair de nenhuma plataforma, e deixe a tela entrar sozinha se o OBS fechar. Como trocar a imagem ou o vídeo."
+summary: "O JÁ VOLTO põe uma tela de aviso no lugar da sua cena e deixa o microfone mudo, sem encerrar a live. Você liga e desliga com um botão. Se o OBS cair, a tela entra sozinha em menos de um segundo e sai quando a imagem volta."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,58 +14,169 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: configurar tela já volto Corneta
+primaryQuery: "tela já volto para live"
 related:
   - guide_obs_closed_during_stream
-  - help_stream_statuses
+  - help_live_screen
   - help_auto_bitrate
+  - help_phone_deck
 sources:
-  - title: Corneta JÁ VOLTO settings
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src/screens/SettingsScreen.tsx
-    reviewedAt: 2026-12-01
-  - title: Corneta continuity compositor
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Pause screen timing and return"
     kind: internal
     repoPath: src-tauri/src/compositor.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
+  - title: "Pause screen on copied video"
+    kind: internal
+    repoPath: src-tauri/src/splicer.rs
+    reviewedAt: 2026-12-28
+  - title: "Files the pause screen accepts"
+    kind: internal
+    repoPath: src-tauri/src/commands/ingest_slate.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings
-    alt: "Configurações de Segurança ao vivo com Proteção contra quedas e seletor da tela JÁ VOLTO."
-    caption: "O selo ARMADO confirma que a proteção estará disponível quando a próxima live começar."
+  - baseName: corneta-live-paused
+    alt: "Faixa amarela de pausa com a tela do JÁ VOLTO, o tempo parado, o microfone mudo e o botão Voltei!"
+  - baseName: corneta-live-row-menu
+    alt: "Menu do YouTube aberto na tela Ao vivo, com pausar só essa, abrir o canal, título e tags só daqui e os números do envio."
+  - baseName: corneta-pause-screen-choose
+    alt: 'Janela pra trocar a tela do JÁ VOLTO, com a prévia, "Escolher um arquivo meu" e a cor do canal.'
 ---
 
-## Arme antes da live
+Usar o JÁ VOLTO não muda nada no OBS. Quem troca a imagem é a Corneta, na saída, por isso ele funciona até quando o OBS não está mais lá.
 
-1. Abra **Configurações**.
-2. Entre em **Segurança ao vivo**.
-3. Ative **Proteção contra quedas (JÁ VOLTO)**.
-4. Confirme o selo **ARMADO**.
-5. Escolha **Usar a padrão da Corneta** ou **Escolher um arquivo meu** (imagem ou vídeo).
+<Drawing name="pause-takeover" />
 
-<ContentImage baseName="corneta-live-safety-settings" />
+<Words names="obs scene">
 
-Com arquivo próprio, a Corneta copia a mídia escolhida para a configuração local. Vídeo roda em loop e pode ter som. Confira a prévia antes do BORA.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
 
-## Teste o retorno
+</Words>
 
-Faça uma live não listada, espere o sinal entrar e feche o software de transmissão. O destino deve mudar para **JÁ VOLTO no ar** sem desconectar. Abra o software novamente e confirme a volta do conteúdo.
+## Pause com um clique
 
-## Sintomas comuns
+<Steps>
 
-| Sintoma                         | Causa provável                                                                     | Correção                                    |
-| ------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------- |
-| destino em **Aguardando sinal** | o software ainda não transmitiu; o JÁ VOLTO só entra depois do primeiro sinal real | inicie a transmissão no software            |
-| tela não entra após queda       | proteção não estava armada                                                         | encerre, arme e faça novo teste             |
-| arquivo próprio não abre        | formato ou arquivo inacessível                                                     | volte à tela padrão e escolha outro arquivo |
-| conteúdo volta sem áudio        | áudio ainda não chegou ou pausa manual ativa                                       | confira o software e clique em **Voltei!**  |
+### Aperte JÁ VOLTO na tela Ao vivo
 
-JÁ VOLTO não cobre internet, energia ou PC inteiro. Não compartilhe arquivo com dados pessoais e não use segredo como parte da arte.
+A cena e o microfone saem do ar em todas as plataformas. O chat continua aberto, e você ainda pode responder por escrito.
+
+### Faça a sua pausa
+
+<ContentImage baseName="corneta-live-paused" />
+
+<Pins>
+
+1. Volta pra sua cena, com som.
+
+</Pins>
+
+A faixa mostra há quanto tempo você saiu e o que a galera está vendo.
+
+### Aperte Voltei!
+
+A sua cena volta sozinha, sem precisar reiniciar nada.
+
+</Steps>
+
+Dá pra pausar também [pelo celular](/help/during-the-stream/phone-deck) ou com [um atalho do teclado](/help/during-the-stream/shortcuts).
+
+## Pause só uma plataforma
+
+Quer sair só de uma e continuar nas outras? Durante a live, abra o botão **⋯** dela.
+
+<ContentImage baseName="corneta-live-row-menu" />
+
+<Pins>
+
+1. Cada plataforma tem o seu.
+2. O envio pra ela para. Pra voltar, escolha **Voltar com essa** no mesmo lugar.
+3. Mostra o canal como o público vê.
+4. Muda o título só ali. Na Twitch e na Kick, as tags também.
+
+</Pins>
+
+## Quando o OBS cai
+
+Se a imagem para de chegar, a tela entra sozinha depois de uns 0,6 segundo. As plataformas continuam recebendo vídeo, então a live não encerra. Quando o OBS volta a transmitir, a sua cena reaparece.
+
+<Callout tone="important" label="A tela só entra depois da primeira imagem">
+
+Se o OBS nunca mandou nada nessa live, não existe o que segurar. Confira se a imagem chegou antes de sair de perto.
+
+</Callout>
+
+## Troque a tela
+
+<Where path="Configurações > Proteções" />
+
+<ContentImage baseName="corneta-pause-screen-choose" />
+
+<Pins>
+
+1. Abre a janela que mostra a tela em uso.
+2. Escolha uma imagem ou um vídeo seu.
+3. Ou monte uma com as cores e a foto do seu canal.
+
+</Pins>
+
+- **Imagem**: PNG, JPG, WebP, GIF ou BMP. Um GIF entra como imagem parada.
+- **Vídeo**: MP4, MOV, MKV, WebM ou M4V. Repete sem parar e pode ter som.
+- **Tamanho**: deitado, no mesmo formato da sua live. A Corneta encaixa também nas plataformas em pé.
+
+A Corneta copia o arquivo escolhido. Você pode mover ou apagar o original.
+
+## O que o JÁ VOLTO não segura
+
+<Drawing name="pause-holds" />
+
+[O que fazer quando o OBS fecha no meio da live](/guides/operations/obs-closed-during-stream).
+
+## Se der errado
+
+<Fixes>
+
+### O botão JÁ VOLTO está apagado
+
+A proteção está desligada. Ligue **JÁ VOLTO** em **Configurações**, **Proteções**: ela vale a partir da próxima live.
+
+### Apertei Voltei! e a tela continua
+
+O OBS não está mandando imagem. Veja se ele está transmitindo. Se você mudou a resolução ou o som no meio da live, desfaça a mudança.
+
+### Aparece “menos em” e o nome de uma plataforma
+
+Naquela plataforma a pausa não entrou: a câmera e o microfone continuam no ar lá. Pause só ela pelo menu de três pontos.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Meu microfone fica mesmo mudo?
+
+Sim, a tela substitui a imagem e o som. A faixa amarela mostra **mic mudo em todas** quando vale pra todas as plataformas.
+
+### Preciso criar uma cena no OBS pra isso?
+
+Não. Se você já tem uma cena de pausa, pode continuar usando. A diferença é que ela some junto se o OBS cair.
+
+### Quanto tempo posso ficar na pausa?
+
+A Corneta não põe limite. O público e as regras de cada plataforma continuam valendo.
+
+</Faq>

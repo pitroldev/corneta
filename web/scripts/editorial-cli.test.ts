@@ -73,8 +73,12 @@ describe("editorial CLI arguments", () => {
         output: imageArgs[3],
         width: 1600,
         quality: 82,
+        lossless: false,
         force: true,
       });
+      expect(parseImage([...prefix, ...imageArgs, "--lossless"])).toMatchObject(
+        { lossless: true, force: false },
+      );
     },
   );
 
@@ -100,6 +104,9 @@ describe("editorial CLI arguments", () => {
       expect(() =>
         parseImage([...prefix, ...imageArgs, "--quality", "100"]),
       ).toThrow("between 40 and 95");
+      expect(() =>
+        parseImage([...prefix, ...imageArgs, "--lossless", "--quality", "82"]),
+      ).toThrow("do not go together");
       expect(() => parseImage([...prefix, "--input"])).toThrow("Missing value");
       for (const [parseArgs, args] of [
         [parseRevision, ["--base", "HEAD"]],

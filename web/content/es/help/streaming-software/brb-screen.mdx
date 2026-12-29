@@ -1,8 +1,8 @@
 ---
 contentId: help_brb_screen_es
-title: "Cómo usar y personalizar la pantalla YA VUELVO"
-description: "Activa la protección de Corneta contra las caídas de señal, elige la pantalla predeterminada o un archivo tuyo y pruébala antes de salir en vivo."
-summary: "Activa Protección contra caídas en Ajustes → Seguridad en vivo. La pantalla YA VUELVO entra cuando desaparece la señal después de que el stream empezó, y también puedes activarla a mano."
+title: "YA VUELVO: la pantalla de pausa que sostiene tu stream"
+description: "Pausa el stream con un clic, sin caerte de ninguna plataforma, y deja que la pantalla entre sola si OBS se cierra. Usa tu imagen o tu video."
+summary: "YA VUELVO pone una pantalla de aviso en lugar de tu escena y silencia el micrófono, sin terminar el stream. Se activa y se quita con un botón. Si OBS se cae, la pantalla entra sola en menos de un segundo y se va cuando vuelve la imagen."
 locale: es
 collection: help
 kind: help
@@ -10,62 +10,173 @@ category: streaming-software
 slug: brb-screen
 translationKey: brb-screen
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: configurar la pantalla YA VUELVO de Corneta
+primaryQuery: "pantalla ya vuelvo para stream"
 related:
   - guide_obs_closed_during_stream_es
-  - help_stream_statuses_es
+  - help_live_screen_es
   - help_auto_bitrate_es
+  - help_phone_deck_es
 sources:
-  - title: Corneta BE RIGHT BACK settings
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src/screens/SettingsScreen.tsx
-    reviewedAt: 2026-12-01
-  - title: Corneta continuity compositor
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Pause screen timing and return"
     kind: internal
     repoPath: src-tauri/src/compositor.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
+  - title: "Pause screen on copied video"
+    kind: internal
+    repoPath: src-tauri/src/splicer.rs
+    reviewedAt: 2026-12-28
+  - title: "Files the pause screen accepts"
+    kind: internal
+    repoPath: src-tauri/src/commands/ingest_slate.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings-es
-    alt: "Ajustes de Seguridad en vivo con la Protección contra caídas y el selector de la pantalla YA VUELVO."
-    caption: "La etiqueta Activo confirma que la protección va a estar disponible cuando empiece el próximo stream."
+  - baseName: corneta-live-paused-es
+    alt: "Franja amarilla de pausa con la pantalla YA VUELVO, el tiempo que lleva, el micrófono en silencio y el botón para volver."
+  - baseName: corneta-live-row-menu-es
+    alt: "Menú de YouTube abierto en la pantalla En vivo: pausar solo esta, abrir el canal, título y etiquetas propios y los números del envío."
+  - baseName: corneta-pause-screen-choose-es
+    alt: "El panel para cambiar la pantalla YA VUELVO, con la vista previa, un archivo propio y la imagen del canal."
 ---
 
-## Actívala antes del stream
+YA VUELVO no cambia nada en OBS. Corneta cambia la imagen a la salida, por eso funciona incluso cuando OBS ya no está.
 
-1. Abre **Ajustes**.
-2. Ve a **Seguridad en vivo**.
-3. Activa **Protección contra caídas (YA VUELVO)**.
-4. Confirma la etiqueta **Activo**.
-5. Elige **Usar la predeterminada de Corneta** o **Elegir un archivo mío** (imagen o video).
+<Drawing name="pause-takeover" />
 
-<ContentImage baseName="corneta-live-safety-settings-es" />
+<Words names="obs scene">
 
-Con tu propio archivo, Corneta copia el contenido elegido a sus ajustes locales. El video se repite en bucle y puede tener sonido. Mira la vista previa antes de ¡VAMOS EN VIVO!
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
 
-## Prueba el regreso
+</Words>
 
-Haz un stream no listado, espera a que entre la señal y cierra tu programa de transmisión. El destino debería pasar a **YA VUELVO al aire** sin desconectarse. Abre el programa de nuevo y confirma que vuelve tu contenido.
+## Pausa con un clic
 
-## Síntomas comunes
+<Steps>
 
-| Síntoma                                   | Causa probable                                                                           | Solución                                                 |
-| ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| destino en **Esperando señal**            | el programa todavía no transmitió; YA VUELVO solo entra después de la primera señal real | inicia la transmisión en el programa                     |
-| la pantalla no entra después de una caída | la protección no estaba activa                                                           | termina el stream, actívala y haz otra prueba            |
-| tu archivo no abre                        | el formato, o no se puede acceder al archivo                                             | vuelve a la pantalla predeterminada y elige otro archivo |
-| el contenido vuelve sin audio             | el audio todavía no llegó o hay una pausa manual activa                                  | revisa el programa y haz clic en **¡Volví!**             |
+### Pulsa YA VUELVO en la pantalla En vivo
 
-YA VUELVO no cubre fallos de tu internet, de la electricidad ni de todo el equipo. No compartas un archivo con datos personales ni uses un secreto como parte del diseño.
+Tu escena y tu micrófono salen del aire en todas las plataformas. El chat sigue abierto y puedes responder por escrito.
+
+### Tómate tu pausa
+
+<ContentImage baseName="corneta-live-paused-es" />
+
+<Pins>
+
+1. Vuelve a tu escena, con sonido.
+
+</Pins>
+
+La franja muestra hace cuánto saliste y lo que ve tu gente.
+
+### Pulsa ¡Volví!
+
+Tu escena vuelve sola, sin reiniciar nada.
+
+</Steps>
+
+También puedes pausar [desde el teléfono](/es/help/during-the-stream/phone-deck) o con [un atajo de teclado](/es/help/during-the-stream/shortcuts).
+
+## Pausa solo una plataforma
+
+¿Quieres salir solo de una y seguir en las demás? Durante el stream, abre su botón **⋯**.
+
+<ContentImage baseName="corneta-live-row-menu-es" />
+
+<Pins>
+
+1. Cada plataforma tiene el suyo.
+2. Deja de enviar a esa. Para volver, elige **Volver con esta** en el mismo lugar.
+3. Muestra el canal como lo ve el público.
+4. Cambia el título solo ahí. En Twitch y Kick, también las etiquetas.
+
+</Pins>
+
+## Cuando OBS se cae
+
+Si la imagen deja de llegar, la pantalla entra sola después de unos 0,6 segundos. Las plataformas siguen recibiendo video, así que el stream no termina. Cuando OBS vuelve a transmitir, tu escena reaparece.
+
+<Callout tone="important" label="La pantalla solo entra después de la primera imagen">
+
+Si OBS nunca envió nada en este stream, no hay qué sostener. Revisa que la imagen haya llegado antes de alejarte.
+
+</Callout>
+
+## Cambia la pantalla
+
+<Where path="Ajustes > Protecciones" />
+
+<ContentImage baseName="corneta-pause-screen-choose-es" />
+
+<Pins>
+
+1. Abre el panel que muestra la pantalla en uso.
+2. Elige una imagen o un video tuyo.
+3. O arma una con los colores y la foto de tu canal.
+
+</Pins>
+
+- **Imagen**: PNG, JPG, WebP, GIF o BMP. Un GIF entra como imagen fija.
+- **Video**: MP4, MOV, MKV, WebM o M4V. Se repite sin parar y puede tener sonido.
+- **Forma**: horizontal, en el mismo formato de tu stream. Corneta la encaja también en las plataformas verticales.
+
+Corneta copia el archivo que eliges. Puedes mover o borrar el original.
+
+## Lo que YA VUELVO no sostiene
+
+<Drawing name="pause-holds" />
+
+[Qué hacer cuando OBS se cierra en pleno stream](/es/guides/operations/obs-closed-during-stream).
+
+## Si algo sale mal
+
+<Fixes>
+
+### El botón YA VUELVO está apagado
+
+La protección está desactivada. Activa **YA VUELVO** en **Ajustes**, **Protecciones**: vale desde el próximo stream.
+
+### Pulsé ¡Volví! y la pantalla sigue ahí
+
+OBS no está enviando la imagen. Revisa que esté transmitiendo. Si cambiaste la resolución o el sonido en pleno stream, deshaz el cambio.
+
+### Aparece “menos en” y el nombre de una plataforma
+
+En esa plataforma la pausa no entró: la cámara y el micrófono siguen al aire ahí. Pausa solo esa desde su menú de tres puntos.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Mi micrófono queda de verdad en silencio?
+
+Sí, la pantalla reemplaza la imagen y el sonido. La franja amarilla dice **micrófono en silencio en todas** cuando vale para todas las plataformas.
+
+### ¿Necesito una escena en OBS para esto?
+
+No. Si ya tienes una escena de pausa, puedes seguir usándola. La diferencia es que se va también si OBS se cae.
+
+### ¿Cuánto tiempo puedo estar en pausa?
+
+Corneta no pone límite. Tu público y las reglas de cada plataforma siguen valiendo.
+
+</Faq>

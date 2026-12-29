@@ -1,0 +1,185 @@
+---
+contentId: guide_black_screen_no_sound_es
+title: "Pantalla negra o sin sonido en el stream: la causa en OBS"
+description: "¿El stream está negro o mudo? Averigua si es la captura, el envío o quien mira, y arregla el juego, la cámara y el micrófono en OBS, paso a paso."
+summary: "Mira la vista previa de OBS. Si también está negra, OBS no ve el juego. Pon el juego en ventana sin bordes, cambia a Captura de ventana o abre OBS como administrador. Si la vista previa está bien, transmite de nuevo. Sin sonido, mira si la barra del micrófono se mueve en el Mezclador de audio."
+locale: es
+collection: guides
+kind: guide
+category: operations
+slug: black-screen-no-sound
+translationKey: black-screen-no-sound
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "pantalla negra en OBS"
+related:
+  - guide_why_stream_lags_es
+  - help_first_stream_es
+  - help_chat_over_game_es
+  - guide_best_obs_settings_es
+sources:
+  - title: "Game Capture Troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/game-capture-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "GPU Selection Guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/gpu-selection-guide
+    reviewedAt: 2026-12-28
+  - title: "macOS Permissions Guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/macos-permissions-guide
+    reviewedAt: 2026-12-28
+  - title: "Audio mixer guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/audio-mixer-guide
+    reviewedAt: 2026-12-28
+  - title: "Black, frozen and silent warnings"
+    kind: internal
+    repoPath: src/components/Protections.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-warnings-protection-es
+    alt: "Los tres avisos de Protecciones apagados: Pantalla negra, Imagen congelada y Sin sonido."
+  - baseName: corneta-warning-black-screen-es
+    alt: "Aviso rojo de pantalla negra encima del stream, con el botón que dice que es a propósito."
+---
+
+Empieza por una sola pregunta: ¿qué muestra la vista previa de OBS?
+
+<Drawing name="black-where" />
+
+<Words names="obs source scene gpu encoder">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Fuente** Cada pieza de una escena de OBS: el juego, la cámara, una imagen.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Tarjeta gráfica (GPU)** La pieza del PC que dibuja el juego. Casi todas tienen una parte solo para comprimir video.
+- **Codificador (encoder)** Quien comprime el video para que quepa por internet. Puede ser la tarjeta gráfica o el procesador.
+
+</Words>
+
+## La vista previa también está negra
+
+Ve en orden y para cuando aparezca la imagen.
+
+<Steps>
+
+### Pon el juego en ventana sin bordes
+
+Está en las opciones de video del juego. En pantalla completa, muchos juegos dejan de dibujar cuando sales de ellos, y la vista previa queda negra solo en ese momento. Para salir de dudas, graba diez segundos jugando y míralos.
+
+### Cambia el tipo de captura
+
+<Drawing name="capture-choice" />
+
+Roblox, Counter-Strike 2 y Destiny 2 piden la **Captura de ventana**.
+
+### Abre OBS como administrador
+
+En Windows, Call of Duty, Valorant y Genshin Impact lo necesitan:
+
+<Drawing name="run-as-admin" />
+
+### Cierra lo que dibuja encima del juego
+
+Los contadores de FPS, MSI Afterburner y RivaTuner estorban la captura.
+
+### En un portátil, usa la tarjeta gráfica principal
+
+Muchos portátiles tienen dos tarjetas gráficas, y OBS solo ve el juego que corre en la misma que él.
+
+<Drawing name="two-gpus" />
+
+<Where app="Windows" path="Configuración > Sistema > Pantalla > Gráficos" />
+
+Con OBS cerrado, agrégalo a la lista y elige **Alto rendimiento**. Solo con la **Captura de pantalla** es al revés: elige **Ahorro de energía**.
+
+</Steps>
+
+<Callout tone="note" label="En Mac">
+
+El sistema bloquea la captura hasta que la permites. Abre el menú **OBS Studio**, elige **Revisar los permisos de la aplicación...** y permite la **Grabación de pantalla**.
+
+</Callout>
+
+## La vista previa está bien, pero el stream está negro
+
+OBS ve el juego, y el video se pierde en el camino.
+
+1. Detén la transmisión en OBS y empieza de nuevo.
+2. En **Ajustes**, **Salida**, mira si el **Codificador de vídeo** dice H.264.
+3. Si está negro en una sola plataforma, [ocúpate de ella sin parar las demás](/es/guides/multistream/one-platform-disconnected).
+
+## El stream no tiene sonido
+
+Habla por el micrófono y mira el **Mezclador de audio** de OBS.
+
+<Drawing name="obs-mixer" />
+
+| Qué ves                       | Qué hacer                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------- |
+| La barra del micrófono quieta | En **Ajustes**, **Audio**, elige el micrófono correcto                       |
+| El altavoz en rojo            | Haz clic en él                                                               |
+| El juego sin ninguna barra    | En **Ajustes**, **Audio**, elige tus auriculares en **Audio del escritorio** |
+| Sonido en un solo oído        | En **Propiedades de Audio avanzadas**, marca **Mono** en el micrófono        |
+
+## Recibe un aviso si vuelve a pasar
+
+Corneta puede vigilar la imagen y el sonido mientras juegas. Los tres avisos vienen apagados.
+
+<Where path="Ajustes > Protecciones" />
+
+<ContentImage baseName="corneta-warnings-protection-es" />
+
+<Pins>
+
+1. Avisa si la imagen queda toda negra.
+2. Avisa si la imagen deja de moverse.
+3. Avisa si el sonido desaparece.
+
+</Pins>
+
+El aviso aparece en la pantalla **En vivo**:
+
+<ContentImage baseName="corneta-warning-black-screen-es" />
+
+<Pins>
+
+1. Un juego muy oscuro puede dar una falsa alarma. Pulsa aquí y desaparece.
+
+</Pins>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Por qué la cámara sale negra?
+
+Casi siempre, otro programa está usando la cámara. Cierra Discord, Zoom y el navegador, y abre OBS de nuevo.
+
+### ¿Por qué una película sale negra en OBS?
+
+Es la protección contra copias del servicio de video. No hay nada roto, y mostrar la película en el stream requeriría permiso.
+
+### ¿YA VUELVO entra cuando la pantalla queda negra?
+
+Solo, no. Para Corneta, una imagen negra sigue siendo una imagen. Pulsa **YA VUELVO** tú, arregla la escena y vuelve.
+
+### El juego aparece, pero con el tamaño equivocado. ¿Qué hago?
+
+Haz clic derecho en la fuente y abre **Transformar**. Elige **Restablecer transformación** y luego **Ajustar a la pantalla**.
+
+</Faq>

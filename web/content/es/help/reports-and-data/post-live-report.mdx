@@ -1,8 +1,8 @@
 ---
 contentId: help_post_live_report_es
-title: "Cómo leer y exportar el informe después del stream"
-description: "Entiende el resumen, el diagnóstico, la audiencia, el chat y la línea de tiempo de cada stream, y descarga los datos en formatos seguros para compartir."
-summary: "Abre Informes y elige un stream. Empieza por el diagnóstico, confirma el minuto en los gráficos y descarga el formato correcto; la causa que aparece es una hipótesis basada en las métricas disponibles."
+title: "Informe del stream: qué mirar y qué significa cada número"
+description: "Audiencia, chat, mejores momentos y la causa de los tirones de cada stream, en un informe que se queda en tu PC. Aprende a leerlo, guardarlo y descargarlo."
+summary: "Abre Informes y elige un stream. Arriba están el pico, el promedio, los seguidores y los mensajes. El gráfico muestra cuándo llegó gente, y Momentos señala los mejores tramos. Para entender un tirón, abre La transmisión, que da la causa más probable."
 locale: es
 collection: help
 kind: help
@@ -10,76 +10,159 @@ category: reports-and-data
 slug: post-live-report
 translationKey: post-live-report
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: informe después del stream en Corneta
+primaryQuery: "informe del stream con audiencia y chat"
 related:
+  - help_recording_and_clips_es
   - guide_analyze_stream_drop_es
   - help_stream_metrics_es
-  - help_export_safe_diagnostic_es
+  - help_year_in_review_es
 sources:
-  - title: Corneta report renderer and exports
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src/screens/ReportsScreen.tsx
-    reviewedAt: 2026-12-20
-  - title: Corneta report analysis
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Report analysis"
     kind: internal
     repoPath: src/lib/report.ts
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
+  - title: "Report screen"
+    kind: internal
+    repoPath: src/screens/reports/ReportDetail.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-post-live-report-es
-    alt: "Informe después del stream con pico de espectadores, promedio, mensajes, seguidores y subs."
-    caption: "El resumen muestra el tamaño del stream; el diagnóstico y la línea de tiempo explican dónde mirar."
+  - baseName: corneta-report-list-es
+    alt: "La lista de streams con búsqueda, el último arriba, el resumen del año y los anteriores."
+  - baseName: corneta-report-live-es
+    alt: "El informe de un stream con pico, promedio, seguidores y mensajes, el gráfico de público, momentos y las partes que se abren."
+  - baseName: corneta-report-technical-es
+    alt: "La parte técnica del informe: la frase que dice qué pasó y el gráfico de tasa de bits con el tramo malo marcado."
+  - baseName: corneta-report-download-es
+    alt: "El menú para descargar con momentos para el editor, capítulos de YouTube, hoja de cálculo de momentos y el informe completo."
 ---
 
-## Abre el stream correcto
+Corneta prepara el informe por su cuenta cuando termina el stream. Se queda en tu PC, en **Informes**.
 
-1. Ve a **Informes**.
-2. Elige la fecha y la hora.
-3. Revisa las plataformas, la duración y el modo de calidad.
-4. Lee el aviso de diagnóstico antes que los gráficos.
+<ContentImage baseName="corneta-report-list-es" />
 
-<ContentImage baseName="corneta-post-live-report-es" />
+<Pins>
 
-El pico y el promedio de audiencia, los mensajes y las alertas solo aparecen cuando esa fuente entregó datos. Un dato que falta no se convierte en un cero inventado.
+1. Busca por título, juego o fecha.
+2. Tu último stream. Haz clic para abrir el informe.
+3. El [resumen del año](/es/help/reports-and-data/year-in-review), cuando está listo.
+4. Borra ese stream.
 
-Cuando tengas más de un stream guardado, pasa a la vista de tendencias en la parte de arriba de **Informes** para comparar tiempo al aire, pico y promedio de audiencia, ritmo del chat y estado de los streams recientes.
+</Pins>
 
-## Exporta clips de una grabación
+<Words names="obs moment lost encoder source">
 
-Los marcadores manuales se seleccionan primero. Si no hay, Corneta puede sugerir hasta cinco momentos de todo el stream. El chat guardado le permite buscar a distintos espectadores que reaccionan juntos o piden un clip. Sin el texto del chat, busca ráfagas sostenidas de mensajes. Un stream tranquilo puede no tener sugerencias.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Momento** Una marca que haces al instante, para encontrar ese tramo después.
+- **Cuadro perdido (fotograma)** Una imagen que no llegó, o que no estuvo lista a tiempo. Muchas seguidas se ven como un tirón.
+- **Codificador (encoder)** Quien comprime el video para que quepa por internet. Puede ser la tarjeta gráfica o el procesador.
+- **Fuente** Cada pieza de una escena de OBS: el juego, la cámara, una imagen.
 
-Mira la vista previa de una reacción para ver hasta 30 segundos previos. Elige **Solo sugerencias** para concentrarte en los picos del chat cuando la lista también incluye otros eventos. El tramo predeterminado de una reacción incluye 30 segundos antes del pico y 15 segundos después. Revisa los tiempos y ajusta el encuadre de cada clip vertical antes de exportar.
+</Words>
 
-## Lee el diagnóstico como una hipótesis
+## Qué hay en el informe
 
-Corneta cruza la CPU, la GPU, las estadísticas de OBS y el estado de cada destino. Puede decir “tirón breve al preparar el video” porque los contadores cambiaron juntos; no puede ver tu router, los equipos de tus espectadores ni todos los fallos de una plataforma.
+<ContentImage baseName="corneta-report-live-es" />
 
-## Descarga el formato correcto
+<Pins>
 
-- **HTML**: un informe legible para abrir o adjuntar.
-- **CSV**: una tabla para comparar streams.
-- **JSON**: datos estructurados para un análisis técnico.
-- **Resumen**: una imagen lista para compartir, después de revisarla.
+1. Guarda este stream. No se borra cuando lleguen otros.
+2. Crea una imagen con tus números.
+3. Descarga los momentos, los capítulos o el informe completo.
+4. Los mejores tramos. Haz clic en uno para verlo en el gráfico.
+5. El video y el chat, si [grabaste el stream](/es/help/reports-and-data/recording-and-clips).
+6. Los detalles técnicos.
 
-## Si los números se ven mal
+</Pins>
 
-| Síntoma                                  | Revisa                         | Explicación probable                                      |
-| ---------------------------------------- | ------------------------------ | --------------------------------------------------------- |
-| falta la audiencia                       | conexiones de las cuentas      | la fuente no entregó muestras                             |
-| los seguidores no coinciden con el panel | período y atribución           | los eventos externos pueden llegar sin un canal confiable |
-| el gráfico termina antes                 | hora de fin                    | se interrumpió la sesión o la app                         |
-| la causa no coincide con lo que viste    | el minuto y las demás métricas | correlación incompleta                                    |
+## Los números de arriba
 
-Antes de compartir, revisa los nombres de canales, los mensajes y cualquier dato personal. Para soporte técnico, usa en su lugar el [archivo de diagnóstico seguro](/es/help/reports-and-data/export-safe-diagnostic).
+| Número          | Qué cuenta                                                    |
+| --------------- | ------------------------------------------------------------- |
+| **En el pico**  | La mayor cantidad de gente a la vez, sumando las plataformas. |
+| **En promedio** | Cuánta gente había, en el promedio de todo el stream.         |
+| **Seguidores**  | Quién llegó, sin contar a quien se fue.                       |
+| **Mensajes**    | Todo lo que se dijo, en todos los chats.                      |
+
+El pico y el promedio cuentan cosas distintas:
+
+<Drawing name="peak-and-average" />
+
+El porcentaje al lado del número compara con lo normal en tu canal, que es el promedio de tus streams anteriores.
+
+<Callout tone="note" label="¿Falta algún número?">
+
+No todas las plataformas informan cuánta gente mira. Cuando no lo hacen, quedan fuera de la suma. El informe no cambia un dato que falta por un cero.
+
+</Callout>
+
+## Por qué se trabó el stream
+
+Abre **La transmisión**. La primera línea da la respuesta corta.
+
+<ContentImage baseName="corneta-report-technical-es" />
+
+<Pins>
+
+1. Qué pasó, en una frase.
+2. El tramo malo, marcado en el gráfico.
+
+</Pins>
+
+| El informe dice                                | Empieza por aquí                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------ |
+| **OBS tardó en componer la imagen**            | Apaga las fuentes y los filtros que no se ven en la escena         |
+| **OBS no pudo preparar todos los fotogramas**  | [Aligera la codificación](/es/guides/quality/why-stream-lags)      |
+| **La subida a las plataformas tuvo altibajos** | [Mide tu internet](/es/help/quality/test-upload) antes del próximo |
+| **El video dejó de llegar desde OBS**          | Mira si OBS se cerró o dejó de transmitir                          |
+
+Cada causa viene con el motivo y con una forma de confirmarla. Tómala como una pista: Corneta no ve tu router ni el teléfono de quien mira. [Paso a paso para investigar una caída](/es/guides/operations/analyze-stream-drop).
+
+## Descarga lo que necesites
+
+<ContentImage baseName="corneta-report-download-es" />
+
+- **Momentos para el editor** se vuelven marcadores en DaVinci Resolve.
+- **Capítulos de YouTube** copia la lista para la descripción del video. Necesita 3 momentos, con 10 segundos entre ellos.
+- **Hoja de cálculo de los momentos** se abre en Excel, una fila por momento.
+- **El informe completo** sale como página, hoja de cálculo o datos.
+
+¿Se lo envías a un patrocinador? En el informe completo, marca **Sin nombres de espectadores**.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Cuánto tiempo se guarda el informe?
+
+Corneta guarda los últimos 50. Cuando uno se va, su resumen se queda. Para no perder nunca uno, pulsa **Guardar**.
+
+### ¿Por qué aparece vacía la audiencia?
+
+El conteo viene de la cuenta conectada o del chat que conectaste en Corneta. Sin ninguno de los dos, no hay de dónde sacar el número.
+
+### Los seguidores no coinciden con las alertas. ¿Está mal?
+
+No. El número viene de la plataforma y ya descuenta a quien dejó de seguirte durante el stream.
+
+### Borré uno sin querer. ¿Puedo recuperarlo?
+
+Sí, durante unos segundos. Pulsa **Deshacer** en el aviso que aparece.
+
+</Faq>

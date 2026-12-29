@@ -1,8 +1,8 @@
 ---
 contentId: help_unified_chat_setup_es
-title: "Cómo configurar el chat unificado de Twitch, YouTube y Kick"
-description: "Agrega canales, conecta el feed, responde y modera desde la pantalla Chat, y mira la plataforma, los emotes, las insignias y la audiencia de cada mensaje."
-summary: "Abre Chat → Configurar → Canales, agrega Twitch, YouTube y Kick y haz clic en Conectar. Leer el chat no exige que Corneta publique los mensajes en tu video."
+title: "Junta el chat de Twitch, YouTube y Kick en una pantalla"
+description: "Conecta los tres chats en Corneta, responde desde un solo lugar y modera sin cambiar de pestaña. Qué pide iniciar sesión y qué hacer si uno no conecta."
+summary: "En la pantalla Chat, pulsa Conectar el chat si ya iniciaste sesión, o agrega cada canal por su nombre. Los mensajes llegan juntos, con el símbolo de cada plataforma. Para leer no hace falta iniciar sesión. Para responder y moderar, entra con tu cuenta."
 locale: es
 collection: help
 kind: help
@@ -10,80 +10,174 @@ category: chat-and-alerts
 slug: unified-chat-setup
 translationKey: unified-chat-setup
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: configurar el chat unificado de Twitch YouTube y Kick
+primaryQuery: "juntar el chat de twitch youtube y kick"
 related:
-  - guide_unified_chat_rules_es
+  - help_chat_questions_es
+  - help_chat_over_game_es
   - help_obs_overlay_es
-  - help_platform_reconnecting_es
+  - guide_unified_chat_rules_es
 sources:
-  - title: Corneta chat connectors
-    kind: internal
-    repoPath: src-tauri/src/chat.rs
-    reviewedAt: 2026-12-12
-  - title: Corneta chat interface
+  - title: "Chat screen"
     kind: internal
     repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-12-12
-  - title: Corneta chat message actions
+    reviewedAt: 2026-12-28
+  - title: "Reading each platform"
+    kind: internal
+    repoPath: src-tauri/src/chat.rs
+    reviewedAt: 2026-12-28
+  - title: "Reply and moderation"
     kind: internal
     repoPath: src/components/ChatFeed.tsx
-    reviewedAt: 2026-12-12
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat-es
-    alt: "Pantalla Chat conectada a Twitch, YouTube y Kick con los mensajes en el mismo feed."
-    caption: "El color, el icono y el nombre dejan claro el origen incluso con las tres plataformas en el mismo panel."
+  - baseName: corneta-chat-first-time-es
+    alt: "El chat vacío por primera vez, con YouTube y Kick ya reconocidos y el botón que lo enciende."
+  - baseName: corneta-chat-channels-es
+    alt: "Ajustes del chat, pestaña Canales: canales encendidos, cuentas conectadas y la opción de conectarse solo cuando empieza el stream."
+  - baseName: corneta-chat-live-es
+    alt: "El chat con mensajes de Twitch, YouTube y Kick en una sola lista, filtros por plataforma, búsqueda, preguntas, alertas y la caja de respuesta."
+  - baseName: corneta-chat-moderate-es
+    alt: "El menú de un mensaje de spam con borrar, timeout de 10 minutos, banear y mostrar en la pantalla de OBS."
+  - baseName: corneta-chat-display-es
+    alt: "Ajustes del chat, pestaña de visualización: emotes, insignias, plataforma, canal, hora, público y tamaño de letra."
+    caption: "Aquí también puedes encender la hora de cada mensaje u ocultar lo que no usas."
 ---
 
-## Agrega los canales
+Transmitir en tres lugares no tiene por qué significar tres pestañas abiertas.
 
-1. Abre **Chat**.
-2. Haz clic en **Configurar**.
-3. Ve a la pestaña **Canales**.
-4. Haz clic en **Agregar canal** y elige la plataforma.
-5. Completa el identificador que pide y deja el canal activado.
-6. Cierra la configuración y haz clic en **Conectar**.
+<Drawing name="one-chat" />
 
-Lo esperado es un punto verde junto a cada canal. Con **Conectar el chat automáticamente al salir al aire** activado, Corneta conecta el chat cuando sales en vivo.
+<Words names="mod sub raid bits">
 
-Desde la 0.9.0, si ya entraste con tu cuenta de Twitch, YouTube o Kick en la pestaña **Cuenta**, la pestaña **Canales** muestra **De tus cuentas conectadas** con el canal de esa cuenta ya completado. Haz clic en **Agregar el chat** en vez de seguir los pasos 4 y 5.
+- **Mod (moderador)** Persona de confianza que cuida el chat: borra mensajes y banea a quien se pasa.
+- **Sub** Quien paga cada mes para apoyar un canal de Twitch o Kick. En YouTube se llama miembro.
+- **Raid** Cuando un canal termina su stream y lleva a su público a otro.
+- **Bits y Super Chat** Dinero que alguien envía junto con un mensaje. Los bits son de Twitch y el Super Chat, de YouTube.
 
-<ContentImage baseName="corneta-unified-chat-es" />
+</Words>
 
-## Qué funciona sin entrar en la cuenta
+## Conecta el chat
 
-La lectura, los emotes, las insignias y los horarios dependen del conector y de lo que la plataforma hace público. Para enviar mensajes y moderar, entra con tu cuenta en la pestaña **Cuenta**; las acciones disponibles cambian entre Twitch, YouTube y Kick.
+<Where path="Chat" />
 
-## Responde y modera desde el feed
+¿Ya entraste con tus cuentas en la configuración inicial? Entonces es un clic:
 
-Pasa el cursor sobre un mensaje para ver las acciones. Usan tu cuenta y solo aparecen en la plataforma donde entraste; si esa cuenta no es dueña ni moderadora del canal, la plataforma rechaza la acción.
+<ContentImage baseName="corneta-chat-first-time-es" />
 
-- **Responder** pone la respuesta en el campo de envío y la manda solo al canal de donde vino el mensaje. En Twitch y Kick, la respuesta queda enlazada al mensaje original. El chat en vivo de YouTube no tiene respuestas en hilo, así que sale con una mención `@nombre`. **Esc** cancela.
-- Abre el icono del escudo para revisar el autor y el mensaje. Elige **Borrar**, **Timeout 10 min** o **Banear** y confirma la acción. Si tardas demasiado, vuelve a elegirla.
-- En YouTube y Kick, solo queda **Borrar** cuando el mensaje llega sin el ID de quien lo envió.
-- En Kick, el primer intento de timeout o baneo pide un permiso más. Haz clic en **Reconectar** en el aviso y autorízalo en la página de Kick.
+<Pins>
 
-Abre **Preguntas y auriculares** en el chat principal o **Preguntas** en la ventana flotante para ver juntas las preguntas repetidas. En Windows, elige **Activar auriculares**, selecciona unos auriculares que OBS no esté capturando y confirma con **Activar auriculares**.
+1. Conecta el chat de esas cuentas.
+2. Agrega un canal que no está en la lista.
 
-## Si un canal no se conecta
+</Pins>
 
-| Síntoma                            | Cómo confirmarlo              | Solución                              |
-| ---------------------------------- | ----------------------------- | ------------------------------------- |
-| Twitch no muestra mensajes         | revisa el nombre del canal    | quita la `@` y usa el nombre exacto   |
-| YouTube esperando el stream        | mira si el stream ya empezó   | espera, o escribe el video correcto   |
-| Kick reconectando                  | abre el canal en un navegador | revisa el nombre e inténtalo de nuevo |
-| feed vacío con los puntos en verde | envía un mensaje de prueba    | revisa los filtros en **Vista**       |
+### Agregar un canal por su nombre
 
-No pegues un token ni una credencial de OAuth en un pedido de soporte. El panel es privado por defecto; [un overlay público es otra decisión](/es/guides/operations/unified-chat-rules).
+| Plataforma | Qué escribir                       |
+| ---------- | ---------------------------------- |
+| Twitch     | Lo que viene después de twitch.tv/ |
+| YouTube    | Tu @ o el enlace del canal         |
+| Kick       | Lo que viene después de kick.com/  |
+
+<ContentImage baseName="corneta-chat-channels-es" />
+
+<Pins>
+
+1. Agrega el canal. Puede haber más de uno en la misma plataforma.
+2. Enciende y apaga ese chat.
+3. Déjalo activado: el chat se conecta solo en cada stream.
+
+</Pins>
+
+## Úsalo durante el stream
+
+<ContentImage baseName="corneta-chat-live-es" />
+
+<Pins>
+
+1. Muestra u oculta una plataforma. El número es su público.
+2. Busca una palabra.
+3. Junta las [preguntas](/es/help/chat-and-alerts/chat-questions).
+4. Muestra solo suscripciones, raids y donaciones.
+5. Responde. Al lado eliges si va a todas o a una.
+6. El alfiler [marca el momento](/es/help/reports-and-data/recording-and-clips). Los controles abren los **Ajustes del chat**.
+
+</Pins>
+
+### Responder a alguien o moderar
+
+Pasa el ratón por su mensaje y abre las acciones:
+
+<ContentImage baseName="corneta-chat-moderate-es" />
+
+Las acciones solo valen en un canal tuyo o que moderas. En Kick, el primer baneo pide un permiso más.
+
+### Agrandar la letra
+
+<Where path="Chat > Ajustes del chat > Vista" />
+
+<ContentImage baseName="corneta-chat-display-es" />
+
+## Qué necesita iniciar sesión
+
+| Quieres                                      | ¿Hay que entrar con la cuenta? |
+| -------------------------------------------- | ------------------------------ |
+| Leer el chat                                 | No                             |
+| Ver suscripciones, bits, raids y Super Chats | No                             |
+| Ver seguidores nuevos de Twitch              | Sí                             |
+| Responder y moderar                          | Sí                             |
+
+[Cómo entrar con tu cuenta](/es/help/platforms/sign-in-accounts).
+
+## Si algo sale mal
+
+<Fixes>
+
+### YouTube se queda en “esperando”
+
+El chat de YouTube solo existe con el stream abierto. Corneta se conecta sola cuando empieza.
+
+### Kick se cae y vuelve
+
+A veces Kick bloquea la lectura del chat. Corneta sigue intentando. Revisa también que el nombre del canal esté bien.
+
+### Twitch no muestra nada
+
+Escribe solo el nombre del canal, sin el @ y sin el enlace completo.
+
+### Está todo conectado y el chat sigue vacío
+
+Mira que la plataforma no esté oculta, arriba en la pantalla. Después envía un mensaje de prueba desde el teléfono.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Quien mira ve este chat?
+
+No. Es solo tuyo. Para que salga en el stream, [ponlo en OBS](/es/help/chat-and-alerts/obs-browser-source-overlay).
+
+### ¿Puedo leer el chat sin estar en vivo?
+
+En Twitch y en Kick, sí. En YouTube, solo con el stream abierto.
+
+### ¿Y el chat de TikTok, Facebook e Instagram?
+
+Corneta no los lee. Síguelos en el sitio o la app de cada uno.
+
+</Faq>

@@ -17,6 +17,7 @@ export type EditorialCategory =
   | "streaming-software"
   | "platforms"
   | "quality"
+  | "during-the-stream"
   | "chat-and-alerts"
   | "reports-and-data"
   | "troubleshooting"

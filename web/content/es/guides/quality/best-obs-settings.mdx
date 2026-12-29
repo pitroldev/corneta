@@ -1,0 +1,181 @@
+---
+contentId: guide_best_obs_settings_es
+title: "Mejor configuración de OBS para stream: valores listos"
+description: "Bitrate, fotograma clave, codificador, resolución, FPS y audio de OBS que sirven para Twitch, YouTube y Kick a la vez, y dónde está cada ajuste."
+summary: "En OBS, usa la tarjeta gráfica como codificador, CBR, 6000 Kbps, fotograma clave cada 2 segundos, 1920×1080 a 60 FPS y audio de 48 kHz a 160 Kbps. Esos valores sirven para Twitch, YouTube y Kick con un solo video. Si se ve borroso o se traba, baja a 1080p30 o 720p60."
+locale: es
+collection: guides
+kind: guide
+category: quality
+slug: best-obs-settings
+translationKey: best-obs-settings
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "mejor configuración de OBS para stream"
+related:
+  - guide_twitch_youtube_kick_bitrate_es
+  - guide_resolution_and_fps_es
+  - guide_live_stream_encoders_es
+  - guide_dropped_frames_es
+sources:
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Hardware encoding, OBS"
+    kind: official
+    url: https://obsproject.com/kb/hardware-encoding
+    reviewedAt: 2026-12-28
+  - title: "Settings the app suggests for OBS"
+    kind: internal
+    repoPath: src/lib/quality.ts
+    reviewedAt: 2026-12-28
+  - title: "Measured scores"
+    kind: internal
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-quality-obs-guide-es
+    alt: "La guía de la calidad correcta en OBS, con codificador, CBR, tasa de bits, fotogramas clave de 2 segundos y resolución para copiar."
+---
+
+Copia los valores, prueba con tu juego y solo después cambia lo que moleste.
+
+<Words names="obs bitrate fps resolution encoder keyframe">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **FPS** Cuántas imágenes pasan por segundo. Con 60, el movimiento se ve fluido. Con 30, un juego rápido se ve menos fluido.
+- **Resolución** El tamaño de la imagen, en puntos. 1080p tiene 1920 por 1080. 720p tiene menos de la mitad de los puntos.
+- **Codificador (encoder)** Quien comprime el video para que quepa por internet. Puede ser la tarjeta gráfica o el procesador.
+- **Fotograma clave (keyframe)** Una imagen entera, enviada cada cierto tiempo. Entre una y otra viaja solo lo que cambió.
+
+</Words>
+
+## Los valores
+
+<Facts>
+
+- **Tarjeta gráfica** Codificador: NVENC, AMD o Intel. Deja el procesador libre para el juego.
+- **6000 Kbps** Tasa de bits. Es lo que Twitch recomienda para 1080p60, y cabe en las demás.
+- **CBR** Control de frecuencia. Es lo que piden las tres plataformas.
+- **2 segundos** Intervalo de fotogramas clave. También lo piden las tres.
+- **1080p a 60** Resolución de 1920×1080 y 60 FPS. Las tres lo aceptan.
+- **48 kHz y 160 Kbps** Audio. Es el máximo de sonido que acepta Twitch.
+
+</Facts>
+
+## Dónde está cada uno
+
+<Steps>
+
+### Video: pestaña Salida
+
+<Where app="OBS" path="Ajustes > Salida" />
+
+<Drawing name="obs-output-settings" />
+
+El intervalo de fotogramas clave solo aparece en el modo **Avanzado**.
+
+### Tamaño y FPS: pestaña Vídeo
+
+<Where app="OBS" path="Ajustes > Vídeo" />
+
+<Drawing name="obs-video-settings" />
+
+La resolución de la base es el tamaño de tu mesa de trabajo. Déjala como está.
+
+### Sonido: pestaña Audio
+
+<Where app="OBS" path="Ajustes > Audio" />
+
+<Drawing name="obs-audio-settings" />
+
+El **Bitrate de audio** está en la pestaña **Salida**, en la parte de audio. Pon 160.
+
+### Prueba en tu escena más pesada
+
+Juega unos minutos con OBS transmitiendo. Después mira si los tres contadores de [Estadísticas](/es/guides/quality/dropped-frames) se quedaron quietos.
+
+</Steps>
+
+## Qué cambiar cuando no queda bien
+
+| Qué pasa                             | Cambia a                                          |
+| ------------------------------------ | ------------------------------------------------- |
+| La imagen se ve borrosa en la acción | 1080p a 30 FPS, con los mismos 6000 Kbps          |
+| El juego o el stream se traba        | 720p a 60 FPS, o 1080p a 30                       |
+| Tu internet no lo sostiene           | 720p a 60 FPS con 4500 Kbps                       |
+| Tu PC no tiene tarjeta gráfica       | x264 en **veryfast**, 720p a 30 FPS con 3000 Kbps |
+
+[Cómo elegir resolución y FPS](/es/guides/quality/resolution-and-fps).
+
+<Drawing name="one-change" />
+
+## Por qué el fotograma clave tiene que ser cada 2 segundos
+
+<Drawing name="keyframes" />
+
+## Con Corneta abierta
+
+Lee lo que envía tu OBS y muestra los valores para las plataformas que activaste.
+
+<Where path="Calidad > Ver la guía completa de OBS" />
+
+<ContentImage baseName="corneta-quality-obs-guide-es" />
+
+## Si algo sale mal
+
+<Fixes>
+
+### OBS avisa: sobrecarga al codificar
+
+Mira que el codificador sea el de la tarjeta gráfica. Si ya lo es, limita los FPS del juego y baja el stream a 30 FPS.
+
+### La plataforma se queja del intervalo de fotogramas clave
+
+Está en 0, que es automático. Escribe 2.
+
+### La imagen salió más pequeña que la pantalla
+
+Abre **Vídeo** y deja la **Resolución de salida (Escalada)** en 1920×1080.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Tengo que cambiar el preajuste, de P1 a P7?
+
+No. Deja el que ya viene. En [nuestra prueba](/es/guides/quality/bitrate-quality-test), la nota fue de 55 en P1 a 57 en P7: la diferencia no se ve.
+
+### ¿Puedo pasar de 6000 Kbps?
+
+Sin Twitch, sí. Kick acepta hasta 8000 y YouTube recomienda 17.000 en 1080p60. [Míralo plataforma por plataforma](/es/guides/quality/twitch-youtube-kick-bitrate).
+
+### ¿Vale la pena HEVC o AV1?
+
+Solo si haces stream únicamente en YouTube. Rinden más con el mismo bitrate, pero Twitch y Kick piden H.264.
+
+</Faq>

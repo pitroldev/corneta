@@ -1,8 +1,8 @@
 ---
 contentId: guide_chat_alerts_obs_es
 title: "Cómo poner chat y alertas de varias plataformas en OBS"
-description: "Lleva el chat y las alertas de Twitch, YouTube y Kick a fuentes Navegador locales de OBS, con prueba, posición y límites claros."
-summary: "Corneta te da dos URL locales: una para las alertas y otra para el chat unificado. Agrega cada URL como una fuente Navegador en OBS, pruébalas por separado y deja visible la plataforma de origen."
+description: "Muestra en el stream el chat y las alertas de Twitch, YouTube y Kick. Compara las formas, mira dónde poner cada uno y cómo probarlo antes de salir."
+summary: "El chat y las alertas entran al stream por una fuente Navegador en OBS. Puedes usar una dirección por plataforma, un servicio como Streamlabs o Corneta, que junta todo y crea la fuente con un botón. Pon la alerta arriba, el chat en una esquina y envía una prueba antes de salir al aire."
 locale: es
 collection: guides
 kind: guide
@@ -10,82 +10,150 @@ category: operations
 slug: chat-alerts-obs
 translationKey: chat-alerts-obs
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11, app instalada
-  - name: OBS Studio
-    version: 32.2.1
-    environment: Windows 11 con una fuente Navegador
+    version: 0.21.0
+    environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: poner chat y alertas de varias plataformas en OBS
+primaryQuery: "poner chat y alertas de varias plataformas en OBS"
 related:
   - help_obs_overlay_es
-  - help_unified_chat_setup_es
+  - help_overlay_styles_es
   - guide_unified_chat_rules_es
+  - help_counters_es
 sources:
-  - title: OBS Browser Source
+  - title: "Browser source, OBS"
     kind: official
     url: https://obsproject.com/kb/browser-source
-    reviewedAt: 2026-08-01
-  - title: Twitch Simulcasting Guidelines FAQ
+    reviewedAt: 2026-12-28
+  - title: "Simulcasting Guidelines FAQ, Twitch"
     kind: official
-    url: https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US
-    reviewedAt: 2026-08-01
-  - title: Corneta overlay controls
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "The pages OBS opens"
     kind: internal
-    repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-10-20
+    repoPath: src-tauri/src/overlay.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat-es
-    alt: "Chat unificado de Corneta con mensajes y su origen en Twitch, YouTube y Kick."
-    caption: "El panel deja visible el origen de cada mensaje antes de que decidas qué entra en el video."
+  - baseName: corneta-overlay-panel-es
+    alt: "La pantalla Overlays con una vista previa del chat en el stream, el interruptor, estilos listos, color del canal y el botón para ponerlo en OBS."
+  - baseName: corneta-chat-alert-sources-es
+    alt: "Ajustes del chat, pestaña Alertas, con el botón que agrega Streamlabs o StreamElements."
 ---
 
-## Separa lo que lees de lo que ve la audiencia
+El público solo ve el chat y las alertas si están dentro de la escena de OBS.
 
-El panel unificado es privado. El overlay es público, porque entra en el video. No actives todo por costumbre: decide si la escena necesita chat, alertas o las dos cosas.
+<Drawing name="overlay-place" />
 
-<ContentImage baseName="corneta-unified-chat-es" />
+<Words names="obs scene source browser overlay sub">
 
-En la app Corneta instalada, abre **Chat → Configurar → Overlays** y activa el servidor local. Genera una URL para las alertas y otra para el chat. El modo de demostración en el navegador no inicia ese servidor.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Fuente** Cada pieza de una escena de OBS: el juego, la cámara, una imagen.
+- **Fuente Navegador** Un sitio web dentro de OBS. Por ahí entran el chat y las alertas al stream.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **Sub** Quien paga cada mes para apoyar un canal de Twitch o Kick. En YouTube se llama miembro.
 
-## Agrégalos en OBS
+</Words>
 
-1. Copia la URL del bloque que quieras.
-2. En OBS, agrega una fuente **Navegador** a la escena.
-3. Pega la URL y define el ancho y el alto del área que usas.
-4. Activa el sonido solo en la fuente de alertas, si quieres que se oiga en el stream.
-5. Vuelve a Corneta y usa **Probar**.
-6. Repite con el segundo bloque, sin reutilizar la misma fuente.
+## Tres formas de hacerlo
 
-La acción **Agregar en OBS** automatiza este paso cuando el WebSocket está conectado. Si después cambias la posición, la duración o el tamaño, quita la fuente y agrégala de nuevo para no quedarte con una URL vieja.
+| Forma                        | Cómo funciona                                              | Buena para                     |
+| ---------------------------- | ---------------------------------------------------------- | ------------------------------ |
+| Una dirección por plataforma | Pegas en OBS el enlace de cada sitio                       | Quien transmite en una sola    |
+| Streamlabs o StreamElements  | Armas las alertas en su sitio y pegas el enlace            | Quien ya recibe donaciones ahí |
+| Corneta                      | Junta las plataformas y crea la fuente en OBS con un botón | Quien transmite en varias      |
 
-## Un diseño que no se vuelve un desorden
+Las tres usan la misma pieza de OBS, la **fuente Navegador**:
 
-- deja el chat lejos del HUD, los subtítulos y la webcam;
-- limita la cantidad de mensajes;
-- usa la desaparición automática cuando el feed tape contenido;
-- mantén visibles los iconos de las plataformas;
-- oculta los comandos que empiezan con `!`;
-- prueba nombres largos, emotes y mensajes de dos líneas.
+<Drawing name="overlay-path" />
 
-## Las reglas y la moderación siguen valiendo
+## Ponlo en la escena con Corneta
 
-Un mensaje que aparece en el overlay cruza la frontera visual entre plataformas. No recibe una moderación unificada: borrarlo en su origen no garantiza que el texto desaparezca de un fotograma que ya se transmitió.
+<Steps>
 
-<Callout label="La URL es local" tone="note">
-  La dirección `127.0.0.1` funciona porque OBS y Corneta están en el mismo
-  equipo. Si Corneta se cierra o el servidor de overlays se detiene, la fuente
-  Navegador se queda sin contenido.
+### Abre la escena del juego en OBS
+
+El chat entra en la escena que esté abierta.
+
+### Elige el overlay
+
+<Where path="Overlays" />
+
+<ContentImage baseName="corneta-overlay-panel-es" />
+
+<Pins>
+
+1. Activa el overlay en el stream.
+2. Elige cómo se ve.
+3. El color de tu canal.
+4. Abre todos los ajustes.
+5. Crea la fuente en OBS, ya del tamaño correcto.
+6. Posición, tamaño de la letra y prueba.
+
+</Pins>
+
+Hazlo primero en **Chat** y después en **Alertas**. Cada uno se vuelve una fuente, así los ubicas por separado.
+
+### Envía una prueba
+
+En **Más ajustes**, pulsa **Enviar una prueba**. El ejemplo aparece en OBS al instante.
+
+</Steps>
+
+<Callout tone="warning" label="Si el stream también va a Twitch">
+
+No permite mostrar el chat de las demás plataformas en el stream de allí. Deja activado solo el chat de Twitch. [Mira qué se puede y qué no](/es/guides/operations/unified-chat-rules).
+
 </Callout>
 
-Para resolver una pantalla transparente, un puerto ocupado o un problema de caché, sigue [la solución de problemas del overlay en OBS](/es/help/chat-and-alerts/obs-browser-source-overlay).
+## Trae las donaciones
+
+Corneta ya lee sola las suscripciones, los bits, los raids y los Super Chats. Las donaciones de Streamlabs y de StreamElements entran con un código que copias de su sitio:
+
+<Where path="Chat > Ajustes del chat > Alertas" />
+
+<ContentImage baseName="corneta-chat-alert-sources-es" />
+
+<Pins>
+
+1. Elige el servicio y pega el código. Trátalo como una contraseña.
+
+</Pins>
+
+## Para que no sea un lío
+
+- Muestra pocos mensajes a la vez, con letra grande.
+- Deja el chat lejos de la vida, el mapa y el marcador del juego.
+- [Oculta los comandos y los bots](/es/help/chat-and-alerts/obs-browser-source-overlay).
+- Prueba un nombre largo y un mensaje de dos líneas.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo usar las alertas de Streamlabs junto con las de Corneta?
+
+Sí, son fuentes separadas. Apaga en una de las dos lo que se repita, o el mismo seguidor aparece dos veces.
+
+### ¿Por qué no aparece la alerta de seguidor nuevo?
+
+En Twitch, necesita que [entres con la cuenta](/es/help/platforms/sign-in-accounts). En YouTube y en Kick, solo llega por un servicio de alertas.
+
+### ¿Le pesa al PC?
+
+Cada fuente Navegador es una página abierta dentro de OBS. Dos o tres no hacen diferencia. Borra las que ya no uses.
+
+### ¿Puedo cambiar el aspecto?
+
+Sí. Hay 61 estilos listos, y cada detalle se puede cambiar. [Mira cómo](/es/help/chat-and-alerts/overlay-styles).
+
+</Faq>

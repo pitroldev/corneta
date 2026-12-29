@@ -1,8 +1,8 @@
 ---
 contentId: help_manage_platform_en
-title: "How to add, test, pause and remove a platform"
-description: "Manage each Corneta destination without taking the other platforms down: add it, test the server, pause, resume or remove it, one at a time."
-summary: "Add the platform, store the stream key in the system vault and use Test the server before the stream. While live, Pause and Resume only affect that destination."
+title: "Add, test, pause and remove platforms"
+description: "How to add Twitch, YouTube, Kick or another platform to Corneta, test the server, pause just one mid-stream and keep sets in profiles."
+summary: "In Platforms, press Add, pick where you want to stream and sign in with your account or paste the key. The switch decides who joins the next stream. Once live, you can pause one platform or add another without dropping the rest."
 locale: en
 collection: help
 kind: help
@@ -10,103 +10,193 @@ category: platforms
 slug: manage-platform
 translationKey: manage-platform
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: how to add a platform to Corneta
+primaryQuery: "how to add a platform in Corneta"
 related:
   - help_streaming_keys_and_urls_en
-  - help_quality_modes_en
-  - help_first_stream_en
+  - help_sign_in_accounts_en
+  - help_live_screen_en
+  - guide_multistream_upload_speed_en
 sources:
-  - title: Corneta platforms screen
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Platforms screen"
     kind: internal
     repoPath: src/screens/PlatformsScreen.tsx
-    reviewedAt: 2026-10-20
+    reviewedAt: 2026-12-28
+  - title: "Settings of each platform"
+    kind: internal
+    repoPath: src/screens/platforms/PlatformDetails.tsx
+    reviewedAt: 2026-12-28
+  - title: "Platforms Corneta knows"
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup-en
-    alt: "Twitch destination open on the Platforms screen, with the key in Windows Credential Manager and the Test the server button."
-    caption: "The test checks whether the server answers. The key only proves itself when the stream goes live."
-  - baseName: corneta-platform-destinations-en
-    alt: "Platforms screen with Twitch and YouTube set up independently and ready for the stream."
-    caption: "Each destination has its own state. Pausing one doesn't take the others down."
+  - baseName: corneta-platform-list-en
+    alt: "The Platforms screen with Twitch, YouTube, Kick and TikTok on, each with a drag handle, a switch and an arrow."
+  - baseName: corneta-platform-picker-en
+    alt: "The window to choose a platform, with Twitch, YouTube, Facebook, Kick and a custom server, and TikTok, X and Instagram marked experimental."
+  - baseName: corneta-platform-open-en
+    alt: "Twitch open on the Platforms screen: key kept in the vault, change it, delete it, test the server and take it off the list."
+  - baseName: corneta-live-row-menu-en
+    alt: "YouTube's menu open on the Live screen: pause just this one, open the channel, its own title and tags, and the sending numbers."
+  - baseName: corneta-live-add-platform-en
+    alt: "The button that adds a platform mid-stream, with TikTok on the list of those that can join."
+  - baseName: corneta-profiles-en
+    alt: "Two profiles at the top of the Platforms screen, with the vertical-only one chosen and the three-dot menu."
 ---
+
+Every place you stream to is a row on this list. Here you turn each one on or off and test it.
+
+<Where path="Platforms" />
+
+<ContentImage baseName="corneta-platform-list-en" />
+
+<Pins>
+
+1. Adds a platform.
+2. Drag to change the order of the list.
+3. Turns it on or off for the next stream. When off, it keeps its key and settings.
+4. Opens its settings.
+5. Creates another profile, with another set of platforms.
+
+</Pins>
+
+<Words names="key server rtmp upload">
+
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
+- **RTMP** The common way to send live video from one program to another. RTMPS does the same, with the path protected.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+
+</Words>
 
 ## Add a platform
 
-1. Open **Platforms**.
-2. Click **Add**.
-3. Choose the platform: Twitch, YouTube, Kick, Facebook, TikTok, X, Instagram
-   or **Custom RTMP**. TikTok, X and Instagram are still experimental.
-4. Paste the stream key and click **Paste and save**.
-5. If the **Server URL** field shows up, paste the `rtmp://` or `rtmps://`
-   address shown in the platform's dashboard.
+<Steps>
 
-Corneta stores the stream key in Windows Credential Manager, macOS Keychain or the Linux Secret Service. The configuration
-file doesn't carry that key.
+### Pick one
 
-## Test the server before the stream
+<ContentImage baseName="corneta-platform-picker-en" />
 
-Open the destination and click **Test the server**. The test checks whether the
-platform's server answers at the address you entered. It doesn't check the key:
-a wrong or expired key only shows up when the stream goes live.
+The little flask marks the experimental ones: TikTok, X and Instagram work, but may still change or fail. **Custom RTMP** takes any RTMP or RTMPS server.
 
-<ContentImage baseName="corneta-platform-key-setup-en" />
+### Connect it
 
-If the result says **Couldn't find** or **No answer**, check the server URL in
-the platform's dashboard and your network.
+Twitch, YouTube and Kick sign in [with your account](/en/help/platforms/sign-in-accounts). The others ask for a key. [Where to find each one's key](/en/help/platforms/streaming-keys-and-urls).
 
-The **Ready** badge doesn't depend on the test. It appears when the destination
-has a name, a valid URL and a key in the system vault.
+### Test it
 
-<ContentImage baseName="corneta-platform-destinations-en" />
+<ContentImage baseName="corneta-platform-open-en" />
 
-## Pause or resume during the stream
+<Pins>
 
-On the **Live** screen, use **Pause** on the destination that needs to drop out.
-Twitch can stay on air while Kick is paused, for example. Use **Resume** to open
-that output again.
+1. Changes the saved key.
+2. Deletes the key from the vault.
+3. Checks whether the platform's server answers.
+4. Name and server address.
+5. Takes the platform off the list. For ten seconds, **Undo** brings everything back.
 
-If the platform refuses the key, that destination shows **The platform turned
-down your stream key** and the others stay on air. Paste the new key in
-**Platforms** and click **Try again** on the **Live** screen.
+</Pins>
 
-Pausing doesn't delete the key or the settings. Removing does something else: it
-takes the destination out of the active profile.
+The test only looks at the server. [A rehearsal](/en/help/getting-started/rehearsal) checks your Twitch key and, with the account connected, YouTube too. On the others, the key is only proven once the stream starts.
 
-## Remove a platform
+</Steps>
 
-On the **Platforms** screen, open the destination and click **Remove**. It goes
-away right away; if that was a mistake, click **Undo** in the notice that
-appears. Do this outside the stream. If you just won't use the platform today,
-turn the destination off instead of removing it.
+## Change just one while live
 
-To delete only the stream key, use the **Remove** button next to the saved stream key and confirm with **Remove it for real?**.
+<ContentImage baseName="corneta-live-row-menu-en" />
 
-## If the card isn't ready
+<Pins>
 
-| Signal        | What it usually is                          | Next step                                     |
-| ------------- | ------------------------------------------- | --------------------------------------------- |
-| Paste the key | There's no stream key stored                | Get a new key from the platform's dashboard   |
-| No URL        | The destination has no ingest server        | Paste a valid `rtmp://` or `rtmps://` URL     |
-| Bad URL       | A web page was pasted into the ingest field | Copy the RTMP/RTMPS server, not the dashboard |
-| No name       | The destination was left without a name     | Give the destination a name right on the card |
+1. Each platform has its own menu.
+2. Stops sending to that one only. To resume, pick **Bring this one back**.
+3. Opens your page there.
+4. Changes the title on that platform alone. On Twitch and Kick, the tags too.
 
-<Callout label="Each platform sets its own rules" tone="limit">
-  The test confirms that the server answers. It doesn't check the key or clear
-  your account to go live. YouTube, for example, may require you to enable your
-  first stream in advance.
-</Callout>
+</Pins>
 
-If the field names are still mixed up in your head, see [stream key, ingest URL
-and OBS key](/en/help/platforms/streaming-keys-and-urls).
+Pausing really stops the feed: people watching on that platform see the stream drop. For a break with a notice screen everywhere, use [BE RIGHT BACK](/en/help/streaming-software/brb-screen).
+
+### Add one more mid-stream
+
+<ContentImage baseName="corneta-live-add-platform-en" />
+
+<Pins>
+
+1. Press here.
+2. Pick who joins. The ones already live keep going.
+
+</Pins>
+
+## Keep sets in profiles
+
+Each profile keeps its platforms, title and quality. It helps if your streams vary: a wide profile for Twitch and YouTube, another vertical-only one for TikTok.
+
+<ContentImage baseName="corneta-profiles-en" />
+
+<Pins>
+
+1. The chosen profile is the one that goes live.
+2. Rename or delete it here.
+
+</Pins>
+
+## If something goes wrong
+
+<Fixes>
+
+### It says “needs its key”
+
+Open the platform and paste the key, or sign in with the account.
+
+### It says “the server address isn't valid”
+
+The address starts with `rtmp://` or `rtmps://`. If you copied a link that opens in the browser, go back to the platform's dashboard and copy the server box.
+
+### The server doesn't answer
+
+Check your internet and the address. Some work or campus networks block streaming: try your phone's internet.
+
+### A platform refused the key mid-stream
+
+The others stay live. Paste a new key in **Platforms** and press **Try again** on the **Live** screen.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Is turning off the same as taking it off the list?
+
+No. Turning it off leaves the platform out and keeps everything for later. Taking it off the list deletes the platform from that profile.
+
+### Is there a limit of platforms?
+
+Corneta sets none. Your internet does, because each platform gets its own copy of the video. [How much upload you need](/en/guides/quality/multistream-upload-speed).
+
+### Can I have two channels on the same platform?
+
+Yes. Add the platform again and paste the other channel's key.
+
+### If one drops, do the others drop too?
+
+No. Each platform has its own connection, and the one that dropped tries to come back by itself.
+
+</Faq>

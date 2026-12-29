@@ -1,0 +1,151 @@
+---
+contentId: guide_what_is_multistream_en
+title: "What is multistreaming? How to stream on several platforms"
+description: "Multistreaming is the same stream on more than one platform at once. See the three ways to do it in drawings, how much internet it takes and the rules."
+summary: "Multistreaming, or simulcasting, is sending the same stream to two or more platforms at the same time. You can do it with a plugin in OBS, with a program on your PC or with a cloud service. Twitch, YouTube and Kick allow it, each with its own rules."
+locale: en
+collection: guides
+kind: guide
+category: multistream
+slug: what-is-multistream
+translationKey: what-is-multistream
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "what is multistreaming"
+related:
+  - guide_obs_multistream_en
+  - guide_local_vs_cloud_en
+  - guide_simulcasting_rules_en
+  - guide_multistream_upload_speed_en
+sources:
+  - title: "Simulcasting Guidelines FAQ, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Multistreaming and the Kick Partner Program, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/11091744-multistreaming-and-the-kick-partner-program
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "Pricing Plans, Restream"
+    kind: primary
+    url: https://restream.io/pricing
+    reviewedAt: 2026-12-28
+  - title: "obs-multi-rtmp releases"
+    kind: primary
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases
+    reviewedAt: 2026-12-28
+  - title: "Aitum Multistream releases"
+    kind: primary
+    url: https://github.com/Aitum/obs-aitum-multistream/releases
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-setup-pick-platforms-en
+    alt: 'Corneta''s first screen, "Where do you stream?", with Twitch, YouTube and Kick ticked and the button to go on with the 3.'
+---
+
+Multistreaming is the same stream on more than one platform at the same time. You play once, and people watch wherever they prefer.
+
+<Drawing name="same-live-everywhere" />
+
+<Words names="multistream obs upload cloud">
+
+- **Multistream** The same stream on more than one platform at the same time. Also called simulcast.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Cloud service** A website that gets your stream once and copies it to the other platforms.
+
+</Words>
+
+## The three ways, side by side
+
+<Drawing name="ways-to-multistream" />
+
+| What changes                 | Plugin in OBS               | Program on your PC                   | Cloud service                    |
+| ---------------------------- | --------------------------- | ------------------------------------ | -------------------------------- |
+| Internet it uses             | one upload per platform     | one upload per platform              | a single upload                  |
+| Price                        | free for the most used ones | Corneta is free                      | free up to a limit, then monthly |
+| If OBS closes                | the stream drops everywhere | Corneta holds it with a break screen | depends on the service           |
+| Where the video goes through | straight to the platform    | straight to the platform             | the service's servers            |
+
+To take your time deciding, see [local or cloud](/en/guides/multistream/local-vs-cloud) and [the tools compared](/en/guides/comparisons/multistream-tools).
+
+## How much internet you need
+
+When the upload leaves your PC, add up what each platform gets and keep some margin:
+
+<Drawing name="upload-budget" />
+
+Not sure how much you have? [Measure it and do the math](/en/guides/quality/multistream-upload-speed).
+
+## Is it allowed?
+
+On the three biggest gaming platforms, yes, with some care:
+
+<Drawing name="rules-by-platform" />
+
+[Read the full rules, with sources](/en/guides/multistream/simulcasting-rules).
+
+## How to start
+
+<Steps>
+
+### Start with two platforms
+
+Pick the ones you already use. A third one comes in later, once those two are steady.
+
+<ContentImage baseName="corneta-setup-pick-platforms-en" />
+
+<Pins>
+
+1. Press each platform that will get your stream.
+2. The button shows how many you picked and moves on.
+
+</Pins>
+
+### Connect and rehearse
+
+Corneta sets up OBS and tests the picture without anyone watching. [Follow the steps for your first stream](/en/help/getting-started/first-stream).
+
+### Talk to everyone
+
+The platforms' chats show up in one list, and a reply from you goes to all of them. [See how to turn the chat on](/en/help/chat-and-alerts/unified-chat-setup).
+
+</Steps>
+
+## Common questions
+
+<Faq>
+
+### Does multistreaming split my audience?
+
+Each platform counts only the people on it. In return, someone who uses just one of them can find you.
+
+### Do I need a powerful PC?
+
+Not always. When everyone gets the same picture, your PC compresses the video only once. [See how to lighten the load on a weak PC](/en/guides/quality/multistream-low-end-pc).
+
+### Are multistreaming and simulcasting the same thing?
+
+Yes. Twitch uses the word simulcast in its rules.
+
+### Can I include TikTok and Instagram?
+
+Yes, if your account is allowed to stream from a computer. Both want a vertical picture. See [going live on TikTok](/en/guides/multistream/tiktok-live-from-pc) and [going live on Instagram](/en/guides/multistream/instagram-live-from-pc).
+
+</Faq>

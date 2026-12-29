@@ -1,8 +1,8 @@
 ---
 contentId: help_obs_overlay_en
-title: "How to add the Corneta overlay as an OBS Browser Source"
-description: "Turn on Corneta's local overlay server, add alerts or chat to OBS as a Browser Source, and test position, size, sound and messages."
-summary: "Open Chat → Set up → Overlays, turn the feature on and use Add to OBS. Corneta creates a local Browser Source for chat or alerts, without sending the feed to an external server."
+title: "How to put chat and alerts on your stream with OBS"
+description: "Show chat, alerts or one highlighted message on your stream. Corneta creates the source in OBS with one button, already the size of your scene."
+summary: "In Overlays, pick Chat, Alerts or On-screen message and press Add to OBS. Corneta creates the Browser source in the open scene, the size of the canvas. Then send a test and check that it showed up. With another app, copy the address and paste it by hand."
 locale: en
 collection: help
 kind: help
@@ -10,68 +10,202 @@ category: chat-and-alerts
 slug: obs-browser-source-overlay
 translationKey: obs-browser-source-overlay
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-20
-reviewedAt: 2026-11-20
-productVersion: 0.17.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: add Corneta overlay Browser Source OBS
+primaryQuery: "how to add chat overlay to obs"
 related:
+  - help_overlay_styles_en
+  - help_counters_en
   - help_unified_chat_setup_en
-  - guide_unified_chat_rules_en
-  - help_obs_not_found_en
+  - guide_chat_alerts_obs_en
 sources:
-  - title: Corneta local overlay server
+  - title: "Simulcasting Guidelines FAQ, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Browser source, OBS"
+    kind: official
+    url: https://obsproject.com/kb/browser-source
+    reviewedAt: 2026-12-28
+  - title: "Corneta overlay pages"
     kind: internal
     repoPath: src-tauri/src/overlay.rs
-    reviewedAt: 2026-11-20
-  - title: Corneta overlay controls
+    reviewedAt: 2026-12-28
+  - title: "Overlays screen"
     kind: internal
-    repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-11-20
+    repoPath: src/screens/overlays/ObsAction.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat-en
-    alt: "Chat screen connected to Twitch, YouTube and Kick before setting up the overlay."
-    caption: "The overlay uses the same connected feed; first confirm where the messages come from in the private panel."
+  - baseName: corneta-overlay-panel-en
+    alt: "The Overlays screen with a preview of the chat on stream, the switch, ready styles, channel color and the Add to OBS button."
+  - baseName: corneta-overlay-which-chats-en
+    alt: "List of chats with a switch on each one to choose which appear on stream."
+  - baseName: corneta-overlay-bots-en
+    alt: "Who stays out of the overlay: commands, bots and people chosen by name."
+  - baseName: corneta-overlay-by-hand-en
+    alt: "Three steps to add the overlay by hand: a Browser source, the address to copy and the 1920 by 1080 size."
 ---
 
-## Turn on the overlay
+Chat shows up on a stream because OBS can display a web page inside a scene. That page is the **overlay**, and Corneta is what draws it.
 
-Applies to the installed app; the browser demo mode doesn't open the local server.
+<Drawing name="overlay-path" />
 
-1. Open **Chat → Set up → Overlays**.
-2. Turn on **Overlays for OBS**.
-3. Under **Alerts**, **Chat** or **Message highlight**, click **Add to OBS**.
-4. In OBS, confirm the new **Browser Source** in the current scene.
-5. Position and resize the source.
-6. Go back to Corneta and use the test button.
+<Words names="obs overlay browser scene source">
 
-<ContentImage baseName="corneta-unified-chat-en" />
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Overlay** What shows on top of the game on your stream: chat, alerts, a counter.
+- **Browser source** A web page inside OBS. It's how the chat and the alerts get onto your stream.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Source** Each piece of an OBS scene: the game, the camera, an image.
 
-## Adjust before the stream
+</Words>
 
-For alerts, set position, scale, duration, sound and followers. For chat, adjust font size, maximum messages, badges, platform icon, commands and the time before messages fade out. For **Message highlight**, choose position, theme, scale and whether the card stays on screen until you clear it (`Esc` or the highlight button in Chat, pop-out chat or Deck). If a highlighted message is removed by moderation, Corneta clears it from the screen on its own.
+## Step by step
 
-The URL uses loopback and the configured local port. Don't swap it for a public IP or open the port on your router.
+<Steps>
 
-## If it doesn't show up
+### Open your stream's scene in OBS
 
-| Symptom                     | How to confirm               | Fix                                             |
-| --------------------------- | ---------------------------- | ----------------------------------------------- |
-| source doesn't exist in OBS | look in the current scene    | click **Add to OBS** again                      |
-| empty frame                 | send a test from Corneta     | refresh the Browser Source cache                |
-| URL doesn't open            | check that the overlay is on | turn it off and on again, and check the port    |
-| no sound                    | test audio monitoring in OBS | turn on sound and the source's audio properties |
+The overlay goes into whichever scene is open. Pick your game scene before you go on.
 
-If it still fails, write down the port and the message. Don't share your alert sources' tokens.
+### Pick the overlay and add it to OBS
+
+<Where path="Overlays" />
+
+<ContentImage baseName="corneta-overlay-panel-en" />
+
+<Pins>
+
+1. Turns the overlay on and off on stream.
+2. Changes the style. There are 61 ready to use.
+3. Your channel's color.
+4. Opens every appearance setting.
+5. Creates the source in OBS, the size of the scene.
+6. Position, text size, test and address.
+
+</Pins>
+
+### Send a test
+
+Open **More settings** and press **Send a test**. The sample message shows up in OBS right after. If you're already live, Corneta asks first, because viewers will see it too.
+
+</Steps>
+
+## Which overlay to use
+
+<Drawing name="overlay-kinds" />
+
+You can use more than one at the same time. [See how the counter works](/en/help/chat-and-alerts/counters).
+
+## Where to put it on screen
+
+The overlay sits on top of the game. Pick a corner that hides nothing important:
+
+<Drawing name="overlay-place" />
+
+## Choose what viewers see
+
+You read every chat in Corneta. On stream, you can show just some of them.
+
+<Where path="Overlays > Chat > More settings" />
+
+<ContentImage baseName="corneta-overlay-which-chats-en" />
+
+<Pins>
+
+1. Off, this platform's chat leaves the stream. You keep reading it.
+
+</Pins>
+
+<Callout tone="warning" label="If you stream on Twitch">
+
+Its [simulcasting rules](https://help.twitch.tv/s/article/simulcasting-guidelines) don't allow a chat that merges other platforms on your Twitch stream. Since OBS sends the same picture everywhere, leave only the Twitch chat on.
+
+</Callout>
+
+In the editor, open **Message** and then **Who doesn't show up** to hide commands and bots:
+
+<ContentImage baseName="corneta-overlay-bots-en" />
+
+<Pins>
+
+1. Messages that start with !.
+2. Nightbot and other known bots.
+3. Anyone, by their name in chat.
+
+</Pins>
+
+## Adding it by hand
+
+Use this in Streamlabs Desktop, XSplit or any app with a browser source. It's under **More settings**, on the **Address to add by hand** button.
+
+<ContentImage baseName="corneta-overlay-by-hand-en" />
+
+<Pins>
+
+1. Copies the address. It only opens on this PC.
+
+</Pins>
+
+In OBS, the Browser source looks like this:
+
+<Drawing name="obs-browser-source" />
+
+## If something goes wrong
+
+<Fixes>
+
+### The overlay is empty
+
+With no new messages, there's nothing to show. Send a test. If the test doesn't show up either, check that the source is above the game in the OBS source list.
+
+### On a Mac, Corneta asks you to close and reopen OBS
+
+It happens with the first Browser source of an OBS. Close and open OBS once, and the overlay appears.
+
+### On Linux, OBS has no Browser source
+
+The Ubuntu and Debian packages come without it. Install OBS from Flathub or, on Ubuntu, from the official OBS PPA.
+
+### The alert shows up with no sound
+
+Its sound goes through the **Audio Mixer** in OBS. Check whether the alerts source is muted or turned down. To hear it in your headphones too, open **Advanced Audio Properties** and choose **Monitoring Enabled** for that source.
+
+### The overlay is only in one scene
+
+Open the other scene in OBS and, under **More settings**, press **Add to the current OBS scene**.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Do I need one overlay per platform?
+
+No. One chat overlay brings together every platform you leave on.
+
+### Can I close Corneta after adding it to OBS?
+
+No. The page comes from Corneta. With Corneta closed, the overlay disappears from the scene.
+
+### Can I change its place and size?
+
+Yes. Under **More settings** you choose the position and the text size. In OBS, you can also drag the source, like any other.
+
+### How do I show just one message?
+
+Turn on **On-screen message** and add it to OBS. Then, in chat, press **Show on stream** on the message you want.
+
+</Faq>

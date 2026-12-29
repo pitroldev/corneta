@@ -1,0 +1,131 @@
+---
+contentId: help_shortcuts_en
+title: "Corneta hotkeys: pause and mark moments while you play"
+description: "Pick keys to pause, mark a moment and change the counter. They work over a full-screen game and with Corneta's window closed."
+summary: "In Settings → Shortcuts, press Choose next to the action and type the combination. It needs Ctrl, Alt or Shift. Hotkeys work over a full-screen game and with Corneta's window closed. Inside Corneta, hold Alt to see the key of each button."
+locale: en
+collection: help
+kind: help
+category: during-the-stream
+slug: shortcuts
+translationKey: shortcuts
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "hotkey to mark a moment on stream"
+related:
+  - help_phone_deck_en
+  - help_live_screen_en
+  - help_counters_en
+  - help_chat_over_game_en
+sources:
+  - title: "Global hotkeys"
+    kind: internal
+    repoPath: src/lib/shortcuts.ts
+    reviewedAt: 2026-12-28
+  - title: "Keys shown on the buttons"
+    kind: internal
+    repoPath: src/lib/keyTips.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-shortcuts-en
+    alt: "The shortcut list: start or stop the stream with Ctrl+Alt+L, while mark, BE RIGHT BACK and counter are still to be chosen."
+  - baseName: corneta-shortcuts-alt-held-en
+    alt: "The Live screen with the Alt key held: the menu icons turn into the numbers 1 to 8, and the GO LIVE button shows Ctrl+Alt+L."
+    caption: "With Alt held, the menu shows each screen's number. Alt+2 opens Chat."
+---
+
+A hotkey is a key combination that works without leaving the game. Three come ready:
+
+<Drawing name="hotkeys" />
+
+## Choose your own keys
+
+<Where path="Settings > Shortcuts" />
+
+<ContentImage baseName="corneta-shortcuts-en" />
+
+<Pins>
+
+1. A hotkey already picked. The pencil changes it, the X removes it.
+2. Press it and type the combination you want.
+3. The keys that only work inside Corneta.
+
+</Pins>
+
+## The ones that work in the middle of a game
+
+| What it does                 | Default key |
+| ---------------------------- | ----------- |
+| **Start or stop the stream** | Ctrl+Alt+L  |
+| **Mark moment**              | You choose  |
+| **BE RIGHT BACK / I'm back** | You choose  |
+| **Add 1 to the counter**     | You choose  |
+| **Take 1 from the counter**  | You choose  |
+| **Chat over the game**       | Ctrl+Alt+H  |
+| **Move chat to next corner** | Ctrl+Alt+Y  |
+
+To stop the stream with the hotkey, press it twice within 5 seconds. The first press only warns you.
+
+<Callout tone="note" label="Tip">
+
+Pick keys your game doesn't use. Ctrl+Alt with a letter is almost always free, and many keyboards and mice let you store the combination on a single button.
+
+</Callout>
+
+## The ones that work inside Corneta
+
+Hold **Alt** for a moment. Each button shows its key, so there's nothing to memorize.
+
+<ContentImage baseName="corneta-shortcuts-alt-held-en" />
+
+| Key            | What it does                |
+| -------------- | --------------------------- |
+| Alt+1 to Alt+8 | Changes screens             |
+| Ctrl and +     | Makes the text bigger       |
+| ?              | Opens the list of shortcuts |
+
+On a Mac, use Option (⌥) for Alt and Command (⌘) for Ctrl.
+
+## If something goes wrong
+
+<Fixes>
+
+### It says the hotkey is already in use
+
+Another program took that combination first. Choose another one, or free it in that program.
+
+### The hotkey does nothing in the game
+
+**Mark moment** and **BE RIGHT BACK** only work while you're live. If nothing happens even then, try it outside the game. Did it work? Then the game is holding on to that combination: choose another one.
+
+### I'm on Linux and can't pick the key
+
+On Wayland, the system takes care of hotkeys. Use **Enable desktop shortcuts** and pick the keys there.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Can I use a Stream Deck?
+
+Yes. Make its button press the combination you picked here. Without one, you can use [your phone](/en/help/during-the-stream/phone-deck).
+
+### Does the hotkey work with Corneta minimized?
+
+It does, and with the window closed too, as long as it's near the clock.
+
+</Faq>

@@ -1,0 +1,179 @@
+---
+contentId: help_live_screen
+title: "A tela Ao vivo: o que dá pra fazer durante a live"
+description: "Pause todas ou uma só, responda o chat, coloque outra plataforma no ar e encerre sem sustos. Pra que serve cada botão da tela Ao vivo."
+summary: "Com a live no ar, a tela Ao vivo mostra cada plataforma numa linha e o chat ao lado. Dali você pausa, marca momentos, responde, põe ou tira uma plataforma e encerra. Fechar a janela não derruba a live. Quem encerra é o botão Cortar transmissão."
+locale: pt-BR
+collection: help
+kind: help
+category: during-the-stream
+slug: live-screen
+translationKey: live-screen
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "como controlar a live em várias plataformas ao mesmo tempo"
+related:
+  - help_stream_statuses
+  - help_phone_deck
+  - help_brb_screen
+  - help_shortcuts
+sources:
+  - title: "Live screen on air"
+    kind: internal
+    repoPath: src/screens/golive/OnAir.tsx
+    reviewedAt: 2026-12-28
+  - title: "One row per platform"
+    kind: internal
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "End of the stream"
+    kind: internal
+    repoPath: src/screens/golive/Ended.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-live-on-air
+    alt: "Tela Ao vivo com a live no ar: estado e público de cada plataforma, chat ao lado, folga do PC e os botões de pausa, momento e cortar."
+  - baseName: corneta-live-paused
+    alt: "Faixa amarela de pausa com a tela do JÁ VOLTO, o tempo parado, o microfone mudo e o botão Voltei!"
+  - baseName: corneta-live-row-menu
+    alt: "Menu do YouTube aberto na tela Ao vivo, com pausar só essa, abrir o canal, título e tags só daqui e os números do envio."
+  - baseName: corneta-live-add-platform
+    alt: "Botão de adicionar plataforma no meio da live, com o TikTok na lista de quem pode entrar."
+  - baseName: corneta-live-ended
+    alt: "Resumo da live que acabou, com pico, média, mensagens, seguidores, três momentos com foto e o gráfico de público."
+  - baseName: corneta-live-come-back
+    alt: "Aviso de que a live do YouTube ainda está aberta, com os botões Voltar nela, Criar outra e Encerrar."
+---
+
+Com a live no ar, você cuida de tudo por esta tela.
+
+<ContentImage baseName="corneta-live-on-air" />
+
+<Pins>
+
+1. Como está cada plataforma. [O que cada aviso quer dizer](/help/troubleshooting/stream-statuses).
+2. As opções só daquela plataforma.
+3. Se o PC está dando conta.
+4. Põe a tela de pausa em todas de uma vez.
+5. Guarda este minuto, pra você cortar depois.
+6. Encerra em todas as plataformas.
+7. Responde o chat de todas juntas ou de uma só.
+
+</Pins>
+
+## Fazer uma pausa
+
+<ContentImage baseName="corneta-live-paused" />
+
+<Pins>
+
+1. Tira a tela de pausa e volta pra live.
+
+</Pins>
+
+Aperte **JÁ VOLTO** pra beber uma água ou atender a porta. Quem assiste vê a tela de pausa, e o seu microfone fica mudo. O menu da Corneta fica amarelo em qualquer tela, pra você não esquecer que está pausado.
+
+Se o OBS fechar, [essa mesma tela entra sozinha](/help/streaming-software/brb-screen).
+
+## Mexer em uma plataforma só
+
+<ContentImage baseName="corneta-live-row-menu" />
+
+<Pins>
+
+1. Abre as opções dela.
+2. Para de mandar só pra essa. As outras seguem no ar.
+3. Mostra o canal como o público vê.
+4. Troca o título só ali. Na Twitch e na Kick, as tags também.
+
+</Pins>
+
+Pra trazer de volta, abra o mesmo menu e aperte **Voltar com essa**. Numa pausa longa, a plataforma pode encerrar a live por conta dela.
+
+## Entrar em mais uma no meio da live
+
+<ContentImage baseName="corneta-live-add-platform" />
+
+<Pins>
+
+1. Mostra as plataformas que ficaram de fora.
+2. Escolha uma e ela entra. Quem já está no ar não cai.
+
+</Pins>
+
+Quer uma que ainda não está na lista? Use **Outra plataforma**.
+
+## Encerrar
+
+Aperte **Cortar transmissão** duas vezes. A segunda precisa vir em até 5 segundos, pra ninguém encerrar sem querer.
+
+Logo depois aparece o resumo:
+
+<ContentImage baseName="corneta-live-ended" />
+
+<Pins>
+
+1. Corta os melhores momentos marcados na tela.
+2. Faz a imagem com os seus números.
+3. Abre o [relatório completo](/help/reports-and-data/post-live-report).
+4. Volta pra tela de preparar uma live.
+
+</Pins>
+
+## Se der errado
+
+<Fixes>
+
+### Fechei a janela sem querer
+
+A live continua no ar. A Corneta fica perto do relógio: clique no ícone dela pra abrir de novo.
+
+### A live do YouTube caiu e continua aberta lá
+
+<ContentImage baseName="corneta-live-come-back" />
+
+<Pins>
+
+1. Continua na mesma live, com quem ficou esperando.
+2. Encerra aquela e começa uma nova.
+3. Encerra e pronto.
+
+</Pins>
+
+A escolha fica disponível por uma hora. Depois disso a Corneta encerra a que ficou aberta.
+
+### Apareceu “PC sem fôlego”
+
+O PC não está dando conta. Feche o que não estiver usando, a começar pelas abas do navegador. [O que mais fazer](/guides/quality/why-stream-lags).
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Marcar um momento aparece pra quem assiste?
+
+Não na sua imagem. O momento vai pro relatório, e a Twitch também recebe um marcador no vídeo, se você entrou com a conta.
+
+### Dá pra mudar o título com a live no ar?
+
+Dá. Aperte **Mudar**, ao lado do título. [Veja como](/help/platforms/title-tags-category).
+
+### Dá pra controlar sem sair do jogo?
+
+Sim, [pelo celular](/help/during-the-stream/phone-deck) ou [por atalhos do teclado](/help/during-the-stream/shortcuts).
+
+</Faq>

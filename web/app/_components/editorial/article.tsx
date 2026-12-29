@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { InfoIcon } from "@/app/_components/icons";
 import { cn } from "@/app/_components/ui";
 import type { TocItem } from "@/lib/editorial/types";
+import { Unbroken } from "./unbroken";
 
 export interface EditorialMetaItem {
   label: string;
@@ -59,8 +60,12 @@ export function EditorialArticleHeader({
         <div className="editorial-article-header__copy">
           {breadcrumbs}
           <p className="editorial-article-header__label">{label}</p>
-          <h1 id={headingId}>{title}</h1>
-          <p className="editorial-article-header__summary">{summary}</p>
+          <h1 id={headingId}>
+            <Unbroken>{title}</Unbroken>
+          </h1>
+          <p className="editorial-article-header__summary">
+            <Unbroken>{summary}</Unbroken>
+          </p>
           {notice ? (
             <div className="editorial-article-header__notice">{notice}</div>
           ) : null}
@@ -168,10 +173,50 @@ export function EditorialRelated({
           <li key={item.href}>
             <Link href={item.href} data-telemetry-cta="content_related">
               {item.label ? <span>{item.label}</span> : null}
-              <strong>{item.title}</strong>
+              <strong>
+                <Unbroken>{item.title}</Unbroken>
+              </strong>
               {item.summary ? <small>{item.summary}</small> : null}
               <b aria-hidden="true">→</b>
             </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export interface EditorialSourceItem {
+  href: string;
+  title: string;
+  /** When the page was last read against the article, already in the reader's language. */
+  checked?: string;
+}
+
+/** The outside pages an article was checked against, so its numbers can be verified. */
+export function EditorialSources({
+  title,
+  items,
+  headingId = "editorial-sources-title",
+}: {
+  title: string;
+  items: readonly EditorialSourceItem[];
+  headingId?: string;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <section className="editorial-sources" aria-labelledby={headingId}>
+      <h2 id={headingId}>{title}</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.href}>
+            <a href={item.href} rel="noopener noreferrer" target="_blank">
+              {item.title}
+            </a>
+            <small>
+              {new URL(item.href).hostname.replace(/^www\./, "")}
+              {item.checked ? ` · ${item.checked}` : null}
+            </small>
           </li>
         ))}
       </ul>
@@ -189,7 +234,7 @@ export function EditorialCallout({
   children: ReactNode;
 }) {
   return (
-    <aside className="editorial-callout" data-tone={tone}>
+    <aside className="editorial-callout" data-tone={tone} aria-label={label}>
       <InfoIcon />
       <div>
         <strong>{label}</strong>

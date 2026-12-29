@@ -1,0 +1,181 @@
+---
+contentId: guide_best_obs_settings_en
+title: "Best OBS settings for streaming: values to copy"
+description: "The OBS bitrate, keyframe, encoder, resolution, FPS and audio that work for Twitch, YouTube and Kick at the same time, and where each setting is."
+summary: "In OBS, use your graphics card as the encoder, CBR, 6000 Kbps, a 2 second keyframe, 1920×1080 at 60 FPS and 48 kHz audio at 160 Kbps. These values work for Twitch, YouTube and Kick with a single video. If it blurs or stutters, go down to 1080p30 or 720p60."
+locale: en
+collection: guides
+kind: guide
+category: quality
+slug: best-obs-settings
+translationKey: best-obs-settings
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "best OBS settings for streaming"
+related:
+  - guide_twitch_youtube_kick_bitrate_en
+  - guide_resolution_and_fps_en
+  - guide_live_stream_encoders_en
+  - guide_dropped_frames_en
+sources:
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Hardware encoding, OBS"
+    kind: official
+    url: https://obsproject.com/kb/hardware-encoding
+    reviewedAt: 2026-12-28
+  - title: "Settings the app suggests for OBS"
+    kind: internal
+    repoPath: src/lib/quality.ts
+    reviewedAt: 2026-12-28
+  - title: "Measured scores"
+    kind: internal
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-quality-obs-guide-en
+    alt: "The guide to the right quality in OBS, with encoder, CBR, bitrate, 2-second keyframes and resolution to copy."
+---
+
+Copy the values, test them with your game, and only then change what bothers you.
+
+<Words names="obs bitrate fps resolution encoder keyframe">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Resolution** The size of the picture, in pixels. 1080p is 1920 by 1080. 720p has less than half as many.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Keyframe** A whole picture, sent every now and then. Between one and the next, only what changed goes out.
+
+</Words>
+
+## The values
+
+<Facts>
+
+- **Graphics card** Encoder: NVENC, AMD or Intel. It leaves the processor free for the game.
+- **6000 Kbps** Bitrate. It's what Twitch recommends for 1080p60, and it fits the others.
+- **CBR** Rate control. It's what all three platforms ask for.
+- **2 seconds** Keyframe interval. All three ask for this one too.
+- **1080p at 60** A 1920×1080 resolution and 60 FPS. All three accept it.
+- **48 kHz and 160 Kbps** Audio. It's the most audio Twitch accepts.
+
+</Facts>
+
+## Where each one is
+
+<Steps>
+
+### Video: the Output tab
+
+<Where app="OBS" path="Settings > Output" />
+
+<Drawing name="obs-output-settings" />
+
+The keyframe interval only shows up in **Advanced** mode.
+
+### Size and FPS: the Video tab
+
+<Where app="OBS" path="Settings > Video" />
+
+<Drawing name="obs-video-settings" />
+
+The base resolution is the size of your workbench. Leave it as it is.
+
+### Sound: the Audio tab
+
+<Where app="OBS" path="Settings > Audio" />
+
+<Drawing name="obs-audio-settings" />
+
+**Audio Bitrate** is in the **Output** tab, in the audio part. Set it to 160.
+
+### Test it on your heaviest scene
+
+Play for a few minutes with OBS streaming. Then check that the three counters in [Stats](/en/guides/quality/dropped-frames) stood still.
+
+</Steps>
+
+## What to change when it isn't good
+
+| What happens                    | Change to                                           |
+| ------------------------------- | --------------------------------------------------- |
+| The picture blurs in the action | 1080p at 30 FPS, with the same 6000 Kbps            |
+| The game or the stream stutters | 720p at 60 FPS, or 1080p at 30                      |
+| Your internet can't keep up     | 720p at 60 FPS with 4500 Kbps                       |
+| Your PC has no graphics card    | x264 on **veryfast**, 720p at 30 FPS with 3000 Kbps |
+
+[How to choose resolution and FPS](/en/guides/quality/resolution-and-fps).
+
+<Drawing name="one-change" />
+
+## Why the keyframe has to be 2 seconds
+
+<Drawing name="keyframes" />
+
+## With Corneta open
+
+It reads what your OBS sends and shows the values for the platforms you turned on.
+
+<Where path="Quality > See the full OBS guide" />
+
+<ContentImage baseName="corneta-quality-obs-guide-en" />
+
+## If something goes wrong
+
+<Fixes>
+
+### OBS warns: encoding overloaded
+
+Check that the encoder is the graphics card one. If it already is, cap the game's FPS and take the stream down to 30 FPS.
+
+### The platform complains about the keyframe interval
+
+It's at 0, which means automatic. Type 2.
+
+### The picture came out smaller than the screen
+
+Open **Video** and leave **Output (Scaled) Resolution** at 1920×1080.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Do I need to change the preset, from P1 to P7?
+
+No. Leave the one it comes with. In [our test](/en/guides/quality/bitrate-quality-test) the score went from 55 on P1 to 57 on P7: you can't see the difference.
+
+### Can I go over 6000 Kbps?
+
+Without Twitch, yes. Kick takes up to 8,000 and YouTube recommends 17,000 at 1080p60. [See it platform by platform](/en/guides/quality/twitch-youtube-kick-bitrate).
+
+### Is HEVC or AV1 worth it?
+
+Only if you stream just to YouTube. They do more with the same bitrate, but Twitch and Kick ask for H.264.
+
+</Faq>

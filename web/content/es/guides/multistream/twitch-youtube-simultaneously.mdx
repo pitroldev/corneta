@@ -1,8 +1,8 @@
 ---
 contentId: guide_twitch_youtube_simultaneously_es
 title: "Cómo transmitir en Twitch y YouTube al mismo tiempo"
-description: "Configura Twitch y YouTube como salidas independientes desde OBS, calcula la subida que necesitas y revisa las reglas vigentes de transmisión simultánea."
-summary: "Puedes enviar el mismo stream a Twitch y YouTube al mismo tiempo. Prepara las dos cuentas, suma los bitrates y usa un destino distinto para cada clave de transmisión."
+description: "Habilita el stream en YouTube, conecta las dos cuentas, ajusta la imagen y la miniatura, ensaya sin público y sal en las dos con un solo botón."
+summary: "Twitch y YouTube lo permiten. Habilita el stream en YouTube con un día de anticipación, conecta las dos cuentas en Corneta y apunta OBS a ella. La misma imagen, 1080p a 60 FPS con 6000 kbps, sirve para las dos y pide unos 15 Mbps de subida con margen."
 locale: es
 collection: guides
 kind: guide
@@ -10,113 +10,184 @@ category: multistream
 slug: twitch-youtube-simultaneously
 translationKey: twitch-youtube-simultaneously
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
-    environment: Windows 11
-reviewIntervalDays: 90
+reviewIntervalDays: 60
 experimental: false
-primaryQuery: cómo transmitir en Twitch y YouTube al mismo tiempo
+primaryQuery: "cómo transmitir en Twitch y YouTube al mismo tiempo"
 related:
-  - guide_obs_multistream_es
-  - guide_multistream_upload_speed_es
-  - help_manage_platform_es
+  - guide_twitch_youtube_kick_es
+  - guide_simulcasting_rules_es
+  - help_rehearsal_es
+  - guide_twitch_youtube_kick_bitrate_es
 sources:
-  - title: Twitch Simulcasting Guidelines FAQ
+  - title: "Simulcasting Guidelines FAQ, Twitch"
     kind: official
     url: https://help.twitch.tv/s/article/simulcasting-guidelines
-    reviewedAt: 2026-08-01
-  - title: YouTube Stream across platforms
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
     kind: official
-    url: https://support.google.com/youtube/answer/16404722
-    reviewedAt: 2026-08-01
-  - title: Corneta product reference
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "Title, cover and visibility of each platform"
     kind: internal
-    repoPath: web/PRODUCT.md
-    reviewedAt: 2026-09-07
+    repoPath: src/screens/golive/OwnInfo.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-es
-    alt: "Twitch y YouTube configurados como destinos independientes en la pantalla Plataformas."
-    caption: "Las dos plataformas reciben el mismo contenido, pero cada salida conserva su clave, su estado y su reconexión."
-  - baseName: corneta-quality-modes-es
-    alt: "Modos de calidad de Corneta con una estimación de subida para los destinos configurados."
-    caption: "La pantalla muestra cuánto necesitan las dos salidas y cuándo va a haber recodificación."
+  - baseName: corneta-setup-connect-platforms-es
+    alt: "El paso para conectar cada plataforma: Twitch entra con la cuenta, Kick busca la clave y Facebook tiene un campo para pegarla."
+  - baseName: corneta-setup-obs-point-es
+    alt: "Dos luces verdes y la última en amarillo, con el botón que configura OBS solo."
+  - baseName: corneta-title-cover-es
+    alt: "Opciones de YouTube: miniatura, título propio, pública, no listada o privada, y Corneta creando la transmisión sola."
+  - baseName: corneta-rehearsal-done-es
+    alt: "Resultado del ensayo: Twitch recibió, YouTube recibió con un aviso, Kick queda para el stream, y el botón para ensayar otra vez."
 ---
 
-## ¿Está permitido?
+Un solo stream, dos canales: quien prefiere Twitch lo ve en Twitch, y el video también queda guardado en YouTube.
 
-Sí. Twitch permite la transmisión simultánea a quien no tenga un acuerdo
-individual de exclusividad, y YouTube tiene su propia guía para transmitir en
-varias plataformas. Twitch exige que su experiencia no sea peor que en las demás
-y prohíbe usar tu stream de Twitch para mandar a la audiencia a ver el stream de
-la competencia.
+<Drawing name="two-channels" />
 
-Si firmaste un acuerdo individual, ese acuerdo vale más que cualquier guía
-pública. Lee el documento o contacta al soporte de la plataforma antes de salir
-en vivo.
+<Words names="obs multistream upload key bitrate">
 
-## Prepara las dos cuentas
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Multistream** El mismo stream en más de una plataforma a la vez. También lo llaman simulcast.
+- **Subida (upload)** La velocidad con la que tu internet envía datos hacia afuera. Es la que lleva el stream.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
 
-En YouTube, el canal tiene que estar verificado y con la transmisión en vivo
-habilitada. YouTube avisa que la primera activación puede tardar al menos 24
-horas, así que no lo dejes para el momento de pulsar **¡VAMOS EN VIVO!**
+</Words>
 
-En Twitch, copia la clave de transmisión vigente desde tu panel. No pongas
-ninguna de las dos claves en OBS: OBS le va a enviar una señal local a Corneta.
+## Paso a paso
 
-## Configura Twitch y YouTube
+<Steps>
 
-1. En Corneta, abre **Plataformas → Agregar plataforma**.
-2. Agrega Twitch, pega la clave de transmisión y usa **Probar el servidor**.
-3. Agrega YouTube. Con la cuenta conectada, Corneta puede crear la transmisión
-   cuando pulsas **¡VAMOS EN VIVO!**; si no, escribe los datos del evento.
-4. Confirma que los dos destinos aparezcan como **Lista**.
+### Habilita el stream en YouTube un día antes
 
-<ContentImage baseName="corneta-platform-destinations-es" />
+La primera vez, YouTube puede tardar hasta 24 horas en habilitarlo. Entra en [YouTube Studio](https://studio.youtube.com/), pulsa **Crear** y después **Transmitir en vivo**, y sigue el pedido de verificar el canal.
 
-## Revisa la subida y la calidad
+### Conecta las dos cuentas
 
-Con distribución local, la subida que necesitas es la suma de las dos salidas. Un
-destino a 6 Mbps y otro a 4 Mbps piden 10 Mbps solo de bitrate; todavía hace
-falta margen para las variaciones de la conexión. YouTube recomienda probar con
-entre 1,5 y 2 veces la suma como referencia de estabilidad.
+<ContentImage baseName="corneta-setup-connect-platforms-es" />
 
-<ContentImage baseName="corneta-quality-modes-es" />
+<Pins>
 
-Si la misma señal sirve para las dos, **Tal cual** evita una segunda
-recodificación. Si solo un destino tiene que cambiar, **Inteligente** adapta
-únicamente ese.
+1. Entra con tu cuenta de Twitch y con la de YouTube. Corneta trae la clave y conecta el chat.
+2. ¿Prefieres no entrar? Pega la clave aquí.
+3. Este enlace abre la página de la clave.
 
-## Haz un ensayo que valga
+</Pins>
 
-Prueba con el juego abierto, más cámara, audio, alertas y una escena con
-movimiento. Abre las dos páginas del stream en otro dispositivo y confirma el
-video y el sonido. Una prueba de velocidad por sí sola no reproduce el trabajo de
-un stream real.
+### Apunta OBS a Corneta
 
-## Durante el stream
+<ContentImage baseName="corneta-setup-obs-point-es" />
 
-- mantén una calidad equivalente en Twitch;
-- no pongas un código QR, un banner ni un comando del chat que mande a la
-  audiencia de Twitch al stream de la competencia;
-- sigue el bitrate y las reconexiones de cada destino;
-- si una plataforma se cae, intenta reconectar solo esa antes de cortar todo.
+<Pins>
 
-<Callout label="Cuándo tiene más sentido la nube" tone="limit">
-  Si tu subida no aguanta las dos salidas locales, un relay en la nube recibe
-  una sola señal y la replica desde allá. A cambio, pones un servicio externo en
-  el medio.
-</Callout>
+1. Un botón cambia el servidor y la clave de OBS.
 
-Usa la [calculadora de subida](/es/guides/quality/multistream-upload-speed) antes
-de elegir tus bitrates.
+</Pins>
+
+### Ajusta la imagen en OBS
+
+La misma imagen sirve para las dos: 1080p a 60 FPS, con 6000 kbps. Es el máximo de Twitch y el mínimo de YouTube en ese tamaño.
+
+<Drawing name="bitrate-ranges" />
+
+### Escribe el título y elige la miniatura
+
+El título va a las dos. Solo YouTube usa miniatura y deja elegir quién lo ve:
+
+<ContentImage baseName="corneta-title-cover-es" />
+
+<Pins>
+
+1. La miniatura del video.
+2. Un título solo para YouTube, si quieres.
+3. Quién puede verlo: todos, quien tenga el enlace o solo tú.
+4. Corneta crea la transmisión en YouTube sola.
+
+</Pins>
+
+### Ensaya sin que nadie lo vea
+
+Twitch lo recibe en modo de prueba, y YouTube recibe una transmisión privada.
+
+<ContentImage baseName="corneta-rehearsal-done-es" />
+
+<Pins>
+
+1. Llegó: imagen y sonido confirmados.
+2. Llegó, con un aviso para que lo corrijas antes.
+3. Esta plataforma no tiene modo de prueba.
+4. Repite las veces que quieras.
+
+</Pins>
+
+### Pulsa ¡VAMOS EN VIVO!
+
+Corneta abre el stream en las dos y avisa cuando cada canal empieza a recibir.
+
+</Steps>
+
+## Qué cambia en cada una
+
+| Qué cambia                  | Twitch           | YouTube                                      |
+| --------------------------- | ---------------- | -------------------------------------------- |
+| Título                      | hasta 140 letras | hasta 100 letras                             |
+| Juego o categoría           | sí               | no                                           |
+| Etiquetas                   | hasta 10         | no                                           |
+| Miniatura                   | no               | sí                                           |
+| Bitrate en 1080p60          | hasta 6000 kbps  | acepta más, 17 Mbps es lo recomendado        |
+| El video después del stream | queda un tiempo  | queda en el canal, si dura menos de 12 horas |
+
+## La regla con la que más se tropieza
+
+En Twitch, no invites al público a ver el stream en YouTube:
+
+<Drawing name="twitch-invite" />
+
+[Lee las reglas con sus fuentes](/es/guides/multistream/simulcasting-rules).
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Cuánta subida necesito?
+
+Unos 15 Mbps para las dos con 6000 kbps cada una, ya con el margen del 20 %. [Haz la cuenta con tu internet](/es/guides/quality/multistream-upload-speed).
+
+### ¿Puedo mandar mejor imagen a YouTube?
+
+Sí. YouTube acepta más bitrate que Twitch, y Corneta puede rehacer solo la imagen de Twitch. [Mira cuándo vale la pena](/es/guides/quality/copy-vs-transcode).
+
+### ¿Tengo que leer dos chats?
+
+No. Los mensajes de las dos llegan a la misma lista. [Conecta el chat unificado](/es/help/chat-and-alerts/unified-chat-setup).
+
+### Si una se cae, ¿se cae la otra?
+
+No. Cada plataforma tiene su envío, y la que se cayó intenta volver sola. [Mira qué revisar](/es/guides/multistream/one-platform-disconnected).
+
+</Faq>

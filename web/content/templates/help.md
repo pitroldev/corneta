@@ -42,14 +42,15 @@ evidence and fill in `publishedAt`, `author` and `reviewedBy`, following the
 [authorship contract](../README.md#identity-and-authorship). Do not attribute a
 review before it happens.
 
-Body order:
+The [shape of an article](../README.md#article-body) is the same for every kind. In a help
+article, also include:
 
-1. expected outcome;
-2. “applies to” and prerequisites;
-3. numbered steps with the expected state at the critical points;
-4. symptoms, causes, confirmation and fix;
+1. the expected outcome;
+2. what is needed before starting;
+3. the expected state at the critical points;
+4. symptoms and their fix;
 5. safe data to collect if the problem persists;
-6. an explicit warning about what never to share.
+6. an explicit warning about what never to share, when the task involves it.
 
 Use exactly the names visible in the tested version.
 

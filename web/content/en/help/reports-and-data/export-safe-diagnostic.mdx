@@ -1,8 +1,8 @@
 ---
 contentId: help_export_safe_diagnostic_en
-title: "How to export a safe diagnostics file for support"
-description: "Create Corneta's diagnostics file, check what it includes and share it with support without sending stream keys, chat messages or raw logs."
-summary: "Open Settings → General, find Data & diagnostics and use Export diagnostics. The file carries versions, a configuration summary and technical events; keys, chat, paths and raw logs stay out."
+title: "How to ask for help without showing your key or your channel"
+description: "Export a technical summary from Corneta with no keys, names or messages. What's in the file, where to send it and what to write to get help faster."
+summary: "Under Settings, Your data, press Export diagnostics and save the text file. It has the version, the system and a summary of your settings, with no key, channel, title or chat. Open it to check and send it along with what you were trying to do."
 locale: en
 collection: help
 kind: help
@@ -10,95 +10,114 @@ category: reports-and-data
 slug: export-safe-diagnostic
 translationKey: export-safe-diagnostic
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25T10:00
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: export safe diagnostics Corneta
+primaryQuery: "export corneta diagnostics"
 related:
+  - help_what_leaves_your_pc_en
+  - help_post_live_report_en
+  - guide_protect_stream_key_en
   - guide_why_stream_lags_en
-  - help_first_stream_en
 sources:
-  - title: Corneta diagnostic export command
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta diagnostic summary and technical events
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Diagnostic export"
+    kind: internal
+    repoPath: src-tauri/src/commands/desktop.rs
+    reviewedAt: 2026-12-28
+  - title: "Diagnostic summary"
     kind: internal
     repoPath: src-tauri/src/telemetry.rs
-    reviewedAt: 2026-10-25T10:00
-images: []
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-diagnostic-en
+    alt: "The Diagnostics row with the Export diagnostics and Open logs buttons."
+  - baseName: corneta-about-help-en
+    alt: "The About screen with the button to report a problem and the one that runs the first setup again."
 ---
 
-## Export the file
+Something went wrong and you want help? This file tells what Corneta saw, without telling who you are.
 
-1. Open **Settings**.
-2. In the **General** tab, find the **Data & diagnostics** section.
-3. Click **Export diagnostics**.
-4. Choose where to save `corneta-diagnostico.txt`.
-5. Open the file and check what's in it before attaching it to the ticket.
+<Drawing name="diagnostic-file" />
 
-Canceling the save window doesn't create or send a diagnostics file.
-Corneta also doesn't attach the diagnostics automatically. Technical events
-about the operation follow your telemetry preferences, without including the file.
+<Words names="key log">
 
-## What goes in
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Log** A program's diary: what it did and at what time.
 
-The file is built from a fixed set of fields:
+</Words>
 
-- Corneta version, operating system and architecture;
-- a configuration summary without names or credentials;
-- the state of your telemetry preferences;
-- schema version and build SHA;
-- structured technical events, with the failure code and stage.
+<Where path="Settings > Your data" />
 
-## What stays out
+<ContentImage baseName="corneta-data-diagnostic-en" />
 
-- the telemetry ID: the file marks the field as omitted;
-- stream keys, tokens and the WebSocket password;
-- channel names, stream title and chat messages;
-- images, audio and video from the stream;
-- local paths, computer name and IP as a property;
-- raw logs.
+<Pins>
 
-The telemetry ID helps match a technical event in PostHog, but it isn't
-needed for every request. If support asks for it, copy the **Telemetry ID** from
-the same **Data & diagnostics** section and send it in the ticket.
+1. Saves the summary to a text file.
+2. Opens the logs folder, which stays only on your PC.
 
-Logs stay local and have a separate command to open their folder. Don't send
-the whole folder unless someone from support explains which file they need and
-why.
+</Pins>
 
-## What to write with it
+Nothing is sent when you press it. The file only leaves your PC if you send it to someone.
 
-The diagnostics file can't guess what you saw. Add three lines to the ticket:
+It's plain text. Open it before sending if you want to check.
 
-1. what you were trying to do;
-2. the exact message that appeared;
-3. whether the failure hit every destination or just one.
+## How to ask for help
 
-If there's an **Error ID** or **Operation ID** on the Live screen, copy it as text.
-You don't need to send a screenshot of the whole panel.
+<Steps>
 
-## If you opened the file and saw something odd
+### Say what happened
 
-Don't share it. Keep a local copy, send the ticket without the attachment and say
-that the diagnostics file seems to contain unexpected data. Give the field name,
-not the value.
+Three lines are enough: what you tried to do, the message you got and whether it hit every platform or just one.
 
-<Callout label="Blur doesn't protect secrets" tone="important">
-  If you send a screenshot on your own, cut the field out of the frame before
-  you capture it. Don't rely on blur over a stream key, token or password.
+### Send it from the app
+
+<Where path="About" />
+
+<ContentImage baseName="corneta-about-help-en" />
+
+<Pins>
+
+1. Opens a request on GitHub with the technical summary already filled in.
+2. Redoes the first-time setup, which sometimes fixes it.
+
+</Pins>
+
+### Attach the file if they ask
+
+The GitHub request is public. Attach only the diagnostics, never the whole logs folder.
+
+</Steps>
+
+<Callout tone="warning" label="Screenshots can leak your key">
+
+Before sending a picture of your screen, crop out the key box. Blurring isn't enough: a blur can sometimes be undone.
+
 </Callout>
 
-To narrow down the cause before opening a ticket, use the guide [why your
-stream lags](/en/guides/quality/why-stream-lags).
+## Common questions
+
+<Faq>
+
+### I don't have a GitHub account. What now?
+
+It's free and only asks for an email. If you'd rather not create one, start with [why your stream lags](/en/guides/quality/why-stream-lags), which solves most cases.
+
+### I showed my key by accident. What do I do?
+
+Change the key on the platform right now. [See how on each one](/en/guides/security/protect-stream-key).
+
+</Faq>

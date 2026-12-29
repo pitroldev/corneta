@@ -1,0 +1,195 @@
+---
+contentId: help_title_tags_category_es
+title: "Cambiar título, juego y etiquetas en todas partes"
+description: "Escribe el título una vez y envíalo a Twitch, YouTube y Kick a la vez, antes o durante el stream. Mira dónde están etiquetas, miniatura y título de cada una."
+summary: "En la pantalla En vivo, escribe el título y elige el juego. Los dos van a Twitch y a Kick, y YouTube recibe el título. Al aire, pulsa Cambiar, escribe y envía. Cada plataforma también puede tener su propio título. Twitch y Kick aceptan etiquetas, y YouTube acepta miniatura."
+locale: es
+collection: help
+kind: help
+category: platforms
+slug: title-tags-category
+translationKey: title-tags-category
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "cambiar el título del stream en varias plataformas a la vez"
+related:
+  - help_youtube_automatic_es
+  - help_sign_in_accounts_es
+  - help_live_screen_es
+  - help_phone_deck_es
+sources:
+  - title: "Title, tags and cover of each platform"
+    kind: internal
+    repoPath: src/screens/golive/OwnInfo.tsx
+    reviewedAt: 2026-12-28
+  - title: "Titles used before"
+    kind: internal
+    repoPath: src/screens/golive/TitleField.tsx
+    reviewedAt: 2026-12-28
+  - title: "Limits of title and tags"
+    kind: internal
+    repoPath: src/platforms/twitch/index.ts
+    reviewedAt: 2026-12-28
+  - title: "Category of the open game"
+    kind: internal
+    repoPath: src/lib/gameCategory.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-title-used-before-es
+    alt: "El campo de título abierto con la lista de los usados antes: título, juego, fecha, pico de público y una X para quitarlo."
+  - baseName: corneta-live-change-title-es
+    alt: "Título y juego cambiándose con el stream al aire, con la lista de títulos usados antes y el botón para mandar."
+  - baseName: corneta-title-own-es
+    alt: "El título general arriba y, dentro de Twitch, un título propio con tres etiquetas."
+  - baseName: corneta-title-cover-es
+    alt: "Opciones de YouTube: miniatura, título propio, pública, no listada o privada, y Corneta creando la transmisión sola."
+  - baseName: corneta-category-suggestion-es
+    alt: "Corneta nota el juego abierto y pregunta si cambia la categoría del stream, con botones para dejarlo o cambiarla."
+---
+
+Escribes el título en un solo lugar y va a todas las plataformas conectadas.
+
+<Drawing name="one-title" />
+
+Para que funcione, [entra con tu cuenta](/es/help/platforms/sign-in-accounts) en cada plataforma. Solo con la clave, el título se sigue cambiando en su sitio.
+
+<Words names="tag category cover key">
+
+- **Etiquetas (tags)** Palabras cortas que agregas al stream para que lo encuentre quien busca ese tema.
+- **Categoría** El juego o el tema del stream. Por ahí mucha gente descubre canales nuevos.
+- **Miniatura** La imagen que la gente ve en la lista de videos antes de hacer clic.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+
+</Words>
+
+## Antes del stream
+
+<Where path="En vivo" />
+
+Escribe el título y el juego arriba en la pantalla. Van a las plataformas cuando pulsas **¡VAMOS EN VIVO!**. ¿Quieres cambiarlos ya, sin salir al aire? Usa **Enviar ya**.
+
+Al hacer clic en el campo aparecen los títulos que ya usaste:
+
+<ContentImage baseName="corneta-title-used-before-es" />
+
+<Pins>
+
+1. El campo del título.
+2. Elegir un título anterior completa también el juego. Al lado aparecen el día y el pico de público de ese stream.
+3. Quita el título de la lista.
+
+</Pins>
+
+## Durante el stream
+
+<ContentImage baseName="corneta-live-change-title-es" />
+
+<Pins>
+
+1. Pulsa **Cambiar** y escribe el título nuevo.
+2. Cambia el juego aquí.
+3. Lo envía a todas las plataformas conectadas.
+
+</Pins>
+
+También puedes hacerlo [desde el teléfono](/es/help/during-the-stream/phone-deck).
+
+## Un título solo para una plataforma
+
+Un ejemplo: en Twitch el título le habla a quien ya te sigue, y en YouTube ayuda a quien está buscando el juego.
+
+<ContentImage baseName="corneta-title-own-es" />
+
+<Pins>
+
+1. El título que vale para todas.
+2. Abre las opciones de esa plataforma.
+3. El título que solo recibe ella. Vacío, usa el general.
+4. Hasta 10 etiquetas, en Twitch y Kick. Escribe una y pulsa Enter.
+
+</Pins>
+
+### En YouTube, también la miniatura
+
+<ContentImage baseName="corneta-title-cover-es" />
+
+<Pins>
+
+1. Elige una imagen de tu PC. PNG, JPG, WebP o BMP.
+2. Un título solo para YouTube.
+3. Quién puede ver el stream.
+4. Activado, no tienes que abrir YouTube Studio. [Cómo funciona](/es/help/platforms/youtube-automatic).
+
+</Pins>
+
+## Qué acepta cada una
+
+| Campo             | Twitch                 | YouTube          | Kick                   |
+| ----------------- | ---------------------- | ---------------- | ---------------------- |
+| Título            | hasta 140 letras       | hasta 100 letras | hasta 140 letras       |
+| Juego o categoría | Sí                     | No               | Sí                     |
+| Etiquetas         | hasta 10, de 25 letras | No               | hasta 10, de 25 letras |
+| Miniatura         | No                     | Sí               | No                     |
+
+## Cuando cambias de juego
+
+¿Abriste otro juego en pleno stream? Corneta lo nota y pregunta si cambia la categoría en Twitch y Kick.
+
+<ContentImage baseName="corneta-category-suggestion-es" />
+
+<Pins>
+
+1. La cambia en el momento.
+2. La deja como está.
+
+</Pins>
+
+Nada cambia si no pulsas.
+
+## Si algo sale mal
+
+<Fixes>
+
+### El título no cambió en una plataforma
+
+El motivo aparece debajo del campo. Casi siempre la cuenta se desconectó: entra otra vez.
+
+### El juego no aparece en la lista
+
+Escribe el nombre como lo usa Twitch, en inglés. Los juegos muy nuevos a veces todavía no tienen categoría.
+
+### Desaparecieron las etiquetas que tenía en Twitch
+
+Las etiquetas que envías desde Corneta reemplazan a las anteriores. La lista se abre con las que ya están en tu canal, para que agregues las que faltan.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿El público recibe un aviso cuando cambio el título?
+
+Cambiar el título no envía un aviso nuevo. El aviso sale cuando empieza el stream.
+
+### ¿Puedo cambiar la miniatura de YouTube con el stream al aire?
+
+Sí. La nueva aparece en YouTube después de unos instantes.
+
+### ¿Y en Facebook, TikTok, X e Instagram?
+
+Su título lo escribes en el sitio o en la app de cada una.
+
+</Faq>

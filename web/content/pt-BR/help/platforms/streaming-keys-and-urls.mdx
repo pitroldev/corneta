@@ -1,8 +1,8 @@
 ---
 contentId: help_streaming_keys_and_urls
-title: "Stream key, URL de ingestão e chave do OBS: qual é qual?"
-description: "Entenda onde usar a stream key, a URL RTMP ou RTMPS da plataforma e a chave local que liga o OBS à Corneta."
-summary: "A URL de ingestão é o endereço do servidor da plataforma. A stream key é a senha do seu canal. A chave mostrada em Liga no OBS só conecta o OBS à Corneta no seu PC."
+title: "Onde achar a chave de transmissão de cada plataforma"
+description: "Onde fica a chave da Twitch, do YouTube, da Kick, do Facebook, do TikTok, do Instagram e do X, e o que é o servidor que aparece junto."
+summary: "A chave de transmissão fica no painel de criador da plataforma, na parte de transmissão ou de software de live. Na Twitch é Configurações, Transmissão. No YouTube Studio é Criar, Transmitir ao vivo. Na Kick é o painel do criador, em Stream URL and Key. Trate a chave como uma senha."
 locale: pt-BR
 collection: help
 kind: help
@@ -11,92 +11,201 @@ slug: streaming-keys-and-urls
 translationKey: streaming-keys-and-urls
 status: published
 publishedAt: 2026-08-01
-intent: support
+intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: diferença entre stream key URL de ingestão e chave do OBS
+primaryQuery: "onde fica a chave de transmissão"
 related:
   - help_manage_platform
+  - help_sign_in_accounts
+  - guide_protect_stream_key
   - help_automatic_obs_setup
 sources:
-  - title: Corneta target validation
-    kind: internal
-    repoPath: src/lib/validation.ts
-    reviewedAt: 2026-10-18
-  - title: Corneta platform presets
-    kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-10-18
-  - title: Twitch Stream Key FAQ
+  - title: "Twitch Stream Key FAQ"
     kind: official
     url: https://help.twitch.tv/s/article/twitch-stream-key-faq
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+  - title: "Go live on Facebook using streaming software, Facebook Help Center"
+    kind: official
+    url: https://www.facebook.com/help/587160588142067
+    reviewedAt: 2026-12-28
+  - title: "Instagram Live Producer, Instagram"
+    kind: official
+    url: https://about.instagram.com/blog/tips-and-tricks/instagram-live-producer
+    reviewedAt: 2026-12-28
+  - title: "How to Go LIVE on TikTok, TikTok LIVE Creator Networks"
+    kind: official
+    url: https://www.tiktok.com/live/creator-networks/en/blog/how-to-go-live-on-tiktok
+    reviewedAt: 2026-12-28
+  - title: "Page where each platform keeps the key"
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-12-28
+  - title: "Checks on a pasted key and address"
+    kind: internal
+    repoPath: src/lib/validation.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup
-    alt: "Campos de URL de ingestão e stream key dentro de um destino da Corneta."
-    caption: "A URL e a chave da plataforma ficam no destino; a Corneta guarda a chave no cofre de credenciais do sistema."
-  - baseName: corneta-obs-connection-details
-    alt: "Painel Liga no OBS com o servidor e a chave usados apenas na conexão local."
-    caption: "Esses dois campos vão para Serviço Personalizado no OBS; nenhum deles é a stream key da Twitch."
+  - baseName: corneta-platform-key-paste
+    alt: 'Facebook sem chave, com o campo pra colar, o link "Onde acho a chave?" e o atalho Colar e guardar.'
 ---
 
-## A diferença em uma tabela
+Pra mandar a live pra uma plataforma, a Corneta precisa de duas coisas: o endereço do servidor e a chave do seu canal.
 
-| Campo              | O que é                                      | Onde você pega                                          | Onde cola                              |
-| ------------------ | -------------------------------------------- | ------------------------------------------------------- | -------------------------------------- |
-| URL de ingestão    | Endereço do servidor que recebe a live       | Painel ou documentação da plataforma                    | No destino da Corneta                  |
-| Stream key         | Senha que aponta a live para o seu canal     | Painel da Twitch, YouTube, Kick ou outra plataforma     | No destino da Corneta                  |
-| Chave local do OBS | Identificador da ligação entre OBS e Corneta | Tela Ao vivo → Liga no OBS                              | OBS → Configurações → Transmissão      |
-| Senha do WebSocket | Senha para a Corneta controlar o OBS         | OBS → Ferramentas → Configurações do Servidor WebSocket | Assistente ou Configurações da Corneta |
+<Drawing name="server-and-key" />
 
-## URL de ingestão
+<Words names="obs key server rtmp vault">
 
-Ela começa com `rtmp://` ou `rtmps://`. É um endereço de transmissão, não uma
-página que abre no navegador. Twitch, YouTube, Facebook e Kick já vêm com o
-servidor padrão na Corneta. Em TikTok, X, Instagram e **Personalizado**, você
-cola o endereço completo que a plataforma mostrar.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **RTMP** O jeito comum de mandar vídeo ao vivo de um programa pra outro. O RTMPS faz o mesmo, com proteção no caminho.
+- **Cofre do sistema** O lugar do Windows, do Mac ou do Linux que guarda senhas com proteção.
 
-## Stream key
+</Words>
 
-Ela funciona como senha do canal. Quem tiver essa chave pode tentar transmitir
-na sua conta. Se ela apareceu num print ou chat, revogue no painel da plataforma
-e gere outra — apagar a mensagem não desfaz o vazamento.
+## O caminho em cada plataforma
 
-<ContentImage baseName="corneta-platform-key-setup" />
+| Plataforma                                                   | Onde fica a chave                                                 | Vale pra próxima live?                       |
+| ------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------- |
+| [Twitch](https://dashboard.twitch.tv/settings/stream)        | Painel de Controle do Criador, **Configurações**, **Transmissão** | Sim. Muda quando você troca a senha da conta |
+| [YouTube](https://studio.youtube.com/channel/live/streaming) | YouTube Studio, **Criar**, **Transmitir ao vivo**                 | Sim                                          |
+| [Kick](https://kick.com/dashboard/settings/stream)           | Painel do criador, em **Stream URL and Key**                      | Sim                                          |
+| [Facebook](https://www.facebook.com/live/create)             | No computador, **Fazer live**, **Software de streaming**          | Só se você ligar a chave persistente         |
+| [TikTok](https://livecenter.tiktok.com/)                     | Central de lives, com a conta liberada                            | Pode mudar                                   |
+| [Instagram](https://www.instagram.com/)                      | No computador, **Criar**, **Vídeo ao vivo**                       | Não. É uma nova a cada live                  |
+| [X](https://studio.x.com/producer)                           | Media Studio, **Producer**                                        | Depende da fonte criada lá                   |
 
-Se você colar uma URL completa no campo da chave, a Corneta tenta separar o
-endereço e guardar só a chave. Mesmo assim, confira os dois campos. O botão
-**Testar o servidor** só vê se o endereço responde; ele não confere a chave. A
-chave só se prova certa quando a live entra no ar.
+Na Twitch, no YouTube e na Kick, dá pra pular esse caminho: [entre com a conta](/help/platforms/sign-in-accounts) e a Corneta cuida da chave.
 
-## A chave local mostrada em Liga no OBS
+## Como é cada página
 
-Essa chave só vale no seu computador. Ela faz o OBS publicar no servidor local
-da Corneta, normalmente pelo endereço `127.0.0.1`. Depois a Corneta abre uma
-saída diferente para cada plataforma.
+As páginas mudam de vez em quando, mas os nomes dos campos costumam ser estes.
 
-<ContentImage baseName="corneta-obs-connection-details" />
+### Twitch
 
-## A senha do WebSocket
+<Drawing name="twitch-key-page" />
 
-WebSocket não carrega o vídeo. Ele deixa a Corneta verificar, configurar, dar
-play e parar o OBS. Se você configurar tudo na mão, a live funciona sem essa
-senha, mas a Corneta não controla o OBS por você.
+### YouTube
 
-<Callout label="O que nunca mandar pro suporte" tone="important">
-  Não envie stream key, senha do WebSocket, token, URL com credencial ou print
-  em que um desses campos esteja visível. A mensagem de erro e o nome da etapa
-  bastam para começar o diagnóstico.
+<Drawing name="youtube-key-page" />
+
+### Kick
+
+<Drawing name="kick-key-page" />
+
+### Facebook
+
+<Drawing name="facebook-key-page" />
+
+### Instagram
+
+<Drawing name="instagram-key-page" />
+
+### TikTok
+
+<Drawing name="tiktok-key-page" />
+
+## Cole na Corneta
+
+<Where path="Plataformas" />
+
+<ContentImage baseName="corneta-platform-key-paste" />
+
+<Pins>
+
+1. A chave vai aqui. Ela aparece escondida.
+2. Abre a página da plataforma onde a chave fica.
+3. Cola o que você copiou e já guarda no cofre do sistema.
+
+</Pins>
+
+Twitch, YouTube, Kick e Facebook já vêm com o endereço do servidor preenchido. No TikTok, no Instagram, no X e no **Personalizado**, cole também o endereço que a plataforma mostra.
+
+## Quatro nomes que confundem
+
+<Drawing name="four-names" />
+
+| Nome                                | Pra que serve                                                | É segredo?                        |
+| ----------------------------------- | ------------------------------------------------------------ | --------------------------------- |
+| Endereço do servidor, ou URL        | Diz pra onde o vídeo vai. Começa com `rtmp://` ou `rtmps://` | Não                               |
+| Chave de transmissão, ou stream key | Diz que o canal é seu                                        | Sim, como uma senha               |
+| Chave local da Corneta              | Liga o OBS à Corneta dentro do seu PC                        | Não. Fora do seu PC ela não serve |
+| Senha do WebSocket                  | Deixa a Corneta controlar o OBS                              | Sim                               |
+
+## Se der errado
+
+<Fixes>
+
+### Colei tudo junto, endereço e chave
+
+A Corneta separa os dois e guarda só a chave. Confira se o endereço do servidor ficou certo.
+
+### Aparece “Isso é o endereço do servidor, não a chave”
+
+Você copiou o campo de cima. Volte à página da plataforma e copie o outro.
+
+### A plataforma recusou a chave
+
+Ela foi trocada, ou venceu. Copie a atual na página da plataforma e cole de novo. No Instagram, pegue uma nova a cada live.
+
+### Estou no ar, mas ninguém vê
+
+Algumas plataformas só abrem a live depois de um clique na página delas. Espere a imagem aparecer lá e clique:
+
+- **Facebook:** em **Iniciar live agora**.
+- **Instagram:** em **Transmitir ao vivo**.
+- **YouTube:** em **Transmitir ao vivo**, se você agendou a live e colou a chave. Confira também se ela não está como privada.
+
+### O Facebook não me deixa fazer live
+
+A conta precisa ter pelo menos 60 dias. A página, ou o perfil em modo profissional, precisa de pelo menos 100 seguidores.
+
+### Não acho a chave no TikTok
+
+Nem toda conta recebe uma. [Quem consegue fazer live no TikTok pelo PC](/guides/multistream/tiktok-live-from-pc).
+
+</Fixes>
+
+<Drawing name="key-powers" />
+
+<Callout tone="important" label="A chave apareceu na live ou num print?">
+
+Gere outra agora, na mesma página. Apagar o vídeo não resolve: quem anotou ainda consegue transmitir no seu canal. [O que fazer, passo a passo](/guides/security/protect-stream-key).
+
 </Callout>
 
-Agora que os campos estão separados, [adicione e teste a
-plataforma](/help/platforms/manage-platform).
+## Perguntas comuns
+
+<Faq>
+
+### Posso usar a mesma chave em dois programas?
+
+Não ao mesmo tempo. Se o OBS transmite direto pra Twitch e a Corneta também, a plataforma pode derrubar um dos dois. Deixe o OBS mandando só pra Corneta.
+
+### Trocar a chave apaga alguma coisa do canal?
+
+Não. Só o programa que usava a antiga para de funcionar até você colar a nova.
+
+### Outra pessoa pode transmitir no meu canal sem a minha chave?
+
+Na Twitch, dá pra convidar alguém nas permissões de transmissão. Essa pessoa recebe uma chave própria, que você pode cancelar depois.
+
+</Faq>

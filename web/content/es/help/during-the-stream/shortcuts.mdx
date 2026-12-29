@@ -1,0 +1,131 @@
+---
+contentId: help_shortcuts_es
+title: "Atajos: pausa y marca momentos sin salir del juego"
+description: "Elige teclas para pausar, marcar un momento y cambiar el contador. Funcionan con el juego en pantalla completa y con la ventana de Corneta cerrada."
+summary: "En Ajustes → Atajos, pulsa Elegir al lado de la acción y pulsa la combinación. Tiene que llevar Ctrl, Alt o Shift. Los atajos funcionan con el juego en pantalla completa y con la ventana de Corneta cerrada. Dentro de Corneta, mantén Alt para ver la tecla de cada botón."
+locale: es
+collection: help
+kind: help
+category: during-the-stream
+slug: shortcuts
+translationKey: shortcuts
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "atajo para marcar un momento en el stream"
+related:
+  - help_phone_deck_es
+  - help_live_screen_es
+  - help_counters_es
+  - help_chat_over_game_es
+sources:
+  - title: "Global hotkeys"
+    kind: internal
+    repoPath: src/lib/shortcuts.ts
+    reviewedAt: 2026-12-28
+  - title: "Keys shown on the buttons"
+    kind: internal
+    repoPath: src/lib/keyTips.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-shortcuts-es
+    alt: "La lista de atajos: empezar o parar el stream con Ctrl+Alt+L, y momento, YA VUELVO y contador todavía por elegir."
+  - baseName: corneta-shortcuts-alt-held-es
+    alt: "La pantalla En vivo con la tecla Alt pulsada: los iconos del menú se vuelven los números del 1 al 8, y el botón ¡VAMOS EN VIVO! muestra Ctrl+Alt+L."
+    caption: "Con Alt pulsada, el menú muestra el número de cada pantalla. Alt+2 abre el Chat."
+---
+
+Un atajo es una combinación de teclas que funciona sin salir del juego. Tres ya vienen listos:
+
+<Drawing name="hotkeys" />
+
+## Elige tus teclas
+
+<Where path="Ajustes > Atajos" />
+
+<ContentImage baseName="corneta-shortcuts-es" />
+
+<Pins>
+
+1. Un atajo ya elegido. El lápiz lo cambia, la X lo quita.
+2. Púlsalo y pulsa la combinación que quieras.
+3. Las teclas que solo valen dentro de Corneta.
+
+</Pins>
+
+## Los que funcionan en medio del juego
+
+| Qué hace                       | Tecla de fábrica |
+| ------------------------------ | ---------------- |
+| **Empezar o parar el stream**  | Ctrl+Alt+L       |
+| **Marcar momento**             | La eliges tú     |
+| **YA VUELVO / Volví**          | La eliges tú     |
+| **Sumar 1 al contador**        | La eliges tú     |
+| **Restar 1 al contador**       | La eliges tú     |
+| **Chat por encima del juego**  | Ctrl+Alt+H       |
+| **Cambiar el chat de esquina** | Ctrl+Alt+Y       |
+
+Para parar el stream con el atajo, púlsalo dos veces antes de 5 segundos. La primera solo avisa.
+
+<Callout tone="note" label="Consejo">
+
+Elige teclas que tu juego no use. Ctrl+Alt con una letra casi siempre está libre, y muchos teclados y ratones permiten guardar la combinación en un solo botón.
+
+</Callout>
+
+## Los que valen dentro de Corneta
+
+Mantén pulsada **Alt** un instante. Cada botón muestra su tecla, así que no hay nada que memorizar.
+
+<ContentImage baseName="corneta-shortcuts-alt-held-es" />
+
+| Tecla         | Qué hace                |
+| ------------- | ----------------------- |
+| Alt+1 a Alt+8 | Cambia de pantalla      |
+| Ctrl y +      | Agranda la letra        |
+| ?             | Abre la lista de atajos |
+
+En Mac, usa Option (⌥) en lugar de Alt y Command (⌘) en lugar de Ctrl.
+
+## Si algo sale mal
+
+<Fixes>
+
+### Aparece que el atajo ya está en uso
+
+Otro programa tomó esa combinación primero. Elige otra, o libérala en ese programa.
+
+### El atajo no hace nada en el juego
+
+**Marcar momento** y **YA VUELVO** solo funcionan con el stream al aire. Si aun así no pasa nada, pruébalo fuera del juego. ¿Funcionó? Entonces el juego se queda con esa combinación: elige otra.
+
+### Estoy en Linux y no puedo elegir la tecla
+
+En Wayland, de los atajos se encarga el sistema. Usa **Activar atajos del sistema** y elige las teclas ahí.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo usar un Stream Deck?
+
+Sí. Haz que su botón pulse la combinación que elegiste aquí. Si no tienes uno, puedes usar [el teléfono](/es/help/during-the-stream/phone-deck).
+
+### ¿El atajo funciona con Corneta minimizada?
+
+Sí, y también con la ventana cerrada, mientras siga junto al reloj.
+
+</Faq>

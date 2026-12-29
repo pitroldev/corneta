@@ -1,0 +1,160 @@
+---
+contentId: guide_tiktok_live_from_pc
+title: "Live no TikTok pelo PC: os três jeitos e o que cada um pede"
+description: "Faça live no TikTok pelo computador com o LIVE Studio, com o OBS ou pelo navegador. Veja o que a conta precisa e como achar a chave de transmissão."
+summary: "Pelo PC, dá pra fazer live no TikTok com o LIVE Studio, com o OBS ou direto no navegador. A conta precisa ser de maior de idade e ter o número de seguidores da sua região. O OBS exige o endereço e a chave que o TikTok dá pra algumas contas, e com eles a Corneta manda a mesma live em pé pro TikTok e deitada pras outras."
+locale: pt-BR
+collection: guides
+kind: guide
+category: multistream
+slug: tiktok-live-from-pc
+translationKey: tiktok-live-from-pc
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 60
+experimental: true
+primaryQuery: "como fazer live no TikTok pelo PC"
+related:
+  - guide_horizontal_vertical_live
+  - guide_instagram_live_from_pc
+  - guide_vertical_clips_from_stream
+  - guide_simulcasting_rules
+sources:
+  - title: "How to Go LIVE on TikTok, TikTok LIVE Creator Networks"
+    kind: official
+    url: https://www.tiktok.com/live/creator-networks/en/blog/how-to-go-live-on-tiktok
+    reviewedAt: 2026-12-28
+  - title: "Set up TikTok LIVE Studio in 10 minutes, LIVE Studio Help Center"
+    kind: official
+    url: https://www.tiktok.com/live/studio/help/article/Before-you-go-LIVE/Set-up-LIVE-Studio-in-10-minutes?lang=en
+    reviewedAt: 2026-12-28
+  - title: "Vertical framing in the app"
+    kind: internal
+    repoPath: src/components/ReframeEditor.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-platform-upright
+    alt: "TikTok aberto com o endereço do servidor, a chave guardada, a imagem em pé e o botão Enquadrar."
+  - baseName: corneta-vertical-frame
+    alt: "Editor que recorta a imagem em pé: caixa amarela no jogo, caixa verde na câmera, um corte por cena do OBS e a prévia do celular."
+---
+
+O TikTok deixa fazer live pelo computador de três jeitos. O que muda é o que ele pede da sua conta.
+
+<Drawing name="tiktok-ways" />
+
+<Words names="vertical obs server key">
+
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+
+</Words>
+
+## O que a sua conta precisa
+
+<Facts>
+
+- **18 anos** ou a maioridade do seu país.
+- **50 seguidores** e 30 dias de conta pro LIVE Studio, na maioria das regiões.
+- **Chave liberada** pra usar o OBS. Nem toda conta recebe, e isso varia por país.
+
+</Facts>
+
+São os números que o TikTok [publica hoje](https://www.tiktok.com/live/studio/help/article/Before-you-go-LIVE/Set-up-LIVE-Studio-in-10-minutes?lang=en). Se o botão de live não aparece pra você, a conta ainda não foi liberada.
+
+## Com o LIVE Studio
+
+É o caminho mais curto pra quem só quer o TikTok.
+
+1. [Baixe o LIVE Studio](https://www.tiktok.com/studio/download) no Windows ou no Mac e entre com a sua conta.
+2. Adicione a câmera, o microfone e a tela do jogo. Se você já usa o OBS, ele importa as suas cenas.
+3. Dê um título, confira a prévia e comece.
+
+O TikTok recomenda 1080p a 30 FPS com 4.000 kbps, ou 720p se o PC for mais fraco.
+
+## Com o OBS, junto com as outras plataformas
+
+<Steps>
+
+### Pegue o endereço e a chave
+
+Abra [a central de lives do TikTok](https://livecenter.tiktok.com) e procure estes dois campos:
+
+<Drawing name="tiktok-key-page" />
+
+Não achou? A sua conta ainda não recebeu a chave. Use o LIVE Studio.
+
+### Cole na Corneta
+
+<Where path="Plataformas > TikTok" />
+
+<ContentImage baseName="corneta-platform-upright" />
+
+<Pins>
+
+1. Cole aqui o endereço do servidor.
+2. Cole a chave.
+3. Escolha o que aparece na imagem em pé.
+4. Confira se o servidor responde.
+
+</Pins>
+
+### Enquadre a sua câmera e o jogo
+
+<ContentImage baseName="corneta-vertical-frame" />
+
+<Pins>
+
+1. **Câmera + jogo** põe um em cima do outro.
+2. A caixa verde vai na sua câmera.
+3. A amarela vai na parte do jogo que importa.
+4. Cada cena do OBS pode ter o corte dela.
+5. Mostra o que os botões do celular vão cobrir.
+
+</Pins>
+
+### Entre no ar
+
+Aperte **BORA AO VIVO**. O TikTok recebe a imagem em pé, e as outras plataformas recebem a deitada. Abra a live no seu celular pra conferir.
+
+</Steps>
+
+<Callout tone="limit" label="Ainda é experimental">
+
+O TikTok muda as regras e os endereços sem avisar. Faça um teste antes de anunciar a live.
+
+</Callout>
+
+## Perguntas comuns
+
+<Faq>
+
+### Quantos seguidores precisa?
+
+Depende da sua região e do jeito que você usa. Pro LIVE Studio, o TikTok fala em 50 na maioria dos lugares. Pra live pelo celular, o número costuma ser maior.
+
+### Preciso trocar a chave a cada live?
+
+Copie o endereço e a chave de novo antes de cada live. Eles podem mudar, e os antigos deixam de funcionar.
+
+### Posso fazer live no TikTok e na Twitch juntas?
+
+Pode. A Twitch permite, desde que a qualidade lá não seja pior e você não mande o público dela pra outro lugar. [Leia as regras](/guides/multistream/simulcasting-rules).
+
+### Alguém me ofereceu uma chave do TikTok. É seguro?
+
+Não. A chave é da conta de quem a gerou. Use só a que o TikTok mostra pra você.
+
+</Faq>

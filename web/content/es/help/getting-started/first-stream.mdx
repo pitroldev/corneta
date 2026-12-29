@@ -1,8 +1,8 @@
 ---
 contentId: help_first_stream_es
-title: "Tu primer stream: de cero a ¡VAMOS EN VIVO!"
-description: "Conecta OBS Studio, prepara una plataforma y revisa la subida que necesitas para empezar tu primer stream con Corneta."
-summary: "Conecta OBS, deja al menos un destino listo y revisa tu subida. Después solo queda enviar la señal a Corneta y pulsar ¡VAMOS EN VIVO!"
+title: "Tu primer stream con Corneta, de cero al aire"
+description: "Elige las plataformas, conecta cada una, deja que Corneta configure OBS, ensaya sin público y sal en vivo. Paso a paso con imágenes."
+summary: "Instala Corneta, marca dónde haces stream, conecta cada plataforma y deja que configure OBS. Un ensayo que nadie ve revisa la imagen y el sonido. Después escribes el título y pulsas ¡VAMOS EN VIVO!"
 locale: es
 collection: help
 kind: help
@@ -10,137 +10,222 @@ category: getting-started
 slug: first-stream
 translationKey: first-stream
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: cómo hacer tu primer stream con Corneta
+primaryQuery: "cómo hacer el primer stream con Corneta"
 related:
-  - guide_obs_multistream_es
   - help_automatic_obs_setup_es
-  - help_manage_platform_es
-  - help_quality_modes_es
+  - help_rehearsal_es
+  - help_live_screen_es
+  - help_streaming_keys_and_urls_es
 sources:
-  - title: Corneta product reference
+  - title: "Corneta product reference"
     kind: internal
     repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
-  - title: Corneta live start sequencing
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "First setup in Corneta"
+    kind: internal
+    repoPath: src/components/Onboarding.tsx
+    reviewedAt: 2026-12-28
+  - title: "Corneta live start sequencing"
     kind: internal
     repoPath: src/lib/store.ts
-    reviewedAt: 2026-09-07
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-obs-connection-details-es
-    alt: "Pantalla En vivo de Corneta con el panel Conexión con OBS abierto: servidor local, clave local y botones para copiar."
-    caption: "El servidor y la clave de esta pantalla conectan OBS con Corneta; no son credenciales de ninguna plataforma."
-  - baseName: corneta-platform-key-setup-es
-    alt: "Destino de Twitch abierto en la pantalla Plataformas de Corneta, con la clave protegida en la bóveda y el botón Probar el servidor."
-    caption: "Abre el destino para cambiar la clave o probar el servidor antes del stream."
-  - baseName: corneta-platform-destinations-es
-    alt: "Pantalla Plataformas de Corneta con los destinos de Twitch y YouTube marcados como listos para el stream."
-    caption: "Antes de seguir, revisa que cada destino activado aparezca como listo."
-  - baseName: corneta-quality-modes-es
-    alt: "Pantalla Calidad de Corneta que compara los modos Tal cual, Inteligente y A medida, con la carga y la subida estimadas."
-    caption: "Compara el costo en tu equipo y la subida antes de elegir cómo recibe la señal cada destino."
-  - baseName: corneta-first-live-checklist-es
-    alt: "Pantalla En vivo de Corneta con plataformas, OBS, subida y protecciones en orden y ¡VAMOS EN VIVO! disponible."
-    caption: "La pantalla En vivo reúne lo que tiene que estar en orden antes de ¡VAMOS EN VIVO!"
+  - baseName: corneta-setup-pick-platforms-es
+    alt: 'Primera pantalla de Corneta, "¿Dónde haces stream?", con Twitch, YouTube y Kick marcadas y el botón para seguir con las 3.'
+  - baseName: corneta-setup-connect-platforms-es
+    alt: "El paso para conectar cada plataforma: Twitch entra con la cuenta, Kick busca la clave y Facebook tiene un campo para pegarla."
+  - baseName: corneta-setup-obs-lights-es
+    alt: "Las tres luces del paso de OBS: abierto en verde, control remoto apagado en amarillo con el camino para encenderlo, y falta apuntar la transmisión."
+  - baseName: corneta-setup-rehearsal-es
+    alt: "El último paso de la configuración, que explica el ensayo sin público, con el botón que lo empieza."
+  - baseName: corneta-live-ready-es
+    alt: "La pantalla En vivo antes del stream: OBS listo, internet de sobra, título, juego, cuatro plataformas encendidas y los botones de ensayar y ¡VAMOS EN VIVO!"
+  - baseName: corneta-live-on-air-es
+    alt: "La pantalla En vivo al aire: estado y público de cada plataforma, el chat al lado, cómo va el PC y los botones de pausa, momento y terminar."
+  - baseName: corneta-obs-not-pointed-es
+    alt: "Aviso de que OBS apunta a otro lugar, con el botón que lo apunta aquí junto a ¡VAMOS EN VIVO!"
 ---
 
-## El camino hasta ¡VAMOS EN VIVO!
+OBS arma la escena una sola vez. Corneta recibe ese video dentro de tu PC y lo envía a cada plataforma.
 
-OBS le envía una sola señal a Corneta. Corneta se encarga del resto y sigue cada
-plataforma por separado. Si un destino tropieza, los demás siguen al aire.
+<Drawing name="obs-path" />
 
-Hazlo en este orden: conecta OBS, deja al menos un destino listo, revisa tu subida
-y solo entonces envía la señal. Así resuelves cualquier problema antes de que el
-stream empiece de verdad.
+<Words names="obs key server upload websocket bitrate">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Servidor** La dirección a la que va el video.
+- **Subida (upload)** La velocidad con la que tu internet envía datos hacia afuera. Es la que lleva el stream.
+- **Control remoto de OBS (WebSocket)** Lo que deja a otro programa cambiar de escena e iniciar la transmisión en OBS. Ya viene instalado, solo hay que activarlo.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+
+</Words>
 
 ## Antes de empezar
 
-- [Descarga Corneta](/es#desktop-downloads) e instala OBS Studio en el mismo equipo. En Windows también puedes [instalar Corneta desde Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=es-ES). En Mac, elige el DMG para Apple Silicon o Intel. En Linux, [elige un .deb o AppImage](/es/download/linux) para x86-64 o ARM64.
-- una clave de transmisión de al menos una plataforma;
-- subida suficiente para los destinos que elegiste;
-- ninguna otra app compitiendo por la transmisión o el encoder.
+- [OBS Studio](https://obsproject.com/) instalado en el mismo PC. [Streamlabs, XSplit y vMix también sirven](/es/help/streaming-software/streamlabs-and-other-software).
+- Una cuenta en al menos una plataforma. En YouTube, el primer permiso para transmitir puede tardar hasta 24 horas: pídelo antes.
+- Internet que alcance para todas las plataformas juntas. Corneta mide la tuya durante la configuración.
 
-Para guardar las claves de transmisión en Linux, usa GNOME Keyring u otra bóveda compatible con Secret Service, como KWallet con Secret Service activado.
+## Paso a paso
 
-Tu clave de transmisión es una contraseña. No la pongas en un chat, una captura ni
-un pedido de soporte.
+<Steps>
 
-## Conecta Corneta con OBS
+### Instala Corneta
 
-Abre OBS y después Corneta. Usa la configuración automática cuando esté
-disponible. Si OBS pide confirmación o la contraseña del WebSocket no coincide,
-resuélvelo antes de seguir.
+[Descárgala para tu sistema](/es#desktop-downloads) o búscala en [Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=es-ES). La primera vez se abre directo en la configuración, que toma unos 3 minutos.
 
-Cuando OBS aparece como conectado, el control está listo. El video todavía no
-llegó: ese es el siguiente paso.
+### Marca dónde haces stream
 
-<ContentImage baseName="corneta-obs-connection-details-es" />
+<ContentImage baseName="corneta-setup-pick-platforms-es" />
 
-## Agrega y prueba una plataforma
+<Pins>
 
-Elige la plataforma, completa los datos que pide y haz la prueba antes del stream.
-Si Corneta te avisa que la clave no es válida, corrígela ahora. En vivo no es
-momento de descubrir que una contraseña está mal.
+1. Pulsa cada plataforma que va a recibir el stream. El frasquito marca las experimentales, que todavía pueden cambiar o fallar.
+2. El botón cuenta cuántas marcaste y sigue al próximo paso.
 
-<ContentImage baseName="corneta-platform-key-setup-es" />
+</Pins>
 
-¿El destino está listo y sin error de autenticación? Puedes seguir.
+### Conecta cada una
 
-<ContentImage baseName="corneta-platform-destinations-es" />
+<ContentImage baseName="corneta-setup-connect-platforms-es" />
 
-## Revisa tu subida y el modo de calidad
+<Pins>
 
-Como la distribución ocurre en tu PC, cada destino usa una parte de tu subida. La
-cuenta empieza con la suma de los bitrates, y todavía hace falta margen para
-cuando varíe tu internet.
+1. Entrar con la cuenta es el camino más corto: Corneta trae la clave sola.
+2. Si prefieres, pega aquí la clave de transmisión.
+3. Este enlace abre la página de la plataforma donde está la clave.
 
-Copiar la señal es más ligero para el equipo. Cambiar la resolución o el bitrate
-para cada plataforma exige recodificar y puede usar CPU o GPU.
+</Pins>
 
-<ContentImage baseName="corneta-quality-modes-es" />
+La clave vale como una contraseña: quien la tiene puede transmitir en tu canal. Corneta guarda la tuya en la bóveda del sistema. [Dónde encontrar la clave de cada plataforma](/es/help/platforms/streaming-keys-and-urls).
 
-Si la estimación supera la capacidad estable de tu conexión, baja la calidad o
-considera un relay en la nube. La [guía de multistream en OBS Studio](/es/guides/multistream/obs-multistream)
-explica esa elección.
+### Enciende las tres luces de OBS
 
-<ContentImage baseName="corneta-first-live-checklist-es" />
+Abre OBS y déjalo abierto. Corneta revisa tres cosas y muestra lo que falta.
 
-## Envía la señal desde OBS
+<ContentImage baseName="corneta-setup-obs-lights-es" />
 
-En OBS, elige el servicio personalizado y usa la dirección local que muestra
-Corneta. La clave de ese destino local no es tu clave de transmisión de Twitch,
-YouTube ni Kick.
+<Pins>
 
-Revisa la escena, la cámara y el audio. En Corneta, haz clic en **¡VAMOS EN
-VIVO!** para preparar la entrada local y los destinos. Si el inicio automático
-está activado, Corneta intentará iniciar la transmisión en OBS. Si el inicio es
-manual o ese intento falla, haz clic en **Iniciar Transmisión** en OBS después de
-¡VAMOS EN VIVO!
+1. Se enciende cuando OBS está abierto.
+2. ¿Apagada? En OBS, abre **Herramientas**, después **Ajustes del servidor WebSocket**, y marca **Habilitar servidor WebSocket**.
+3. Pulsa **Configurar OBS por mí** y Corneta cambia los tres campos de la transmisión.
 
-Cuando llega la señal, Corneta deja de esperar y conecta los destinos activados.
+</Pins>
 
-## Revisa antes de llamar a tu gente
+### Ensaya sin público
 
-Mira si hay movimiento, audio y bitrate en cada destino. Abre las plataformas en
-otra ventana o en el teléfono y confirma que el canal correcto está en vivo. Que
-una pantalla funcione no prueba que funcionen todas.
+El ensayo toma unos 30 segundos y muestra si llegan la imagen y el sonido. [Mira qué recibe cada plataforma en el ensayo](/es/help/getting-started/rehearsal).
 
-## ¿Algo salió mal?
+<ContentImage baseName="corneta-setup-rehearsal-es" />
 
-Anota el mensaje exacto, el paso donde se detuvo y si el problema afectó a todos
-los destinos o solo a uno. Esos tres datos valen más que “no funcionó”.
+<Pins>
 
-Si pides ayuda, nunca envíes una clave de transmisión, un token, una contraseña ni
-una URL con credenciales.
+1. Pulsa aquí y espera el resultado.
+
+</Pins>
+
+### Escribe el título y sal al aire
+
+<ContentImage baseName="corneta-live-ready-es" />
+
+<Pins>
+
+1. El título y el juego van a todas las plataformas a la vez.
+2. Apaga aquí la que hoy se queda afuera.
+3. Puedes ensayar otra vez cuando quieras.
+4. Este botón empieza el stream en todas las que están encendidas.
+
+</Pins>
+
+Si OBS está cerrado, Corneta lo abre e inicia su transmisión. ¿Usas otro programa? Pulsa **¡VAMOS EN VIVO!** primero y solo después inicia la transmisión en él.
+
+</Steps>
+
+## Con el stream al aire
+
+<ContentImage baseName="corneta-live-on-air-es" />
+
+<Pins>
+
+1. El estado de cada plataforma. **al aire** quiere decir que el canal está recibiendo.
+2. Un menú solo de esa plataforma: pausarla, abrir el canal, cambiar su título.
+3. Cuánto está aguantando el PC.
+4. Una pausa con una pantalla que avisa. Funciona aunque OBS se caiga.
+5. Guarda este minuto para que lo encuentres después.
+6. Termina el stream. Hay que hacer clic dos veces.
+7. Responde en todos los chats a la vez.
+
+</Pins>
+
+[Qué hace cada botón de la pantalla En vivo](/es/help/during-the-stream/live-screen).
+
+## Si algo sale mal
+
+<Fixes>
+
+### Una luz de OBS no se enciende
+
+Casi siempre es el servidor WebSocket apagado en OBS. Sigue [los pasos para que Corneta encuentre OBS](/es/help/troubleshooting/obs-not-found).
+
+### Aparece “OBS apunta a otro lugar”
+
+Algo cambió la transmisión en OBS.
+
+<ContentImage baseName="corneta-obs-not-pointed-es" />
+
+<Pins>
+
+1. Pulsa aquí y Corneta lo corrige.
+
+</Pins>
+
+### Una plataforma queda fuera del aire y las otras no
+
+Lee el motivo debajo de su nombre. Una clave rechazada pide una clave nueva. Lo demás está en [una plataforma que se reconecta a cada rato](/es/help/troubleshooting/platform-reconnecting).
+
+### Tu internet no alcanza
+
+Quita una plataforma o baja la tasa de bits. [Cuánta internet pide cada stream](/es/guides/quality/multistream-upload-speed).
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Tengo que dejar Corneta abierta durante el stream?
+
+Sí, el video pasa por ella. Cerrar la ventana no corta nada: se queda junto al reloj.
+
+### ¿La imagen empeora al pasar por Corneta?
+
+No, cuando la plataforma acepta el video tal como sale de OBS. Ahí Corneta solo lo pasa. [Cuándo rehace la imagen](/es/guides/quality/copy-vs-transcode).
+
+### ¿Cuánto cuesta?
+
+Nada. Corneta es gratis y de código abierto.
+
+### ¿Puedo repetir la configuración?
+
+Sí. Abre **Acerca de** y, en **Configuración inicial**, pulsa **Rehacer**.
+
+</Faq>

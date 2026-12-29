@@ -1,0 +1,176 @@
+---
+contentId: help_youtube_automatic_en
+title: "Stream on YouTube without opening YouTube Studio"
+description: "With your account connected, Corneta creates the YouTube broadcast with title, cover and privacy, and ends it with your stream. If it drops, it goes back."
+summary: "Sign in with your YouTube account and keep Corneta creates the broadcast on its own turned on. When you press GO LIVE, it creates the stream with your title and cover. When you end it, it ends there too. No key needed."
+locale: en
+collection: help
+kind: help
+category: platforms
+slug: youtube-automatic
+translationKey: youtube-automatic
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "stream on YouTube without a stream key"
+related:
+  - help_sign_in_accounts_en
+  - help_title_tags_category_en
+  - help_platform_reconnecting_en
+  - guide_twitch_youtube_simultaneously_en
+sources:
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "Avoid restrictions on YouTube live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853834
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+  - title: "How Corneta creates and ends the YouTube broadcast"
+    kind: internal
+    repoPath: src-tauri/src/platforms/youtube/account.rs
+    reviewedAt: 2026-12-28
+  - title: "Going back to a live that dropped"
+    kind: internal
+    repoPath: src/screens/golive/useDroppedLive.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-platform-account-en
+    alt: "YouTube with the account connected, with buttons to use a key instead and to sign out."
+  - baseName: corneta-title-cover-en
+    alt: "YouTube's options: cover, its own title, public, unlisted or private, and Corneta creating the broadcast by itself."
+  - baseName: corneta-live-come-back-en
+    alt: "Notice that the YouTube stream is still open, with buttons to go back to it, create another or end it."
+---
+
+To stream on YouTube, you don't have to open YouTube Studio or copy a key. Corneta does that part:
+
+<Drawing name="youtube-does-it" />
+
+<Words names="key cover vertical">
+
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Cover (thumbnail)** The image people see in the list of videos before they click.
+- **Vertical and wide** Vertical (9:16) is the shape of a phone, like on TikTok. Wide (16:9) is the shape of a TV or monitor.
+
+</Words>
+
+## Before the first time
+
+YouTube has to clear your channel for live streaming. You do that on its site and, the first time, it can take up to 24 hours.
+
+- Your channel has to be verified with a phone number.
+- Whoever streams has to be 16 or older.
+- The channel can't have had a live streaming restriction in the last 90 days.
+
+[Ask for it in YouTube Studio](https://studio.youtube.com/channel/live/streaming) a few days before your first stream.
+
+## Turn on automatic mode
+
+<Steps>
+
+### Sign in with your account
+
+<Where path="Platforms > YouTube" />
+
+<ContentImage baseName="corneta-platform-account-en" />
+
+<Pins>
+
+1. Goes back to using a key, if you ever prefer that.
+2. Disconnects the account.
+
+</Pins>
+
+### Choose title, cover and who can watch
+
+<Where path="Live > YouTube" />
+
+<ContentImage baseName="corneta-title-cover-en" />
+
+<Pins>
+
+1. The stream's cover. A picture with another shape is cropped to its middle.
+2. A title just for YouTube. Left empty, it uses the shared one.
+3. **Public** shows up for everyone. **Unlisted**, only for people with the link. **Private**, only for you.
+4. Keep it on. When off, Corneta uses the key from YouTube Studio.
+
+</Pins>
+
+### Press GO LIVE
+
+Corneta creates the broadcast, and YouTube starts showing it as soon as the picture arrives. When you end the stream, it ends the one on YouTube too.
+
+</Steps>
+
+## If the stream drops midway
+
+A power cut, an internet drop or a frozen PC don't end your video on YouTube. When you open Corneta again, it shows that the stream is still open and how many people are waiting.
+
+<ContentImage baseName="corneta-live-come-back-en" />
+
+<Pins>
+
+1. Goes on in the same video, with the same people and the same link.
+2. Ends that one and starts a new one.
+3. Just ends it.
+
+</Pins>
+
+If you go live again within an hour, it goes back by itself. After an hour, Corneta ends the stream that was left open.
+
+## If something goes wrong
+
+<Fixes>
+
+### YouTube refuses and says live streaming isn't enabled
+
+The channel hasn't been cleared yet. Check the live streaming page in YouTube Studio: it says what is missing and how long to wait.
+
+### Corneta mentions a pending broadcast
+
+The connection failed right when it was creating or ending the broadcast, and YouTube didn't confirm. Press **Recover YouTube** and follow what it shows. Nothing is deleted from your channel without your confirmation.
+
+### The cover didn't show up
+
+YouTube asks for a phone-verified channel before it takes a custom cover. Verify it and send it again.
+
+### Chat is gone
+
+**It's made for kids** turns chat off, by YouTube's rule. Only turn it on if your stream really is for children.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Can I keep using the key?
+
+Yes. Turn off **Corneta creates the broadcast on its own** or pick **Use a key**. Then the title, the cover and ending the stream are up to you in YouTube Studio.
+
+### Does the video stay on my channel?
+
+Yes, just like a stream created by hand. YouTube saves streams under 12 hours by itself. For a copy of your own, [record on your PC](/en/help/reports-and-data/recording-and-clips).
+
+### What about a vertical stream?
+
+YouTube can show an upright version of the same stream. [Horizontal and vertical at once](/en/guides/multistream/horizontal-and-vertical-live).
+
+</Faq>

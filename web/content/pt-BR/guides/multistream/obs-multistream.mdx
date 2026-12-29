@@ -1,8 +1,8 @@
 ---
 contentId: guide_obs_multistream
-title: "Como fazer multistream no OBS Studio: guia completo"
-description: "Entenda as formas de enviar uma live do OBS Studio para várias plataformas e escolha entre distribuição local, plugin ou nuvem."
-summary: "O OBS manda um sinal. A partir daí, você escolhe quem distribui: um app local, um plugin ou um relay na nuvem. Upload e controle decidem o melhor caminho."
+title: "Como fazer multistream no OBS Studio, passo a passo"
+description: "Sozinho, o OBS manda a live pra um lugar só. Veja como chegar a várias plataformas com a Corneta, que é grátis, ou com um plugin, com imagens."
+summary: "O OBS manda a live pra um destino por vez. Pra ir a vários, aponte o OBS pra Corneta, que copia a live pra cada plataforma, ou instale um plugin como o Multiple RTMP ou o Aitum Multistream. Os dois jeitos usam um envio da sua internet por plataforma."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,140 +14,158 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-12
-productVersion: 0.20.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: como fazer multistream no OBS Studio
+primaryQuery: "como fazer multistream no OBS Studio"
 related:
-  - help_first_stream
-  - guide_twitch_youtube_simultaneously
-  - guide_multistream_upload_speed
-  - guide_local_vs_cloud
+  - guide_what_is_multistream
+  - guide_multistream_tools
+  - guide_best_obs_settings
+  - guide_twitch_youtube_kick
 sources:
-  - title: Corneta product reference
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "obs-multi-rtmp releases"
+    kind: primary
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases
+    reviewedAt: 2026-12-28
+  - title: "Aitum Multistream releases"
+    kind: primary
+    url: https://github.com/Aitum/obs-aitum-multistream/releases
+    reviewedAt: 2026-12-28
+  - title: "OBS lights and setup button"
     kind: internal
-    repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
-  - title: OBS Studio stream connection troubleshooting
-    kind: official
-    url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: YouTube live streaming with an encoder
-    kind: official
-    url: https://support.google.com/youtube/answer/2907883?hl=en
-    reviewedAt: 2026-12-05
-  - title: Corneta Facebook Live destination preset
-    kind: internal
-    repoPath: src/platforms/facebook/destination.json
-    reviewedAt: 2026-12-05
+    repoPath: src/components/ObsSetup.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations
-    alt: "Tela Plataformas da Corneta com Twitch e YouTube configurados como destinos independentes e prontos."
-    caption: "Na Corneta, cada destino tem seu próprio estado sem esconder o caminho do sinal."
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade da Corneta comparando cópia, ajuste automático e recodificação por plataforma."
-    caption: "Os modos deixam visível a troca entre carga na máquina, qualidade e upload."
-  - baseName: corneta-obs-connection-details
-    alt: "Tela Ao vivo da Corneta mostrando o servidor e a chave local usados para receber o sinal do OBS."
-    caption: "O OBS publica em um endereço local; a Corneta assume a distribuição a partir dali."
-  - baseName: corneta-first-live-checklist
-    alt: "Tela Ao vivo da Corneta com plataformas, OBS, internet e proteções aprovados antes do BORA AO VIVO."
-    caption: "Os indicadores do topo confirmam o caminho completo antes de abrir os destinos."
+  - baseName: corneta-setup-pick-platforms
+    alt: 'Primeira tela da Corneta, "Onde você faz live?", com Twitch, YouTube e Kick marcadas e o botão "Bora com 3".'
+  - baseName: corneta-setup-connect-platforms
+    alt: "Passo de conectar as plataformas: a Twitch entra com a conta, a Kick busca a chave e o Facebook tem um campo pra colar a chave."
+  - baseName: corneta-setup-obs-point
+    alt: "Duas luzes verdes e a última em amarelo, com o botão que configura o OBS sozinho."
+  - baseName: corneta-live-ready
+    alt: "Tela Ao vivo antes da live: OBS pronto, internet que sobra, título, jogo, quatro plataformas ligadas e os botões Ensaiar e BORA AO VIVO."
 ---
 
-## O que é multistream no OBS Studio?
+Sozinho, o OBS manda a live pra um lugar só. Com um ajudante no meio, a mesma live chega a todos.
 
-O OBS monta cenas, junta áudio e vídeo e entrega um sinal. Multistream é mandar
-esse sinal para dois ou mais destinos, como Twitch, YouTube e Kick.
+<Drawing name="obs-path" />
 
-A diferença está em quem faz a distribuição. No modo local, cada destino usa uma
-parte do seu upload. Com um relay na nuvem, seu PC envia uma saída e o serviço
-replica o sinal lá fora.
+<Words names="obs multistream server key">
 
-## Três jeitos de distribuir a live
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Multistream** A mesma live em mais de uma plataforma ao mesmo tempo. Também chamam de simulcast.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
 
-### Aplicativo local
+</Words>
 
-O OBS envia o sinal para um aplicativo no mesmo computador. Ele copia ou adapta
-a transmissão para cada plataforma. É assim que a Corneta trabalha: um destino
-pode cair, pausar ou reconectar sem puxar os outros junto.
+## Com a Corneta
 
-<ContentImage baseName="corneta-platform-destinations" />
+Leva uns 3 minutos na primeira vez. Depois, é só apertar um botão.
 
-### Plugin do OBS
+<Steps>
 
-Um plugin coloca novas saídas dentro do OBS. É o caminho mais curto para quem só
-quer distribuir o sinal, mas controle por destino e diagnóstico dependem do
-plugin escolhido.
+### Instale a Corneta
 
-### Relay na nuvem
+[Baixe pro seu sistema](/pt-BR#desktop-downloads). Ela é grátis e roda no Windows, no Mac e no Linux.
 
-O OBS manda uma única saída para um serviço externo, que replica a live. Faz
-sentido quando seu upload não aguenta a soma dos destinos ou quando você prefere
-tirar essa carga do PC.
+### Marque as plataformas
 
-## Como escolher sem adivinhar?
+<ContentImage baseName="corneta-setup-pick-platforms" />
 
-Faça quatro contas:
+<Pins>
 
-1. some o bitrate de todas as saídas locais;
-2. deixe margem para oscilações da conexão;
-3. confirme se haverá cópia do sinal ou recodificação por destino;
-4. decida se você precisa pausar, reconectar e diagnosticar cada plataforma de
-   forma independente.
+1. Aperte em cada uma que vai receber a live.
+2. Siga pro próximo passo.
 
-<ContentImage baseName="corneta-quality-modes" />
+</Pins>
 
-Se a conta não fecha, não brigue com o roteador. Reduza a qualidade ou use um
-relay na nuvem. Se o PC não aguenta recodificar, copie um sinal compatível ou
-baixe resolução e FPS.
+### Conecte cada uma
 
-## Onde a Corneta entra
+<ContentImage baseName="corneta-setup-connect-platforms" />
 
-A Corneta fica entre o OBS e as plataformas. O OBS continua cuidando da produção;
-a Corneta distribui, acompanha e reconecta cada destino.
+<Pins>
 
-<ContentImage baseName="corneta-obs-connection-details" />
+1. Entre com a conta, e a Corneta busca a chave sozinha.
+2. Ou cole a chave de transmissão aqui.
+3. Este link abre a página onde a chave fica.
 
-Quer colocar isso no ar? Siga o passo a passo da
-[primeira live](/help/getting-started/first-stream).
+</Pins>
 
-<ContentImage baseName="corneta-first-live-checklist" />
+### Aponte o OBS pra Corneta
 
-## Como transmitir do OBS para YouTube e Facebook Live
+<ContentImage baseName="corneta-setup-obs-point" />
 
-Se o seu evento já tem um canal no YouTube e uma página no Facebook, dá pra
-mandar a mesma cena do OBS pros dois do mesmo computador. Câmeras, áudio e
-slides ficam no OBS. [Baixe a Corneta](/pt-BR#desktop-downloads) pra enviar o
-sinal pras duas plataformas.
+<Pins>
 
-1. Abra o [YouTube Studio](https://studio.youtube.com/) e escolha
-   **Transmitir ao vivo**. Crie ou abra a live que você quer e copie a chave
-   de transmissão do codificador.
-2. Abra o [Facebook Live Producer](https://www.facebook.com/live/producer),
-   escolha a página em que você vai transmitir e selecione **Software de
-   streaming**. Copie a chave dessa live.
-3. Na Corneta, abra **Plataformas**, clique em **Adicionar** e adicione
-   YouTube e Facebook. Use **Colar e salvar** em cada destino com a chave dele.
-4. Siga o guia da [primeira live](/help/getting-started/first-stream) pra
-   conectar o OBS à Corneta. Ative os dois destinos e confira a imagem e o
-   áudio no painel de cada plataforma antes de compartilhar os links da live.
+1. Aperte **Configurar o OBS pra mim**. A Corneta troca o servidor e a chave do OBS por você.
 
-Com 4 Mbps de vídeo por destino, seu PC envia cerca de 8 Mbps de vídeo no
-total. Some o áudio e deixe margem pra conexão oscilar. Quando os dois
-destinos estiverem no ar, dá pra pausar um na Corneta enquanto o outro
-continua.
+</Pins>
 
-## O combinado antes do BORA AO VIVO
+O OBS passa a mandar o vídeo pra dentro do seu próprio PC, e a Corneta leva dali pra fora. [O que ela muda no OBS](/help/streaming-software/automatic-obs-setup).
 
-- cada destino local come uma parte do upload;
-- recodificar usa CPU ou GPU;
-- cada plataforma manda nas próprias regras e limites;
-- a Corneta roda no Windows, macOS ou Linux, e o OBS continua produzindo a live;
-- com pouco upload, um relay na nuvem pode ser a escolha certa.
+### Entre no ar
+
+<ContentImage baseName="corneta-live-ready" />
+
+<Pins>
+
+1. O título e o jogo vão pra todas de uma vez.
+2. Desligue quem fica de fora hoje.
+3. Ensaie antes, sem ninguém ver.
+4. Comece a live em todas as que estão ligadas.
+
+</Pins>
+
+</Steps>
+
+## Com um plugin
+
+Dois plugins grátis põem saídas a mais dentro do próprio OBS: o [Multiple RTMP Outputs](https://github.com/sorayuki/obs-multi-rtmp/releases) e o [Aitum Multistream](https://github.com/Aitum/obs-aitum-multistream/releases). Instale um deles, crie uma saída por plataforma e cole o servidor e a chave de cada uma.
+
+<Callout tone="limit" label="O que muda">
+
+Com um plugin, todas as saídas dependem do OBS. Se ele fechar, a live cai em todas. [Compare as ferramentas](/guides/comparisons/multistream-tools).
+
+</Callout>
+
+## Antes da primeira live
+
+Os dois jeitos mandam uma cópia por plataforma pela sua internet. Faça a conta antes:
+
+<Drawing name="upload-budget" />
+
+Se não couber, baixe o bitrate, tire uma plataforma ou use [um serviço na nuvem](/guides/multistream/local-vs-cloud).
+
+## Perguntas comuns
+
+<Faq>
+
+### O OBS faz multistream sem instalar nada?
+
+Não. Nas configurações dele cabe um serviço por vez.
+
+### Que qualidade eu uso no OBS?
+
+Pra Twitch, YouTube e Kick juntos, 1080p a 60 FPS com 6.000 kbps. [Veja os ajustes completos](/guides/quality/best-obs-settings).
+
+### Funciona com o Streamlabs?
+
+Com a Corneta, sim. No Streamlabs você cola dois campos à mão. [Veja como](/help/streaming-software/streamlabs-and-other-software).
+
+### Preciso abrir o OBS antes?
+
+Não precisa. Se ele estiver fechado, a Corneta abre e começa a transmissão quando você aperta **BORA AO VIVO**.
+
+</Faq>

@@ -1,8 +1,8 @@
 ---
 contentId: guide_dropped_frames_en
-title: "Dropped frames in OBS: network, rendering or encoding?"
-description: "Read the three OBS counters and find out whether your stream lost frames on the internet, on the GPU or inside the encoder."
-summary: "“Dropped frames” usually points to the network, but OBS also measures rendering lag and encoding lag. Open Stats and fix the counter that actually went up."
+title: "Dropped frames in OBS: what each counter means"
+description: "OBS counts three kinds of lost frames: rendering, encoding and network. See which one is climbing on your stream and the right fix for each."
+summary: "Open Docks → Stats in OBS while the stream stutters. If rendering lag climbs, the graphics card is full. If encoding lag climbs, the encoder can't keep up. If the network climbs, it's your internet. Fix only what climbed, one change at a time."
 locale: en
 collection: guides
 kind: guide
@@ -10,77 +10,124 @@ category: quality
 slug: dropped-frames
 translationKey: dropped-frames
 status: published
-publishedAt: 2026-10-24
-intent: informational
+publishedAt: 2026-08-01
+intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
-  - name: OBS Studio
-    version: 32.x
-    environment: Windows 11
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: dropped frames OBS
+primaryQuery: "dropped frames OBS"
 related:
   - guide_why_stream_lags_en
-  - guide_one_platform_disconnected_en
+  - guide_best_obs_settings_en
+  - guide_live_stream_encoders_en
   - help_stream_metrics_en
 sources:
-  - title: OBS Stream Connection Troubleshooting
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: OBS Encoding Performance Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: OBS Streaming with x264
-    kind: official
-    url: https://obsproject.com/blog/streaming-with-x264
-    reviewedAt: 2026-10-18
-  - title: Corneta local OBS ingest
+    reviewedAt: 2026-12-28
+  - title: "Lost frames of each platform"
     kind: internal
-    repoPath: src/lib/factory.ts
-    reviewedAt: 2026-10-18
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-en
-    alt: "Quality screen with the upload estimate and the available encoders."
-    caption: "Once you find the cause, cut only the cost that is tight: upload, rendering or transcoding."
+  - baseName: corneta-live-row-numbers-en
+    alt: 'YouTube''s menu on the Live screen, with 9.0 Mbps, 60 fps, "just as OBS sends it", 0 frames lost and the time on air.'
 ---
 
-## Open the right counter
+A stutter on your stream is a frame that got lost on the way. OBS counts where.
 
-In OBS, open **View → Stats** during the same scene that usually lags. Don't draw conclusions from the CPU or the game's FPS alone.
+<Drawing name="assembly-line" />
 
-| What went up                                   | Likely bottleneck                                        | First test                                     |
-| ---------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------- |
-| Dropped Frames (Network)                       | with Corneta, a local bottleneck between OBS and Corneta | close heavy programs and cut transcodes        |
-| Frames missed due to rendering lag             | GPU without time to build the scene                      | cap the game's FPS                             |
-| Skipped frames due to encoding lag             | encoder not delivering in time                           | lower resolution and FPS; then a faster preset |
-| Drops or reconnects on one platform in Corneta | upload, Wi-Fi, route or ingest                           | cable, no VPN and a lower bitrate              |
+<Words names="obs fps lost encoder gpu">
 
-## Network
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Dropped frame** A picture that didn't arrive, or wasn't ready in time. Many in a row look like a freeze.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Graphics card (GPU)** The part of your PC that draws the game. Almost all of them have a piece just for compressing video.
 
-When OBS sends straight to the platform, **Dropped Frames (Network)** measures your internet. With Corneta, OBS hands off the video inside your own PC (`127.0.0.1`), so that counter points to a local bottleneck, not to your internet.
+</Words>
 
-Internet problems show up in Corneta, platform by platform, as reconnects and drops. That's when it pays to close backup and sync, test over a cable, turn off your VPN and lower the bitrate. If only one platform reconnects, look into that platform before you touch OBS as a whole. Don't change the OBS server: it has to keep pointing at Corneta.
+## Open the counters
 
-## Rendering
+<Where app="OBS" path="Docks > Stats" />
 
-OBS uses the GPU to build the scene even when the video is encoded on the CPU. A game with uncapped FPS, heavy Browser Sources and filters can take up the time that ran short. Cap the game, run OBS as administrator and turn off one source at a time.
+<Drawing name="obs-stats" />
 
-## Encoding
+Leave the window open and play for a few minutes in the scene that stutters. The culprit is the counter that climbs along with the stutter. The ones standing still are fine.
 
-Here the frame was built, but the encoder fell behind. Lower resolution and FPS; if that isn't enough, use a faster preset. Your graphics card's hardware encoder usually takes load off the CPU, and going from 60 to 30 FPS cuts the number of frames to encode in half. In multistream, cutting transcodes counts too.
+## Fix only what climbed
 
-<ContentImage baseName="corneta-quality-modes-en" />
+### Rendering: the graphics card is full
 
-Repeat the test in the same scene for a few minutes. If the counter settled, the change hit the cause. If another counter went up, you only moved the bottleneck.
+<Drawing name="lost-in-rendering" />
 
-For the full decision tree, go back to [why your stream lags](/en/guides/quality/why-stream-lags).
+1. **Cap the game's FPS** at your monitor's. With no limit, it takes the whole card.
+2. **Run OBS as administrator**, on Windows. That way Windows keeps part of the card for it.
+3. **Remove what doesn't show:** web pages, videos and filters forgotten in your scenes.
+
+### Encoding: the encoder can't keep up
+
+<Drawing name="lost-in-encoding" />
+
+1. **Use the graphics card's encoder.** If you already do, take the stream down to 30 FPS.
+2. **Go down to 720p** if 30 FPS isn't enough.
+3. **Convert fewer pictures.** On Corneta's **Quality** screen, prefer **Smart**.
+
+### Network: your internet can't carry it
+
+<Drawing name="lost-in-network" />
+
+1. **Swap Wi-Fi for a cable** and pause backups and downloads.
+2. **Lower the bitrate** in OBS.
+3. **Turn a platform off** if the sum doesn't fit. [Do the math](/en/guides/quality/multistream-upload-speed).
+
+## With Corneta, the network shows up somewhere else
+
+OBS sends the video to Corneta, inside your PC. That's why its network stays at zero even on bad internet. What each platform lost shows up here:
+
+<Where path="Live" />
+
+<ContentImage baseName="corneta-live-row-numbers-en" />
+
+<Pins>
+
+1. Press **⋯** on the platform.
+2. The **frames lost** on the way to it.
+
+</Pins>
+
+## Common questions
+
+<Faq>
+
+### How many dropped frames are normal?
+
+Zero is ideal. Nobody notices a few in a long stream. What bothers people is losing many at once.
+
+### Do the counters start from zero on each stream?
+
+No. They count since OBS opened. Press **Reset** in the window before the test.
+
+### Do dropped frames ruin the recording?
+
+Rendering ones do, because the picture was never built. Network ones don't: the recording doesn't go through the internet.
+
+### Only one platform loses frames. Now what?
+
+Then it isn't OBS. [See what to check](/en/guides/multistream/one-platform-disconnected).
+
+</Faq>

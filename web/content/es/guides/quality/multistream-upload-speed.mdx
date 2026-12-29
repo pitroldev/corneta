@@ -1,8 +1,8 @@
 ---
 contentId: guide_multistream_upload_speed_es
-title: "¿Cuánta velocidad de subida necesitas para el multistream?"
-description: "Suma el bitrate de video y audio de cada salida, deja un margen de estabilidad y prueba tu subida con la carga real de tu stream."
-summary: "Para un multistream local, suma el bitrate de video y audio de todas las salidas. Como punto de partida, busca una conexión estable de entre 1,5 y 2 veces ese total."
+title: "Cuánta subida necesitas para hacer multistream"
+description: "La cuenta de la subida para una, dos, tres o cuatro plataformas, con calculadora, el margen que evita tirones y qué hacer cuando tu internet no alcanza."
+summary: "Suma el bitrate de cada plataforma y deja al menos un 20 % de margen. En 1080p a 6000 kbps, una plataforma pide unos 8 Mbps de subida, dos piden 15 y tres piden 23. Lo que cuenta es la subida medida en tu casa, no el número del plan, que casi siempre es el de la descarga."
 locale: es
 collection: guides
 kind: guide
@@ -10,109 +10,143 @@ category: quality
 slug: multistream-upload-speed
 translationKey: multistream-upload-speed
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: cuánta velocidad de subida necesito para hacer multistream
+primaryQuery: "cuánta subida necesito para hacer stream"
 related:
-  - help_quality_modes_es
+  - help_test_upload_es
+  - guide_twitch_youtube_kick_bitrate_es
   - guide_local_vs_cloud_es
-  - guide_twitch_youtube_simultaneously_es
+  - help_auto_bitrate_es
 sources:
-  - title: YouTube Stream across platforms
+  - title: "Stream across platforms, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/16404722
-    reviewedAt: 2026-10-18
-  - title: OBS Stream Connection Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: Corneta upload estimates
+    reviewedAt: 2026-12-28
+  - title: "Upload check in the app"
     kind: internal
     repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-es
-    alt: "Pantalla Calidad con la estimación de subida del perfil actual en Corneta."
-    caption: "La estimación usa los bitrates de los destinos activados en el perfil actual."
+  - baseName: corneta-internet-measured-es
+    alt: "El panel de internet con 24 Mbps de subida, 18,5 usados por el stream, y botones para medir otra vez y cambiar la calidad."
 ---
 
-## La cuenta que importa
+Cada plataforma recibe un video entero, y todos salen por la misma conexión: la tuya.
 
-Suma el bitrate de **video y audio** de cada salida local. Después deja un margen
-para el Wi-Fi, las demás personas de la red y las variaciones de tu proveedor.
-YouTube recomienda apuntar a entre 1,5 y 2 veces el bitrate total al transmitir en
-varias plataformas.
+<Drawing name="one-upload-each" />
 
-La pantalla **Calidad** de Corneta ya dice **cabe de sobra en tu subida** con un
-20 % de margen. Con Wi-Fi o una red compartida, apunta al rango de 1,5× a 2×.
+<Words names="upload bitrate fps resolution cloud">
 
-Si Twitch usa 6 Mb/s y YouTube usa 4 Mb/s, el total es 10 Mb/s. La subida estable
-que conviene buscar está entre 15 y 20 Mb/s. No es una promesa de tu proveedor: te
-ayuda a decidir si vale la pena probar esta configuración.
+- **Subida (upload)** La velocidad con la que tu internet envía datos hacia afuera. Es la que lleva el stream.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **FPS** Cuántas imágenes pasan por segundo. Con 60, el movimiento se ve fluido. Con 30, un juego rápido se ve menos fluido.
+- **Resolución** El tamaño de la imagen, en puntos. 1080p tiene 1920 por 1080. 720p tiene menos de la mitad de los puntos.
+- **Servicio en la nube** Un sitio que recibe tu stream una vez y lo copia a las demás plataformas.
+
+</Words>
+
+## Haz tu cuenta
 
 <UploadCalculator />
 
-## Qué entra en el total
+## Una referencia rápida
 
-Cuenta todo destino que sale directo de tu PC. Si tres plataformas reciben 6 Mb/s
-cada una, no estás usando 6 Mb/s: estás intentando sostener cerca de 18 Mb/s, más
-el audio, el costo del protocolo y las variaciones.
+| Plataformas | 720p a 30 FPS | 720p a 60 FPS | 1080p a 60 FPS |
+| ----------- | ------------- | ------------- | -------------- |
+| Una         | 4 Mbps        | 6 Mbps        | 8 Mbps         |
+| Dos         | 8 Mbps        | 12 Mbps       | 15 Mbps        |
+| Tres        | 12 Mbps       | 17 Mbps       | 23 Mbps        |
+| Cuatro      | 16 Mbps       | 23 Mbps       | 30 Mbps        |
 
-Un relay en la nube cambia la cuenta local. Tu PC envía una salida al relay, y el
-relay la replica por su lado. Usas menos subida en casa, pero ahora dependes de
-ese servicio y de los límites de su plan.
+Ya con el sonido y el margen de 20 %, con 3000, 4500 y 6000 kbps de video.
 
-## Los Mbps de tu plan no son Mbps estables
+## Para qué sirve el margen
 
-El número de tu plan es un techo, no una garantía de estabilidad en cada segundo.
-Haz la prueba en la misma red, a la misma hora y con el cable o el Wi-Fi que usas
-cuando transmites.
+<Drawing name="upload-budget" />
 
-OBS explica que los fotogramas perdidos aparecen cuando la conexión con el
-servidor no puede seguir el bitrate que configuraste. Una prueba rápida puede dar
-un número alto y aun así esconder pérdida de paquetes, variaciones de latencia o
-caídas cortas.
+Sin él, cualquier variación se convierte en un tirón, y en todas las plataformas a la vez.
 
-## Prueba con tu stream real
+Veinte por ciento es el mínimo. Si más gente usa el internet de la casa, YouTube [recomienda](https://support.google.com/youtube/answer/16404722) tener de 1,5 a 2 veces la suma.
 
-1. Cierra copias de seguridad, sincronización y descargas en otros dispositivos.
-2. Abre el juego, la cámara, el micrófono, las alertas y tu escena más pesada.
-3. En la pantalla **En vivo**, usa **Velocidad de subida → Medir ahora** mientras
-   no estás transmitiendo.
-4. Haz un stream no listado o de prueba con todos los destinos.
-5. Observa el bitrate y los fotogramas perdidos durante unos minutos, sobre todo
-   en escenas con movimiento.
+## Averigua cuánto tienes
 
-<ContentImage baseName="corneta-quality-modes-es" />
+<Where path="En vivo > Internet" />
+
+<ContentImage baseName="corneta-internet-measured-es" />
+
+<Pins>
+
+1. Mide de nuevo. Tarda unos cinco segundos.
+2. Abre la pantalla **Calidad**, para que el stream gaste menos.
+
+</Pins>
+
+Mide con cable y a la hora en que sueles salir en vivo. [La prueba, paso a paso](/es/help/quality/test-upload).
 
 ## Si la cuenta no cierra
 
-Baja primero el bitrate del destino menos exigente. Después mira los FPS y la
-resolución. Pasar de **A medida** a **Inteligente** le quita carga a tu PC:
-Twitch, YouTube y Kick reciben una copia de la señal de OBS, y solo se recodifican
-los destinos que necesitan video vertical. Tu subida también cambia, porque cada
-copia sube con el bitrate de OBS. Mira el número en la tarjeta del modo antes de
-decidir.
+<Steps>
 
-Si tu conexión solo aguanta una buena salida, usa un relay en la nube. Pelear con
-una subida que ya está al límite suele terminar en fotogramas perdidos en el peor
-momento.
+### Baja el bitrate en OBS
 
-<Callout label="No uses la bajada en la cuenta" tone="warning">
-  Tu stream sale de tu PC. El número que importa es la subida estable, no la
-  bajada ni el pico más alto que viste en la prueba.
-</Callout>
+Vale para todas las plataformas que reciben la imagen igual. De 6000 a 4500 kbps, tres plataformas ahorran casi 5 Mbps.
 
-Mira la comparación completa en [multistream local o en la
-nube](/es/guides/multistream/local-vs-cloud).
+### Apaga una plataforma
+
+Es el recorte más directo: sale un video entero de la cuenta.
+
+### Envía una sola vez, por la nube
+
+Un servicio en la nube recibe un envío y lo copia a las demás. A cambio, tu stream pasa por él, con sus reglas y su precio. [Compara las dos formas](/es/guides/multistream/local-vs-cloud).
+
+</Steps>
+
+## Preguntas comunes
+
+<Faq>
+
+### Tengo 500 megas de fibra. ¿Alcanza?
+
+Depende de la subida. Muchos planes anuncian solo la descarga, y la subida puede ser mucho menor. Mide antes de confiar.
+
+### ¿Sirve el Wi-Fi?
+
+Sirve si la señal es firme. El problema es la variación: basta otro aparato o una pared en el camino. Con cable, eso desaparece.
+
+### ¿El juego en línea también usa subida?
+
+Sí, pero poca al lado del stream. Lo que pesa son las copias de seguridad, la nube de fotos y otra persona en videollamada.
+
+### ¿Y si mi internet baja un poco en pleno stream?
+
+**Internet lenta** baja la imagen de las plataformas que Corneta rehace y la sube de nuevo cuando mejora. [Cómo funciona](/es/help/quality/auto-bitrate).
+
+</Faq>

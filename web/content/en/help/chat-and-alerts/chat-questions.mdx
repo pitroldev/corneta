@@ -1,0 +1,136 @@
+---
+contentId: help_chat_questions_en
+title: "Chat questions: answer them all without scrolling back"
+description: "Gather the questions from chat in one panel, see which ones repeat, show one on stream and hear new ones in your headphones while you play."
+summary: "On the Chat screen, open Questions. Corneta picks out messages with a question mark, groups similar ones and shows how many people asked. You can show one on stream, mark it as answered or hear new ones in your headphones without taking your eyes off the game."
+locale: en
+collection: help
+kind: help
+category: chat-and-alerts
+slug: chat-questions
+translationKey: chat-questions
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "see chat questions on stream"
+related:
+  - help_unified_chat_setup_en
+  - help_obs_overlay_en
+  - help_chat_over_game_en
+  - help_shortcuts_en
+sources:
+  - title: "Questions panel"
+    kind: internal
+    repoPath: src/lib/chatQuestions.ts
+    reviewedAt: 2026-12-28
+  - title: "Chat screen"
+    kind: internal
+    repoPath: src/screens/ChatScreen.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-questions-en
+    alt: "The Questions panel with one question counted three times, the button that shows it on stream and the one that marks it answered."
+---
+
+When chat moves fast, a question is gone before you read it. This panel holds on to all of them.
+
+<Drawing name="same-question" />
+
+<Words names="obs overlay sub">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Overlay** What shows on top of the game on your stream: chat, alerts, a counter.
+- **Sub** Someone who pays monthly to support a channel on Twitch or Kick. On YouTube, they're called members.
+
+</Words>
+
+<Where path="Chat > Questions" />
+
+<ContentImage baseName="corneta-chat-questions-en" />
+
+<Pins>
+
+1. Opens the panel. The number is how many are waiting.
+2. How many people asked the same thing, even if they typed it a little differently.
+3. Shows the question on your stream.
+4. Takes it off the list once you answer.
+5. Reads new ones aloud, just for you.
+
+</Pins>
+
+## Answer what most people want to know
+
+Pick **Repeated** to see only what two or more people asked. Click a question to see who sent each message.
+
+The crown keeps only questions from subscribers and members. In a big chat, it helps a lot.
+
+## Show the question on stream
+
+The pin puts the question on your viewers' screen. For that, the **On-screen message** overlay has to be in OBS. [See how to add it](/en/help/chat-and-alerts/obs-browser-source-overlay).
+
+<Drawing name="question-on-air" />
+
+Press it again to take it off.
+
+## Hear the questions in your headphones
+
+<Steps>
+
+### Press Enable audio
+
+Your system may ask for microphone access. It's only to be able to list your headphones: Corneta closes the input right away and records nothing.
+
+### Choose the output
+
+Pick headphones that OBS is not capturing. If it is, viewers hear it too.
+
+<Drawing name="who-hears" />
+
+### Turn on automatic playback
+
+Each topic is read once every 20 minutes, so the same question doesn't keep repeating in your ear.
+
+</Steps>
+
+## If something goes wrong
+
+<Fixes>
+
+### No voice comes out
+
+Reading uses an English voice from your own system. On Windows and Mac, add the voice in the system settings. On Linux, install the `espeak-ng` package.
+
+### Viewers can hear the questions
+
+OBS is capturing those headphones. Choose another output, or take desktop audio out of OBS and capture only the game's.
+
+### A question didn't show up
+
+Only messages with a question mark get in. “What keyboard is that” without the “?” stays in chat only.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Does it work with chat from every platform?
+
+Yes. If one person asks on Twitch and another on YouTube, both go into the same group.
+
+### What if two different questions get grouped?
+
+Open the group and use **Split**. Corneta stops grouping those two.
+
+</Faq>

@@ -1,0 +1,151 @@
+---
+contentId: guide_blurry_stream
+title: "Por que a imagem da minha live fica borrada?"
+description: "Live borrada, pixelada ou quadriculada: o momento em que ela borra mostra o motivo. Veja o que mudar no OBS, na internet ou no player."
+summary: "Repare quando ela borra. Só na correria: falta bitrate, então suba até o limite da plataforma ou baixe pra 30 FPS. O tempo todo: o OBS está mandando uma imagem pequena. Vai e volta: a internet apertou. Só pra uma pessoa: é o player dela."
+locale: pt-BR
+collection: guides
+kind: guide
+category: quality
+slug: blurry-stream
+translationKey: blurry-stream
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "por que a live fica borrada"
+related:
+  - guide_bitrate_quality_test
+  - guide_resolution_and_fps
+  - guide_why_stream_lags
+  - help_quality_modes
+sources:
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "Change the quality of your video, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/91449
+    reviewedAt: 2026-12-28
+  - title: "Every measured score"
+    kind: internal
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-quality-table
+    alt: "Tabela dos três modos de qualidade, com o Esperto escolhido, a nitidez em cada plataforma e o custo em PC e internet."
+---
+
+Borrar é diferente de travar. O vídeo chega na hora, mas com pouco detalhe. O momento em que ele borra já mostra o motivo:
+
+<Drawing name="when-it-blurs" />
+
+<Words names="bitrate fps resolution obs">
+
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Resolução** O tamanho da imagem, em pontos. 1080p tem 1920 por 1080. 720p tem menos da metade dos pontos.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+
+</Words>
+
+## Só na correria: falta bitrate
+
+Quando tudo se mexe ao mesmo tempo, o vídeo precisa de mais dados pra mostrar cada detalhe. Se eles não cabem no bitrate, a imagem perde nitidez:
+
+<Drawing name="score-levels" />
+
+Tente nesta ordem, uma mudança por vez:
+
+<Steps>
+
+### Suba o bitrate até o limite da plataforma
+
+<Where app="OBS" path="Configurações > Saída" />
+
+Na Twitch, use 6.000 kbps. Na Kick, até 8.000. [Os números de cada uma](/guides/quality/twitch-youtube-kick-bitrate).
+
+### Já está no limite? Baixe pra 30 FPS
+
+<Where app="OBS" path="Configurações > Vídeo" />
+
+São menos imagens por segundo, então cada uma recebe mais dados. Foi o que mais ajudou no nosso teste em 1080p:
+
+<Drawing name="formats-at-6" />
+
+### Comprima na placa de vídeo
+
+Com os mesmos 6.000 kbps, a placa de vídeo NVIDIA que testamos deu imagem melhor que o processador no ajuste padrão do OBS. [Como escolher](/guides/quality/live-stream-encoders).
+
+</Steps>
+
+## O tempo todo: a imagem sai pequena
+
+Se até o jogo parado fica sem nitidez, veja o tamanho que o OBS manda:
+
+<Drawing name="obs-video-settings" />
+
+A **Resolução de saída (escala)** é a que vai pra live. Se ela está em 1280×720, a imagem é esticada em quem assiste em tela cheia. Ponha 1920×1080, se o seu PC e a sua internet aguentarem.
+
+## Vai e volta: a internet apertou
+
+<Drawing name="shaky-internet" />
+
+Com a proteção **Internet apertou** ligada, a Corneta diminui o vídeo pra live não travar. Quando a internet firma, a nitidez volta sozinha. [Como funciona](/help/quality/auto-bitrate).
+
+Acontece sempre no mesmo horário? [Meça a sua internet](/help/quality/test-upload) nessa hora.
+
+## Só pra uma pessoa: é o player dela
+
+O player baixa a qualidade sozinho quando a internet de quem assiste fica lenta. Peça pra ela abrir a engrenagem do vídeo, entrar em **Qualidade** e escolher a maior.
+
+## Veja antes da live como a imagem vai chegar
+
+<Where path="Qualidade" />
+
+<ContentImage baseName="corneta-quality-table" />
+
+<Pins>
+
+1. O modo escolhido. O melhor pro seu caso vem marcado.
+2. Aqui aparece **nítida** ou **borra na correria**: é a previsão pra cada plataforma.
+3. Quanto isso pede do PC e da internet.
+
+</Pins>
+
+## Perguntas comuns
+
+<Faq>
+
+### Só a minha câmera está borrada
+
+Então não é a live. Limpe a lente e acenda uma luz na frente do rosto. Depois, no OBS, abra as propriedades da câmera e escolha uma resolução maior.
+
+### Subi o bitrate e agora a live trava
+
+A sua internet não sustenta o número novo. Volte pro anterior e baixe pra 30 FPS. [Como testar](/help/quality/test-upload).
+
+### 720p borra menos que 1080p?
+
+Um pouco. No nosso teste, a 60 FPS e 6.000 kbps, 720p tirou 60 e 1080p tirou 56. Baixar pra 30 FPS ajudou mais: 65.
+
+### A Corneta deixa a imagem mais nítida?
+
+Não. Ela recebe o vídeo pronto do OBS, e comprimir de novo sempre perde um pouco. O lugar de mexer é o OBS. [Entenda](/guides/quality/copy-vs-transcode).
+
+</Faq>

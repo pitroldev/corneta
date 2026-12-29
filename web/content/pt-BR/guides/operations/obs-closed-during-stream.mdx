@@ -1,8 +1,8 @@
 ---
 contentId: guide_obs_closed_during_stream
 title: "O que acontece com a live quando o OBS fecha?"
-description: "Veja quando a tela JÁ VOLTO mantém os destinos conectados e quais falhas ainda encerram a transmissão."
-summary: "Com a proteção armada, a Corneta troca o sinal perdido pela tela JÁ VOLTO e mantém os destinos conectados até o OBS retornar. Se o PC, a internet ou a própria Corneta parar, essa proteção não funciona."
+description: "Sem o OBS, a plataforma para de receber vídeo e pode encerrar a live. Veja o que fazer na hora e como uma tela de pausa segura o público."
+summary: "Sem proteção, a imagem congela e a plataforma pode encerrar a live. Com a Corneta, a tela JÁ VOLTO entra sozinha em menos de um segundo e as plataformas continuam recebendo vídeo. Abra o OBS de novo, mande ele transmitir, e a sua cena volta na mesma live."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,58 +14,139 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: o que acontece se o OBS fechar durante a live
+primaryQuery: "o que acontece se o OBS fechar durante a live"
 related:
   - help_brb_screen
-  - help_stream_statuses
-  - help_obs_not_found
+  - help_platform_reconnecting
+  - guide_why_stream_lags
+  - guide_analyze_stream_drop
 sources:
-  - title: Corneta continuity compositor
-    kind: internal
-    repoPath: src-tauri/src/compositor.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta copy-mode continuity
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "What holds the stream when OBS is gone"
     kind: internal
     repoPath: src-tauri/src/splicer.rs
-    reviewedAt: 2026-09-07
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings
-    alt: "Configurações de Segurança ao vivo com JÁ VOLTO e auto-bitrate armados."
-    caption: "A proteção precisa estar armada antes da live; ligar no meio não reconstrói uma saída que já caiu."
+  - baseName: corneta-protections
+    alt: "Ajustes de Proteções: JÁ VOLTO, internet e volume agem sozinhos; tela preta, imagem congelada e sem som só avisam."
+  - baseName: corneta-live-obs-gone
+    alt: "Faixa que avisa que o OBS parou de mandar a imagem, com as plataformas no JÁ VOLTO e o botão pra mandar o OBS transmitir."
 ---
 
-## Com JÁ VOLTO armado
+O OBS é quem faz a imagem. Se ele fecha, não sobra nada pra mandar, a não ser que alguém segure o lugar.
 
-Depois que o primeiro sinal real chegou, a Corneta consegue substituir a falta de vídeo pela tela **JÁ VOLTO**. Os destinos continuam conectados e voltam ao conteúdo quando o sinal retorna.
+<Drawing name="pause-takeover" />
 
-<ContentImage baseName="corneta-live-safety-settings" />
+<Words names="obs scene keyframe">
 
-Isso cobre OBS fechado, reinício do OBS e interrupção do RTMP local. Também existe o botão **JÁ VOLTO agora**, que coloca a tela manualmente e corta o áudio enquanto você faz uma pausa.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Keyframe (quadro-chave)** Uma imagem inteira, mandada de tempos em tempos. Entre uma e outra vai só o que mudou.
 
-## Sem a proteção
+</Words>
 
-Se o sinal some no meio da live e JÁ VOLTO não estava armado, a Corneta avisa que perdeu a entrada. As plataformas podem encerrar a transmissão quando deixam de receber mídia.
+## Com e sem uma tela de pausa
 
-## O que a proteção não cobre
+| Se o OBS cair      | Com o JÁ VOLTO ligado | Sem ele                           |
+| ------------------ | --------------------- | --------------------------------- |
+| Quem assiste vê    | A tela de pausa       | A imagem parada, e depois nada    |
+| A live             | Continua a mesma      | A plataforma pode encerrar        |
+| Quando o OBS volta | A sua cena reaparece  | Talvez você precise começar outra |
 
-- queda total da internet;
-- PC desligado ou travado;
-- Corneta encerrada;
-- falta de energia;
-- bloqueio ou encerramento feito pela plataforma.
+O **JÁ VOLTO** já vem ligado na Corneta. Confira antes da live:
 
-É uma rede de segurança dentro do mesmo PC, não um relay na nuvem. Para cobrir falha total da máquina seria necessário outro encoder em outro lugar.
+<Where path="Configurações > Proteções" />
 
-Teste antes com uma live não listada: entre no ar, feche o OBS, confirme **JÁ VOLTO no ar** e abra o OBS de novo. O procedimento completo está em [como usar e personalizar a tela JÁ VOLTO](/help/streaming-software/brb-screen).
+<ContentImage baseName="corneta-protections" />
+
+<Pins>
+
+1. A tela de pausa. Deixe ligada.
+2. Troca a imagem que aparece.
+3. Baixa a qualidade se a internet apertar.
+4. Acerta o volume do som.
+5. Avisa se a imagem ficar preta.
+6. Avisa se a imagem congelar.
+7. Avisa se o som sumir.
+
+</Pins>
+
+## O OBS fechou agora. O que eu faço?
+
+<Steps>
+
+### Não encerre a live
+
+Quem assiste está vendo a tela de pausa. Você tem tempo.
+
+### Abra o OBS de novo
+
+Use o botão **Abrir o OBS**, no aviso vermelho da tela **Ao vivo**, ou abra do jeito de sempre.
+
+O OBS pode perguntar em que modo abrir. Escolha **Executar no modo normal**. No modo de segurança, a Corneta não consegue dar ordens a ele.
+
+### Mande ele transmitir
+
+<ContentImage baseName="corneta-live-obs-gone" />
+
+<Pins>
+
+1. Pede pro OBS começar a mandar a imagem outra vez.
+
+</Pins>
+
+### Confira a cena
+
+A tela de pausa sai sozinha. Veja se o jogo, a câmera e o microfone voltaram.
+
+</Steps>
+
+## O que a tela de pausa não segura
+
+<Drawing name="pause-holds" />
+
+## Descubra por que ele fechou
+
+No OBS, abra **Ajuda** e depois **Relatórios de erros**. Os motivos mais comuns:
+
+- **Um plugin desatualizado.** O próprio OBS oferece abrir sem plugins depois de uma queda, no modo de segurança. Se ali ele não fecha, é um deles.
+- **O driver da placa de vídeo.** Atualize pelo site da fabricante.
+- **Falta de memória.** Feche o que não usa durante a live.
+
+## Treine uma vez
+
+Faça uma live não listada no YouTube, feche o OBS de propósito e veja a tela entrar. Depois abra de novo e volte. Quem treina não se assusta no dia.
+
+## Perguntas comuns
+
+<Faq>
+
+### Preciso começar a live de novo?
+
+Com o JÁ VOLTO, não. Ela continua a mesma, com o mesmo link e o mesmo público.
+
+### O chat para enquanto o OBS está fechado?
+
+Não. O chat não depende do OBS. Aproveite e avise que você já volta.
+
+### Quanto tempo a tela aguenta?
+
+A Corneta não põe limite. Ela segura enquanto o PC e a internet estiverem funcionando.
+
+### E se quem fechou foi a Corneta?
+
+Aí a live para. Abra a Corneta de novo: se a live do YouTube ainda estiver aberta, ela oferece [voltar pra mesma](/help/platforms/youtube-automatic).
+
+</Faq>

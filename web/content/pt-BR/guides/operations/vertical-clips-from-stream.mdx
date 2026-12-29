@@ -1,0 +1,155 @@
+---
+contentId: guide_vertical_clips_from_stream
+title: "Como tirar cortes verticais da sua live pra postar"
+description: "Transforme a live em vídeos em pé pro Shorts, TikTok e Reels: grave, marque os momentos, ponha a câmera em cima do jogo e salve, sem editor."
+summary: "Ligue a gravação antes da live e marque os bons momentos enquanto joga. Quando a live acabar, abra o momento, escolha Em pé, ponha um quadro na câmera e outro no jogo e salve. A Corneta gera o vídeo na sua pasta, pronto pra postar no YouTube Shorts, no TikTok ou no Reels."
+locale: pt-BR
+collection: guides
+kind: guide
+category: operations
+slug: vertical-clips-from-stream
+translationKey: vertical-clips-from-stream
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: "como fazer cortes verticais da live"
+related:
+  - help_recording_and_clips
+  - guide_horizontal_vertical_live
+  - help_post_live_report
+  - help_phone_deck
+sources:
+  - title: "Understand three-minute YouTube Shorts, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/15424877
+    reviewedAt: 2026-12-28
+  - title: "How a clip is saved"
+    kind: internal
+    repoPath: src-tauri/src/clips.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-recording-settings
+    alt: "Ajustes de Gravação: gravar vídeo e chat, guardar até 20 GB, escolher a pasta e testar por 5 segundos."
+  - baseName: corneta-clip-upright
+    alt: "Cortador no formato em pé: um quadro em volta da câmera, outro em volta do jogo e, à direita, o corte pronto pra celular com a câmera em cima."
+  - baseName: corneta-clip-several
+    alt: "Janela Cortes com a lista de cortes sugeridos, a prévia de um deles e o botão que salva todos de uma vez."
+---
+
+A live é deitada, e o celular fica em pé. O corte vertical pega as duas partes que importam e empilha:
+
+<Drawing name="vertical-crop" />
+
+<Words names="clip vertical moment redo">
+
+- **Corte (clipe)** Um pedaço curto da live, separado pra postar.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **Momento** Uma marca que você faz na hora, pra achar aquele trecho depois.
+- **Refazer (recodificar)** Abrir o vídeo e comprimir de novo, pra mudar o tamanho ou o formato. Usa o PC e perde um pouco de qualidade.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Ligue a gravação antes da live
+
+<Where path="Configurações > Gravação" />
+
+<ContentImage baseName="corneta-recording-settings" />
+
+<Pins>
+
+1. Grava o vídeo que sai do OBS. É esta que precisa ficar ligada.
+2. Grava o chat, pra rever junto.
+3. Quanto espaço usar no disco.
+4. Onde os vídeos ficam.
+5. Grava 5 segundos, pra você ver que funciona.
+
+</Pins>
+
+### Marque na hora em que acontece
+
+Aperte **Marcar momento** na tela **Ao vivo** ou [no celular](/help/during-the-stream/phone-deck). Esqueceu? A Corneta também sugere os trechos em que o chat reagiu.
+
+### Abra o momento e escolha Em pé
+
+Com a live encerrada, aperte **Cortar esses 3**, ou abra **Relatórios** e aperte a tesoura.
+
+<ContentImage baseName="corneta-clip-upright" />
+
+<Pins>
+
+1. Escolha o formato em pé.
+2. Arraste este quadro até a sua câmera.
+3. Arraste este até a parte boa do jogo.
+4. É assim que o vídeo vai sair.
+
+</Pins>
+
+### Salve
+
+Aperte **Salvar corte**. O vídeo vai pra pasta **Vídeos** do seu PC.
+
+</Steps>
+
+## Deixe o meio livre
+
+Cada aplicativo cobre um pedaço da tela com nome, botões e legenda. O que importa tem que ficar no meio:
+
+<Drawing name="phone-safe" />
+
+## Onde o corte começa e termina
+
+A Corneta já sugere um trecho de 45 segundos em volta do momento. Arraste as pontas pra acertar.
+
+<Drawing name="clip-window" />
+
+- Comece no gesto que chama atenção, e não no silêncio antes dele.
+- Termine logo depois da reação.
+- Um corte, uma ideia. Se tem duas, faça dois.
+
+## Faça vários de uma vez
+
+<ContentImage baseName="corneta-clip-several" />
+
+Marque os que quiser e salve todos juntos.
+
+## Antes de postar no YouTube
+
+- Um vídeo em pé ou quadrado de até 3 minutos vira **Short** sozinho.
+- Passou de 1 minuto e tem música com direitos reclamados? O YouTube bloqueia o vídeo no mundo todo. Corte antes, ou troque a música.
+
+## Perguntas comuns
+
+<Faq>
+
+### Dá pra fazer o corte em pé com a live no ar?
+
+Não. Durante a live, só o deitado. O em pé precisa refazer o vídeo e espera você terminar, pra não pesar no PC.
+
+### A imagem fica pior?
+
+Um pouco. O corte amplia um pedaço da live, então quanto melhor a imagem que sai do OBS, melhor o corte.
+
+### Esqueci de gravar. E agora?
+
+Baixe a live pela própria plataforma, se ela guardou, e corte num editor. A Corneta só corta o que ela gravou.
+
+### A Corneta posta sozinha?
+
+Não. Ela salva o vídeo, e você posta onde quiser.
+
+</Faq>

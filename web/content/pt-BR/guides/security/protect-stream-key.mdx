@@ -1,8 +1,8 @@
 ---
 contentId: guide_protect_stream_key
-title: "Stream key é senha? RTMP, RTMPS e como proteger suas contas"
-description: "Entenda por que a stream key autoriza uma live, quando usar RTMPS e o que fazer depois de expor uma chave."
-summary: "Trate a stream key como senha: quem tem a chave pode transmitir no seu canal. Prefira RTMPS, guarde credenciais no cofre do sistema e resete a chave assim que houver suspeita de exposição."
+title: "A chave da live vazou? O que fazer, na ordem certa"
+description: "A chave de transmissão é uma senha: quem tem a sua entra ao vivo no seu canal. Veja como trocar em cada plataforma e como não mostrar sem querer."
+summary: "A chave de transmissão funciona como uma senha. Quem tem a sua consegue entrar ao vivo no seu canal. Se ela apareceu numa live ou num print, gere outra na página da plataforma, cole a nova no seu programa e só depois apague o vídeo. Borrar a imagem não basta."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,70 +14,176 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: stream key é senha
+primaryQuery: "stream key é senha"
 related:
   - help_streaming_keys_and_urls
   - help_export_safe_diagnostic
+  - help_sign_in_accounts
   - guide_simulcasting_rules
 sources:
-  - title: Twitch Stream Key FAQ
+  - title: "Twitch Stream Key FAQ"
     kind: official
-    url: https://help.twitch.tv/s/article/twitch-stream-key-faq?language=en_US
-    reviewedAt: 2026-08-01
-  - title: YouTube Manage live stream settings
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq
+    reviewedAt: 2026-12-28
+  - title: "Manage live stream settings, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/9854503?hl=en
-    reviewedAt: 2026-08-01
-  - title: YouTube Encrypt your stream using RTMPS
+    url: https://support.google.com/youtube/answer/9854503
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
     kind: official
-    url: https://support.google.com/youtube/answer/10349430?hl=en
-    reviewedAt: 2026-08-01
-  - title: Corneta native key vault
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "obs-multi-rtmp releases"
+    kind: primary
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases
+    reviewedAt: 2026-12-28
+  - title: "Where Corneta keeps the keys"
     kind: internal
     repoPath: src-tauri/src/keys.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup
-    alt: "Card de plataforma da Corneta com URL e campo de chave preenchidos com dados fictícios."
-    caption: "A URL localiza o servidor. A chave autoriza o canal e fica no cofre do sistema."
+  - baseName: corneta-platform-key-paste
+    alt: 'Facebook sem chave, com o campo pra colar, o link "Onde acho a chave?" e o atalho Colar e guardar.'
+  - baseName: corneta-platform-account
+    alt: "YouTube com a conta conectada, com os botões Usar uma chave e Sair da conta."
 ---
 
-## A chave autoriza a transmissão
+A chave de transmissão é uma senha do seu canal. Veja o que dá pra fazer com ela:
 
-Stream key não é sua senha de login, mas merece o mesmo cuidado. A Twitch define a chave como a autorização que identifica seu canal no ingest. No YouTube, ela liga o encoder à transmissão escolhida.
+<Drawing name="key-powers" />
 
-<ContentImage baseName="corneta-platform-key-setup" />
+<Words names="key server obs vault rtmp">
 
-A Corneta guarda as chaves de transmissão no Gerenciador de Credenciais do Windows, nas Chaves do macOS e no chaveiro Secret Service do Linux.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cofre do sistema** O lugar do Windows, do Mac ou do Linux que guarda senhas com proteção.
+- **RTMP** O jeito comum de mandar vídeo ao vivo de um programa pra outro. O RTMPS faz o mesmo, com proteção no caminho.
 
-Quem pega essa chave pode tentar mandar vídeo para seu canal sem conhecer sua senha. Por isso ela não entra em print, log colado, backup de configuração ou chamado de suporte.
+</Words>
 
-## RTMP e RTMPS
+## A chave apareceu? Siga esta ordem
 
-RTMP transporta o sinal até o ingest. RTMPS adiciona TLS nesse caminho. O YouTube recomenda RTMPS porque o envio fica criptografado até a infraestrutura da plataforma. Quando o painel oferece os dois, prefira `rtmps://`.
+Trocar vem primeiro. Enquanto a antiga valer, apagar o vídeo não adianta: alguém pode ter anotado.
 
-RTMPS não conserta uma chave já vazada. Ele protege o transporte; não impede alguém que copiou a credencial de usá-la.
+<Steps>
 
-## Se a chave apareceu na tela
+### Gere uma chave nova
 
-1. Encerre a transmissão suspeita.
-2. Resete a chave no painel da plataforma.
-3. Atualize a chave na Corneta.
-4. Revise VOD, clipe, print e gravação local onde ela apareceu.
-5. Troque a senha da conta se houver sinal de invasão e ative 2FA.
+Abra a página da plataforma e troque. A tabela logo abaixo mostra onde fica em cada uma.
 
-<Callout label="Blur não é revogação" tone="important">
-  Se uma chave real apareceu num arquivo, trate como exposta mesmo que você
-  aplique blur depois. Resete primeiro; edite a imagem depois.
+### Cole a nova na Corneta
+
+<Where path="Plataformas > Trocar" />
+
+<ContentImage baseName="corneta-platform-key-paste" />
+
+<Pins>
+
+1. A chave nova vai aqui. Ela fica escondida enquanto você cola.
+2. Leva pra página da plataforma, se você ainda não trocou.
+3. Cola e guarda de uma vez.
+
+</Pins>
+
+Entrou com a conta da Twitch ou da Kick? Aperte **Buscar a chave**, e a Corneta pega a nova sozinha.
+
+### Apague o que mostrou a antiga
+
+O vídeo da live, os cortes, o print no grupo. A chave antiga já não abre nada, mas assim ninguém tenta.
+
+<Drawing name="swapped-key" />
+
+### Troque a senha, se desconfiar da conta
+
+Alguém mudou o título, a foto ou o e-mail? Aí o problema é maior que a chave. Troque a senha da conta e ligue a confirmação em duas etapas.
+
+</Steps>
+
+## Onde trocar em cada plataforma
+
+| Plataforma                                                   | Onde trocar                                               | Bom saber                                                 |
+| ------------------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------- |
+| [Twitch](https://dashboard.twitch.tv/settings/stream)        | Painel de Controle do Criador, Configurações, Transmissão | Trocar a senha da conta também troca a chave              |
+| [YouTube](https://studio.youtube.com/channel/live/streaming) | Sala de controle ao vivo, Transmissão, Redefinir          | Só o dono ou um administrador do canal consegue           |
+| [Kick](https://kick.com/dashboard/settings/stream)           | Painel do criador, no botão Reset                         | O programa antigo para até receber a nova                 |
+| [Facebook](https://www.facebook.com/live/create)             | Fazer live, Software de streaming                         | Sem a chave persistente ligada, cada live já tem uma nova |
+| [Instagram](https://www.instagram.com/)                      | No computador, Criar, Vídeo ao vivo                       | Cada live já tem uma nova                                 |
+
+No TikTok e no X, a chave muda na própria página de onde você copia. [Onde fica cada uma](/help/platforms/streaming-keys-and-urls).
+
+## O que nunca mostrar
+
+<Drawing name="safe-to-show" />
+
+O endereço do servidor pode aparecer: ele é o mesmo pra muita gente. A chave é o que prova que o canal é seu.
+
+<Callout tone="warning" label="Suporte de verdade não pede a chave">
+
+Ninguém da plataforma, do OBS ou da Corneta precisa dela pra ajudar você. Se pedirem, é golpe.
+
 </Callout>
 
-Pra saber qual campo copiar sem misturar os endereços, veja [stream key, URL de ingestão e chave do OBS](/help/platforms/streaming-keys-and-urls).
+## Melhor ainda: nem copie a chave
+
+Na Twitch, no YouTube e na Kick, dá pra entrar com a conta. A chave não passa pela sua mão nem pela sua tela.
+
+<ContentImage baseName="corneta-platform-account" />
+
+<Pins>
+
+1. Volta a usar uma chave colada, se um dia você quiser.
+2. Tira o acesso da Corneta à conta.
+
+</Pins>
+
+A Corneta guarda chaves e logins no cofre do sistema, e não nos arquivos dela. O diagnóstico e o backup dos ajustes saem sem nenhuma chave. [O que fica no seu PC](/help/reports-and-data/what-leaves-your-pc).
+
+## Se der errado
+
+<Fixes>
+
+### Tem alguém ao vivo no meu canal agora
+
+Gere outra chave na hora e troque a senha da conta. Depois, procure no painel a opção de encerrar a live e avise o suporte da plataforma.
+
+### Colei a nova e a plataforma recusou
+
+Copie de novo, sem espaço no começo nem no fim. Confira também se é a chave do canal certo.
+
+### Não quero abrir as configurações do OBS ao vivo
+
+Não precisa. A chave guardada na Corneta não aparece em nenhuma tela dela. No OBS, só fica a chave local, que não serve fora do seu PC.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Borrei a chave no vídeo. Preciso trocar?
+
+Precisa. Um borrão às vezes dá pra desfazer, e basta um quadro sem ele.
+
+### Trocar a chave derruba a live?
+
+Pode derrubar. Faça fora do ar, a não ser que alguém esteja usando a sua.
+
+### Como deixo um amigo transmitir no meu canal?
+
+Na Twitch, convide a pessoa nas permissões de transmissão. Ela recebe uma chave própria, que você cancela quando quiser. Não passe a sua.
+
+### RTMPS protege a chave?
+
+Protege no caminho até a plataforma. Não ajuda se a chave apareceu na tela ou num arquivo.
+
+</Faq>

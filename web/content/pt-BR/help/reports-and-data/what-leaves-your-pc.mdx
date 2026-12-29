@@ -1,0 +1,117 @@
+---
+contentId: help_what_leaves_your_pc
+title: "O que a Corneta envia pra internet e o que fica no seu PC"
+description: "Vídeo, chaves, chat, relatórios e dados de uso. Veja item por item o que sai do computador, pra onde vai e como desligar o que é opcional."
+summary: "O vídeo sai do seu PC direto pras plataformas, sem passar por servidor da Corneta. Chaves e logins ficam no cofre do sistema. Chat, relatórios e gravações ficam em arquivos seus. Só dois envios são opcionais, o aviso de falha e os dados de uso, e os dois se desligam em Configurações."
+locale: pt-BR
+collection: help
+kind: help
+category: reports-and-data
+slug: what-leaves-your-pc
+translationKey: what-leaves-your-pc
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "a Corneta envia meus dados"
+related:
+  - help_export_safe_diagnostic
+  - guide_protect_stream_key
+  - guide_local_vs_cloud
+  - help_move_to_another_pc
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Network inventory"
+    kind: internal
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
+  - title: "Telemetry policy"
+    kind: internal
+    repoPath: docs/CONFIGURATION.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-sending
+    alt: "Duas chaves: avisar quando a Corneta quebrar, ligada, e contar como eu uso, desligada."
+---
+
+A sua live sai do seu PC e vai direto pra plataforma. A Corneta não recebe o vídeo, o chat nem a chave.
+
+<Drawing name="stays-on-pc" />
+
+A Corneta não tem conta nem cadastro. O código é aberto, então qualquer pessoa pode [conferir no GitHub](https://github.com/pitroldev/corneta).
+
+<Words names="vault key overlay">
+
+- **Cofre do sistema** O lugar do Windows, do Mac ou do Linux que guarda senhas com proteção.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+
+</Words>
+
+## Os dois envios que você controla
+
+<Where path="Configurações > Seus dados" />
+
+<ContentImage baseName="corneta-data-sending" />
+
+<Pins>
+
+1. Ligado de fábrica. Manda o erro técnico, sem os registros e sem nada da live.
+2. Desligado de fábrica. Conta quais etapas funcionam, sem título, chat ou canal.
+
+</Pins>
+
+Desligar qualquer um não tira nenhuma função. Em **O que sai do seu PC** você vê o seu número de identificação, que é sorteado e não diz quem você é, e como pedir pra apagar o que já foi enviado.
+
+## Com quem a Corneta conversa
+
+<Drawing name="who-it-talks-to" />
+
+Como em qualquer página da internet, esses serviços veem o endereço da sua conexão.
+
+Um tema de overlay feito por outra pessoa também pode enviar o que ele desenha, como nomes e mensagens do chat. [Cole só código de quem você confia](/help/chat-and-alerts/overlay-styles).
+
+## Onde ficam as suas coisas
+
+| O quê                | Onde                                                                               |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| Chaves e logins      | Gerenciador de Credenciais no Windows, Chaves no Mac, chaveiro do sistema no Linux |
+| Ajustes e relatórios | Arquivos da Corneta no seu usuário                                                 |
+| Gravações e cortes   | A pasta que você escolher                                                          |
+
+## Perguntas comuns
+
+<Faq>
+
+### Alguém da Corneta consegue ver a minha live ou a minha chave?
+
+Não. O vídeo vai do seu PC pra plataforma, e a chave nunca sai do cofre a não ser pra ela.
+
+### O overlay e o celular abrem meu PC pra internet?
+
+Não. O overlay só responde dentro do próprio PC. O [celular](/help/during-the-stream/phone-deck) fala com o PC pela rede da sua casa e precisa da sua permissão. Evite usar em Wi-Fi público.
+
+### Como apago tudo?
+
+Nesta ordem:
+
+1. Em **Relatórios**, apague as lives. A gravação de cada uma vai junto.
+2. Em **Plataformas**, saia das contas e apague as chaves.
+3. Desinstale. No Windows, marque **Remover dados do programa**, se aparecer.
+
+Os cortes e as cópias dos ajustes que você salvou são arquivos separados: apague na pasta onde estão.
+
+</Faq>

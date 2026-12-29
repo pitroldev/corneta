@@ -1,8 +1,8 @@
 ---
 contentId: help_test_upload
-title: "Como testar o upload antes da live"
-description: "Meça a banda disponível na Corneta e compare com o upload exigido pelo modo e pelas plataformas escolhidas."
-summary: "Abra Qualidade e clique em medir agora. A Corneta compara o resultado com a soma estimada das saídas; teste com a cena e a rede no estado em que serão usados."
+title: "Como testar se a sua internet aguenta a live"
+description: "Meça o upload dentro da Corneta e veja se ele dá conta de todas as plataformas que você ligou. O que fazer quando fica no limite ou não alcança."
+summary: "Na tela Ao vivo, abra Internet e aperte Medir agora. A Corneta mede a sua subida, compara com o que a live vai usar e diz se sobra, se fica no limite ou se não alcança. Faça isso no cabo e no horário em que você costuma entrar ao vivo."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,54 +14,120 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: testar upload Corneta antes da live
+primaryQuery: "testar se a internet aguenta a live"
 related:
   - guide_multistream_upload_speed
-  - guide_twitch_youtube_kick_bitrate
   - help_quality_modes
+  - guide_dropped_frames
+  - help_auto_bitrate
 sources:
-  - title: Corneta upload test
+  - title: "Upload measurement"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
+    repoPath: src-tauri/src/commands/encoders.rs
+    reviewedAt: 2026-12-28
+  - title: "Internet panel"
+    kind: internal
+    repoPath: src/screens/golive/Strip.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-upload-test-result
-    alt: "Tela Qualidade mostrando 27 Mbps medidos e a banda necessária em cada modo."
-    caption: "O resultado aparece ao lado da soma exigida; a folga muda quando você troca modo ou plataforma."
+  - baseName: corneta-internet-measured
+    alt: "Janela da internet com 24 Mbps de subida, 18,5 usados pela live e os botões Medir de novo e Mudar a qualidade."
 ---
 
-## Antes de medir
+Pra live, o que conta é a **subida** (upload). O número grande do seu plano quase sempre é o da descida.
 
-Aplica-se à Corneta 0.6.0 no Windows 11. Conecte o PC como será usado na live, feche upload de backup e deixe outras pessoas da rede usando normalmente. Um teste feito numa rede vazia pode prometer uma folga que desaparece à noite.
+<Drawing name="two-speeds" />
 
-## Faça o teste
+<Words names="upload bitrate server">
 
-1. Abra **Qualidade**.
-2. Escolha **Na lata**, **Esperto** ou **Caprichado**.
-3. Clique em **medir agora**.
-4. Espere o valor aparecer em **Sua internet sobe**.
-5. Compare com o upload mostrado em cada modo.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **Servidor** O endereço pra onde o vídeo vai.
 
-<ContentImage baseName="corneta-upload-test-result" />
+</Words>
 
-O estado esperado é **cabe folgado na sua banda**. Se a margem estiver curta, reduza bitrate, use menos recodificações ou teste por cabo.
+Cada plataforma recebe um vídeo inteiro, e a subida precisa dar conta da soma:
 
-## Se o resultado não bate com a live
+<Drawing name="one-upload-each" />
 
-| Sintoma                     | Causa provável                | Como confirmar                  | Correção                          |
-| --------------------------- | ----------------------------- | ------------------------------- | --------------------------------- |
-| teste alto, live perde rede | rota ou variação curta        | veja quadros perdidos no OBS    | cabo, outro ingest, bitrate menor |
-| resultado muda muito        | Wi-Fi ou rede disputada       | repita em horários diferentes   | estabilize a conexão              |
-| só uma plataforma cai       | rota daquele destino          | compare estados na tela Ao vivo | teste outro ingest                |
-| teste não termina           | firewall ou falta de internet | tente outra conexão             | libere a Corneta e repita         |
+## Passo a passo
 
-Se continuar, anote horário, modo e valor medido. Não compartilhe chave, IP, nome do PC ou logs crus.
+<Steps>
+
+### Deixe tudo como vai estar na hora
+
+Use o cabo, se der. Deixe a casa usando a internet normalmente. Um teste com a rede vazia promete uma folga que some à noite.
+
+### Meça
+
+<Where path="Ao vivo > Internet" />
+
+<ContentImage baseName="corneta-internet-measured" />
+
+<Pins>
+
+1. Mede de novo. Leva uns cinco segundos.
+2. Abre a tela **Qualidade**, pra live gastar menos.
+
+</Pins>
+
+### Leia o resultado
+
+<Drawing name="upload-results" />
+
+</Steps>
+
+## Se a internet não alcança
+
+Tente nesta ordem:
+
+1. **Baixe a taxa de bits no OBS.** Vale pra todas as plataformas que recebem a imagem igual.
+2. **Desligue uma plataforma.** Cada uma a menos tira um vídeo inteiro da conta.
+3. **Troque o Wi-Fi pelo cabo.** Às vezes o plano é bom e quem perde é o sinal.
+
+Pra saber quanto você precisa antes de contratar um plano, [faça a conta](/guides/quality/multistream-upload-speed).
+
+## Se der errado
+
+<Fixes>
+
+### A medição falha
+
+Ela usa um servidor da Cloudflare. VPN, firewall ou antivírus podem bloquear. Desligue a VPN e meça de novo.
+
+### O resultado muda muito de uma vez pra outra
+
+É sinal de Wi-Fi disputado. Repita no cabo, perto do roteador.
+
+### Deu “sobra” e a live travou mesmo assim
+
+O teste dura poucos segundos e vai até um servidor só. O caminho até a plataforma é outro. [Descubra onde travou](/guides/quality/why-stream-lags).
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Dá pra medir com a live no ar?
+
+Não. A medição enche a sua subida de propósito e travaria a live. A Corneta deixa pra depois.
+
+### O teste manda algo meu pra alguém?
+
+Só dados de enchimento, que não dizem nada sobre você. Como em qualquer site, o servidor vê o endereço da sua conexão.
+
+### Por que o número é menor que o do meu plano?
+
+As operadoras anunciam a descida. A subida costuma ser menor, e o Wi-Fi tira mais um pouco.
+
+</Faq>

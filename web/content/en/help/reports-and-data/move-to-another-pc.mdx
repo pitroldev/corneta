@@ -1,0 +1,122 @@
+---
+contentId: help_move_to_another_pc_en
+title: "How to move Corneta to another PC without starting over"
+description: "Export your settings, import them on the new computer and sign in again. What the file carries, what it leaves out and how to copy your reports."
+summary: "Switching to a new computer? On the old PC, open Settings, Your data and press Export. On the new one, install Corneta and press Import with the same file. Platforms, quality, chat, hotkeys and styles come back. Keys and sign-ins are left out for safety, so you sign in to each account again."
+locale: en
+collection: help
+kind: help
+category: reports-and-data
+slug: move-to-another-pc
+translationKey: move-to-another-pc
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "move corneta settings to another computer"
+related:
+  - help_install_and_update_en
+  - help_sign_in_accounts_en
+  - help_streaming_keys_and_urls_en
+  - help_automatic_obs_setup_en
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Settings export and import"
+    kind: internal
+    repoPath: src-tauri/src/commands/config_vault.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-backup-en
+    alt: 'The "A copy of your settings" row with the Export and Import buttons.'
+---
+
+Got a new PC? You don't have to set everything up again. Corneta puts your settings in a file, and the new PC reads that file.
+
+<Drawing name="pc-to-pc" />
+
+<Words names="key backup overlay">
+
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Backup** A copy kept apart, to go back to if you need it.
+- **Overlay** What shows on top of the game on your stream: chat, alerts, a counter.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### On the old PC, export
+
+<Where path="Settings > Your data" />
+
+<ContentImage baseName="corneta-data-backup-en" />
+
+<Pins>
+
+1. Saves a file with your settings.
+2. Reads that file on the other PC.
+
+</Pins>
+
+Keep the file on a USB stick, in the cloud or send it to yourself. It has no passwords or keys.
+
+### On the new PC, install and import
+
+[Download Corneta](/en#desktop-downloads), go through the first screens and come back to **Your data**. Press **Import** and pick the file. Whatever was set up there is replaced by what came in.
+
+### Sign in to your accounts
+
+Open **Platforms**. The ones missing something say **needs its key**. [Sign in with the account](/en/help/platforms/sign-in-accounts) or [paste the key](/en/help/platforms/streaming-keys-and-urls) again.
+
+### Point OBS
+
+OBS on the new PC doesn't know Corneta yet. Let Corneta [set it up by itself](/en/help/streaming-software/automatic-obs-setup) and [do a rehearsal](/en/help/getting-started/rehearsal) before your stream.
+
+</Steps>
+
+## What the file carries
+
+<Drawing name="backup-file" />
+
+## Bring your reports too
+
+Reports are files in a folder. To bring them all:
+
+1. In **Reports**, press **⋯** and **Open the folder**.
+2. Copy everything in it.
+3. On the new PC, open the same folder with the same button and close Corneta.
+4. Paste the files there and open Corneta again.
+
+Recordings are ordinary MP4 videos. Copy the ones you want to keep.
+
+## Common questions
+
+<Faq>
+
+### Can I use Corneta on both PCs?
+
+Yes, with the same settings. Just don't go live on both at once with the same key: each key takes one stream at a time.
+
+### I imported and lost what I had. Can I go back?
+
+Yes. Before replacing anything, Corneta keeps a copy of what was there, named `corneta-backup-antes-do-import.json`, in its settings folder. Import that file to go back.
+
+### Can I send the file to a friend so they get my styles?
+
+Better not. It carries all of your settings, including channel names. To share just the style, use [Copy code](/en/help/chat-and-alerts/overlay-styles) in the overlay editor.
+
+</Faq>

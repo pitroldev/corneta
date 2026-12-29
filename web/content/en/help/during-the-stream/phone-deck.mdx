@@ -1,0 +1,192 @@
+---
+contentId: help_phone_deck_en
+title: "Control your stream from your phone, nothing to install"
+description: "Turn your phone into a panel to pause, mark moments, switch scenes and read chat without leaving the game. Pair it with a QR code in under a minute."
+summary: "In Settings → Phone, turn on Use your phone as a panel and press Show the QR code. Point the camera, open the link and allow it on the PC. Your phone becomes a panel with big buttons, chat and the health of the stream. No app to install, just the same Wi-Fi."
+locale: en
+collection: help
+kind: help
+category: during-the-stream
+slug: phone-deck
+translationKey: phone-deck
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "control live stream from phone"
+related:
+  - help_live_screen_en
+  - help_shortcuts_en
+  - help_counters_en
+  - help_brb_screen_en
+sources:
+  - title: "Phone panel"
+    kind: internal
+    repoPath: src/deck/Board.tsx
+    reviewedAt: 2026-12-28
+  - title: "Pairing and limits"
+    kind: internal
+    repoPath: src-tauri/src/deck/mod.rs
+    reviewedAt: 2026-12-28
+  - title: "Combos"
+    kind: internal
+    repoPath: src-tauri/src/deck/combos.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-phone-turn-on-en
+    alt: "The Phone setting with the phone panel turned on and the button that shows the QR code."
+  - baseName: corneta-phone-qr-en
+    alt: "The window that pairs the phone, with a QR code valid for two minutes and the three steps beside it."
+  - baseName: corneta-phone-allow-en
+    alt: "The PC asking whether the phone may control the stream, with a four-digit code and the Allow button."
+  - baseName: corneta-phone-deck-en
+    alt: "A phone with the stream panel: mark a moment, BE RIGHT BACK, scene, counter, microphone, title, chat message and end."
+  - baseName: corneta-phone-chat-en
+    alt: "The chat on the phone, with messages from Twitch, YouTube and Kick in a single list and the reply box at the bottom."
+---
+
+The phone talks straight to your PC over your home network. It's free and there's no app to download.
+
+<Drawing name="phone-path" />
+
+<Words names="qr scene obs">
+
+- **QR code** The square your phone's camera reads to open an address.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Turn it on on the PC
+
+<Where path="Settings > Phone" />
+
+<ContentImage baseName="corneta-phone-turn-on-en" />
+
+<Pins>
+
+1. Turns the panel on.
+2. Shows the code for the phone to read.
+
+</Pins>
+
+### Read the code with the camera
+
+Keep the phone on the same Wi-Fi as the PC, point the camera and open the link.
+
+<ContentImage baseName="corneta-phone-qr-en" />
+
+The code lasts 2 minutes and works once. Out of time? Use **New QR code**.
+
+### Allow it on the PC
+
+Both show the same 4-digit number. If it matches, allow it:
+
+<ContentImage baseName="corneta-phone-allow-en" />
+
+<Pins>
+
+1. Lets this phone in. You only do this the first time.
+
+</Pins>
+
+</Steps>
+
+## What you can do
+
+<Beside>
+
+<ContentImage baseName="corneta-phone-deck-en" />
+
+<Pins>
+
+1. Saves the minute. The tag next to it lets you name it.
+2. Puts the break screen on and takes it off.
+3. Adds to the counter shown on stream.
+4. Ends the stream. You have to hold it, so it's never by accident.
+
+</Pins>
+
+The three tabs at the bottom:
+
+- **Deck:** the buttons.
+- **Chat:** messages from every platform, and you reply from there.
+- **Health:** each platform, the PC and the protections.
+
+</Beside>
+
+On the **Chat** tab, you read and reply without going back to the PC:
+
+<ContentImage baseName="corneta-phone-chat-en" />
+
+<Pins>
+
+1. The chat tab.
+2. Write your reply here.
+3. Pick who gets it: every platform or just one.
+
+</Pins>
+
+## Make it yours
+
+Tap the three dots at the top of the screen:
+
+| Option           | What it's for                                          |
+| ---------------- | ------------------------------------------------------ |
+| **Edit buttons** | Swap, remove and add. Up to 10 fit.                    |
+| **Combos**       | One button that does several things in order.          |
+| **Personalize**  | Button size, alerts, vibration and which hand you use. |
+
+One example of a combo: the **Quick break** button comes ready.
+
+<Drawing name="combo-chain" />
+
+## If something goes wrong
+
+<Fixes>
+
+### The link doesn't open on the phone
+
+The phone is almost always on another network. Take it off mobile data and the guest network. The first time, your PC's system may ask for network access: allow it on private networks.
+
+### It says OBS isn't connected
+
+Switching scenes and muting the mic need OBS connected to Corneta. [See how to connect it](/en/help/streaming-software/automatic-obs-setup).
+
+### The phone's screen turns off
+
+In the phone's settings, raise the time before the screen turns off while you use the panel.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Is it safe?
+
+Only phones you allow get in, and your keys and passwords never go to them. Avoid using it on public Wi-Fi.
+
+### How do I remove a phone?
+
+In **Settings → Phone**, press **Remove** next to it. It loses control right away.
+
+### Does it work on a tablet?
+
+Yes, upright or sideways. You can use more than one device at the same time.
+
+</Faq>

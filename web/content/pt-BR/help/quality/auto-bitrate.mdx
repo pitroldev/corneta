@@ -1,8 +1,8 @@
 ---
 contentId: help_auto_bitrate
-title: "O que o auto-bitrate faz — e quando ele não atua"
-description: "Veja quais destinos podem baixar bitrate automaticamente, quando a qualidade volta e por que saídas em cópia não mudam."
-summary: "O auto-bitrate reduz temporariamente a taxa de destinos que a Corneta está recodificando quando a banda aperta. Saídas em cópia continuam iguais porque o bitrate vem do software de transmissão."
+title: "Internet apertou: o que a Corneta faz quando a rede oscila"
+description: "Como a proteção automática baixa a qualidade por um tempo pra live não travar, em quais plataformas ela age e por que às vezes ela não tem efeito."
+summary: "Com a proteção Internet apertou ligada, a Corneta diminui o vídeo por um tempo quando o envio atrasa e volta ao normal quando ele firma. Ela só age nas plataformas em que a Corneta refaz a imagem. Nas que recebem igual sai do OBS, quem define o tamanho é o OBS."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,54 +14,128 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: auto bitrate Corneta como funciona
+primaryQuery: "live não travar quando a internet oscila"
 related:
-  - help_quality_modes
-  - guide_copy_vs_transcode
   - help_test_upload
+  - help_quality_modes
+  - guide_why_stream_lags
+  - guide_dropped_frames
 sources:
-  - title: Corneta auto-bitrate controller
+  - title: "When the bitrate goes down and up"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
-  - title: Corneta auto-bitrate setting
+    repoPath: src-tauri/src/engine/abr.rs
+    reviewedAt: 2026-12-28
+  - title: "What each platform receives"
     kind: internal
-    repoPath: src-tauri/src/config.rs
-    reviewedAt: 2026-12-01
+    repoPath: src-tauri/src/commands/live.rs
+    reviewedAt: 2026-12-28
+  - title: "Protections"
+    kind: internal
+    repoPath: src/lib/protections.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings
-    alt: "Configurações de Segurança ao vivo com auto-bitrate armado."
-    caption: "O auto-bitrate nasce ligado e aparece como ARMADO; ele só consegue alterar destinos em recodificação."
+  - baseName: corneta-bitrate-protection
+    alt: 'A proteção "Internet apertou" ligada: baixa um pouco a qualidade pra live não travar.'
+  - baseName: corneta-bitrate-no-effect
+    alt: 'A proteção "Internet apertou" ligada, com o aviso "Sem efeito agora: eu só repasso o que o OBS manda".'
 ---
 
-## Ative e confira o escopo
+Quando a internet encolhe no meio da live, existem dois caminhos: a imagem trava, ou fica um pouco pior por alguns minutos. Esta proteção escolhe o segundo.
 
-1. Abra **Configurações → Segurança ao vivo**.
-2. Ative **Segurar a live quando a internet aperta (auto-bitrate)**.
-3. Confirme **ARMADO**.
-4. Em **Qualidade**, veja quais plataformas serão recodificadas.
+<Drawing name="shaky-internet" />
 
-<ContentImage baseName="corneta-live-safety-settings" />
+<Words names="upload bitrate obs redo">
 
-Quando o envio aperta, a Corneta desce o bitrate de uma saída recodificada e tenta subir de novo depois que a conexão firma. Ela prefere degradar imagem por um tempo a deixar aquele destino cair.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Refazer (recodificar)** Abrir o vídeo e comprimir de novo, pra mudar o tamanho ou o formato. Usa o PC e perde um pouco de qualidade.
 
-## Quando não atua
+</Words>
 
-O ajuste não atua em destinos no modo **Na lata** nem em cópia dentro do **Esperto**. Neles, o vídeo já chega codificado. Para reduzir essa saída, baixe o bitrate no software de transmissão ou mude o destino para recodificação.
+Ela já vem ligada.
 
-## O que o ajuste não resolve sozinho
+<Where path="Configurações > Proteções" />
 
-O controlador observa se a saída acompanha o ritmo da live; uma saída lenta não prova que a causa seja a internet. Reduzir o bitrate não corrige chave ou URL inválida, não recupera uma plataforma fora do ar nem restabelece uma conexão perdida. Também não garante resolver sobrecarga do encoder ou problemas de renderização no OBS: nesses casos, confira a carga e as configurações da máquina.
+<ContentImage baseName="corneta-bitrate-protection" />
 
-## Como confirmar
+<Pins>
 
-Se um destino reconecta mesmo com auto-bitrate, confira se ele estava em recodificação e se outras saídas também perderam rede. Exporte horário e estado pelo diagnóstico; nunca mande chave ou URL com credencial.
+1. O botão que liga e desliga. Mudou no meio da live? Vale a partir da próxima.
+
+</Pins>
+
+## Como ela age
+
+<Facts>
+
+- **4 segundos** de envio atrasado bastam pra ela diminuir o vídeo.
+- **23 segundos** firmes, e ela começa a subir de novo.
+
+</Facts>
+
+A cada aperto ela corta um quinto do tamanho. Se o atraso for grande, corta mais e age em 2 segundos. Um aviso no computador conta quando a qualidade desceu e quando voltou.
+
+Mudar o tamanho refaz a conexão com aquela plataforma, então pode aparecer um engasgo curto. Por isso ela espera pelo menos 15 segundos entre uma mudança e outra.
+
+## Onde ela age e onde não age
+
+A diferença está em quem faz o vídeo daquela plataforma.
+
+<Drawing name="copy-or-remake" />
+
+| Como a plataforma recebe | A proteção age?                             |
+| ------------------------ | ------------------------------------------- |
+| **refeita aqui**         | Sim. A Corneta faz o vídeo e pode diminuir. |
+| **igual sai do OBS**     | Não. O tamanho vem pronto do OBS.           |
+
+Pra saber qual é o seu caso, abra a tela **Qualidade** e veja **Plataforma por plataforma**. Com a live no ar, a mesma informação está no botão **⋯** de cada plataforma.
+
+Se nenhuma for refeita, a proteção avisa:
+
+<Where path="Configurações > Proteções" />
+
+<ContentImage baseName="corneta-bitrate-no-effect" />
+
+<Pins>
+
+1. Quer dizer que, do jeito que está, ela não tem o que diminuir.
+
+</Pins>
+
+### O que fazer quando ela não age
+
+Escolha no OBS uma taxa de bits que deixe folga na sua subida. [Meça a internet](/help/quality/test-upload) antes da live e só entre com **sobra**.
+
+## O que ela não resolve
+
+- Chave recusada ou servidor da plataforma fora do ar.
+- Internet que caiu de vez.
+- Jogo pesado que deixa o OBS sem fôlego. [Veja como separar os casos](/guides/quality/why-stream-lags).
+
+## Perguntas comuns
+
+<Faq>
+
+### Quem assiste percebe?
+
+Percebe uma imagem um pouco mais borrada por um tempo. O som não muda.
+
+### Até quanto ela pode baixar?
+
+Até 40% do que estava configurado. Abaixo disso a imagem ficaria ruim demais, então ela para ali.
+
+### A opção parecida do OBS ajuda?
+
+Com a Corneta, não. O OBS manda o vídeo pra dentro do seu próprio PC, e esse trecho não depende da internet. Quem vê o aperto é a Corneta.
+
+</Faq>

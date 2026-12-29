@@ -1,0 +1,132 @@
+---
+contentId: help_chat_over_game_es
+title: "Cómo ver el chat encima del juego sin que salga en el stream"
+description: "Activa el Modo juego de Corneta y lee el chat de Twitch, YouTube y Kick encima del juego, sin fondo y sin estorbar los clics. Sirve con un solo monitor."
+summary: "En Windows, pon el juego en ventana sin bordes, abre la pantalla Chat y pulsa Modo juego, o usa Ctrl+Alt+H. El chat queda encima del juego, sin fondo, y los clics van al juego. Quien mira no lo ve. En Mac y Linux, captura solo el juego en OBS."
+locale: es
+collection: help
+kind: help
+category: chat-and-alerts
+slug: chat-over-game
+translationKey: chat-over-game
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "chat encima del juego que solo vea el streamer"
+related:
+  - guide_chat_on_one_monitor_es
+  - help_unified_chat_setup_es
+  - help_shortcuts_es
+  - help_phone_deck_es
+sources:
+  - title: "Game mode"
+    kind: internal
+    repoPath: src-tauri/src/game_chat.rs
+    reviewedAt: 2026-12-28
+  - title: "Notes for Linux"
+    kind: internal
+    repoPath: docs/LINUX.md
+    reviewedAt: 2026-12-28
+  - title: "Notes for macOS"
+    kind: internal
+    repoPath: docs/MACOS.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-over-game-es
+    alt: "Mensajes del chat en cajitas oscuras sobre el juego, en la esquina de la pantalla de quien transmite."
+---
+
+Con un solo monitor, puedes leer el chat encima del propio juego. Tú lo ves, y el stream no lo muestra.
+
+<Drawing name="your-screen" />
+
+<Words names="obs scene">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### Pon el juego en ventana sin bordes
+
+Está en las opciones de video del juego. Puede llamarse “ventana sin bordes”, “sin bordes” o “pantalla completa en ventana”. En pantalla completa exclusiva, Windows no deja que nada quede encima.
+
+<Drawing name="window-modes" />
+
+### Pon la ventana del chat en su lugar
+
+<Where path="Chat > Ventana flotante" />
+
+Arrastra la ventana hasta la esquina que quieras y elige el tamaño.
+
+### Activa el Modo juego
+
+Pulsa **Modo juego** en la pantalla **Chat**, o usa las teclas:
+
+| Teclas     | Qué hacen                                 |
+| ---------- | ----------------------------------------- |
+| Ctrl+Alt+H | Enciende y apaga el chat encima del juego |
+| Ctrl+Alt+Y | Cambia el chat de esquina                 |
+
+<ContentImage baseName="corneta-chat-over-game-es" />
+
+</Steps>
+
+¿Quieres otras teclas? [Cámbialas en los atajos](/es/help/during-the-stream/shortcuts).
+
+## ¿Quien mira ve el chat?
+
+| Tu sistema | ¿Sale en el stream?                                 |
+| ---------- | --------------------------------------------------- |
+| Windows    | No. La ventana queda oculta para cualquier captura. |
+| Mac        | Solo si OBS captura toda la pantalla.               |
+| Linux      | Solo si OBS captura toda la pantalla.               |
+
+En Mac y Linux, usa la captura de ventana o de aplicación y elige solo el juego.
+
+## Si algo sale mal
+
+<Fixes>
+
+### El chat desaparece cuando entro al juego
+
+El juego está en pantalla completa exclusiva. Cámbialo a ventana sin bordes.
+
+### No puedo hacer clic en el chat
+
+Es así: con el **Modo juego** activado, los clics pasan directo al juego. Apágalo con Ctrl+Alt+H para mover la ventana.
+
+### En Linux, Corneta pidió abrirse de nuevo
+
+En GNOME, una ventana solo queda encima del juego cuando Corneta se abre por X11. Acéptalo una vez y lo recuerda.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Toca mi juego?
+
+No. Es una ventana común, abierta encima. No entra en el juego ni cambia sus archivos.
+
+### Prefiero leer el chat fuera del juego. ¿Se puede?
+
+Sí: [usa el teléfono](/es/help/during-the-stream/phone-deck), o mira [otras formas de transmitir con un solo monitor](/es/guides/operations/chat-on-one-monitor).
+
+</Faq>

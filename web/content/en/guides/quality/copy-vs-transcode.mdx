@@ -1,8 +1,8 @@
 ---
 contentId: guide_copy_vs_transcode_en
-title: "Copy or transcode your stream? How to choose per platform"
-description: "Decide when to reuse the incoming signal and when to create a different resolution, bitrate or framing for a destination."
-summary: "Copy when the same H.264, resolution, FPS and bitrate work for every platform. Transcode only the destination that requires a different limit or format."
+title: "Copy or re-encode your stream: what happens to the picture"
+description: "What happens when a program copies or re-encodes your stream for each platform: the quality we measured, the load on your PC and when converting pays off."
+summary: "Copying sends the video from OBS untouched, loses no quality and barely weighs on your PC. Converting, or re-encoding, opens the video and compresses it again: it loses a little and uses the graphics card. Copy whenever the platform accepts it. Convert to change the shape or to fit its limit."
 locale: en
 collection: guides
 kind: guide
@@ -10,68 +10,128 @@ category: quality
 slug: copy-vs-transcode
 translationKey: copy-vs-transcode
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: copy or transcode live multistream
+primaryQuery: "copy or transcode multistream"
 related:
   - help_quality_modes_en
+  - guide_bitrate_quality_test_en
   - guide_live_stream_encoders_en
-  - guide_twitch_youtube_kick_bitrate_en
+  - guide_multistream_low_end_pc_en
 sources:
-  - title: Corneta encoding modes
+  - title: "Measured scores"
     kind: internal
-    repoPath: src-tauri/src/config.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta engine pipeline
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+  - title: "What each mode does to each platform"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
+    repoPath: src/lib/estimates.ts
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-en
-    alt: "Quality screen comparing the Straight up, Smart and All out modes."
-    caption: "Straight up copies everything; Smart transcodes only what's needed; All out prepares each destination."
+  - baseName: corneta-quality-adjust-en
+    alt: "Twitch open in the platform-by-platform list, with the choices to let Corneta decide, redo the picture or send it as is, and the picture score."
 ---
 
-## Copying keeps what came in
+Whatever sends your stream to several platforms has two options with the video from OBS: pass it on or make another one.
 
-When copying, Corneta forwards the video it receives without recreating its frames. That cuts CPU and GPU work, but it doesn't change resolution, FPS, video bitrate or framing.
+<Drawing name="copy-or-remake" />
 
-Audio can be converted to the output format, or processed by the normalizer when it is turned on. The video mode alone doesn't decide whether the audio gets transcoded.
+<Words names="obs encoder redo bitrate codec">
 
-## Transcoding creates a new output
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Converting (re-encoding)** Opening the video and compressing it again, to change its size or shape. It uses your PC and loses a little quality.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **H.264, HEVC and AV1** Three ways to compress video. H.264 is accepted everywhere. The others do more with less, but few platforms take them.
 
-Transcoding decodes the video and produces a separate live output. It's the way to go when:
+</Words>
 
-- a platform accepts less bitrate;
-- a destination needs a different resolution or FPS;
-- a vertical stream requires a 9:16 crop;
-- the incoming codec doesn't work on the platform.
+## How much the picture loses
 
-<ContentImage baseName="corneta-quality-modes-en" />
+<Drawing name="copied-or-redone" />
 
-## The decision in three questions
+The second compression starts from a video that already lost detail. That's why the score drops, even with the same bitrate. [How we measured](/en/guides/quality/bitrate-quality-test).
 
-1. Do all of them accept exactly the signal that came in? Use **Straight up**.
-2. Do only one or two need adjusting? Use **Smart**.
-3. Do you want an independent preset per platform, and can your machine handle it? Use **All out**.
+## When to copy and when to convert
 
-Don't pick All out just because the name sounds better. If three outputs already accept the same 1080p60, transcoding three times can burn GPU without any visible difference.
+| Situation                               | Best option                     | Why                                     |
+| --------------------------------------- | ------------------------------- | --------------------------------------- |
+| The platform accepts the video from OBS | Copy                            | It arrives the same and weighs nothing. |
+| It wants vertical video, like TikTok    | Convert                         | The shape is different.                 |
+| The bitrate goes past its limit         | Convert                         | Otherwise it may refuse it.             |
+| Your OBS sends HEVC or AV1              | Convert where it isn't accepted | Twitch and Kick ask for H.264.          |
+| Your internet can't carry it all as is  | Convert with less bitrate       | It uses less upload.                    |
 
-<Callout label="Copying won't fix a bad signal" tone="limit">
-  If your streaming software already sends a blurry picture, clipping audio or a
-  wrong keyframe setting, Straight up replicates the problem. Fix the source, or
-  transcode with a clear goal.
-</Callout>
+## How much it weighs on your PC
 
-See the names and the estimate in Help: [which quality mode to choose](/en/help/quality/quality-modes).
+Copying makes no new video. Every converted picture is one more video for your PC to compress live:
+
+<Drawing name="videos-at-once" />
+
+## In Corneta
+
+On **Smart**, which is already picked, Corneta decides for each platform by itself. If you want, you change it:
+
+<Where path="Quality" />
+
+<ContentImage baseName="corneta-quality-adjust-en" />
+
+<Pins>
+
+1. Opens that platform's options.
+2. **Auto** lets Corneta choose. **Convert** makes a picture just for it. **Send as is** copies.
+
+</Pins>
+
+[Meet the three modes](/en/help/quality/quality-modes).
+
+## If something goes wrong
+
+<Fixes>
+
+### One platform looks worse than the others
+
+It's probably being converted. While live, open that platform's menu: it says **just as OBS sends it** or **converted here**.
+
+### The PC stuttered when I turned on one more platform
+
+It asks for its own picture, and that's one more video to compress. Pick **Send as is** for it, if it accepts the video from OBS.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Does converting fix a blurry picture?
+
+No. The detail OBS lost doesn't come back. To improve it, [adjust OBS](/en/guides/quality/best-obs-settings).
+
+### Does changing the volume convert the picture too?
+
+No. **Steady volume** touches only the sound. The picture stays the same.
+
+### Do cloud services copy or convert?
+
+It depends on the service and the plan. Look on its page for “passthrough”, which is copying, or “transcoding”, which is converting.
+
+</Faq>

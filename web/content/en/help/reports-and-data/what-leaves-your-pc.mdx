@@ -1,0 +1,117 @@
+---
+contentId: help_what_leaves_your_pc_en
+title: "What Corneta sends to the internet and what stays on your PC"
+description: "Video, keys, chat, reports and usage data. See item by item what leaves your computer, where it goes and how to turn off what's optional."
+summary: "Your video goes from your PC straight to the platforms, without passing through a Corneta server. Keys and sign-ins stay in the system vault. Chat, reports and recordings stay in your own files. Only two things are optional, crash reports and usage data, and both can be turned off in Settings."
+locale: en
+collection: help
+kind: help
+category: reports-and-data
+slug: what-leaves-your-pc
+translationKey: what-leaves-your-pc
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "does corneta send my data"
+related:
+  - help_export_safe_diagnostic_en
+  - guide_protect_stream_key_en
+  - guide_local_vs_cloud_en
+  - help_move_to_another_pc_en
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Network inventory"
+    kind: internal
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
+  - title: "Telemetry policy"
+    kind: internal
+    repoPath: docs/CONFIGURATION.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-sending-en
+    alt: "Two switches: report when Corneta crashes, on, and share how I use it, off."
+---
+
+Your stream leaves your PC and goes straight to the platform. Corneta never receives the video, the chat or the key.
+
+<Drawing name="stays-on-pc" />
+
+Corneta has no account and no sign-up. The code is open, so anyone can [check it on GitHub](https://github.com/pitroldev/corneta).
+
+<Words names="vault key overlay">
+
+- **System vault** The place in Windows, macOS or Linux that keeps passwords protected.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Overlay** What shows on top of the game on your stream: chat, alerts, a counter.
+
+</Words>
+
+## The two things you control
+
+<Where path="Settings > Your data" />
+
+<ContentImage baseName="corneta-data-sending-en" />
+
+<Pins>
+
+1. On by default. Sends the technical error, without logs and with nothing from your stream.
+2. Off by default. Tells which steps work, with no title, chat or channel.
+
+</Pins>
+
+Turning either one off removes no feature. Under **What leaves your PC** you see your ID, which is random and doesn't say who you are, and how to ask for what was already sent to be deleted.
+
+## Who Corneta talks to
+
+<Drawing name="who-it-talks-to" />
+
+As with any page on the internet, these services see your connection's address.
+
+An overlay theme made by someone else can also send out what it draws, such as names and chat messages. [Only paste code from people you trust](/en/help/chat-and-alerts/overlay-styles).
+
+## Where your things are kept
+
+| What                 | Where                                                                         |
+| -------------------- | ----------------------------------------------------------------------------- |
+| Keys and sign-ins    | Credential Manager on Windows, Keychain on a Mac, the system keyring on Linux |
+| Settings and reports | Corneta's files in your user folder                                           |
+| Recordings and clips | The folder you choose                                                         |
+
+## Common questions
+
+<Faq>
+
+### Can anyone at Corneta see my stream or my key?
+
+No. The video goes from your PC to the platform, and the key never leaves the vault except to go there.
+
+### Do the overlay and the phone open my PC to the internet?
+
+No. The overlay only answers inside your own PC. The [phone](/en/help/during-the-stream/phone-deck) talks to the PC over your home network and needs your permission. Avoid using it on public Wi-Fi.
+
+### How do I delete everything?
+
+In this order:
+
+1. In **Reports**, delete your streams. Each one takes its recording along.
+2. In **Platforms**, sign out of the accounts and delete the keys.
+3. Uninstall. On Windows, tick **Delete the application data** if it shows up.
+
+Clips and settings backups you saved are separate files: delete them in the folder where they are.
+
+</Faq>

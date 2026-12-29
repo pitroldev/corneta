@@ -1,8 +1,8 @@
 ---
 contentId: guide_twitch_youtube_kick_bitrate
-title: "Qual bitrate usar na Twitch, YouTube e Kick?"
-description: "Compare bitrate, resolução, FPS e limites oficiais de Twitch, YouTube e Kick antes de montar seu perfil de multistream."
-summary: "Não existe um bitrate perfeito para as três plataformas. Em H.264, 1080p60 pede 6 Mbps na Twitch, 17 Mbps recomendados no YouTube (mínimo de 6) e até 8 Mbps na Kick; use o menor perfil comum ou recodifique só os destinos que precisam."
+title: "Qual bitrate usar na Twitch, no YouTube e na Kick"
+description: "O bitrate que cada plataforma recomenda em 720p e 1080p, o número que serve pras três ao mesmo tempo e quanto isso gasta da sua internet."
+summary: "Pra transmitir nas três ao mesmo tempo, use 6.000 kbps em 1080p a 60 FPS. É o que a Twitch recomenda, é o mínimo do YouTube e cabe no limite da Kick, que é 8.000. Só no YouTube, dá pra subir até 17.000. Use sempre CBR e keyframe de 2 segundos."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,83 +14,141 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: qual bitrate usar na Twitch YouTube e Kick
+primaryQuery: "qual bitrate usar na Twitch YouTube e Kick"
 related:
+  - guide_best_obs_settings
+  - guide_bitrate_quality_test
   - guide_multistream_upload_speed
-  - guide_live_stream_encoders
-  - help_quality_modes
+  - guide_resolution_and_fps
 sources:
-  - title: Twitch Broadcasting Guidelines
+  - title: "Broadcasting Guidelines, Twitch"
     kind: official
-    url: https://help.twitch.tv/s/article/broadcasting-guidelines?language=en_US
-    reviewedAt: 2026-10-18
-  - title: YouTube live encoder settings, bitrates and resolutions
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/2853702?hl=en
-    reviewedAt: 2026-10-18
-  - title: How to stream on KICK.com
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
     kind: official
     url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
-    reviewedAt: 2026-10-18
-  - title: Settings and stream quality on the KICK - Go Live app
-    kind: official
-    url: https://help.kick.com/en/articles/15159752-settings-and-stream-quality-on-the-kick-go-live-app
-    reviewedAt: 2026-10-18
-  - title: Corneta quality modes
+    reviewedAt: 2026-12-28
+  - title: "Values the app uses for each platform"
     kind: internal
-    repoPath: src/screens/EncodingScreen.tsx
-    reviewedAt: 2026-10-20
-  - title: Corneta upload estimates
-    kind: internal
-    repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
-  - title: Corneta platform presets
-    kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-10-18
+    repoPath: src/platforms/twitch/destination.json
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-upload-test-result
-    alt: "Tela Qualidade depois do teste, mostrando 27 Mbps disponíveis e a banda exigida por cada modo."
-    caption: "A conta só fecha quando a banda disponível fica acima da soma mostrada para o modo escolhido."
+  - baseName: corneta-quality-obs-sends
+    alt: 'Quadro "O que o OBS manda": 1080p a 60 quadros, 6 Mbps, com o limite da Twitch e a partir de quanto o YouTube fica nítido.'
 ---
 
-## A matriz que interessa
+Cada plataforma aceita uma faixa. Com um vídeo só pras três, escolha um número que esteja dentro de todas.
 
-Valores revisados em 18 de outubro de 2026 para vídeo H.264. Eles são ponto de partida, não ordem para ocupar toda a banda disponível.
+<Drawing name="bitrate-ranges" />
 
-| Saída   |     Twitch |                          YouTube |             Kick |
-| ------- | ---------: | -------------------------------: | ---------------: |
-| 720p30  | 3.000 kbps |  8.000 recomendados (mín. 3.000) | 2.500–4.500 kbps |
-| 720p60  | 4.500 kbps |  8.000 recomendados (mín. 3.000) | 3.500–5.000 kbps |
-| 1080p30 | 4.500 kbps | 14.000 recomendados (mín. 5.000) | 4.500–6.000 kbps |
-| 1080p60 | 6.000 kbps | 17.000 recomendados (mín. 6.000) | 6.000–8.000 kbps |
+<Words names="obs bitrate fps resolution cbr">
 
-As três aceitam CBR e keyframe a cada 2s. A Kick limita H.264 a 8.000 kbps, 1080p e 60 FPS. As faixas da Kick por resolução vêm do guia do app KICK - Go Live; no guia para OBS, ela só fixa de 1.000 a 8.000 kbps. O YouTube aceita mais bitrate e cria versões menores para quem assiste; em AV1 ou HEVC, os valores recomendados por ele são menores. Na Twitch, 6.000 kbps continua sendo a referência oficial para 1080p60.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Resolução** O tamanho da imagem, em pontos. 1080p tem 1920 por 1080. 720p tem menos da metade dos pontos.
+- **CBR** Um bitrate sempre igual, do começo ao fim. É o que as plataformas pedem.
 
-## Um sinal só ou um por plataforma?
+</Words>
 
-Se o OBS mandar 1080p60 a 6.000 kbps, **Na lata** é o caminho mais leve: as três recebem o mesmo sinal. O YouTube fica bem abaixo dos 17 Mbps recomendados, mas ainda dentro do mínimo que ele pede para 1080p60 em H.264.
+## O número certo pra sua live
 
-Se você quer mais qualidade no YouTube sem estourar Twitch e Kick, use o **Caprichado** e mande um sinal mais forte do OBS: a Corneta recodifica cada plataforma no preset dela. O YouTube sai a 9.000 kbps por padrão, e dá para subir no ajuste fino. O **Esperto** não faz isso sozinho: ele copia o OBS para Twitch, YouTube e Kick e só recodifica quem pede vídeo em pé, como TikTok e Instagram. Cada modo mostra o upload total e o peso no PC; se as recodificações passarem do que a placa de vídeo aguenta, a tela avisa.
+| Onde você transmite              | Use em 1080p a 60 FPS |
+| -------------------------------- | --------------------- |
+| Twitch, sozinha ou com as outras | 6.000 kbps            |
+| YouTube e Kick juntos            | 8.000 kbps            |
+| Só Kick                          | 8.000 kbps            |
+| Só YouTube                       | 10.000 a 17.000 kbps  |
 
-<ContentImage baseName="corneta-upload-test-result" />
+No OBS, o número vai em **Taxa de bits**:
 
-## Faça a conta antes do BORA
+<Where app="OBS" path="Configurações > Saída" />
 
-Some vídeo e áudio de cada plataforma ligada: em cópia ou recodificada, cada saída sobe separada. Depois compare com um teste feito enquanto a cena tem movimento. Como margem prática, o próprio YouTube recomenda upload entre 1,5× e 2× a soma dos bitrates no simulcast.
+<Drawing name="obs-output-settings" />
 
-<Callout label="Mais bitrate não conserta cena pesada" tone="limit">
-  Se o OBS perde quadros de renderização ou codificação, subir bitrate só
-  aumenta a pressão na rede. Primeiro descubra qual contador piorou.
-</Callout>
+## O que cada plataforma recomenda
 
-Pra escolher o modo sem decorar essa tabela, veja [Na lata, Esperto ou Caprichado](/help/quality/quality-modes).
+| Formato        | Twitch | YouTube        | Kick      |
+| -------------- | ------ | -------------- | --------- |
+| 720p a 30 FPS  | 3.000  | 3.000 a 8.000  | até 8.000 |
+| 720p a 60 FPS  | 4.500  | 3.000 a 8.000  | até 8.000 |
+| 1080p a 30 FPS | 4.500  | 5.000 a 14.000 | até 8.000 |
+| 1080p a 60 FPS | 6.000  | 6.000 a 17.000 | até 8.000 |
+
+Valores em kbps, pra vídeo em H.264, lidos nas páginas oficiais em 28 de dezembro de 2026. No YouTube, o primeiro é o mínimo e o segundo é o recomendado.
+
+### Facebook, TikTok e Instagram
+
+| Plataforma | Formato         | kbps  |
+| ---------- | --------------- | ----- |
+| Facebook   | 720p a 30 FPS   | 4.000 |
+| TikTok     | em pé, a 30 FPS | 3.000 |
+| Instagram  | em pé, a 30 FPS | 2.500 |
+
+É o que a Corneta manda quando faz uma imagem só pra elas. Dá pra mudar na tela **Qualidade**.
+
+## Quanto isso gasta da internet
+
+Cada plataforma recebe um vídeo inteiro. Com três, a conta passa de 18 Mbps:
+
+<Drawing name="upload-budget" />
+
+[Faça a conta com os seus números](/guides/quality/multistream-upload-speed).
+
+## Os números do seu caso
+
+<Where path="Qualidade" />
+
+A Corneta lê o que o seu OBS manda e diz até onde dá pra mandar igual pra todas.
+
+<ContentImage baseName="corneta-quality-obs-sends" />
+
+## Se der errado
+
+<Fixes>
+
+### O YouTube diz que o bitrate está abaixo do recomendado
+
+É um aviso, e a live segue no ar. Ele recomenda 17.000 em 1080p a 60 FPS, e 6.000 é o mínimo.
+
+### A imagem borra na Twitch em jogo rápido
+
+O limite é 6.000, então o jeito é dar menos trabalho pra ele: baixe pra 30 FPS. [Veja quanto melhora](/guides/quality/bitrate-quality-test).
+
+### A live trava em todas ao mesmo tempo
+
+A soma não cabe na sua internet. Baixe pra 720p com 4.500 kbps ou desligue uma plataforma.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### kbps ou Mbps?
+
+É a mesma medida: 1.000 kbps são 1 Mbps. O OBS mostra em Kbps. O teste de internet mostra em Mbps.
+
+### Posso mandar um bitrate diferente pra cada plataforma?
+
+Pode. Só que aí a Corneta refaz a imagem, e isso usa o PC. [Quando vale a pena](/guides/quality/copy-vs-transcode).
+
+### Mais bitrate resolve travada?
+
+Não. Travada é falta de internet ou de PC, e mais bitrate piora. [Descubra a causa](/guides/quality/why-stream-lags).
+
+</Faq>

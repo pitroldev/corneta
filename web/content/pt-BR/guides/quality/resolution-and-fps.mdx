@@ -1,8 +1,8 @@
 ---
 contentId: guide_resolution_and_fps
-title: "720p30, 720p60 ou 1080p60: como escolher"
-description: "Escolha resolução e FPS pelo tipo de conteúdo, bitrate disponível, capacidade do encoder e menor denominador comum do multistream."
-summary: "Use 720p30 para estabilidade e conteúdo de pouco movimento, 720p60 para movimento com banda limitada e 1080p60 quando texto, detalhe, upload e encoder aguentam. A melhor configuração é a que fica estável na cena mais pesada."
+title: "720p ou 1080p, 30 ou 60 FPS: qual usar na live"
+description: "Como escolher a resolução e o FPS da live pelo tipo de jogo, pela sua internet e pelo seu PC, com a nitidez que medimos em cada formato."
+summary: "Comece em 1080p a 60 FPS com 6.000 kbps. Se borrar em jogo rápido, escolha o que importa mais: 30 FPS deixa a imagem mais nítida, e 720p a 60 mantém o movimento liso. Se o PC ou a internet não aguenta, 720p a 30 FPS com 3.000 kbps é o mais leve."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,89 +14,114 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.2.1
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: 720p30 720p60 ou 1080p60
+primaryQuery: "720p60 ou 1080p60 para live"
 related:
+  - guide_bitrate_quality_test
+  - guide_best_obs_settings
   - guide_twitch_youtube_kick_bitrate
   - guide_multistream_low_end_pc
-  - guide_horizontal_vertical_live
 sources:
-  - title: Twitch Broadcasting Guidelines
+  - title: "Broadcasting Guidelines, Twitch"
     kind: official
-    url: https://help.twitch.tv/s/article/broadcasting-guidelines?language=en_US
-    reviewedAt: 2026-10-18
-  - title: YouTube live encoder settings
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/2853702?hl=en
-    reviewedAt: 2026-10-18
-  - title: OBS Encoding Performance Troubleshooting
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
     kind: official
-    url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: Corneta quality modes
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Measured scores"
     kind: internal
-    repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
-images:
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade da Corneta com estimativas de upload, recodificações e encoders por modo."
-    caption: "Resolução e FPS só fazem sentido junto do bitrate e da quantidade de encodes que a máquina vai abrir."
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+images: []
 ---
 
-## Escolha pelo que se move
+Resolução é o tamanho da imagem. FPS é quantas imagens passam por segundo. Os dois dividem o mesmo bitrate, como a mesma tinta em telas de tamanhos diferentes:
 
-| Perfil  | Faz sentido para                             | Troca principal                            |
-| ------- | -------------------------------------------- | ------------------------------------------ |
-| 720p30  | conversa, podcast, desenho e setup limitado  | mais estabilidade, menos detalhe e fluidez |
-| 720p60  | jogo rápido com bitrate ou encoder apertado  | movimento fluido, texto menos nítido       |
-| 1080p30 | câmera, tutorial e texto com pouco movimento | mais detalhe, movimento menos fluido       |
-| 1080p60 | jogo rápido, texto fino e setup com folga    | maior carga e necessidade de bitrate       |
+<Drawing name="same-paint" />
 
-Não escolha 1080p60 porque o monitor é Full HD. A saída precisa sobreviver ao pior minuto da live.
+<Words names="resolution fps bitrate obs">
 
-## O bitrate muda o resultado
+- **Resolução** O tamanho da imagem, em pontos. 1080p tem 1920 por 1080. 720p tem menos da metade dos pontos.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
 
-Na Twitch, a referência oficial usa 3.000 kbps para 720p30, 4.500 para 720p60 e 6.000 para 1080p60. No YouTube, a tabela atual recomenda em H.264 8 Mbps para 720p30 e 720p60 e 17 Mbps para 1080p60, com mínimo de 3, 3 e 6 Mbps. Em AV1 ou HEVC, os recomendados caem para 6, 6 e 12 Mbps.
+</Words>
 
-Com bitrate curto, mais pixels podem piorar a imagem: o encoder divide a mesma quantidade de dados entre mais detalhes e mais quadros. Blocos em movimento são um sinal para reduzir resolução, FPS ou complexidade da cena.
+## Qual escolher
 
-<ContentImage baseName="corneta-quality-modes" />
+| Sua live                               | Formato        | Bitrate            |
+| -------------------------------------- | -------------- | ------------------ |
+| Jogo rápido: tiro, corrida, luta       | 1080p a 60 FPS | 6.000 kbps         |
+| Jogo calmo: cartas, estratégia, cidade | 1080p a 30 FPS | 4.500 a 6.000 kbps |
+| Conversa, desenho, música              | 1080p a 30 FPS | 4.500 kbps         |
+| Jogo rápido com internet apertada      | 720p a 60 FPS  | 4.500 kbps         |
+| PC fraco ou internet curta             | 720p a 30 FPS  | 3.000 kbps         |
 
-## No multistream, há três caminhos
+## O que o FPS muda: o movimento
 
-1. **Menor denominador comum:** configure o OBS num perfil aceito por todos e copie o sinal.
-2. **Uma exceção:** copie para destinos compatíveis e recodifique só o diferente.
-3. **Tudo separado:** recodifique cada plataforma quando qualidade por destino vale a carga.
+<Drawing name="fps-side-by-side" />
 
-Na Corneta, esses caminhos são os modos da tela **Qualidade**: **Na lata** (1), **Esperto** (2, que copia as plataformas deitadas e recodifica só as em pé) e **Caprichado** (3). O **Configura pra mim** só aponta o OBS para a Corneta, com servidor e chave; resolução, FPS e bitrate você acerta no próprio OBS.
+## O que o formato muda: a nitidez
 
-Comece pelo primeiro. Só abra uma nova sessão de encoder quando o benefício for visível.
+<Drawing name="formats-at-6" />
 
-## Teste sem enganar a si mesmo
+Com o mesmo bitrate, 1080p a 30 FPS ficou 9 pontos acima de 1080p a 60. [Veja o teste inteiro](/guides/quality/bitrate-quality-test).
 
-- use a cena mais pesada;
-- mova câmera e jogo como numa live real;
-- deixe o teste rodar por dez minutos;
-- confira renderização, codificação e rede separadamente;
-- assista no celular e em uma conexão comum;
-- teste todas as plataformas ao mesmo tempo.
+## Onde mudar no OBS
 
-Uma gravação local lisa não prova que três saídas de rede vão ficar estáveis. Um speed test alto também não prova que a GPU aguenta recodificar.
+<Where app="OBS" path="Configurações > Vídeo" />
 
-<Callout label="Vertical muda a geometria" tone="limit">
-  720×1280 não é um 720p horizontal girado. O destino 9:16 precisa de recorte,
-  composição e leitura próprios.
-</Callout>
+<Drawing name="obs-video-settings" />
 
-Se o perfil escolhido excede a banda, calcule a soma no [guia de bitrate e upload](/guides/quality/multistream-upload-speed).
+Deixe a **Resolução base (área de edição)** como está. Ela é o tamanho da sua mesa de montagem, e mudar desarruma as cenas.
+
+## Se der errado
+
+<Fixes>
+
+### Os campos estão travados
+
+O OBS não deixa mudar o vídeo durante a transmissão. Pare, mude e comece de novo.
+
+### O movimento ficou picado
+
+É o efeito dos 30 FPS. Volte pra 60 e baixe pra 720p, se precisar aliviar.
+
+### O texto do jogo ficou ilegível
+
+Em 720p, letra pequena some. Volte pra 1080p e use 30 FPS.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Vale transmitir em 1440p ou 4K?
+
+No YouTube, com internet sobrando: ele recomenda 34.000 kbps em 1440p a 60 FPS. A Kick vai até 1080p.
+
+### 1080p a 60 pesa muito mais que 720p a 30?
+
+Pesa. São quatro vezes e meia mais pontos por segundo pra montar, comprimir e mandar.
+
+### E no TikTok e no Instagram?
+
+Eles pedem vídeo em pé, de 720 por 1280, a 30 FPS. A Corneta corta esse formato do seu vídeo. [Como enquadrar](/guides/multistream/horizontal-and-vertical-live).
+
+</Faq>

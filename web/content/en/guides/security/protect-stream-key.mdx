@@ -1,8 +1,8 @@
 ---
 contentId: guide_protect_stream_key_en
-title: "Is a stream key a password? RTMP, RTMPS and account security"
-description: "Learn why a stream key authorizes a live stream on your channel, when to use RTMPS and what to do after a key has been exposed."
-summary: "Treat your stream key like a password: anyone who has the key can stream to your channel. Prefer RTMPS, keep credentials in the system vault and reset the key as soon as you suspect it was exposed."
+title: "Did your stream key leak? What to do, in the right order"
+description: "A stream key is a password: whoever has yours can go live on your channel. See how to change it on each platform and how not to show it by accident."
+summary: "A stream key works like a password. Whoever has yours can go live on your channel. If it showed up on a stream or in a screenshot, create a new one on the platform's page, paste it in your software and only then delete the video. Blurring the picture isn't enough."
 locale: en
 collection: guides
 kind: guide
@@ -10,74 +10,180 @@ category: security
 slug: protect-stream-key
 translationKey: protect-stream-key
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: is a stream key a password
+primaryQuery: "is a stream key a password"
 related:
   - help_streaming_keys_and_urls_en
   - help_export_safe_diagnostic_en
+  - help_sign_in_accounts_en
   - guide_simulcasting_rules_en
 sources:
-  - title: Twitch Stream Key FAQ
+  - title: "Twitch Stream Key FAQ"
     kind: official
-    url: https://help.twitch.tv/s/article/twitch-stream-key-faq?language=en_US
-    reviewedAt: 2026-08-01
-  - title: YouTube Manage live stream settings
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq
+    reviewedAt: 2026-12-28
+  - title: "Manage live stream settings, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/9854503?hl=en
-    reviewedAt: 2026-08-01
-  - title: YouTube Encrypt your stream using RTMPS
+    url: https://support.google.com/youtube/answer/9854503
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
     kind: official
-    url: https://support.google.com/youtube/answer/10349430?hl=en
-    reviewedAt: 2026-08-01
-  - title: Corneta native key vault
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "obs-multi-rtmp releases"
+    kind: primary
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases
+    reviewedAt: 2026-12-28
+  - title: "Where Corneta keeps the keys"
     kind: internal
     repoPath: src-tauri/src/keys.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup-en
-    alt: "Corneta platform card with the URL and key fields filled in with fictional data."
-    caption: "The URL locates the server. The key authorizes the channel and stays in your system vault."
+  - baseName: corneta-platform-key-paste-en
+    alt: "Facebook without a key, with the box to paste it, a link that shows where the key is and the Paste and save shortcut."
+  - baseName: corneta-platform-account-en
+    alt: "YouTube with the account connected, with buttons to use a key instead and to sign out."
 ---
 
-## The key authorizes the stream
+The stream key is a password to your channel. This is what someone can do with it:
 
-A stream key isn't your login password, but it deserves the same care. Twitch defines the key as the authorization that identifies your channel at the ingest. On YouTube, it links the encoder to the stream you chose.
+<Drawing name="key-powers" />
 
-<ContentImage baseName="corneta-platform-key-setup-en" />
+<Words names="key server obs vault rtmp">
 
-Corneta stores stream keys in Credential Manager on Windows, Keychain on macOS and the Secret Service keyring on Linux.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **System vault** The place in Windows, macOS or Linux that keeps passwords protected.
+- **RTMP** The common way to send live video from one program to another. RTMPS does the same, with the path protected.
 
-Anyone who gets that key can try to send video to your channel without knowing your password. That's why it never goes into a screenshot, a pasted log, a settings backup or a support ticket.
+</Words>
 
-## RTMP and RTMPS
+## Did the key show up? Follow this order
 
-RTMP carries the signal to the ingest. RTMPS adds TLS along that path. YouTube recommends RTMPS because the upload stays encrypted all the way to the platform's infrastructure. When the dashboard offers both, prefer `rtmps://`.
+Changing it comes first. While the old one works, deleting the video doesn't help: someone may have written it down.
 
-RTMPS doesn't fix a key that has already leaked. It protects the transport; it doesn't stop someone who copied the credential from using it.
+<Steps>
 
-## If the key showed up on screen
+### Create a new key
 
-1. End the suspicious stream.
-2. Reset the key in the platform's dashboard.
-3. Update the key in Corneta.
-4. Review the VOD, clip, screenshot and local recording where it appeared.
-5. Change your account password if there's any sign of a break-in, and turn on 2FA.
+Open the platform's page and change it. The table right below shows where it is on each one.
 
-<Callout label="Blur is not revocation" tone="important">
-  If a real key showed up in a file, treat it as exposed even if you blur it
-  afterward. Reset first; edit the image later.
+### Paste the new one in Corneta
+
+<Where path="Platforms > Change" />
+
+<ContentImage baseName="corneta-platform-key-paste-en" />
+
+<Pins>
+
+1. The new key goes here. It stays hidden while you paste.
+2. Takes you to the platform's page, if you haven't changed it yet.
+3. Pastes and saves in one go.
+
+</Pins>
+
+Signed in with your Twitch or Kick account? Press **Get the key**, and Corneta picks up the new one by itself.
+
+### Delete what showed the old one
+
+The video of the stream, the clips, the screenshot in the group chat. The old key opens nothing now, but this way nobody tries.
+
+<Drawing name="swapped-key" />
+
+### Change your password, if you doubt the account
+
+Did someone change the title, the photo or the email? Then the problem is bigger than the key. Change the account's password and turn on two-step verification.
+
+</Steps>
+
+## Where to change it on each platform
+
+| Platform                                                     | Where to change it                     | Good to know                                                    |
+| ------------------------------------------------------------ | -------------------------------------- | --------------------------------------------------------------- |
+| [Twitch](https://dashboard.twitch.tv/settings/stream)        | Creator Dashboard, Settings, Stream    | Changing the account's password also changes the key            |
+| [YouTube](https://studio.youtube.com/channel/live/streaming) | Live Control Room, Stream, Reset       | Only the owner or a manager of the channel can do it            |
+| [Kick](https://kick.com/dashboard/settings/stream)           | Creator dashboard, on the Reset button | The old program stops until it gets the new one                 |
+| [Facebook](https://www.facebook.com/live/create)             | Go live, Streaming software            | With the persistent key off, each stream already gets a new one |
+| [Instagram](https://www.instagram.com/)                      | On a computer, Create, Live video      | Each stream already gets a new one                              |
+
+On TikTok and X, the key changes on the same page you copy it from. [Where each one is](/en/help/platforms/streaming-keys-and-urls).
+
+## What you should never show
+
+<Drawing name="safe-to-show" />
+
+The server address can be seen: many people share the same one. The key is what proves the channel is yours.
+
+<Callout tone="warning" label="Real support doesn't ask for the key">
+
+Nobody at the platform, OBS or Corneta needs it to help you. If they ask, it's a scam.
+
 </Callout>
 
-To know which field to copy without mixing up the addresses, see [stream key, ingest URL and the OBS key](/en/help/platforms/streaming-keys-and-urls).
+## Better still: don't copy the key at all
+
+On Twitch, YouTube and Kick, you can sign in. The key never goes through your hands or your screen.
+
+<ContentImage baseName="corneta-platform-account-en" />
+
+<Pins>
+
+1. Goes back to a pasted key, if you ever want to.
+2. Removes Corneta's access to the account.
+
+</Pins>
+
+Corneta keeps keys and sign-ins in the system vault, not in its own files. The diagnostics and the settings backup come out without any key. [What stays on your PC](/en/help/reports-and-data/what-leaves-your-pc).
+
+## If something goes wrong
+
+<Fixes>
+
+### Someone is live on my channel right now
+
+Create another key at once and change the account's password. Then look in the dashboard for the option to end the stream, and tell the platform's support.
+
+### I pasted the new one and the platform refused it
+
+Copy it again, with no space at the start or the end. Also check that it's the key of the right channel.
+
+### I don't want to open the OBS settings while live
+
+You don't have to. The key saved in Corneta doesn't show on any of its screens. In OBS there's only the local key, which is no use outside your PC.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### I blurred the key in the video. Do I have to change it?
+
+Yes. A blur can sometimes be undone, and one frame without it is enough.
+
+### Does changing the key end my stream?
+
+It can. Do it off the air, unless someone is using yours.
+
+### How do I let a friend stream on my channel?
+
+On Twitch, invite them in the stream permissions. They get a key of their own, which you cancel whenever you want. Don't hand over yours.
+
+### Does RTMPS protect the key?
+
+It protects it on the way to the platform. It doesn't help if the key showed on screen or in a file.
+
+</Faq>

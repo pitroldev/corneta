@@ -1,8 +1,8 @@
 ---
 contentId: help_streaming_keys_and_urls_en
-title: "Stream key, ingest URL and OBS key: which is which?"
-description: "Learn where to use the stream key, the platform's RTMP or RTMPS ingest URL, and the local key that connects OBS to Corneta on your own PC."
-summary: "The ingest URL is the address of the platform's server. The stream key is your channel's password. The key shown in Hook up OBS only connects OBS to Corneta on your PC."
+title: "Where to find each platform's stream key"
+description: "Where the stream key is on Twitch, YouTube, Kick, Facebook, TikTok, Instagram and X, and what the server address next to it does."
+summary: "Your stream key is in the platform's creator dashboard, under stream or streaming software. On Twitch it's Settings, Stream. In YouTube Studio it's Create, Go live. On Kick it's the creator dashboard, under Stream URL and Key. Treat it like a password."
 locale: en
 collection: help
 kind: help
@@ -10,94 +10,202 @@ category: platforms
 slug: streaming-keys-and-urls
 translationKey: streaming-keys-and-urls
 status: published
-publishedAt: 2026-10-24
-intent: support
+publishedAt: 2026-08-01
+intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: difference between stream key ingest URL and OBS key
+primaryQuery: "where to find my stream key"
 related:
   - help_manage_platform_en
+  - help_sign_in_accounts_en
+  - guide_protect_stream_key_en
   - help_automatic_obs_setup_en
 sources:
-  - title: Corneta target validation
-    kind: internal
-    repoPath: src/lib/validation.ts
-    reviewedAt: 2026-10-18
-  - title: Corneta platform presets
-    kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-10-18
-  - title: Twitch Stream Key FAQ
+  - title: "Twitch Stream Key FAQ"
     kind: official
     url: https://help.twitch.tv/s/article/twitch-stream-key-faq
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+  - title: "Go live on Facebook using streaming software, Facebook Help Center"
+    kind: official
+    url: https://www.facebook.com/help/587160588142067
+    reviewedAt: 2026-12-28
+  - title: "Instagram Live Producer, Instagram"
+    kind: official
+    url: https://about.instagram.com/blog/tips-and-tricks/instagram-live-producer
+    reviewedAt: 2026-12-28
+  - title: "How to Go LIVE on TikTok, TikTok LIVE Creator Networks"
+    kind: official
+    url: https://www.tiktok.com/live/creator-networks/en/blog/how-to-go-live-on-tiktok
+    reviewedAt: 2026-12-28
+  - title: "Page where each platform keeps the key"
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-12-28
+  - title: "Checks on a pasted key and address"
+    kind: internal
+    repoPath: src/lib/validation.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup-en
-    alt: "Ingest URL and stream key fields inside a Corneta destination."
-    caption: "The platform's URL and key live in the destination; Corneta keeps the key in the operating system’s credential vault."
-  - baseName: corneta-obs-connection-details-en
-    alt: "Hook up OBS panel with the server and key used only for the local connection."
-    caption: "These two fields go into the Custom service in OBS; neither of them is your Twitch stream key."
+  - baseName: corneta-platform-key-paste-en
+    alt: "Facebook without a key, with the box to paste it, a link that shows where the key is and the Paste and save shortcut."
 ---
 
-## The difference in one table
+To send your stream to a platform, Corneta needs two things: the server address and your channel's key.
 
-| Field              | What it is                                      | Where you get it                                  | Where you paste it                     |
-| ------------------ | ----------------------------------------------- | ------------------------------------------------- | -------------------------------------- |
-| Ingest URL         | Address of the server that receives the stream  | The platform's dashboard or documentation         | In the Corneta destination             |
-| Stream key         | Password that points the stream to your channel | Twitch, YouTube, Kick or other platform dashboard | In the Corneta destination             |
-| Local OBS key      | Identifier of the link between OBS and Corneta  | Live screen → Hook up OBS                         | OBS → Settings → Stream                |
-| WebSocket password | Password that lets Corneta control OBS          | OBS → Tools → WebSocket Server Settings           | Corneta's first-time setup or Settings |
+<Drawing name="server-and-key" />
 
-## Ingest URL
+<Words names="obs key server rtmp vault">
 
-It starts with `rtmp://` or `rtmps://`. It's a streaming address, not a page
-that opens in your browser. Twitch, YouTube, Facebook and Kick already come with
-the default server in Corneta. For TikTok, X, Instagram and **Custom RTMP**, you
-paste the full address the platform shows you.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
+- **RTMP** The common way to send live video from one program to another. RTMPS does the same, with the path protected.
+- **System vault** The place in Windows, macOS or Linux that keeps passwords protected.
 
-## Stream key
+</Words>
 
-It works as your channel's password. Anyone who has this key can try to stream
-to your account. If it showed up in a screenshot or in chat, revoke it in the
-platform's dashboard and generate a new one — deleting the message doesn't undo
-the leak.
+## The way on each platform
 
-<ContentImage baseName="corneta-platform-key-setup-en" />
+| Platform                                                     | Where the key is                                   | Does it last?                                         |
+| ------------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------------- |
+| [Twitch](https://dashboard.twitch.tv/settings/stream)        | Creator Dashboard, **Settings**, **Stream**        | Yes. It changes when you change your account password |
+| [YouTube](https://studio.youtube.com/channel/live/streaming) | YouTube Studio, **Create**, **Go live**            | Yes                                                   |
+| [Kick](https://kick.com/dashboard/settings/stream)           | Creator dashboard, under **Stream URL and Key**    | Yes                                                   |
+| [Facebook](https://www.facebook.com/live/create)             | On a computer, **Go live**, **Streaming software** | Only if you turn on the persistent key                |
+| [TikTok](https://livecenter.tiktok.com/)                     | The LIVE center, once your account is cleared      | It may change                                         |
+| [Instagram](https://www.instagram.com/)                      | On a computer, **Create**, **Live video**          | No. There's a new one for every stream                |
+| [X](https://studio.x.com/producer)                           | Media Studio, **Producer**                         | It depends on the source you create there             |
 
-If you paste a full URL into the key field, Corneta tries to split off the
-address and store only the key. Even so, check both fields. The **Test the
-server** button only checks whether the address answers; it doesn't check the
-key. The key only proves it's right when the stream goes live.
+On Twitch, YouTube and Kick you can skip all this: [sign in with your account](/en/help/platforms/sign-in-accounts) and Corneta takes care of the key.
 
-## The local key shown in Hook up OBS
+## What each page looks like
 
-This key only works on your computer. It makes OBS publish to Corneta's local
-server, usually at the address `127.0.0.1`. Then Corneta opens a separate output
-for each platform.
+The pages change now and then, but the names of the boxes are usually these.
 
-<ContentImage baseName="corneta-obs-connection-details-en" />
+### Twitch
 
-## The WebSocket password
+<Drawing name="twitch-key-page" />
 
-The WebSocket doesn't carry the video. It lets Corneta check, configure, start
-and stop OBS. If you set everything up by hand, the stream works without this
-password, but Corneta won't control OBS for you.
+### YouTube
 
-<Callout label="What never to send to support" tone="important">
-  Don't send a stream key, WebSocket password, token, URL with credentials or a
-  screenshot where one of those fields is visible. The error message and the
-  name of the step are enough to start the diagnosis.
+<Drawing name="youtube-key-page" />
+
+### Kick
+
+<Drawing name="kick-key-page" />
+
+### Facebook
+
+<Drawing name="facebook-key-page" />
+
+### Instagram
+
+<Drawing name="instagram-key-page" />
+
+### TikTok
+
+<Drawing name="tiktok-key-page" />
+
+## Paste it into Corneta
+
+<Where path="Platforms" />
+
+<ContentImage baseName="corneta-platform-key-paste-en" />
+
+<Pins>
+
+1. The key goes here. It stays hidden.
+2. Opens the platform's page where the key is.
+3. Pastes what you copied and saves it in the system vault right away.
+
+</Pins>
+
+Twitch, YouTube, Kick and Facebook come with the server address filled in. On TikTok, Instagram, X and **Custom RTMP**, paste the address the platform shows too.
+
+## Four names that get mixed up
+
+<Drawing name="four-names" />
+
+| Name                   | What it does                                                   | Is it secret?                    |
+| ---------------------- | -------------------------------------------------------------- | -------------------------------- |
+| Server address, or URL | Says where the video goes. Starts with `rtmp://` or `rtmps://` | No                               |
+| Stream key             | Says the channel is yours                                      | Yes, like a password             |
+| Corneta's local key    | Connects OBS to Corneta inside your PC                         | No. It's useless outside your PC |
+| WebSocket password     | Lets Corneta control OBS                                       | Yes                              |
+
+## If something goes wrong
+
+<Fixes>
+
+### I pasted it all together, address and key
+
+Corneta splits them and keeps only the key. Check that the server address is right.
+
+### It says “That's the server address, not the key”
+
+You copied the box above. Go back to the platform's page and copy the other one.
+
+### The platform refused the key
+
+It was changed, or it expired. Copy the current one from the platform's page and paste it again. On Instagram, get a new one for every stream.
+
+### I'm live, but nobody sees it
+
+Some platforms only open the stream after a click on their own page. Wait for the picture to show up there and click:
+
+- **Facebook:** **Go live now**.
+- **Instagram:** **Go live**.
+- **YouTube:** **Go live**, if you scheduled the stream and pasted the key. Check that it isn't set to private, too.
+
+### Facebook doesn't let me go live
+
+The account has to be at least 60 days old. The Page, or the profile in professional mode, needs at least 100 followers.
+
+### I can't find the key on TikTok
+
+Not every account gets one. [Who can go live on TikTok from a PC](/en/guides/multistream/tiktok-live-from-pc).
+
+</Fixes>
+
+<Drawing name="key-powers" />
+
+<Callout tone="important" label="Did your key show up on stream or in a screenshot?">
+
+Generate a new one now, on the same page. Deleting the video doesn't fix it: anyone who wrote it down can still stream on your channel. [What to do, step by step](/en/guides/security/protect-stream-key).
+
 </Callout>
 
-Now that the fields are sorted out, [add and test the
-platform](/en/help/platforms/manage-platform).
+## Common questions
+
+<Faq>
+
+### Can I use the same key in two programs?
+
+Not at the same time. If OBS streams straight to Twitch and Corneta does too, the platform may drop one of them. Keep OBS sending only to Corneta.
+
+### Does changing the key delete anything on my channel?
+
+No. Only the program that used the old one stops working until you paste the new one.
+
+### Can someone else stream on my channel without my key?
+
+On Twitch, you can invite someone in the stream permissions. That person gets a key of their own, which you can cancel later.
+
+</Faq>

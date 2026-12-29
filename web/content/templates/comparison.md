@@ -3,6 +3,7 @@
 Copy to `{locale}/guides/comparisons/{english-slug}.mdx` and use
 `kind: comparison`.
 
+The [shape of an article](../README.md#article-body) is the same for every kind.
 Besides the full frontmatter from `guide.md`, the body must record:
 
 1. the question and the audience of the comparison;

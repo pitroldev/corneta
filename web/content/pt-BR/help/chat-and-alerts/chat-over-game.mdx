@@ -1,0 +1,132 @@
+---
+contentId: help_chat_over_game
+title: "Como ver o chat por cima do jogo, sem aparecer na live"
+description: "Ligue o Modo jogo da Corneta e leia o chat da Twitch, YouTube e Kick por cima do jogo, sem fundo e sem atrapalhar os cliques. Vale pra um monitor só."
+summary: "No Windows, deixe o jogo em janela sem borda, abra a tela Chat e aperte Modo jogo, ou use Ctrl+Alt+H. O chat fica por cima do jogo, sem fundo, e os cliques vão pro jogo. Quem assiste não vê. No Mac e no Linux, capture só o jogo no OBS."
+locale: pt-BR
+collection: help
+kind: help
+category: chat-and-alerts
+slug: chat-over-game
+translationKey: chat-over-game
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "chat por cima do jogo na live"
+related:
+  - guide_chat_on_one_monitor
+  - help_unified_chat_setup
+  - help_shortcuts
+  - help_phone_deck
+sources:
+  - title: "Game mode"
+    kind: internal
+    repoPath: src-tauri/src/game_chat.rs
+    reviewedAt: 2026-12-28
+  - title: "Notes for Linux"
+    kind: internal
+    repoPath: docs/LINUX.md
+    reviewedAt: 2026-12-28
+  - title: "Notes for macOS"
+    kind: internal
+    repoPath: docs/MACOS.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-over-game
+    alt: "Mensagens do chat em caixinhas escuras por cima do jogo, no canto da tela de quem transmite."
+---
+
+Com um monitor só, dá pra ler o chat por cima do próprio jogo. Você vê, e a live não mostra.
+
+<Drawing name="your-screen" />
+
+<Words names="obs scene">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Deixe o jogo em janela sem borda
+
+Fica nas opções de vídeo do jogo. Pode aparecer como “janela sem borda”, “sem bordas” ou “tela cheia em janela”. Na tela cheia exclusiva, o Windows não deixa nada ficar por cima.
+
+<Drawing name="window-modes" />
+
+### Ponha a janela do chat no lugar
+
+<Where path="Chat > Janela flutuante" />
+
+Arraste a janela até o canto que você quer e escolha o tamanho.
+
+### Ligue o Modo jogo
+
+Aperte **Modo jogo** na tela **Chat**, ou use as teclas:
+
+| Tecla      | O que faz                              |
+| ---------- | -------------------------------------- |
+| Ctrl+Alt+H | Liga e desliga o chat por cima do jogo |
+| Ctrl+Alt+Y | Muda o chat de canto                   |
+
+<ContentImage baseName="corneta-chat-over-game" />
+
+</Steps>
+
+Quer outras teclas? [Mude nos atalhos](/help/during-the-stream/shortcuts).
+
+## Quem assiste vê o chat?
+
+| Seu sistema | Aparece na live?                                  |
+| ----------- | ------------------------------------------------- |
+| Windows     | Não. A janela fica escondida de qualquer captura. |
+| Mac         | Só se o OBS capturar a tela inteira.              |
+| Linux       | Só se o OBS capturar a tela inteira.              |
+
+No Mac e no Linux, use a captura de janela ou de aplicativo e escolha só o jogo.
+
+## Se der errado
+
+<Fixes>
+
+### O chat some quando eu entro no jogo
+
+O jogo está em tela cheia exclusiva. Troque pra janela sem borda.
+
+### Não consigo clicar no chat
+
+É assim mesmo: com o **Modo jogo** ligado, os cliques passam direto pro jogo. Desligue com Ctrl+Alt+H pra mexer na janela.
+
+### No Linux, a Corneta pediu pra reabrir
+
+No GNOME, uma janela só fica por cima do jogo quando a Corneta abre pelo X11. Aceite uma vez e ela lembra.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Ele mexe no meu jogo?
+
+Não. É uma janela comum, aberta por cima. Ela não entra no jogo nem altera os arquivos dele.
+
+### Prefiro ler o chat fora da tela do jogo. Tem como?
+
+Tem: [use o celular](/help/during-the-stream/phone-deck), ou veja [outras formas de jogar com um monitor só](/guides/operations/chat-on-one-monitor).
+
+</Faq>

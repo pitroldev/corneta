@@ -1,0 +1,160 @@
+---
+contentId: help_install_and_update_en
+title: "How to install and update Corneta"
+description: "Where to download Corneta for Windows, Mac and Linux, what to do if Windows shows a blue warning, and how to update without dropping your stream."
+summary: "On Windows, the Microsoft Store is the simplest way: no warning, and it updates from there. On a Mac, download the DMG for your chip. On Linux, pick .deb or AppImage. Corneta tells you when a new version is out and never updates while you are live."
+locale: en
+collection: help
+kind: help
+category: getting-started
+slug: install-and-update
+translationKey: install-and-update
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "how to install Corneta on Windows, Mac and Linux"
+related:
+  - help_first_stream_en
+  - help_move_to_another_pc_en
+  - help_automatic_obs_setup_en
+  - help_what_leaves_your_pc_en
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "How Corneta checks and installs updates"
+    kind: internal
+    repoPath: src/lib/updater.ts
+    reviewedAt: 2026-12-28
+  - title: "Windows signing and SmartScreen"
+    kind: internal
+    repoPath: docs/SIGNING.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-update-notice-en
+    alt: "A strip at the top of the window: Corneta 0.22.0 is out, with the Update now button and an X to close it."
+  - baseName: corneta-settings-language-en
+    alt: "Language and display settings: three text sizes, four language options and a dark or light theme."
+    caption: "Bigger text helps if you play far from the screen. The language changes right away."
+  - baseName: corneta-settings-desktop-en
+    alt: "How Corneta behaves on the PC: stay near the clock when closed and open along with Windows."
+---
+
+Corneta is an app you install on your computer, like OBS. It's free and takes a few minutes.
+
+<Drawing name="install-by-system" />
+
+## Which file to download
+
+| Your computer          | What to download                                                                                                                    |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Windows 10 or 11       | [Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=en-US), or the [installer from the site](/en#desktop-downloads) |
+| Mac with an Apple chip | [Installer for Apple Silicon](/en/download/mac), a .dmg file                                                                        |
+| Mac with an Intel chip | [Installer for Intel](/en/download/mac), a .dmg file                                                                                |
+| Linux                  | [.deb or AppImage](/en/download/linux), for x86-64 (Intel or AMD) or ARM64                                                          |
+
+On a Mac, check your chip first. You need macOS 14 or later.
+
+<Drawing name="mac-chip" />
+
+<Callout tone="note" label="Using the AppImage?">
+
+Before opening it, allow the file to run: in its properties, or with the command shown on the [download page](/en/download/linux).
+
+</Callout>
+
+## Windows showed a blue warning
+
+That is SmartScreen. It shows up for programs Windows doesn't know yet, when you download the installer from the site. The Microsoft Store version doesn't trigger it.
+
+<Drawing name="smart-screen" />
+
+<Steps>
+
+### Check where the file came from
+
+The official installer comes from corneta.live or the [releases page on GitHub](https://github.com/pitroldev/corneta/releases). If it came from anywhere else, delete it.
+
+### Press “More info”
+
+The warning grows and shows the file name.
+
+### Press “Run anyway”
+
+The installation goes on as usual. The warning doesn't come back when Corneta updates itself.
+
+</Steps>
+
+## Update without dropping your stream
+
+Corneta looks for a new version when it opens and every six hours. When it finds one, this notice shows at the top of the window:
+
+<ContentImage baseName="corneta-update-notice-en" />
+
+<Pins>
+
+1. Installs it and opens again by itself. If you got Corneta from the Microsoft Store, you also confirm in a window of the Store.
+2. Closes the notice. The new version is still under **About**.
+
+</Pins>
+
+<Callout tone="note" label="While you are live">
+
+The update button stays locked. Installing now would drop your stream.
+
+</Callout>
+
+## Make Corneta yours
+
+<Where path="Settings > Language and display" />
+
+<ContentImage baseName="corneta-settings-language-en" />
+
+<Where path="Settings > Corneta on your PC" />
+
+<ContentImage baseName="corneta-settings-desktop-en" />
+
+<Pins>
+
+1. Closing the window doesn't end the stream. To quit for good, use the menu of the icon next to the clock.
+2. Corneta opens along with Windows, tucked away.
+
+</Pins>
+
+## Common questions
+
+<Faq>
+
+### Is the Store version different from the site version?
+
+It is the same program. The only difference is who installs and updates it.
+
+### Do I need to install anything else?
+
+Only the app that builds your scene, such as [OBS Studio](https://obsproject.com/). Everything else is already inside Corneta.
+
+### On Linux, it doesn't keep my keys
+
+Your system is missing a password vault. Install GNOME Keyring or KWallet and open Corneta again.
+
+### Does uninstalling delete my keys?
+
+That is not guaranteed. Before removing it, open each platform in Corneta and press **Delete key** or **Sign out**.
+
+</Faq>

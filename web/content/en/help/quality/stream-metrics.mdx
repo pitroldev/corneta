@@ -1,8 +1,8 @@
 ---
 contentId: help_stream_metrics_en
-title: "How to read bitrate, FPS, dropped frames, CPU and GPU"
-description: "Read bitrate, FPS, dropped frames, CPU and GPU on Corneta's Live screen without mixing up the symptom, the cause and your machine's capacity."
-summary: "Bitrate and FPS show what went out; dropped frames show where something couldn't keep up; CPU and GPU help confirm pressure on the machine. Read the metrics over the same time window."
+title: "Bitrate, FPS and lost frames: what each number tells you"
+description: "Where to see the numbers of your stream in Corneta and in OBS, what's normal for each one and how to read them together to find out why it froze."
+summary: "Bitrate is how much video goes out per second. FPS is how many pictures go out per second. Lost frames are pictures that didn't arrive. If they climb on every platform, look at your internet. If they climb on just one, the problem is on the way to it."
 locale: en
 collection: help
 kind: help
@@ -10,71 +10,142 @@ category: quality
 slug: stream-metrics
 translationKey: stream-metrics
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
-    environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: read bitrate FPS dropped frames CPU GPU stream
+primaryQuery: "what do bitrate fps and dropped frames mean when streaming"
 related:
+  - guide_why_stream_lags_en
   - guide_dropped_frames_en
-  - guide_analyze_stream_drop_en
   - help_post_live_report_en
+  - help_stream_statuses_en
 sources:
-  - title: OBS Encoding Performance Troubleshooting
+  - title: "Numbers of each platform"
+    kind: internal
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "Technical part of the report"
+    kind: internal
+    repoPath: src/screens/reports/ReportDetail.tsx
+    reviewedAt: 2026-12-28
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: Corneta runtime metrics
-    kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
+  - title: "Stream connection troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/stream-connection-troubleshooting
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-en
-    alt: "Quality screen showing estimated upload and detected encoders."
-    caption: "Before GO LIVE, the estimate shows the planned load; during the stream, the metrics show what happened."
+  - baseName: corneta-live-row-numbers-en
+    alt: 'YouTube''s menu on the Live screen, with 9.0 Mbps, 60 fps, "just as OBS sends it", 0 frames lost and the time on air.'
+  - baseName: corneta-live-losing-en
+    alt: "Twitch warning that it is losing picture and YouTube warning that the picture may freeze, with the Fix button."
+  - baseName: corneta-report-technical-en
+    alt: "The technical part of the report: the sentence that says what happened and the bitrate chart with the bad stretch marked."
 ---
 
-## Read them together
+A single number can mislead you. What helps is looking at all of them in the same minute the stream froze.
 
-| Metric         | What it answers                   | What it doesn't prove on its own                          |
-| -------------- | --------------------------------- | --------------------------------------------------------- |
-| bitrate        | how much data goes out per second | perceived quality or future stability                     |
-| FPS            | how many frames reach the output  | whether the game is running at the same FPS               |
-| dropped frames | part of the flow couldn't keep up | the cause, without separating network, render and encoder |
-| CPU            | overall processing pressure       | which process is to blame                                 |
-| GPU            | overall graphics card pressure    | whether rendering or an encoder session ran short         |
+<Drawing name="three-numbers" />
 
-<ContentImage baseName="corneta-quality-modes-en" />
+<Words names="obs cpu gpu encoder fps lost">
 
-## A quick diagnosis
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Processor (CPU)** The part of your PC that does the math for the game and your programs.
+- **Graphics card (GPU)** The part of your PC that draws the game. Almost all of them have a piece just for compressing video.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Dropped frame** A picture that didn't arrive, or wasn't ready in time. Many in a row look like a freeze.
 
-1. Note the minute of the symptom.
-2. See whether the drop hit every destination.
-3. Open **View → Stats** in OBS.
-4. Compare network, rendering and encoding over the same window.
-5. Change one thing and repeat the same scene.
+</Words>
 
-High CPU with a smooth stream isn't an error. GPU below 100% doesn't guarantee headroom to render a scene on time either. What matters is the change that comes with the symptom.
+## What each one tells you
 
-## If it's still confusing
+| Number             | What it is                               | When to worry                                        |
+| ------------------ | ---------------------------------------- | ---------------------------------------------------- |
+| **Mbps** (bitrate) | How much video goes out per second.      | It drops well below what's normal for that platform. |
+| **fps**            | How many pictures go out per second.     | It stays below what's set in OBS.                    |
+| **Frames lost**    | Pictures that didn't reach the platform. | It leaves zero and keeps climbing.                   |
+| **CPU**            | How hard the processor is working.       | It's stuck at 100%.                                  |
+| **GPU**            | How hard the graphics card is working.   | It's stuck at 100% and the FPS drops with it.        |
 
-| Symptom                         | Confirm                      | Next step                           |
-| ------------------------------- | ---------------------------- | ----------------------------------- |
-| bitrate drops on all of them    | network dropped frames       | test upload and cable               |
-| FPS drops with render skipped   | game or scene uses the GPU   | cap FPS and simplify sources        |
-| output skipped goes up          | encoder fell behind          | lower FPS, resolution or transcodes |
-| only one destination reconnects | state of the other platforms | review that ingest                  |
+## Where to look during the stream
 
-Export the report or the diagnostic, never credentials or raw logs.
+<ContentImage baseName="corneta-live-row-numbers-en" />
+
+<Pins>
+
+1. Press **⋯** on the platform.
+2. What it's getting right now. The little chart shows the last few seconds.
+
+</Pins>
+
+You don't have to keep watch. When a platform starts losing picture, its row changes color:
+
+<ContentImage baseName="corneta-live-losing-en" />
+
+<Pins>
+
+1. It's losing frames at this moment.
+2. The platform complained about the video. [Fix it](/en/help/troubleshooting/stream-statuses) solves it without stopping the stream.
+
+</Pins>
+
+## Where to look afterwards
+
+<Where path="Reports > The broadcast" />
+
+<ContentImage baseName="corneta-report-technical-en" />
+
+<Pins>
+
+1. The conclusion, in one sentence.
+2. The bad stretch. Here the rate dropped on all of them at once, so it was the internet.
+
+</Pins>
+
+Processor and graphics card are in the **Machine** tab.
+
+## Where to look in OBS
+
+<Where app="OBS" path="Docks > Stats" />
+
+<Drawing name="obs-stats" />
+
+## From the number to the cause
+
+| What you see                     | Where it comes from     | What to do                                                         |
+| -------------------------------- | ----------------------- | ------------------------------------------------------------------ |
+| Lost frames on every platform    | Your internet           | [Test your upload](/en/help/quality/test-upload)                   |
+| Lost frames on just one          | The way to it           | [See what to do](/en/guides/multistream/one-platform-disconnected) |
+| In OBS, **rendering lag** climbs | A full graphics card    | Cap the game's FPS                                                 |
+| In OBS, **encoding lag** climbs  | An encoder at its limit | [Adjust OBS](/en/guides/quality/best-obs-settings)                 |
+
+## Common questions
+
+<Faq>
+
+### Is CPU at 90% a problem?
+
+Only if the stream is stuttering. A high number with a smooth picture needs no fixing.
+
+### In OBS the network is at zero, but the stream froze. Why?
+
+With Corneta, OBS sends the video inside your own PC, and that almost never fails. What the internet lost shows up in Corneta.
+
+### How many lost frames are acceptable?
+
+Zero is ideal. A few in a long stream go unnoticed. What bothers viewers is losing many at once.
+
+</Faq>

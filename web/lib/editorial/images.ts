@@ -31,6 +31,7 @@ export function resolveEditorialImage(
     externalUiReviewedAt: entry.externalUiReviewedAt,
     generatedAt: entry.generatedAt,
     generationModel: entry.generationModel,
+    marks: entry.marks,
   };
   for (const key of Object.keys(image)) {
     if (image[key] === undefined) delete image[key];

@@ -1,0 +1,122 @@
+---
+contentId: help_move_to_another_pc_es
+title: "Cómo llevar Corneta a otro PC sin empezar de cero"
+description: "Exporta tus ajustes, impórtalos en el equipo nuevo y entra otra vez en tus cuentas. Qué va en el archivo, qué no va y cómo copiar los informes."
+summary: "¿Vas a cambiar de PC? En el antiguo, abre Ajustes, Tus datos y pulsa Exportar. En el nuevo, instala Corneta y pulsa Importar con el mismo archivo. Vuelven plataformas, calidad, chat, atajos y estilos. Las claves y sesiones no van en el archivo, por seguridad, así que entras de nuevo en cada cuenta."
+locale: es
+collection: help
+kind: help
+category: reports-and-data
+slug: move-to-another-pc
+translationKey: move-to-another-pc
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "pasar la configuración de Corneta a otro PC"
+related:
+  - help_install_and_update_es
+  - help_sign_in_accounts_es
+  - help_streaming_keys_and_urls_es
+  - help_automatic_obs_setup_es
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Settings export and import"
+    kind: internal
+    repoPath: src-tauri/src/commands/config_vault.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-backup-es
+    alt: 'La fila "Copia de tus ajustes" con los botones Exportar e Importar.'
+---
+
+¿Cambiaste de PC? No tienes que armar todo otra vez. Corneta pone tus ajustes en un archivo, y el PC nuevo lee ese archivo.
+
+<Drawing name="pc-to-pc" />
+
+<Words names="key backup overlay">
+
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Copia de seguridad** Una copia guardada aparte, para volver atrás si hace falta.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### En el PC antiguo, exporta
+
+<Where path="Ajustes > Tus datos" />
+
+<ContentImage baseName="corneta-data-backup-es" />
+
+<Pins>
+
+1. Guarda un archivo con tus ajustes.
+2. Lee ese archivo en el otro PC.
+
+</Pins>
+
+Guarda el archivo en una memoria USB, en la nube o envíatelo. No tiene contraseñas ni claves.
+
+### En el PC nuevo, instala e importa
+
+[Descarga Corneta](/es#desktop-downloads), pasa por las primeras pantallas y vuelve a **Tus datos**. Pulsa **Importar** y elige el archivo. Lo que estaba configurado ahí se reemplaza por lo que llegó.
+
+### Entra en tus cuentas
+
+Abre **Plataformas**. A las que les falta algo dicen **falta la clave**. [Entra con la cuenta](/es/help/platforms/sign-in-accounts) o [pega la clave](/es/help/platforms/streaming-keys-and-urls) otra vez.
+
+### Apunta OBS
+
+El OBS del PC nuevo todavía no conoce a Corneta. Deja que Corneta [lo configure](/es/help/streaming-software/automatic-obs-setup) y [haz un ensayo](/es/help/getting-started/rehearsal) antes del stream.
+
+</Steps>
+
+## Qué va en el archivo
+
+<Drawing name="backup-file" />
+
+## Lleva también los informes
+
+Los informes son archivos en una carpeta. Para llevarlos todos:
+
+1. En **Informes**, pulsa **⋯** y **Abrir la carpeta**.
+2. Copia todo lo que hay en ella.
+3. En el PC nuevo, abre la misma carpeta con el mismo botón y cierra Corneta.
+4. Pega ahí los archivos y abre Corneta de nuevo.
+
+Las grabaciones son videos MP4 comunes. Copia las que quieras guardar.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo usar Corneta en los dos PC?
+
+Sí, con los mismos ajustes. Solo no salgas al aire en los dos a la vez con la misma clave: cada clave acepta una transmisión por vez.
+
+### Importé y perdí lo que tenía. ¿Puedo volver?
+
+Sí. Antes de reemplazar, Corneta guarda una copia de lo que había, con el nombre `corneta-backup-antes-do-import.json`, en su carpeta de ajustes. Importa ese archivo para volver.
+
+### ¿Puedo enviarle el archivo a un amigo para que use mis estilos?
+
+Mejor no. Lleva todos tus ajustes, con los nombres de los canales. Para pasar solo el estilo, usa [Copiar código](/es/help/chat-and-alerts/overlay-styles) en el editor de overlays.
+
+</Faq>

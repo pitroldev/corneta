@@ -1,8 +1,8 @@
 ---
 contentId: help_platform_reconnecting
-title: "Uma plataforma vive reconectando, mas as outras estão normais"
-description: "Teste chave, servidor, preset e rota do destino afetado sem derrubar as plataformas que continuam no ar."
-summary: "Pause só a plataforma que reconecta, teste o servidor no card dela e confira chave, ingest e limites. Se as outras seguem NO AR, não reinicie a transmissão inteira."
+title: "Uma plataforma não para de reconectar: ache o motivo"
+description: "Veja se o problema é a sua internet, a chave ou a própria plataforma, e o que fazer em cada caso sem tirar as outras do ar."
+summary: "Veja primeiro se é uma plataforma só ou se são todas. Todas juntas apontam pra sua internet. Uma só aponta pra chave dela ou pra própria plataforma. A Corneta tenta voltar sozinha, e as outras seguem no ar enquanto você resolve."
 locale: pt-BR
 collection: help
 kind: troubleshooting
@@ -14,73 +14,158 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: plataforma reconectando Corneta multistream
+primaryQuery: "plataforma reconectando na live"
 related:
-  - guide_one_platform_disconnected
   - help_stream_statuses
-  - help_export_safe_diagnostic
+  - guide_one_platform_disconnected
+  - help_test_upload
+  - help_streaming_keys_and_urls
 sources:
-  - title: Corneta independent target reconnect
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
-  - title: Corneta ingest server recovery and platform checks
-    kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta target stall and encoder fallback policy
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Reconnection rules"
     kind: internal
     repoPath: src-tauri/src/engine_policy.rs
-    reviewedAt: 2026-11-15
-  - title: KICK OBS or Streamlabs not connecting
-    kind: official
-    url: https://help.kick.com/en/articles/14994318-obs-or-streamlabs-not-connecting-to-kick
-    reviewedAt: 2026-08-01
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations
-    alt: "Tela Plataformas com cards independentes para Twitch, YouTube e Kick."
-    caption: "Faça o teste e a correção no card afetado; as outras chaves e saídas não precisam mudar."
+  - baseName: corneta-platform-open
+    alt: "Twitch aberta na tela Plataformas: chave guardada no cofre, trocar, apagar, testar o servidor e tirar da lista."
+  - baseName: corneta-live-row-menu
+    alt: "Menu do YouTube aberto na tela Ao vivo, com pausar só essa, abrir o canal, título e tags só daqui e os números do envio."
+  - baseName: corneta-quality-adjust
+    alt: 'Twitch aberta em "Plataforma por plataforma", com as opções Auto, Refazer e Mandar igual e a nota da imagem.'
 ---
 
-## Isole o destino
+A Corneta tenta de novo sozinha, sem limite de tentativas. Você só precisa agir se a linha não voltar pra **no ar** em um minuto.
 
-1. Na tela **Ao vivo**, confirme que as outras plataformas estão **NO AR**.
-2. Clique em **Pausar** no destino que reconecta.
-3. Abra **Plataformas**.
-4. No card afetado, clique em **Testar o servidor**.
-5. Confira a chave e a URL no painel oficial.
-6. Revise bitrate, codec, resolução e FPS em **Qualidade**.
-7. Volte a **Ao vivo** e clique em **Retomar**.
+<Drawing name="reconnect-line" />
 
-<ContentImage baseName="corneta-platform-destinations" />
+<Words names="key server upload">
 
-## Escolha o ramo
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
 
-| Confirmação                                                                 | Causa provável                        | Correção                                                     |
-| --------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------ |
-| teste do servidor falha                                                     | rota, DNS, firewall ou ingest         | use endereço oficial alternativo                             |
-| autentica e cai                                                             | chave ou regra da plataforma          | resete a chave e revise o preset                             |
-| bitrate passa do limite                                                     | configuração incompatível             | reduza apenas aquele destino                                 |
-| painel oficial mostra incidente                                             | plataforma indisponível               | mantenha pausado e espere                                    |
-| todas começam a cair                                                        | upload local                          | reduza a soma e teste a rede                                 |
-| todas reconectam juntas e o aviso **O servidor de ingestão voltou** aparece | o servidor de ingestão caiu no seu PC | nenhuma; a Corneta já subiu ele de novo                      |
-| a Corneta avisa **O encoder da placa de vídeo falhou**                      | o encoder da GPU falhou nesse destino | nenhuma; a Corneta passou para x264 até o fim da live        |
-| a plataforma confirma a live, mas avisa algo                                | configuração fora do recomendado      | **Corrigir agora** na linha do destino; depois, ajuste o OBS |
-| a plataforma ainda não mostra a live                                        | chave de outro canal                  | use a chave do canal da conta conectada                      |
+</Words>
 
-O conector tenta voltar sozinho: se o destino passa 15 segundos sem enviar nada, ou 25 segundos sem a plataforma terminar de abrir a conexão, a Corneta reconecta. Mas tentativa repetida não corrige credencial inválida. Se a chave foi resetada, troque também na Corneta.
+## Passo a passo
 
-Com a conta da plataforma conectada, a linha do destino diz se a própria plataforma confirma a live. Veja [o que significa cada estado](/help/troubleshooting/stream-statuses) para entender cada aviso.
+<Steps>
 
-## Se não resolveu
+### Veja quantas estão reconectando
 
-Anote plataforma, horário, estado anterior, mensagem e se o teste do servidor passou. Exporte o diagnóstico seguro. Nunca envie stream key, token ou URL que carregue credencial.
+- **Todas ao mesmo tempo:** é a sua internet. [Meça a subida](/help/quality/test-upload) e diminua a qualidade.
+- **Só uma:** siga em frente.
+
+<Drawing name="who-fell-together" />
+
+### Leia o motivo embaixo do nome
+
+| O que está escrito               | O que quer dizer                                        |
+| -------------------------------- | ------------------------------------------------------- |
+| **Chave recusada**               | A chave foi trocada na plataforma, ou é de outra conta. |
+| **Endereço ou chave recusados**  | O servidor não reconheceu um dos dois.                  |
+| **Sem conexão com a plataforma** | O PC não conseguiu chegar no servidor dela.             |
+| **A conexão caiu**               | Estava funcionando e foi cortada no caminho.            |
+
+### Teste o servidor e a chave
+
+<Where path="Plataformas > Twitch" />
+
+<ContentImage baseName="corneta-platform-open" />
+
+<Pins>
+
+1. Cole a chave nova aqui.
+2. Apaga a chave guardada.
+3. Diz se o PC alcança o servidor.
+4. Aqui dentro fica o endereço do servidor.
+5. Tira a plataforma da lista, com o ajuste dela.
+
+</Pins>
+
+Trocou a chave? Volte em **Ao vivo** e aperte **Tentar de novo**. As outras não sentem nada.
+
+### Se for a plataforma, espere
+
+Olhe a página de status da [Twitch](https://status.twitch.com) ou da [Kick](https://status.kick.com). Se elas estiverem com problema, nada no seu PC resolve. Pra parar as tentativas, pause só essa:
+
+<Where path="Ao vivo > ⋯" />
+
+<ContentImage baseName="corneta-live-row-menu" />
+
+<Pins>
+
+1. Abra as opções da linha.
+2. Pause só essa. As outras seguem no ar.
+3. Abre o canal no navegador, pra você ver como está lá.
+4. Muda o título só dela.
+
+</Pins>
+
+</Steps>
+
+## Motivos mais comuns por plataforma
+
+| Plataforma                 | Confira                                                            |
+| -------------------------- | ------------------------------------------------------------------ |
+| **Twitch**                 | A chave muda quando você troca a senha da conta.                   |
+| **YouTube**                | A primeira live do canal pode levar até 24 horas pra ser liberada. |
+| **Kick**                   | Título e categoria precisam estar preenchidos no painel.           |
+| **Instagram** e **TikTok** | A chave costuma valer pra uma live só. Pegue outra.                |
+
+## Se der errado
+
+<Fixes>
+
+### O teste passa, mas ela continua caindo
+
+O servidor responde, então olhe a chave. Copie de novo no painel da plataforma, sem espaço no começo nem no fim.
+
+### Cai sempre depois de alguns minutos
+
+Pode ser vídeo pesado demais pra essa plataforma. Na tela **Qualidade**, diminua só o dela:
+
+<ContentImage baseName="corneta-quality-adjust" />
+
+<Pins>
+
+1. Abre as opções daquela plataforma.
+2. Escolha **Refazer** e baixe os Mbps.
+
+</Pins>
+
+### Volta e cai o tempo todo, só nela
+
+Uma chave usada em dois programas faz um derrubar o outro. Veja se o OBS ou outro programa também está mandando pra essa plataforma.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Quem assiste perde a live?
+
+A pessoa vê a imagem parar e voltar. Na Twitch e na Kick, a live costuma continuar a mesma. No YouTube também, se a volta for em até uma hora.
+
+### Por que a Corneta demora uns segundos pra perceber?
+
+Ela espera 15 segundos sem nenhum envio antes de reconectar. Uma pausa curta na internet se resolve sozinha antes disso.
+
+</Faq>

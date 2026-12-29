@@ -1,0 +1,176 @@
+---
+contentId: help_youtube_automatic
+title: "Live no YouTube sem abrir o YouTube Studio"
+description: "Com a conta conectada, a Corneta cria a transmissão do YouTube, põe título, capa e privacidade, e encerra junto com a live. E se cair, volta pro mesmo vídeo."
+summary: "Entre com a conta do YouTube e deixe ligada a opção A Corneta cria a transmissão sozinha. Quando você aperta BORA AO VIVO, ela cria a live com o seu título e a sua capa. Quando você corta, ela encerra lá também. Não precisa de chave."
+locale: pt-BR
+collection: help
+kind: help
+category: platforms
+slug: youtube-automatic
+translationKey: youtube-automatic
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "fazer live no YouTube sem configurar chave de transmissão"
+related:
+  - help_sign_in_accounts
+  - help_title_tags_category
+  - help_platform_reconnecting
+  - guide_twitch_youtube_simultaneously
+sources:
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "Avoid restrictions on YouTube live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853834
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+  - title: "How Corneta creates and ends the YouTube broadcast"
+    kind: internal
+    repoPath: src-tauri/src/platforms/youtube/account.rs
+    reviewedAt: 2026-12-28
+  - title: "Going back to a live that dropped"
+    kind: internal
+    repoPath: src/screens/golive/useDroppedLive.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-platform-account
+    alt: "YouTube com a conta conectada, com os botões Usar uma chave e Sair da conta."
+  - baseName: corneta-title-cover
+    alt: "Opções do YouTube: capa, título próprio, pública, não listada ou privada, e a Corneta criando a transmissão sozinha."
+  - baseName: corneta-live-come-back
+    alt: "Aviso de que a live do YouTube ainda está aberta, com os botões Voltar nela, Criar outra e Encerrar."
+---
+
+Pra fazer live no YouTube, você não precisa abrir o YouTube Studio nem copiar chave. A Corneta faz essa parte:
+
+<Drawing name="youtube-does-it" />
+
+<Words names="key cover vertical">
+
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Capa (miniatura)** A imagem que a pessoa vê na lista de vídeos antes de clicar.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+
+</Words>
+
+## Antes da primeira vez
+
+O YouTube precisa liberar o seu canal pra fazer live. Isso é feito no site dele e, na primeira vez, pode levar até 24 horas.
+
+- O canal precisa estar verificado, com um número de telefone.
+- Quem faz a live precisa ter 16 anos ou mais.
+- O canal não pode ter tido restrição de live nos últimos 90 dias.
+
+[Peça a liberação no YouTube Studio](https://studio.youtube.com/channel/live/streaming) alguns dias antes da sua estreia.
+
+## Ligue o modo automático
+
+<Steps>
+
+### Entre com a conta
+
+<Where path="Plataformas > YouTube" />
+
+<ContentImage baseName="corneta-platform-account" />
+
+<Pins>
+
+1. Aqui você volta a usar uma chave, se um dia preferir.
+2. Desconecta a conta.
+
+</Pins>
+
+### Escolha título, capa e quem pode ver
+
+<Where path="Ao vivo > YouTube" />
+
+<ContentImage baseName="corneta-title-cover" />
+
+<Pins>
+
+1. A capa da live. Uma imagem de outro formato é cortada no meio.
+2. Um título só do YouTube. Vazio, ele usa o geral.
+3. **Pública** aparece pra todo mundo. **Não listada**, só pra quem tem o link. **Privada**, só pra você.
+4. Deixe ligado. Desligado, a Corneta usa a chave do YouTube Studio.
+
+</Pins>
+
+### Aperte BORA AO VIVO
+
+A Corneta cria a transmissão, e o YouTube começa a mostrar assim que a imagem chega. Quando você corta a live, ela encerra a do YouTube também.
+
+</Steps>
+
+## Se a live cair no meio
+
+Queda de energia, internet ou PC travado não encerram o seu vídeo no YouTube. Quando você abre a Corneta de novo, ela mostra que a live ainda está aberta e quanta gente está esperando.
+
+<ContentImage baseName="corneta-live-come-back" />
+
+<Pins>
+
+1. Continua no mesmo vídeo, com as mesmas pessoas e o mesmo link.
+2. Encerra aquela e começa uma nova.
+3. Só encerra.
+
+</Pins>
+
+Se você entrar no ar de novo dentro de uma hora, a volta é automática. Depois de uma hora, a Corneta encerra a live que ficou aberta.
+
+## Se der errado
+
+<Fixes>
+
+### O YouTube recusa e fala em transmissão não ativada
+
+O canal ainda não foi liberado. Confira a página de transmissão ao vivo no YouTube Studio: ela diz o que falta e até quando esperar.
+
+### A Corneta fala em uma transmissão pendente
+
+A conexão caiu bem na hora de criar ou encerrar, e o YouTube não confirmou. Aperte **Recuperar YouTube** e siga o que ela mostra. Nada é apagado do seu canal sem você confirmar.
+
+### A capa não apareceu
+
+O YouTube pede um canal verificado por telefone pra aceitar capa própria. Verifique e mande de novo.
+
+### O chat sumiu
+
+A opção **É conteúdo pra crianças** desliga o chat, por regra do YouTube. Só ligue se a sua live for mesmo infantil.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Posso continuar usando a chave?
+
+Pode. Desligue **A Corneta cria a transmissão sozinha** ou escolha **Usar uma chave**. Aí o título, a capa e o fim da live ficam por sua conta no YouTube Studio.
+
+### O vídeo fica salvo no canal?
+
+Fica, do mesmo jeito que numa live criada à mão. O YouTube guarda sozinho as lives com menos de 12 horas. Pra ter a sua própria cópia, [grave no PC](/help/reports-and-data/recording-and-clips).
+
+### E a live na vertical?
+
+O YouTube pode mostrar uma versão em pé da mesma live. [Horizontal e vertical ao mesmo tempo](/guides/multistream/horizontal-and-vertical-live).
+
+</Faq>

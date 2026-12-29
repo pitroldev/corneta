@@ -42,14 +42,15 @@ evidence and fill in `publishedAt`, `author` and `reviewedBy`, following the
 [authorship contract](../README.md#identity-and-authorship). Do not attribute a
 review before it happens.
 
-Body order:
+The [shape of an article](../README.md#article-body) is the same for every kind. In a guide, also
+include:
 
-1. direct answer and the scenario where it applies;
-2. version, environment and test method;
-3. reproducible decision, calculation or procedure;
-4. own evidence and primary sources next to the claim;
-5. limits, including when Corneta is not the best option;
-6. next step and a contextual related link.
+1. the direct answer and the scenario where it applies;
+2. a decision, calculation or procedure the reader can repeat;
+3. own evidence, with its version, environment and method, and primary sources
+   next to the claim;
+4. limits, including when Corneta is not the best option;
+5. the next step and a contextual related link.
 
 Use H2 and H3; the route template creates the H1.
 

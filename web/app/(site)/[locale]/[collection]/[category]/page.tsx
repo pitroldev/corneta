@@ -8,6 +8,7 @@ import {
   EditorialEmptyState,
   EditorialHubHero,
 } from "@/app/_components/editorial";
+import { inReadingOrder } from "@/lib/editorial/reading-order";
 import { listPublishedEditorial } from "@/lib/editorial/server";
 import {
   editorialCategoryHref,
@@ -92,11 +93,9 @@ export default async function EditorialCategoryPage({
   const collectionCopy = copy.collections[collection];
   const categoryCopy = editorialCategoryCopy(locale, category);
   const categories = categoriesForCollection(collection);
-  const documents = await listPublishedEditorial({
-    locale,
-    collection,
-    category,
-  });
+  const documents = inReadingOrder(
+    await listPublishedEditorial({ locale, collection, category }),
+  );
   const collectionPath = editorialCollectionHref(locale, collection);
   const categoryPath = editorialCategoryHref({
     locale,
@@ -161,7 +160,7 @@ export default async function EditorialCategoryPage({
 
       <EditorialCategorySection
         id="published-content"
-        title={copy.common.latestTitle}
+        title={copy.common.articlesTitle}
         action={
           <Link href={collectionPath}>
             {copy.common.backToCollection} <span aria-hidden="true">→</span>

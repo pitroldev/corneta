@@ -1,8 +1,8 @@
 ---
 contentId: help_manage_platform
-title: "Como adicionar, testar, pausar e remover uma plataforma"
-description: "Gerencie cada destino da Corneta sem derrubar as outras plataformas: adicione, teste, pause, retome ou remova."
-summary: "Adicione a plataforma, guarde a stream key no cofre e use Testar o servidor antes da live. Ao vivo, Pausar e Retomar mexem só naquele destino."
+title: "Adicionar, testar, pausar e tirar plataformas"
+description: "Como adicionar Twitch, YouTube, Kick ou outra na Corneta, testar o servidor, pausar uma só no meio da live e guardar conjuntos em perfis."
+summary: "Em Plataformas, aperte Adicionar, escolha onde quer transmitir e entre com a conta ou cole a chave. O interruptor decide quem entra na próxima live. Com a live no ar, dá pra pausar uma plataforma ou juntar outra sem derrubar as demais."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,100 +14,189 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: como adicionar plataforma na Corneta
+primaryQuery: "como adicionar plataforma na Corneta"
 related:
   - help_streaming_keys_and_urls
-  - help_quality_modes
-  - help_first_stream
+  - help_sign_in_accounts
+  - help_live_screen
+  - guide_multistream_upload_speed
 sources:
-  - title: Corneta platforms screen
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Platforms screen"
     kind: internal
     repoPath: src/screens/PlatformsScreen.tsx
-    reviewedAt: 2026-10-20
+    reviewedAt: 2026-12-28
+  - title: "Settings of each platform"
+    kind: internal
+    repoPath: src/screens/platforms/PlatformDetails.tsx
+    reviewedAt: 2026-12-28
+  - title: "Platforms Corneta knows"
+    kind: internal
+    repoPath: src/lib/platforms.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup
-    alt: "Destino Twitch aberto na tela Plataformas, com chave no cofre e botão Testar o servidor."
-    caption: "O teste confere se o servidor responde. A chave só se prova quando a live entra no ar."
-  - baseName: corneta-platform-destinations
-    alt: "Tela Plataformas com Twitch e YouTube independentes e prontas para a live."
-    caption: "Cada destino tem seu próprio estado. Pausar um não manda os outros embora."
+  - baseName: corneta-platform-list
+    alt: "Tela Plataformas com Twitch, YouTube, Kick e TikTok ligadas, cada uma com alça pra arrastar, chave de ligar e seta."
+  - baseName: corneta-platform-picker
+    alt: 'Janela "Quem entra na corneta?" com Twitch, YouTube, Facebook, Kick e servidor personalizado, e TikTok, X e Instagram marcadas como experimentais.'
+  - baseName: corneta-platform-open
+    alt: "Twitch aberta na tela Plataformas: chave guardada no cofre, trocar, apagar, testar o servidor e tirar da lista."
+  - baseName: corneta-live-row-menu
+    alt: "Menu do YouTube aberto na tela Ao vivo, com pausar só essa, abrir o canal, título e tags só daqui e os números do envio."
+  - baseName: corneta-live-add-platform
+    alt: "Botão de adicionar plataforma no meio da live, com o TikTok na lista de quem pode entrar."
+  - baseName: corneta-profiles
+    alt: 'Dois perfis no alto da tela Plataformas, com "Só na vertical" escolhido e o menu de três pontos.'
 ---
+
+Cada lugar onde você faz live é uma linha desta lista. Aqui você liga, desliga e testa cada um.
+
+<Where path="Plataformas" />
+
+<ContentImage baseName="corneta-platform-list" />
+
+<Pins>
+
+1. Adiciona uma plataforma.
+2. Arraste pra mudar a ordem da lista.
+3. Liga ou desliga pra próxima live. Desligada, ela guarda a chave e os ajustes.
+4. Abre os ajustes dela.
+5. Cria outro perfil, com outro conjunto de plataformas.
+
+</Pins>
+
+<Words names="key server rtmp upload">
+
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **RTMP** O jeito comum de mandar vídeo ao vivo de um programa pra outro. O RTMPS faz o mesmo, com proteção no caminho.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+
+</Words>
 
 ## Adicione uma plataforma
 
-1. Abra **Plataformas**.
-2. Clique em **Adicionar**.
-3. Escolha a plataforma: Twitch, YouTube, Kick, Facebook, TikTok, X, Instagram
-   ou **Personalizado**. TikTok, X e Instagram ainda são experimentais.
-4. Cole a stream key e clique em **Colar e salvar**.
-5. Se aparecer o campo **URL do servidor**, cole o endereço `rtmp://` ou
-   `rtmps://` mostrado pelo painel da plataforma.
+<Steps>
 
-A Corneta guarda a stream key no Gerenciador de Credenciais do Windows, nas Chaves do macOS ou no Secret Service do Linux. O arquivo de configuração não
-leva essa chave junto.
+### Escolha
 
-## Teste o servidor antes da live
+<ContentImage baseName="corneta-platform-picker" />
 
-Abra o destino e clique em **Testar o servidor**. O teste vê se o servidor da
-plataforma responde no endereço informado. Ele não confere a chave: chave errada
-ou vencida só aparece quando a live entra no ar.
+O frasquinho marca as experimentais: TikTok, X e Instagram funcionam, mas ainda podem mudar ou falhar. **Personalizado** aceita qualquer servidor RTMP ou RTMPS.
 
-<ContentImage baseName="corneta-platform-key-setup" />
+### Conecte
 
-Se o resultado for **não achei** ou **sem resposta**, confira a URL do servidor
-no painel da plataforma e a sua rede.
+Twitch, YouTube e Kick entram [com a sua conta](/help/platforms/sign-in-accounts). As outras pedem uma chave. [Onde achar a chave de cada uma](/help/platforms/streaming-keys-and-urls).
 
-O selo **Pronto** não depende do teste. Ele aparece quando o destino tem nome,
-URL válida e chave no cofre.
+### Teste
 
-<ContentImage baseName="corneta-platform-destinations" />
+<ContentImage baseName="corneta-platform-open" />
 
-## Pause ou retome durante a live
+<Pins>
 
-Na tela **Ao vivo**, use **Pausar** no destino que precisa sair. A Twitch pode
-continuar no ar enquanto a Kick fica pausada, por exemplo. Use **Retomar** para
-abrir aquela saída novamente.
+1. Troca a chave guardada.
+2. Apaga a chave do cofre.
+3. Vê se o servidor da plataforma responde.
+4. Nome e endereço do servidor.
+5. Tira a plataforma da lista. Por dez segundos, **Desfazer** traz tudo de volta.
 
-Se a plataforma recusar a chave, aquele destino mostra **Chave recusada** e os
-outros seguem no ar. Cole a chave nova em **Plataformas** e clique em **Tentar de
-novo** na tela **Ao vivo**.
+</Pins>
 
-Pausar não apaga chave nem configuração. Remover faz outra coisa: tira o destino
-do perfil ativo.
+O teste olha só o servidor. [Um ensaio](/help/getting-started/rehearsal) confere a chave da Twitch e, com a conta conectada, o YouTube também. Nas outras, a chave só se prova quando a live começa.
 
-## Remova uma plataforma
+</Steps>
 
-Na tela **Plataformas**, abra o destino e clique em **Remover**. Ele sai na hora;
-se foi sem querer, clique em **Desfazer** no aviso que aparece. Faça isso fora da
-live. Se você só não vai usar a plataforma hoje, desligue o destino em vez de
-remover.
+## Mexa numa só, com a live no ar
 
-Para apagar só a stream key, use o **Remover** ao lado de **Chave no cofre** e
-confirme em **Remover mesmo?**.
+<ContentImage baseName="corneta-live-row-menu" />
 
-## Se o card não ficar pronto
+<Pins>
 
-| Sinal        | O que costuma ser                              | Próxima ação                                 |
-| ------------ | ---------------------------------------------- | -------------------------------------------- |
-| Cole a chave | Não há stream key guardada                     | Pegue uma chave nova no painel da plataforma |
-| Sem URL      | O destino não tem servidor de ingestão         | Cole uma URL `rtmp://` ou `rtmps://` válida  |
-| URL inválida | Foi colada uma página web no campo de ingestão | Copie o servidor RTMP/RTMPS, não o dashboard |
-| Sem nome     | O destino ficou sem nome                       | Dê um nome ao destino no próprio card        |
+1. Cada plataforma tem o seu menu.
+2. Para de mandar só pra ela. Pra retomar, escolha **Voltar com essa**.
+3. Abre a sua página lá.
+4. Muda o título só naquela plataforma. Na Twitch e na Kick, as tags também.
 
-<Callout label="Uma plataforma manda nas próprias regras" tone="limit">
-  O teste confirma que o servidor responde. Ele não confere a chave nem libera
-  sua conta para fazer live. O YouTube, por exemplo, pode exigir ativação
-  antecipada da primeira transmissão.
-</Callout>
+</Pins>
 
-Se os nomes dos campos ainda estão embolados, veja [stream key, URL de ingestão
-e chave do OBS](/help/platforms/streaming-keys-and-urls).
+Pausar para o envio de verdade: quem assiste naquela plataforma vê a live cair. Pra uma pausa com tela de aviso em todas, use o [JÁ VOLTO](/help/streaming-software/brb-screen).
+
+### Junte mais uma no meio da live
+
+<ContentImage baseName="corneta-live-add-platform" />
+
+<Pins>
+
+1. Aperte aqui.
+2. Escolha quem entra. As que já estão no ar continuam.
+
+</Pins>
+
+## Guarde conjuntos em perfis
+
+Cada perfil guarda as plataformas, o título e a qualidade. Serve pra quem faz lives diferentes: um perfil deitado pra Twitch e YouTube, outro só na vertical pro TikTok.
+
+<ContentImage baseName="corneta-profiles" />
+
+<Pins>
+
+1. O perfil escolhido é o que entra no ar.
+2. Aqui você renomeia ou apaga.
+
+</Pins>
+
+## Se der errado
+
+<Fixes>
+
+### Aparece “falta a chave”
+
+Abra a plataforma e cole a chave, ou entre com a conta.
+
+### Aparece “endereço do servidor inválido”
+
+O endereço começa com `rtmp://` ou `rtmps://`. Se você copiou um link que abre no navegador, volte ao painel da plataforma e copie o campo do servidor.
+
+### O servidor não responde
+
+Confira a internet e o endereço. Em algumas redes de trabalho ou de faculdade, a transmissão é bloqueada: teste pela internet do celular.
+
+### Uma plataforma recusou a chave no meio da live
+
+As outras seguem no ar. Cole uma chave nova em **Plataformas** e aperte **Tentar de novo** na tela **Ao vivo**.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Desligar e tirar da lista são a mesma coisa?
+
+Não. Desligar deixa a plataforma de fora e guarda tudo pra depois. Tirar da lista apaga a plataforma daquele perfil.
+
+### Existe um limite de plataformas?
+
+A Corneta não põe limite. Quem limita é a internet, porque cada plataforma recebe uma cópia do vídeo. [Quanto de upload você precisa](/guides/quality/multistream-upload-speed).
+
+### Posso ter dois canais na mesma plataforma?
+
+Pode. Adicione a plataforma de novo e cole a chave do outro canal.
+
+### Uma que cai derruba as outras?
+
+Não. Cada plataforma tem a própria conexão, e a que caiu tenta voltar sozinha.
+
+</Faq>

@@ -1,8 +1,8 @@
 ---
 contentId: help_export_safe_diagnostic_es
-title: "Cómo exportar un diagnóstico seguro para soporte"
-description: "Crea el archivo de diagnóstico de Corneta, revisa qué incluye y compártelo con soporte sin enviar claves, mensajes del chat ni registros completos."
-summary: "Abre Ajustes → General, busca Datos y diagnóstico y usa Exportar diagnóstico. El archivo lleva versiones, un resumen de la configuración y eventos técnicos; las claves, el chat, las rutas y los registros completos quedan fuera."
+title: "Cómo pedir ayuda sin mostrar tu clave ni tu canal"
+description: "Exporta un resumen técnico de Corneta sin claves, nombres ni mensajes. Qué trae el archivo, dónde enviarlo y qué escribir para recibir ayuda más rápido."
+summary: "En Ajustes, Tus datos, pulsa Exportar diagnóstico y guarda el archivo de texto. Lleva la versión, el sistema y un resumen de los ajustes, sin clave, canal, título ni chat. Ábrelo para revisarlo y envíalo junto con lo que intentabas hacer."
 locale: es
 collection: help
 kind: help
@@ -10,95 +10,114 @@ category: reports-and-data
 slug: export-safe-diagnostic
 translationKey: export-safe-diagnostic
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: exportar un diagnóstico seguro de Corneta
+primaryQuery: "exportar diagnóstico de Corneta"
 related:
+  - help_what_leaves_your_pc_es
+  - help_post_live_report_es
+  - guide_protect_stream_key_es
   - guide_why_stream_lags_es
-  - help_first_stream_es
 sources:
-  - title: Corneta diagnostic export command
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta diagnostic summary and technical events
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Diagnostic export"
+    kind: internal
+    repoPath: src-tauri/src/commands/desktop.rs
+    reviewedAt: 2026-12-28
+  - title: "Diagnostic summary"
     kind: internal
     repoPath: src-tauri/src/telemetry.rs
-    reviewedAt: 2026-10-25T10:00
-images: []
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-diagnostic-es
+    alt: "La fila Diagnóstico con los botones Exportar diagnóstico y Abrir registros."
+  - baseName: corneta-about-help-es
+    alt: "La pantalla Acerca de con el botón para contar un problema y el que repite la configuración inicial."
 ---
 
-## Exporta el archivo
+¿Algo salió mal y quieres ayuda? Este archivo cuenta lo que vio Corneta, sin contar quién eres.
 
-1. Abre **Ajustes**.
-2. En la pestaña **General**, busca la sección **Datos y diagnóstico**.
-3. Haz clic en **Exportar diagnóstico**.
-4. Elige dónde guardar `corneta-diagnostico.txt`.
-5. Abre el archivo y revisa qué contiene antes de adjuntarlo al pedido.
+<Drawing name="diagnostic-file" />
 
-Cancelar la ventana de guardado no crea ni envía ningún diagnóstico. Corneta
-tampoco lo adjunta automáticamente. Los eventos técnicos sobre la operación siguen
-tus preferencias de telemetría, sin incluir el archivo.
+<Words names="key log">
 
-## Qué entra
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Registro (log)** El diario de un programa: qué hizo y a qué hora.
 
-El archivo se arma con un conjunto fijo de campos:
+</Words>
 
-- versión de Corneta, sistema operativo y arquitectura;
-- un resumen de la configuración, sin nombres ni credenciales;
-- el estado de tus preferencias de telemetría;
-- la versión del esquema y el SHA de la compilación;
-- eventos técnicos estructurados, con el código y la etapa del fallo.
+<Where path="Ajustes > Tus datos" />
 
-## Qué queda fuera
+<ContentImage baseName="corneta-data-diagnostic-es" />
 
-- el ID de telemetría: el archivo marca el campo como omitido;
-- claves de transmisión, tokens y la contraseña del WebSocket;
-- nombres de canales, título del stream y mensajes del chat;
-- imágenes, audio y video del stream;
-- rutas locales, nombre del equipo e IP como propiedad;
-- registros completos.
+<Pins>
 
-El ID de telemetría ayuda a relacionar un evento técnico en PostHog, pero no hace
-falta en todos los pedidos. Si soporte lo pide, copia el **ID de telemetría** en
-la misma sección **Datos y diagnóstico** y envíalo en el pedido.
+1. Guarda el resumen en un archivo de texto.
+2. Abre la carpeta de registros, que se queda solo en tu PC.
 
-Los registros se quedan en tu equipo y tienen un botón aparte que abre su carpeta.
-No envíes la carpeta completa, salvo que alguien de soporte explique qué archivo
-necesita y por qué.
+</Pins>
 
-## Qué escribir junto con el archivo
+No se envía nada cuando lo pulsas. El archivo solo sale de tu PC si se lo envías a alguien.
 
-El diagnóstico no puede adivinar lo que viste. Agrega tres líneas al pedido:
+Es un texto común. Ábrelo antes de enviarlo si quieres revisarlo.
 
-1. qué intentabas hacer;
-2. el mensaje exacto que apareció;
-3. si el fallo afectó a todos los destinos o solo a uno.
+## Cómo pedir ayuda
 
-Si aparece un **ID del error** o un **ID de la operación** en la pantalla En vivo,
-cópialo como texto. No hace falta enviar una captura de todo el panel.
+<Steps>
 
-## Si abriste el archivo y viste algo raro
+### Cuenta qué pasó
 
-No lo compartas. Guarda una copia local, envía el pedido sin el adjunto y di que el
-diagnóstico parece tener datos inesperados. Da el nombre del campo, no el valor.
+Bastan tres líneas: qué intentaste hacer, qué aviso apareció y si pasó en todas las plataformas o en una sola.
 
-<Callout label="Difuminar no protege secretos" tone="important">
-  Si decides enviar una captura, deja el campo fuera del encuadre antes de
-  hacerla. No confíes en difuminar una clave de transmisión, un token o una
-  contraseña.
+### Envíalo desde la propia app
+
+<Where path="Acerca de" />
+
+<ContentImage baseName="corneta-about-help-es" />
+
+<Pins>
+
+1. Abre un pedido en GitHub con el resumen técnico ya puesto.
+2. Rehace la configuración inicial, que a veces ya lo resuelve.
+
+</Pins>
+
+### Adjunta el archivo si te lo piden
+
+El pedido en GitHub es público. Adjunta solo el diagnóstico, nunca la carpeta completa de registros.
+
+</Steps>
+
+<Callout tone="warning" label="Una captura puede mostrar tu clave">
+
+Antes de enviar una foto de la pantalla, recorta el campo de la clave. Difuminar no basta: a veces se puede deshacer.
+
 </Callout>
 
-Para acotar la causa antes de abrir un pedido, usa la guía [por qué se traba tu
-stream](/es/guides/quality/why-stream-lags).
+## Preguntas comunes
+
+<Faq>
+
+### No tengo cuenta en GitHub. ¿Y ahora?
+
+Es gratis y solo pide un correo. Si prefieres no crearla, lee primero [por qué se traba el stream](/es/guides/quality/why-stream-lags), que resuelve la mayoría de los casos.
+
+### Mostré mi clave sin querer. ¿Qué hago?
+
+Cambia la clave en la plataforma ahora mismo. [Mira cómo en cada una](/es/guides/security/protect-stream-key).
+
+</Faq>

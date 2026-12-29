@@ -1,8 +1,8 @@
 ---
 contentId: help_quality_modes
-title: "Na lata, Esperto ou Caprichado: qual modo escolher?"
-description: "Compare os três modos de qualidade da Corneta pelo custo de upload, pela carga de recodificação e pela compatibilidade."
-summary: "Use Na lata quando o sinal do OBS já serve para todas as plataformas. Esperto copia o OBS e recodifica só as plataformas em pé. Caprichado recodifica cada destino e exige mais da máquina."
+title: "Na lata, Esperto ou Caprichado: qual modo de qualidade usar"
+description: "O que muda entre os três modos de qualidade da Corneta, qual é o melhor pro seu PC e pra sua internet, e por que refazer a imagem quase nunca melhora."
+summary: "Deixe no Esperto, que já vem escolhido: ele manda a imagem do OBS igual pra quem aceita e só refaz a de quem precisa. Na lata manda a mesma pra todas. Caprichado refaz pra cada uma, pesa mais e quase nunca melhora. A tela Qualidade diz qual é o melhor no seu caso."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,99 +14,155 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: Na lata Esperto ou Caprichado Corneta
+primaryQuery: "qual modo de qualidade usar na Corneta"
 related:
-  - guide_multistream_upload_speed
-  - help_first_stream
-  - guide_why_stream_lags
+  - help_test_upload
+  - guide_best_obs_settings
+  - guide_copy_vs_transcode
+  - help_auto_bitrate
 sources:
-  - title: Corneta encoding screen
+  - title: "Quality screen"
     kind: internal
     repoPath: src/screens/EncodingScreen.tsx
-    reviewedAt: 2026-10-20
-  - title: Corneta platform estimates
+    reviewedAt: 2026-12-28
+  - title: "What each mode does to each platform"
     kind: internal
     repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
+  - title: "Picture ratings"
+    kind: internal
+    repoPath: src/lib/quality.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade comparando Na lata, Esperto e Caprichado com estimativas de upload e carga."
-    caption: "A estimativa muda com os destinos, bitrates e ajustes do perfil atual."
+  - baseName: corneta-quality-table
+    alt: "Tabela dos três modos de qualidade, com o Esperto escolhido, a nitidez em cada plataforma e o custo em PC e internet."
+  - baseName: corneta-quality-adjust
+    alt: 'Twitch aberta em "Plataforma por plataforma", com as opções Auto, Refazer e Mandar igual e a nota da imagem.'
 ---
 
-## A escolha curta
+O OBS monta o vídeo uma vez. O modo decide o que a Corneta faz com ele antes de mandar pra cada plataforma.
 
-- **Na lata:** quando o OBS já entrega uma resolução, FPS e bitrate que todas as
-  plataformas aceitam.
-- **Esperto:** quando as plataformas deitadas aceitam o sinal do OBS e só as em
-  pé, como TikTok e Instagram, precisam de outro formato.
-- **Caprichado:** quando cada plataforma precisa receber o preset dela e sua GPU
-  ou CPU aguenta uma recodificação por destino.
+<Drawing name="copy-or-remake" />
 
-<ContentImage baseName="corneta-quality-modes" />
+<Words names="obs bitrate redo copy vertical cbr">
 
-## Na lata
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **Refazer (recodificar)** Abrir o vídeo e comprimir de novo, pra mudar o tamanho ou o formato. Usa o PC e perde um pouco de qualidade.
+- **Copiar (mandar igual)** Mandar o vídeo do jeito que saiu do OBS. Não pesa no PC nem perde qualidade.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **CBR** Um bitrate sempre igual, do começo ao fim. É o que as plataformas pedem.
 
-A Corneta copia o vídeo comprimido do OBS para todos os destinos. Não abre uma
-nova recodificação de vídeo por plataforma, então é o modo mais leve.
+</Words>
 
-O limite aparece cedo: todas recebem o mesmo vídeo. Se a configuração boa para o
-YouTube ultrapassa o que outro destino aceita, ajuste o OBS pelo menor limite ou
-troque de modo. Plataforma em pé, como TikTok ou Instagram, sai torta em cópia.
+## Qual escolher
 
-## Esperto
+| Modo           | O que ele faz                                             | Quando usar                                           |
+| -------------- | --------------------------------------------------------- | ----------------------------------------------------- |
+| **Esperto**    | Manda igual pra quem aceita e refaz só a de quem precisa. | Quase sempre. Já vem escolhido.                       |
+| **Na lata**    | Manda a mesma imagem pra todas.                           | PC fraco, com plataformas que aceitam o vídeo do OBS. |
+| **Caprichado** | Refaz a imagem pra cada uma.                              | Só se a tela **Qualidade** disser que ele é o melhor. |
 
-A Corneta copia o OBS para as plataformas deitadas, como Twitch, YouTube e Kick,
-e recodifica sozinha só as em pé. Ela não compara o sinal do OBS com o limite de
-cada plataforma: nas cópias, vale o bitrate do OBS. A tela **Qualidade** mostra
-o máximo que as plataformas em cópia aceitam.
+## Veja o melhor no seu caso
 
-Só o Esperto deixa escolher, no **Ajuste fino por plataforma**, entre **Auto**,
-**Copiar** e **Recodificar** para cada destino.
+<Where path="Qualidade" />
 
-Confira os cards dos modos: eles mostram o **Upload** total e o **Peso no PC**
-estimado. Se as recodificações passarem do que a placa de vídeo aguenta, a tela
-avisa.
+A tela compara os três com as suas plataformas, o seu OBS e o seu PC.
 
-## Caprichado
+<ContentImage baseName="corneta-quality-table" />
 
-Cada destino recebe uma recodificação própria, no preset da plataforma. No
-**Ajuste fino por plataforma**, você escolhe a qualidade da imagem
-(**Econômico**, **Padrão** ou **Bonitão**), o bitrate e **Quem recodifica**:
-placa de vídeo ou processador. A resolução e o FPS seguem o preset de cada
-plataforma. É o modo que mais pesa na CPU ou na GPU. Em placas com limite de
-sessões simultâneas, a conta pode não fechar.
+<Pins>
 
-## Como decidir no seu PC
+1. O modo em uso. O aviso embaixo do nome diz se ele é **o melhor aqui**. Pra trocar, clique em outro.
+2. Como a imagem chega em cada plataforma quando tudo se mexe.
+3. Quanto o modo pede do PC e da internet.
 
-1. Comece em **Na lata** se todas as plataformas aceitam a saída do OBS.
-2. Troque para **Esperto** quando tiver plataforma em pé ou quando só um destino
-   precisa mudar. Nesse caso, marque **Recodificar** só nele.
-3. Use **Caprichado** quando o ajuste por plataforma compensa a carga extra.
-4. Faça uma live de teste com jogo, câmera, alertas e movimento reais.
-5. Na tela **Ao vivo**, acompanhe CPU e GPU no quadro **Máquina** e o **FPS** e
-   as **Quedas** de cada plataforma durante o trecho mais pesado.
+</Pins>
 
-| Sintoma                        | Teste rápido                         | Próxima mudança                        |
-| ------------------------------ | ------------------------------------ | -------------------------------------- |
-| Encoder sobrecarregado         | Troque Caprichado por Esperto        | Reduza o número de recodificações      |
-| GPU no limite com o jogo       | Limite o FPS do jogo                 | Deixe tempo de GPU para OBS e encoder  |
-| Upload no limite               | Confira o **Upload** no card do modo | Reduza bitrate ou use relay na nuvem   |
-| Uma plataforma rejeita o sinal | Compare o preset dela                | Recodifique só esse destino no Esperto |
+### O que as palavras querem dizer
 
-<Callout label="A estimativa não substitui uma live de teste" tone="limit">
-  Encoder disponível não quer dizer jogo estável. Teste a cena mais pesada e
-  deixe a tela **Ao vivo** aberta antes de chamar a galera.
-</Callout>
+<Drawing name="score-levels" />
 
-Faça a conta no [guia de upload para
-multistream](/guides/quality/multistream-upload-speed).
+| Na tela               | O que é                                                          |
+| --------------------- | ---------------------------------------------------------------- |
+| **nítida**            | Boa até na correria.                                             |
+| **borra na correria** | Boa quando o jogo está calmo. Perde detalhe quando tudo se mexe. |
+| **borra fácil**       | Perde detalhe com pouco movimento.                               |
+| **deitada**           | A plataforma quer vídeo em pé e vai receber deitado.             |
+| **pode recusar**      | O vídeo passa do que a plataforma aceita.                        |
+
+A nota sai de medições nossas com oito jogos. [Veja o teste](/guides/quality/bitrate-quality-test).
+
+## Por que refazer quase nunca melhora
+
+O vídeo do OBS já chega comprimido. Refazer é comprimir outra vez, e cada vez perde um pouco:
+
+<Drawing name="copied-or-redone" />
+
+Refazer vale a pena em três casos:
+
+- A plataforma quer vídeo em pé, como TikTok e Instagram.
+- O vídeo do OBS passa do limite dela.
+- Sua internet não dá conta de mandar tudo igual.
+
+Quer uma imagem melhor em todas? O lugar de mexer é o OBS. [Veja as configurações](/guides/quality/best-obs-settings).
+
+## Mudar uma plataforma só
+
+No **Esperto**, dá pra decidir por conta própria:
+
+<ContentImage baseName="corneta-quality-adjust" />
+
+<Pins>
+
+1. Abre as opções daquela plataforma.
+2. **Auto** deixa a Corneta escolher. **Refazer** faz uma imagem só pra ela. **Mandar igual** não mexe em nada.
+
+</Pins>
+
+Em **Refazer**, escolha também a qualidade: **Econômico**, **Padrão** ou **Bonitão**. Quanto melhor a imagem, mais internet ela pede.
+
+## Se der errado
+
+<Fixes>
+
+### Aparece que não deu pra ler quanto o OBS manda
+
+No OBS, abra **Configurações → Saída**. Deixe o **Controle da taxa de bits** em **CBR** e escreva a **Taxa de bits**.
+
+### O modo diz “pesa demais pro seu PC”
+
+Volte pro **Esperto**. Se continuar, baixe a taxa de bits no OBS até o limite das plataformas: a Corneta passa a mandar igual em vez de refazer.
+
+### O TikTok aparece como “deitada”
+
+No **Na lata**, ele recebe a imagem deitada. O **Esperto** corta seu vídeo em pé. [Como enquadrar](/guides/multistream/horizontal-and-vertical-live).
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Posso trocar de modo com a live no ar?
+
+A troca vale a partir da próxima live. Se uma plataforma estiver com problema agora, veja se aparece **Corrigir** na linha dela.
+
+### A nota é igual em qualquer jogo?
+
+Não. Ela é a média de oito jogos nos momentos mais agitados. Jogo calmo chega melhor, e jogo com muito mato, chuva ou fumaça chega pior.
+
+### Vale trocar pro Caprichado porque meu PC é forte?
+
+Não por isso. PC forte faz o trabalho sem engasgar, mas a imagem continua sendo comprimida duas vezes.
+
+</Faq>

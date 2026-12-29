@@ -1,8 +1,8 @@
 ---
 contentId: help_test_upload_en
-title: "How to test your upload speed before going live"
-description: "Measure your available upload bandwidth in Corneta and compare it with the upload your quality mode and chosen platforms need before you go live."
-summary: "Open Quality and click measure now. Corneta compares the result with the estimated total of the outputs; test with the scene and the network in the state you will use them."
+title: "How to test whether your internet can take the stream"
+description: "Measure your upload inside Corneta and see if it can handle every platform you turned on. What to do when it's tight or not enough."
+summary: "On the Live screen, open Internet and press Measure now. Corneta measures your upload, compares it with what the stream will use and says plenty, tight or not enough. Do it on a cable and at the time you usually go live."
 locale: en
 collection: help
 kind: help
@@ -10,58 +10,124 @@ category: quality
 slug: test-upload
 translationKey: test-upload
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: test upload Corneta before going live
+primaryQuery: "test if internet is good enough to stream"
 related:
   - guide_multistream_upload_speed_en
-  - guide_twitch_youtube_kick_bitrate_en
   - help_quality_modes_en
+  - guide_dropped_frames_en
+  - help_auto_bitrate_en
 sources:
-  - title: Corneta upload test
+  - title: "Upload measurement"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
+    repoPath: src-tauri/src/commands/encoders.rs
+    reviewedAt: 2026-12-28
+  - title: "Internet panel"
+    kind: internal
+    repoPath: src/screens/golive/Strip.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-upload-test-result-en
-    alt: "Quality screen showing 27 Mbps measured and the bandwidth each mode needs."
-    caption: "The result appears next to the required total; the headroom changes when you switch mode or platform."
+  - baseName: corneta-internet-measured-en
+    alt: "The internet panel with 24 Mbps of upload, 18.5 used by the stream, and buttons to measure again and change the quality."
 ---
 
-## Before you measure
+What counts for a stream is your **upload**. The big number on your plan is almost always the download.
 
-Applies to Corneta 0.6.0 on Windows 11. Connect your PC the way it will be during the stream, close backup uploads and let other people on the network use it as usual. A test on an empty network can promise headroom that disappears at night.
+<Drawing name="two-speeds" />
 
-## Run the test
+<Words names="upload bitrate server">
 
-1. Open **Quality**.
-2. Choose **Straight up**, **Smart** or **All out**.
-3. Click **measure now**.
-4. Wait for the value to show up in **Your internet uploads at**.
-5. Compare it with the upload shown for each mode.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **Server** The address the video goes to.
 
-<ContentImage baseName="corneta-upload-test-result-en" />
+</Words>
 
-The expected state is **fits your upload with room to spare**. If the margin is tight, lower the bitrate, use fewer re-encodes or test over a cable.
+Each platform gets a whole video, and your upload has to carry the sum:
 
-## If the result doesn't match the stream
+<Drawing name="one-upload-each" />
 
-| Symptom                            | Likely cause                 | How to confirm                    | Fix                                  |
-| ---------------------------------- | ---------------------------- | --------------------------------- | ------------------------------------ |
-| high test, stream loses connection | routing or brief fluctuation | check dropped frames in OBS       | cable, another ingest, lower bitrate |
-| result varies a lot                | Wi-Fi or a contested network | repeat at different times         | stabilize the connection             |
-| only one platform drops            | that destination's route     | compare states on the Live screen | test another ingest                  |
-| test doesn't finish                | firewall or no internet      | try another connection            | allow Corneta through and repeat     |
+## Step by step
 
-If it keeps happening, note the time, the mode and the measured value. Don't share your key, IP, PC name or raw logs.
+<Steps>
+
+### Leave everything as it will be
+
+Use a cable if you can. Let the house use the internet as usual. A test on an empty network promises room that vanishes in the evening.
+
+### Measure
+
+<Where path="Live > Internet" />
+
+<ContentImage baseName="corneta-internet-measured-en" />
+
+<Pins>
+
+1. Measures again. It takes about five seconds.
+2. Opens the **Quality** screen, to make the stream use less.
+
+</Pins>
+
+### Read the result
+
+<Drawing name="upload-results" />
+
+</Steps>
+
+## If your internet isn't enough
+
+Try in this order:
+
+1. **Lower the bitrate in OBS.** It counts for every platform that gets the picture as is.
+2. **Turn a platform off.** Each one less takes a whole video out of the sum.
+3. **Swap Wi-Fi for a cable.** Sometimes the plan is good and the signal is what loses.
+
+To find out how much you need before signing up for a plan, [do the math](/en/guides/quality/multistream-upload-speed).
+
+## If something goes wrong
+
+<Fixes>
+
+### The measurement fails
+
+It uses a Cloudflare server. A VPN, a firewall or an antivirus can block it. Turn the VPN off and measure again.
+
+### The result changes a lot each time
+
+That points to crowded Wi-Fi. Repeat it on a cable, near the router.
+
+### It said “plenty” and the stream froze anyway
+
+The test lasts a few seconds and goes to a single server. The way to the platform is another one. [Find out where it got stuck](/en/guides/quality/why-stream-lags).
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Can I measure while I'm live?
+
+No. Measuring fills your upload on purpose and would freeze the stream. Corneta leaves it for later.
+
+### Does the test send anything of mine to anyone?
+
+Only filler data, which says nothing about you. As with any site, the server sees your connection's address.
+
+### Why is the number lower than my plan?
+
+Providers advertise the download. The upload is usually lower, and Wi-Fi takes a bit more off.
+
+</Faq>

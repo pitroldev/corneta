@@ -1,8 +1,8 @@
 ---
 contentId: help_brb_screen_en
-title: "How to use and customize the BE RIGHT BACK screen"
-description: "Arm Corneta's protection against signal drops, choose the default screen or a file of your own, and test it before you go live."
-summary: "Turn on Drop protection in Settings → Safety nets. The BE RIGHT BACK screen kicks in when the signal disappears after the stream has started, and you can also trigger it manually."
+title: "BE RIGHT BACK: the pause screen that holds your stream"
+description: "Pause your stream in one click without dropping from any platform, and let the screen step in by itself if OBS closes. Use your own image or video."
+summary: "BE RIGHT BACK puts a notice screen in place of your scene and mutes the mic, without ending the stream. One button turns it on and off. If OBS crashes, the screen steps in by itself in under a second and leaves when the picture is back."
 locale: en
 collection: help
 kind: help
@@ -10,62 +10,173 @@ category: streaming-software
 slug: brb-screen
 translationKey: brb-screen
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: set up be right back screen Corneta
+primaryQuery: "be right back screen for a stream"
 related:
   - guide_obs_closed_during_stream_en
-  - help_stream_statuses_en
+  - help_live_screen_en
   - help_auto_bitrate_en
+  - help_phone_deck_en
 sources:
-  - title: Corneta BE RIGHT BACK settings
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src/screens/SettingsScreen.tsx
-    reviewedAt: 2026-12-01
-  - title: Corneta continuity compositor
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Pause screen timing and return"
     kind: internal
     repoPath: src-tauri/src/compositor.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
+  - title: "Pause screen on copied video"
+    kind: internal
+    repoPath: src-tauri/src/splicer.rs
+    reviewedAt: 2026-12-28
+  - title: "Files the pause screen accepts"
+    kind: internal
+    repoPath: src-tauri/src/commands/ingest_slate.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings-en
-    alt: "Safety nets settings with Drop protection and the BE RIGHT BACK screen picker."
-    caption: "The ARMED badge confirms the protection will be available when the next stream starts."
+  - baseName: corneta-live-paused-en
+    alt: "Yellow pause strip with the BE RIGHT BACK screen, how long it has been, the muted mic and the button to come back."
+  - baseName: corneta-live-row-menu-en
+    alt: "YouTube's menu open on the Live screen: pause just this one, open the channel, its own title and tags, and the sending numbers."
+  - baseName: corneta-pause-screen-choose-en
+    alt: "The panel to change the BE RIGHT BACK screen, with the preview, a file of your own and the channel's look."
 ---
 
-## Arm it before the stream
+BE RIGHT BACK changes nothing in OBS. Corneta swaps the picture on its way out, so it works even when OBS is no longer there.
 
-1. Open **Settings**.
-2. Go to **Safety nets**.
-3. Turn on **Drop protection (BE RIGHT BACK)**.
-4. Confirm the **ARMED** badge.
-5. Choose **Use Corneta's default** or **Pick a file of mine** (image or video).
+<Drawing name="pause-takeover" />
 
-<ContentImage baseName="corneta-live-safety-settings-en" />
+<Words names="obs scene">
 
-With your own file, Corneta copies the chosen media into its local settings. Video plays in a loop and can have sound. Check the preview before GO LIVE.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
 
-## Test the return
+</Words>
 
-Do an unlisted stream, wait for the signal to come in and close your streaming software. The destination should switch to **BE RIGHT BACK on air** without disconnecting. Open the software again and confirm your content comes back.
+## Pause in one click
 
-## Common symptoms
+<Steps>
 
-| Symptom                               | Likely cause                                                                              | Fix                                                   |
-| ------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| destination on **Waiting for signal** | the software hasn't streamed yet; BE RIGHT BACK only kicks in after the first real signal | start streaming in the software                       |
-| screen doesn't come up after a drop   | the protection wasn't armed                                                               | end the stream, arm it and run a new test             |
-| your own file doesn't open            | the format, or the file can't be accessed                                                 | go back to the default screen and choose another file |
-| content comes back without audio      | the audio hasn't arrived yet or a manual pause is on                                      | check the software and click **I'm back!**            |
+### Press BE RIGHT BACK on the Live screen
 
-BE RIGHT BACK doesn't cover your internet, your power or the whole PC. Don't share a file with personal data, and don't use a secret as part of the artwork.
+Your scene and your mic go off the air on every platform. Chat stays open and you can still reply by typing.
+
+### Take your break
+
+<ContentImage baseName="corneta-live-paused-en" />
+
+<Pins>
+
+1. Brings your scene back, with sound.
+
+</Pins>
+
+The strip shows how long you've been away and what viewers are seeing.
+
+### Press I'm back!
+
+Your scene comes back by itself, with nothing to restart.
+
+</Steps>
+
+You can also pause [from your phone](/en/help/during-the-stream/phone-deck) or with [a keyboard shortcut](/en/help/during-the-stream/shortcuts).
+
+## Pause just one platform
+
+Want to leave only one and stay on the others? During the stream, open its **⋯** button.
+
+<ContentImage baseName="corneta-live-row-menu-en" />
+
+<Pins>
+
+1. Each platform has its own.
+2. Stops sending to it. To come back, pick **Bring this one back** in the same place.
+3. Shows the channel the way viewers see it.
+4. Changes the title just there. On Twitch and Kick, the tags too.
+
+</Pins>
+
+## When OBS crashes
+
+If the picture stops arriving, the screen steps in by itself after about 0.6 seconds. The platforms keep getting video, so the stream doesn't end. When OBS streams again, your scene comes back.
+
+<Callout tone="important" label="The screen only steps in after the first picture">
+
+If OBS never sent anything in this stream, there's nothing to hold. Check that the picture arrived before you walk away.
+
+</Callout>
+
+## Change the screen
+
+<Where path="Settings > Protections" />
+
+<ContentImage baseName="corneta-pause-screen-choose-en" />
+
+<Pins>
+
+1. Opens the panel that shows the screen in use.
+2. Pick an image or a video of yours.
+3. Or build one with your channel's colors and picture.
+
+</Pins>
+
+- **Image**: PNG, JPG, WebP, GIF or BMP. A GIF comes in as a still picture.
+- **Video**: MP4, MOV, MKV, WebM or M4V. It loops and can have sound.
+- **Shape**: wide, the same format as your stream. Corneta fits it on vertical platforms too.
+
+Corneta copies the file you pick. You can move or delete the original.
+
+## What BE RIGHT BACK can't hold
+
+<Drawing name="pause-holds" />
+
+[What to do when OBS closes mid-stream](/en/guides/operations/obs-closed-during-stream).
+
+## If something goes wrong
+
+<Fixes>
+
+### The BE RIGHT BACK button is greyed out
+
+The protection is off. Turn on **BE RIGHT BACK** in **Settings**, **Protections**: it works from the next stream on.
+
+### I pressed I'm back! and the screen is still there
+
+OBS isn't sending a picture. Check that it's streaming. If you changed the resolution or the sound mid-stream, change it back.
+
+### It says “except on” and a platform's name
+
+The break didn't reach that platform: camera and mic are still live there. Pause just that one from its three-dot menu.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Is my mic really muted?
+
+Yes, the screen replaces both picture and sound. The yellow strip says **mic muted everywhere** when that's true for every platform.
+
+### Do I need a scene in OBS for this?
+
+No. If you already have a break scene, you can keep using it. The difference is that it goes away too if OBS crashes.
+
+### How long can I stay on a break?
+
+Corneta sets no limit. Your viewers and each platform's rules still apply.
+
+</Faq>

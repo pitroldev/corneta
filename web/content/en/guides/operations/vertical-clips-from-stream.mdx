@@ -1,0 +1,155 @@
+---
+contentId: guide_vertical_clips_from_stream_en
+title: "How to make vertical clips from your stream"
+description: "Turn your stream into vertical videos for Shorts, TikTok and Reels: record, mark the moments, put your camera above the game and save, with no editor."
+summary: "Turn recording on before you stream and mark the good moments as you play. When the stream ends, open the moment, choose Vertical, put one box on the camera and another on the game, and save. Corneta makes the video in your folder, ready for YouTube Shorts, TikTok or Reels."
+locale: en
+collection: guides
+kind: guide
+category: operations
+slug: vertical-clips-from-stream
+translationKey: vertical-clips-from-stream
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: "how to make vertical clips from a stream"
+related:
+  - help_recording_and_clips_en
+  - guide_horizontal_vertical_live_en
+  - help_post_live_report_en
+  - help_phone_deck_en
+sources:
+  - title: "Understand three-minute YouTube Shorts, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/15424877
+    reviewedAt: 2026-12-28
+  - title: "How a clip is saved"
+    kind: internal
+    repoPath: src-tauri/src/clips.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-recording-settings-en
+    alt: "The Recording settings: record video and chat, keep up to 20 GB, choose the folder and run a 5-second test."
+  - baseName: corneta-clip-upright-en
+    alt: "The clip cutter in the vertical format: one box around the camera, another around the game and, on the right, the finished phone clip with the camera on top."
+  - baseName: corneta-clip-several-en
+    alt: "The cuts window with the list of suggested cuts, the preview of one of them and the button that saves them all at once."
+---
+
+A stream is wide, and a phone is held upright. The vertical clip takes the two parts that matter and stacks them:
+
+<Drawing name="vertical-crop" />
+
+<Words names="clip vertical moment redo">
+
+- **Clip** A short piece of the stream, cut out to post.
+- **Vertical and wide** Vertical (9:16) is the shape of a phone, like on TikTok. Wide (16:9) is the shape of a TV or monitor.
+- **Moment** A mark you make on the spot, to find that part later.
+- **Converting (re-encoding)** Opening the video and compressing it again, to change its size or shape. It uses your PC and loses a little quality.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Turn recording on before you stream
+
+<Where path="Settings > Recording" />
+
+<ContentImage baseName="corneta-recording-settings-en" />
+
+<Pins>
+
+1. Records the video that comes out of OBS. This is the one you need.
+2. Records the chat, so you can watch both again.
+3. How much disk space to use.
+4. Where the videos go.
+5. Records 5 seconds, so you can see that it works.
+
+</Pins>
+
+### Mark it as it happens
+
+Press **Mark moment** on the **Live** screen or [on your phone](/en/help/during-the-stream/phone-deck). Forgot? Corneta also suggests the stretches where the chat reacted.
+
+### Open the moment and choose Vertical
+
+With the stream over, press **Cut these 3**, or open **Reports** and press the scissors.
+
+<ContentImage baseName="corneta-clip-upright-en" />
+
+<Pins>
+
+1. Choose the vertical format.
+2. Drag this box onto your camera.
+3. Drag this one onto the good part of the game.
+4. This is how the video will come out.
+
+</Pins>
+
+### Save it
+
+Press **Save clip**. The video goes to the **Videos** folder on your PC.
+
+</Steps>
+
+## Keep the middle clear
+
+Each app covers part of the screen with names, buttons and captions. What matters has to stay in the middle:
+
+<Drawing name="phone-safe" />
+
+## Where the clip starts and ends
+
+Corneta already suggests a 45-second stretch around the moment. Drag the ends to get it right.
+
+<Drawing name="clip-window" />
+
+- Start on the gesture that catches the eye, not in the silence before it.
+- End right after the reaction.
+- One clip, one idea. If there are two, make two.
+
+## Make several at once
+
+<ContentImage baseName="corneta-clip-several-en" />
+
+Tick the ones you want and save them all together.
+
+## Before you post on YouTube
+
+- A vertical or square video of up to 3 minutes becomes a **Short** by itself.
+- Over 1 minute, with music someone claims rights to? YouTube blocks the video worldwide. Cut it shorter, or change the music.
+
+## Common questions
+
+<Faq>
+
+### Can I make the vertical clip while live?
+
+No. During the stream, only the wide one. The vertical one has to be converted, so it waits until you finish, to keep the load off your PC.
+
+### Does the picture get worse?
+
+A little. The clip enlarges a piece of the stream, so the better the picture that comes out of OBS, the better the clip.
+
+### I forgot to record. Now what?
+
+Download the stream from the platform, if it kept it, and cut it in an editor. Corneta only cuts what it recorded.
+
+### Does Corneta post it for me?
+
+No. It saves the video, and you post it wherever you like.
+
+</Faq>

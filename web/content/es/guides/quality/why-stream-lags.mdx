@@ -1,8 +1,8 @@
 ---
 contentId: guide_why_stream_lags_es
-title: "¿Por qué se traba mi stream? Internet, GPU o encoder"
-description: "Usa las métricas de OBS y de Corneta para distinguir los fotogramas perdidos por la red del retraso de procesamiento y de la sobrecarga al codificar."
-summary: "Un stream que se traba puede venir de la red, del procesamiento o del encoder. Mira qué contador subió antes de bajar la calidad o reiniciar todo: cada causa pide una corrección distinta."
+title: "Por qué se traba mi stream: cómo encontrar la causa"
+description: "Descubre si el stream se traba por el juego, por OBS, por internet o por la plataforma. La señal de cada uno, dónde mirar y qué hacer primero."
+summary: "Mira qué se traba. Si el juego también se te traba a ti, es el PC. Si el juego va fluido y el stream no, es OBS. Si dos o más plataformas pierden imagen juntas, es tu internet. Si es una sola, es el camino hasta ella. Si solo una persona se queja, es el internet de esa persona."
 locale: es
 collection: guides
 kind: guide
@@ -10,116 +10,132 @@ category: quality
 slug: why-stream-lags
 translationKey: why-stream-lags
 status: published
-publishedAt: 2026-12-25
-intent: informational
+publishedAt: 2026-08-01
+intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: por qué se traba mi stream en OBS
+primaryQuery: "por qué se traba mi stream"
 related:
-  - guide_multistream_upload_speed_es
-  - help_quality_modes_es
-  - help_export_safe_diagnostic_es
+  - guide_dropped_frames_es
+  - guide_one_platform_disconnected_es
+  - help_test_upload_es
+  - guide_analyze_stream_drop_es
 sources:
-  - title: OBS Stream Connection Troubleshooting
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: OBS Encoding Performance Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: Corneta metrics reference
+    reviewedAt: 2026-12-28
+  - title: "Warnings on the Live screen"
     kind: internal
-    repoPath: web/PRODUCT.md
-    reviewedAt: 2026-09-07
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-first-live-checklist-es
-    alt: "Pantalla En vivo con plataformas, OBS, subida y protecciones antes de que empiece el stream."
-    caption: "Los indicadores muestran que falta ancho de banda o que OBS está mal configurado antes de que el fallo aparezca en el stream."
-  - baseName: corneta-quality-modes-es
-    alt: "Pantalla Calidad con la carga de recodificación y la subida estimadas."
-    caption: "Antes de salir en vivo, revisa si el perfil pide más sesiones o más subida de lo que aguanta tu equipo."
+  - baseName: corneta-live-losing-es
+    alt: "Twitch avisa que está perdiendo imagen y YouTube avisa que la imagen puede trabarse, con el botón Corregir."
+  - baseName: corneta-report-technical-es
+    alt: "La parte técnica del informe: la frase que dice qué pasó y el gráfico de tasa de bits con el tramo malo marcado."
 ---
 
-## Primero: ¿qué contador subió?
+Antes de cambiar cualquier ajuste, averigua en qué punto del camino se pierde la imagen. La señal que notas ya dice casi todo:
 
-Abre **Vista → Estadísticas** en OBS y las métricas de la pantalla **En vivo** de
-Corneta. No cambies el bitrate, el encoder, el servidor y la escena al mismo
-tiempo. Anota el síntoma y cambia una cosa por prueba.
+<Drawing name="where-it-breaks" />
 
-| Métrica que empeoró                                | Dónde suele estar el problema                    |
-| -------------------------------------------------- | ------------------------------------------------ |
-| Fotogramas perdidos (red)                          | Camino entre tu PC y el servidor de ingesta      |
-| Fotogramas perdidos por retraso de procesamiento   | GPU sin tiempo para armar la escena              |
-| Fotogramas omitidos por retraso en la codificación | El encoder, la CPU o la GPU no entregan a tiempo |
-| Solo una plataforma se reconecta                   | La clave, el servidor o la ruta de ese destino   |
+<Words names="obs bitrate fps lost">
 
-## Si es la red
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **FPS** Cuántas imágenes pasan por segundo. Con 60, el movimiento se ve fluido. Con 30, un juego rápido se ve menos fluido.
+- **Cuadro perdido (fotograma)** Una imagen que no llegó, o que no estuvo lista a tiempo. Muchas seguidas se ven como un tirón.
 
-OBS trata los fotogramas perdidos y las desconexiones intermitentes como un
-problema en el camino hasta el servidor de ingesta. Prueba con cable en vez de
-Wi-Fi, cierra la VPN y las apps que suben archivos, elige otro servidor oficial y
-baja el bitrate en pasos controlados.
+</Words>
 
-Si se caen todas las plataformas a la vez, mira primero tu conexión local. Si solo
-se cae una, no tumbes a las demás: revisa la clave, la ingesta y el estado de esa
-plataforma.
+## Confírmalo en tres lugares
 
-## Si es el procesamiento
+<Steps>
 
-OBS necesita tiempo de GPU para armar cada escena, incluso cuando el encoder es
-otro chip. Un juego con los FPS sin límite puede ocupar toda la GPU y dejar a OBS
-sin espacio.
+### En Corneta, mira si es una plataforma o todas
 
-Limita los FPS del juego, baja su calidad gráfica y apaga por un momento las
-fuentes Navegador o los filtros pesados. Si las pérdidas por procesamiento se
-detienen, encontraste el lado correcto del problema.
+<Where path="En vivo" />
 
-## Si es la codificación
+<ContentImage baseName="corneta-live-losing-es" />
 
-Un aviso de “¡Sobrecarga al codificar!” o fotogramas omitidos por la codificación
-apuntan a la CPU, la GPU o las sesiones de encoder. Baja los FPS o la resolución,
-usa un encoder por hardware que tengas y reduce los destinos recodificados.
+<Pins>
 
-Pasar de **A medida** a **Inteligente** puede resolverlo cuando solo una
-plataforma necesita un ajuste. **Tal cual** es todavía más ligero si todas las
-plataformas aceptan la señal de OBS.
+1. Esta está perdiendo imagen ahora.
+2. **Corregir** aparece cuando se puede resolver sin parar el stream.
 
-<ContentImage baseName="corneta-quality-modes-es" />
+</Pins>
 
-## Antes de tu próximo stream
+Una sola: el problema es el camino hasta ella. Todas juntas: es tu internet.
 
-Haz la prueba de subida y revisa el encoder en el panel **Conexión con OBS**.
-Después repite la escena que se trabó: un menú quieto casi nunca reproduce un
-fallo que ocurre en plena partida.
+### En OBS, mira qué contador sube
 
-<ContentImage baseName="corneta-first-live-checklist-es" />
+<Where app="OBS" path="Paneles > Estadísticas" />
 
-## Qué anotar si sigue pasando
+<Drawing name="obs-stats" />
 
-- la hora aproximada y el minuto del stream;
-- si afectó a todas las plataformas o solo a una;
-- qué contador subió en OBS;
-- el modo de calidad y la cantidad de recodificaciones;
-- el mensaje exacto y el ID del error, si aparece.
+### Después del stream, mira el minuto exacto
 
-<Callout label="Una prueba de velocidad normal no descarta la red" tone="limit">
-  Un buen pico no muestra pérdidas cortas, una mala ruta hasta la ingesta ni
-  otro tráfico que compita por la subida. Compara la prueba con los fotogramas
-  perdidos durante una escena real.
-</Callout>
+<Where path="Informes > La transmisión" />
 
-Si necesitas compartir el caso, [exporta un diagnóstico
-seguro](/es/help/reports-and-data/export-safe-diagnostic).
+<ContentImage baseName="corneta-report-technical-es" />
+
+<Pins>
+
+1. La conclusión, en una frase.
+2. El tramo malo. Aquí la tasa cayó en todas a la vez, así que fue internet.
+
+</Pins>
+
+</Steps>
+
+## Qué hacer en cada caso
+
+| La causa                  | Haz primero                                  | Si sigue                                                             |
+| ------------------------- | -------------------------------------------- | -------------------------------------------------------------------- |
+| El PC está lleno          | Limita los FPS del juego                     | Baja la calidad gráfica del juego                                    |
+| OBS no comprime a tiempo  | Usa el codificador de la tarjeta gráfica     | Baja el stream a 30 FPS                                              |
+| Tu internet no alcanza    | Cambia el Wi-Fi por cable                    | Baja el bitrate o apaga una plataforma                               |
+| Una sola plataforma       | Espera: se reconecta sola                    | [Mira qué revisar](/es/guides/multistream/one-platform-disconnected) |
+| Solo se queja una persona | Pídele que baje la calidad en el reproductor | No toques el stream                                                  |
+
+Cambia una cosa a la vez y repite la escena que se trabó. Un menú quieto no prueba nada.
+
+<Drawing name="one-change" />
+
+## Deja que el stream se defienda solo
+
+<Drawing name="shaky-internet" />
+
+Cuando internet se pone lenta, Corneta baja la imagen de las plataformas que rehace, en vez de dejar que se traben. [Cómo activarlo](/es/help/quality/auto-bitrate).
+
+## Preguntas comunes
+
+<Faq>
+
+### La prueba de internet dio un número alto y el stream se traba igual
+
+La prueba dura segundos y va a un solo servidor. El stream dura horas y va a otro. Confía en el informe: muestra el stream de verdad.
+
+### El juego me va fluido. ¿Cómo puede ser el PC?
+
+El juego usa la tarjeta gráfica primero, y OBS se queda con lo que sobra. Si no sobra, solo se traba el stream. Limitar los FPS del juego devuelve espacio.
+
+### La imagen no se traba, solo se ve borrosa. ¿Es lo mismo?
+
+No. El stream borroso llega a tiempo, pero con poco detalle. [Mira por qué pasa](/es/guides/quality/blurry-stream).
+
+</Faq>

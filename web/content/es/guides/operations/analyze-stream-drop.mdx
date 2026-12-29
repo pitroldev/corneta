@@ -1,8 +1,8 @@
 ---
 contentId: guide_analyze_stream_drop_es
 title: "Cómo encontrar el minuto en que se trabó tu stream"
-description: "Usa la línea de tiempo del informe para cruzar bitrate, fotogramas perdidos, CPU, GPU y el estado de cada plataforma en el mismo minuto."
-summary: "Abre el informe después del stream, busca el tramo marcado como problema y compara los gráficos en el mismo minuto. Después confirma si el fallo afectó toda la entrada o solo una plataforma."
+description: "¿Te dijeron que el stream se trabó? Encuentra el minuto en el informe, mira qué cambió a la vez en el internet, el PC y OBS, y sabe por dónde empezar."
+summary: "Abre el informe del stream y busca el tramo marcado en el gráfico. Después mira el mismo minuto en el PC, en OBS y en cada plataforma. Si se cayeron todas juntas, fue el internet. Si se cayó una sola, fue esa. Si OBS perdió cuadros, el PC estaba al límite."
 locale: es
 collection: guides
 kind: guide
@@ -10,55 +10,151 @@ category: operations
 slug: analyze-stream-drop
 translationKey: analyze-stream-drop
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 180
 experimental: false
-primaryQuery: encontrar el minuto en que se trabó mi stream
+primaryQuery: "encontrar el minuto en que se trabó mi stream"
 related:
   - help_post_live_report_es
-  - help_stream_metrics_es
   - guide_dropped_frames_es
+  - guide_why_stream_lags_es
+  - help_stream_metrics_es
 sources:
-  - title: Corneta report analysis
+  - title: "Encoding performance troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Report analysis"
     kind: internal
     repoPath: src/lib/report.ts
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-post-live-report-es
-    alt: "Informe de Corneta con el resumen del stream: pico de espectadores, promedio, mensajes, seguidores y subs."
-    caption: "El informe señala el tramo probable; los gráficos muestran qué cambió en ese mismo momento."
+  - baseName: corneta-report-technical-es
+    alt: "La parte técnica del informe: la frase que dice qué pasó y el gráfico de tasa de bits con el tramo malo marcado."
+  - baseName: corneta-report-replay-es
+    alt: "El video del stream dentro del informe, con la línea de tiempo y los botones para marcar un momento y cortar."
 ---
 
-## Empieza por la hora que te dijeron
+“Se trabó cerca de 1:58.” Con una hora así, encuentras la causa en pocos minutos.
 
-Si alguien dijo “se congeló cerca de 1:58”, anota ese punto antes de abrir el informe. Sin una referencia, busca los tramos donde el diagnóstico marcó red, procesamiento o codificación.
+<Drawing name="drop-timeline" />
 
-<ContentImage baseName="corneta-post-live-report-es" />
+<Words names="obs upload cpu gpu scene log">
 
-## Cruza los gráficos en el mismo minuto
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Subida (upload)** La velocidad con la que tu internet envía datos hacia afuera. Es la que lleva el stream.
+- **Procesador (CPU)** La pieza del PC que hace los cálculos del juego y de los programas.
+- **Tarjeta gráfica (GPU)** La pieza del PC que dibuja el juego. Casi todas tienen una parte solo para comprimir video.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Registro (log)** El diario de un programa: qué hizo y a qué hora.
 
-| Qué cambió al mismo tiempo                                | Lectura probable                                       |
-| --------------------------------------------------------- | ------------------------------------------------------ |
-| el bitrate bajó en todos los destinos                     | entrada o subida local                                 |
-| solo una plataforma se reconectó                          | clave, ingesta o ruta de esa salida                    |
-| subió la CPU o la GPU y la codificación se atrasó         | equipo sin margen                                      |
-| subieron los fotogramas perdidos por procesamiento en OBS | la escena o el juego ocuparon la GPU                   |
-| bajó la audiencia sin ningún cambio técnico               | contenido, retraso del reproductor o datos incompletos |
+</Words>
 
-Que dos cosas pasen juntas no prueba la causa. Un pico de CPU en el mismo minuto es una pista; el informe la llama causa probable porque no puede ver el router, el servidor de la plataforma ni el reproductor de cada espectador.
+## Encuentra el minuto en el informe
 
-## Márcalo en tu próximo stream
+<Steps>
 
-Usa **Marcar momento** cuando notes un tirón, un cambio de escena pesado o una plataforma que se cae. El marcador aparece en la línea de tiempo y después te ahorra búsqueda.
+### Pregunta cuándo fue
 
-Si necesitas enviar el caso, exporta el informe o un [diagnóstico seguro](/es/help/reports-and-data/export-safe-diagnostic). Nunca envíes una clave de transmisión ni la carpeta completa de registros.
+Pide la hora y la plataforma. A quien mira, la imagen le llega unos segundos después, así que busca un poco antes de lo que te dijo.
+
+### Abre la parte técnica del stream
+
+<Where path="Informes > La transmisión" />
+
+<ContentImage baseName="corneta-report-technical-es" />
+
+<Pins>
+
+1. Qué pasó, en una frase.
+2. El tramo malo, marcado en el gráfico.
+
+</Pins>
+
+### Mira el mismo minuto en las otras pestañas
+
+- **Máquina** muestra el procesador, la tarjeta gráfica y la memoria.
+- **OBS** muestra los cuadros que perdió.
+- **Plataformas** muestra cuál se cayó y cuándo volvió.
+
+</Steps>
+
+## ¿Qué cambió a la vez?
+
+Esa es la pregunta que señala la causa.
+
+<Drawing name="who-fell-together" />
+
+| En el mismo minuto                        | Empieza por aquí                                                                                     |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| El video cayó en todas las plataformas    | Por tu internet. [Mide la subida](/es/help/quality/test-upload)                                      |
+| Solo se cayó una plataforma               | [Por su clave, su servidor o su cuenta](/es/guides/multistream/one-platform-disconnected)            |
+| OBS perdió cuadros y el PC estaba al tope | Por el juego, la escena o el codificador. [Aligera el PC](/es/guides/quality/multistream-low-end-pc) |
+| El video dejó de llegar desde OBS         | [OBS se cerró o dejó de transmitir](/es/guides/operations/obs-closed-during-stream)                  |
+| Solo bajó el público                      | Por nada técnico. La plataforma también pudo dejar de informar el número                             |
+
+<Callout tone="limit" label="Es una pista, todavía no es la prueba">
+
+Corneta ve tu PC, OBS y lo que sale a cada plataforma. No ve tu router, el servidor de la plataforma ni el teléfono de quien mira.
+
+</Callout>
+
+## Confírmalo con una prueba
+
+<Drawing name="one-change" />
+
+Qué cambiar depende de lo que sospechas:
+
+| Sospechas                    | La prueba                                                         |
+| ---------------------------- | ----------------------------------------------------------------- |
+| Del internet                 | Mide la subida más de una vez. Si el número sube y baja, ahí está |
+| De una escena pesada         | Quita un video o una página de la escena                          |
+| De un programa abierto       | Cierra el programa                                                |
+| De un video demasiado pesado | Baja la resolución o los FPS en OBS                               |
+
+## La próxima vez, márcalo en el momento
+
+¿Notaste un tirón en vivo? Pulsa **Marcar momento** en la pantalla **En vivo**, [en el teléfono](/es/help/during-the-stream/phone-deck) o [con un atajo del teclado](/es/help/during-the-stream/shortcuts). El minuto exacto aparece en el informe.
+
+Si [grabas el stream](/es/help/reports-and-data/recording-and-clips), puedes volver a verlo y marcarlo después:
+
+<ContentImage baseName="corneta-report-replay-es" />
+
+<Pins>
+
+1. Guarda este punto, con un nombre.
+2. Corta el tramo, para mostrárselo a alguien.
+
+</Pins>
+
+## Preguntas comunes
+
+<Faq>
+
+### Solo se quejó una persona. ¿Fue mi stream?
+
+Lo más probable es que no. Si el informe está limpio en ese minuto, el problema fue su internet o su aparato.
+
+### El informe dice “Transmisión limpia”, pero se trabó. ¿Por qué?
+
+El video salió bien de tu PC. O el propio juego dio un tirón, o el problema apareció después, en la plataforma. Si se quejó mucha gente de la misma plataforma, mira su página de estado.
+
+### No usé Corneta en ese stream. ¿Puedo averiguarlo?
+
+En parte. En OBS, abre **Ayuda** y luego **Archivos de registro**. El final del archivo dice cuántos cuadros se perdieron en todo el stream, sin el minuto.
+
+### ¿Qué mando si pido ayuda?
+
+La hora, la plataforma y un [diagnóstico sin tus claves](/es/help/reports-and-data/export-safe-diagnostic).
+
+</Faq>

@@ -1,8 +1,8 @@
 ---
 contentId: guide_multistream_tools
 title: "Aitum, Multiple RTMP, Restream ou Corneta: qual escolher?"
-description: "Compare quatro formas de fazer multistream no OBS por arquitetura, upload, instalação, controle, vertical, chat e diagnóstico."
-summary: "Aitum e Multiple RTMP ficam dentro do OBS, Restream replica na nuvem e Corneta opera como aplicativo local separado. Escolha pelo gargalo: integração ao OBS, economia de upload ou controle e diagnóstico por destino."
+description: "Quatro jeitos de fazer live em várias plataformas, lado a lado: quanta internet usam, quanto custam e o que acontece se o OBS fechar no meio."
+summary: "O Restream copia a live na nuvem e serve pra quem tem pouca internet. O Aitum Multistream e o Multiple RTMP são plugins grátis, dentro do OBS. A Corneta é um app grátis ao lado do OBS, que põe uma tela de pausa se ele fechar, junta os chats e guarda um relatório."
 locale: pt-BR
 collection: guides
 kind: comparison
@@ -14,126 +14,154 @@ publishedAt: 2026-08-01
 intent: commercial
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-12
-productVersion: 0.20.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11 com OBS Studio 32.2.1
-  - name: Aitum Multistream
-    version: 1.0.8
-    environment: OBS Studio 32.2.1 portátil no Windows 11
-  - name: Multiple RTMP Outputs
-    version: 0.7.4.0
-    environment: OBS Studio 32.2.1 portátil no Windows 11
-  - name: Restream
-    version: serviço web em 2026-08-01
-    environment: fluxo público até o login; saída não executada sem conta
+    version: 0.21.0
+    environment: Windows 11
 reviewIntervalDays: 60
 experimental: false
-primaryQuery: Aitum Multiple RTMP Restream ou Corneta
+primaryQuery: "Aitum Multiple RTMP Restream ou Corneta"
 related:
   - guide_restream_alternative
   - guide_obs_multistream
+  - guide_local_vs_cloud
   - guide_horizontal_vertical_live
 sources:
-  - title: Aitum Multistream 1.0.8
+  - title: "Pricing Plans, Restream"
     kind: primary
-    url: https://github.com/Aitum/obs-aitum-multistream/releases/tag/1.0.8
-    reviewedAt: 2026-08-01
-  - title: Multiple RTMP Outputs releases
+    url: https://restream.io/pricing
+    reviewedAt: 2026-12-28
+  - title: "Aitum Multistream releases"
     kind: primary
-    url: https://github.com/sorayuki/obs-multi-rtmp/releases/latest
-    reviewedAt: 2026-08-01
-  - title: Restream free plan
-    kind: official
-    url: https://support.restream.io/en/articles/9127747-can-i-use-restream-for-free-yes
-    reviewedAt: 2026-08-01
-  - title: OBS Studio 32.2.1
+    url: https://github.com/Aitum/obs-aitum-multistream/releases
+    reviewedAt: 2026-12-28
+  - title: "obs-multi-rtmp releases"
     kind: primary
-    url: https://github.com/obsproject/obs-studio/releases/tag/32.2.1
-    reviewedAt: 2026-08-01
-  - title: Corneta product reference
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases
+    reviewedAt: 2026-12-28
+  - title: "Aitum Vertical releases"
+    kind: primary
+    url: https://github.com/Aitum/obs-vertical-canvas/releases
+    reviewedAt: 2026-12-28
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "Corneta product reference"
     kind: internal
     repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations
-    alt: "Destinos Twitch, YouTube e Kick configurados separadamente no aplicativo Corneta."
-    caption: "A Corneta mantém cada destino visível e controlável fora da janela do OBS."
-  - baseName: corneta-quality-modes
-    alt: "Modos de qualidade da Corneta com estimativas de upload e sessões de encoder."
-    caption: "O diferencial da Corneta não é só abrir RTMP: é mostrar o custo antes e diagnosticar cada saída depois."
+  - baseName: corneta-rehearsal-done
+    alt: "Resultado do ensaio: a Twitch recebeu, o YouTube recebeu com aviso, a Kick fica pra live, e o botão pra ensaiar de novo."
 ---
 
-## Resposta curta
+Os quatro levam a mesma live a várias plataformas. Muda quem faz as cópias.
 
-- **Aitum Multistream:** melhor para quem quer saídas extras bem integradas ao OBS e usa o ecossistema Aitum.
-- **Multiple RTMP Outputs:** melhor para quem quer um plugin direto, flexível e já conhece os detalhes de encoder.
-- **Restream:** melhor para reduzir upload local e operar por um serviço na nuvem.
-- **Corneta:** melhor para quem quer distribuição local com controle por destino, chat, alertas, métricas e relatório num app separado.
+<Drawing name="ways-to-multistream" />
 
-Nenhuma opção ganha em tudo.
+<Words names="multistream obs upload cloud vertical scene">
 
-## Como testamos
+- **Multistream** A mesma live em mais de uma plataforma ao mesmo tempo. Também chamam de simulcast.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Serviço na nuvem** Um site que recebe a sua live uma vez e copia pras outras plataformas.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
 
-Em 1º de agosto de 2026, usamos um OBS 32.2.1 portátil no Windows 11. Aitum Multistream 1.0.8 e Multiple RTMP Outputs 0.7.4.0 carregaram juntos e expuseram seus controles no OBS. Na Corneta 0.6.0, repetimos configuração, estimativa de carga e controle de destinos.
+</Words>
 
-O Restream exige conta para executar uma saída. Revisamos o fluxo público, o plano gratuito e a documentação oficial, mas não transmitimos por ele. Portanto, não comparamos latência nem estabilidade entre os quatro.
+## Descubra a sua
 
-## Matriz prática
+Responda de cima pra baixo e pare no primeiro “sim”:
 
-| Ponto                | Aitum                         | Multiple RTMP                | Restream                           | Corneta                                       |
-| -------------------- | ----------------------------- | ---------------------------- | ---------------------------------- | --------------------------------------------- |
-| Arquitetura          | plugin local                  | plugin local                 | relay na nuvem                     | aplicativo local                              |
-| Onde controla        | dentro do OBS                 | dentro do OBS                | navegador                          | app separado                                  |
-| Upload local         | soma das saídas               | soma das saídas              | uma saída até a nuvem              | soma das saídas                               |
-| Instalação           | plugin compatível com OBS     | plugin compatível com OBS    | conta e configuração web           | app para Windows, macOS ou Linux + fonte RTMP |
-| Ajuste por destino   | sim                           | sim                          | depende do plano e fluxo           | copiar ou recodificar por destino             |
-| Vertical             | integra com ecossistema Aitum | depende da composição do OBS | recursos variam por plano          | recorte 9:16 manual por destino               |
-| Chat e alertas       | fora do núcleo do plugin      | fora do núcleo do plugin     | recursos próprios                  | unificados no app                             |
-| Diagnóstico pós-live | logs do OBS                   | logs do OBS                  | analytics do serviço               | relatório local por destino                   |
-| Custo do núcleo      | gratuito                      | gratuito                     | gratuito com limites; planos pagos | gratuito                                      |
+<Drawing name="which-tool" />
 
-Preços e limites do Restream mudam. Confira o plano atual antes de decidir.
+Não sabe se a sua internet aguenta? [Meça e faça a conta](/guides/quality/multistream-upload-speed). Leva um minuto.
 
-## Onde cada opção é forte
+## Lado a lado
 
-### Aitum Multistream
+| O que muda                      | Restream                                              | Aitum Multistream | Multiple RTMP     | Corneta               |
+| ------------------------------- | ----------------------------------------------------- | ----------------- | ----------------- | --------------------- |
+| O que é                         | site na nuvem                                         | plugin do OBS     | plugin do OBS     | app no PC             |
+| Preço                           | grátis em 2 canais, depois a partir de US$ 19 por mês | grátis            | grátis            | grátis                |
+| Vídeos que a sua internet manda | um só                                                 | um por plataforma | um por plataforma | um por plataforma     |
+| Se o OBS fechar                 | proteção a partir do plano Business                   | cai em todas      | cai em todas      | entra a tela de pausa |
+| Chats juntos                    | sim                                                   | não               | não               | sim                   |
+| Relatório da live               | nos planos pagos                                      | não               | não               | sim                   |
 
-Fica no lugar em que você já trabalha. É especialmente atraente para quem também usa canvas vertical do Aitum e quer controlar saídas sem alternar de aplicativo.
+A Corneta é nossa. Das outras três, lemos as páginas oficiais em 28 de dezembro de 2026, sem fazer live por elas. Por isso, não comparamos atraso nem estabilidade.
 
-### Multiple RTMP Outputs
+### O que é essa tela de pausa
 
-É direto e permite compartilhar encoder com a saída principal do OBS. Faz sentido para quem prefere montar o próprio fluxo e não precisa de uma camada de operação ou relatório.
+Quando o OBS para, a Corneta manda uma imagem sua no lugar, e a live continua no ar:
 
-### Restream
+<Drawing name="pause-takeover" />
 
-Resolve o gargalo estrutural do upload: uma transmissão sai da sua casa e o serviço replica. Também evita instalar plugin, mas coloca conta, plano e nuvem no caminho.
+## Se for um plugin, confira a versão do OBS
 
-### Corneta
+O plugin mora dentro do OBS, então depende da versão dele:
 
-<ContentImage baseName="corneta-platform-destinations" />
+<Drawing name="plugin-version" />
 
-Separa distribuição da interface do OBS e mostra cada destino como uma conexão independente. Além do vídeo, reúne chat, alertas, estados e relatório. O preço dessa visibilidade é abrir outro aplicativo e consumir upload por saída.
+O OBS está na 33.0.3, e estas são as versões de hoje:
 
-O OBS é recomendado pela configuração automática, controle de início/parada e estatísticas integradas. A Corneta também recebe o sinal de outros programas compatíveis com RTMP, configurados manualmente; isso não oferece a mesma integração com esses programas.
+| Plugin                                                                       | Versão  | OBS que a página cita     |
+| ---------------------------------------------------------------------------- | ------- | ------------------------- |
+| [Aitum Multistream](https://github.com/Aitum/obs-aitum-multistream/releases) | 1.1.0   | tem um arquivo pro OBS 33 |
+| [Aitum Vertical](https://github.com/Aitum/obs-vertical-canvas/releases)      | 1.6.9   | tem um arquivo pro OBS 33 |
+| [Multiple RTMP Outputs](https://github.com/sorayuki/obs-multi-rtmp/releases) | 0.7.4.5 | feita pro OBS 32.2.1      |
 
-<ContentImage baseName="corneta-quality-modes" />
+<Callout tone="warning" label="Cuidado com o arquivo exportado">
 
-## Escolha pelo primeiro “sim”
+O Multiple RTMP guarda os destinos num arquivo, com as suas chaves de transmissão dentro. Não mande esse arquivo pra ninguém.
 
-1. **Seu upload não aguenta a soma?** Comece pelo Restream ou outro relay na nuvem.
-2. **Quer tudo dentro do OBS?** Teste Aitum e Multiple RTMP.
-3. **Vertical independente é o centro do setup?** Avalie o ecossistema Aitum.
-4. **Quer operação e diagnóstico fora do OBS?** Teste a Corneta.
-5. **Só precisa duplicar um sinal idêntico?** Um plugin simples pode ser suficiente.
-
-<Callout label="A Corneta não substitui o ecossistema inteiro" tone="limit">
-  Ela não oferece estúdio de convidados na nuvem nem canvas vertical
-  independente com cenas próprias. O enquadramento vertical atual é um recorte
-  manual do sinal recebido.
 </Callout>
 
-Se a dúvida ficou entre local e nuvem, use o comparativo [Corneta ou Restream](/guides/comparisons/restream-alternative) com a sua velocidade de upload em mãos.
+## Quando a Corneta não é a melhor
+
+<Drawing name="not-corneta" />
+
+O Restream tem um estúdio no navegador, e a Corneta não tem. Já a cena em pé montada no Aitum Vertical a Corneta aceita, então dá pra usar os dois juntos.
+
+## Teste antes de decidir
+
+Teste cada uma sem plateia. No Restream e nos plugins, use uma live privada do YouTube. Na Corneta, o ensaio faz isso por você:
+
+<Where path="Ao vivo > Ensaiar" />
+
+<ContentImage baseName="corneta-rehearsal-done" />
+
+<Pins>
+
+1. Esta plataforma recebeu a live de teste.
+2. Aqui ela explica o que dá pra melhorar.
+3. Esta não tem modo de teste. Fica pra live.
+4. Repita depois de mudar alguma coisa.
+
+</Pins>
+
+## Perguntas comuns
+
+<Faq>
+
+### Dá pra usar mais de uma junto?
+
+Dá. O Aitum Vertical combina com a Corneta. O Restream também: entre nele com um destino **Personalizado**. Só não mande pra mesma plataforma por dois caminhos.
+
+### Qual pesa menos no PC?
+
+Quando todas as plataformas recebem a mesma imagem, o vídeo é comprimido uma vez só, tanto num plugin quanto na Corneta. O que pesa é o jogo e o OBS. [Veja como aliviar](/guides/quality/multistream-low-end-pc).
+
+### Qual tem a imagem mais bonita?
+
+A imagem depende do bitrate que chega em cada plataforma, não do programa que manda. [Veja quanto usar em cada uma](/guides/quality/twitch-youtube-kick-bitrate).
+
+### Como a Corneta ganha dinheiro?
+
+Ela não cobra nada, não tem anúncio e o código é aberto.
+
+</Faq>

@@ -1,8 +1,8 @@
 ---
 contentId: help_stream_metrics
-title: "Como interpretar bitrate, FPS, quadros perdidos, CPU e GPU"
-description: "Leia as métricas da tela Ao vivo sem confundir sintoma, causa e capacidade da máquina."
-summary: "Bitrate e FPS mostram o que saiu; quadros perdidos mostram onde algo não acompanhou; CPU e GPU ajudam a confirmar pressão na máquina. Leia as métricas no mesmo intervalo."
+title: "Bitrate, FPS e quadros perdidos: o que cada número conta"
+description: "Onde ver os números da transmissão na Corneta e no OBS, o que é normal em cada um e como usar os quatro juntos pra achar a causa de uma travada."
+summary: "Bitrate é quanto vídeo sai por segundo. FPS é quantas imagens saem por segundo. Quadros perdidos são imagens que não chegaram. Se eles sobem em todas as plataformas, olhe a internet. Se sobem em uma só, o problema está no caminho até ela."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,67 +14,138 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
-    environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: interpretar bitrate FPS quadros perdidos CPU GPU live
+primaryQuery: "o que significa bitrate fps e quadros perdidos na live"
 related:
+  - guide_why_stream_lags
   - guide_dropped_frames
-  - guide_analyze_stream_drop
   - help_post_live_report
+  - help_stream_statuses
 sources:
-  - title: OBS Encoding Performance Troubleshooting
+  - title: "Numbers of each platform"
+    kind: internal
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "Technical part of the report"
+    kind: internal
+    repoPath: src/screens/reports/ReportDetail.tsx
+    reviewedAt: 2026-12-28
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: Corneta runtime metrics
-    kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
+  - title: "Stream connection troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/stream-connection-troubleshooting
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade mostrando upload estimado e encoders detectados."
-    caption: "Antes do BORA, a estimativa mostra a carga planejada; durante a live, as métricas mostram o que aconteceu."
+  - baseName: corneta-live-row-numbers
+    alt: 'Menu do YouTube na tela Ao vivo, com 8,7 Mbps, 60 fps, "igual sai do OBS", 0 quadros perdidos e o tempo no ar.'
+  - baseName: corneta-live-losing
+    alt: "Twitch avisando que está perdendo imagem e YouTube avisando que a imagem pode travar, com o botão Corrigir."
+  - baseName: corneta-report-technical
+    alt: "Parte técnica do relatório: a frase que diz o que aconteceu e o gráfico de taxa de bits com o trecho ruim marcado."
 ---
 
-## Leia em conjunto
+Um número sozinho engana. O que ajuda é olhar todos no mesmo minuto em que a live travou.
 
-| Métrica          | O que responde                  | O que não prova sozinha                     |
-| ---------------- | ------------------------------- | ------------------------------------------- |
-| bitrate          | quantos dados saem por segundo  | qualidade percebida ou estabilidade futura  |
-| FPS              | quantos quadros chegam na saída | se o jogo está rodando no mesmo FPS         |
-| quadros perdidos | parte do fluxo não acompanhou   | a causa sem separar rede, render e encoder  |
-| CPU              | pressão geral de processamento  | qual processo é o culpado                   |
-| GPU              | pressão geral da placa          | se faltou renderização ou sessão de encoder |
+<Drawing name="three-numbers" />
 
-<ContentImage baseName="corneta-quality-modes" />
+<Words names="obs cpu gpu encoder fps lost">
 
-## Um diagnóstico rápido
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Processador (CPU)** A peça do PC que faz as contas do jogo e dos programas.
+- **Placa de vídeo (GPU)** A peça do PC que desenha o jogo. Quase todas têm uma parte só pra comprimir vídeo.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Quadro perdido** Uma imagem que não chegou, ou que não ficou pronta a tempo. Muitas seguidas viram uma travada.
 
-1. Marque o minuto do sintoma.
-2. Veja se a queda atingiu todos os destinos.
-3. Abra **Exibir → Estatísticas** no OBS.
-4. Compare rede, renderização e codificação no mesmo intervalo.
-5. Mude uma coisa e repita a mesma cena.
+</Words>
 
-CPU alta com live lisa não é erro. GPU abaixo de 100% também não garante folga para compor uma cena no prazo. O que importa é a mudança junto do sintoma.
+## O que cada um conta
 
-## Se ainda estiver confuso
+| Número               | O que é                                 | Quando se preocupar                                |
+| -------------------- | --------------------------------------- | -------------------------------------------------- |
+| **Mbps** (bitrate)   | Quanto vídeo sai por segundo.           | Cai pra bem menos que o normal daquela plataforma. |
+| **fps**              | Quantas imagens saem por segundo.       | Fica abaixo do que está no OBS.                    |
+| **Quadros perdidos** | Imagens que não chegaram na plataforma. | Passa de zero e continua subindo.                  |
+| **CPU**              | Quanto o processador trabalha.          | Fica colada em 100%.                               |
+| **GPU**              | Quanto a placa de vídeo trabalha.       | Fica colada em 100% e o FPS cai junto.             |
 
-| Sintoma                    | Confirme                      | Próximo passo                       |
-| -------------------------- | ----------------------------- | ----------------------------------- |
-| bitrate cai em todas       | quadros perdidos de rede      | teste upload e cabo                 |
-| FPS cai com render skipped | jogo ou cena usa GPU          | limite FPS e simplifique fontes     |
-| output skipped aumenta     | encoder atrasou               | reduza FPS, resolução ou transcodes |
-| só um destino reconecta    | estado das outras plataformas | revise aquele ingest                |
+## Onde ver durante a live
 
-Exporte o relatório ou diagnóstico, nunca credenciais e logs crus.
+<ContentImage baseName="corneta-live-row-numbers" />
+
+<Pins>
+
+1. Aperte **⋯** na plataforma.
+2. O que ela está recebendo agora. O gráfico pequeno mostra os últimos segundos.
+
+</Pins>
+
+Você não precisa vigiar. Quando uma plataforma começa a perder imagem, a linha dela muda de cor:
+
+<ContentImage baseName="corneta-live-losing" />
+
+<Pins>
+
+1. Está perdendo quadros neste momento.
+2. A plataforma reclamou do vídeo. [Corrigir](/help/troubleshooting/stream-statuses) resolve sem parar a live.
+
+</Pins>
+
+## Onde ver depois
+
+<Where path="Relatórios > A transmissão" />
+
+<ContentImage baseName="corneta-report-technical" />
+
+<Pins>
+
+1. A conclusão, em uma frase.
+2. O trecho ruim. Aqui a taxa caiu em todas ao mesmo tempo, então foi a internet.
+
+</Pins>
+
+Processador e placa de vídeo ficam na aba **Máquina**.
+
+## Onde ver no OBS
+
+<Where app="OBS" path="Painéis > Estatísticas" />
+
+<Drawing name="obs-stats" />
+
+## Do número à causa
+
+| O que você vê                             | De onde vem           | O que fazer                                                       |
+| ----------------------------------------- | --------------------- | ----------------------------------------------------------------- |
+| Quadros perdidos em todas as plataformas  | Sua internet          | [Teste a subida](/help/quality/test-upload)                       |
+| Quadros perdidos em uma só                | O caminho até ela     | [Veja o que fazer](/guides/multistream/one-platform-disconnected) |
+| No OBS, sobe a **demora na renderização** | Placa de vídeo cheia  | Limite o FPS do jogo                                              |
+| No OBS, sobe a **demora na codificação**  | Codificador no limite | [Ajuste o OBS](/guides/quality/best-obs-settings)                 |
+
+## Perguntas comuns
+
+<Faq>
+
+### CPU em 90% é problema?
+
+Só se a live estiver engasgando. Número alto com imagem lisa não pede conserto.
+
+### No OBS a rede está zerada, mas a live travou. Por quê?
+
+Com a Corneta, o OBS manda o vídeo pra dentro do seu PC, e isso quase nunca falha. O que a internet perdeu aparece na Corneta.
+
+### Quantos quadros perdidos são aceitáveis?
+
+O ideal é zero. Alguns poucos numa live longa passam despercebidos. O que incomoda é perder muitos juntos.
+
+</Faq>

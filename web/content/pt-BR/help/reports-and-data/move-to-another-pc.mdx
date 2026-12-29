@@ -1,0 +1,122 @@
+---
+contentId: help_move_to_another_pc
+title: "Como levar a Corneta pra outro PC sem refazer tudo"
+description: "Exporte seus ajustes, importe no computador novo e entre nas contas de novo. O que vai no arquivo, o que não vai e como copiar os relatórios."
+summary: "Vai trocar de PC? No antigo, abra Configurações, Seus dados e aperte Exportar. No novo, instale a Corneta e aperte Importar com o mesmo arquivo. Plataformas, qualidade, chat, atalhos e estilos voltam. Chaves e logins não vão no arquivo, por segurança, então você entra de novo em cada conta."
+locale: pt-BR
+collection: help
+kind: help
+category: reports-and-data
+slug: move-to-another-pc
+translationKey: move-to-another-pc
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "trocar de PC sem perder as configurações da Corneta"
+related:
+  - help_install_and_update
+  - help_sign_in_accounts
+  - help_streaming_keys_and_urls
+  - help_automatic_obs_setup
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Settings export and import"
+    kind: internal
+    repoPath: src-tauri/src/commands/config_vault.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-backup
+    alt: 'Linha "Cópia dos seus ajustes" com os botões Exportar e Importar.'
+---
+
+Trocou de PC? Você não precisa montar tudo de novo. A Corneta põe os seus ajustes num arquivo, e o PC novo lê esse arquivo.
+
+<Drawing name="pc-to-pc" />
+
+<Words names="key backup overlay">
+
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Backup** Uma cópia guardada à parte, pra voltar atrás se precisar.
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### No PC antigo, exporte
+
+<Where path="Configurações > Seus dados" />
+
+<ContentImage baseName="corneta-data-backup" />
+
+<Pins>
+
+1. Salva um arquivo com os seus ajustes.
+2. Lê esse arquivo no outro PC.
+
+</Pins>
+
+Guarde o arquivo num pendrive, na nuvem ou mande pra você mesmo. Ele não tem senhas nem chaves.
+
+### No PC novo, instale e importe
+
+[Baixe a Corneta](/pt-BR#desktop-downloads), passe pelas primeiras telas e volte em **Seus dados**. Aperte **Importar** e escolha o arquivo. O que estava configurado ali é trocado pelo que veio.
+
+### Entre nas contas
+
+Abra **Plataformas**. As que faltam aparecem com o aviso **falta a chave**. [Entre com a conta](/help/platforms/sign-in-accounts) ou [cole a chave](/help/platforms/streaming-keys-and-urls) de novo.
+
+### Aponte o OBS
+
+O OBS do PC novo ainda não conhece a Corneta. Deixe ela [configurar sozinha](/help/streaming-software/automatic-obs-setup) e [faça um ensaio](/help/getting-started/rehearsal) antes da live.
+
+</Steps>
+
+## O que vai no arquivo
+
+<Drawing name="backup-file" />
+
+## Leve também os relatórios
+
+Os relatórios são arquivos numa pasta. Pra levar todos:
+
+1. Em **Relatórios**, aperte **⋯** e **Abrir a pasta**.
+2. Copie tudo o que está nela.
+3. No PC novo, abra a mesma pasta pelo mesmo botão e feche a Corneta.
+4. Cole os arquivos ali e abra a Corneta de novo.
+
+As gravações são vídeos MP4 comuns. Copie as que quiser guardar.
+
+## Perguntas comuns
+
+<Faq>
+
+### Posso usar a Corneta nos dois PCs?
+
+Pode, com os mesmos ajustes. Só não entre no ar nos dois ao mesmo tempo com a mesma chave: cada chave aceita uma transmissão por vez.
+
+### Importei e perdi o que tinha. Dá pra voltar?
+
+Dá. Antes de trocar, a Corneta guarda uma cópia do que havia, com o nome `corneta-backup-antes-do-import.json`, na pasta de ajustes dela. Importe esse arquivo pra voltar.
+
+### Posso mandar o arquivo pra um amigo usar os meus estilos?
+
+Melhor não. Ele leva todos os seus ajustes, com os nomes dos canais. Pra passar só o estilo, use [Copiar código](/help/chat-and-alerts/overlay-styles) no editor de overlays.
+
+</Faq>

@@ -1,8 +1,8 @@
 ---
 contentId: guide_obs_closed_during_stream_en
 title: "What happens to your stream when OBS closes?"
-description: "See when the BE RIGHT BACK screen keeps your destinations connected after OBS closes, and which failures still end your stream."
-summary: "With the protection armed, Corneta replaces the lost signal with the BE RIGHT BACK screen and keeps the destinations connected until OBS comes back. If your PC, your internet or Corneta itself stops, this protection doesn't work."
+description: "Without OBS, the platform stops getting video and may end the stream. See what to do right away and how a break screen keeps your viewers there."
+summary: "With no protection, the picture freezes and the platform may end the stream. With Corneta, the BE RIGHT BACK screen comes in by itself in under a second and the platforms keep getting video. Open OBS again, have it stream, and your scene returns to the same stream."
 locale: en
 collection: guides
 kind: guide
@@ -10,62 +10,143 @@ category: operations
 slug: obs-closed-during-stream
 translationKey: obs-closed-during-stream
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: what happens if obs closes during a stream
+primaryQuery: "what happens if obs closes during a stream"
 related:
   - help_brb_screen_en
-  - help_stream_statuses_en
-  - help_obs_not_found_en
+  - help_platform_reconnecting_en
+  - guide_why_stream_lags_en
+  - guide_analyze_stream_drop_en
 sources:
-  - title: Corneta continuity compositor
-    kind: internal
-    repoPath: src-tauri/src/compositor.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta copy-mode continuity
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "What holds the stream when OBS is gone"
     kind: internal
     repoPath: src-tauri/src/splicer.rs
-    reviewedAt: 2026-09-07
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings-en
-    alt: "Safety nets settings with BE RIGHT BACK and auto-bitrate armed."
-    caption: "The protection has to be armed before the stream; turning it on midway doesn't rebuild an output that has already dropped."
+  - baseName: corneta-protections-en
+    alt: "The Protections settings: BE RIGHT BACK, internet and volume act by themselves; black screen, frozen picture and no sound only warn."
+  - baseName: corneta-live-obs-gone-en
+    alt: "Strip saying OBS stopped sending the picture, with the platforms on BE RIGHT BACK and the button that makes OBS stream again."
 ---
 
-## With BE RIGHT BACK armed
+OBS makes the picture. If it closes, there's nothing left to send, unless something holds its place.
 
-Once the first real signal has arrived, Corneta can replace the missing video with the **BE RIGHT BACK** screen. The destinations stay connected and go back to your content when the signal returns.
+<Drawing name="pause-takeover" />
 
-<ContentImage baseName="corneta-live-safety-settings-en" />
+<Words names="obs scene keyframe">
 
-This covers OBS closing, OBS restarting and an interruption of the local RTMP. There's also the **BE RIGHT BACK now** button, which puts the screen up manually and cuts the audio while you take a break.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Keyframe** A whole picture, sent every now and then. Between one and the next, only what changed goes out.
 
-## Without the protection
+</Words>
 
-If the signal disappears in the middle of the stream and BE RIGHT BACK wasn't armed, Corneta warns you that it lost the input. The platforms may end the stream when they stop receiving media.
+## With and without a break screen
 
-## What the protection doesn't cover
+| If OBS goes down | With BE RIGHT BACK on     | Without it                      |
+| ---------------- | ------------------------- | ------------------------------- |
+| Viewers see      | The break screen          | A frozen picture, then nothing  |
+| The stream       | Stays the same one        | The platform may end it         |
+| When OBS is back | Your scene shows up again | You may have to start a new one |
 
-- a total internet outage;
-- a PC that is shut down or frozen;
-- Corneta being closed;
-- a power outage;
-- a block or shutdown by the platform.
+**BE RIGHT BACK** is already on in Corneta. Check it before you stream:
 
-It's a safety net inside the same PC, not a cloud relay. Covering a total failure of the machine would take another encoder somewhere else.
+<Where path="Settings > Protections" />
 
-Test it first with an unlisted stream: go live, close OBS, confirm **BE RIGHT BACK on air** and open OBS again. The full procedure is in [how to use and customize the BE RIGHT BACK screen](/en/help/streaming-software/brb-screen).
+<ContentImage baseName="corneta-protections-en" />
+
+<Pins>
+
+1. The break screen. Leave it on.
+2. Changes the picture it shows.
+3. Lowers the quality if your internet struggles.
+4. Evens out the volume.
+5. Warns you if the picture goes black.
+6. Warns you if the picture freezes.
+7. Warns you if the sound disappears.
+
+</Pins>
+
+## OBS just closed. What do I do?
+
+<Steps>
+
+### Don't end the stream
+
+Your viewers are looking at the break screen. You have time.
+
+### Open OBS again
+
+Use the **Open OBS** button in the red notice on the **Live** screen, or open it the usual way.
+
+OBS may ask which mode to start in. Choose **Run in Normal Mode**. In safe mode, Corneta can't give it orders.
+
+### Have it stream
+
+<ContentImage baseName="corneta-live-obs-gone-en" />
+
+<Pins>
+
+1. Asks OBS to start sending the picture again.
+
+</Pins>
+
+### Check your scene
+
+The break screen leaves by itself. See whether the game, the camera and the microphone are back.
+
+</Steps>
+
+## What the break screen can't hold
+
+<Drawing name="pause-holds" />
+
+## Find out why it closed
+
+In OBS, open **Help** and then **Crash Reports**. The most common reasons:
+
+- **An outdated plugin.** After a crash, OBS itself offers to open without plugins, in safe mode. If it doesn't close there, it's one of them.
+- **The graphics card driver.** Update it from the maker's site.
+- **Not enough memory.** Close what you don't use while streaming.
+
+## Practice once
+
+Do an unlisted stream on YouTube, close OBS on purpose and watch the screen come in. Then open it again and return. If you've practiced, you won't panic on the day.
+
+## Common questions
+
+<Faq>
+
+### Do I have to start the stream again?
+
+With BE RIGHT BACK, no. It's the same stream, with the same link and the same viewers.
+
+### Does the chat stop while OBS is closed?
+
+No. The chat doesn't depend on OBS. Use it to say you'll be right back.
+
+### How long can the screen hold?
+
+Corneta sets no limit. It holds for as long as the PC and the internet are working.
+
+### What if Corneta is the one that closed?
+
+Then the stream stops. Open Corneta again: if the YouTube stream is still open, it offers to [go back to the same one](/en/help/platforms/youtube-automatic).
+
+</Faq>

@@ -1,0 +1,192 @@
+---
+contentId: help_phone_deck
+title: "Como controlar a live pelo celular, sem instalar nada"
+description: "Transforme o celular num painel pra pausar, marcar momentos, trocar de cena e ler o chat sem sair do jogo. Pareie com um QR em menos de um minuto."
+summary: "Em Configurações → Celular, ligue Usar o celular como painel e aperte Mostrar o QR. Aponte a câmera, abra o link e permita no PC. O celular vira um painel com botões grandes, chat e a saúde da live. Não precisa instalar aplicativo, só estar no mesmo Wi-Fi."
+locale: pt-BR
+collection: help
+kind: help
+category: during-the-stream
+slug: phone-deck
+translationKey: phone-deck
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "controlar a live pelo celular"
+related:
+  - help_live_screen
+  - help_shortcuts
+  - help_counters
+  - help_brb_screen
+sources:
+  - title: "Phone panel"
+    kind: internal
+    repoPath: src/deck/Board.tsx
+    reviewedAt: 2026-12-28
+  - title: "Pairing and limits"
+    kind: internal
+    repoPath: src-tauri/src/deck/mod.rs
+    reviewedAt: 2026-12-28
+  - title: "Combos"
+    kind: internal
+    repoPath: src-tauri/src/deck/combos.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-phone-turn-on
+    alt: 'Ajuste Celular com "Usar o celular como painel" ligado e o botão Mostrar o QR.'
+  - baseName: corneta-phone-qr
+    alt: "Janela de parear o celular, com o QR que vale dois minutos e os três passos ao lado."
+  - baseName: corneta-phone-allow
+    alt: "Pergunta no PC se o celular pode controlar a live, com o código de quatro números e o botão Permitir."
+  - baseName: corneta-phone-deck
+    alt: "Celular com o painel da live: marcar momento, JÁ VOLTO, cena, contador, microfone, título, recado no chat e cortar."
+  - baseName: corneta-phone-chat
+    alt: "O chat no celular, com mensagens da Twitch, do YouTube e da Kick numa lista só e o campo pra responder embaixo."
+---
+
+O celular fala direto com o PC, pela rede de casa. É de graça e não tem aplicativo pra baixar.
+
+<Drawing name="phone-path" />
+
+<Words names="qr scene obs">
+
+- **Código QR** O quadrado que a câmera do celular lê pra abrir um endereço.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Ligue no PC
+
+<Where path="Configurações > Celular" />
+
+<ContentImage baseName="corneta-phone-turn-on" />
+
+<Pins>
+
+1. Liga o painel.
+2. Mostra o código pro celular ler.
+
+</Pins>
+
+### Leia o código com a câmera
+
+Deixe o celular no mesmo Wi-Fi do PC, aponte a câmera e abra o link.
+
+<ContentImage baseName="corneta-phone-qr" />
+
+O código vale 2 minutos e serve uma vez só. Passou do tempo? Use **Gerar outro**.
+
+### Permita no PC
+
+Os dois mostram o mesmo número de 4 dígitos. Se for igual, permita:
+
+<ContentImage baseName="corneta-phone-allow" />
+
+<Pins>
+
+1. Libera este celular. Você só faz isso na primeira vez.
+
+</Pins>
+
+</Steps>
+
+## O que dá pra fazer
+
+<Beside>
+
+<ContentImage baseName="corneta-phone-deck" />
+
+<Pins>
+
+1. Guarda o minuto. Na etiqueta ao lado, você dá um nome.
+2. Põe e tira a tela de pausa.
+3. Soma no contador que aparece na live.
+4. Encerra. Precisa segurar, pra não ser sem querer.
+
+</Pins>
+
+As três abas de baixo:
+
+- **Deck:** os botões.
+- **Chat:** as mensagens de todas as plataformas, e você responde dali.
+- **Saúde:** cada plataforma, o PC e as proteções.
+
+</Beside>
+
+Na aba **Chat**, dá pra ler e responder sem voltar pro PC:
+
+<ContentImage baseName="corneta-phone-chat" />
+
+<Pins>
+
+1. A aba do chat.
+2. Escreva a resposta aqui.
+3. Escolha quem recebe: todas as plataformas ou uma só.
+
+</Pins>
+
+## Deixe do seu jeito
+
+Toque nos três pontos, no alto da tela:
+
+| Opção             | Pra que serve                                       |
+| ----------------- | --------------------------------------------------- |
+| **Editar botões** | Trocar de lugar, tirar e adicionar. Cabem 10.       |
+| **Combos**        | Um botão que faz várias coisas em ordem.            |
+| **Personalizar**  | Tamanho dos botões, avisos, vibração e lado da mão. |
+
+Um exemplo de combo: o botão **Pausa rápida** já vem pronto.
+
+<Drawing name="combo-chain" />
+
+## Se der errado
+
+<Fixes>
+
+### O link não abre no celular
+
+Quase sempre o celular está em outra rede. Tire ele dos dados móveis e da rede de visitantes. Na primeira vez, o sistema do PC pode pedir acesso à rede: permita na rede privada.
+
+### Aparece que o OBS não está conectado
+
+Trocar de cena e mutar o microfone precisam do OBS ligado à Corneta. [Veja como ligar](/help/streaming-software/automatic-obs-setup).
+
+### A tela do celular apaga
+
+Nos ajustes do celular, aumente o tempo até a tela apagar enquanto usa o painel.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### É seguro?
+
+Só entra o celular que você permitir, e as suas chaves e senhas nunca vão pra ele. Evite usar em Wi-Fi público.
+
+### Como tiro um celular?
+
+Em **Configurações → Celular**, aperte **Remover** ao lado dele. Na hora ele perde o controle.
+
+### Funciona em tablet?
+
+Funciona, em pé ou deitado. Dá pra usar mais de um aparelho ao mesmo tempo.
+
+</Faq>

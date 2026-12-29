@@ -1,0 +1,185 @@
+---
+contentId: guide_black_screen_no_sound_en
+title: "Black screen or no sound on stream: find the cause in OBS"
+description: "Is your stream black or silent? Find out whether it's the capture, the sending or the viewer, and fix the game, webcam and microphone in OBS."
+summary: "Look at the OBS preview. If it's black too, OBS can't see the game. Set the game to borderless window, switch to Window Capture or run OBS as administrator. If the preview is fine, start streaming again. With no sound, see whether the microphone's bar moves in the Audio Mixer."
+locale: en
+collection: guides
+kind: guide
+category: operations
+slug: black-screen-no-sound
+translationKey: black-screen-no-sound
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "obs black screen"
+related:
+  - guide_why_stream_lags_en
+  - help_first_stream_en
+  - help_chat_over_game_en
+  - guide_best_obs_settings_en
+sources:
+  - title: "Game Capture Troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/game-capture-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "GPU Selection Guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/gpu-selection-guide
+    reviewedAt: 2026-12-28
+  - title: "macOS Permissions Guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/macos-permissions-guide
+    reviewedAt: 2026-12-28
+  - title: "Audio mixer guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/audio-mixer-guide
+    reviewedAt: 2026-12-28
+  - title: "Black, frozen and silent warnings"
+    kind: internal
+    repoPath: src/components/Protections.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-warnings-protection-en
+    alt: "The three warnings in Protections, turned off: Black screen, Frozen picture and No sound."
+  - baseName: corneta-warning-black-screen-en
+    alt: "Red black-screen warning above the stream, with the button that says it is on purpose."
+---
+
+Start with one question: what does the OBS preview show?
+
+<Drawing name="black-where" />
+
+<Words names="obs source scene gpu encoder">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Source** Each piece of an OBS scene: the game, the camera, an image.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Graphics card (GPU)** The part of your PC that draws the game. Almost all of them have a piece just for compressing video.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+
+</Words>
+
+## The preview is black too
+
+Go in order and stop when the picture shows up.
+
+<Steps>
+
+### Set the game to borderless window
+
+It's in the game's video options. In fullscreen, many games stop drawing when you leave them, and the preview goes black only then. To be sure, record ten seconds of play and watch it.
+
+### Change the type of capture
+
+<Drawing name="capture-choice" />
+
+Roblox, Counter-Strike 2 and Destiny 2 need **Window Capture**.
+
+### Run OBS as administrator
+
+On Windows, Call of Duty, Valorant and Genshin Impact need it:
+
+<Drawing name="run-as-admin" />
+
+### Close whatever draws over the game
+
+FPS counters, MSI Afterburner and RivaTuner get in the way of the capture.
+
+### On a laptop, use the main graphics card
+
+Many laptops have two graphics cards, and OBS only sees a game that runs on the same one.
+
+<Drawing name="two-gpus" />
+
+<Where app="Windows" path="Settings > System > Display > Graphics" />
+
+With OBS closed, add it to the list and choose **High performance**. Only **Display Capture** is the other way around: choose **Power saving**.
+
+</Steps>
+
+<Callout tone="note" label="On a Mac">
+
+The system blocks the capture until you allow it. Open the **OBS Studio** menu, choose **Review App Permissions...** and allow **Screen Recording**.
+
+</Callout>
+
+## The preview is fine, but the stream is black
+
+OBS sees the game, and the video gets lost on the way.
+
+1. Stop streaming in OBS and start again.
+2. In **Settings**, **Output**, check that the **Video Encoder** says H.264.
+3. If it's black on one platform only, [take care of it without stopping the others](/en/guides/multistream/one-platform-disconnected).
+
+## The stream has no sound
+
+Talk into the microphone and look at the **Audio Mixer** in OBS.
+
+<Drawing name="obs-mixer" />
+
+| What you see                      | What to do                                                              |
+| --------------------------------- | ----------------------------------------------------------------------- |
+| The microphone's bar doesn't move | In **Settings**, **Audio**, choose the right microphone                 |
+| The speaker is red                | Click it                                                                |
+| The game has no bar at all        | In **Settings**, **Audio**, choose your headphones in **Desktop Audio** |
+| Sound in one ear only             | In **Advanced Audio Properties**, tick **Mono** for the microphone      |
+
+## Get a warning if it happens again
+
+Corneta can watch the picture and the sound while you play. The three warnings are off by default.
+
+<Where path="Settings > Protections" />
+
+<ContentImage baseName="corneta-warnings-protection-en" />
+
+<Pins>
+
+1. Warns you if the picture goes fully black.
+2. Warns you if the picture stops moving.
+3. Warns you if the sound disappears.
+
+</Pins>
+
+The warning shows on the **Live** screen:
+
+<ContentImage baseName="corneta-warning-black-screen-en" />
+
+<Pins>
+
+1. A very dark game can set it off by mistake. Press here, and it goes away.
+
+</Pins>
+
+## Common questions
+
+<Faq>
+
+### Why is my webcam black?
+
+Almost always, another program is using the camera. Close Discord, Zoom and the browser, and open OBS again.
+
+### Why does a movie turn black in OBS?
+
+It's the video service's copy protection. Nothing is broken, and showing the movie on stream would need permission.
+
+### Does BE RIGHT BACK come on when the screen goes black?
+
+Not by itself. To Corneta, a black picture is still a picture. Press **BE RIGHT BACK** yourself, fix the scene and come back.
+
+### The game shows up, but at the wrong size. What now?
+
+Right-click the source and open **Transform**. Choose **Reset Transform**, then **Fit to screen**.
+
+</Faq>

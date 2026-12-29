@@ -75,6 +75,7 @@ in English and Portuguese, with the installers.
 - When a live falls because of an error, the message says that it fell and what to do about it, instead of treating it as one that never started.
 - When a sign-in fails, the reason stays under its button.
 - The recording space limit is applied when you go live and no longer when Corneta opens, so nothing is deleted before the warning.
+- **Help and guides you can follow by the pictures:** every article was redone for this version and 28 are new, in the three languages, with drawings that explain the idea, the app's real screens with numbers on what to press, and the technical words in plain language. Help and Guides are organized by topic, and the search understands whole sentences.
 
 ### Fixed
 

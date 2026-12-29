@@ -1,8 +1,8 @@
 ---
 contentId: help_quality_modes_en
-title: "Straight up, Smart or All out: which mode to choose?"
-description: "Compare Corneta's three quality modes, Straight up, Smart and All out, by upload cost, re-encoding load on your PC and platform compatibility."
-summary: "Use Straight up when the OBS signal already works for every platform. Smart copies OBS and re-encodes only the vertical platforms. All out re-encodes every destination and asks more of your machine."
+title: "Straight up, Smart or All out: which quality mode to use"
+description: "What changes between Corneta's three quality modes, which one suits your PC and your internet, and why converting the picture almost never improves it."
+summary: "Leave it on Smart, which is already picked: it sends the OBS picture as is to whoever takes it and converts only the ones that need it. Straight up sends the same to all. All out converts for each one, is heavier and rarely better. The Quality screen says which is best for you."
 locale: en
 collection: help
 kind: help
@@ -10,105 +10,159 @@ category: quality
 slug: quality-modes
 translationKey: quality-modes
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: Straight up Smart or All out Corneta
+primaryQuery: "which quality mode to use in Corneta"
 related:
-  - guide_multistream_upload_speed_en
-  - help_first_stream_en
-  - guide_why_stream_lags_en
+  - help_test_upload_en
+  - guide_best_obs_settings_en
+  - guide_copy_vs_transcode_en
+  - help_auto_bitrate_en
 sources:
-  - title: Corneta encoding screen
+  - title: "Quality screen"
     kind: internal
     repoPath: src/screens/EncodingScreen.tsx
-    reviewedAt: 2026-10-20
-  - title: Corneta platform estimates
+    reviewedAt: 2026-12-28
+  - title: "What each mode does to each platform"
     kind: internal
     repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
+  - title: "Picture ratings"
+    kind: internal
+    repoPath: src/lib/quality.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-en
-    alt: "Quality screen comparing Straight up, Smart and All out with upload and load estimates."
-    caption: "The estimate changes with the destinations, bitrates and settings of the current profile."
+  - baseName: corneta-quality-table-en
+    alt: "Table of the three quality modes, with Smart chosen, how sharp each platform gets it and the cost in PC and internet."
+  - baseName: corneta-quality-adjust-en
+    alt: "Twitch open in the platform-by-platform list, with the choices to let Corneta decide, redo the picture or send it as is, and the picture score."
 ---
 
-## The short answer
+OBS makes the video once. The mode decides what Corneta does with it before sending it to each platform.
 
-- **Straight up:** when OBS already delivers a resolution, FPS and bitrate that
-  every platform accepts.
-- **Smart:** when the landscape platforms accept the OBS signal and only the
-  vertical ones, like TikTok and Instagram, need a different format.
-- **All out:** when each platform needs to get its own preset and your GPU or
-  CPU can handle one re-encode per destination.
+<Drawing name="copy-or-remake" />
 
-<ContentImage baseName="corneta-quality-modes-en" />
+<Words names="obs bitrate redo copy vertical cbr">
 
-## Straight up
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **Converting (re-encoding)** Opening the video and compressing it again, to change its size or shape. It uses your PC and loses a little quality.
+- **Copying (sending as is)** Sending the video just as it left OBS. It puts no load on your PC and loses no quality.
+- **Vertical and wide** Vertical (9:16) is the shape of a phone, like on TikTok. Wide (16:9) is the shape of a TV or monitor.
+- **CBR** A bitrate that stays the same from start to finish. It's what the platforms ask for.
 
-Corneta copies the compressed video from OBS to every destination. It doesn't
-open a new video re-encode per platform, so it's the lightest mode.
+</Words>
 
-The limit shows up early: every platform gets the same video. If the setup that
-works well for YouTube goes over what another destination accepts, set OBS to
-the lowest limit or switch modes. A vertical platform, like TikTok or Instagram,
-comes out sideways on a copy.
+## Which one to pick
 
-## Smart
+| Mode            | What it does                                                                | When to use it                                            |
+| --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------- |
+| **Smart**       | Sends it as is to whoever takes it and converts only the ones that need it. | Almost always. It's already picked.                       |
+| **Straight up** | Sends the same picture to all of them.                                      | A weak PC, with platforms that accept the video from OBS. |
+| **All out**     | Converts the picture for each one.                                          | Only if the **Quality** screen says it's the best one.    |
 
-Corneta copies OBS to the landscape platforms, like Twitch, YouTube and Kick,
-and re-encodes only the vertical ones on its own. It doesn't compare the OBS
-signal with each platform's limit: on the copies, the OBS bitrate is what goes
-out. The **Quality** screen shows the maximum the copied platforms accept.
+## See the best one for you
 
-Only Smart lets you choose, in **Fine-tuning per platform**, between **Auto**,
-**Copy** and **Convert** for each destination.
+<Where path="Quality" />
 
-Check the mode cards: they show the total **Upload** and the estimated **Load on
-your PC**. If the re-encodes go beyond what the graphics card can handle, the
-screen warns you.
+The screen compares all three using your platforms, your OBS and your PC.
 
-## All out
+<ContentImage baseName="corneta-quality-table-en" />
 
-Each destination gets its own re-encode, using the platform's preset. In
-**Fine-tuning per platform**, you choose the picture quality (**Light**,
-**Standard** or **Sharp**), the bitrate and **What converts it**: graphics card
-or processor. Resolution and FPS follow each platform's preset. It's the mode
-that puts the most load on the CPU or GPU. On cards with a limit on simultaneous
-sessions, the math may not add up.
+<Pins>
 
-## How to decide on your PC
+1. The mode in use. The note under its name says whether it's **the best one here**. To switch, click another one.
+2. How the picture arrives on each platform when everything is moving.
+3. What the mode asks from your PC and your internet.
 
-1. Start on **Straight up** if every platform accepts the OBS output.
-2. Switch to **Smart** when you have a vertical platform or when only one
-   destination needs to change. In that case, choose **Convert** on that one
-   only.
-3. Use **All out** when per-platform tuning is worth the extra load.
-4. Do a test stream with your real game, camera, alerts and motion.
-5. On the **Live** screen, watch CPU and GPU in the **Your machine** panel and
-   each platform's **FPS** and **Drops** during the heaviest stretch.
+</Pins>
 
-| Symptom                       | Quick test                            | Next change                              |
-| ----------------------------- | ------------------------------------- | ---------------------------------------- |
-| Encoder overloaded            | Switch from All out to Smart          | Reduce the number of re-encodes          |
-| GPU maxed out with the game   | Cap the game's FPS                    | Leave GPU time for OBS and the encoder   |
-| Upload at the limit           | Check the **Upload** on the mode card | Lower the bitrate or use a cloud relay   |
-| A platform rejects the signal | Compare its preset                    | Re-encode only that destination in Smart |
+### What the words mean
 
-<Callout label="The estimate doesn't replace a test stream" tone="limit">
-  An available encoder doesn't mean a stable game. Test the heaviest scene and
-  keep the **Live** screen open before you bring your audience in.
-</Callout>
+<Drawing name="score-levels" />
 
-Do the math in the [multistream upload
-guide](/en/guides/quality/multistream-upload-speed).
+| On screen               | What it is                                                       |
+| ----------------------- | ---------------------------------------------------------------- |
+| **sharp**               | Good even in the action.                                         |
+| **blurs in the action** | Good while the game is calm. Loses detail when everything moves. |
+| **blurs easily**        | Loses detail with little movement.                               |
+| **sideways**            | The platform wants vertical video and will get it wide.          |
+| **may refuse it**       | The video goes past what the platform accepts.                   |
+
+The rating comes from our own measurements with eight games. [See the test](/en/guides/quality/bitrate-quality-test).
+
+## Why converting almost never improves it
+
+The video already leaves OBS compressed. Converting it means compressing it again, and each time loses a little:
+
+<Drawing name="copied-or-redone" />
+
+Converting is worth it in three cases:
+
+- The platform wants vertical video, like TikTok and Instagram.
+- The video from OBS goes past its limit.
+- Your internet can't take sending everything as is.
+
+Want a better picture everywhere? OBS is the place to change it. [See the settings](/en/guides/quality/best-obs-settings).
+
+## Changing just one platform
+
+On **Smart**, you can decide for yourself:
+
+<ContentImage baseName="corneta-quality-adjust-en" />
+
+<Pins>
+
+1. Opens that platform's options.
+2. **Auto** lets Corneta choose. **Convert** makes a picture just for it. **Send as is** leaves it untouched.
+
+</Pins>
+
+Under **Convert**, also pick the quality: **Light**, **Standard** or **Sharp**. The better the picture, the more internet it takes.
+
+## If something goes wrong
+
+<Fixes>
+
+### It says it couldn't read how much OBS sends
+
+In OBS, open **Settings → Output**. Set **Rate Control** to **CBR** and type in the **Bitrate**.
+
+### The mode says “too heavy for your PC”
+
+Go back to **Smart**. If it stays, lower the bitrate in OBS to the platforms' limit: Corneta then sends it as is instead of converting.
+
+### TikTok shows up as “sideways”
+
+On **Straight up**, it gets the wide picture. **Smart** cuts your video vertical. [How to frame it](/en/guides/multistream/horizontal-and-vertical-live).
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Can I change the mode while I'm live?
+
+The change counts from your next stream on. If a platform is having trouble now, check whether **Fix it** shows up on its row.
+
+### Is the rating the same for any game?
+
+No. It's the average of eight games in their busiest moments. A calm game arrives better, and one with lots of grass, rain or smoke arrives worse.
+
+### Should I switch to All out because my PC is powerful?
+
+Not for that reason. A powerful PC does the work without stuttering, but the picture still gets compressed twice.
+
+</Faq>

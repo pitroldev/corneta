@@ -1,0 +1,142 @@
+---
+contentId: help_rehearsal_es
+title: "Cómo ensayar tu stream sin que nadie lo vea"
+description: "El ensayo de Corneta revisa imagen, sonido, clave e internet en unos 30 segundos, sin abrir el stream al público. Mira qué recibe cada plataforma."
+summary: "Pulsa Ensayar en la pantalla En vivo. En unos 30 segundos Corneta revisa si llegan la imagen y el sonido, si aceptan la clave y si tu internet aguanta, sin mostrárselo a nadie. Twitch lo recibe en modo de prueba. YouTube recibe un stream privado, si tu cuenta está conectada. Las demás solo se pueden revisar en el stream."
+locale: es
+collection: help
+kind: help
+category: getting-started
+slug: rehearsal
+translationKey: rehearsal
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "cómo probar el stream antes de salir al aire"
+related:
+  - help_first_stream_es
+  - help_stream_statuses_es
+  - guide_black_screen_no_sound_es
+  - help_test_upload_es
+sources:
+  - title: "What the rehearsal does on each platform"
+    kind: internal
+    repoPath: src/screens/golive/rehearsalLine.ts
+    reviewedAt: 2026-12-28
+  - title: "The rehearsal in the app"
+    kind: internal
+    repoPath: src/components/Rehearsal.tsx
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-rehearsal-running-es
+    alt: "Ensayo en marcha: Twitch y YouTube en prueba, Kick y TikTok sin modo de prueba, y el botón para pararlo."
+  - baseName: corneta-rehearsal-done-es
+    alt: "Resultado del ensayo: Twitch recibió, YouTube recibió con un aviso, Kick queda para el stream, y el botón para ensayar otra vez."
+---
+
+El ensayo es un stream de prueba. Revisa la imagen, el sonido, la clave y el internet antes de que alguien mire.
+
+<Drawing name="rehearsal-route" />
+
+Con la cuenta conectada, YouTube puede guardar un video privado del ensayo en tu canal. Con una clave pegada, queda fuera del ensayo. Kick, TikTok, Facebook, X e Instagram solo se pueden revisar en el stream, y Corneta te avisa cuáles son.
+
+<Words names="obs key keyframe scene">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Fotograma clave (keyframe)** Una imagen entera, enviada cada cierto tiempo. Entre una y otra viaja solo lo que cambió.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+
+</Words>
+
+## Haz el ensayo
+
+<Where path="En vivo" />
+
+Deja OBS con la escena que vas a usar, abre el juego y habla un poco en el micrófono. Después pulsa **Ensayar**.
+
+<ContentImage baseName="corneta-rehearsal-running-es" />
+
+<Pins>
+
+1. Puedes detenerlo antes del final. Nada queda al aire.
+
+</Pins>
+
+<Callout tone="warning" label="Ensaya con el botón de Corneta">
+
+Si OBS todavía apunta directo a una plataforma, pulsar **Iniciar Transmisión** en él te saca al aire de verdad.
+
+</Callout>
+
+## Lee el resultado
+
+<ContentImage baseName="corneta-rehearsal-done-es" />
+
+<Pins>
+
+1. Llegó bien.
+2. Llegó, pero con un aviso. Aquí, el intervalo de fotogramas clave de OBS es muy largo y la imagen puede trabarse para quien mira.
+3. Esta plataforma no tiene modo de prueba.
+4. Corrige lo que apareció y ensaya otra vez.
+
+</Pins>
+
+## Si algo sale mal
+
+<Fixes>
+
+### “La imagen no llegó”
+
+Mira OBS: a veces abre un aviso y se queda esperando tu respuesta. Revisa también que Corneta muestre **OBS listo** arriba en la pantalla.
+
+### “La imagen llegó sin sonido”
+
+Mira si la barra de audio se mueve en OBS. Después revisa el micrófono y el sonido del juego en la escena. [Pantalla negra y stream sin sonido](/es/guides/operations/black-screen-no-sound).
+
+### “rechazó la clave o la cuenta”
+
+La clave cambió o la cuenta se desconectó. Trae una clave nueva o entra otra vez en la plataforma. [Dónde está cada clave](/es/help/platforms/streaming-keys-and-urls).
+
+### “la recibió, pero la imagen puede trabarse”
+
+En OBS, pon el intervalo de fotogramas clave en 2 s. [Los ajustes correctos de OBS](/es/guides/quality/best-obs-settings).
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Mis seguidores reciben un aviso del ensayo?
+
+No. En Twitch la señal va en modo de prueba, y en YouTube la transmisión es privada.
+
+### ¿Tengo que ensayar cada vez?
+
+No. Vale la pena cuando cambias la escena, la capturadora, tu internet o la clave, o después de actualizar OBS.
+
+### ¿Puedo borrar el video privado de YouTube?
+
+Sí. Está en YouTube Studio, en la lista de contenido en vivo.
+
+</Faq>

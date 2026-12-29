@@ -1,8 +1,8 @@
 ---
 contentId: help_stream_statuses_es
-title: "Qué significan En espera, Reconectando, En pausa y Error"
-description: "Aprende qué significa cada estado de la pantalla En vivo de Corneta, de Esperando señal a Error, y qué hacer cuando un destino no llega a Al aire."
-summary: "Cada estado te dice dónde se detuvo la señal. Esperando señal mira la entrada; Conectando y Reconectando miran la plataforma; En pausa y YA VUELVO son estados que controlas tú. Con la cuenta conectada, la propia plataforma confirma el stream en la fila del destino."
+title: "Qué significa cada aviso de la pantalla En vivo y qué hacer"
+description: "Al aire, reconectando, pausada, fuera del aire, perdiendo imagen. Mira qué está pasando en cada caso, si el público lo nota y si tienes que hacer algo."
+summary: "Verde quiere decir que todo está bien. Amarillo quiere decir que Corneta se está ocupando, o que vale la pena mirar. Rojo quiere decir que te necesita. Cada plataforma tiene su propio aviso, así que una que se cae no tira a las demás."
 locale: es
 collection: help
 kind: troubleshooting
@@ -10,83 +10,145 @@ category: troubleshooting
 slug: stream-statuses
 translationKey: stream-statuses
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: estados del stream en Corneta esperando señal reconectando
+primaryQuery: "qué significa reconectando en un stream"
 related:
   - help_platform_reconnecting_es
-  - help_brb_screen_es
-  - help_obs_not_found_es
+  - help_live_screen_es
+  - guide_black_screen_no_sound_es
+  - guide_best_obs_settings_es
 sources:
-  - title: Corneta engine state policy
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/engine_policy.rs
-    reviewedAt: 2026-11-15
-  - title: Corneta ingest server recovery and platform checks
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Live rows"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta platform warning fixes
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "Platform checks"
     kind: internal
     repoPath: src/lib/platformCheck.ts
-    reviewedAt: 2026-11-15
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-first-live-checklist-es
-    alt: "Pantalla En vivo con los indicadores de plataformas, OBS, internet y protecciones."
-    caption: "Los indicadores muestran qué falta antes de que los destinos pasen a Conectando."
+  - baseName: corneta-live-states-es
+    alt: "Cinco plataformas en cinco estados: al aire, reconectando, pausada, fuera del aire con la clave rechazada y conectando."
+  - baseName: corneta-live-losing-es
+    alt: "Twitch avisa que está perdiendo imagen y YouTube avisa que la imagen puede trabarse, con el botón Corregir."
+  - baseName: corneta-live-obs-gone-es
+    alt: "Franja que avisa que OBS dejó de mandar la imagen, con las plataformas en YA VUELVO y el botón para que OBS vuelva a transmitir."
 ---
 
-## El mapa de los estados
+Cada plataforma tiene una fila en la pantalla **En vivo**, y el color ya dice si todo va bien.
 
-| Estado                | Qué está pasando                                     | Qué hacer                                                         |
-| --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
-| **Esperando señal**   | Corneta todavía no recibió la señal                  | revisa la dirección e inicia la transmisión en tu programa        |
-| **Conectando**        | la salida está abriendo una sesión con la plataforma | espera; si no cambia, prueba la clave y el servidor               |
-| **Al aire**           | la plataforma está recibiendo el contenido           | sigue el bitrate y los fotogramas perdidos                        |
-| **Reconectando**      | la salida se cayó y está intentando volver           | investiga solo el destino afectado                                |
-| **En pausa**          | tú detuviste ese destino                             | usa **Reanudar** cuando quieras que vuelva                        |
-| **YA VUELVO al aire** | la pantalla de protección reemplazó la señal         | mira si fue una pausa manual o una caída de OBS                   |
-| **Error**             | el intento se detuvo por una causa conocida          | abre el mensaje y usa **Intentar de nuevo** después de corregirla |
+<Drawing name="four-colors" />
 
-<ContentImage baseName="corneta-first-live-checklist-es" />
+<Words names="obs bitrate keyframe fps">
 
-## La plataforma también lo confirma
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+- **Fotograma clave (keyframe)** Una imagen entera, enviada cada cierto tiempo. Entre una y otra viaja solo lo que cambió.
+- **FPS** Cuántas imágenes pasan por segundo. Con 60, el movimiento se ve fluido. Con 30, un juego rápido se ve menos fluido.
 
-Con tu cuenta de Twitch, Kick o YouTube conectada en Corneta, un destino que está **Al aire** muestra una línea con lo que ve la propia plataforma:
+</Words>
 
-- **“Twitch confirmó que estás al aire”**: el stream aparece en el canal de la cuenta conectada.
-- **“YouTube confirmó el stream, pero avisa: …”**: el stream llegó, pero la plataforma recomienda un cambio, como un intervalo de fotogramas clave de 2 segundos. El stream sigue, y la línea muestra cómo corregirlo.
-- **“Kick todavía no muestra tu stream. Revisa la clave y el canal.”**: Corneta está enviando, pero el canal de la cuenta conectada no muestra el stream. Revisa que la clave del destino sea de ese mismo canal.
+En la pantalla se ven así:
 
-Cuando el aviso es por un ajuste, como fotogramas clave, bitrate, FPS, resolución o audio, la línea muestra **Corregir ahora**. Corneta empieza a recodificar solo ese destino hasta el final del stream, con los fotogramas clave, el bitrate y los FPS de su preset. El destino pasa unos segundos en **Reconectando**, y el PC usa más GPU o CPU. Después, la línea dice que Corneta recodifica el destino hasta el final del stream; en YouTube, el aviso puede tardar unos minutos en irse. Para que no vuelva la próxima vez, abre **Cómo evitarlo en OBS**: la línea muestra dónde cambiar el ajuste en OBS. Si Corneta ya recodifica el destino, la línea te pide ajustar su preset en **Calidad**. Un aviso de conexión, como una subida lenta, no trae ese botón, porque recodificar no arregla la red.
+<ContentImage baseName="corneta-live-states-es" />
 
-La primera consulta sale unos 20 segundos después de que el destino llega a **Al aire**. El aviso de que el stream no aparece solo llega después de 45 segundos, porque las plataformas tardan un poco en listar un stream nuevo. Después, Corneta vuelve a preguntar cada 30 segundos en Twitch y Kick y cada 5 minutos en YouTube, que limita las consultas con una cuota. Por eso, en YouTube, la línea puede tardar unos minutos en cambiar después de una corrección. Si el destino se reconecta, la cuenta empieza de nuevo.
+<Pins>
 
-La línea no aparece sin una cuenta conectada ni cuando hay dos destinos en la misma plataforma, porque la cuenta muestra un solo canal.
+1. La plataforma está recibiendo tu stream.
+2. La conexión se cayó, y Corneta está conectando de nuevo.
+3. Pausaste solo esta.
+4. Se detuvo y te necesita. El motivo aparece debajo.
+5. Está abriendo la conexión.
 
-## Si se cae el servidor de ingesta
+</Pins>
 
-El servidor de ingesta es la parte de Corneta que recibe la señal de OBS en tu PC. Si se cae en pleno stream, Corneta lo vuelve a levantar sola: los destinos pasan unos segundos en **Reconectando**, OBS se reconecta y el stream sigue. Con YA VUELVO activado, tus espectadores ven la pantalla YA VUELVO mientras tanto. Corneta y el teléfono emparejado avisan **El servidor de ingesta volvió**. La salida que arma la pantalla YA VUELVO también vuelve sola si se cae.
+## Qué hacer en cada caso
 
-Si el servidor de ingesta se cae tres veces en dos minutos, el stream termina en **Error** con el mensaje “El servidor de ingesta se cayó: inténtalo de nuevo.” Empieza el stream otra vez. Si vuelve a pasar, pide ayuda con el diagnóstico seguro, como se explica más abajo.
+| Aviso                           | El público ve                 | Qué hacer                                                                                           |
+| ------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------- |
+| **esperando la imagen**         | Nada todavía                  | Inicia la transmisión en OBS                                                                        |
+| **conectando…**                 | Nada todavía                  | Espera unos 25 segundos                                                                             |
+| **al aire**                     | El stream                     | Nada                                                                                                |
+| **reconectando…**               | El stream detenido o cargando | Espera. Si dura más de un minuto, [busca el motivo](/es/help/troubleshooting/platform-reconnecting) |
+| **en pausa** o **en YA VUELVO** | La pantalla de pausa          | Pulsa **¡Volví!** cuando quieras                                                                    |
+| **pausada**                     | El stream detenido            | Pulsa **Volver con esta**                                                                           |
+| **fuera del aire**              | Nada                          | Lee el motivo y pulsa **Intentar de nuevo**                                                         |
+| **la cerró la plataforma**      | El final del stream           | Empieza un stream nuevo ahí                                                                         |
 
-## Esperar señal no significa que OBS esté desconectado del WebSocket
+Un sello redondo en lugar del ✓ quiere decir que la propia plataforma confirmó que estás al aire. Aparece con la cuenta conectada.
 
-El WebSocket le permite a Corneta configurar y controlar OBS. La señal de video llega por RTMP local. El botón de OBS puede decir **Configurado** mientras Corneta sigue esperando, porque OBS todavía no empezó a transmitir.
+## Cuando la línea se pone amarilla
 
-## Cuándo pedir ayuda
+<ContentImage baseName="corneta-live-losing-es" />
 
-Anota el estado exacto, la plataforma afectada y el mensaje que apareció. Si hay un ID del error o un ID de la operación, cópialo como texto.
+<Pins>
 
-Nunca compartas tu clave de transmisión, la contraseña del WebSocket, un token, una ruta local ni una captura con una credencial. Usa [exportar un diagnóstico seguro](/es/help/reports-and-data/export-safe-diagnostic).
+1. Está perdiendo cuadros ahora. Casi siempre es internet.
+2. La plataforma recibió el stream y se quejó de algo.
+
+</Pins>
+
+**Corregir** arregla la imagen solo para esa plataforma. Sale del aire unos segundos y vuelve. Para que no se repita, cambia esto en OBS:
+
+| La plataforma dijo                | Cambia en OBS                               |
+| --------------------------------- | ------------------------------------------- |
+| **la imagen puede trabarse**      | Intervalo de fotogramas clave en 2 segundos |
+| **la imagen puede verse borrosa** | Una tasa de bits más alta                   |
+| **la imagen le pesa demasiado**   | Una tasa de bits más baja                   |
+| **los fps no son los que pide**   | 30 o 60 FPS                                 |
+| **el sonido puede fallar**        | Audio en 48 kHz y 160 kbps                  |
+
+[Dónde está cada uno de estos ajustes](/es/guides/quality/best-obs-settings).
+
+## Cuando el aviso aparece arriba
+
+<ContentImage baseName="corneta-live-obs-gone-es" />
+
+<Pins>
+
+1. Le pide a OBS que vuelva a transmitir.
+
+</Pins>
+
+| Aviso                                     | Qué pasó                                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **OBS dejó de enviar la imagen.**         | OBS se cerró, se trabó o dejó de transmitir. La [pantalla de pausa](/es/help/streaming-software/brb-screen) entra sola. |
+| **Tu stream está con la pantalla negra.** | OBS está enviando una imagen negra. [Cómo resolverlo](/es/guides/operations/black-screen-no-sound).                     |
+| **La imagen de tu stream se congeló.**    | La imagen dejó de cambiar. Mira la captura del juego o la cámara.                                                       |
+| **Tu stream está sin sonido.**            | No llega ningún audio. Revisa el micrófono y el sonido del juego.                                                       |
+
+Los tres últimos vienen apagados. A veces se equivocan, como en un juego muy oscuro. Si fue a propósito, pulsa **Es a propósito** y el aviso desaparece.
+
+## Preguntas comunes
+
+<Faq>
+
+### Dice “al aire”, pero “todavía no aparece en el canal”. ¿Y ahora?
+
+Espera un minuto, porque las plataformas tardan en listar un stream nuevo. Si sigue igual, o falta [un clic en la página de la plataforma](/es/help/platforms/streaming-keys-and-urls), o la clave es de otro canal. Revísala en **Plataformas**.
+
+### Se cayó una. ¿Tengo que parar todas?
+
+No. Cada plataforma tiene su propia conexión. Resuelve esa y deja las demás al aire.
+
+### No aparecen los números de público. ¿Es un problema?
+
+No. Algunas plataformas no informan cuánta gente mira, y la línea dice **no cuenta público**.
+
+</Faq>

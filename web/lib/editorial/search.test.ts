@@ -47,13 +47,46 @@ describe("editorial search", () => {
     );
   });
 
-  it("requires all terms and ranks by the most relevant field", () => {
+  it("brings the article that has the words", () => {
     expect(searchPublishedEditorial(documents, "upload multistream")).toEqual([
       documents[0],
     ]);
     expect(searchPublishedEditorial(documents, "live encoder")).toEqual([
       documents[1],
     ]);
+  });
+
+  it("finds a whole sentence by its telling words, whatever their ending", () => {
+    expect(
+      searchPublishedEditorial(documents, "a minha live fica travando"),
+    ).toEqual([documents[1]]);
+    expect(searchPublishedEditorial(documents, "quantos uploads")).toEqual([
+      documents[0],
+    ]);
+  });
+
+  it("ignores a word that no article has, unless there is nothing else", () => {
+    expect(searchPublishedEditorial(documents, "upload zoado")).toEqual([
+      documents[0],
+    ]);
+    expect(searchPublishedEditorial(documents, "bolo de cenoura")).toEqual([]);
+  });
+
+  it("answers while a word is being typed", () => {
+    expect(searchPublishedEditorial(documents, "mul")).toEqual([documents[0]]);
+  });
+
+  it("does not take a whole short word for the start of a longer one", () => {
+    const mac = document("Corneta no Mac", "Baixe o DMG.", "corneta mac");
+    const macro = document("Macros", "Teclas em sequência.", "macros de tecla");
+    expect(searchPublishedEditorial([macro, mac], "mac")).toEqual([mac]);
+  });
+
+  it("puts the rare word above the one that is everywhere", () => {
+    const list = ["Chat", "Clipe", "Título", "Chave"].map((name) =>
+      document(`${name} da live`, "Para a sua live.", `${name} live`),
+    );
+    expect(searchPublishedEditorial(list, "clipe da live")[0]).toBe(list[1]);
   });
 
   it("includes nested headings and normalized body excerpts from the public index", () => {

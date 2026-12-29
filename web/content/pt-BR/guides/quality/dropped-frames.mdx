@@ -1,8 +1,8 @@
 ---
 contentId: guide_dropped_frames
-title: "Dropped frames no OBS: rede, renderização ou codificação?"
-description: "Leia os três contadores do OBS e descubra se a live perdeu quadros na internet, na GPU ou no encoder."
-summary: "“Dropped frames” costuma apontar para rede, mas o OBS também mede atraso de renderização e de codificação. Abra Estatísticas e corrija o contador que realmente subiu."
+title: "Quadros perdidos no OBS: o que cada contador quer dizer"
+description: "O OBS conta três tipos de quadro perdido: renderização, codificação e rede. Veja qual deles está subindo na sua live e o conserto certo pra cada um."
+summary: "Abra Painéis → Estatísticas no OBS enquanto a live engasga. Se sobe a demora na renderização, a placa de vídeo está cheia. Se sobe a demora na codificação, o codificador não dá conta. Se sobe a rede, é a internet. Conserte só o que subiu, uma mudança por vez."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -11,76 +11,123 @@ slug: dropped-frames
 translationKey: dropped-frames
 status: published
 publishedAt: 2026-08-01
-intent: informational
+intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
-  - name: OBS Studio
-    version: 32.x
-    environment: Windows 11
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: dropped frames OBS
+primaryQuery: "quadros perdidos OBS"
 related:
   - guide_why_stream_lags
-  - guide_one_platform_disconnected
+  - guide_best_obs_settings
+  - guide_live_stream_encoders
   - help_stream_metrics
 sources:
-  - title: OBS Stream Connection Troubleshooting
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: OBS Encoding Performance Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: OBS Streaming with x264
-    kind: official
-    url: https://obsproject.com/blog/streaming-with-x264
-    reviewedAt: 2026-10-18
-  - title: Corneta local OBS ingest
+    reviewedAt: 2026-12-28
+  - title: "Lost frames of each platform"
     kind: internal
-    repoPath: src/lib/factory.ts
-    reviewedAt: 2026-10-18
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes
-    alt: "Tela Qualidade com estimativa de upload e encoders disponíveis."
-    caption: "Depois de identificar a causa, reduza só o custo que está apertado: upload, renderização ou recodificação."
+  - baseName: corneta-live-row-numbers
+    alt: 'Menu do YouTube na tela Ao vivo, com 8,7 Mbps, 60 fps, "igual sai do OBS", 0 quadros perdidos e o tempo no ar.'
 ---
 
-## Abra o contador certo
+Uma travada na live é um quadro que se perdeu no caminho. O OBS conta onde.
 
-No OBS, abra **Visualizar → Estatísticas** durante a mesma cena que costuma travar. Não tire conclusão olhando só CPU ou o FPS do jogo.
+<Drawing name="assembly-line" />
 
-| O que subiu                                      | Gargalo provável                                 | Primeiro teste                                        |
-| ------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------- |
-| Quadros perdidos (rede)                          | com a Corneta, gargalo local entre OBS e Corneta | feche programas pesados e reduza recodificações       |
-| Quadros perdidos devido à demora na renderização | GPU sem tempo para montar a cena                 | limite o FPS do jogo                                  |
-| Quadros ignorados devido à demora na codificação | encoder sem entregar a tempo                     | reduza resolução e FPS; depois, um preset mais rápido |
-| Quedas ou reconexão de uma plataforma na Corneta | upload, Wi-Fi, rota ou ingest                    | cabo, sem VPN e bitrate menor                         |
+<Words names="obs fps lost encoder gpu">
 
-## Rede
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Quadro perdido** Uma imagem que não chegou, ou que não ficou pronta a tempo. Muitas seguidas viram uma travada.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **Placa de vídeo (GPU)** A peça do PC que desenha o jogo. Quase todas têm uma parte só pra comprimir vídeo.
 
-Quando o OBS manda direto para a plataforma, **Quadros perdidos (rede)** mede a sua internet. Com a Corneta, o OBS entrega o vídeo dentro do próprio PC (`127.0.0.1`), então esse contador aponta para um gargalo local, não para a sua internet.
+</Words>
 
-Problema de internet aparece na Corneta, plataforma por plataforma, como reconexão e quedas. Aí vale fechar backup e sincronização, testar por cabo, desligar a VPN e baixar o bitrate. Se só uma plataforma reconecta, investigue aquela plataforma antes de mexer no OBS inteiro. Não troque o servidor do OBS: ele precisa continuar apontando para a Corneta.
+## Abra os contadores
 
-## Renderização
+<Where app="OBS" path="Painéis > Estatísticas" />
 
-O OBS usa GPU para montar cena mesmo quando o vídeo é codificado por CPU. Jogo com FPS destravado, Browser Sources pesadas e filtros podem ocupar o tempo que faltou. Limite o jogo, rode o OBS como administrador e desative uma fonte por vez.
+<Drawing name="obs-stats" />
 
-## Codificação
+Deixe a janela aberta e jogue uns minutos na cena que engasga. O culpado é o contador que sobe junto com a travada. Os que ficam parados estão bem.
 
-Aqui o quadro foi montado, mas o encoder atrasou. Reduza resolução e FPS; se não bastar, use um preset mais rápido. Encoder por hardware da placa de vídeo costuma aliviar a CPU, e reduzir de 60 para 30 FPS corta pela metade o número de quadros a codificar. No multistream, diminuir recodificações também conta.
+## Conserte só o que subiu
 
-<ContentImage baseName="corneta-quality-modes" />
+### Renderização: a placa de vídeo está cheia
 
-Repita o teste na mesma cena por alguns minutos. Se o contador estabilizou, a mudança atacou a causa. Se outro contador subiu, você apenas deslocou o gargalo.
+<Drawing name="lost-in-rendering" />
 
-Pra árvore completa, volte a [por que minha live trava](/guides/quality/why-stream-lags).
+1. **Limite o FPS do jogo** ao do seu monitor. Sem limite, ele usa a placa inteira.
+2. **Abra o OBS como administrador**, no Windows. Assim o Windows guarda uma parte da placa pra ele.
+3. **Tire o que não aparece:** sites, vídeos e filtros esquecidos nas cenas.
+
+### Codificação: o codificador não dá conta
+
+<Drawing name="lost-in-encoding" />
+
+1. **Use o codificador da placa de vídeo.** Se já usa, baixe a live pra 30 FPS.
+2. **Baixe pra 720p** se 30 FPS não bastar.
+3. **Refaça menos imagens.** Na tela **Qualidade** da Corneta, prefira o modo **Esperto**.
+
+### Rede: a internet não leva
+
+<Drawing name="lost-in-network" />
+
+1. **Troque o Wi-Fi pelo cabo** e pause backup e downloads.
+2. **Baixe o bitrate** no OBS.
+3. **Desligue uma plataforma** se a soma não couber. [Faça a conta](/guides/quality/multistream-upload-speed).
+
+## Com a Corneta, a rede aparece em outro lugar
+
+O OBS manda o vídeo pra Corneta, dentro do seu PC. Por isso a rede dele fica em zero mesmo com a internet ruim. A perda de cada plataforma aparece aqui:
+
+<Where path="Ao vivo" />
+
+<ContentImage baseName="corneta-live-row-numbers" />
+
+<Pins>
+
+1. Aperte **⋯** na plataforma.
+2. Os **quadros perdidos** no caminho até ela.
+
+</Pins>
+
+## Perguntas comuns
+
+<Faq>
+
+### Quantos quadros perdidos são normais?
+
+O ideal é zero. Alguns poucos numa live longa ninguém nota. O que incomoda é perder muitos juntos.
+
+### Os contadores começam do zero em cada live?
+
+Não. Eles contam desde que o OBS abriu. Aperte **Redefinir** na janela antes do teste.
+
+### Quadro perdido estraga a gravação?
+
+O de renderização, sim, porque a imagem nem foi montada. O de rede, não: a gravação não passa pela internet.
+
+### Só uma plataforma perde quadros. E agora?
+
+Então não é o OBS. [Veja o que conferir](/guides/multistream/one-platform-disconnected).
+
+</Faq>

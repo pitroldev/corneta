@@ -1,0 +1,179 @@
+---
+contentId: help_sign_in_accounts
+title: "Entrar com Twitch, YouTube e Kick na Corneta"
+description: "O que muda quando você entra com a conta em vez de colar a chave, quais permissões a Corneta pede e como sair quando quiser."
+summary: "Em Plataformas, abra a Twitch, o YouTube ou a Kick e entre com a conta. O navegador abre a página da própria plataforma, você confirma e volta pra Corneta. Ela não vê a sua senha, e você pode tirar o acesso a qualquer hora."
+locale: pt-BR
+collection: help
+kind: help
+category: platforms
+slug: sign-in-accounts
+translationKey: sign-in-accounts
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "conectar conta da Twitch na Corneta"
+related:
+  - help_manage_platform
+  - help_youtube_automatic
+  - help_title_tags_category
+  - help_what_leaves_your_pc
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Account connection of each platform"
+    kind: internal
+    repoPath: src/screens/platforms/PlatformAccess.tsx
+    reviewedAt: 2026-12-28
+  - title: "What the Twitch sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/twitch/account.rs
+    reviewedAt: 2026-12-28
+  - title: "What the Kick sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/kick/account.rs
+    reviewedAt: 2026-12-28
+  - title: "What the YouTube sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/youtube/account.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-setup-connect-platforms
+    alt: "Passo de conectar as plataformas: a Twitch entra com a conta, a Kick busca a chave e o Facebook tem um campo pra colar a chave."
+  - baseName: corneta-platform-account
+    alt: "YouTube com a conta conectada, com os botões Usar uma chave e Sair da conta."
+---
+
+Dá pra fazer live só com a chave. Entrar com a conta libera o resto: título, jogo, resposta no chat e alerta de seguidor.
+
+<Drawing name="account-or-key" />
+
+<Words names="key mod vault">
+
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Mod (moderador)** Pessoa de confiança que cuida do chat: apaga mensagem e bane quem passa do limite.
+- **Cofre do sistema** O lugar do Windows, do Mac ou do Linux que guarda senhas com proteção.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Abra a plataforma e entre
+
+<ContentImage baseName="corneta-setup-connect-platforms" />
+
+<Pins>
+
+1. Aperte pra entrar com a conta.
+2. Quem prefere cola a chave neste campo.
+3. Mostra em que página da plataforma a chave fica.
+
+</Pins>
+
+### Confirme no navegador
+
+A Corneta abre a página da Twitch, do Google ou da Kick no seu navegador. Confira se o canal que aparece é o seu e autorize.
+
+<Drawing name="login-path" />
+
+### Volte pra Corneta
+
+A linha da plataforma passa a mostrar a conta conectada. Na Twitch e na Kick, a chave já vem junto e fica guardada no cofre do sistema.
+
+</Steps>
+
+## O que cada conta libera
+
+| Conta   | Na hora da live                                       | No chat                                       | Alertas a mais                                                  |
+| ------- | ----------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------- |
+| Twitch  | Pega a chave e muda título, jogo e tags               | Responder, apagar, calar por um tempo e banir | Seguidor novo, resgate de pontos, enquete, palpite e hype train |
+| YouTube | Cria a live sozinha, com título, capa e quem pode ver | Responder, apagar, calar por um tempo e banir | Nenhum                                                          |
+| Kick    | Pega a chave e muda título, jogo e tags               | Responder, apagar, calar por um tempo e banir | Nenhum                                                          |
+
+Subs, gifts, bits, raids, membros e Super Chats aparecem mesmo sem entrar: a Corneta lê tudo isso do chat.
+
+Facebook, TikTok, X e Instagram entram pela chave. [Onde achar cada uma](/help/platforms/streaming-keys-and-urls).
+
+## O que a Corneta pede, e por quê
+
+<Drawing name="what-login-does" />
+
+O aviso de quem começou a seguir vale só pra Twitch. A Kick pede a permissão de banir só na primeira vez que você banir alguém por aqui.
+
+<Callout tone="note" label="Sua senha fica com a plataforma">
+
+Você entra na página dela. A Corneta recebe uma autorização, guarda no cofre do sistema e devolve quando você sai.
+
+</Callout>
+
+## Saia ou troque de conta
+
+<ContentImage baseName="corneta-platform-account" />
+
+<Pins>
+
+1. Volta a usar uma chave no lugar da conta.
+2. Encerra o acesso neste PC e na plataforma.
+
+</Pins>
+
+Pra trocar de canal, saia, troque de conta no navegador e entre de novo.
+
+## Se der errado
+
+<Fixes>
+
+### O navegador não abriu
+
+Aperte **Abrir de novo**. Se o seu navegador padrão mudou há pouco, feche e abra a Corneta.
+
+### Entrei com o canal errado
+
+O navegador usou a conta que já estava aberta nele. Saia por aqui, entre na conta certa no site da plataforma e repita.
+
+### Aparece “Reconectar”
+
+A sua autorização é antiga e não cobre tudo que a Corneta faz hoje. Entre de novo e confirme.
+
+### A Corneta avisa que o login está fora do ar
+
+Use a chave por enquanto: a live não depende do login. Tente entrar mais tarde.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### A Corneta posta alguma coisa sem eu mandar?
+
+Não. Título, mensagens e moderação só saem quando você aperta.
+
+### Preciso entrar pra ler o chat?
+
+Não. O chat aparece com o nome do canal. Entrar serve pra responder e moderar.
+
+### Alguma coisa passa pelo servidor da Corneta?
+
+O login da Kick passa pelo nosso servidor na hora de confirmar, sem ficar guardado. Os da Twitch e do YouTube vão direto do seu PC. [O que sai do seu PC](/help/reports-and-data/what-leaves-your-pc).
+
+### Posso tirar o acesso pelo site da plataforma?
+
+Pode, na página de conexões da sua conta. A Corneta percebe e pede pra você entrar de novo.
+
+</Faq>

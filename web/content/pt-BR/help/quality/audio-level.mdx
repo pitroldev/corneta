@@ -1,0 +1,140 @@
+---
+contentId: help_audio_level
+title: "Como deixar o volume da live sempre parecido"
+description: "Acerte o microfone no OBS e ligue o Volume certo pra live não ficar baixa nem estourar. O que ele corrige, o que não corrige e qual alvo escolher."
+summary: "Primeiro acerte o microfone no mixer do OBS. Depois ligue Volume certo, em Configurações → Proteções. A Corneta sobe o que está baixo e segura o que passa do ponto antes de mandar o som pra cada plataforma. Se você já faz isso no OBS, deixe desligado."
+locale: pt-BR
+collection: help
+kind: help
+category: quality
+slug: audio-level
+translationKey: audio-level
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "volume da live baixo como arrumar"
+related:
+  - guide_black_screen_no_sound
+  - guide_best_obs_settings
+  - help_first_stream
+  - help_quality_modes
+sources:
+  - title: "Volume correction"
+    kind: internal
+    repoPath: src-tauri/src/engine/args.rs
+    reviewedAt: 2026-12-28
+  - title: "Volume target"
+    kind: internal
+    repoPath: src/screens/settings/QualityPreviews.tsx
+    reviewedAt: 2026-12-28
+  - title: "Audio mixer guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/audio-mixer-guide
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-audio-level
+    alt: 'Proteção "Volume certo" ligada, com o alvo em −14, o padrão.'
+---
+
+Quem assiste não quer mexer no volume toda vez que você troca de cena.
+
+<Drawing name="steady-volume" />
+
+<Words names="obs scene loudness">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Volume percebido (LUFS)** O quanto o som parece alto pra quem ouve. -14 é mais alto que -18.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Acerte o microfone no OBS
+
+Fale do jeito que você fala na live e olhe o **Mixer de áudio**:
+
+<Drawing name="obs-mixer" />
+
+| Cor da barra | O que deve ficar ali                          |
+| ------------ | --------------------------------------------- |
+| Vermelho     | Nada parado ali. Só a ponta de um grito.      |
+| Amarelo      | Sua voz na parte de cima, o jogo na de baixo. |
+| Verde        | Música de fundo e som dos alertas.            |
+
+### Ligue o Volume certo
+
+<Where path="Configurações > Proteções" />
+
+<ContentImage baseName="corneta-audio-level" />
+
+<Pins>
+
+1. Ligue antes de entrar no ar. No meio da live, a mudança só vale na próxima.
+
+</Pins>
+
+### Escolha o alvo, se quiser
+
+Com a proteção ligada, o alvo aparece ao lado dela.
+
+| Alvo                 | Pra quem                          |
+| -------------------- | --------------------------------- |
+| **-14 · padrão**     | Serve pra quase todo mundo.       |
+| **-16 · mais suave** | Um pouco mais baixo que o padrão. |
+| **-18 · voz**        | Conversa, leitura, podcast.       |
+
+O número é o volume médio, medido em LUFS. Quanto mais perto de zero, mais alto.
+
+</Steps>
+
+## O que ele resolve e o que não resolve
+
+<Drawing name="volume-fixes" />
+
+A música e a voz você equilibra no mixer do OBS. Microfone mudo ou errado? [Veja aqui](/guides/operations/black-screen-no-sound).
+
+## Se der errado
+
+<Fixes>
+
+### O chiado aparece quando eu paro de falar
+
+Com tudo em silêncio, ele sobe até o ruído do ambiente. No OBS, ponha o filtro **Supressão de ruídos** no microfone.
+
+### O volume fica subindo e descendo
+
+Alguma coisa já está fazendo o mesmo trabalho no OBS. Deixe só um dos dois ligado.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Pesa no PC?
+
+Quase nada. Só o som passa pela correção. A imagem continua indo do mesmo jeito.
+
+### Vale pra todas as plataformas?
+
+Vale, em qualquer modo de qualidade. Você liga uma vez só.
+
+### Por que o padrão é -14?
+
+É uma referência comum pra vídeo na internet. Nas páginas de ajuda pra live, nem a Twitch nem o YouTube pedem um número.
+
+</Faq>

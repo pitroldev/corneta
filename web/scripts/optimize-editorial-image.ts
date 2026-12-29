@@ -10,6 +10,7 @@ type Options = {
   output: string;
   width?: number;
   quality: number;
+  lossless: boolean;
   force: boolean;
 };
 
@@ -17,7 +18,7 @@ function fail(message: string): never {
   throw new Error(
     `${message}
 
-Usage: pnpm content:image --input assets/originals/<path>.png --output images/editorial/<path>.webp [--width 1600] [--quality 82] [--force]`,
+Usage: pnpm content:image --input assets/originals/<path>.png --output images/editorial/<path>.webp [--width 1600] [--quality 82 | --lossless] [--force]`,
   );
 }
 
@@ -25,10 +26,15 @@ export function parseArgs(args: string[]): Options {
   const argv = editorialArguments(args);
   const values = new Map<string, string>();
   let force = false;
+  let lossless = false;
   for (let index = 0; index < argv.length; index += 1) {
     const key = argv[index];
     if (key === "--force") {
       force = true;
+      continue;
+    }
+    if (key === "--lossless") {
+      lossless = true;
       continue;
     }
     if (!["--input", "--output", "--width", "--quality"].includes(key)) {
@@ -44,6 +50,10 @@ export function parseArgs(args: string[]): Options {
   const output = values.get("--output");
   if (!input || !output) fail("Provide --input and --output.");
 
+  if (lossless && values.has("--quality")) {
+    fail("--lossless and --quality do not go together.");
+  }
+
   const widthText = values.get("--width");
   const width = widthText ? Number(widthText) : undefined;
   const quality = Number(values.get("--quality") ?? "82");
@@ -57,7 +67,7 @@ export function parseArgs(args: string[]): Options {
     fail("--quality must be an integer between 40 and 95.");
   }
 
-  return { input, output, width, quality, force };
+  return { input, output, width, quality, lossless, force };
 }
 
 function inside(root: string, target: string) {
@@ -127,8 +137,16 @@ async function main() {
   }
   pipeline =
     path.extname(output).toLowerCase() === ".avif"
-      ? pipeline.avif({ quality: options.quality, effort: 6 })
-      : pipeline.webp({ quality: options.quality, effort: 5 });
+      ? pipeline.avif({
+          quality: options.quality,
+          lossless: options.lossless,
+          effort: 6,
+        })
+      : pipeline.webp(
+          options.lossless
+            ? { lossless: true, effort: 6 }
+            : { quality: options.quality, effort: 5 },
+        );
 
   const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
   if (data.byteLength > EDITORIAL_ASSET_MAX_BYTES) {

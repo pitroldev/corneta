@@ -1,0 +1,176 @@
+---
+contentId: help_youtube_automatic_es
+title: "Stream en YouTube sin abrir YouTube Studio"
+description: "Con tu cuenta conectada, Corneta crea la transmisión de YouTube con título, miniatura y privacidad, y la termina con tu stream. Si se cae, vuelve a ella."
+summary: "Entra con tu cuenta de YouTube y deja activada la opción Corneta crea la transmisión sola. Cuando pulsas ¡VAMOS EN VIVO!, crea el stream con tu título y tu miniatura. Cuando lo terminas, también lo termina ahí. No necesitas clave."
+locale: es
+collection: help
+kind: help
+category: platforms
+slug: youtube-automatic
+translationKey: youtube-automatic
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "transmitir en YouTube sin clave de transmisión"
+related:
+  - help_sign_in_accounts_es
+  - help_title_tags_category_es
+  - help_platform_reconnecting_es
+  - guide_twitch_youtube_simultaneously_es
+sources:
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "Avoid restrictions on YouTube live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853834
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+  - title: "How Corneta creates and ends the YouTube broadcast"
+    kind: internal
+    repoPath: src-tauri/src/platforms/youtube/account.rs
+    reviewedAt: 2026-12-28
+  - title: "Going back to a live that dropped"
+    kind: internal
+    repoPath: src/screens/golive/useDroppedLive.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-platform-account-es
+    alt: "YouTube con la cuenta conectada, con botones para usar una clave y para salir de la cuenta."
+  - baseName: corneta-title-cover-es
+    alt: "Opciones de YouTube: miniatura, título propio, pública, no listada o privada, y Corneta creando la transmisión sola."
+  - baseName: corneta-live-come-back-es
+    alt: "Aviso de que el stream de YouTube sigue abierto, con botones para volver a él, crear otro o cerrarlo."
+---
+
+Para transmitir en YouTube no hace falta abrir YouTube Studio ni copiar una clave. Corneta hace esa parte:
+
+<Drawing name="youtube-does-it" />
+
+<Words names="key cover vertical">
+
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Miniatura** La imagen que la gente ve en la lista de videos antes de hacer clic.
+- **Vertical y horizontal** Vertical (9:16) es la forma del teléfono, como en TikTok. Horizontal (16:9) es la del televisor y el monitor.
+
+</Words>
+
+## Antes de la primera vez
+
+YouTube tiene que habilitar tu canal para transmitir en vivo. Se hace en su sitio y, la primera vez, puede tardar hasta 24 horas.
+
+- El canal tiene que estar verificado con un número de teléfono.
+- Quien transmite tiene que tener 16 años o más.
+- El canal no puede haber tenido una restricción de transmisión en los últimos 90 días.
+
+[Pídelo en YouTube Studio](https://studio.youtube.com/channel/live/streaming) unos días antes de tu estreno.
+
+## Activa el modo automático
+
+<Steps>
+
+### Entra con tu cuenta
+
+<Where path="Plataformas > YouTube" />
+
+<ContentImage baseName="corneta-platform-account-es" />
+
+<Pins>
+
+1. Vuelve a usar una clave, si algún día lo prefieres.
+2. Desconecta la cuenta.
+
+</Pins>
+
+### Elige título, miniatura y quién puede verlo
+
+<Where path="En vivo > YouTube" />
+
+<ContentImage baseName="corneta-title-cover-es" />
+
+<Pins>
+
+1. La miniatura del stream. Una imagen de otra forma se recorta al centro.
+2. Un título solo para YouTube. Vacío, usa el general.
+3. **Público** aparece para todo el mundo. **No listado**, solo para quien tenga el enlace. **Privado**, solo para ti.
+4. Déjalo activado. Desactivado, Corneta usa la clave de YouTube Studio.
+
+</Pins>
+
+### Pulsa ¡VAMOS EN VIVO!
+
+Corneta crea la transmisión, y YouTube empieza a mostrarla en cuanto llega la imagen. Cuando cortas el stream, también termina el de YouTube.
+
+</Steps>
+
+## Si el stream se cae a la mitad
+
+Un corte de luz, una caída de internet o un PC trabado no terminan tu video en YouTube. Cuando abres Corneta otra vez, muestra que el stream sigue abierto y cuánta gente está esperando.
+
+<ContentImage baseName="corneta-live-come-back-es" />
+
+<Pins>
+
+1. Sigue en el mismo video, con las mismas personas y el mismo enlace.
+2. Termina ese y empieza uno nuevo.
+3. Solo lo termina.
+
+</Pins>
+
+Si sales al aire otra vez dentro de una hora, vuelve solo. Después de una hora, Corneta termina el stream que quedó abierto.
+
+## Si algo sale mal
+
+<Fixes>
+
+### YouTube lo rechaza y dice que la transmisión no está habilitada
+
+El canal todavía no está habilitado. Revisa la página de transmisión en vivo en YouTube Studio: dice qué falta y cuánto hay que esperar.
+
+### Corneta habla de una transmisión pendiente
+
+La conexión se cayó justo al crear o terminar la transmisión, y YouTube no lo confirmó. Pulsa **Recuperar YouTube** y sigue lo que muestra. Nada se borra de tu canal sin que lo confirmes.
+
+### La miniatura no apareció
+
+YouTube pide un canal verificado por teléfono para aceptar una miniatura propia. Verifícalo y envíala otra vez.
+
+### Desapareció el chat
+
+La opción **Es contenido para niños** desactiva el chat, por regla de YouTube. Actívala solo si tu stream es de verdad infantil.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo seguir usando la clave?
+
+Sí. Desactiva **Corneta crea la transmisión sola** o elige **Usar una clave**. Entonces el título, la miniatura y el final del stream quedan en tus manos en YouTube Studio.
+
+### ¿El video se queda en mi canal?
+
+Sí, igual que un stream creado a mano. YouTube guarda por su cuenta los streams de menos de 12 horas. Para tener tu propia copia, [graba en tu PC](/es/help/reports-and-data/recording-and-clips).
+
+### ¿Y el stream vertical?
+
+YouTube puede mostrar una versión vertical del mismo stream. [Horizontal y vertical a la vez](/es/guides/multistream/horizontal-and-vertical-live).
+
+</Faq>

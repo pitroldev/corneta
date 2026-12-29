@@ -1,8 +1,8 @@
 ---
 contentId: guide_multistream_upload_speed_en
-title: "How much upload speed do you need to multistream?"
-description: "Add up the video and audio bitrate of every output, leave a stability margin and test your upload under the real load of your stream."
-summary: "For local multistream, add up the video and audio bitrate of every output. As a starting point, look for a stable connection of 1.5 to 2 times that total."
+title: "How much upload speed you need to multistream"
+description: "The upload math for one, two, three or four platforms, with a calculator, the margin that prevents freezing and what to do when your internet falls short."
+summary: "Add up the bitrate of each platform and leave a margin of at least 20%. At 1080p and 6,000 kbps, one platform needs about 8 Mbps of upload, two need 15 and three need 23. What counts is the upload measured at your place, not the number on your plan, which is almost always the download."
 locale: en
 collection: guides
 kind: guide
@@ -10,108 +10,143 @@ category: quality
 slug: multistream-upload-speed
 translationKey: multistream-upload-speed
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: how much upload speed do i need to multistream
+primaryQuery: "how much upload speed to stream"
 related:
-  - help_quality_modes_en
+  - help_test_upload_en
+  - guide_twitch_youtube_kick_bitrate_en
   - guide_local_vs_cloud_en
-  - guide_twitch_youtube_simultaneously_en
+  - help_auto_bitrate_en
 sources:
-  - title: YouTube Stream across platforms
+  - title: "Stream across platforms, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/16404722
-    reviewedAt: 2026-10-18
-  - title: OBS Stream Connection Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-10-18
-  - title: Corneta upload estimates
+    reviewedAt: 2026-12-28
+  - title: "Upload check in the app"
     kind: internal
     repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-10-18
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-en
-    alt: "Quality screen showing the upload estimate for the current profile in Corneta."
-    caption: "The estimate uses the bitrates of the destinations turned on in the current profile."
+  - baseName: corneta-internet-measured-en
+    alt: "The internet panel with 24 Mbps of upload, 18.5 used by the stream, and buttons to measure again and change the quality."
 ---
 
-## The math that matters
+Each platform gets a whole video, and they all go out through the same internet: yours.
 
-Add up the **video and audio** bitrate of each local output. Then leave a margin
-for Wi-Fi, other people on the network and swings from your provider. YouTube
-recommends aiming for 1.5 to 2 times the combined bitrate when simulstreaming.
+<Drawing name="one-upload-each" />
 
-Corneta's **Quality** screen already says **fits your upload with room to
-spare** at 20% headroom. On Wi-Fi or a shared network, aim for the 1.5× to 2×
-range.
+<Words names="upload bitrate fps resolution cloud">
 
-If Twitch uses 6 Mb/s and YouTube uses 4 Mb/s, the total is 10 Mb/s. The stable
-upload to aim for sits between 15 and 20 Mb/s. That is not a promise from your
-provider: it helps you decide whether this setup is worth testing.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Resolution** The size of the picture, in pixels. 1080p is 1920 by 1080. 720p has less than half as many.
+- **Cloud service** A website that gets your stream once and copies it to the other platforms.
+
+</Words>
+
+## Do your own math
 
 <UploadCalculator />
 
-## What goes into the total
+## A quick reference
 
-Every destination that leaves your PC directly counts. If three platforms get
-6 Mb/s each, you are not using 6 Mb/s: you are trying to sustain close to
-18 Mb/s, plus audio, protocol overhead and fluctuations.
+| Platforms | 720p at 30 FPS | 720p at 60 FPS | 1080p at 60 FPS |
+| --------- | -------------- | -------------- | --------------- |
+| One       | 4 Mbps         | 6 Mbps         | 8 Mbps          |
+| Two       | 8 Mbps         | 12 Mbps        | 15 Mbps         |
+| Three     | 12 Mbps        | 17 Mbps        | 23 Mbps         |
+| Four      | 16 Mbps        | 23 Mbps        | 30 Mbps         |
 
-A cloud relay changes the local math. Your PC sends one output to the relay, and
-the relay copies it out on its side. You use less upload at home, but you now
-depend on that service and the limits of its plan.
+Sound and the 20% margin included, with 3,000, 4,500 and 6,000 kbps of video.
 
-## Your plan's Mbps is not stable Mbps
+## What the margin is for
 
-The number on your plan is a ceiling, not a guarantee of stability every
-second. Run the test on the same network, at the same time of day and with the
-cable or Wi-Fi you use when you stream.
+<Drawing name="upload-budget" />
 
-OBS explains that dropped frames show up when the connection to the server
-can't keep up with the bitrate you set. A quick test can show a high number and
-still hide packet loss, jitter or short drops.
+Without it, any wobble becomes a freeze, and it freezes on every platform at the same time.
 
-## Test with your real stream
+Twenty percent is the minimum. If other people share your connection, YouTube [recommends](https://support.google.com/youtube/answer/16404722) having 1.5 to 2 times the sum.
 
-1. Close backups, sync and downloads on other devices.
-2. Open your game, camera, microphone, alerts and your heaviest scene.
-3. On the **Live** screen, use **Upload bandwidth → Measure now** while you are
-   not streaming.
-4. Do an unlisted or test stream with every destination.
-5. Watch bitrate and dropped frames for a few minutes, especially in scenes
-   with motion.
+## Find out how much you have
 
-<ContentImage baseName="corneta-quality-modes-en" />
+<Where path="Live > Internet" />
 
-## If the math doesn't add up
+<ContentImage baseName="corneta-internet-measured-en" />
 
-Lower the bitrate of the least demanding destination first. Then look at FPS
-and resolution. Switching from **All out** to **Smart** takes load off your PC:
-Twitch, YouTube and Kick get a copy of the OBS signal, and only destinations
-that need vertical video are transcoded. Your upload changes too, because each
-copy goes up at the OBS bitrate. Check the number on the mode's card before you
-decide.
+<Pins>
 
-If your connection can only hold one good output, use a cloud relay. Fighting
-an upload that is already at its limit usually ends in dropped frames at the
-worst moment.
+1. Measures again. It takes about five seconds.
+2. Opens the **Quality** screen, to make the stream use less.
 
-<Callout label="Don't use download in the math" tone="warning">
-  Your stream leaves from your PC. The number that matters is stable upload, not
-  download or the highest peak you saw in the test.
-</Callout>
+</Pins>
 
-See the full comparison in [local or cloud
-multistream](/en/guides/multistream/local-vs-cloud).
+Measure on a cable and at the time you usually go live. [The test, step by step](/en/help/quality/test-upload).
+
+## If it doesn't add up
+
+<Steps>
+
+### Lower the bitrate in OBS
+
+It counts for every platform that gets the picture as is. From 6,000 to 4,500 kbps, three platforms save almost 5 Mbps.
+
+### Turn a platform off
+
+It's the most direct cut: a whole video leaves the sum.
+
+### Send it just once, through the cloud
+
+A cloud service gets one upload and copies it to the others. In exchange, your stream goes through it, with its rules and its price. [Compare the two ways](/en/guides/multistream/local-vs-cloud).
+
+</Steps>
+
+## Common questions
+
+<Faq>
+
+### I have 500 megabit fiber. Is that enough?
+
+It depends on the upload. Many plans only advertise the download, and the upload can be much smaller. Measure before you trust it.
+
+### Is Wi-Fi okay?
+
+It is if the signal is steady. The problem is the wobble: another device or a wall in the way is enough. On a cable, that goes away.
+
+### Does an online game use upload too?
+
+It does, but little next to a stream. What weighs is backups, photo clouds and someone else on a video call.
+
+### What if my internet drops a bit mid-stream?
+
+**Shaky internet** lowers the picture of the platforms Corneta converts and raises it again when things improve. [How it works](/en/help/quality/auto-bitrate).
+
+</Faq>

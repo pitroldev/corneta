@@ -1,8 +1,8 @@
 ---
 contentId: guide_unified_chat_rules_es
-title: "Chat unificado: ¿panel privado u overlay público?"
-description: "Aprende cuándo conviene reunir el chat de todas las plataformas solo para ti y cuándo mostrar mensajes de varias plataformas dentro del propio stream."
-summary: "Reunir Twitch, YouTube y Kick en un panel privado hace más simple manejar el stream. Poner ese feed en el video cambia el contexto: el mensaje también se muestra a quienes están en otras plataformas."
+title: "Chat unificado en multistream: ¿panel privado u overlay?"
+description: "Leer todos los chats juntos en tu monitor está permitido. Mostrar los otros chats en el stream de Twitch, no. Mira cómo armar cada caso en OBS."
+summary: "Juntar los chats de Twitch, YouTube y Kick en una pantalla solo para ti está permitido. Lo que Twitch prohíbe es mostrar en su stream el chat de otras plataformas. Si la misma imagen va a todas, muestra solo el chat de Twitch, o ninguno, y lee el resto en tu panel."
 locale: es
 collection: guides
 kind: guide
@@ -10,61 +10,144 @@ category: operations
 slug: unified-chat-rules
 translationKey: unified-chat-rules
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: chat unificado para multistream en overlay
+primaryQuery: "chat unificado para multistream en overlay"
 related:
+  - guide_simulcasting_rules_es
   - help_unified_chat_setup_es
   - help_obs_overlay_es
-  - guide_simulcasting_rules_es
+  - guide_chat_alerts_obs_es
 sources:
-  - title: Twitch Simulcasting Guidelines FAQ
+  - title: "Simulcasting Guidelines FAQ, Twitch"
     kind: official
-    url: https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US
-    reviewedAt: 2026-08-01
-  - title: Corneta chat behavior
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Terms of Service, section 11 (Simulcasting), Twitch"
+    kind: official
+    url: https://legal.twitch.com/en/legal/terms-of-service/
+    reviewedAt: 2026-12-28
+  - title: "Which chats show up on stream"
     kind: internal
-    repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-12-12
+    repoPath: src/screens/OverlaysScreen.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat-es
-    alt: "Chat de Corneta conectado a Twitch, YouTube y Kick, con la plataforma y el autor en cada mensaje."
-    caption: "En el panel privado, cada mensaje conserva su plataforma de origen y solo tú ves el feed completo."
+  - baseName: corneta-chat-live-es
+    alt: "El chat con mensajes de Twitch, YouTube y Kick en una sola lista, filtros por plataforma, búsqueda, preguntas, alertas y la caja de respuesta."
+  - baseName: corneta-overlay-which-chats-es
+    alt: "Lista de chats con un interruptor en cada uno para elegir cuáles aparecen en el stream."
+  - baseName: corneta-chat-moderate-es
+    alt: "El menú de un mensaje de spam con borrar, timeout de 10 minutos, banear y mostrar en la pantalla de OBS."
 ---
 
-## El panel privado es la opción segura
+La duda es siempre la misma: ¿puedo juntar los chats? Depende de **quién lo ve**.
 
-Revisa el destino junto al campo de mensaje. Elige un canal o **Todos los canales** para enviar a todos los disponibles. Usa **Responder** en un mensaje para enviar solo a su canal de origen.
+<Drawing name="private-or-public" />
 
-<ContentImage baseName="corneta-unified-chat-es" />
+<Words names="multistream overlay obs scene mod">
 
-En Twitch, la documentación sobre transmisión simultánea permite herramientas que combinan la actividad para uso personal. Ahí entran el panel y la ventana flotante que se quedan solo en tu monitor.
+- **Multistream** El mismo stream en más de una plataforma a la vez. También lo llaman simulcast.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Mod (moderador)** Persona de confianza que cuida el chat: borra mensajes y banea a quien se pasa.
 
-## El overlay es otra decisión
+</Words>
 
-Cuando el feed se convierte en una fuente **Navegador**, un mensaje escrito en una plataforma aparece dentro del video que se transmite a las demás. Antes de activarlo:
+La regla es de Twitch y vale mientras estás en vivo allí. En las páginas oficiales de YouTube y de Kick, leídas el 28 de diciembre de 2026, no encontramos nada parecido.
 
-- mantén visible el icono de la plataforma;
-- oculta los comandos que empiezan con `!`;
-- define un límite de mensajes y un tiempo para que desaparezcan;
-- prueba la moderación y los nombres largos;
-- avísale a tu comunidad cuando ese contexto importe.
+## En tu monitor: júntalos sin problema
 
-No uses el overlay para mandar a la audiencia de un stream a otro. En Twitch, promover activamente el stream simultáneo en otro lado entra en las restricciones de la transmisión simultánea.
+El panel es una herramienta tuya. Nadie que esté mirando lo ve.
 
-## La moderación no se traslada sola
+<Where path="Chat" />
 
-Borrar un mensaje en Twitch no garantiza que se borre en YouTube o Kick. La acción vale en el canal y la plataforma que aceptan esa operación. El panel reduce el alt-tab; no convierte tres sistemas de moderación en uno.
+<ContentImage baseName="corneta-chat-live-es" />
 
-Para llevar el feed a OBS con estas opciones a la vista, sigue [cómo agregar el overlay de Corneta](/es/help/chat-and-alerts/obs-browser-source-overlay).
+<Pins>
+
+1. Muestra u oculta una plataforma.
+2. Busca una palabra.
+3. Junta las preguntas.
+4. Muestra solo suscripciones, raids y donaciones.
+5. Responde a todas o a una sola.
+6. Marca el momento y abre los ajustes.
+
+</Pins>
+
+[Cómo conectar los tres chats](/es/help/chat-and-alerts/unified-chat-setup).
+
+## En el stream: elige cuál aparece
+
+OBS manda la misma imagen a todas las plataformas. Así que el chat que pongas en la escena aparece en todas, también en Twitch.
+
+| Dónde transmites           | Qué mostrar en el stream          |
+| -------------------------- | --------------------------------- |
+| Solo en Twitch             | El chat de Twitch                 |
+| Twitch y otras             | Solo el chat de Twitch, o ninguno |
+| YouTube y Kick, sin Twitch | Los dos juntos, si quieres        |
+
+<Where path="Overlays > Chat > Más ajustes" />
+
+<ContentImage baseName="corneta-overlay-which-chats-es" />
+
+<Pins>
+
+1. Apaga lo que no debe aparecer. Lo sigues leyendo en el panel.
+
+</Pins>
+
+<Callout tone="note" label="¿Y la alerta de suscripción?">
+
+Vale el mismo cuidado. Una alerta que muestra a gente de otra plataforma también mezcla lo que pasa fuera de Twitch con el stream de allí.
+
+</Callout>
+
+## No te olvides de quien está en las demás
+
+Si solo aparece el chat de Twitch, quien está en YouTube puede pensar que nadie lo lee. Tres costumbres ayudan:
+
+- Lee el mensaje en voz alta antes de responder.
+- Responde por escrito en la plataforma de esa persona.
+- Trata a todos igual. Prestarle atención solo al chat de afuera también va contra la regla de Twitch.
+
+## Cada chat tiene su moderación
+
+Banear a alguien en Twitch no lo banea en YouTube.
+
+<ContentImage baseName="corneta-chat-moderate-es" />
+
+La acción vale solo donde se escribió el mensaje. Y borrar un mensaje no borra lo que ya apareció en el video: por eso conviene [ocultar comandos y bots](/es/help/chat-and-alerts/obs-browser-source-overlay) antes.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo decir en voz alta lo que escribieron en el chat de YouTube?
+
+Sí. La regla habla de lo que una herramienta junta en la pantalla del stream.
+
+### ¿Y si tapo el nombre de la plataforma?
+
+El chat sigue siendo de afuera. El problema es que el mensaje esté en el stream, no el símbolo de al lado.
+
+### ¿Qué pasa si me equivoco?
+
+Twitch manda un aviso antes de cualquier sanción.
+
+### ¿Puede haber un chat distinto en cada plataforma?
+
+No con una sola imagen. Corneta manda a todas lo que sale de OBS.
+
+</Faq>

@@ -1,0 +1,202 @@
+---
+contentId: help_overlay_styles_es
+title: "Cómo darle el estilo de tu canal al chat y a las alertas"
+description: "Cambia el estilo del overlay sin programar. Hay 61 estilos listos, con el color, la letra y el movimiento que elijas, o usa tu propio HTML y CSS."
+summary: "En Overlays, elige uno de los 61 estilos listos y el color del canal. Para cambiar letra, forma, adornos y animación, abre el editor. Lo que cambias aparece en la vista previa. Si sabes programar, escribe tu CSS y HTML o pega un tema de Streamlabs."
+locale: es
+collection: help
+kind: help
+category: chat-and-alerts
+slug: overlay-styles
+translationKey: overlay-styles
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "personalizar chat del stream en OBS"
+related:
+  - help_obs_overlay_es
+  - help_counters_es
+  - help_brb_screen_es
+  - guide_chat_alerts_obs_es
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Overlay styles"
+    kind: internal
+    repoPath: src/overlay/look.ts
+    reviewedAt: 2026-12-28
+  - title: "Overlay editor"
+    kind: internal
+    repoPath: src/screens/OverlaysScreen.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-overlay-styles-wall-es
+    alt: "Quince estilos listos del overlay de chat, cada uno con los mismos dos mensajes: franja, cómic, nota, marcador, periódico, tiza, ventana antigua y otros."
+    caption: "Quince de los 61 estilos listos, con los mismos dos mensajes."
+  - baseName: corneta-overlay-editor-es
+    alt: "El editor del overlay con la vista previa a la izquierda, las secciones en el medio y los estilos listos a la derecha."
+  - baseName: corneta-overlay-your-look-es
+    alt: "La pestaña de la imagen de tu canal: un color, una letra y un nombre cambian juntos la pantalla de pausa, el chat en el stream y la imagen para publicar."
+  - baseName: corneta-overlay-on-air-es
+    alt: 'La pantalla Overlays durante el stream: la vista previa con el sello "Solo tú lo ves" y, abajo, los botones para dejarlo como estaba o ponerlo al aire.'
+  - baseName: corneta-overlay-sounds-es
+    alt: "La lista de sonidos de alerta en el editor, con volumen y un botón para oír cada uno."
+  - baseName: corneta-overlay-code-es
+    alt: "La sección Código del editor, con las opciones Corneta, mi CSS, mi HTML y un tema de Streamlabs."
+---
+
+El chat de tu stream puede verse como quieras, sin programar nada.
+
+<ContentImage baseName="corneta-overlay-styles-wall-es" />
+
+<Words names="overlay obs">
+
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### Elige un estilo listo
+
+<Where path="Overlays" />
+
+Pulsa **Ver los 61** para ver la lista completa. Después elige el **Color del canal**: el estilo se ajusta a él.
+
+### Abre el editor para cambiar los detalles
+
+<ContentImage baseName="corneta-overlay-editor-es" />
+
+<Pins>
+
+1. Los estilos listos, separados por tema.
+2. Los colores, uno por uno.
+3. Para escribir tu propio CSS o HTML.
+4. Sortea una combinación. Se puede deshacer.
+5. Guarda lo que armaste. Caben 30.
+6. Cierra el editor.
+
+</Pins>
+
+### Míralo en OBS
+
+Pulsa **Probar en OBS** para enviar un mensaje de ejemplo. La vista previa del editor es igual a lo que muestra OBS.
+
+</Steps>
+
+## Un color para todo
+
+La pestaña **Tu estilo** cambia tres cosas a la vez: la pantalla de pausa, el chat en el stream y la imagen para publicar.
+
+<ContentImage baseName="corneta-overlay-your-look-es" />
+
+Elige color, letra y nombre una vez. Si los prefieres por separado, pulsa **Quiero uno diferente en cada lugar**.
+
+## Cambiar el estilo durante el stream
+
+Con el stream al aire, lo que cambias queda solo en tu vista previa. El público sigue viendo el estilo anterior hasta que tú lo decidas.
+
+<ContentImage baseName="corneta-overlay-on-air-es" />
+
+<Pins>
+
+1. Avisa que solo tú ves el cambio.
+2. Deshace todo.
+3. Muestra el estilo nuevo en el stream.
+
+</Pins>
+
+¿Prefieres que cada cambio aparezca al instante? Activa **Cambiar directo en el stream**. La opción está en esa misma franja, cuando no hay nada esperando.
+
+## Qué puedes cambiar
+
+| Sección                   | Qué cambia                                          |
+| ------------------------- | --------------------------------------------------- |
+| **Colores** y **Fondo**   | Un solo color, degradado, textura o una imagen tuya |
+| **Letra**                 | 119 letras, o cualquiera instalada en tu PC         |
+| **Forma** y **Adornos**   | Esquinas, bordes, sombra, coronas, orejas de gato   |
+| **Nombre** y **Personas** | Foto, insignias y un destacado para los de siempre  |
+| **Animación**             | Cómo entra y sale el mensaje                        |
+
+Las alertas tienen una parte más: el sonido. Hay 35 listos, o usa un archivo tuyo.
+
+<ContentImage baseName="corneta-overlay-sounds-es" />
+
+## Con tu propio código
+
+<ContentImage baseName="corneta-overlay-code-es" />
+
+<Pins>
+
+1. Abre las cuatro opciones.
+2. Cambia detalles del estilo actual.
+3. Dibuja todo desde cero. Hay modelos listos para empezar.
+4. Recibe el HTML, el CSS y el JS de un tema de chat o de alertas.
+
+</Pins>
+
+<Callout tone="warning" label="Pega solo código de gente de confianza">
+
+Un tema recibe los mensajes, los nombres y las alertas que dibuja, y puede enviar todo eso a otro lugar.
+
+</Callout>
+
+Lo que escribes aparece en la vista previa. Para usarlo en el stream, pulsa **Aplicar en OBS**.
+
+## Pásale tu estilo a otra persona
+
+Pulsa **Copiar código** en el editor y envía el texto. La otra persona pulsa **Pegar código** en su Corneta.
+
+<Drawing name="style-code" />
+
+## Si algo sale mal
+
+<Fixes>
+
+### Lo cambié y el stream sigue igual
+
+Si estás al aire, falta pulsar **Poner al aire**. Si aparece **Actualizar en OBS**, púlsalo: la fuente tiene una dirección antigua.
+
+### Mi CSS se volvió una caja negra en OBS
+
+Pasa en OBS 30 con el efecto `backdrop-filter`. Quita ese efecto o actualiza OBS.
+
+### Quiero volver al principio
+
+Pulsa **Volver al estilo inicial** en el editor. **Deshacer** quita un cambio a la vez.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Necesito saber programar?
+
+No. Los estilos, los colores y los adornos se eligen con el mouse.
+
+### ¿Los estilos se pagan?
+
+No. Todos vienen con Corneta, que es gratis.
+
+### ¿Puede tener el chat un estilo y las alertas otro?
+
+Sí. En el editor, abre **Alertas** y apaga **Seguir al chat**.
+
+</Faq>

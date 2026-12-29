@@ -1,8 +1,8 @@
 ---
 contentId: help_stream_statuses
-title: "O que significam Aguardando, Conectando, Reconectando, Pausado, JÁ VOLTO e Erro"
-description: "Entenda cada estado mostrado na tela Ao vivo e qual ação tomar quando um destino não chega a NO AR."
-summary: "Cada estado diz em que ponto o sinal parou. Aguardando olha para a entrada; Conectando e Reconectando olham para a plataforma; Pausado e JÁ VOLTO são estados controlados por você. Com a conta conectada, a própria plataforma confirma a live na linha do destino."
+title: "O que cada aviso da tela Ao vivo quer dizer e o que fazer"
+description: "No ar, reconectando, pausada, fora do ar, perdendo imagem. Veja o que está acontecendo em cada caso, se quem assiste percebe e se você precisa agir."
+summary: "Verde quer dizer que está tudo certo. Amarelo quer dizer que a Corneta está cuidando, ou que vale uma olhada. Vermelho quer dizer que precisa de você. Cada plataforma tem o próprio aviso, então uma que cai não derruba as outras."
 locale: pt-BR
 collection: help
 kind: troubleshooting
@@ -14,79 +14,141 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: estados da live Corneta aguardando reconectando
+primaryQuery: "o que significa reconectando na live"
 related:
   - help_platform_reconnecting
-  - help_brb_screen
-  - help_obs_not_found
+  - help_live_screen
+  - guide_black_screen_no_sound
+  - guide_best_obs_settings
 sources:
-  - title: Corneta engine state policy
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/engine_policy.rs
-    reviewedAt: 2026-11-15
-  - title: Corneta ingest server recovery and platform checks
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Live rows"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta platform warning fixes
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "Platform checks"
     kind: internal
     repoPath: src/lib/platformCheck.ts
-    reviewedAt: 2026-11-15
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-first-live-checklist
-    alt: "Tela Ao vivo com os indicadores de plataformas, OBS, internet e proteções."
-    caption: "Os indicadores separam o que falta antes de os destinos entrarem em Conectando."
+  - baseName: corneta-live-states
+    alt: "Cinco plataformas em cinco estados: no ar, reconectando, pausada, fora do ar com a chave recusada e conectando."
+  - baseName: corneta-live-losing
+    alt: "Twitch avisando que está perdendo imagem e YouTube avisando que a imagem pode travar, com o botão Corrigir."
+  - baseName: corneta-live-obs-gone
+    alt: "Faixa que avisa que o OBS parou de mandar a imagem, com as plataformas no JÁ VOLTO e o botão pra mandar o OBS transmitir."
 ---
 
-## O mapa dos estados
+Cada plataforma tem uma linha na tela **Ao vivo**, e a cor já diz se está tudo bem.
 
-| Estado           | O que está acontecendo                       | O que fazer                                                          |
-| ---------------- | -------------------------------------------- | -------------------------------------------------------------------- |
-| **Aguardando**   | a Corneta ainda não recebeu sinal            | confira o endereço e inicie a transmissão no software de transmissão |
-| **Conectando**   | a saída está abrindo sessão com a plataforma | aguarde; se não mudar, teste chave e servidor                        |
-| **NO AR**        | a plataforma está recebendo mídia            | acompanhe bitrate e quadros perdidos                                 |
-| **Reconectando** | a saída caiu e tenta voltar                  | investigue apenas o destino afetado                                  |
-| **Pausado**      | você interrompeu aquele destino              | use **Retomar** quando quiser voltar                                 |
-| **JÁ VOLTO**     | a tela de proteção substituiu o sinal        | confira se foi pausa manual ou falta do OBS                          |
-| **Erro**         | a tentativa parou com uma causa conhecida    | abra a mensagem e use **Tentar de novo** depois da correção          |
+<Drawing name="four-colors" />
 
-<ContentImage baseName="corneta-first-live-checklist" />
+<Words names="obs bitrate keyframe fps">
 
-## A plataforma também confirma
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **Keyframe (quadro-chave)** Uma imagem inteira, mandada de tempos em tempos. Entre uma e outra vai só o que mudou.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
 
-Com a conta da Twitch, da Kick ou do YouTube conectada na Corneta, o destino que está **NO AR** ganha uma linha com o que a própria plataforma vê:
+</Words>
 
-- **"Twitch confirmou que você está no ar"**: a live aparece no canal da conta conectada.
-- **"YouTube confirmou a live, mas avisa: …"**: a live chegou, mas a plataforma recomenda um ajuste, como o intervalo de quadros-chave de 2 segundos. A live continua, e a linha mostra como corrigir.
-- **"Kick ainda não mostra sua live. Confira a chave e o canal."**: a Corneta está enviando, mas o canal da conta conectada não mostra a live. Confira se a chave do destino é desse mesmo canal.
+Na tela, elas aparecem assim:
 
-Quando o aviso é de configuração, como quadros-chave, bitrate, FPS, resolução ou áudio, a linha mostra **Corrigir agora**. A Corneta passa a recodificar só esse destino até o fim da live, com os quadros-chave, o bitrate e o FPS do preset dele. O destino passa uns segundos em **Reconectando**, e o PC usa mais GPU ou CPU. Depois, a linha diz que a Corneta recodifica o destino até o fim da live; no YouTube, o aviso pode levar alguns minutos para sumir. Para ele não voltar na próxima live, abra **Como evitar no OBS**: a linha mostra onde mudar a configuração no OBS. Se a Corneta já recodifica o destino, a linha pede para ajustar o preset dele em **Qualidade**. Aviso de conexão, como upload lento, não tem esse botão, porque recodificar não resolve a rede.
+<ContentImage baseName="corneta-live-states" />
 
-A primeira consulta sai uns 20 segundos depois de o destino entrar em **NO AR**. O aviso de que a live não aparece só vem depois de 45 segundos, porque as plataformas demoram para listar uma live nova. Depois, a Corneta volta a perguntar a cada 30 segundos na Twitch e na Kick e a cada 5 minutos no YouTube, que limita as consultas por cota. Por isso, no YouTube, a linha pode levar alguns minutos para mudar depois de uma correção. Se o destino reconectar, a contagem recomeça.
+<Pins>
 
-A linha não aparece sem conta conectada nem quando há dois destinos da mesma plataforma, porque a conta mostra um canal só.
+1. A plataforma está recebendo a live.
+2. A conexão caiu, e a Corneta está ligando de novo.
+3. Você pausou só essa.
+4. Parou e precisa de você. O motivo vem escrito embaixo.
+5. Está abrindo a conexão.
 
-## Se o servidor de ingestão cair
+</Pins>
 
-O servidor de ingestão é a parte da Corneta que recebe o sinal do OBS no seu PC. Se ele cair no meio da live, a Corneta sobe ele de novo sozinha: os destinos passam alguns segundos em **Reconectando**, o OBS reconecta e a live continua. Com o JÁ VOLTO ligado, o público vê a tela do JÁ VOLTO nesse intervalo. A Corneta e o celular pareado avisam **O servidor de ingestão voltou**. A saída que monta o JÁ VOLTO também volta sozinha se cair.
+## O que fazer em cada um
 
-Se o servidor de ingestão cair três vezes em dois minutos, a live termina em **Erro** com a mensagem "O servidor de ingestão caiu — tenta de novo." Comece a live de novo. Se voltar a acontecer, peça ajuda com o diagnóstico seguro, como explicado abaixo.
+| Aviso                           | Quem assiste vê             | O que fazer                                                                                      |
+| ------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| **esperando a imagem**          | Nada ainda                  | Inicie a transmissão no OBS                                                                      |
+| **conectando…**                 | Nada ainda                  | Espere uns 25 segundos                                                                           |
+| **no ar**                       | A live                      | Nada                                                                                             |
+| **reconectando…**               | A live parada ou carregando | Espere. Se durar mais de um minuto, [veja o motivo](/help/troubleshooting/platform-reconnecting) |
+| **na pausa** ou **no JÁ VOLTO** | A tela de pausa             | Aperte **Voltei!** quando quiser                                                                 |
+| **pausada**                     | A live parada               | Aperte **Voltar com essa**                                                                       |
+| **fora do ar**                  | Nada                        | Leia o motivo e aperte **Tentar de novo**                                                        |
+| **a plataforma encerrou**       | O fim da live               | Comece uma live nova nela                                                                        |
 
-## Aguardando não é OBS desconectado do WebSocket
+Um selo redondo no lugar do ✓ quer dizer que a própria plataforma confirmou que você está no ar. Isso aparece com a conta conectada.
 
-O WebSocket permite configurar e controlar o OBS. O sinal de vídeo chega por RTMP local. É possível o botão mostrar **CONFIGURADO** e a Corneta continuar aguardando porque o OBS ainda não iniciou a transmissão.
+## Quando a linha fica amarela
 
-## Quando pedir ajuda
+<ContentImage baseName="corneta-live-losing" />
 
-Anote o estado exato, a plataforma afetada e a mensagem mostrada. Se houver ID do erro ou da operação, copie como texto.
+<Pins>
 
-Nunca compartilhe stream key, senha do WebSocket, token, caminho local ou print com credencial. Use [exportar diagnóstico seguro](/help/reports-and-data/export-safe-diagnostic).
+1. Está perdendo quadros agora. Quase sempre é a internet.
+2. A plataforma recebeu a live e reclamou de alguma coisa.
+
+</Pins>
+
+**Corrigir** acerta a imagem só pra essa plataforma. Ela sai do ar por uns segundos e volta. Pra não acontecer de novo, mude no OBS:
+
+| A plataforma disse                    | Mude no OBS                          |
+| ------------------------------------- | ------------------------------------ |
+| **a imagem pode travar**              | Intervalo de keyframes em 2 segundos |
+| **a imagem pode ficar borrada**       | Taxa de bits mais alta               |
+| **a imagem tá pesada demais pra ela** | Taxa de bits mais baixa              |
+| **o fps não é o que ela pede**        | 30 ou 60 FPS                         |
+| **o som pode falhar**                 | Áudio em 48 kHz e 160 kbps           |
+
+[Onde fica cada um desses ajustes](/guides/quality/best-obs-settings).
+
+## Quando o aviso vem no topo
+
+<ContentImage baseName="corneta-live-obs-gone" />
+
+<Pins>
+
+1. Pede pro OBS começar a transmitir de novo.
+
+</Pins>
+
+| Aviso                               | O que aconteceu                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **O OBS parou de mandar a imagem.** | O OBS fechou, travou ou parou de transmitir. A [tela de pausa](/help/streaming-software/brb-screen) entra sozinha. |
+| **Sua live tá com a tela preta.**   | O OBS está mandando uma imagem preta. [Como resolver](/guides/operations/black-screen-no-sound).                   |
+| **A imagem da sua live congelou.**  | A imagem parou de mudar. Olhe a captura do jogo ou a câmera.                                                       |
+| **Sua live tá sem som.**            | Não chega áudio nenhum. Confira o microfone e o som do jogo.                                                       |
+
+Os três últimos vêm desligados. Eles se enganam às vezes, como num jogo muito escuro. Se foi de propósito, aperte **É de propósito** e o aviso some.
+
+## Perguntas comuns
+
+<Faq>
+
+### Diz “no ar”, mas “ainda não aparece no canal”. E agora?
+
+Espere um minuto, porque as plataformas demoram a listar uma live nova. Se continuar, ou falta [um clique na página da plataforma](/help/platforms/streaming-keys-and-urls), ou a chave é de outro canal. Confira em **Plataformas**.
+
+### Uma caiu. Preciso parar todas?
+
+Não. Cada plataforma tem a própria conexão. Resolva essa e deixe as outras no ar.
+
+### Os números de público somem. É problema?
+
+Não. Algumas plataformas não informam quanta gente assiste, e a linha mostra **não conta público**.
+
+</Faq>

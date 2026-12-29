@@ -1,0 +1,123 @@
+---
+contentId: help_year_in_review_es
+title: "Retrospectiva de tus streams: tu mes y tu año en una imagen"
+description: "Cuántos streams hiciste, cuántas horas al aire, tu día con más gente y el juego que más reunió. Mira el resumen del año y crea una imagen para publicar."
+summary: "En Informes, pulsa Tu 2026 está listo. Corneta suma todos los streams que hiciste con ella en ese período y muestra horas al aire, mayor audiencia, el juego que más gente reunió y el promedio por plataforma. Pulsa Crear imagen para tener un cartel en formato feed, historia o cuadrado."
+locale: es
+collection: help
+kind: help
+category: reports-and-data
+slug: year-in-review
+translationKey: year-in-review
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "retrospectiva del año de streams"
+related:
+  - help_post_live_report_es
+  - help_recording_and_clips_es
+  - help_overlay_styles_es
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Month and year recap"
+    kind: internal
+    repoPath: src/lib/retrospective.ts
+    reviewedAt: 2026-12-28
+  - title: "Recap screen"
+    kind: internal
+    repoPath: src/screens/reports/RetrospectiveSection.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-report-year-es
+    alt: "El resumen de 2026 con streams, horas al aire, gráfico por mes, récord y promedio por plataforma."
+  - baseName: corneta-report-month-es
+    alt: "El resumen abierto en noviembre: 4 streams, 6 horas al aire, barras por día, el récord y el promedio de cada plataforma."
+  - baseName: corneta-report-image-es
+    alt: "La imagen para publicar con título, foto del momento y pico, y las opciones de color, contenido y formato."
+---
+
+Al final del año, Corneta suma tus streams y hace un cartel para que lo publiques.
+
+<Where path="Informes > Tu 2026 está listo" />
+
+<ContentImage baseName="corneta-report-year-es" />
+
+<Pins>
+
+1. Convierte este resumen en una imagen.
+
+</Pins>
+
+La franja aparece encima de tu lista de streams después del tercer stream del año. Hasta noviembre muestra el año hasta ahora. En diciembre el año queda listo, y la franja sigue ahí hasta el final de enero.
+
+## Míralo mes a mes
+
+Los botones junto al año abren cada mes.
+
+<ContentImage baseName="corneta-report-month-es" />
+
+<Pins>
+
+1. Abre noviembre. Las barras pasan a mostrar las horas al aire de cada día.
+
+</Pins>
+
+En el año completo, las barras muestran cuántos streams hiciste por mes. Y de aquí sale cada número:
+
+| Número                      | De dónde viene                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| **Más gente a la vez**      | La mayor audiencia al mismo tiempo, y el día en que fue.                                                                    |
+| **Lo que más gente reunió** | El juego con el mayor promedio de audiencia, entre los que suman al menos 2 horas al aire. Si ninguno llegó, cuentan todos. |
+| **Promedio por plataforma** | Cuánta gente miró en cada una.                                                                                              |
+| **Seguidores nuevos**       | La suma de lo que trajo cada stream.                                                                                        |
+
+## Crea la imagen
+
+<ContentImage baseName="corneta-report-image-es" />
+
+<Pins>
+
+1. La copia, para pegarla directo en la red social.
+2. Guarda el archivo en tu PC.
+
+</Pins>
+
+Cada stream también tiene su propia imagen, en el botón **Imagen para publicar** de su [informe](/es/help/reports-and-data/post-live-report). En las dos eliges el color, qué aparece y el formato:
+
+<Drawing name="poster-shapes" />
+
+## Preguntas comunes
+
+<Faq>
+
+### La retrospectiva no apareció. ¿Qué falta?
+
+Al menos 3 streams hechos con Corneta en el año. Los que hiciste solo con OBS, sin Corneta, no se cuentan.
+
+### Perdí los informes antiguos. ¿La cuenta queda mal?
+
+No. Corneta guarda los últimos 50 informes completos, pero el resumen de cada stream se queda para siempre. La retrospectiva usa el resumen.
+
+### ¿Alguien ve estos números antes de que los publique?
+
+No. Todo se hace en tu PC. La imagen solo sale de ahí cuando tú la envías.
+
+### ¿Puedo usar los colores de mi canal?
+
+Sí. Elige el color ahí mismo o déjalo listo en [Tu estilo](/es/help/chat-and-alerts/overlay-styles).
+
+</Faq>

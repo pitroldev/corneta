@@ -1,8 +1,8 @@
 ---
 contentId: help_export_safe_diagnostic
-title: "Como exportar um diagnóstico seguro para o suporte"
-description: "Gere o arquivo de diagnóstico da Corneta, confira o que ele inclui e compartilhe sem mandar stream keys, chat ou logs crus."
-summary: "Abra Configurações → Geral, encontre Dados & diagnóstico e use Exportar diagnóstico. O arquivo leva versões, configuração resumida e eventos técnicos; chaves, chat, caminhos e logs crus ficam fora."
+title: "Como pedir ajuda sem mostrar sua chave nem seu canal"
+description: "Exporte um resumo técnico da Corneta sem chaves, nomes ou mensagens. O que entra no arquivo, onde mandar e o que escrever pra receber ajuda mais rápido."
+summary: "Em Configurações, Seus dados, aperte Exportar diagnóstico e salve o arquivo de texto. Ele leva a versão, o sistema e um resumo dos ajustes, sem chave, canal, título ou chat. Abra pra conferir e mande junto com o que você tentou fazer."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,91 +14,110 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-25T10:00
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: exportar diagnóstico seguro Corneta
+primaryQuery: "exportar diagnóstico da Corneta"
 related:
+  - help_what_leaves_your_pc
+  - help_post_live_report
+  - guide_protect_stream_key
   - guide_why_stream_lags
-  - help_first_stream
 sources:
-  - title: Corneta diagnostic export command
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta diagnostic summary and technical events
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Diagnostic export"
+    kind: internal
+    repoPath: src-tauri/src/commands/desktop.rs
+    reviewedAt: 2026-12-28
+  - title: "Diagnostic summary"
     kind: internal
     repoPath: src-tauri/src/telemetry.rs
-    reviewedAt: 2026-10-25T10:00
-images: []
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-diagnostic
+    alt: "Linha Diagnóstico com os botões Exportar diagnóstico e Abrir logs."
+  - baseName: corneta-about-help
+    alt: "Tela Sobre com o botão Contar pra falar de um problema e o Refazer da configuração inicial."
 ---
 
-## Exporte o arquivo
+Deu errado e você quer ajuda? Este arquivo conta o que a Corneta viu, sem contar quem você é.
 
-1. Abra **Configurações**.
-2. Na aba **Geral**, encontre a seção **Dados & diagnóstico**.
-3. Clique em **Exportar diagnóstico**.
-4. Escolha onde salvar `corneta-diagnostico.txt`.
-5. Abra o arquivo e confira o conteúdo antes de anexar ao chamado.
+<Drawing name="diagnostic-file" />
 
-Cancelar a janela de salvamento não cria nem envia um arquivo de diagnóstico.
-A Corneta também não anexa o diagnóstico automaticamente. Eventos técnicos
-sobre a operação seguem as preferências de telemetria, sem incluir o arquivo.
+<Words names="key log">
 
-## O que entra
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Log** O diário de um programa: o que ele fez e a que horas.
 
-O arquivo é montado a partir de campos fechados:
+</Words>
 
-- versão da Corneta, sistema e arquitetura;
-- resumo da configuração sem nomes nem credenciais;
-- estado das preferências de telemetria;
-- versão do schema e SHA do build;
-- eventos técnicos estruturados, com código e etapa da falha.
+<Where path="Configurações > Seus dados" />
 
-## O que fica fora
+<ContentImage baseName="corneta-data-diagnostic" />
 
-- o ID de telemetria: o arquivo marca o campo como omitido;
-- stream keys, tokens e senha do WebSocket;
-- nomes de canal, título da live e mensagens de chat;
-- imagem, áudio e vídeo da live;
-- caminhos locais, nome do computador e IP como propriedade;
-- logs crus.
+<Pins>
 
-O ID de telemetria ajuda a cruzar um evento técnico no PostHog, mas não é
-necessário em cada pedido. Se o suporte pedir, copie o **ID de telemetria** na
-mesma seção **Dados & diagnóstico** e mande no chamado.
+1. Salva o resumo num arquivo de texto.
+2. Abre a pasta dos registros, que ficam só no seu PC.
 
-Os logs continuam locais e têm um comando separado para abrir a pasta. Não mande
-a pasta inteira sem uma pessoa do suporte explicar qual arquivo precisa e por
-quê.
+</Pins>
 
-## O que escrever junto
+Nada é enviado quando você aperta. O arquivo só sai do PC se você mandar pra alguém.
 
-O diagnóstico não adivinha o que você viu. Inclua três linhas no chamado:
+É um texto comum. Abra antes de mandar, se quiser conferir.
 
-1. o que você tentou fazer;
-2. a mensagem exata que apareceu;
-3. se a falha atingiu todos os destinos ou apenas um.
+## Como pedir ajuda
 
-Se houver **ID do erro** ou **ID da operação** na tela Ao vivo, copie como texto.
-Não precisa mandar print do painel inteiro.
+<Steps>
 
-## Se você abriu o arquivo e viu algo estranho
+### Conte o que aconteceu
 
-Não compartilhe. Guarde uma cópia local, feche o chamado sem anexo e informe que
-o diagnóstico parece conter um dado inesperado. Diga o nome do campo, não o
-valor.
+Três linhas bastam: o que você tentou fazer, o aviso que apareceu e se foi em todas as plataformas ou em uma só.
 
-<Callout label="Blur não protege segredo" tone="important">
-  Se for mandar um print por conta própria, corte o campo antes da captura. Não
-  confie em blur sobre stream key, token ou senha.
+### Mande pelo próprio app
+
+<Where path="Sobre" />
+
+<ContentImage baseName="corneta-about-help" />
+
+<Pins>
+
+1. Abre um pedido no GitHub já com o resumo técnico.
+2. Refaz a configuração inicial, que às vezes já resolve.
+
+</Pins>
+
+### Junte o arquivo, se pedirem
+
+O pedido no GitHub é público. Anexe só o diagnóstico, nunca a pasta de registros inteira.
+
+</Steps>
+
+<Callout tone="warning" label="Print pode vazar chave">
+
+Antes de mandar uma foto da tela, corte o campo da chave. Borrar não basta: às vezes dá pra desfazer.
+
 </Callout>
 
-Pra separar a causa antes de abrir o chamado, use o guia [por que minha live
-trava](/guides/quality/why-stream-lags).
+## Perguntas comuns
+
+<Faq>
+
+### Não tenho conta no GitHub. E agora?
+
+Ela é grátis e só pede um e-mail. Se preferir não criar, leia primeiro [por que a live trava](/guides/quality/why-stream-lags), que resolve a maior parte dos casos.
+
+### Mostrei minha chave sem querer. O que eu faço?
+
+Troque a chave na plataforma agora. [Veja como em cada uma](/guides/security/protect-stream-key).
+
+</Faq>

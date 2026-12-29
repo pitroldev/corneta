@@ -1,0 +1,192 @@
+---
+contentId: help_streamlabs_and_other_software
+title: "Usar a Corneta com Streamlabs, XSplit ou vMix"
+description: "Cole um servidor e uma chave no Streamlabs, no XSplit, no vMix ou em qualquer programa que aceite RTMP e transmita pra várias plataformas."
+summary: "A Corneta recebe vídeo de qualquer programa que transmita pra um servidor RTMP personalizado. Copie o servidor e a chave que ela mostra, cole no seu programa e, na hora da live, aperte BORA AO VIVO na Corneta antes de iniciar a transmissão nele."
+locale: pt-BR
+collection: help
+kind: help
+category: streaming-software
+slug: streamlabs-and-other-software
+translationKey: streamlabs-and-other-software
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "Streamlabs em várias plataformas sem pagar"
+related:
+  - help_automatic_obs_setup
+  - help_first_stream
+  - guide_best_obs_settings
+  - help_obs_overlay
+sources:
+  - title: "How to Stream to a New Platform with Custom RTMP, Streamlabs"
+    kind: official
+    url: https://streamlabs.com/content-hub/post/how-to-stream-new-platform-custom-ingest
+    reviewedAt: 2026-12-28
+  - title: "Setting Up Custom RTMP for Different Platforms, XSplit Support"
+    kind: official
+    url: https://support.xsplit.com/en/article/setting-up-custom-rtmp-for-different-platforms-9tjbi2/
+    reviewedAt: 2026-12-28
+  - title: "Streaming Settings, vMix User Guide"
+    kind: official
+    url: https://www.vmix.com/help29/StreamingSettings.html
+    reviewedAt: 2026-12-28
+  - title: "Streaming programs Corneta knows"
+    kind: internal
+    repoPath: src/lib/encoder.ts
+    reviewedAt: 2026-12-28
+  - title: "Program picker and by-hand steps"
+    kind: internal
+    repoPath: src/components/ObsSetup.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-obs-program-picker
+    alt: 'Escolha do programa de transmissão em Streamlabs, com o servidor e a chave pra copiar e o botão "Já colei no Streamlabs".'
+  - baseName: corneta-overlay-by-hand
+    alt: "Três passos pra pôr o overlay à mão: fonte Navegador, endereço pra copiar e tamanho 1920 por 1080."
+---
+
+O OBS a Corneta configura sozinha. Nos outros programas, são dois campos que você cola uma vez só.
+
+<Drawing name="app-path" />
+
+<Words names="obs key server rtmp encoder scene">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **RTMP** O jeito comum de mandar vídeo ao vivo de um programa pra outro. O RTMPS faz o mesmo, com proteção no caminho.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Diga qual programa você usa
+
+No passo do OBS, na configuração inicial, escolha **Streamlabs** ou **Outro programa**. Já configurou? O mesmo passo está em **Configurações**, **OBS**.
+
+<ContentImage baseName="corneta-obs-program-picker" />
+
+<Pins>
+
+1. Escolha o seu programa aqui.
+2. Copie o servidor.
+3. Copie a chave. Ela só vale entre o seu programa e a Corneta.
+4. Aperte depois de colar os dois.
+
+</Pins>
+
+### Cole no seu programa
+
+| Programa           | Onde fica                                               | Onde vai cada um                                                                                      |
+| ------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Streamlabs Desktop | **Settings**, **Stream**, **Stream to Custom Ingest**   | Em **Stream Type**, escolha **Custom Streaming Server**. Servidor em **URL**, chave em **Stream Key** |
+| XSplit Broadcaster | **Broadcast**, **Set up a new output**, **Custom RTMP** | Servidor em **RTMP URL**, chave em **Stream Key**                                                     |
+| vMix               | As configurações de streaming, em **Destination**       | Escolha **Custom RTMP Server**. Servidor em **URL**, chave em **Stream Key**                          |
+| Outro              | Procure servidor personalizado ou **Custom RTMP**       | Os mesmos dois campos                                                                                 |
+
+No Streamlabs Desktop, os campos ficam assim:
+
+<Drawing name="streamlabs-settings" />
+
+### Acerte o vídeo no programa
+
+Use estes valores como ponto de partida. São os que mais plataformas aceitam sem a Corneta precisar refazer a imagem.
+
+<Facts>
+
+- **H.264** o codificador que todas aceitam
+- **CBR** taxa de bits constante
+- **2 s** intervalo de keyframes
+- **6.000** kbps de vídeo em 1080p a 60 fps
+
+</Facts>
+
+### Entre no ar na ordem certa
+
+Aperte **BORA AO VIVO** na Corneta. Depois inicie a transmissão no seu programa. Pra encerrar, corte a live na Corneta e pare a transmissão no programa.
+
+<Drawing name="right-order" />
+
+</Steps>
+
+## O que muda sem o OBS
+
+Quase tudo funciona igual: várias plataformas, chat, alertas, JÁ VOLTO, relatório e cortes. O que depende de controlar o OBS fica por sua conta.
+
+| Recurso                              | No OBS        | Nos outros                                         |
+| ------------------------------------ | ------------- | -------------------------------------------------- |
+| Configurar a transmissão             | A Corneta faz | Você cola dois campos                              |
+| Iniciar e parar o programa           | A Corneta faz | Você aperta lá                                     |
+| Pôr o chat na tela da live           | Um botão      | Você cria uma fonte de navegador e cola o endereço |
+| Trocar cena e microfone pelo celular | Sim           | Não                                                |
+| Um recorte vertical por cena         | Sim           | Um recorte só pra tudo                             |
+
+Pra pôr o chat na live, copie o endereço aqui e cole numa fonte de navegador do seu programa:
+
+<Where path="Overlays > Mais ajustes > Endereço pra pôr à mão" />
+
+<ContentImage baseName="corneta-overlay-by-hand" />
+
+<Pins>
+
+1. Copia o endereço. Ele só abre neste PC.
+
+</Pins>
+
+[Veja o caminho inteiro](/help/chat-and-alerts/obs-browser-source-overlay).
+
+## Se der errado
+
+<Fixes>
+
+### O programa diz que não conseguiu conectar
+
+A Corneta só atende quando está esperando a imagem. Aperte **BORA AO VIVO** primeiro e só depois inicie a transmissão.
+
+### Conectou, e a plataforma não aparece
+
+Veja na tela **Ao vivo** o estado de cada uma. [O que cada estado quer dizer](/help/troubleshooting/stream-statuses).
+
+### O Streamlabs pede pra eu pagar o Multistream
+
+Esse é o recurso deles, que manda pra várias plataformas por conta própria. Com a Corneta, o Streamlabs transmite pra um lugar só, pelo **Stream to Custom Ingest**.
+
+### Minhas caixas do Streamlabs sumiram
+
+O próprio Streamlabs avisa que chat e alertas dele podem não funcionar num servidor personalizado. Na Corneta, você pode [ligar os alertas do Streamlabs](/guides/operations/chat-alerts-obs) de novo.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### A Corneta importa minhas cenas do Streamlabs?
+
+Não precisa. Suas cenas continuam no Streamlabs, e a Corneta só recebe o vídeo pronto.
+
+### Funciona com o plugin do OBS pro Streamlabs?
+
+Se você usa o OBS Studio com plugins do Streamlabs, escolha **OBS Studio**: a Corneta configura sozinha.
+
+### E uma câmera ou placa de captura que transmite RTMP?
+
+A Corneta foi feita pra receber de um programa no mesmo PC. Aparelhos na rede não são um uso testado.
+
+</Faq>

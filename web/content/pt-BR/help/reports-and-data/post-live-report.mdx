@@ -1,8 +1,8 @@
 ---
 contentId: help_post_live_report
-title: "Como ler e exportar o relatório pós-live"
-description: "Entenda resumo, diagnóstico, audiência, chat e linha do tempo e baixe os dados da live em formatos seguros."
-summary: "Abra Relatórios e escolha uma live. Comece pelo diagnóstico, confirme o minuto nos gráficos e baixe o formato adequado; a causa mostrada é uma hipótese baseada nas métricas disponíveis."
+title: "Relatório da live: o que cada número quer dizer"
+description: "Audiência, chat, melhores momentos e a causa dos travamentos de cada live, num relatório que fica no seu PC. Aprenda a ler, guardar e baixar."
+summary: "Abra Relatórios e escolha uma live. No topo ficam pico, média, seguidores e mensagens. O gráfico mostra quando chegou gente, e Momentos aponta os melhores trechos. Pra entender uma travada, abra A transmissão, que diz a causa mais provável."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,72 +14,155 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-12
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
-reviewIntervalDays: 180
+reviewIntervalDays: 90
 experimental: false
-primaryQuery: relatório pós live Corneta
+primaryQuery: "relatório da live com audiência e chat"
 related:
+  - help_recording_and_clips
   - guide_analyze_stream_drop
   - help_stream_metrics
-  - help_export_safe_diagnostic
+  - help_year_in_review
 sources:
-  - title: Corneta report renderer and exports
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src/screens/ReportsScreen.tsx
-    reviewedAt: 2026-12-20
-  - title: Corneta report analysis
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Report analysis"
     kind: internal
     repoPath: src/lib/report.ts
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
+  - title: "Report screen"
+    kind: internal
+    repoPath: src/screens/reports/ReportDetail.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-post-live-report
-    alt: "Relatório pós-live com pico de viewers, média, mensagens, seguidores e inscrições."
-    caption: "O resumo mostra o tamanho da live; o diagnóstico e a linha do tempo explicam onde investigar."
+  - baseName: corneta-report-list
+    alt: 'Tela "Suas lives" com busca, a última live em destaque, a retrospectiva do ano e as lives antigas.'
+  - baseName: corneta-report-live
+    alt: "Relatório de uma live com pico, média, seguidores e mensagens, gráfico de público, momentos e as partes que se abrem."
+  - baseName: corneta-report-technical
+    alt: "Parte técnica do relatório: a frase que diz o que aconteceu e o gráfico de taxa de bits com o trecho ruim marcado."
+  - baseName: corneta-report-download
+    alt: "Menu Baixar com momentos pro editor, capítulos do YouTube, planilha dos momentos e relatório inteiro."
 ---
 
-## Abra a live certa
+A Corneta monta o relatório sozinha quando a live acaba. Ele fica no seu PC, em **Relatórios**.
 
-1. Entre em **Relatórios**.
-2. Escolha a data e o horário.
-3. Confira plataformas, duração e modo de qualidade.
-4. Leia o aviso de diagnóstico antes dos gráficos.
+<ContentImage baseName="corneta-report-list" />
 
-<ContentImage baseName="corneta-post-live-report" />
+<Pins>
 
-Pico e média de audiência, mensagens e alertas só aparecem quando aquela fonte entregou dados. Ausência não vira zero inventado.
+1. Procura por título, jogo ou data.
+2. A sua última live. Clique pra abrir o relatório.
+3. O [resumo do ano](/help/reports-and-data/year-in-review), quando fica pronto.
+4. Apaga aquela live.
 
-Quando há mais de uma live salva, alterne para a visão de tendências no topo de **Relatórios** para comparar tempo no ar, pico, audiência média, ritmo do chat e saúde entre as últimas transmissões.
+</Pins>
 
-## Exporte clipes da gravação
+<Words names="obs moment lost encoder source">
 
-Os marcadores manuais têm prioridade. Sem marcadores, a Corneta pode sugerir até cinco momentos da live inteira. Com o chat gravado, ela procura pessoas diferentes reagindo juntas ou pedindo um clipe. Sem o texto do chat, procura aumentos sustentados no volume de mensagens. Uma live tranquila pode ficar sem sugestões.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Momento** Uma marca que você faz na hora, pra achar aquele trecho depois.
+- **Quadro perdido** Uma imagem que não chegou, ou que não ficou pronta a tempo. Muitas seguidas viram uma travada.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **Fonte** Cada peça de uma cena do OBS: o jogo, a câmera, uma imagem.
 
-Abra a prévia de uma reação para ver até 30 segundos do que aconteceu antes. Se a lista também tiver outros eventos, escolha **Só sugestões** para selecionar os picos do chat. O corte padrão das reações inclui 30 segundos antes do pico e 15 segundos depois. Confira o tempo e ajuste o enquadramento de cada clipe vertical antes de exportar.
+</Words>
 
-## Leia o diagnóstico como hipótese
+## O que tem no relatório
 
-A Corneta cruza CPU, GPU, estatísticas do OBS e estado dos destinos. Ela pode dizer “engasgo rápido de encoding” porque os contadores mudaram juntos; não enxerga roteador, computador de quem assistiu ou toda falha da plataforma.
+<ContentImage baseName="corneta-report-live" />
 
-## Baixe o formato certo
+<Pins>
 
-- **HTML**: relatório legível para abrir ou anexar.
-- **CSV**: tabela para comparar lives.
-- **JSON**: dados estruturados para análise técnica.
-- **Recap**: imagem pronta para compartilhar, depois de revisar.
+1. Guarda esta live. Ela não é apagada quando chegarem outras.
+2. Faz uma imagem com os seus números.
+3. Baixa os momentos, os capítulos ou o relatório inteiro.
+4. Os melhores trechos. Clique em um pra ver no gráfico.
+5. O vídeo e o chat, se você [gravou a live](/help/reports-and-data/recording-and-clips).
+6. Os detalhes técnicos.
 
-## Se os números parecem errados
+</Pins>
 
-| Sintoma                           | Verifique                | Explicação provável                         |
-| --------------------------------- | ------------------------ | ------------------------------------------- |
-| audiência ausente                 | conexão das contas       | fonte não forneceu amostras                 |
-| seguidores diferentes do painel   | período e atribuição     | eventos externos podem não ter canal seguro |
-| gráfico termina cedo              | horário de encerramento  | sessão ou app foi interrompido              |
-| causa não bate com o que você viu | minuto e outras métricas | correlação incompleta                       |
+## Os números do topo
 
-Antes de compartilhar, confira nomes de canal, mensagens e qualquer dado pessoal. Para suporte técnico, prefira o [diagnóstico seguro](/help/reports-and-data/export-safe-diagnostic).
+| Número         | O que ele conta                                         |
+| -------------- | ------------------------------------------------------- |
+| **No pico**    | O maior público ao mesmo tempo, somando as plataformas. |
+| **Em média**   | Quanta gente tinha, na média da live inteira.           |
+| **Seguidores** | Quem entrou, já sem contar quem saiu.                   |
+| **Mensagens**  | Tudo o que foi dito, em todos os chats.                 |
+
+O pico e a média contam coisas diferentes:
+
+<Drawing name="peak-and-average" />
+
+A porcentagem ao lado do número compara com o seu normal, que é a média das suas lives anteriores.
+
+<Callout tone="note" label="Faltou algum número?">
+
+Nem toda plataforma informa o público. Quando ela não informa, fica fora da soma. O relatório não troca a falta de dado por zero.
+
+</Callout>
+
+## Por que a live travou
+
+Abra **A transmissão**. A primeira linha dá a resposta curta.
+
+<ContentImage baseName="corneta-report-technical" />
+
+<Pins>
+
+1. O que aconteceu, em uma frase.
+2. O trecho ruim, marcado no gráfico.
+
+</Pins>
+
+| O relatório diz                                   | Comece por aqui                                               |
+| ------------------------------------------------- | ------------------------------------------------------------- |
+| **O OBS demorou para montar a imagem**            | Desligue fontes e filtros que não aparecem na cena            |
+| **O OBS não conseguiu preparar todos os quadros** | [Alivie a codificação](/guides/quality/why-stream-lags)       |
+| **A internet até as plataformas oscilou**         | [Meça a internet](/help/quality/test-upload) antes da próxima |
+| **O vídeo parou de chegar do OBS**                | Veja se o OBS fechou ou parou de transmitir                   |
+
+Cada causa vem com o motivo e com um jeito de confirmar. Trate como pista: a Corneta não enxerga o seu roteador nem o celular de quem assiste. [Passo a passo pra investigar uma queda](/guides/operations/analyze-stream-drop).
+
+## Baixe o que precisar
+
+<ContentImage baseName="corneta-report-download" />
+
+- **Momentos pro editor** vira marcadores no DaVinci Resolve.
+- **Capítulos do YouTube** copia a lista pra descrição do vídeo. Precisa de 3 momentos, com 10 segundos entre eles.
+- **Planilha dos momentos** abre no Excel, uma linha por momento.
+- **Relatório inteiro** sai como página, planilha ou dados.
+
+Vai mandar pra um patrocinador? No relatório inteiro, marque **Sem nomes de espectadores**.
+
+## Perguntas comuns
+
+<Faq>
+
+### Por quanto tempo o relatório fica guardado?
+
+A Corneta guarda os 50 últimos. Quando um sai, o resumo dele continua. Pra nunca perder um, aperte **Guardar**.
+
+### Por que o público aparece vazio?
+
+A contagem vem da conta conectada ou do chat ligado na Corneta. Sem os dois, não há de onde tirar o número.
+
+### Os seguidores não batem com os alertas. Está errado?
+
+Não. O número vem da plataforma e já desconta quem deixou de seguir durante a live.
+
+### Apaguei sem querer. Dá pra voltar?
+
+Dá, por alguns segundos. Aperte **Desfazer** no aviso que aparece.
+
+</Faq>

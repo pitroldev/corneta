@@ -1,8 +1,8 @@
 ---
 contentId: guide_horizontal_vertical_live_en
 title: "How to stream horizontal and vertical at the same time"
-description: "Set up one 16:9 output and one 9:16 output, choose the vertical framing and work out the extra re-encoding cost before you go live."
-summary: "To stream in both formats, keep the main signal in 16:9 and re-encode the vertical destination with a 9:16 crop. Copying the horizontal picture to a vertical platform usually produces bars, a wrong crop or a rejected stream."
+description: "Send a wide stream to computers and a vertical one to phones at the same time. How it works on Twitch, YouTube, TikTok and Instagram."
+summary: "YouTube already makes the vertical version by itself. Twitch takes both through Dual Format, with OBS 32 and a plugin. On TikTok and Instagram, Corneta crops your wide picture and sends it vertical while the other platforms get the wide one. Each extra version uses more of your PC and more internet."
 locale: en
 collection: guides
 kind: guide
@@ -10,112 +10,170 @@ category: multistream
 slug: horizontal-and-vertical-live
 translationKey: horizontal-and-vertical-live
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-20
-reviewedAt: 2026-11-20
-productVersion: 0.17.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.2.1
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: stream horizontal and vertical at the same time
+primaryQuery: "stream horizontal and vertical at the same time"
 related:
-  - guide_resolution_and_fps_en
+  - guide_tiktok_live_from_pc_en
+  - guide_instagram_live_from_pc_en
+  - guide_vertical_clips_from_stream_en
   - guide_copy_vs_transcode_en
-  - help_quality_modes_en
 sources:
-  - title: Twitch Dual Format Streaming
+  - title: "Dual Format Streaming on Twitch, Twitch Help"
     kind: official
     url: https://help.twitch.tv/s/article/dual-format-vertical-video
-    reviewedAt: 2026-10-18
-  - title: YouTube Get started with live streaming
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/2474026
-    reviewedAt: 2026-10-18
-  - title: Corneta reframe editor
+    reviewedAt: 2026-12-28
+  - title: "Aitum Vertical releases"
+    kind: primary
+    url: https://github.com/Aitum/obs-vertical-canvas/releases
+    reviewedAt: 2026-12-28
+  - title: "How to Go LIVE on TikTok, TikTok LIVE Creator Networks"
+    kind: official
+    url: https://www.tiktok.com/live/creator-networks/en/blog/how-to-go-live-on-tiktok
+    reviewedAt: 2026-12-28
+  - title: "Vertical framing in the app"
     kind: internal
     repoPath: src/components/ReframeEditor.tsx
-    reviewedAt: 2026-11-20
-  - title: Corneta platform presets
-    kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-10-18
-  - title: Corneta quality modes
-    kind: internal
-    repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-11-20
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-vertical-target-settings-en
-    alt: "Vertical TikTok destination on Corneta's Platforms screen, with the ingest URL and the Frame the 9:16 action."
-    caption: "A vertical destination needs re-encoding and its own framing; it shouldn't get a blind copy of the 16:9."
-  - baseName: corneta-vertical-reframe-editor-en
-    alt: "Corneta's vertical framing editor with a 9:16 area, a zoom control and a preview of the result."
-    caption: "With a frame grabbed from OBS, the editor shows which strip of the horizontal frame goes into the 720×1280."
+  - baseName: corneta-platform-upright-en
+    alt: "TikTok open with the server address, the saved key, the upright picture and the Frame button."
+  - baseName: corneta-vertical-frame-en
+    alt: "The editor that crops the upright picture: yellow box on the game, green box on the camera, one crop per OBS scene and the phone preview."
 ---
 
-## Build two outputs, not two improvised streams
+On a computer, your stream shows up wide. On a phone, it fills the screen when it's vertical. You can send both at once.
 
-Use OBS in 16:9 as the main source. In Corneta, leave Quality on **Smart**: it copies Twitch, Kick and YouTube when the signal already fits and re-encodes the upright 9:16 destination on its own. Just don't force **Copy** on that destination or use **Straight up**: then the video goes out sideways and either comes out wrong or doesn't get in at all.
+<Drawing name="vertical-crop" />
 
-<ContentImage baseName="corneta-vertical-target-settings-en" />
+<Words names="obs scene vertical redo upload key">
 
-The vertical destination uses an encoder session and more upload. The format doesn't come from rotating the picture: it comes from choosing what stays inside the narrow frame.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Vertical and wide** Vertical (9:16) is the shape of a phone, like on TikTok. Wide (16:9) is the shape of a TV or monitor.
+- **Converting (re-encoding)** Opening the video and compressing it again, to change its size or shape. It uses your PC and loses a little quality.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
 
-On YouTube, the platform itself creates a 9:16 version of your horizontal stream by default, with a center crop or other layouts, when you stream through Live Control Room. Decide before going live: YouTube doesn't let you add the vertical version after the stream has started.
+</Words>
 
-## Choose the framing
+## Who makes the vertical version
 
-1. Add TikTok or Instagram in **Platforms**. They're Corneta's upright destinations, still marked as experimental.
-2. Enter the URL and key provided by the platform's dashboard.
-3. Open **Frame the 9:16** and click **Grab a frame from OBS** to see your real scene. Grabbing a frame works while OBS is live; if you don't move anything, the center crop is used.
-4. Position the 9:16 strip over your face, camera, scoreboard or the main action.
-5. Adjust the zoom without cutting off essential text.
-6. Save and check the result with real movement.
+| Platform             | Who crops the picture      | What you need                                      |
+| -------------------- | -------------------------- | -------------------------------------------------- |
+| YouTube              | YouTube itself             | nothing: in the Live Control Room, it's already on |
+| Twitch               | your OBS, with Dual Format | OBS 32 or newer and a plugin                       |
+| TikTok and Instagram | Corneta                    | your account's address and key                     |
 
-<ContentImage baseName="corneta-vertical-reframe-editor-en" />
+## TikTok and Instagram, with Corneta
 
-### Camera on top, game below
+<Steps>
 
-If your webcam sits in a corner of the scene, pick **Camera + game** at the top of the editor. Two boxes show up: drag the green one onto your camera and the yellow one onto the part of the game that matters. In the vertical output, the camera goes on top and the game below, with no plugin or extra scene in OBS.
+### Paste the address and the key
 
-The zoom applies to the selected box, and **Camera height** sets how much of the vertical output it takes, from 25% to 50%. You can go back to **One frame** whenever you like without losing the camera crop.
+<Where path="Platforms > TikTok" />
 
-The editor is manual. Corneta doesn't promise auto-reframing and doesn't follow a person on its own. If the focus moves around a lot during the stream, set up a layout that stays readable in the center or use a separate vertical canvas.
+<ContentImage baseName="corneta-platform-upright-en" />
 
-### Or send a separate vertical canvas
+<Pins>
 
-If you already build a 9:16 scene in OBS with a plugin such as Aitum Vertical, open the vertical destination in **Platforms** and switch **Video source** from **Crop from main OBS** to **Separate vertical canvas**. Corneta shows a second local RTMP server and stream key (ending in `_vertical`) to paste into the plugin.
+1. The server address, which comes with the key.
+2. The key. It can change with every stream.
+3. Opens the screen that crops the picture.
+4. Checks whether the server answers.
 
-In **Smart** mode, Corneta copies that vertical feed straight to TikTok or Instagram with no extra crop or re-encode. If the second canvas is off when you go live, your horizontal platforms still stay on air while Corneta waits for the vertical signal.
+</Pins>
 
-## What fits in the center
+### Choose what shows
 
-A 9:16 crop of a 16:9 frame throws away a good part of the sides. Before you stream:
+<ContentImage baseName="corneta-vertical-frame-en" />
 
-- move your webcam and important captions to the center zone, or use **Camera + game** to bring the webcam in from a corner;
-- avoid scoreboards pinned to the corners;
-- don't use small text designed only for horizontal 1080p;
-- test the game's menus, map and HUD;
-- check the overlay on a phone, not just on your monitor.
+<Pins>
 
-## What it costs your machine
+1. **Camera + game** stacks the two. **One frame** crops a single piece.
+2. Drag the green box over your camera.
+3. Drag the yellow one over the part of the game that matters.
+4. Each OBS scene can have its own crop.
+5. Shows where the phone's buttons sit, so you don't hide anything under them.
 
-A vertical output has to scale and re-encode. With **Camera + game**, both crops come out of the same encode, but they're done on the processor, even with an NVIDIA card; check your machine's usage in a test stream. If OBS already uses the GPU encoder, confirm how many simultaneous sessions your driver supports. Corneta sends the vertical output at 720×1280 and 30 FPS. What you can raise is the bitrate, from **Standard** to **Sharp** in the fine-tuning on the **Quality** screen, and only after a stable test stream.
+</Pins>
 
-<Callout label="Twitch Dual Format is a different flow" tone="note">
-  Twitch has rolled out Dual Format to all streamers. On OBS 32 or newer, it
-  uses Enhanced Broadcasting with a vertical canvas, such as the one from the
-  Aitum Vertical plugin. It's a separate flow between OBS and Twitch. Don't
-  confuse this feature with sending an independent vertical RTMP output to
-  another platform.
+### Go live as usual
+
+In **Smart** mode, Corneta only converts the vertical platform. The others get the wide picture, just as it left OBS.
+
+</Steps>
+
+<Callout tone="limit" label="The crop stays put">
+
+Corneta doesn't follow your face or the game. When the OBS scene changes, the crop of that scene comes in with it.
+
 </Callout>
 
-If the preview stutters, follow the order in the guide to [multistreaming on a low-end PC](/en/guides/quality/multistream-low-end-pc).
+## What it costs
+
+<Facts>
+
+- **1 more video** for your graphics card to compress, at 720 × 1280 and 30 FPS.
+- **3 Mbps** more upload on TikTok, or 2.5 on Instagram.
+
+</Facts>
+
+Already have a vertical scene in OBS, made with [Aitum Vertical](https://github.com/Aitum/obs-vertical-canvas/releases)? Under **More settings**, choose **From a second OBS canvas**. The picture goes out as it is, with no crop from Corneta.
+
+## On Twitch, with Dual Format
+
+People holding their phone upright see the vertical version. When they turn it, they see the wide one.
+
+<Drawing name="dual-format" />
+
+The path in [Twitch's guide](https://help.twitch.tv/s/article/dual-format-vertical-video) is this:
+
+1. Install the Aitum Vertical plugin and reopen OBS.
+2. In the stream settings, turn on Enhanced Broadcasting and pick Aitum Vertical as the additional canvas.
+3. Build a vertical scene for each scene you use and link one to the other.
+
+Twitch asks for at least 12.5 Mbps of upload in this mode. It goes from OBS straight to Twitch, so it doesn't work together with Corneta, which gets the picture in Twitch's place.
+
+## What fits on a vertical screen
+
+<Drawing name="phone-safe" />
+
+Make the text people need to read bigger too, because small letters disappear on a phone. And open the stream on your own phone before you trust the framing.
+
+## Common questions
+
+<Faq>
+
+### Does the vertical version lose quality?
+
+It loses a little, because it's cropped and compressed again. On a small screen, that shows less.
+
+### Can I turn off YouTube's vertical version?
+
+Yes. In the Live Control Room, open the vertical preview and turn it off. Decide beforehand: once the stream is on air, you can't add it.
+
+### Do I need two cameras?
+
+No. Both versions come from the same OBS scene.
+
+### Can I do only the vertical stream?
+
+You can. Leave on only the platforms that take it vertical. [See TikTok LIVE from your PC](/en/guides/multistream/tiktok-live-from-pc).
+
+</Faq>

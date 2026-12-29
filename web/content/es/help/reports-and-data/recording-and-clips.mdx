@@ -1,0 +1,191 @@
+---
+contentId: help_recording_and_clips_es
+title: "Cómo grabar el stream y cortar los mejores momentos"
+description: "Activa la grabación, marca los momentos con un toque y guarda los clips en horizontal o vertical, sin abrir un editor de video. Todo se queda en tu PC."
+summary: "En Ajustes, Grabación, activa Grabar el video. Durante el stream, pulsa Marcar momento cuando pase algo bueno. Al final, Corneta muestra los mejores tramos. Arrastra las puntas, elige horizontal o vertical y guarda en tu carpeta de videos."
+locale: es
+collection: help
+kind: help
+category: reports-and-data
+slug: recording-and-clips
+translationKey: recording-and-clips
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "cómo grabar el stream y hacer clips"
+related:
+  - guide_vertical_clips_from_stream_es
+  - help_post_live_report_es
+  - help_phone_deck_es
+  - help_shortcuts_es
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Clip export"
+    kind: internal
+    repoPath: src-tauri/src/clips.rs
+    reviewedAt: 2026-12-28
+  - title: "Recorder"
+    kind: internal
+    repoPath: src-tauri/src/recorder/domain.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-recording-settings-es
+    alt: "Los ajustes de Grabación: grabar video y chat, guardar hasta 20 GB, elegir la carpeta y probar por 5 segundos."
+  - baseName: corneta-clip-cutter-es
+    alt: "El cortador con la tira del video, los dos extremos que marcan el corte, los formatos horizontal y vertical y el botón para guardar."
+  - baseName: corneta-clip-upright-es
+    alt: "El cortador en formato vertical: un recuadro alrededor de la cámara, otro alrededor del juego y, a la derecha, el clip listo para teléfono con la cámara arriba."
+  - baseName: corneta-clip-several-es
+    alt: "La ventana de cortes con la lista de cortes sugeridos, la vista previa de uno y el botón que los guarda todos juntos."
+---
+
+Graba el stream y separa los mejores tramos sin abrir un editor de video.
+
+<Drawing name="live-to-clip" />
+
+<Words names="obs clip moment vertical bitrate">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Clip** Un trozo corto del stream, separado para publicar.
+- **Momento** Una marca que haces al instante, para encontrar ese tramo después.
+- **Vertical y horizontal** Vertical (9:16) es la forma del teléfono, como en TikTok. Horizontal (16:9) es la del televisor y el monitor.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### Activa la grabación antes del stream
+
+<Where path="Ajustes > Grabación" />
+
+<ContentImage baseName="corneta-recording-settings-es" />
+
+<Pins>
+
+1. Graba el mismo video que sale de OBS.
+2. Graba el chat, para verlo junto con el video.
+3. Cuánto espacio usar. Cuando se llena, sale la más antigua.
+4. Dónde quedan los videos.
+5. Graba 5 segundos y los reproduce, para que veas que funciona.
+
+</Pins>
+
+### Marca los buenos momentos en vivo
+
+Pulsa **Marcar momento** en la pantalla **En vivo** o en el [teléfono](/es/help/during-the-stream/phone-deck). ¿Se te olvidó? Puedes marcar después, al volver a ver el stream. Corneta también busca tramos en los que el chat reaccionó.
+
+### Corta cuando termine el stream
+
+En la pantalla final, pulsa **Cortar estos 3**. O abre el stream en **Informes** y pulsa las tijeras en el momento que quieras.
+
+<ContentImage baseName="corneta-clip-cutter-es" />
+
+<Pins>
+
+1. Arrastra para cambiar el inicio.
+2. Arrastra para cambiar el final.
+3. Reproduce solo el clip.
+4. Cambia a video vertical, con tu cámara arriba.
+5. Guarda en la carpeta de videos de tu PC.
+
+</Pins>
+
+</Steps>
+
+## Dónde empieza el clip
+
+El punto de partida depende de qué creó el momento. Siempre puedes arrastrar las puntas.
+
+<Drawing name="clip-window" />
+
+## Clips verticales, para el teléfono
+
+TikTok, Reels y Shorts piden video vertical. Corneta busca tu cámara y arma las dos partes:
+
+<ContentImage baseName="corneta-clip-upright-es" />
+
+<Pins>
+
+1. Elige **Vertical**.
+2. Tu cámara. Arrastra para ajustarla.
+3. El trozo del juego.
+4. Así se ve en el teléfono.
+
+</Pins>
+
+[Clips verticales, paso a paso](/es/guides/operations/vertical-clips-from-stream).
+
+## Varios clips a la vez
+
+<ContentImage baseName="corneta-clip-several-es" />
+
+Marca los que valen la pena y guárdalos todos juntos. Los momentos muy cercanos se vuelven un solo clip.
+
+## Cuánto espacio ocupa la grabación
+
+Corneta guarda el video de OBS sin rehacerlo, así que el tamaño depende de la tasa de bits que uses ahí.
+
+<Drawing name="space-per-live" />
+
+El límite de fábrica es 20 GB. Los streams que marques con **Guardar** no se borran.
+
+## Si algo sale mal
+
+<Fixes>
+
+### La grabación no empezó
+
+Mira si el disco tiene espacio. Con poco espacio libre, Corneta no empieza a grabar. Pulsa **Probar** para confirmar que la carpeta funciona.
+
+### El clip empezó unos segundos antes
+
+Pasa con clips hechos durante el stream, de más de 10 minutos o de video en HDR. En esos casos Corneta copia el video sin rehacerlo, y solo se puede cortar en puntos fijos.
+
+### El clip vertical no encontró mi cámara
+
+Arrastra el recuadro hasta ella. También puedes pulsar **Buscar mi cámara** otra vez.
+
+### El video no se reproduce en el informe
+
+Abre la carpeta y reprodúcelo en otro programa, como VLC. El archivo sigue entero.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Grabar le pesa al PC?
+
+No. El video ya viene listo de OBS, y Corneta solo lo escribe en el disco.
+
+### ¿Tengo que grabar también en OBS?
+
+No hace falta. Graba en OBS solo si quieres una copia con más calidad que la del stream.
+
+### ¿Puedo cortar con el stream al aire?
+
+Sí, solo en video horizontal. El clip vertical espera a que termine el stream.
+
+### ¿Se sube algo a internet?
+
+No. La grabación y los clips se quedan en tu PC hasta que los publiques.
+
+</Faq>

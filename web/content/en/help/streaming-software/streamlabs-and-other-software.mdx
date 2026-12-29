@@ -1,0 +1,192 @@
+---
+contentId: help_streamlabs_and_other_software_en
+title: "Use Corneta with Streamlabs, XSplit or vMix"
+description: "Paste one server and one key into Streamlabs, XSplit, vMix or any app that takes RTMP, and stream to several platforms at once."
+summary: "Corneta takes video from any app that can stream to a custom RTMP server. Copy the server and the key it shows, paste them into your app and, when it's time to stream, press GO LIVE in Corneta before you start the stream there."
+locale: en
+collection: help
+kind: help
+category: streaming-software
+slug: streamlabs-and-other-software
+translationKey: streamlabs-and-other-software
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "Streamlabs multistream without paying"
+related:
+  - help_automatic_obs_setup_en
+  - help_first_stream_en
+  - guide_best_obs_settings_en
+  - help_obs_overlay_en
+sources:
+  - title: "How to Stream to a New Platform with Custom RTMP, Streamlabs"
+    kind: official
+    url: https://streamlabs.com/content-hub/post/how-to-stream-new-platform-custom-ingest
+    reviewedAt: 2026-12-28
+  - title: "Setting Up Custom RTMP for Different Platforms, XSplit Support"
+    kind: official
+    url: https://support.xsplit.com/en/article/setting-up-custom-rtmp-for-different-platforms-9tjbi2/
+    reviewedAt: 2026-12-28
+  - title: "Streaming Settings, vMix User Guide"
+    kind: official
+    url: https://www.vmix.com/help29/StreamingSettings.html
+    reviewedAt: 2026-12-28
+  - title: "Streaming programs Corneta knows"
+    kind: internal
+    repoPath: src/lib/encoder.ts
+    reviewedAt: 2026-12-28
+  - title: "Program picker and by-hand steps"
+    kind: internal
+    repoPath: src/components/ObsSetup.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-obs-program-picker-en
+    alt: "Choosing Streamlabs as the streaming program, with the server and key to copy and the button that says they were pasted."
+  - baseName: corneta-overlay-by-hand-en
+    alt: "Three steps to add the overlay by hand: a Browser source, the address to copy and the 1920 by 1080 size."
+---
+
+Corneta sets OBS up by itself. In other apps, there are two boxes you paste into, just once.
+
+<Drawing name="app-path" />
+
+<Words names="obs key server rtmp encoder scene">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
+- **RTMP** The common way to send live video from one program to another. RTMPS does the same, with the path protected.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Say which app you use
+
+In the OBS step of the first-time setup, pick **Streamlabs** or **Another app**. Already set up? The same step is in **Settings**, **OBS**.
+
+<ContentImage baseName="corneta-obs-program-picker-en" />
+
+<Pins>
+
+1. Pick your app here.
+2. Copy the server.
+3. Copy the key. It only works between your app and Corneta.
+4. Press after pasting both.
+
+</Pins>
+
+### Paste them into your app
+
+| App                | Where it is                                             | What goes where                                                                                   |
+| ------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Streamlabs Desktop | **Settings**, **Stream**, **Stream to Custom Ingest**   | Under **Stream Type**, pick **Custom Streaming Server**. Server in **URL**, key in **Stream Key** |
+| XSplit Broadcaster | **Broadcast**, **Set up a new output**, **Custom RTMP** | Server in **RTMP URL**, key in **Stream Key**                                                     |
+| vMix               | The streaming settings, under **Destination**           | Pick **Custom RTMP Server**. Server in **URL**, key in **Stream Key**                             |
+| Another one        | Look for a custom server or **Custom RTMP** option      | The same two boxes                                                                                |
+
+In Streamlabs Desktop, the boxes look like this:
+
+<Drawing name="streamlabs-settings" />
+
+### Set the video in your app
+
+Use these values as a starting point. They are what most platforms take without Corneta having to convert the picture.
+
+<Facts>
+
+- **H.264** the encoder every platform takes
+- **CBR** constant bitrate
+- **2 s** keyframe interval
+- **6,000** kbps of video at 1080p and 60 fps
+
+</Facts>
+
+### Go live in the right order
+
+Press **GO LIVE** in Corneta. Then start the stream in your app. To finish, end the stream in Corneta and stop it in the app.
+
+<Drawing name="right-order" />
+
+</Steps>
+
+## What changes without OBS
+
+Almost everything works the same: several platforms, chat, alerts, BE RIGHT BACK, reports and clips. What depends on controlling OBS is left to you.
+
+| Feature                               | In OBS          | In other apps                                     |
+| ------------------------------------- | --------------- | ------------------------------------------------- |
+| Setting up the stream                 | Corneta does it | You paste two boxes                               |
+| Starting and stopping the app         | Corneta does it | You press it there                                |
+| Putting chat on the stream            | One button      | You create a browser source and paste the address |
+| Changing scene and mic from the phone | Yes             | No                                                |
+| One vertical crop per scene           | Yes             | One crop for everything                           |
+
+To put chat on the stream, copy the address here and paste it into a browser source in your app:
+
+<Where path="Overlays > More settings > Address to add by hand" />
+
+<ContentImage baseName="corneta-overlay-by-hand-en" />
+
+<Pins>
+
+1. Copies the address. It only opens on this PC.
+
+</Pins>
+
+[See the whole path](/en/help/chat-and-alerts/obs-browser-source-overlay).
+
+## If something goes wrong
+
+<Fixes>
+
+### The app says it couldn't connect
+
+Corneta only answers when it's waiting for the picture. Press **GO LIVE** first, and only then start the stream.
+
+### It connected and the platform doesn't show up
+
+Look at the state of each one on the **Live** screen. [What each state means](/en/help/troubleshooting/stream-statuses).
+
+### Streamlabs asks me to pay for Multistream
+
+That's their own feature, which sends to several platforms by itself. With Corneta, Streamlabs streams to a single place, through **Stream to Custom Ingest**.
+
+### My Streamlabs boxes are gone
+
+Streamlabs itself warns that its chat and alerts may not work on a custom server. In Corneta, you can [turn on Streamlabs alerts](/en/guides/operations/chat-alerts-obs) again.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Does Corneta import my Streamlabs scenes?
+
+There's no need. Your scenes stay in Streamlabs, and Corneta only gets the finished video.
+
+### Does it work with the Streamlabs plugin for OBS?
+
+If you use OBS Studio with Streamlabs plugins, pick **OBS Studio**: Corneta sets it up by itself.
+
+### What about a camera or capture box that streams RTMP?
+
+Corneta was made to take video from an app on the same PC. Devices on the network aren't a tested use.
+
+</Faq>

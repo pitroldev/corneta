@@ -1,8 +1,8 @@
 ---
 contentId: guide_protect_stream_key_es
-title: "¿La clave de transmisión es una contraseña? RTMP y seguridad"
-description: "Aprende por qué una clave de transmisión autoriza un stream en tu canal, cuándo usar RTMPS y qué hacer después de que una clave quedó expuesta."
-summary: "Trata tu clave de transmisión como una contraseña: quien la tenga puede transmitir en tu canal. Prefiere RTMPS, guarda las credenciales en la bóveda del sistema y restablece la clave en cuanto sospeches que quedó expuesta."
+title: "¿Se filtró tu clave de transmisión? Qué hacer, en orden"
+description: "La clave de transmisión es una contraseña: quien tiene la tuya sale en vivo en tu canal. Mira cómo cambiarla en cada plataforma y cómo no mostrarla."
+summary: "La clave de transmisión funciona como una contraseña. Quien tiene la tuya puede salir en vivo en tu canal. Si apareció en un stream o en una captura, genera otra en la página de la plataforma, pégala en tu programa y solo después borra el video. Difuminar la imagen no basta."
 locale: es
 collection: guides
 kind: guide
@@ -10,74 +10,180 @@ category: security
 slug: protect-stream-key
 translationKey: protect-stream-key
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: la clave de transmisión es una contraseña
+primaryQuery: "la clave de transmisión es una contraseña"
 related:
   - help_streaming_keys_and_urls_es
   - help_export_safe_diagnostic_es
+  - help_sign_in_accounts_es
   - guide_simulcasting_rules_es
 sources:
-  - title: Twitch Stream Key FAQ
+  - title: "Twitch Stream Key FAQ"
     kind: official
-    url: https://help.twitch.tv/s/article/twitch-stream-key-faq?language=en_US
-    reviewedAt: 2026-08-01
-  - title: YouTube Manage live stream settings
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq
+    reviewedAt: 2026-12-28
+  - title: "Manage live stream settings, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/9854503?hl=en
-    reviewedAt: 2026-08-01
-  - title: YouTube Encrypt your stream using RTMPS
+    url: https://support.google.com/youtube/answer/9854503
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
     kind: official
-    url: https://support.google.com/youtube/answer/10349430?hl=en
-    reviewedAt: 2026-08-01
-  - title: Corneta native key vault
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "obs-multi-rtmp releases"
+    kind: primary
+    url: https://github.com/sorayuki/obs-multi-rtmp/releases
+    reviewedAt: 2026-12-28
+  - title: "Where Corneta keeps the keys"
     kind: internal
     repoPath: src-tauri/src/keys.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-key-setup-es
-    alt: "Tarjeta de una plataforma en Corneta con los campos de URL y clave llenos con datos ficticios."
-    caption: "La URL ubica el servidor. La clave autoriza el canal y se queda en la bóveda de tu sistema."
+  - baseName: corneta-platform-key-paste-es
+    alt: "Facebook sin clave, con el campo para pegarla, un enlace que muestra dónde está la clave y el atajo para pegar y guardar."
+  - baseName: corneta-platform-account-es
+    alt: "YouTube con la cuenta conectada, con botones para usar una clave y para salir de la cuenta."
 ---
 
-## La clave autoriza el stream
+La clave de transmisión es una contraseña de tu canal. Esto es lo que alguien puede hacer con ella:
 
-Una clave de transmisión no es la contraseña de tu cuenta, pero merece el mismo cuidado. Twitch la define como la autorización que identifica tu canal en la ingesta. En YouTube, vincula el encoder con el stream que elegiste.
+<Drawing name="key-powers" />
 
-<ContentImage baseName="corneta-platform-key-setup-es" />
+<Words names="key server obs vault rtmp">
 
-Corneta guarda las claves en el Administrador de credenciales de Windows, en el Llavero de macOS y en un llavero con Secret Service en Linux.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Servidor** La dirección a la que va el video.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Bóveda del sistema** El lugar de Windows, Mac o Linux que guarda contraseñas con protección.
+- **RTMP** La forma común de enviar video en vivo de un programa a otro. RTMPS hace lo mismo, con el camino protegido.
 
-Quien consiga esa clave puede intentar enviar video a tu canal sin conocer tu contraseña. Por eso nunca va en una captura, un registro pegado, una copia de seguridad de los ajustes ni un pedido de soporte.
+</Words>
 
-## RTMP y RTMPS
+## ¿Apareció la clave? Sigue este orden
 
-RTMP lleva la señal hasta la ingesta. RTMPS agrega TLS en ese camino. YouTube recomienda RTMPS porque el envío queda cifrado hasta la infraestructura de la plataforma. Cuando el panel ofrezca los dos, prefiere `rtmps://`.
+Cambiarla va primero. Mientras la vieja funcione, borrar el video no sirve: alguien pudo anotarla.
 
-RTMPS no arregla una clave que ya se filtró. Protege el transporte; no impide que la use quien copió la credencial.
+<Steps>
 
-## Si la clave apareció en pantalla
+### Genera una clave nueva
 
-1. Corta el stream sospechoso.
-2. Restablece la clave en el panel de la plataforma.
-3. Actualiza la clave en Corneta.
-4. Revisa el video guardado, el clip, la captura y la grabación local donde apareció.
-5. Cambia la contraseña de tu cuenta si hay alguna señal de intrusión, y activa la verificación en dos pasos.
+Abre la página de la plataforma y cámbiala. La tabla de abajo muestra dónde está en cada una.
 
-<Callout label="Difuminar no es anular" tone="important">
-  Si una clave real apareció en un archivo, trátala como expuesta aunque después
-  la difumines. Primero restablécela; la imagen se edita más tarde.
+### Pega la nueva en Corneta
+
+<Where path="Plataformas > Cambiar" />
+
+<ContentImage baseName="corneta-platform-key-paste-es" />
+
+<Pins>
+
+1. La clave nueva va aquí. Queda oculta mientras la pegas.
+2. Te lleva a la página de la plataforma, si todavía no la cambiaste.
+3. Pega y guarda de una vez.
+
+</Pins>
+
+¿Entraste con tu cuenta de Twitch o de Kick? Pulsa **Traer la clave**, y Corneta toma la nueva sola.
+
+### Borra lo que mostró la vieja
+
+El video del stream, los clips, la captura en el grupo. La clave vieja ya no abre nada, pero así nadie lo intenta.
+
+<Drawing name="swapped-key" />
+
+### Cambia la contraseña, si dudas de la cuenta
+
+¿Alguien cambió el título, la foto o el correo? Entonces el problema es más grande que la clave. Cambia la contraseña de la cuenta y activa la verificación en dos pasos.
+
+</Steps>
+
+## Dónde cambiarla en cada plataforma
+
+| Plataforma                                                   | Dónde cambiarla                                     | Bueno saberlo                                                    |
+| ------------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------- |
+| [Twitch](https://dashboard.twitch.tv/settings/stream)        | Panel de control del creador, Configuración, Stream | Cambiar la contraseña de la cuenta también cambia la clave       |
+| [YouTube](https://studio.youtube.com/channel/live/streaming) | Sala de control en vivo, Transmitir, Restablecer    | Solo puede el propietario o un administrador del canal           |
+| [Kick](https://kick.com/dashboard/settings/stream)           | Panel del creador, en el botón Reset                | El programa viejo se detiene hasta recibir la nueva              |
+| [Facebook](https://www.facebook.com/live/create)             | Transmitir, Software de streaming                   | Sin la clave permanente activada, cada stream ya tiene una nueva |
+| [Instagram](https://www.instagram.com/)                      | En el PC, Crear, Video en vivo                      | Cada stream ya tiene una nueva                                   |
+
+En TikTok y en X, la clave cambia en la misma página de donde la copias. [Dónde está cada una](/es/help/platforms/streaming-keys-and-urls).
+
+## Lo que nunca debes mostrar
+
+<Drawing name="safe-to-show" />
+
+La dirección del servidor puede verse: es la misma para mucha gente. La clave es lo que prueba que el canal es tuyo.
+
+<Callout tone="warning" label="El soporte de verdad no pide la clave">
+
+Nadie de la plataforma, de OBS ni de Corneta la necesita para ayudarte. Si te la piden, es una estafa.
+
 </Callout>
 
-Para saber qué campo copiar sin confundir las direcciones, consulta [clave de transmisión, URL de ingesta y clave de OBS](/es/help/platforms/streaming-keys-and-urls).
+## Mejor todavía: ni copies la clave
+
+En Twitch, YouTube y Kick puedes entrar con la cuenta. La clave no pasa por tus manos ni por tu pantalla.
+
+<ContentImage baseName="corneta-platform-account-es" />
+
+<Pins>
+
+1. Vuelve a usar una clave pegada, si algún día quieres.
+2. Le quita a Corneta el acceso a la cuenta.
+
+</Pins>
+
+Corneta guarda claves y cuentas en la bóveda del sistema, y no en sus archivos. El diagnóstico y la copia de los ajustes salen sin ninguna clave. [Qué se queda en tu PC](/es/help/reports-and-data/what-leaves-your-pc).
+
+## Si algo sale mal
+
+<Fixes>
+
+### Hay alguien en vivo en mi canal ahora
+
+Genera otra clave al instante y cambia la contraseña de la cuenta. Después busca en el panel la opción de terminar el stream y avisa al soporte de la plataforma.
+
+### Pegué la nueva y la plataforma la rechazó
+
+Cópiala de nuevo, sin espacios al principio ni al final. Revisa también que sea la clave del canal correcto.
+
+### No quiero abrir los ajustes de OBS en vivo
+
+No hace falta. La clave guardada en Corneta no aparece en ninguna de sus pantallas. En OBS solo queda la clave local, que no sirve fuera de tu PC.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### Difuminé la clave en el video. ¿Tengo que cambiarla?
+
+Sí. A veces un difuminado se puede deshacer, y basta un cuadro sin él.
+
+### ¿Cambiar la clave corta el stream?
+
+Puede cortarlo. Hazlo fuera del aire, salvo que alguien esté usando la tuya.
+
+### ¿Cómo dejo que un amigo transmita en mi canal?
+
+En Twitch, invita a esa persona en los permisos de stream. Recibe una clave propia, que cancelas cuando quieras. No le pases la tuya.
+
+### ¿RTMPS protege la clave?
+
+La protege en el camino hasta la plataforma. No ayuda si la clave apareció en la pantalla o en un archivo.
+
+</Faq>

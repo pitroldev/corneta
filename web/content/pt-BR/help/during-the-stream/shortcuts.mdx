@@ -1,0 +1,131 @@
+---
+contentId: help_shortcuts
+title: "Atalhos da Corneta: pause e marque momentos sem sair do jogo"
+description: "Escolha teclas pra pausar, marcar um momento e mudar o contador. Elas funcionam com o jogo em tela cheia e com a janela da Corneta fechada."
+summary: "Em Configurações → Atalhos, aperte Escolher ao lado da ação e tecle a combinação. Ela precisa ter Ctrl, Alt ou Shift. Os atalhos funcionam com o jogo em tela cheia e com a janela da Corneta fechada. Dentro da Corneta, segure Alt pra ver a tecla de cada botão."
+locale: pt-BR
+collection: help
+kind: help
+category: during-the-stream
+slug: shortcuts
+translationKey: shortcuts
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "atalho para marcar momento na live"
+related:
+  - help_phone_deck
+  - help_live_screen
+  - help_counters
+  - help_chat_over_game
+sources:
+  - title: "Global hotkeys"
+    kind: internal
+    repoPath: src/lib/shortcuts.ts
+    reviewedAt: 2026-12-28
+  - title: "Keys shown on the buttons"
+    kind: internal
+    repoPath: src/lib/keyTips.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-shortcuts
+    alt: "Lista de atalhos: começar ou parar a live com Ctrl+Alt+L, e momento, JÁ VOLTO e contador ainda por escolher."
+  - baseName: corneta-shortcuts-alt-held
+    alt: "Tela Ao vivo com a tecla Alt segurada: os ícones do menu viram os números de 1 a 8, e o botão BORA AO VIVO mostra Ctrl+Alt+L."
+    caption: "Com Alt segurado, o menu mostra o número de cada tela. Alt+2 abre o Chat."
+---
+
+Um atalho é uma combinação de teclas que funciona sem sair do jogo. Três já vêm prontos:
+
+<Drawing name="hotkeys" />
+
+## Escolha as suas teclas
+
+<Where path="Configurações > Atalhos" />
+
+<ContentImage baseName="corneta-shortcuts" />
+
+<Pins>
+
+1. Um atalho já escolhido. O lápis troca, o X tira.
+2. Aperte e tecle a combinação que você quer.
+3. As teclas que valem só dentro da Corneta.
+
+</Pins>
+
+## Os que funcionam no meio do jogo
+
+| O que faz                   | Tecla de fábrica |
+| --------------------------- | ---------------- |
+| **Começar ou parar a live** | Ctrl+Alt+L       |
+| **Marcar momento**          | Você escolhe     |
+| **JÁ VOLTO / Voltei**       | Você escolhe     |
+| **Somar 1 no contador**     | Você escolhe     |
+| **Tirar 1 do contador**     | Você escolhe     |
+| **Chat por cima do jogo**   | Ctrl+Alt+H       |
+| **Mudar o chat de canto**   | Ctrl+Alt+Y       |
+
+Pra parar a live pelo atalho, aperte duas vezes em até 5 segundos. A primeira só avisa.
+
+<Callout tone="note" label="Dica">
+
+Escolha teclas que o seu jogo não usa. Ctrl+Alt com uma letra quase sempre está livre, e muito teclado e mouse deixa gravar a combinação num botão só.
+
+</Callout>
+
+## Os que valem dentro da Corneta
+
+Segure **Alt** por um instante. Cada botão mostra a tecla dele, então não precisa decorar.
+
+<ContentImage baseName="corneta-shortcuts-alt-held" />
+
+| Tecla           | O que faz               |
+| --------------- | ----------------------- |
+| Alt+1 até Alt+8 | Troca de tela           |
+| Ctrl e +        | Aumenta a letra         |
+| ?               | Abre a lista de atalhos |
+
+No Mac, use Option (⌥) no lugar de Alt e Command (⌘) no lugar de Ctrl.
+
+## Se der errado
+
+<Fixes>
+
+### Aparece que o atalho já está em uso
+
+Outro programa pegou essa combinação primeiro. Escolha outra, ou tire a daquele programa.
+
+### O atalho não faz nada no jogo
+
+**Marcar momento** e **JÁ VOLTO** só funcionam com a live no ar. Se mesmo assim nada acontece, teste fora do jogo. Funcionou? Então o jogo está segurando essa combinação: escolha outra.
+
+### Estou no Linux e não consigo escolher a tecla
+
+No Wayland, quem cuida dos atalhos é o sistema. Use **Ativar atalhos do sistema** e escolha as teclas por lá.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Dá pra usar um Stream Deck?
+
+Dá. Faça o botão dele apertar a combinação que você escolheu aqui. Quem não tem um pode usar [o celular](/help/during-the-stream/phone-deck).
+
+### O atalho funciona com a Corneta minimizada?
+
+Funciona, e com a janela fechada também, enquanto ela estiver perto do relógio.
+
+</Faq>

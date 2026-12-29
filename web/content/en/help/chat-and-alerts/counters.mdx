@@ -1,0 +1,138 @@
+---
+contentId: help_counters_en
+title: "Death and win counter for your stream, with no typing in OBS"
+description: "Put a counter on your stream and change the number with a key or from your phone. Ready for deaths, wins, losses or anything you want to count."
+summary: "In Overlays, open Counter, pick Deaths, Wins or another one and press Add to OBS. Then add or take away with Corneta's buttons, a hotkey or your phone. The number is kept for your next stream, and you choose whether each counter shows up."
+locale: en
+collection: help
+kind: help
+category: chat-and-alerts
+slug: counters
+translationKey: counters
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "death counter for obs stream"
+related:
+  - help_obs_overlay_en
+  - help_phone_deck_en
+  - help_shortcuts_en
+  - help_overlay_styles_en
+sources:
+  - title: "Counters"
+    kind: internal
+    repoPath: src-tauri/src/counters.rs
+    reviewedAt: 2026-12-28
+  - title: "Counters screen"
+    kind: internal
+    repoPath: src/screens/overlays/Counters.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-overlay-counter-en
+    alt: 'The Counter tab with "Deaths" at 7, the preview on stream, ready models, shortcuts and the Add to OBS button.'
+  - baseName: corneta-phone-deck-en
+    alt: "A phone with the stream panel: mark a moment, BE RIGHT BACK, scene, counter, microphone, title, chat message and end."
+---
+
+Want your stream to show how many times you've died? The counter sits on your viewers' screen, and you change the number without opening OBS.
+
+<Drawing name="count-by-key" />
+
+<Words names="overlay scene source obs">
+
+- **Overlay** What shows on top of the game on your stream: chat, alerts, a counter.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Source** Each piece of an OBS scene: the game, the camera, an image.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+
+</Words>
+
+## Put the counter on your stream
+
+<Where path="Overlays > Counter" />
+
+<ContentImage baseName="corneta-overlay-counter-en" />
+
+<Pins>
+
+1. Adds and takes away. You can click the number and type.
+2. Shows or hides this counter on stream.
+3. Starts a ready-made counter. Under **Counter**, you choose the name.
+4. The keys to change it without leaving the game.
+5. Adds it to the scene that's open in OBS.
+
+</Pins>
+
+You can have up to 6 counters. Position and size change right there, and the preview shows how it looks.
+
+## Change the number without stopping the game
+
+| How                                                 | Good for people who                             |
+| --------------------------------------------------- | ----------------------------------------------- |
+| [A hotkey](/en/help/during-the-stream/shortcuts)    | Want to add one the moment they die.            |
+| [Your phone](/en/help/during-the-stream/phone-deck) | Play with a controller, away from the keyboard. |
+| The **Live** screen                                 | Have a second monitor.                          |
+
+The hotkey changes the first counter on the list that's shown on stream.
+
+<Callout tone="note" label="Example">
+
+In a hard game: **Deaths** on Ctrl+Alt+up arrow. Each beaten boss becomes one more in **Wins**, from the phone.
+
+</Callout>
+
+On the phone, the counter sits with the other stream buttons:
+
+<ContentImage baseName="corneta-phone-deck-en" />
+
+<Pins>
+
+1. Marks a moment, to clip later.
+2. Shows the break screen.
+3. The counter. Tap + or −.
+4. Ends the stream.
+
+</Pins>
+
+## If something goes wrong
+
+<Fixes>
+
+### The counter doesn't show up in OBS
+
+It goes into the scene that was open. Look for the counter in the list of sources, or press **Add to OBS** with the right scene open.
+
+### The number went back to zero
+
+The circular arrow resets the counter. Click the number and type the value again.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Is the number still there on my next stream?
+
+Yes. It stays saved on your PC until you change it.
+
+### Can I use it in more than one scene?
+
+Yes. Open the other scene in OBS and, under **More settings**, press **Add to the current OBS scene**. The number is the same in both.
+
+### Can I change its letters and color?
+
+Yes. It starts with the same style as the chat. [See how to match your channel](/en/help/chat-and-alerts/overlay-styles).
+
+</Faq>

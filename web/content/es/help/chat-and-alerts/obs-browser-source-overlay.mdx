@@ -1,8 +1,8 @@
 ---
 contentId: help_obs_overlay_es
-title: "Cómo agregar el overlay de Corneta a OBS (fuente Navegador)"
-description: "Activa el servidor local de overlays de Corneta, lleva las alertas o el chat a OBS como fuente Navegador y prueba posición, tamaño, sonido y mensajes."
-summary: "Abre Chat → Configurar → Overlays, activa la función y usa Agregar en OBS. Corneta crea una fuente Navegador local para el chat o las alertas, sin enviar el feed a un servidor externo."
+title: "Cómo poner el chat y las alertas en el stream con OBS"
+description: "Muestra el chat, las alertas o un mensaje destacado en tu stream. Corneta crea la fuente en OBS con un botón, del tamaño de tu escena."
+summary: "En Overlays, elige Chat, Alertas o Mensaje en pantalla y pulsa Poner en OBS. Corneta crea la fuente Navegador en la escena abierta, del tamaño de la pantalla. Después envía una prueba y mira si apareció. Con otro programa, copia la dirección y pégala a mano."
 locale: es
 collection: help
 kind: help
@@ -10,68 +10,202 @@ category: chat-and-alerts
 slug: obs-browser-source-overlay
 translationKey: obs-browser-source-overlay
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: agregar el overlay de Corneta a OBS con una fuente Navegador
+primaryQuery: "cómo poner el chat en el stream con OBS"
 related:
+  - help_overlay_styles_es
+  - help_counters_es
   - help_unified_chat_setup_es
-  - guide_unified_chat_rules_es
-  - help_obs_not_found_es
+  - guide_chat_alerts_obs_es
 sources:
-  - title: Corneta local overlay server
+  - title: "Simulcasting Guidelines FAQ, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Browser source, OBS"
+    kind: official
+    url: https://obsproject.com/kb/browser-source
+    reviewedAt: 2026-12-28
+  - title: "Corneta overlay pages"
     kind: internal
     repoPath: src-tauri/src/overlay.rs
-    reviewedAt: 2026-11-20
-  - title: Corneta overlay controls
+    reviewedAt: 2026-12-28
+  - title: "Overlays screen"
     kind: internal
-    repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-11-20
+    repoPath: src/screens/overlays/ObsAction.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat-es
-    alt: "Pantalla Chat conectada a Twitch, YouTube y Kick antes de configurar el overlay."
-    caption: "El overlay usa el mismo feed conectado; primero confirma en el panel privado de dónde vienen los mensajes."
+  - baseName: corneta-overlay-panel-es
+    alt: "La pantalla Overlays con una vista previa del chat en el stream, el interruptor, estilos listos, color del canal y el botón para ponerlo en OBS."
+  - baseName: corneta-overlay-which-chats-es
+    alt: "Lista de chats con un interruptor en cada uno para elegir cuáles aparecen en el stream."
+  - baseName: corneta-overlay-bots-es
+    alt: "Quién no aparece en el overlay: comandos, bots y personas elegidas por nombre."
+  - baseName: corneta-overlay-by-hand-es
+    alt: "Tres pasos para poner el overlay a mano: fuente Navegador, dirección para copiar y tamaño 1920 por 1080."
 ---
 
-## Activa el overlay
+El chat aparece en el stream porque OBS puede mostrar una página dentro de la escena. Esa página es el **overlay**, y quien la dibuja es Corneta.
 
-Vale para la app instalada; el modo de demostración en el navegador no abre el servidor local.
+<Drawing name="overlay-path" />
 
-1. Abre **Chat → Configurar → Overlays**.
-2. Activa **Overlays para OBS**.
-3. En **Alertas**, **Chat** o **Mensaje destacado**, haz clic en **Agregar en OBS**.
-4. En OBS, confirma la nueva fuente **Navegador** en la escena actual.
-5. Coloca la fuente y ajusta su tamaño.
-6. Vuelve a Corneta y usa el botón de prueba.
+<Words names="obs overlay browser scene source">
 
-<ContentImage baseName="corneta-unified-chat-es" />
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **Fuente Navegador** Un sitio web dentro de OBS. Por ahí entran el chat y las alertas al stream.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Fuente** Cada pieza de una escena de OBS: el juego, la cámara, una imagen.
 
-## Ajústalo antes del stream
+</Words>
 
-Para las alertas, define posición, escala, duración, sonido y seguidores. Para el chat, ajusta el tamaño de la letra, el máximo de mensajes, las insignias, el icono de la plataforma, los comandos y el tiempo hasta que desaparecen los mensajes. Para **Mensaje destacado**, elige posición, tema, escala y si la tarjeta se queda en pantalla hasta que la quites (`Esc` o el botón de destacar en el Chat, en la ventana aparte o en el deck). Si la moderación borra un mensaje destacado, Corneta lo quita de la pantalla por su cuenta.
+## Paso a paso
 
-La URL usa la dirección local de tu equipo y el puerto configurado. No la cambies por una IP pública ni abras el puerto en tu router.
+<Steps>
 
-## Si no aparece
+### Abre en OBS la escena del stream
 
-| Síntoma                    | Cómo confirmarlo                         | Solución                                                 |
-| -------------------------- | ---------------------------------------- | -------------------------------------------------------- |
-| la fuente no existe en OBS | mira en la escena actual                 | haz clic de nuevo en **Agregar en OBS**                  |
-| cuadro vacío               | envía una prueba desde Corneta           | actualiza la caché de la fuente Navegador                |
-| la URL no abre             | revisa que el overlay esté activado      | desactívalo y actívalo de nuevo, y revisa el puerto      |
-| sin sonido                 | prueba la monitorización de audio en OBS | activa el sonido y las propiedades de audio de la fuente |
+El overlay entra en la escena que esté abierta. Elige la escena del juego antes de seguir.
 
-Si sigue fallando, anota el puerto y el mensaje. No compartas los tokens de tus fuentes de alertas.
+### Elige el overlay y ponlo en OBS
+
+<Where path="Overlays" />
+
+<ContentImage baseName="corneta-overlay-panel-es" />
+
+<Pins>
+
+1. Enciende y apaga el overlay en el stream.
+2. Cambia el estilo. Hay 61 listos para usar.
+3. El color de tu canal.
+4. Abre todos los ajustes de apariencia.
+5. Crea la fuente en OBS, del tamaño de la escena.
+6. Posición, tamaño de letra, prueba y dirección.
+
+</Pins>
+
+### Envía una prueba
+
+Abre **Más ajustes** y pulsa **Enviar una prueba**. El mensaje de ejemplo aparece en OBS enseguida. Si ya estás al aire, Corneta pregunta antes, porque el público también lo ve.
+
+</Steps>
+
+## Qué overlay usar
+
+<Drawing name="overlay-kinds" />
+
+Puedes usar más de uno a la vez. [Mira cómo funciona el contador](/es/help/chat-and-alerts/counters).
+
+## Dónde ponerlo en la pantalla
+
+El overlay queda encima del juego. Elige una esquina que no tape nada importante:
+
+<Drawing name="overlay-place" />
+
+## Elige lo que ve el público
+
+Tú lees todos los chats en Corneta. En el stream puedes mostrar solo algunos.
+
+<Where path="Overlays > Chat > Más ajustes" />
+
+<ContentImage baseName="corneta-overlay-which-chats-es" />
+
+<Pins>
+
+1. Apagado, el chat de esta plataforma sale del stream. Tú sigues leyéndolo.
+
+</Pins>
+
+<Callout tone="warning" label="Si transmites en Twitch">
+
+Sus [reglas de transmisión simultánea](https://help.twitch.tv/s/article/simulcasting-guidelines) no permiten mostrar en tu stream de Twitch un chat que junta otras plataformas. Como OBS envía la misma imagen a todas, deja encendido solo el chat de Twitch.
+
+</Callout>
+
+En el editor, abre **Mensaje** y después **Quién no aparece** para ocultar comandos y bots:
+
+<ContentImage baseName="corneta-overlay-bots-es" />
+
+<Pins>
+
+1. Mensajes que empiezan con !.
+2. Nightbot y otros bots conocidos.
+3. Cualquier persona, por su nombre en el chat.
+
+</Pins>
+
+## Cómo ponerlo a mano
+
+Usa este camino en Streamlabs Desktop, XSplit u otro programa con fuente de navegador. Está en **Más ajustes**, en el botón **Dirección para ponerla a mano**.
+
+<ContentImage baseName="corneta-overlay-by-hand-es" />
+
+<Pins>
+
+1. Copia la dirección. Solo se abre en este PC.
+
+</Pins>
+
+En OBS, la fuente Navegador queda así:
+
+<Drawing name="obs-browser-source" />
+
+## Si algo sale mal
+
+<Fixes>
+
+### El overlay está vacío
+
+Sin mensajes nuevos no hay nada que mostrar. Envía una prueba. Si tampoco aparece, mira que la fuente esté por encima del juego en la lista de fuentes de OBS.
+
+### En Mac, Corneta pide cerrar y abrir OBS
+
+Pasa con la primera fuente Navegador de un OBS. Cierra y abre OBS una vez, y el overlay aparece.
+
+### En Linux, OBS no tiene la fuente Navegador
+
+Los paquetes de Ubuntu y Debian vienen sin ella. Instala OBS desde Flathub o, en Ubuntu, desde el PPA oficial de OBS.
+
+### La alerta aparece sin sonido
+
+El sonido sale por el **Mezclador de audio** de OBS. Mira si la fuente de las alertas está en silencio o con el volumen bajo. Para oírla también en tus auriculares, abre **Propiedades de Audio avanzadas** y elige **Monitorización activada** en esa fuente.
+
+### El overlay solo aparece en una escena
+
+Abre la otra escena en OBS y, en **Más ajustes**, pulsa **Poner en la escena abierta**.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Necesito un overlay para cada plataforma?
+
+No. Un solo overlay de chat junta todas las que dejes encendidas.
+
+### ¿Puedo cerrar Corneta después de ponerlo en OBS?
+
+No. La página viene de Corneta. Con Corneta cerrada, el overlay desaparece de la escena.
+
+### ¿Puedo cambiar el lugar y el tamaño?
+
+Sí. En **Más ajustes** eliges la posición y el tamaño de letra. En OBS también puedes arrastrar la fuente, como cualquier otra.
+
+### ¿Cómo muestro un solo mensaje?
+
+Enciende **Mensaje en pantalla** y ponlo en OBS. Después, en el chat, pulsa **Mostrar en el stream** en el mensaje que quieras.
+
+</Faq>

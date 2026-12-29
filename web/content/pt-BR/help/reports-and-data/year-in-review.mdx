@@ -1,0 +1,123 @@
+---
+contentId: help_year_in_review
+title: "Retrospectiva das lives: seu mês e seu ano numa imagem"
+description: "Quantas lives você fez, quantas horas ficou no ar, o dia de maior público e o jogo que mais encheu. Veja o resumo do ano e gere uma imagem pra postar."
+summary: "Em Relatórios, aperte Seu 2026 ficou pronto. A Corneta soma todas as lives feitas por ela no período e mostra horas no ar, maior público, jogo que mais encheu e média por plataforma. Aperte Gerar imagem pra ter um cartaz no formato de feed, story ou quadrado."
+locale: pt-BR
+collection: help
+kind: help
+category: reports-and-data
+slug: year-in-review
+translationKey: year-in-review
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "retrospectiva de lives do ano"
+related:
+  - help_post_live_report
+  - help_recording_and_clips
+  - help_overlay_styles
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Month and year recap"
+    kind: internal
+    repoPath: src/lib/retrospective.ts
+    reviewedAt: 2026-12-28
+  - title: "Recap screen"
+    kind: internal
+    repoPath: src/screens/reports/RetrospectiveSection.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-report-year
+    alt: "Retrospectiva de 2026 com lives, horas no ar, gráfico por mês, recorde e média por plataforma."
+  - baseName: corneta-report-month
+    alt: "Retrospectiva aberta em novembro: 4 lives, 6 horas no ar, barras por dia, o recorde e a média de cada plataforma."
+  - baseName: corneta-report-image
+    alt: "Imagem pra postar com título, foto do momento e pico, e as opções de cor, conteúdo e formato."
+---
+
+No fim do ano, a Corneta soma as suas lives e faz um cartaz pra você postar.
+
+<Where path="Relatórios > Seu 2026 ficou pronto" />
+
+<ContentImage baseName="corneta-report-year" />
+
+<Pins>
+
+1. Transforma este resumo numa imagem.
+
+</Pins>
+
+A faixa aparece em cima da lista de lives depois da terceira live do ano. Até novembro ela mostra o ano até agora. Em dezembro o ano fica pronto, e a faixa continua lá até o fim de janeiro.
+
+## Veja mês a mês
+
+Os botões do lado do ano abrem cada mês.
+
+<ContentImage baseName="corneta-report-month" />
+
+<Pins>
+
+1. Abre novembro. As barras passam a mostrar as horas no ar em cada dia.
+
+</Pins>
+
+No ano inteiro, as barras mostram quantas lives você fez por mês. E é daqui que vem cada número:
+
+| Número                   | De onde vem                                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| **Mais gente junta**     | O maior público ao mesmo tempo, e o dia em que foi.                                                                  |
+| **O que mais encheu**    | O jogo com a maior média de público, entre os que somam pelo menos 2 horas no ar. Se nenhum chegou lá, todos contam. |
+| **Média por plataforma** | Quanta gente assistiu em cada uma.                                                                                   |
+| **Novos seguidores**     | A soma do que cada live trouxe.                                                                                      |
+
+## Gere a imagem
+
+<ContentImage baseName="corneta-report-image" />
+
+<Pins>
+
+1. Copia, pra colar direto na rede social.
+2. Guarda o arquivo no PC.
+
+</Pins>
+
+Cada live também tem a sua própria imagem, no botão **Imagem pra postar** do [relatório](/help/reports-and-data/post-live-report). Nas duas, você escolhe a cor, o que aparece e o formato:
+
+<Drawing name="poster-shapes" />
+
+## Perguntas comuns
+
+<Faq>
+
+### A retrospectiva não apareceu. O que falta?
+
+Pelo menos 3 lives feitas com a Corneta no ano. As lives que você fez só pelo OBS, sem a Corneta, não entram na conta.
+
+### Perdi os relatórios antigos. A conta fica errada?
+
+Não. A Corneta guarda os 50 últimos relatórios inteiros, mas o resumo de cada live fica pra sempre. A retrospectiva usa o resumo.
+
+### Alguém vê esses números sem eu postar?
+
+Não. Tudo é feito no seu PC. A imagem só sai de lá quando você manda.
+
+### Dá pra usar as cores do meu canal?
+
+Dá. Escolha a cor na hora ou deixe pronta em [Sua cara](/help/chat-and-alerts/overlay-styles).
+
+</Faq>

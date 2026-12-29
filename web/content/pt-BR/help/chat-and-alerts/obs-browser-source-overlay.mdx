@@ -1,8 +1,8 @@
 ---
 contentId: help_obs_overlay
-title: "Como adicionar o overlay da Corneta como Browser Source no OBS"
-description: "Ligue o servidor local, adicione alertas ou chat ao OBS e teste posição, tamanho, som e mensagens."
-summary: "Abra Chat → Configurar → Overlays, ligue o recurso e use Adicionar no OBS. A Corneta cria uma Browser Source local para chat ou alertas, sem enviar o feed para um servidor externo."
+title: "Como pôr o chat e os alertas na tela da live pelo OBS"
+description: "Mostre o chat, os alertas ou uma mensagem em destaque na live. A Corneta cria a fonte no OBS com um botão, já do tamanho da sua cena."
+summary: "Em Overlays, escolha Chat, Alertas ou Mensagem na tela e aperte Pôr no OBS. A Corneta cria a fonte Navegador na cena aberta, do tamanho da tela. Depois mande um teste e veja se apareceu. Quem usa outro programa copia o endereço e cola à mão."
 locale: pt-BR
 collection: help
 kind: help
@@ -14,64 +14,198 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-20
-reviewedAt: 2026-11-20
-productVersion: 0.17.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: adicionar overlay Corneta Browser Source OBS
+primaryQuery: "como colocar chat na live no OBS"
 related:
+  - help_overlay_styles
+  - help_counters
   - help_unified_chat_setup
-  - guide_unified_chat_rules
-  - help_obs_not_found
+  - guide_chat_alerts_obs
 sources:
-  - title: Corneta local overlay server
+  - title: "Simulcasting Guidelines FAQ, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Browser source, OBS"
+    kind: official
+    url: https://obsproject.com/kb/browser-source
+    reviewedAt: 2026-12-28
+  - title: "Corneta overlay pages"
     kind: internal
     repoPath: src-tauri/src/overlay.rs
-    reviewedAt: 2026-11-20
-  - title: Corneta overlay controls
+    reviewedAt: 2026-12-28
+  - title: "Overlays screen"
     kind: internal
-    repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-11-20
+    repoPath: src/screens/overlays/ObsAction.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat
-    alt: "Tela Chat conectada a Twitch, YouTube e Kick antes de configurar o overlay."
-    caption: "O overlay usa o mesmo feed conectado; primeiro confirme a origem das mensagens no painel privado."
+  - baseName: corneta-overlay-panel
+    alt: "Tela Overlays com a prévia do chat na live, a chave de ligar, estilos prontos, cor do canal e o botão Pôr no OBS."
+  - baseName: corneta-overlay-which-chats
+    alt: "Lista de chats com uma chave em cada um pra escolher quais aparecem na live."
+  - baseName: corneta-overlay-bots
+    alt: "Quem não aparece no overlay: comandos, bots e pessoas escolhidas pelo nome."
+  - baseName: corneta-overlay-by-hand
+    alt: "Três passos pra pôr o overlay à mão: fonte Navegador, endereço pra copiar e tamanho 1920 por 1080."
 ---
 
-## Ligue o overlay
+O chat aparece na live porque o OBS sabe mostrar uma página dentro da cena. Essa página é o **overlay**, e quem desenha é a Corneta.
 
-Aplica-se ao app instalado; o modo de demonstração no navegador não abre o servidor local.
+<Drawing name="overlay-path" />
 
-1. Abra **Chat → Configurar → Overlays**.
-2. Ative **Overlays pro OBS**.
-3. Em **Alertas**, **Chat** ou **Destaque de mensagem**, clique em **Adicionar no OBS**.
-4. No OBS, confirme a nova **Browser Source** na cena atual.
-5. Posicione e redimensione a fonte.
-6. Volte à Corneta e use o botão de teste.
+<Words names="obs overlay browser scene source">
 
-<ContentImage baseName="corneta-unified-chat" />
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+- **Fonte Navegador** Um site dentro do OBS. É por ela que o chat e os alertas entram na live.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Fonte** Cada peça de uma cena do OBS: o jogo, a câmera, uma imagem.
 
-## Ajuste antes da live
+</Words>
 
-Para alertas, configure posição, escala, duração, som e seguidores. Para chat, ajuste tamanho da fonte, máximo de mensagens, selos, ícone da plataforma, comandos e tempo para sumir. Em **Destaque de mensagem**, escolha posição, tema, escala e se o card fica na tela até você tirar (`Esc` ou o botão de destaque no Chat, no chat destacado ou no Deck). Se a moderação apagar a mensagem destacada, a Corneta limpa a tela sozinha.
+## Passo a passo
 
-A URL usa loopback e a porta local configurada. Não troque por IP público nem abra a porta no roteador.
+<Steps>
 
-## Se não aparecer
+### Abra o OBS na cena da live
 
-| Sintoma                 | Como confirmar                   | Correção                                   |
-| ----------------------- | -------------------------------- | ------------------------------------------ |
-| fonte não existe no OBS | procure na cena atual            | clique novamente em **Adicionar no OBS**   |
-| quadro vazio            | mande teste pela Corneta         | recarregue o cache da Browser Source       |
-| URL não abre            | confira se o overlay está ligado | desligue, ligue e revise a porta           |
-| sem som                 | teste o monitoramento do OBS     | ative som e propriedades de áudio da fonte |
+O overlay entra na cena que estiver aberta. Escolha a cena do jogo antes de continuar.
 
-Se ainda falhar, anote porta e mensagem. Não compartilhe tokens das fontes de alerta.
+### Escolha o overlay e ponha no OBS
+
+<Where path="Overlays" />
+
+<ContentImage baseName="corneta-overlay-panel" />
+
+<Pins>
+
+1. Liga e desliga o overlay na live.
+2. Troca o estilo. São 61 prontos.
+3. A cor do seu canal.
+4. Abre todos os ajustes de aparência.
+5. Cria a fonte no OBS, do tamanho da cena.
+6. Posição, tamanho da letra, teste e endereço.
+
+</Pins>
+
+### Mande um teste
+
+Abra **Mais ajustes** e aperte **Mandar um teste**. A mensagem de exemplo aparece no OBS em seguida. Se você já estiver no ar, a Corneta pergunta antes, porque o público também vê.
+
+</Steps>
+
+## Qual overlay usar
+
+<Drawing name="overlay-kinds" />
+
+Dá pra usar mais de um ao mesmo tempo. [Veja como o contador funciona](/help/chat-and-alerts/counters).
+
+## Onde pôr na tela
+
+O overlay fica por cima do jogo. Escolha um canto que não esconde nada importante:
+
+<Drawing name="overlay-place" />
+
+## Escolha o que o público vê
+
+Você lê todos os chats na Corneta. Na live, pode mostrar só alguns.
+
+<Where path="Overlays > Chat > Mais ajustes" />
+
+<ContentImage baseName="corneta-overlay-which-chats" />
+
+<Pins>
+
+1. Desligado, o chat desta plataforma some da live. Você continua lendo.
+
+</Pins>
+
+<Callout tone="warning" label="Se você transmite na Twitch">
+
+As [regras de transmissão simultânea](https://help.twitch.tv/s/article/simulcasting-guidelines) não permitem mostrar na live da Twitch um chat que junta outras plataformas. Como o OBS manda a mesma imagem pra todas, deixe ligado só o chat da Twitch.
+
+</Callout>
+
+No editor, abra **Mensagem** e depois **Quem não aparece** pra esconder comandos e bots:
+
+<ContentImage baseName="corneta-overlay-bots" />
+
+<Pins>
+
+1. Mensagens que começam com !.
+2. Nightbot e outros bots conhecidos.
+3. Qualquer pessoa, pelo nome no chat.
+
+</Pins>
+
+## Como pôr à mão
+
+Use este caminho no Streamlabs Desktop, no XSplit ou em outro programa com fonte de navegador. Fica em **Mais ajustes**, no botão **Endereço pra pôr à mão**.
+
+<ContentImage baseName="corneta-overlay-by-hand" />
+
+<Pins>
+
+1. Copia o endereço. Ele só abre neste PC.
+
+</Pins>
+
+No OBS, a fonte Navegador fica assim:
+
+<Drawing name="obs-browser-source" />
+
+## Se der errado
+
+<Fixes>
+
+### O overlay está vazio
+
+Sem mensagem nova, não há o que mostrar. Mande um teste. Se nem o teste aparece, veja se a fonte está acima do jogo na lista de fontes do OBS.
+
+### No Mac, a Corneta pede pra fechar e abrir o OBS
+
+Acontece com a primeira fonte Navegador de um OBS. Feche e abra o OBS uma vez, e o overlay aparece.
+
+### No Linux, o OBS não tem a fonte Navegador
+
+Os pacotes do Ubuntu e do Debian vêm sem ela. Instale o OBS pelo Flathub ou, no Ubuntu, pelo PPA oficial do OBS.
+
+### O alerta aparece sem som
+
+O som sai pelo **Mixer de áudio** do OBS. Veja se a fonte dos alertas está muda ou com o volume baixo. Pra ouvir no seu fone também, abra **Propriedades de áudio avançadas** e escolha **Monitoramento ativado** nessa fonte.
+
+### O overlay só aparece numa cena
+
+Abra a outra cena no OBS e, em **Mais ajustes**, aperte **Pôr na cena aberta no OBS**.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Preciso de um overlay pra cada plataforma?
+
+Não. Um overlay de chat junta todas as que você deixar ligadas.
+
+### Posso fechar a Corneta depois de pôr no OBS?
+
+Não. A página vem da Corneta. Com ela fechada, o overlay some da cena.
+
+### Dá pra mudar o lugar e o tamanho?
+
+Dá. Em **Mais ajustes** você escolhe a posição e o tamanho da letra. No OBS, a fonte também pode ser arrastada, como qualquer outra.
+
+### Como mostro uma mensagem só?
+
+Ligue **Mensagem na tela** e ponha no OBS. Depois, no chat, aperte **Mostrar na live** na mensagem que você quer.
+
+</Faq>

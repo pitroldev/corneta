@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ElementType, ReactNode } from "react";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
+import { Unbroken } from "./unbroken";
 export function EditorialCardGrid({ children }: { children: ReactNode }) {
   return <div className="editorial-card-grid">{children}</div>;
 }
@@ -15,6 +16,7 @@ export interface EditorialCardProps {
   featured?: boolean;
   headingAs?: "h2" | "h3";
   ctaId?: SiteCtaId;
+  picture?: ReactNode;
 }
 
 export function EditorialCard({
@@ -27,6 +29,7 @@ export function EditorialCard({
   featured = false,
   headingAs = "h3",
   ctaId,
+  picture,
 }: EditorialCardProps) {
   const Heading = headingAs as ElementType;
   return (
@@ -39,7 +42,7 @@ export function EditorialCard({
         {label ? <p className="editorial-card__label">{label}</p> : null}
         <Heading className="editorial-card__title">
           <Link href={href} data-telemetry-cta={ctaId}>
-            {title}
+            <Unbroken>{title}</Unbroken>
           </Link>
         </Heading>
         <p className="editorial-card__summary">{summary}</p>
@@ -54,6 +57,9 @@ export function EditorialCard({
           </Link>
         </div>
       </div>
+      {picture ? (
+        <div className="editorial-card__picture">{picture}</div>
+      ) : null}
     </article>
   );
 }

@@ -1,0 +1,191 @@
+---
+contentId: help_recording_and_clips_en
+title: "How to record your stream and clip the best moments"
+description: "Turn on recording, mark moments with one tap and save clips wide or vertical, without opening a video editor. Everything stays on your PC."
+summary: "Under Settings, Recording, turn on Record video. During the stream, press Mark moment when something good happens. At the end, Corneta shows the best parts. Drag the ends, choose wide or vertical and save to your videos folder."
+locale: en
+collection: help
+kind: help
+category: reports-and-data
+slug: recording-and-clips
+translationKey: recording-and-clips
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "how to record a stream and make clips"
+related:
+  - guide_vertical_clips_from_stream_en
+  - help_post_live_report_en
+  - help_phone_deck_en
+  - help_shortcuts_en
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Clip export"
+    kind: internal
+    repoPath: src-tauri/src/clips.rs
+    reviewedAt: 2026-12-28
+  - title: "Recorder"
+    kind: internal
+    repoPath: src-tauri/src/recorder/domain.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-recording-settings-en
+    alt: "The Recording settings: record video and chat, keep up to 20 GB, choose the folder and run a 5-second test."
+  - baseName: corneta-clip-cutter-en
+    alt: "The clip cutter with the film strip, the two ends that set the cut, landscape and portrait formats and the save button."
+  - baseName: corneta-clip-upright-en
+    alt: "The clip cutter in the vertical format: one box around the camera, another around the game and, on the right, the finished phone clip with the camera on top."
+  - baseName: corneta-clip-several-en
+    alt: "The cuts window with the list of suggested cuts, the preview of one of them and the button that saves them all at once."
+---
+
+Record your stream and pull out the best parts without opening a video editor.
+
+<Drawing name="live-to-clip" />
+
+<Words names="obs clip moment vertical bitrate">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Clip** A short piece of the stream, cut out to post.
+- **Moment** A mark you make on the spot, to find that part later.
+- **Vertical and wide** Vertical (9:16) is the shape of a phone, like on TikTok. Wide (16:9) is the shape of a TV or monitor.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Turn on recording before the stream
+
+<Where path="Settings > Recording" />
+
+<ContentImage baseName="corneta-recording-settings-en" />
+
+<Pins>
+
+1. Records the same video that leaves OBS.
+2. Records the chat, to watch along with the video.
+3. How much space to use. When it fills up, the oldest one goes.
+4. Where the videos are kept.
+5. Records 5 seconds and plays them, so you know it works.
+
+</Pins>
+
+### Mark the good moments live
+
+Press **Mark moment** on the **Live** screen or on your [phone](/en/help/during-the-stream/phone-deck). Forgot? You can mark later, while you watch the stream again. Corneta also looks for parts where chat reacted.
+
+### Clip when the stream ends
+
+On the final screen, press **Cut these 3**. Or open the stream in **Reports** and press the scissors on the moment you want.
+
+<ContentImage baseName="corneta-clip-cutter-en" />
+
+<Pins>
+
+1. Drag to change the start.
+2. Drag to change the end.
+3. Plays just the clip.
+4. Switches to vertical video, with your camera on top.
+5. Saves to your PC's videos folder.
+
+</Pins>
+
+</Steps>
+
+## Where the clip starts
+
+The starting point depends on what created the moment. You can always drag the ends.
+
+<Drawing name="clip-window" />
+
+## Vertical clips, for phones
+
+TikTok, Reels and Shorts want vertical video. Corneta looks for your camera and puts the two parts together:
+
+<ContentImage baseName="corneta-clip-upright-en" />
+
+<Pins>
+
+1. Pick **Vertical**.
+2. Your camera. Drag to adjust it.
+3. The piece of the game.
+4. How it looks on a phone.
+
+</Pins>
+
+[Vertical clips, step by step](/en/guides/operations/vertical-clips-from-stream).
+
+## Several clips at once
+
+<ContentImage baseName="corneta-clip-several-en" />
+
+Tick the ones worth keeping and save them all together. Moments that are very close become a single clip.
+
+## How much space recording takes
+
+Corneta keeps the OBS video without converting it, so the size depends on the bitrate you use there.
+
+<Drawing name="space-per-live" />
+
+The default limit is 20 GB. Streams you mark with **Keep** are not deleted.
+
+## If something goes wrong
+
+<Fixes>
+
+### Recording didn't start
+
+Check that your disk has room. With little free space, Corneta doesn't start recording. Press **Test** to confirm that the folder works.
+
+### The clip started a few seconds early
+
+It happens with clips made during the stream, longer than 10 minutes or from HDR video. In those cases Corneta copies the video without converting it, and it can only be cut at fixed points.
+
+### The vertical clip didn't find my camera
+
+Drag the box to it. You can also press **Find my camera** again.
+
+### The video won't play in the report
+
+Open the folder and play it in another app, such as VLC. The file is still whole.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Is recording heavy on my PC?
+
+No. The video comes ready from OBS, and Corneta just writes it to disk.
+
+### Do I need to record in OBS too?
+
+You don't have to. Record in OBS only if you want a copy with higher quality than the stream.
+
+### Can I clip while I'm live?
+
+Yes, in wide video only. Vertical clips wait for the stream to end.
+
+### Does anything get uploaded?
+
+No. The recording and the clips stay on your PC until you post them.
+
+</Faq>

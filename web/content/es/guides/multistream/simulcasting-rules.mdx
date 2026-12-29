@@ -1,8 +1,8 @@
 ---
 contentId: guide_simulcasting_rules_es
-title: "Transmisión simultánea: reglas de Twitch, YouTube y Kick"
-description: "Mira cuándo Twitch, YouTube y Kick permiten la transmisión simultánea y con qué condiciones, incluido el control Multistreaming de los partners de Kick."
-summary: "Twitch y YouTube permiten transmitir el mismo contenido en otras plataformas. Los partners de Kick también pueden, pero tienen que activar Multistreaming, y durante ese tiempo sus ingresos se calculan de otra forma."
+title: "¿Se puede hacer stream en varias plataformas? Las reglas"
+description: "Twitch, YouTube y Kick permiten hacer el mismo stream en otro lugar. Mira qué pide cada una, qué prohíbe Twitch y dónde leer la regla oficial."
+summary: "Sí, las tres lo permiten. Twitch prohíbe llevar al público a otra plataforma, darle peor imagen y mostrar en el stream el chat de las demás. YouTube pide un canal verificado. Kick pide que los partners activen Multistreaming cuando también están en Twitch o YouTube."
 locale: es
 collection: guides
 kind: guide
@@ -10,79 +10,144 @@ category: multistream
 slug: simulcasting-rules
 translationKey: simulcasting-rules
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
-  - name: Ayuda de Twitch
-    version: revisión del 2026-10-18
-  - name: Ayuda de YouTube
-    version: revisión del 2026-10-18
-  - name: Ayuda de Kick
-    version: revisión del 2026-10-18
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
 reviewIntervalDays: 60
 experimental: false
-primaryQuery: puedo transmitir en Twitch YouTube y Kick al mismo tiempo
+primaryQuery: "puedo transmitir en Twitch YouTube y Kick al mismo tiempo"
 related:
-  - guide_twitch_youtube_kick_es
   - guide_unified_chat_rules_es
-  - guide_protect_stream_key_es
+  - guide_twitch_youtube_kick_es
+  - guide_what_is_multistream_es
+  - guide_kick_live_with_obs_es
 sources:
-  - title: Twitch Simulcasting Guidelines FAQ
+  - title: "Simulcasting Guidelines FAQ, Twitch"
     kind: official
-    url: https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US
-    reviewedAt: 2026-10-18
-  - title: Twitch Terms of Service — 11. Simulcasting
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Terms of Service, section 11 (Simulcasting), Twitch"
     kind: official
-    url: https://legal.twitch.com/en/legal/terms-of-service/#11-simulcasting
-    reviewedAt: 2026-10-18
-  - title: YouTube Stream across platforms
+    url: https://legal.twitch.com/en/legal/terms-of-service/
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/16404722?hl=en
-    reviewedAt: 2026-10-18
-  - title: Multistreaming on the KICK partner program
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "Avoid restrictions on YouTube live streaming, YouTube Help"
     kind: official
-    url: https://help.kick.com/en/articles/11091744-multistreaming-on-the-kick-partner-program
-    reviewedAt: 2026-10-18
-  - title: Kick Partner Terms and Conditions
+    url: https://support.google.com/youtube/answer/2853834
+    reviewedAt: 2026-12-28
+  - title: "Multistreaming and the Kick Partner Program, Kick Help Center"
     kind: official
-    url: https://kick.com/partner-terms-and-conditions
-    reviewedAt: 2026-10-18
-images: []
+    url: https://help.kick.com/en/articles/11091744-multistreaming-and-the-kick-partner-program
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-overlay-which-chats-es
+    alt: "Lista de chats con un interruptor en cada uno para elegir cuáles aparecen en el stream."
 ---
 
-## Respuesta corta, por plataforma
+Sí, se puede. Cada plataforma tiene sus cuidados, y casi todos valen durante el stream.
 
-| Plataforma | ¿Se puede transmitir a la vez? | Condición que conviene vigilar                                                              |
-| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------- |
-| Twitch     | Sí                             | no empeorar la experiencia en Twitch ni empujar a la audiencia al stream de la competencia  |
-| YouTube    | Sí                             | canal verificado, transmisión en vivo habilitada y ancho de banda suficiente                |
-| Kick       | Sí                             | los partners tienen que activar **Multistreaming**; los ingresos cambian durante ese tiempo |
+<Drawing name="rules-by-platform" />
 
-Los términos de un contrato individual valen más que cualquier resumen público. Si firmaste un acuerdo de exclusividad, de campaña o de partner, revisa ese documento antes de pulsar ¡VAMOS EN VIVO!
+<Words names="multistream overlay bitrate">
 
-## Twitch
+- **Multistream** El mismo stream en más de una plataforma a la vez. También lo llaman simulcast.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
 
-La regla vale para todos, salvo que tengas un acuerdo de exclusividad con Twitch. Tu stream ahí no puede ser peor que en las demás plataformas, y eso incluye prestarle atención al chat de Twitch. Reducir o empeorar el video en Twitch es el ejemplo que da la propia Twitch. Tampoco puedes invitar a la gente de Twitch a verte en otro lado: un título, un código QR, un comando del chat, un banner o una notificación de “en vivo” con esa invitación están prohibidos. Enlazar tus perfiles en la biografía y los paneles sigue estando bien, mientras no se convierta en un llamado a verte allá. Si te equivocas, Twitch te avisa antes de sancionarte.
+</Words>
 
-Un panel privado que reúna los chats para ti se puede usar. No debería convertirse automáticamente en un chat combinado a la vista de tu audiencia.
+Leímos las páginas oficiales el 28 de diciembre de 2026. Si firmaste un contrato de exclusividad, vale el contrato.
+
+## Twitch: qué se puede y qué no
+
+| En Twitch, durante el stream                                                    | ¿Se puede?  |
+| ------------------------------------------------------------------------------- | ----------- |
+| Hacer el mismo stream en otras plataformas                                      | se puede    |
+| Tener el enlace de tus otros canales en la bio                                  | se puede    |
+| Usar un programa que junta los chats solo para ti                               | se puede    |
+| Invitar a ver el stream en otro lugar, en el título, el chat, un QR o un banner | no se puede |
+| Mandarle a Twitch peor imagen que a las demás                                   | no se puede |
+| Mostrar en el stream el chat de las demás plataformas                           | no se puede |
+| Atender solo el chat de las demás                                               | no se puede |
+
+Una invitación no se puede. Un enlace en la página del canal, sí:
+
+<Drawing name="twitch-invite" />
+
+Twitch manda un aviso antes de cualquier sanción.
+
+### ¿Y el chat en pantalla?
+
+Lo que cambia es quién lo ve:
+
+<Drawing name="private-or-public" />
+
+En Corneta puedes leer todos los chats en tu monitor y dejar solo el de Twitch en el stream. Elígelo aquí:
+
+<Where path="Overlays" />
+
+<ContentImage baseName="corneta-overlay-which-chats-es" />
+
+<Pins>
+
+1. Apaga los chats que no deben aparecer en el stream.
+
+</Pins>
+
+[Mira cómo armar cada caso](/es/guides/operations/unified-chat-rules).
 
 ## YouTube
 
-La propia ayuda de YouTube enseña a transmitir en varias plataformas. La recomendación es sumar los bitrates y mantener la subida entre 1,5× y 2× ese total, con una prueba real de audio y movimiento.
+Sus páginas de ayuda no prohíben hacer el mismo stream en otro lugar. Lo que pide YouTube vale para cualquier stream:
+
+- canal verificado, y la primera habilitación puede tardar hasta 24 horas;
+- ninguna restricción de streams en los últimos 90 días;
+- 16 años o más.
+
+Una falta en el canal puede bloquear los streams por 14 días.
 
 ## Kick
 
-Si estás en el programa de partners, Kick exige activar el control **Multistreaming** cuando también transmites en plataformas de formato largo, como Twitch o YouTube. La ayuda de Kick indica una reducción del 50 % en el pago durante ese tiempo; revisa esa cifra antes de cada stream, porque es una regla comercial que cambia seguido.
+Quien no es partner no tiene que avisar nada. En el programa de partners, depende de dónde más transmites:
 
-<Callout label="Revisado el 18 de octubre de 2026" tone="important">
-  Esta página resume fuentes públicas; no reemplaza tu contrato. Si un panel o
-  una página de términos muestra algo distinto, detente y sigue la regla más
-  reciente de tu cuenta.
-</Callout>
+| También estás en   | Qué hacer                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| Twitch o YouTube   | activar el interruptor Multistreaming al salir al aire; el programa paga menos mientras está activado |
+| TikTok o Instagram | nada; el pago no cambia                                                                               |
 
-Para no tropezar con el chat durante una transmisión simultánea, consulta [panel privado u overlay público](/es/guides/operations/unified-chat-rules).
+<Drawing name="kick-multistreaming" />
+
+Las suscripciones siguen pagando igual. Cambiar la categoría en medio del stream puede apagar el interruptor, así que revísalo después. El programa de clips de Kick es solo para quien transmite únicamente ahí.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo avisar en Instagram que estoy en vivo en tres lugares?
+
+Sí. La regla de Twitch habla de lo que haces dentro de Twitch.
+
+### ¿Los afiliados de Twitch pueden?
+
+Sí. La regla vale para todos los que no tienen un contrato de exclusividad.
+
+### ¿Puedo decir en voz alta el nombre de las otras plataformas?
+
+Decir que existen no es el problema. Lo que Twitch prohíbe es usar el stream de ahí para llevarse al público.
+
+### ¿Y si cambia la regla?
+
+Vale la página oficial, que está en las fuentes de esta guía. Revisamos este texto cada dos meses.
+
+</Faq>

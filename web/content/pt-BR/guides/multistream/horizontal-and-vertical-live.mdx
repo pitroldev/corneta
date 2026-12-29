@@ -1,8 +1,8 @@
 ---
 contentId: guide_horizontal_vertical_live
 title: "Como transmitir em horizontal e vertical ao mesmo tempo"
-description: "Configure uma saída 16:9 e outra 9:16, escolha o enquadramento e calcule o custo extra de recodificação antes da live."
-summary: "Para transmitir nos dois formatos, mantenha o sinal principal em 16:9 e recodifique o destino vertical com um recorte 9:16. Copiar a imagem horizontal para uma plataforma vertical costuma produzir barras, corte errado ou rejeição."
+description: "Mande a live deitada pro computador e em pé pro celular ao mesmo tempo. Veja como funciona na Twitch, no YouTube, no TikTok e no Instagram."
+summary: "O YouTube já cria a versão em pé sozinho. A Twitch recebe as duas pelo Dual Format, com OBS 32 e um plugin. No TikTok e no Instagram, a Corneta corta a sua imagem deitada e manda em pé, enquanto as outras plataformas recebem a deitada. Cada versão a mais usa mais PC e mais internet."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,107 +14,166 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-11-20
-reviewedAt: 2026-11-20
-productVersion: 0.17.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.2.1
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: transmitir horizontal e vertical ao mesmo tempo
+primaryQuery: "transmitir horizontal e vertical ao mesmo tempo"
 related:
-  - guide_resolution_and_fps
+  - guide_tiktok_live_from_pc
+  - guide_instagram_live_from_pc
+  - guide_vertical_clips_from_stream
   - guide_copy_vs_transcode
-  - help_quality_modes
 sources:
-  - title: Twitch Dual Format Streaming
+  - title: "Dual Format Streaming on Twitch, Twitch Help"
     kind: official
     url: https://help.twitch.tv/s/article/dual-format-vertical-video
-    reviewedAt: 2026-10-18
-  - title: YouTube Get started with live streaming
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/2474026
-    reviewedAt: 2026-10-18
-  - title: Corneta reframe editor
+    reviewedAt: 2026-12-28
+  - title: "Aitum Vertical releases"
+    kind: primary
+    url: https://github.com/Aitum/obs-vertical-canvas/releases
+    reviewedAt: 2026-12-28
+  - title: "How to Go LIVE on TikTok, TikTok LIVE Creator Networks"
+    kind: official
+    url: https://www.tiktok.com/live/creator-networks/en/blog/how-to-go-live-on-tiktok
+    reviewedAt: 2026-12-28
+  - title: "Vertical framing in the app"
     kind: internal
     repoPath: src/components/ReframeEditor.tsx
-    reviewedAt: 2026-11-20
-  - title: Corneta platform presets
-    kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-10-18
-  - title: Corneta quality modes
-    kind: internal
-    repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-11-20
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-vertical-target-settings
-    alt: "Destino TikTok vertical na tela Plataformas da Corneta, com URL de ingestão e ação Enquadrar vertical."
-    caption: "Um destino vertical pede recodificação e um enquadramento próprio; ele não deve receber uma cópia cega do 16:9."
-  - baseName: corneta-vertical-reframe-editor
-    alt: "Editor de enquadramento vertical da Corneta com área 9 por 16, controle de zoom e prévia do resultado."
-    caption: "Com um frame capturado do OBS, o editor mostra qual faixa do quadro horizontal vai em 720×1280."
+  - baseName: corneta-platform-upright
+    alt: "TikTok aberto com o endereço do servidor, a chave guardada, a imagem em pé e o botão Enquadrar."
+  - baseName: corneta-vertical-frame
+    alt: "Editor que recorta a imagem em pé: caixa amarela no jogo, caixa verde na câmera, um corte por cena do OBS e a prévia do celular."
 ---
 
-## Monte duas saídas, não duas lives improvisadas
+No computador, a live aparece deitada. No celular, ela enche a tela quando está em pé. Dá pra mandar as duas ao mesmo tempo.
 
-Use o OBS em 16:9 como fonte principal. Na Corneta, deixe a Qualidade no **Esperto**: ele copia Twitch, Kick e YouTube quando o sinal já serve e recodifica sozinho o destino em pé, em 9:16. Só não force **Copiar** nesse destino nem use o **Na lata**: aí o vídeo vai deitado e sai torto ou nem entra.
+<Drawing name="vertical-crop" />
 
-<ContentImage baseName="corneta-vertical-target-settings" />
+<Words names="obs scene vertical redo upload key">
 
-O destino vertical consome uma sessão de encoder e mais upload. O formato não nasce de girar a imagem: ele nasce de escolher o que continua dentro do quadro estreito.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **Refazer (recodificar)** Abrir o vídeo e comprimir de novo, pra mudar o tamanho ou o formato. Usa o PC e perde um pouco de qualidade.
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
 
-No YouTube, a própria plataforma já cria por padrão uma versão 9:16 da live horizontal, com recorte central ou outros layouts, quando você transmite pela Sala de controle ao vivo. Decida antes de entrar no ar: o YouTube não deixa adicionar o vertical depois que a live começou.
+</Words>
 
-## Escolha o enquadramento
+## Quem faz a versão em pé
 
-1. Adicione TikTok ou Instagram em **Plataformas**. São os destinos em pé da Corneta, ainda marcados como experimentais.
-2. Informe a URL e a chave entregues pelo painel da plataforma.
-3. Abra **Enquadrar vertical** e clique em **Capturar frame do OBS** para ver sua cena de verdade. A captura fica disponível com o OBS ao vivo; se você não mexer, vai o recorte do centro.
-4. Posicione a faixa 9:16 sobre rosto, câmera, placar ou ação principal.
-5. Ajuste o zoom sem cortar textos essenciais.
-6. Salve e confira o resultado com movimento real.
+| Plataforma         | Quem corta a imagem       | O que você precisa                               |
+| ------------------ | ------------------------- | ------------------------------------------------ |
+| YouTube            | o próprio YouTube         | nada: na Sala de controle ao vivo, já vem ligado |
+| Twitch             | o seu OBS, no Dual Format | OBS 32 ou mais novo e um plugin                  |
+| TikTok e Instagram | a Corneta                 | o endereço e a chave da sua conta                |
 
-<ContentImage baseName="corneta-vertical-reframe-editor" />
+## TikTok e Instagram, com a Corneta
 
-### Câmera em cima, jogo embaixo
+<Steps>
 
-Se a webcam fica num canto da cena, escolha **Câmera + jogo** no topo do editor. Aparecem duas caixas: arraste a verde até a câmera e a amarela até a parte do jogo que importa. No vertical, a câmera vai em cima e o jogo embaixo, sem plugin nem cena extra no OBS.
+### Cole o endereço e a chave
 
-O zoom vale para a caixa selecionada, e **Altura da câmera** decide quanto do vertical ela ocupa, de 25% a 50%. Dá para voltar para **1 quadro** quando quiser sem perder o recorte da câmera.
+<Where path="Plataformas > TikTok" />
 
-O editor é manual. A Corneta não promete auto-reframe nem segue uma pessoa sozinha. Se o foco muda muito durante a live, prepare uma composição que continue legível no centro ou envie um canvas vertical separado.
+<ContentImage baseName="corneta-platform-upright" />
 
-### Ou mande um canvas vertical separado
+<Pins>
 
-Se você já monta uma cena 9:16 no OBS com um plugin como o Aitum Vertical, abra o destino vertical em **Plataformas** e mude **Origem da imagem** de **Recortar do OBS principal** para **Canvas vertical separado**. A Corneta mostra um segundo servidor RTMP local e uma chave terminada em `_vertical` para colar no plugin.
+1. O endereço do servidor, que vem junto com a chave.
+2. A chave. Ela pode mudar a cada live.
+3. Abre a tela que corta a imagem.
+4. Confere se o servidor responde.
 
-No modo **Esperto**, a Corneta copia esse sinal vertical direto para TikTok ou Instagram sem recorte nem recodificação extra. Se o segundo canvas estiver desligado na hora de entrar no ar, os destinos horizontais continuam normalmente enquanto a Corneta aguarda o sinal vertical.
+</Pins>
 
-## O que cabe no centro
+### Escolha o que aparece
 
-Um recorte 9:16 de um quadro 16:9 joga fora boa parte das laterais. Antes de transmitir:
+<ContentImage baseName="corneta-vertical-frame" />
 
-- mova webcam e legendas importantes para a zona central, ou use **Câmera + jogo** para trazer a webcam de um canto;
-- evite placares colados nos cantos;
-- não use texto pequeno pensado só para 1080p horizontal;
-- teste menus, mapa e HUD do jogo;
-- confira o overlay em um celular, não apenas no monitor.
+<Pins>
 
-## Quanto custa na máquina
+1. **Câmera + jogo** empilha os dois. **1 quadro** corta um pedaço só.
+2. Arraste a caixa verde até a sua câmera.
+3. Arraste a amarela até a parte do jogo que importa.
+4. Cada cena do OBS pode ter o corte dela.
+5. Mostra onde ficam os botões do celular, pra você não esconder nada embaixo deles.
 
-Uma saída vertical precisa escalar e recodificar. No **Câmera + jogo**, os dois recortes saem do mesmo encode, mas são feitos no processador, mesmo com placa NVIDIA; confira o uso da máquina numa live de teste. Se o OBS já usa o encoder da GPU, confirme quantas sessões simultâneas o driver suporta. A Corneta manda o vertical em 720×1280 a 30 FPS. O que dá para subir é o bitrate, de **Padrão** para **Bonitão** no ajuste fino da tela **Qualidade**, e só depois de uma live de teste estável.
+</Pins>
 
-<Callout label="Dual Format da Twitch é outro fluxo" tone="note">
-  A Twitch liberou o Dual Format para todos os streamers. No OBS 32 ou mais
-  novo, ele usa o Enhanced Broadcasting com um canvas vertical, como o plugin
-  Aitum Vertical. É um fluxo próprio entre o OBS e a Twitch. Não confunda esse
-  recurso com mandar uma saída RTMP vertical independente para outra plataforma.
+### Entre no ar normalmente
+
+No modo **Esperto**, a Corneta refaz só a plataforma em pé. As outras recebem a imagem deitada, igual saiu do OBS.
+
+</Steps>
+
+<Callout tone="limit" label="O corte fica parado">
+
+A Corneta não segue o seu rosto nem o jogo. Quando a cena do OBS muda, o corte daquela cena entra junto.
+
 </Callout>
 
-Se a prévia engasgar, siga a ordem do guia de [multistream em PC fraco](/guides/quality/multistream-low-end-pc).
+## Quanto custa a mais
+
+<Facts>
+
+- **1 vídeo** a mais pra sua placa de vídeo comprimir, em 720 × 1280 a 30 FPS.
+- **3 Mbps** a mais de upload no TikTok, ou 2,5 no Instagram.
+
+</Facts>
+
+Já tem uma cena em pé no OBS, feita no [Aitum Vertical](https://github.com/Aitum/obs-vertical-canvas/releases)? Em **Mais ajustes**, escolha **De um segundo canvas do OBS**. A imagem vai como sai de lá, sem corte da Corneta.
+
+## Na Twitch, com o Dual Format
+
+Quem segura o celular em pé vê a versão em pé. Quem vira o aparelho vê a deitada.
+
+<Drawing name="dual-format" />
+
+O caminho [no guia da Twitch](https://help.twitch.tv/s/article/dual-format-vertical-video) é este:
+
+1. Instale o plugin Aitum Vertical e reabra o OBS.
+2. Nas configurações de transmissão, ligue o Enhanced Broadcasting e escolha o Aitum Vertical como área de edição adicional.
+3. Monte uma cena em pé pra cada cena que você usa e ligue uma na outra.
+
+A Twitch pede pelo menos 12,5 Mbps de upload nesse modo. Ele vai do OBS direto pra ela, então não funciona junto com a Corneta, que recebe a imagem no lugar da Twitch.
+
+## O que cabe numa tela em pé
+
+<Drawing name="phone-safe" />
+
+Aumente também o texto que a pessoa precisa ler, porque letra pequena some no celular. E abra a live no seu aparelho antes de confiar no enquadramento.
+
+## Perguntas comuns
+
+<Faq>
+
+### A versão em pé perde qualidade?
+
+Perde um pouco, porque é cortada e comprimida de novo. Numa tela pequena, isso aparece menos.
+
+### Dá pra desligar o vertical do YouTube?
+
+Dá. Na Sala de controle ao vivo, abra a prévia vertical e desligue. Decida antes: com a live no ar, não dá mais pra ligar.
+
+### Preciso de duas câmeras?
+
+Não. As duas versões saem da mesma cena do OBS.
+
+### Consigo fazer só a live em pé?
+
+Consegue. Deixe ligadas só as plataformas que recebem em pé. [Veja a live no TikTok pelo PC](/guides/multistream/tiktok-live-from-pc).
+
+</Faq>

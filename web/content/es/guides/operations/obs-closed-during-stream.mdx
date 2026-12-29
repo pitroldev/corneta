@@ -1,8 +1,8 @@
 ---
 contentId: guide_obs_closed_during_stream_es
 title: "¿Qué pasa con tu stream cuando se cierra OBS?"
-description: "Mira cuándo la pantalla YA VUELVO mantiene tus destinos conectados después de que OBS se cierra y qué fallos sí terminan el stream."
-summary: "Con la protección activa, Corneta reemplaza la señal perdida por la pantalla YA VUELVO y mantiene los destinos conectados hasta que vuelva OBS. Si se apaga tu PC, se corta tu internet o se cierra la propia Corneta, esa protección no funciona."
+description: "Sin OBS, la plataforma deja de recibir video y puede terminar el stream. Mira qué hacer en el momento y cómo una pantalla de pausa retiene al público."
+summary: "¿Se cerró OBS en pleno stream? Sin protección, la imagen se congela y la plataforma puede terminarlo. Con Corneta, la pantalla YA VUELVO entra sola en menos de un segundo y las plataformas siguen recibiendo video. Abre OBS otra vez, haz que transmita y tu escena vuelve en el mismo stream."
 locale: es
 collection: guides
 kind: guide
@@ -10,62 +10,143 @@ category: operations
 slug: obs-closed-during-stream
 translationKey: obs-closed-during-stream
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: qué pasa si se cierra OBS durante el stream
+primaryQuery: "qué pasa si se cierra OBS durante el stream"
 related:
   - help_brb_screen_es
-  - help_stream_statuses_es
-  - help_obs_not_found_es
+  - help_platform_reconnecting_es
+  - guide_why_stream_lags_es
+  - guide_analyze_stream_drop_es
 sources:
-  - title: Corneta continuity compositor
-    kind: internal
-    repoPath: src-tauri/src/compositor.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta copy-mode continuity
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "What holds the stream when OBS is gone"
     kind: internal
     repoPath: src-tauri/src/splicer.rs
-    reviewedAt: 2026-09-07
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-live-safety-settings-es
-    alt: "Ajustes de Seguridad en vivo con YA VUELVO y auto-bitrate activos."
-    caption: "La protección tiene que estar activa antes del stream; activarla en el medio no recupera una salida que ya se cayó."
+  - baseName: corneta-protections-es
+    alt: "Los ajustes de Protecciones: YA VUELVO, internet y volumen actúan solos; pantalla negra, imagen congelada y sin sonido solo avisan."
+  - baseName: corneta-live-obs-gone-es
+    alt: "Franja que avisa que OBS dejó de mandar la imagen, con las plataformas en YA VUELVO y el botón para que OBS vuelva a transmitir."
 ---
 
-## Con YA VUELVO activo
+OBS hace la imagen. Si se cierra, no queda nada que mandar, a menos que algo le guarde el lugar.
 
-Después de recibir la primera señal real, Corneta puede reemplazar el video que falta por la pantalla **YA VUELVO**. Los destinos siguen conectados y vuelven a tu contenido cuando regresa la señal.
+<Drawing name="pause-takeover" />
 
-<ContentImage baseName="corneta-live-safety-settings-es" />
+<Words names="obs scene keyframe">
 
-Esto cubre el cierre de OBS, su reinicio y una interrupción del RTMP local. También está el botón **YA VUELVO ahora**, que pone la pantalla a mano y corta el audio mientras haces una pausa.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Escena** Una pantalla armada en OBS. Puedes tener una con el juego y otra solo con la cámara.
+- **Fotograma clave (keyframe)** Una imagen entera, enviada cada cierto tiempo. Entre una y otra viaja solo lo que cambió.
 
-## Sin la protección
+</Words>
 
-Si la señal desaparece en medio del stream y YA VUELVO no estaba activo, Corneta te avisa que perdió la entrada. Las plataformas pueden terminar el stream cuando dejan de recibir contenido.
+## Con y sin una pantalla de pausa
 
-## Qué no cubre la protección
+| Si OBS se cae     | Con YA VUELVO activado | Sin ella                         |
+| ----------------- | ---------------------- | -------------------------------- |
+| Quien mira ve     | La pantalla de pausa   | La imagen quieta, y después nada |
+| El stream         | Sigue siendo el mismo  | La plataforma puede terminarlo   |
+| Cuando OBS vuelve | Tu escena reaparece    | Quizá tengas que empezar otro    |
 
-- un corte total de internet;
-- un equipo apagado o congelado;
-- Corneta cerrada;
-- un corte de luz;
-- un bloqueo o cierre por parte de la plataforma.
+**YA VUELVO** viene activado en Corneta. Revísalo antes del stream:
 
-Es una red de seguridad dentro de tu propio equipo, no un relay en la nube. Para cubrir un fallo total haría falta otro encoder en otro lugar.
+<Where path="Ajustes > Protecciones" />
 
-Pruébalo antes con un stream no listado: sal en vivo, cierra OBS, confirma **YA VUELVO al aire** y vuelve a abrir OBS. El procedimiento completo está en [cómo usar y personalizar la pantalla YA VUELVO](/es/help/streaming-software/brb-screen).
+<ContentImage baseName="corneta-protections-es" />
+
+<Pins>
+
+1. La pantalla de pausa. Déjala activada.
+2. Cambia la imagen que aparece.
+3. Baja la calidad si el internet se pone lento.
+4. Empareja el volumen.
+5. Avisa si la imagen queda negra.
+6. Avisa si la imagen se congela.
+7. Avisa si el sonido desaparece.
+
+</Pins>
+
+## OBS se acaba de cerrar. ¿Qué hago?
+
+<Steps>
+
+### No termines el stream
+
+Quien mira está viendo la pantalla de pausa. Tienes tiempo.
+
+### Abre OBS otra vez
+
+Usa el botón **Abrir OBS**, en el aviso rojo de la pantalla **En vivo**, o ábrelo como siempre.
+
+OBS puede preguntar en qué modo abrir. Elige **Ejecutar en modo normal**. En modo seguro, Corneta no puede darle órdenes.
+
+### Haz que transmita
+
+<ContentImage baseName="corneta-live-obs-gone-es" />
+
+<Pins>
+
+1. Le pide a OBS que vuelva a mandar la imagen.
+
+</Pins>
+
+### Revisa la escena
+
+La pantalla de pausa se va sola. Mira si volvieron el juego, la cámara y el micrófono.
+
+</Steps>
+
+## Lo que la pantalla de pausa no retiene
+
+<Drawing name="pause-holds" />
+
+## Averigua por qué se cerró
+
+En OBS, abre **Ayuda** y luego **Informes de error**. Los motivos más comunes:
+
+- **Un plugin desactualizado.** Después de una caída, el propio OBS ofrece abrir sin plugins, en modo seguro. Si ahí no se cierra, es uno de ellos.
+- **El controlador de la tarjeta gráfica.** Actualízalo desde el sitio del fabricante.
+- **Falta de memoria.** Cierra lo que no uses durante el stream.
+
+## Practica una vez
+
+Haz un stream no listado en YouTube, cierra OBS a propósito y mira cómo entra la pantalla. Después ábrelo y vuelve. Quien ya practicó no se asusta ese día.
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Tengo que empezar el stream de nuevo?
+
+Con YA VUELVO, no. Sigue siendo el mismo, con el mismo enlace y el mismo público.
+
+### ¿El chat se detiene mientras OBS está cerrado?
+
+No. El chat no depende de OBS. Aprovecha y avisa que ya vuelves.
+
+### ¿Cuánto aguanta la pantalla?
+
+Corneta no pone límite. Aguanta mientras el PC y el internet funcionen.
+
+### ¿Y si la que se cerró fue Corneta?
+
+Entonces el stream se detiene. Abre Corneta otra vez: si el stream de YouTube sigue abierto, te ofrece [volver al mismo](/es/help/platforms/youtube-automatic).
+
+</Faq>

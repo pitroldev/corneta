@@ -1,0 +1,179 @@
+---
+contentId: help_live_screen_es
+title: "La pantalla En vivo: qué puedes hacer durante el stream"
+description: "Pausa todas las plataformas o una sola, responde el chat, suma otra plataforma y termina sin sustos. Para qué sirve cada botón de la pantalla En vivo."
+summary: "Con el stream al aire, la pantalla En vivo muestra cada plataforma en una fila y el chat al lado. Desde ahí pausas, marcas momentos, respondes, sumas o quitas una plataforma y terminas. Cerrar la ventana no corta el stream. Lo termina el botón Cortar transmisión."
+locale: es
+collection: help
+kind: help
+category: during-the-stream
+slug: live-screen
+translationKey: live-screen
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "controlar un stream en varias plataformas a la vez"
+related:
+  - help_stream_statuses_es
+  - help_phone_deck_es
+  - help_brb_screen_es
+  - help_shortcuts_es
+sources:
+  - title: "Live screen on air"
+    kind: internal
+    repoPath: src/screens/golive/OnAir.tsx
+    reviewedAt: 2026-12-28
+  - title: "One row per platform"
+    kind: internal
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "End of the stream"
+    kind: internal
+    repoPath: src/screens/golive/Ended.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-live-on-air-es
+    alt: "La pantalla En vivo al aire: estado y público de cada plataforma, el chat al lado, cómo va el PC y los botones de pausa, momento y terminar."
+  - baseName: corneta-live-paused-es
+    alt: "Franja amarilla de pausa con la pantalla YA VUELVO, el tiempo que lleva, el micrófono en silencio y el botón para volver."
+  - baseName: corneta-live-row-menu-es
+    alt: "Menú de YouTube abierto en la pantalla En vivo: pausar solo esta, abrir el canal, título y etiquetas propios y los números del envío."
+  - baseName: corneta-live-add-platform-es
+    alt: "El botón para agregar una plataforma a mitad del stream, con TikTok en la lista de las que pueden entrar."
+  - baseName: corneta-live-ended-es
+    alt: "Resumen del stream que terminó: pico, promedio, mensajes, seguidores, tres momentos con foto y el gráfico de público."
+  - baseName: corneta-live-come-back-es
+    alt: "Aviso de que el stream de YouTube sigue abierto, con botones para volver a él, crear otro o cerrarlo."
+---
+
+Con el stream al aire, cuidas de todo desde esta pantalla.
+
+<ContentImage baseName="corneta-live-on-air-es" />
+
+<Pins>
+
+1. Cómo está cada plataforma. [Qué quiere decir cada aviso](/es/help/troubleshooting/stream-statuses).
+2. Las opciones de esa plataforma sola.
+3. Si tu PC está aguantando.
+4. Pone la pantalla de pausa en todas a la vez.
+5. Guarda este minuto, para que lo cortes después.
+6. Termina el stream en todas las plataformas.
+7. Responde al chat de todas juntas o de una sola.
+
+</Pins>
+
+## Hacer una pausa
+
+<ContentImage baseName="corneta-live-paused-es" />
+
+<Pins>
+
+1. Quita la pantalla de pausa y vuelve al stream.
+
+</Pins>
+
+Pulsa **YA VUELVO** para tomar agua o atender la puerta. Quien mira ve la pantalla de pausa, y tu micrófono queda en silencio. El menú de Corneta se pone amarillo en cualquier pantalla, para que no olvides que estás en pausa.
+
+Si OBS se cierra, [esa misma pantalla entra sola](/es/help/streaming-software/brb-screen).
+
+## Tocar una sola plataforma
+
+<ContentImage baseName="corneta-live-row-menu-es" />
+
+<Pins>
+
+1. Abre sus opciones.
+2. Deja de enviar solo a esta. Las demás siguen al aire.
+3. Muestra el canal como lo ve el público.
+4. Cambia el título solo ahí. En Twitch y Kick, también las etiquetas.
+
+</Pins>
+
+Para traerla de vuelta, abre el mismo menú y pulsa **Volver con esta**. En una pausa larga, la plataforma puede cerrar el stream por su cuenta.
+
+## Sumar otra en medio del stream
+
+<ContentImage baseName="corneta-live-add-platform-es" />
+
+<Pins>
+
+1. Muestra las plataformas que quedaron fuera.
+2. Elige una y entra. Las que ya están al aire no se caen.
+
+</Pins>
+
+¿Quieres una que todavía no está en la lista? Usa **Otra plataforma**.
+
+## Terminar
+
+Pulsa **Cortar transmisión** dos veces. La segunda tiene que llegar antes de 5 segundos, para que nadie termine sin querer.
+
+Enseguida aparece el resumen:
+
+<ContentImage baseName="corneta-live-ended-es" />
+
+<Pins>
+
+1. Corta los mejores momentos marcados en pantalla.
+2. Hace la imagen con tus números.
+3. Abre el [informe completo](/es/help/reports-and-data/post-live-report).
+4. Vuelve a la pantalla donde preparas un stream.
+
+</Pins>
+
+## Si algo sale mal
+
+<Fixes>
+
+### Cerré la ventana sin querer
+
+El stream sigue al aire. Corneta queda junto al reloj: haz clic en su icono para abrirla de nuevo.
+
+### El stream de YouTube se cayó y allá sigue abierto
+
+<ContentImage baseName="corneta-live-come-back-es" />
+
+<Pins>
+
+1. Sigue en el mismo stream, con quienes se quedaron esperando.
+2. Termina ese y empieza uno nuevo.
+3. Lo termina y listo.
+
+</Pins>
+
+La opción queda disponible una hora. Después, Corneta cierra el que quedó abierto.
+
+### Aparece “PC sin aire”
+
+Tu PC no está aguantando. Cierra lo que no uses, empezando por las pestañas del navegador. [Qué más hacer](/es/guides/quality/why-stream-lags).
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Quien mira ve cuando marco un momento?
+
+No en tu imagen. El momento va al informe, y Twitch también recibe un marcador en el video si entraste con tu cuenta.
+
+### ¿Puedo cambiar el título con el stream al aire?
+
+Sí. Pulsa **Cambiar**, al lado del título. [Mira cómo](/es/help/platforms/title-tags-category).
+
+### ¿Puedo controlarlo sin salir del juego?
+
+Sí, [desde el teléfono](/es/help/during-the-stream/phone-deck) o [con atajos de teclado](/es/help/during-the-stream/shortcuts).
+
+</Faq>

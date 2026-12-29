@@ -1,0 +1,151 @@
+---
+contentId: guide_chat_on_one_monitor_en
+title: "How to read chat with one monitor: three ways"
+description: "No second monitor? Read your stream chat over the game, on your phone or in your headphones. See how to turn each one on and which suits your game."
+summary: "With one monitor, you can read chat over the game, on a phone beside the keyboard, or through your headphones, with a voice reading the questions. Games in borderless window suit the first. Fullscreen games call for the phone. All three are free and work together."
+locale: en
+collection: guides
+kind: guide
+category: operations
+slug: chat-on-one-monitor
+translationKey: chat-on-one-monitor
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: "how to read chat with one monitor"
+related:
+  - help_chat_over_game_en
+  - help_phone_deck_en
+  - help_chat_questions_en
+  - help_unified_chat_setup_en
+sources:
+  - title: "Game Capture Troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/game-capture-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "The chat over the game"
+    kind: internal
+    repoPath: src-tauri/src/game_chat.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-over-game-en
+    alt: "Chat messages in small dark boxes over the game, in the corner of the streamer's own screen."
+  - baseName: corneta-phone-chat-en
+    alt: "The chat on the phone, with messages from Twitch, YouTube and Kick in a single list and the reply box at the bottom."
+  - baseName: corneta-chat-questions-en
+    alt: "The Questions panel with one question counted three times, the button that shows it on stream and the one that marks it answered."
+---
+
+You don't have to minimize the game to read the chat.
+
+<Drawing name="chat-places" />
+
+<Words names="obs qr">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **QR code** The square your phone's camera reads to open an address.
+
+</Words>
+
+## Which one suits you?
+
+| Way                | Good when                                            | Watch out                               |
+| ------------------ | ---------------------------------------------------- | --------------------------------------- |
+| Over the game      | You want to see everything without turning your head | The game has to be in borderless window |
+| On your phone      | The game only runs in fullscreen                     | Phone and PC on the same Wi-Fi          |
+| In your headphones | You can't take your eyes off the game                | It only reads the questions             |
+
+The examples below use Corneta, which is free and brings together the chats of Twitch, YouTube and Kick.
+
+## Over the game
+
+<ContentImage baseName="corneta-chat-over-game-en" />
+
+1. In the game, choose **borderless window** in the video options.
+2. In Corneta, open **Chat** and press **Game mode**, or Ctrl+Alt+H.
+3. Change corners with Ctrl+Alt+Y.
+
+Clicks go straight to the game. On Windows, viewers don't see this window:
+
+<Drawing name="your-screen" />
+
+On Mac and Linux, it only stays hidden if OBS captures the game, not the whole screen. [Full steps](/en/help/chat-and-alerts/chat-over-game).
+
+## On your phone
+
+Rest the phone near the keyboard. The chat shows in big letters, and you can reply from there.
+
+<Beside>
+
+<ContentImage baseName="corneta-phone-chat-en" />
+
+<Pins>
+
+1. Opens the chat.
+2. Reply from here.
+3. Choose whether it goes to every platform or to one.
+
+</Pins>
+
+To turn it on:
+
+1. On the PC, open **Settings** and then **Phone**.
+2. Turn on **Use your phone as a panel**.
+3. Press **Show the QR code** and point the camera at it.
+
+</Beside>
+
+There's nothing to install on the phone. [See what else it does](/en/help/during-the-stream/phone-deck).
+
+## In your headphones
+
+A voice reads the chat's questions in your ear, and only you hear it.
+
+<Where path="Chat > Questions" />
+
+<ContentImage baseName="corneta-chat-questions-en" />
+
+<Pins>
+
+1. Gathers the questions from the chat.
+2. How many people asked the same thing.
+3. Shows the question on stream.
+4. Takes it off the list once you've answered.
+5. Turns the voice on and picks the headphones.
+
+</Pins>
+
+Choose headphones that OBS doesn't capture. Otherwise, viewers hear the voice too. [How to set it up](/en/help/chat-and-alerts/chat-questions).
+
+## Common questions
+
+<Faq>
+
+### Can I use all three together?
+
+Yes. A good start is the phone to read and reply, with the voice on for questions.
+
+### Does a tablet work instead of a phone?
+
+Yes, upright or sideways. It's the same page, with more room.
+
+### What if I just open the chat in a browser?
+
+It works, but you leave the game every time you want to read. In some games, that also minimizes the screen.
+
+### Can the chat over the game cause trouble with anti-cheat?
+
+It's an ordinary system window. It doesn't get into the game or change its files.
+
+</Faq>

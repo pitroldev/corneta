@@ -1,11 +1,11 @@
 ---
 contentId: help_obs_not_found
-title: "A Corneta não encontra o OBS: WebSocket, senha, porta e firewall"
-description: "Corrija conexão recusada, senha errada e porta diferente quando a configuração automática não encontra o OBS."
-summary: "Abra Ferramentas → Configurações do servidor WebSocket no OBS e deixe o servidor ativo. A partir da 0.16.0, a Corneta lê a porta e a senha nas configurações do próprio OBS; só cole a senha na Corneta se ela pedir."
+title: "A Corneta não acha o OBS: o que conferir"
+description: "OBS fechado, WebSocket desligado, senha ou firewall. Veja o que cada mensagem quer dizer e resolva na ordem, com imagens."
+summary: "Quase sempre é o servidor WebSocket desligado. No OBS, abra Ferramentas, Configurações do servidor WebSocket e marque Ativar servidor WebSocket. Se já estiver ligado, confira nesta ordem: OBS aberto, senha, firewall e a porta 1935."
 locale: pt-BR
 collection: help
-kind: troubleshooting
+kind: help
 category: troubleshooting
 slug: obs-not-found
 translationKey: obs-not-found
@@ -14,67 +14,166 @@ publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-07
-productVersion: 0.19.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: Corneta não encontra OBS WebSocket
+primaryQuery: "Corneta não encontra o OBS"
 related:
   - help_automatic_obs_setup
+  - help_streamlabs_and_other_software
   - help_stream_statuses
-  - guide_obs_closed_during_stream
+  - guide_black_screen_no_sound
 sources:
-  - title: OBS Remote Control Guide
+  - title: "Remote control guide, OBS"
     kind: official
     url: https://obsproject.com/kb/remote-control-guide
-    reviewedAt: 2026-10-18
-  - title: Corneta OBS WebSocket client
-    kind: internal
-    repoPath: src-tauri/src/obs.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta OBS settings reader
+    reviewedAt: 2026-12-28
+  - title: "How Corneta finds OBS"
     kind: internal
     repoPath: src-tauri/src/obs_env.rs
-    reviewedAt: 2026-12-01
+    reviewedAt: 2026-12-28
+  - title: "Corneta OBS WebSocket client"
+    kind: internal
+    repoPath: src-tauri/src/obs.rs
+    reviewedAt: 2026-12-28
+  - title: "OBS lights and their messages"
+    kind: internal
+    repoPath: src/components/ObsSetup.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-obs-connection-details
-    alt: "Tela da Corneta com a conexão do OBS configurada e os dados locais de entrada."
-    caption: "WebSocket controla o OBS; endereço RTMP local recebe o vídeo. Os dois caminhos são diferentes."
+  - baseName: corneta-setup-obs-lights
+    alt: "As três luzes do passo do OBS: aberto em verde, controle remoto desligado em amarelo, com o caminho pra ligar, e transmissão apontada ainda por fazer."
+  - baseName: corneta-settings-obs
+    alt: "Ajustes do OBS: conexão feita, abrir o OBS junto, senha opcional e a parte avançada."
+  - baseName: corneta-obs-not-pointed
+    alt: 'Aviso de que o OBS aponta pra outro lugar, com o botão "Apontar pra cá" ao lado do BORA AO VIVO.'
+  - baseName: corneta-live-obs-gone
+    alt: "Faixa que avisa que o OBS parou de mandar a imagem, com as plataformas no JÁ VOLTO e o botão pra mandar o OBS transmitir."
 ---
 
-## Primeiro teste
+A Corneta fala com o OBS por dois caminhos, e cada um falha de um jeito.
 
-No OBS 28 ou mais recente, abra **Ferramentas → Configurações do servidor WebSocket**. O WebSocket já vem integrado; não instale plugin separado sem necessidade.
+<Drawing name="two-doors" />
 
-1. Ative o servidor WebSocket.
-2. A **Porta do servidor** pode ficar como está. A partir da 0.16.0, a Corneta lê a porta nas configurações do OBS; até a 0.15.1, ela só procurava na `4455`.
-3. Mantenha **Habilitar autenticação** ligado.
-4. A Corneta também lê a senha nas configurações do OBS. Se ela avisar que o OBS pediu uma senha que não conseguiu ler, clique em **Mostrar informações da conexão**, copie a senha e cole no campo que ela mostrar ou em **Configurações → OBS**.
-5. Clique em **Testar conexão** ou volte a **Liga no OBS**.
+<Words names="obs websocket port server">
 
-No Linux, se o OBS nativo e o do Flatpak estiverem abertos ao mesmo tempo, feche um dos dois antes de testar a conexão. Assim a Corneta consegue ler os ajustes da instalação que você está usando.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Controle remoto do OBS (WebSocket)** O que deixa outro programa trocar de cena e começar a transmissão no OBS. Já vem instalado, só precisa ser ligado.
+- **Porta** A entrada numerada por onde um programa recebe dados. Só um programa usa cada uma por vez.
+- **Servidor** O endereço pra onde o vídeo vai.
 
-<ContentImage baseName="corneta-obs-connection-details" />
+</Words>
 
-## Pelo sintoma
+## Confira nesta ordem
 
-| Mensagem na Corneta                               | Causa provável                                                                                                                     | Correção                                                             |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Não achei o OBS                                   | OBS fechado ou WebSocket desligado. Até a 0.15.1, porta diferente de 4455 também aparece assim; até a 0.8.5, a senha errada também | abra o OBS e ative o servidor; até a 0.15.1, volte a porta para 4455 |
-| Senha recusada                                    | o OBS pede senha e a Corneta está sem nenhuma ou, depois da 0.8.5, com uma senha diferente                                         | cole a senha em **Configurações → OBS**                              |
-| Conectado, mas o OBS não tá apontando pra Corneta | o OBS transmite para outro servidor                                                                                                | clique em **Configura pra mim** na tela **Ao vivo**                  |
-| Conectado, mas **Aguardando sinal**               | o WebSocket está bem; o vídeo não chegou                                                                                           | inicie a transmissão no OBS                                          |
+<Steps>
 
-Se o OBS travou, feche e abra de novo. Antivírus com firewall próprio também pode bloquear a conexão: libere o OBS e a Corneta nele.
+### O OBS está aberto
 
-Não desligue a senha só para “ver se vai” numa rede compartilhada. A documentação do OBS recomenda proteger o WebSocket.
+Precisa ser o OBS Studio, no mesmo PC, na versão 28 ou mais nova. O controle remoto já vem dentro dele: não precisa instalar plugin.
 
-Se continuar, anote a mensagem e as versões. Nunca mande a senha do WebSocket.
+### O controle remoto está ligado
+
+<ContentImage baseName="corneta-setup-obs-lights" />
+
+<Pins>
+
+1. Acesa: a Corneta viu o OBS aberto.
+2. Apagada: no OBS, abra **Ferramentas**, depois **Configurações do servidor WebSocket**, e marque **Ativar servidor WebSocket**.
+3. Só acende depois das outras duas.
+
+</Pins>
+
+A porta do servidor pode ficar como está: a Corneta lê a porta nas configurações do OBS.
+
+### A senha bate
+
+A Corneta também lê a senha sozinha. Se ela avisar que não conseguiu, aperte **Mostrar informações da conexão** no OBS, copie a senha e cole aqui:
+
+<Where path="Configurações > OBS" />
+
+<ContentImage baseName="corneta-settings-obs" />
+
+<Pins>
+
+1. Aperte pra testar na hora.
+2. Com isto ligado, a Corneta abre e inicia o OBS por você.
+3. Cole a senha neste campo.
+4. Aqui dentro fica a porta da imagem.
+
+</Pins>
+
+### Nada está bloqueando
+
+Antivírus com firewall próprio costuma barrar programas que conversam entre si. Libere o OBS e a Corneta nele.
+
+</Steps>
+
+<Callout tone="warning" label="Deixe a autenticação ligada">
+
+Sem senha, qualquer programa da sua rede pode controlar o seu OBS. O próprio OBS recomenda manter.
+
+</Callout>
+
+## O que cada mensagem quer dizer
+
+| Mensagem                                      | O que houve                                                   | O que fazer                                            |
+| --------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------ |
+| O OBS tá fechado                              | A Corneta não vê o OBS aberto                                 | Aperte **Abrir o OBS**                                 |
+| Não achei o OBS neste PC                      | O OBS não está instalado, ou está numa pasta incomum          | Abra o OBS na mão: a Corneta reconhece quando ele roda |
+| O controle remoto do OBS tá desligado         | O servidor WebSocket está desmarcado                          | Marque **Ativar servidor WebSocket**                   |
+| O OBS pediu uma senha que eu não consegui ler | A Corneta não leu a senha no arquivo do OBS                   | Copie do OBS e cole em **Configurações**, **OBS**      |
+| O OBS ainda não respondeu                     | Ele está abrindo, ou um firewall barrou                       | Espere uns segundos e teste de novo                    |
+| O OBS aponta pra outro lugar                  | O controle funciona, mas a transmissão vai pra outro servidor | Aperte **Apontar pra cá**                              |
+
+Essa última aparece na tela **Ao vivo**, com o botão que resolve:
+
+<ContentImage baseName="corneta-obs-not-pointed" />
+
+<Pins>
+
+1. Aperte aqui, e a Corneta corrige no OBS.
+
+</Pins>
+
+## Conectou, mas a imagem não chega
+
+O controle remoto está bem. O que falta é o OBS transmitir.
+
+<ContentImage baseName="corneta-live-obs-gone" />
+
+<Pins>
+
+1. Aperte pra Corneta mandar o OBS iniciar de novo.
+
+</Pins>
+
+Se continuar sem imagem, outro programa pode estar usando a porta 1935. Feche outros programas de live ou troque a porta em **Configurações**, **OBS**, **Avançado**.
+
+## Perguntas comuns
+
+<Faq>
+
+### No Linux, ela lê o OBS errado. Por quê?
+
+Quando o OBS nativo e o do Flatpak estão abertos juntos, a Corneta não sabe qual você quer usar. Feche um dos dois.
+
+### Posso usar a Corneta sem o controle remoto?
+
+Pode. Cole o servidor e a chave no OBS e inicie a transmissão por ele. [Como configurar na mão](/help/streaming-software/automatic-obs-setup).
+
+### O OBS está em outro PC. Funciona?
+
+A Corneta foi feita pra rodar no mesmo PC do OBS. A busca automática só olha este PC.
+
+### O que mandar quando pedir ajuda?
+
+A mensagem exata e as versões do OBS e da Corneta. Nunca mande a senha do WebSocket nem a chave da live.
+
+</Faq>

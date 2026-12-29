@@ -1,0 +1,160 @@
+---
+contentId: help_install_and_update
+title: "Como instalar e atualizar a Corneta"
+description: "Onde baixar a Corneta pra Windows, Mac e Linux, o que fazer se o Windows mostrar um aviso azul e como atualizar sem derrubar a live."
+summary: "No Windows, a Microsoft Store é o caminho mais simples: instala sem aviso e atualiza por lá. No Mac, baixe o DMG do seu chip. No Linux, escolha .deb ou AppImage. A Corneta avisa quando sai versão nova e nunca atualiza com a live no ar."
+locale: pt-BR
+collection: help
+kind: help
+category: getting-started
+slug: install-and-update
+translationKey: install-and-update
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "como instalar a Corneta no Windows, Mac e Linux"
+related:
+  - help_first_stream
+  - help_move_to_another_pc
+  - help_automatic_obs_setup
+  - help_what_leaves_your_pc
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "OBS Studio releases"
+    kind: primary
+    url: https://github.com/obsproject/obs-studio/releases
+    reviewedAt: 2026-12-28
+  - title: "How Corneta checks and installs updates"
+    kind: internal
+    repoPath: src/lib/updater.ts
+    reviewedAt: 2026-12-28
+  - title: "Windows signing and SmartScreen"
+    kind: internal
+    repoPath: docs/SIGNING.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-update-notice
+    alt: "Faixa no alto da janela: Saiu a Corneta 0.22.0, com o botão Atualizar agora e um X pra fechar."
+  - baseName: corneta-settings-language
+    alt: "Ajustes de idioma e tela: três tamanhos de letra, quatro opções de idioma e tema escuro ou claro."
+    caption: "Letra maior ajuda quem joga longe do monitor. O idioma troca na hora."
+  - baseName: corneta-settings-desktop
+    alt: "Ajustes da Corneta no PC: continuar perto do relógio ao fechar e abrir junto com o Windows."
+---
+
+A Corneta é um programa que você instala no computador, como o OBS. É grátis e leva poucos minutos.
+
+<Drawing name="install-by-system" />
+
+## Qual arquivo baixar
+
+| Seu computador     | O que baixar                                                                                                                    |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Windows 10 ou 11   | [Microsoft Store](https://apps.microsoft.com/detail/9P1Q28Q6Q6TD?hl=pt-BR), ou o [instalador do site](/pt-BR#desktop-downloads) |
+| Mac com chip Apple | [Instalador pra Apple Silicon](/pt-BR/download/mac), um arquivo .dmg                                                            |
+| Mac com chip Intel | [Instalador pra Intel](/pt-BR/download/mac), um arquivo .dmg                                                                    |
+| Linux              | [.deb ou AppImage](/pt-BR/download/linux), para x86-64 (Intel ou AMD) ou ARM64                                                  |
+
+Num Mac, veja primeiro qual é o seu chip. Precisa do macOS 14 ou mais novo.
+
+<Drawing name="mac-chip" />
+
+<Callout tone="note" label="Vai usar o AppImage?">
+
+Antes de abrir, permita que o arquivo seja executado: nas propriedades dele, ou com o comando que está na [página de download](/pt-BR/download/linux).
+
+</Callout>
+
+## O Windows mostrou um aviso azul
+
+O aviso é do SmartScreen. Ele aparece com programa que o Windows ainda não conhece, quando você baixa o instalador pelo site. Pela Microsoft Store ele não aparece.
+
+<Drawing name="smart-screen" />
+
+<Steps>
+
+### Confira de onde veio o arquivo
+
+O instalador oficial sai de corneta.live ou da [página de versões no GitHub](https://github.com/pitroldev/corneta/releases). Se veio de outro lugar, apague.
+
+### Aperte “Mais informações”
+
+O aviso cresce e mostra o nome do arquivo.
+
+### Aperte “Executar assim mesmo”
+
+A instalação segue normal. O aviso não volta quando a Corneta se atualiza sozinha.
+
+</Steps>
+
+## Atualize sem derrubar a live
+
+A Corneta procura versão nova ao abrir e de seis em seis horas. Quando acha, mostra este aviso no alto da janela:
+
+<ContentImage baseName="corneta-update-notice" />
+
+<Pins>
+
+1. Instala e abre de novo sozinha. Quem baixou pela Microsoft Store ainda confirma numa janela da própria Store.
+2. Fecha o aviso. A versão nova continua em **Sobre**.
+
+</Pins>
+
+<Callout tone="note" label="Com a live no ar">
+
+O botão de atualizar fica travado. Instalar agora derrubaria a transmissão.
+
+</Callout>
+
+## Deixe a Corneta do seu jeito
+
+<Where path="Configurações > Idioma e tela" />
+
+<ContentImage baseName="corneta-settings-language" />
+
+<Where path="Configurações > A Corneta no PC" />
+
+<ContentImage baseName="corneta-settings-desktop" />
+
+<Pins>
+
+1. Fechar a janela não encerra a live. Pra sair de vez, use o menu do ícone perto do relógio.
+2. A Corneta abre junto com o Windows, escondida.
+
+</Pins>
+
+## Perguntas comuns
+
+<Faq>
+
+### A versão da Store é diferente da versão do site?
+
+O programa é o mesmo. Muda só quem instala e atualiza.
+
+### Preciso instalar outro programa junto?
+
+Só o que monta sua cena, como o [OBS Studio](https://obsproject.com/). O resto já vem dentro da Corneta.
+
+### No Linux, ela não guarda minhas chaves
+
+Falta um cofre de senhas no sistema. Instale o GNOME Keyring ou o KWallet e abra a Corneta de novo.
+
+### Desinstalar apaga minhas chaves?
+
+Não é garantido. Antes de remover, abra cada plataforma na Corneta e aperte **Apagar chave** ou **Sair da conta**.
+
+</Faq>

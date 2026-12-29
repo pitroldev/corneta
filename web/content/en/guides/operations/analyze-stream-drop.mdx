@@ -1,8 +1,8 @@
 ---
 contentId: guide_analyze_stream_drop_en
 title: "How to find the minute your stream stuttered"
-description: "Use the post-stream report timeline to cross-check bitrate, dropped frames, CPU, GPU and the status of each platform at the same minute."
-summary: "Open the post-stream report, find the window flagged as a problem and compare the charts at the same minute. Then confirm whether the failure hit the whole input or just one platform."
+description: "Someone said your stream froze? Find the minute in the report, see what changed along with it in your internet, PC and OBS, and know where to start."
+summary: "Open the stream's report and find the stretch marked on the chart. Then look at the same minute on the PC, in OBS and on each platform. If they all dropped together, it was the internet. If only one did, it was that one. If OBS lost frames, the PC was at its limit."
 locale: en
 collection: guides
 kind: guide
@@ -10,55 +10,151 @@ category: operations
 slug: analyze-stream-drop
 translationKey: analyze-stream-drop
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 180
 experimental: false
-primaryQuery: find the minute my stream lagged
+primaryQuery: "find the minute my stream lagged"
 related:
   - help_post_live_report_en
-  - help_stream_metrics_en
   - guide_dropped_frames_en
+  - guide_why_stream_lags_en
+  - help_stream_metrics_en
 sources:
-  - title: Corneta report analysis
+  - title: "Encoding performance troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/encoding-performance-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Report analysis"
     kind: internal
     repoPath: src/lib/report.ts
-    reviewedAt: 2026-12-20
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-post-live-report-en
-    alt: "Corneta report with the stream summary: peak viewers, average viewers, messages, followers and subs."
-    caption: "The report points to the likely window; the charts show what changed in that same stretch."
+  - baseName: corneta-report-technical-en
+    alt: "The technical part of the report: the sentence that says what happened and the bitrate chart with the bad stretch marked."
+  - baseName: corneta-report-replay-en
+    alt: "The stream's video inside the report, with the timeline and the buttons to mark a moment and cut."
 ---
 
-## Start with the reported time
+“It froze around 1:58.” With a time like that, you can find the cause in a few minutes.
 
-If someone said “it froze around the 1:58 mark”, note that point before you open the report. Without a reference, look for the stretches where the diagnosis flagged network, rendering or encoding.
+<Drawing name="drop-timeline" />
 
-<ContentImage baseName="corneta-post-live-report-en" />
+<Words names="obs upload cpu gpu scene log">
 
-## Cross-check the charts at the same minute
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Processor (CPU)** The part of your PC that does the math for the game and your programs.
+- **Graphics card (GPU)** The part of your PC that draws the game. Almost all of them have a piece just for compressing video.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Log** A program's diary: what it did and at what time.
 
-| What changed at the same time             | Likely reading                           |
-| ----------------------------------------- | ---------------------------------------- |
-| bitrate dropped on every destination      | input or local upload                    |
-| only one platform reconnected             | key, ingest or route for that output     |
-| CPU/GPU went up and encoding fell behind  | machine with no headroom                 |
-| render skipped went up in OBS             | the scene or the game took over the GPU  |
-| audience dropped with no technical metric | content, player delay or incomplete data |
+</Words>
 
-Correlation doesn't prove cause. A CPU spike in the same minute is a clue; the report calls it a likely cause because it can't see the router, the platform's server or each viewer's player.
+## Find the minute in the report
 
-## Mark it during your next stream
+<Steps>
 
-Use **Mark this moment** when you notice stuttering, a heavy scene switch or a platform dropping. The marker shows up on the timeline and narrows the search later.
+### Ask when it was
 
-If you need to send the case, export the report or a [safe diagnostic](/en/help/reports-and-data/export-safe-diagnostic). Never send a stream key or the whole logs folder.
+Get the time and the platform. The picture reaches viewers a few seconds later, so look a little earlier than they said.
+
+### Open the technical part of the stream
+
+<Where path="Reports > The broadcast" />
+
+<ContentImage baseName="corneta-report-technical-en" />
+
+<Pins>
+
+1. What happened, in one sentence.
+2. The bad stretch, marked on the chart.
+
+</Pins>
+
+### Look at the same minute on the other tabs
+
+- **Machine** shows the processor, the graphics card and the memory.
+- **OBS** shows the frames it lost.
+- **Platforms** shows which one dropped and when it came back.
+
+</Steps>
+
+## What changed along with it?
+
+That's the question that points to the cause.
+
+<Drawing name="who-fell-together" />
+
+| In the same minute                        | Start here                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The video dropped on every platform       | Your internet. [Measure the upload](/en/help/quality/test-upload)                               |
+| Only one platform dropped                 | [Its key, its server or its account](/en/guides/multistream/one-platform-disconnected)          |
+| OBS lost frames and the PC was at the top | The game, the scene or the encoder. [Lighten the PC](/en/guides/quality/multistream-low-end-pc) |
+| Video stopped arriving from OBS           | [OBS closed or stopped streaming](/en/guides/operations/obs-closed-during-stream)               |
+| Only the audience dropped                 | Nothing technical. The platform may also have stopped reporting the number                      |
+
+<Callout tone="limit" label="It's a clue, not proof yet">
+
+Corneta sees your PC, OBS and what goes out to each platform. It can't see your router, the platform's server or the viewer's phone.
+
+</Callout>
+
+## Confirm it with a test
+
+<Drawing name="one-change" />
+
+What to change depends on what you suspect:
+
+| You suspect              | The test                                                              |
+| ------------------------ | --------------------------------------------------------------------- |
+| The internet             | Measure the upload more than once. If the number swings, you found it |
+| A heavy scene            | Take a video or a web page out of the scene                           |
+| An open program          | Close it                                                              |
+| A video that's too heavy | Lower the resolution or the FPS in OBS                                |
+
+## Next time, mark it as it happens
+
+Noticed a stutter while live? Press **Mark moment** on the **Live** screen, [on your phone](/en/help/during-the-stream/phone-deck) or [with a hotkey](/en/help/during-the-stream/shortcuts). The exact minute will be in the report.
+
+If you [record the stream](/en/help/reports-and-data/recording-and-clips), you can watch it again and mark it later:
+
+<ContentImage baseName="corneta-report-replay-en" />
+
+<Pins>
+
+1. Saves this point, with a name.
+2. Cuts the stretch, to show someone.
+
+</Pins>
+
+## Common questions
+
+<Faq>
+
+### Only one person complained. Was it my stream?
+
+Probably not. If the report is clean at that minute, the problem was in their internet or device.
+
+### The report says “Clean stream”, but it froze. Why?
+
+The video left your PC fine. Either the game itself stuttered, or the problem came later, on the platform. If many people on the same platform complained, check its status page.
+
+### I didn't use Corneta on that stream. Can I still find out?
+
+In part. In OBS, open **Help** and then **Log Files**. The end of the file says how many frames were lost in the whole stream, without the minute.
+
+### What do I send if I ask for help?
+
+The time, the platform and a [diagnostic without your keys](/en/help/reports-and-data/export-safe-diagnostic).
+
+</Faq>

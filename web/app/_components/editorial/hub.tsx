@@ -1,7 +1,11 @@
+import { Search } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BarSteps } from "@/app/_components/decor";
+import type { EditorialCategory } from "@/lib/editorial/types";
 import type { SiteCtaId } from "@/lib/telemetry-schema";
+import { TopicIcon } from "./topic-icons";
+import { Unbroken } from "./unbroken";
 
 export interface EditorialHubLink {
   href: string;
@@ -10,64 +14,105 @@ export interface EditorialHubLink {
   ctaId?: SiteCtaId;
 }
 
-export function EditorialTopicDirectory({
-  id = "categories",
+export function EditorialTopics({
   title,
-  description,
+  opening,
   children,
 }: {
-  id?: string;
   title: string;
-  description: string;
+  opening: ReactNode;
   children: ReactNode;
 }) {
-  const headingId = `${id}-title`;
+  return (
+    <div className="editorial-topics">
+      {opening}
+      <h2>{title}</h2>
+      <div className="editorial-topics__boxes">{children}</div>
+    </div>
+  );
+}
 
+/** From here on a single column of titles gets too tall beside the other topics. */
+const WIDE_FROM = 8;
+
+export function EditorialTopic({
+  category,
+  href,
+  title,
+  description,
+  articles,
+  ctaId,
+}: {
+  category: EditorialCategory;
+  href: string;
+  title: string;
+  description: string;
+  articles: readonly { href: string; title: string }[];
+  ctaId?: SiteCtaId;
+}) {
   return (
     <section
-      id={id}
-      className="editorial-topic-directory"
-      aria-labelledby={headingId}
+      className="editorial-topic"
+      data-wide={articles.length >= WIDE_FROM || undefined}
     >
-      <div className="editorial-topic-directory__inner">
-        <header className="editorial-topic-directory__header">
-          <p className="editorial-topic-directory__eyebrow">{title}</p>
-          <h2 id={headingId}>{description}</h2>
-        </header>
-        <ul className="editorial-topic-directory__list">{children}</ul>
-      </div>
+      <header>
+        <TopicIcon category={category} />
+        <div>
+          <h3>
+            <Link href={href}>{title}</Link>
+          </h3>
+          <p>{description}</p>
+        </div>
+      </header>
+      <ul>
+        {articles.map((article) => (
+          <li key={article.href}>
+            <Link href={article.href} data-telemetry-cta={ctaId}>
+              <span>
+                <Unbroken>{article.title}</Unbroken>
+              </span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-export function EditorialTopicLink({
-  href,
-  title,
-  description,
-  countLabel,
+/** Plain form: it opens the search page, which filters while the person types. */
+export function EditorialSearchBox({
+  action,
+  label,
+  placeholder,
+  submit,
 }: {
-  href: string;
-  title: string;
-  description: string;
-  countLabel?: string;
+  action: string;
+  label: string;
+  placeholder: string;
+  submit: string;
 }) {
   return (
-    <li className="editorial-topic-directory__item">
-      <Link href={href} className="editorial-topic-directory__link">
-        <span className="editorial-topic-directory__copy">
-          <span className="editorial-topic-directory__title">{title}</span>
-          <span className="editorial-topic-directory__description">
-            {description}
-          </span>
-        </span>
-        {countLabel ? (
-          <span className="editorial-topic-directory__count">{countLabel}</span>
-        ) : null}
-        <span className="editorial-topic-directory__arrow" aria-hidden="true">
-          →
-        </span>
-      </Link>
-    </li>
+    <form
+      className="editorial-search-form"
+      action={action}
+      method="get"
+      role="search"
+    >
+      <label htmlFor="editorial-hub-query">{label}</label>
+      <div className="editorial-search-form__control">
+        <Search aria-hidden="true" />
+        <input
+          id="editorial-hub-query"
+          type="search"
+          name="q"
+          placeholder={placeholder}
+          maxLength={120}
+          enterKeyHint="search"
+        />
+        <button type="submit">{submit}</button>
+      </div>
+    </form>
   );
 }
 
@@ -77,6 +122,7 @@ export function EditorialHubHero({
   breadcrumbs,
   navigationLabel,
   links = [],
+  search,
   headingId = "editorial-hub-title",
 }: {
   title: string;
@@ -84,6 +130,7 @@ export function EditorialHubHero({
   breadcrumbs: ReactNode;
   navigationLabel?: string;
   links?: readonly EditorialHubLink[];
+  search?: ReactNode;
   headingId?: string;
 }) {
   return (
@@ -92,6 +139,7 @@ export function EditorialHubHero({
         {breadcrumbs}
         <h1 id={headingId}>{title}</h1>
         <p className="editorial-hub-hero__description">{description}</p>
+        {search}
 
         {links.length > 0 && navigationLabel ? (
           <nav className="editorial-hub-hero__nav" aria-label={navigationLabel}>

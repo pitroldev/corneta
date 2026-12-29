@@ -1,0 +1,117 @@
+---
+contentId: help_what_leaves_your_pc_es
+title: "Qué envía Corneta a internet y qué se queda en tu PC"
+description: "Video, claves, chat, informes y datos de uso. Mira punto por punto qué sale de tu equipo, a dónde va y cómo apagar lo que es opcional."
+summary: "El video sale de tu PC directo a las plataformas, sin pasar por un servidor de Corneta. Las claves y sesiones quedan en la bóveda del sistema. El chat, los informes y las grabaciones quedan en archivos tuyos. Solo dos envíos son opcionales, el aviso de fallos y los datos de uso, y los dos se apagan en Ajustes."
+locale: es
+collection: help
+kind: help
+category: reports-and-data
+slug: what-leaves-your-pc
+translationKey: what-leaves-your-pc
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "Corneta envía mis datos"
+related:
+  - help_export_safe_diagnostic_es
+  - guide_protect_stream_key_es
+  - guide_local_vs_cloud_es
+  - help_move_to_another_pc_es
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Network inventory"
+    kind: internal
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
+  - title: "Telemetry policy"
+    kind: internal
+    repoPath: docs/CONFIGURATION.md
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-data-sending-es
+    alt: "Dos interruptores: avisar cuando Corneta falle, activado, y contar cómo la uso, desactivado."
+---
+
+Tu stream sale de tu PC y va directo a la plataforma. Corneta no recibe el video, el chat ni la clave.
+
+<Drawing name="stays-on-pc" />
+
+Corneta no tiene cuenta ni registro. El código es abierto, así que cualquiera puede [revisarlo en GitHub](https://github.com/pitroldev/corneta).
+
+<Words names="vault key overlay">
+
+- **Bóveda del sistema** El lugar de Windows, Mac o Linux que guarda contraseñas con protección.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+
+</Words>
+
+## Los dos envíos que tú controlas
+
+<Where path="Ajustes > Tus datos" />
+
+<ContentImage baseName="corneta-data-sending-es" />
+
+<Pins>
+
+1. Encendido de fábrica. Envía el error técnico, sin los registros y sin nada de tu stream.
+2. Apagado de fábrica. Cuenta qué pasos funcionan, sin título, chat ni canal.
+
+</Pins>
+
+Apagar cualquiera de los dos no quita ninguna función. En **Qué sale de tu PC** ves tu número de identificación, que es al azar y no dice quién eres, y cómo pedir que se borre lo que ya se envió.
+
+## Con quién habla Corneta
+
+<Drawing name="who-it-talks-to" />
+
+Como en cualquier página de internet, estos servicios ven la dirección de tu conexión.
+
+Un tema de overlay hecho por otra persona también puede enviar lo que dibuja, como nombres y mensajes del chat. [Pega solo código de gente de confianza](/es/help/chat-and-alerts/overlay-styles).
+
+## Dónde quedan tus cosas
+
+| Qué                 | Dónde                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| Claves y sesiones   | Administrador de credenciales en Windows, Llaveros en Mac, llavero del sistema en Linux |
+| Ajustes e informes  | Archivos de Corneta en tu usuario                                                       |
+| Grabaciones y clips | La carpeta que elijas                                                                   |
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Alguien de Corneta puede ver mi stream o mi clave?
+
+No. El video va de tu PC a la plataforma, y la clave nunca sale de la bóveda salvo para ir ahí.
+
+### ¿El overlay y el teléfono abren mi PC a internet?
+
+No. El overlay solo responde dentro de tu propio PC. El [teléfono](/es/help/during-the-stream/phone-deck) habla con el PC por la red de tu casa y necesita tu permiso. Evita usarlo en Wi-Fi público.
+
+### ¿Cómo borro todo?
+
+En este orden:
+
+1. En **Informes**, borra los streams. La grabación de cada uno se va con él.
+2. En **Plataformas**, cierra sesión y borra las claves.
+3. Desinstala. En Windows, marca **Eliminar los datos de aplicación** si aparece.
+
+Los clips y las copias de los ajustes que guardaste son archivos aparte: bórralos en la carpeta donde están.
+
+</Faq>

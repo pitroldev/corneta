@@ -1,8 +1,8 @@
 ---
 contentId: guide_restream_alternative_en
-title: "Restream alternative: when to go local and when not to"
-description: "Compare Corneta and Restream on upload, cost, control, privacy and PC load before you decide between local multistreaming and a cloud relay."
-summary: "Corneta makes more sense when your upload can handle every output and you want local control with no monthly fee. Restream has the edge when your connection can only sustain one output or when you'd rather have distribution happen in the cloud."
+title: "Free Restream alternative: when it's worth switching"
+description: "Corneta sends your stream straight from your PC, with no monthly bill. See how much internet it needs, what you gain, what you lose and how to switch."
+summary: "Corneta is a free alternative to Restream for people who stream with OBS and have enough internet to send one video per platform. It runs on your PC, with no channel limit set by a plan, and the keys stay with you. If you're short on internet, or use the studio with guests, Restream is still better."
 locale: en
 collection: guides
 kind: comparison
@@ -10,100 +10,181 @@ category: comparisons
 slug: restream-alternative
 translationKey: restream-alternative
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: commercial
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-07
-reviewedAt: 2026-12-12
-productVersion: 0.20.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11 with OBS Studio 32.2.1
-  - name: Restream
-    version: web service as of 2026-08-01
-    environment: public flow up to sign-in; no output run without an account
+    version: 0.21.0
+    environment: Windows 11
 reviewIntervalDays: 60
 experimental: false
-primaryQuery: Restream alternative
+primaryQuery: "Restream alternative"
 related:
   - guide_local_vs_cloud_en
   - guide_multistream_tools_en
   - guide_multistream_upload_speed_en
+  - guide_obs_multistream_en
 sources:
-  - title: Restream free plan
-    kind: official
-    url: https://support.restream.io/en/articles/9127747-can-i-use-restream-for-free-yes
-    reviewedAt: 2026-08-01
-  - title: Restream with streaming software
-    kind: official
-    url: https://support.restream.io/en/articles/9241076-why-use-streaming-software-with-restream
-    reviewedAt: 2026-08-01
-  - title: Restream pricing
-    kind: official
+  - title: "Pricing Plans, Restream"
+    kind: primary
     url: https://restream.io/pricing
-    reviewedAt: 2026-08-01
-  - title: Corneta product reference
+    reviewedAt: 2026-12-28
+  - title: "Stream across platforms, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/16404722
+    reviewedAt: 2026-12-28
+  - title: "Corneta product reference"
     kind: internal
     repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
+    reviewedAt: 2026-12-28
+  - title: "What leaves the PC"
+    kind: internal
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-en
-    alt: "Corneta screen with Twitch, YouTube and Kick set up as independent local destinations."
-    caption: "In Corneta, the connections leave from your PC and each destination stays under separate control."
+  - baseName: corneta-setup-pick-platforms-en
+    alt: 'Corneta''s first screen, "Where do you stream?", with Twitch, YouTube and Kick ticked and the button to go on with the 3.'
+  - baseName: corneta-setup-obs-point-en
+    alt: "Two green lights and the last one in yellow, with the button that sets OBS up by itself."
+  - baseName: corneta-rehearsal-done-en
+    alt: "The rehearsal result: Twitch received it, YouTube received it with a warning, Kick waits for the real stream, and the button to run it again."
 ---
 
-## The difference that decides almost everything
+Restream copies your stream on its server. Corneta makes that copy on your PC, for free. What you pay for that choice is internet.
 
-Restream receives **one** stream and replicates it in the cloud. Corneta receives the OBS signal locally and opens **one connection per destination**. That changes upload, dependencies and control.
+<Drawing name="one-upload-each" />
 
-| If you need to…                                                | Best starting point |
-| -------------------------------------------------------------- | ------------------- |
-| save upload at home                                            | Restream            |
-| avoid a subscription to distribute locally                     | Corneta             |
-| pause or reconnect one destination without touching the others | Corneta             |
-| stream without installing another local app                    | Restream            |
-| keep stream keys on your computer                              | Corneta             |
-| use a browser-based studio and remote guests                   | Restream            |
+<Words names="multistream upload cloud key obs bitrate">
 
-Don't choose by the list of platforms. Choose by the real bottleneck in your setup.
+- **Multistream** The same stream on more than one platform at the same time. Also called simulcast.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Cloud service** A website that gets your stream once and copies it to the other platforms.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
 
-## The test and its limits
+</Words>
 
-On August 1, 2026, we repeated the local flow on Windows 11 with Corneta 0.6.0 and OBS 32.2.1: setting up destinations, estimating bandwidth, starting the relay and controlling each output. For Restream, we checked the public onboarding, the free plan and the current documentation; we didn't create an account or stream through it.
+## Is it right for you?
 
-That's why this article compares architecture, requirements and documented features. It doesn't measure Restream's latency or stability, and it doesn't pretend it did.
+<Drawing name="local-or-cloud" />
 
-## When Corneta fits better
+Stay on Restream if you're short on internet, if you have guests in the browser studio or if you want the recording kept in the cloud.
 
-<ContentImage baseName="corneta-platform-destinations-en" />
+## What changes when you switch
 
-- your connection sustains the sum of the bitrates with headroom;
-- you already use OBS on Windows, macOS or Linux;
-- you want to test, pause and reconnect each destination separately;
-- you'd rather keep your keys in the system's local vault;
-- you want chat, alerts, metrics and the report in the same app;
-- you don't need a guest studio in the browser.
+<Drawing name="leaving-restream" />
 
-The downside is physical: three 6 Mbps outputs use close to 18 Mbps of video, plus audio and headroom. Corneta doesn't make up bandwidth.
+## What Restream charges
 
-## When Restream is the simpler choice
+<Facts>
 
-- your upload only holds one good output;
-- your PC is already working at its limit with the game and OBS;
-- you want to run things from the browser;
-- remote studio features matter more to you than local control;
-- the plan you pick covers every destination and integration you need.
+- **Free** 2 channels, with Restream's branding on your stream.
+- **US$19 a month** 3 channels, no branding. Stream stats start here.
+- **US$49 a month** 5 channels, with vertical and wide streams at the same time.
+- **US$239 a month** 8 channels, with protection for when your connection drops.
 
-The free plan described by Restream allows two platforms and includes the service's branding. More destinations and some features depend on the current plan; check the price on the day you sign up.
+</Facts>
 
-<Callout label="The cloud also sits in the path" tone="limit">
-  The relay reduces the upload leaving your home, but adds an account, a service
-  and an external route. If the connection to the cloud drops, every replica
-  loses the signal.
-</Callout>
+Prices read on December 28, 2026 on the [Restream page](https://restream.io/pricing). Paid yearly, they cost 20% less.
 
-## The decision in 30 seconds
+This text comes from the people who make Corneta. For Restream, we read the official pages, without streaming through it. So we don't compare delay or stability.
 
-Run the [upload test](/en/help/quality/test-upload) with your real scene. If the sum of the outputs fits with room to spare, try Corneta. If it doesn't fit, a cloud relay is the technically correct decision, even though the local alternative is free.
+## How to switch, step by step
+
+Don't cancel anything yet. First see whether your PC and your internet can handle it.
+
+<Steps>
+
+### Measure your internet
+
+Add up one video per platform. Three at 6 Mbps need 18 Mbps of upload, plus some room to spare:
+
+<Drawing name="upload-budget" />
+
+[Do the math with your numbers](/en/guides/quality/multistream-upload-speed).
+
+### Install it and pick the platforms
+
+[Download Corneta](/en#desktop-downloads) and choose where you stream.
+
+<ContentImage baseName="corneta-setup-pick-platforms-en" />
+
+<Pins>
+
+1. Press each platform you use on Restream today.
+2. Move on to the next step.
+
+</Pins>
+
+### Change where OBS sends
+
+Today your OBS sends the stream to Restream. Corneta changes that for you.
+
+<ContentImage baseName="corneta-setup-obs-point-en" />
+
+<Pins>
+
+1. Press **Set up OBS for me**.
+
+</Pins>
+
+### Rehearse without an audience
+
+<ContentImage baseName="corneta-rehearsal-done-en" />
+
+<Pins>
+
+1. This platform received the test stream.
+2. Here you see what could be better.
+3. This one has no test mode. It waits for the real stream.
+4. Run it again after you change something.
+
+</Pins>
+
+### Do a short stream
+
+Did it all work? Now decide whether you still need the paid plan.
+
+</Steps>
+
+## If something goes wrong
+
+<Fixes>
+
+### My internet couldn't take it
+
+Lower the bitrate or drop a platform. If it still doesn't fit, go back to Restream: for that case, it's the right choice.
+
+### I want to go back to Restream
+
+In OBS, open the stream settings and pick Restream again as the service. Nothing you did in Corneta touches your account there.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Does Corneta limit how many channels I use?
+
+Not with plans. The limit is your internet and your PC.
+
+### Can I use both together?
+
+Yes. In Corneta, add a **Custom RTMP** destination with Restream's server and key. Corneta sends straight to one platform, and Restream copies to the others. Just don't send to the same platform through both.
+
+### Do I have to keep my PC on?
+
+Yes, as with any stream from OBS. The difference is that everything leaves from it: if your internet drops, it drops everywhere.
+
+### Does YouTube recommend the cloud?
+
+For people who want it simple, have an older PC or plan on more than two channels, yes. For people who want the best quality and control over everything, it points to your PC. [Read it on YouTube](https://support.google.com/youtube/answer/16404722).
+
+</Faq>

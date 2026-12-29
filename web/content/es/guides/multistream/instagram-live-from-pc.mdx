@@ -1,0 +1,159 @@
+---
+contentId: guide_instagram_live_from_pc_es
+title: "Live de Instagram desde el PC con OBS, paso a paso"
+description: "Cómo transmitir en Instagram desde el PC. Qué necesita tu cuenta, dónde están la URL y la clave, cómo poner la imagen en vertical y el último clic."
+summary: "En instagram.com, con una cuenta pública de mil seguidores o más, haz clic en Crear y en Video en vivo, elige Público y copia la URL y la clave. Pégalas en Corneta, que envía tu imagen en vertical. Cuando llegue, vuelve a Instagram y haz clic en Transmitir. Sin ese clic, nadie lo ve."
+locale: es
+collection: guides
+kind: guide
+category: multistream
+slug: instagram-live-from-pc
+translationKey: instagram-live-from-pc
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 60
+experimental: true
+primaryQuery: "cómo hacer un live en Instagram desde PC"
+related:
+  - guide_horizontal_vertical_live_es
+  - guide_tiktok_live_from_pc_es
+  - help_streaming_keys_and_urls_es
+  - guide_protect_stream_key_es
+sources:
+  - title: "Start a live video on Instagram, Instagram Help Center"
+    kind: official
+    url: https://help.instagram.com/292478487812558/
+    reviewedAt: 2026-12-28
+  - title: "Instagram Live Producer, Instagram"
+    kind: official
+    url: https://about.instagram.com/blog/tips-and-tricks/instagram-live-producer
+    reviewedAt: 2026-12-28
+  - title: "Instagram steps in the app"
+    kind: internal
+    repoPath: src/platforms/instagram/ui.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-platform-instagram-es
+    alt: "Instagram abierto en Corneta con los cuatro pasos: crear el video en vivo, elegir Público, pegar la URL y la clave y hacer clic en Transmitir en vivo."
+---
+
+Instagram acepta streams desde un PC, pero solo por el sitio web. Te da una dirección y una clave, y tú envías la imagen allí.
+
+<Drawing name="instagram-key-page" />
+
+<Words names="vertical obs server key">
+
+- **Vertical y horizontal** Vertical (9:16) es la forma del teléfono, como en TikTok. Horizontal (16:9) es la del televisor y el monitor.
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Servidor** La dirección a la que va el video.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+
+</Words>
+
+## Qué necesita tu cuenta
+
+<Facts>
+
+- **1000 seguidores** o más.
+- **Cuenta pública** y al día con las reglas de Instagram.
+- **Un PC** porque la opción de pegar la clave solo aparece en el sitio web, no en el teléfono.
+
+</Facts>
+
+## Paso a paso
+
+<Steps>
+
+### Crea el stream en el sitio
+
+Entra en [instagram.com](https://www.instagram.com) con el navegador de tu PC. Sigue los números del dibujo de arriba y deja esa pestaña abierta hasta el final.
+
+### Pégalo en Corneta
+
+<Where path="Plataformas > Instagram" />
+
+<ContentImage baseName="corneta-platform-instagram-es" />
+
+La pantalla de Corneta tiene los mismos cuatro pasos. La dirección y la clave van en el paso 3.
+
+### Elige qué aparece
+
+Tu stream en OBS es horizontal, y el de Instagram es vertical. Pulsa **Encuadrar** y elige el trozo:
+
+<Drawing name="vertical-crop" />
+
+### Sal en vivo
+
+Pulsa **¡VAMOS EN VIVO!** y espera a que la imagen aparezca en la pestaña de Instagram. Solo entonces haz clic en **Transmitir** allí.
+
+### Termina en el orden correcto
+
+Termina primero en Instagram, con **Finalizar video en vivo**, y solo después en Corneta. Al revés, quien mira se queda con la última imagen congelada.
+
+<Drawing name="instagram-order" />
+
+</Steps>
+
+<Callout tone="limit" label="Todavía es experimental">
+
+Instagram cambia esa página a menudo, y la clave suele valer para un solo stream. Prueba en **Práctica** antes de anunciarlo.
+
+</Callout>
+
+## El tamaño de la imagen
+
+| Qué     | Valor                              |
+| ------- | ---------------------------------- |
+| Formato | vertical, 720 × 1280               |
+| FPS     | 30                                 |
+| Bitrate | 2500 kbps, ya ajustado por Corneta |
+
+## Si algo sale mal
+
+<Fixes>
+
+### No aparece la opción de video en vivo
+
+Revisa los seguidores y si la cuenta es pública. Una cuenta recién creada, de adolescente o con una publicación eliminada por incumplir las normas puede quedarse sin la opción. En el teléfono no existe: usa el sitio web.
+
+### No veo los cuatro pasos en Corneta
+
+Te está ofreciendo entrar con tu cuenta. Pulsa **o pegar la clave** y los pasos aparecen.
+
+### La imagen llega, pero nadie la ve
+
+Falta el clic en **Transmitir**, o el stream se creó en **Práctica**.
+
+### La clave es rechazada
+
+Es de un stream anterior. Crea otro en el sitio y pega la URL y la clave nuevas.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Puedo transmitir en Instagram y Twitch a la vez?
+
+Sí. Las demás plataformas siguen recibiendo la imagen horizontal. [Cómo funciona el stream en los dos formatos](/es/guides/multistream/horizontal-and-vertical-live).
+
+### ¿Se puede solo con OBS, sin Corneta?
+
+Sí, pegando la URL y la clave en OBS. Pero entonces envía solo a Instagram, y tu escena tiene que estar armada en vertical.
+
+### ¿Los comentarios aparecen en Corneta?
+
+No. Léelos en el teléfono o en la pestaña de Instagram.
+
+</Faq>

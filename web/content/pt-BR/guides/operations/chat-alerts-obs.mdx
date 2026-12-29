@@ -1,8 +1,8 @@
 ---
 contentId: guide_chat_alerts_obs
 title: "Como colocar chat e alertas de várias plataformas no OBS"
-description: "Organize chat e alertas de Twitch, YouTube e Kick em Browser Sources locais, com teste, posição e limites claros."
-summary: "A Corneta entrega duas URLs locais: uma para alertas e outra para o chat unificado. Adicione cada URL como Browser Source no OBS, teste separadamente e mantenha a plataforma de origem visível."
+description: "Mostre na live o chat e os alertas da Twitch, do YouTube e da Kick. Compare os jeitos, veja onde posicionar cada um e como testar antes."
+summary: "O chat e os alertas entram na live por uma fonte Navegador no OBS. Dá pra usar um endereço por plataforma, um serviço como o Streamlabs ou a Corneta, que junta tudo e cria a fonte com um botão. Ponha o alerta no alto, o chat num canto e mande um teste antes de ir ao ar."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,78 +14,146 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11 instalado
-  - name: OBS Studio
-    version: 32.2.1
-    environment: Windows 11 com Browser Source
+    version: 0.21.0
+    environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: colocar chat e alertas de várias plataformas no OBS
+primaryQuery: "colocar chat e alertas de várias plataformas no OBS"
 related:
   - help_obs_overlay
-  - help_unified_chat_setup
+  - help_overlay_styles
   - guide_unified_chat_rules
+  - help_counters
 sources:
-  - title: OBS Browser Source
+  - title: "Browser source, OBS"
     kind: official
     url: https://obsproject.com/kb/browser-source
-    reviewedAt: 2026-08-01
-  - title: Twitch Simulcasting Guidelines FAQ
+    reviewedAt: 2026-12-28
+  - title: "Simulcasting Guidelines FAQ, Twitch"
     kind: official
-    url: https://help.twitch.tv/s/article/simulcasting-guidelines?language=en_US
-    reviewedAt: 2026-08-01
-  - title: Corneta overlay controls
+    url: https://help.twitch.tv/s/article/simulcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "The pages OBS opens"
     kind: internal
-    repoPath: src/screens/ChatScreen.tsx
-    reviewedAt: 2026-10-20
+    repoPath: src-tauri/src/overlay.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-unified-chat
-    alt: "Chat unificado da Corneta com mensagens e origens de Twitch, YouTube e Kick."
-    caption: "O painel deixa a origem de cada mensagem visível antes de você decidir o que entra no vídeo."
+  - baseName: corneta-overlay-panel
+    alt: "Tela Overlays com a prévia do chat na live, a chave de ligar, estilos prontos, cor do canal e o botão Pôr no OBS."
+  - baseName: corneta-chat-alert-sources
+    alt: "Ajustes do chat, aba Alertas, com o botão de adicionar o Streamlabs ou o StreamElements."
 ---
 
-## Separe o que você lê do que a audiência vê
+O público só vê o chat e os alertas se eles estiverem dentro da cena do OBS.
 
-O painel unificado é privado. O overlay é público porque entra no vídeo. Não ligue tudo por hábito: escolha se a cena precisa de chat, alertas ou ambos.
+<Drawing name="overlay-place" />
 
-<ContentImage baseName="corneta-unified-chat" />
+<Words names="obs scene source browser overlay sub">
 
-Na Corneta instalada, abra **Chat → Configurar → Overlays** e ative o servidor local. Ele gera uma URL para alertas e outra para chat. O modo de demonstração no navegador não inicia esse servidor.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Fonte** Cada peça de uma cena do OBS: o jogo, a câmera, uma imagem.
+- **Fonte Navegador** Um site dentro do OBS. É por ela que o chat e os alertas entram na live.
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+- **Sub** Quem paga por mês pra apoiar um canal da Twitch ou da Kick. No YouTube, o nome é membro.
 
-## Adicione no OBS
+</Words>
 
-1. Copie a URL do bloco desejado.
-2. No OBS, adicione uma **Browser Source** à cena.
-3. Cole a URL e ajuste largura e altura para a área usada.
-4. Ative o som apenas na fonte de alertas, se quiser ouvi-lo na live.
-5. Volte à Corneta e use **Testar**.
-6. Repita para o segundo bloco, sem reutilizar a mesma fonte.
+## Três jeitos de fazer
 
-A ação **Adicionar no OBS** automatiza esse passo quando o WebSocket está conectado. Se você mudar posição, duração ou tamanho depois, remova e adicione a fonte novamente para evitar uma URL antiga.
+| Jeito                        | Como funciona                                           | Bom pra                       |
+| ---------------------------- | ------------------------------------------------------- | ----------------------------- |
+| Um endereço por plataforma   | Você cola no OBS o link de cada site                    | Quem transmite em uma só      |
+| Streamlabs ou StreamElements | Você monta os alertas no site deles e cola o link       | Quem já recebe doações por lá |
+| Corneta                      | Junta as plataformas e cria a fonte no OBS com um botão | Quem transmite em várias      |
 
-## Um layout que não vira bagunça
+Os três usam a mesma peça do OBS, a **fonte Navegador**:
 
-- deixe o chat longe de HUD, legenda e webcam;
-- limite a quantidade de mensagens;
-- use desaparecimento automático quando o feed cobre conteúdo;
-- mantenha ícones das plataformas visíveis;
-- esconda comandos iniciados por `!`;
-- teste nomes grandes, emotes e mensagens em duas linhas.
+<Drawing name="overlay-path" />
 
-## Regras e moderação continuam valendo
+## Ponha na cena com a Corneta
 
-Uma mensagem exibida no overlay atravessa a fronteira visual entre plataformas. Ela não ganha moderação unificada: excluir na origem não garante que o texto desapareça de um frame que já foi transmitido.
+<Steps>
 
-<Callout label="A URL é local" tone="note">
-  O endereço `127.0.0.1` funciona porque OBS e Corneta estão na mesma máquina.
-  Se a Corneta fechar ou o servidor de overlay parar, a Browser Source fica sem
-  conteúdo.
+### Abra a cena do jogo no OBS
+
+O chat entra na cena que estiver aberta.
+
+### Escolha o overlay
+
+<Where path="Overlays" />
+
+<ContentImage baseName="corneta-overlay-panel" />
+
+<Pins>
+
+1. Liga o overlay na live.
+2. Escolha a aparência.
+3. A cor do seu canal.
+4. Abre todos os ajustes.
+5. Cria a fonte no OBS, já no tamanho certo.
+6. Posição, tamanho da letra e teste.
+
+</Pins>
+
+Faça primeiro em **Chat** e depois em **Alertas**. Cada um vira uma fonte, e você posiciona os dois separados.
+
+### Mande um teste
+
+Em **Mais ajustes**, aperte **Mandar um teste**. O exemplo aparece no OBS na hora.
+
+</Steps>
+
+<Callout tone="warning" label="Se a live também vai pra Twitch">
+
+Ela não permite mostrar o chat das outras plataformas na live de lá. Deixe ligado só o chat da Twitch. [Veja o que pode e o que não pode](/guides/operations/unified-chat-rules).
+
 </Callout>
 
-Para resolver tela transparente, porta ocupada ou cache, siga [o diagnóstico do overlay no OBS](/help/chat-and-alerts/obs-browser-source-overlay).
+## Traga as doações
+
+Inscrições, bits, raids e Super Chats a Corneta já lê sozinha. As doações do Streamlabs e do StreamElements entram com um código que você copia do site deles:
+
+<Where path="Chat > Ajustes do chat > Alertas" />
+
+<ContentImage baseName="corneta-chat-alert-sources" />
+
+<Pins>
+
+1. Escolha o serviço e cole o código. Trate como uma senha.
+
+</Pins>
+
+## Pra não virar bagunça
+
+- Mostre poucas mensagens por vez, com letra grande.
+- Deixe o chat longe da vida, do mapa e do placar do jogo.
+- [Esconda os comandos e os bots](/help/chat-and-alerts/obs-browser-source-overlay).
+- Teste um nome comprido e uma mensagem de duas linhas.
+
+## Perguntas comuns
+
+<Faq>
+
+### Posso usar os alertas da Streamlabs junto com os da Corneta?
+
+Pode, são fontes separadas. Desligue em um dos dois o que repetir, ou o mesmo seguidor aparece duas vezes.
+
+### Por que o alerta de seguidor novo não aparece?
+
+Na Twitch, ele pede que você [entre com a conta](/help/platforms/sign-in-accounts). No YouTube e na Kick, só vem por um serviço de alertas.
+
+### Pesa no PC?
+
+Cada fonte Navegador é uma página aberta dentro do OBS. Duas ou três não fazem diferença. Apague as que não usa mais.
+
+### Dá pra mudar o visual?
+
+Dá. São 61 estilos prontos, e cada detalhe pode ser trocado. [Veja como](/help/chat-and-alerts/overlay-styles).
+
+</Faq>

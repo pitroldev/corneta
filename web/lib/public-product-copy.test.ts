@@ -170,15 +170,30 @@ describe("public product claims", () => {
     expect(troubleshooting).not.toContain("A Corneta não deixa trocar");
   });
 
-  it("starts Corneta before asking OBS to send the first manual stream", () => {
-    const guide = source(
-      "../content/pt-BR/help/getting-started/first-stream.mdx",
-    )
-      .split("## Envie o sinal do OBS")[1]
-      ?.split("## Confira antes")[0];
-    expect(guide).toBeDefined();
-    expect(guide).toContain("clique em **BORA AO VIVO** para preparar");
-    expect(guide).toContain("**Iniciar transmissão** no OBS depois do BORA");
-    expect(guide).toContain("Se o início automático estiver habilitado");
-  });
+  it.each([
+    [
+      "pt-BR",
+      "a Corneta abre ele e começa a transmissão",
+      "Aperte **BORA AO VIVO** primeiro e só depois inicie a transmissão nele",
+    ],
+    [
+      "en",
+      "Corneta opens it and starts its stream",
+      "Press **GO LIVE** first, and only then start the stream in it",
+    ],
+    [
+      "es",
+      "Corneta lo abre e inicia su transmisión",
+      "Pulsa **¡VAMOS EN VIVO!** primero y solo después inicia la transmisión en él",
+    ],
+  ])(
+    "starts Corneta before the app that sends the first picture in %s",
+    (locale, withObs, withAnotherApp) => {
+      const guide = source(
+        `../content/${locale}/help/getting-started/first-stream.mdx`,
+      );
+      expect(guide).toContain(withObs);
+      expect(guide).toContain(withAnotherApp);
+    },
+  );
 });

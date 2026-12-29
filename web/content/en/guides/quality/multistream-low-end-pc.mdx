@@ -1,8 +1,8 @@
 ---
 contentId: guide_multistream_low_end_pc_en
-title: "Multistreaming on a low-end PC: what to cut first"
-description: "Cut GPU, encoder, scene, resolution and FPS load in the right order, without guessing at minimum requirements for multistreaming."
-summary: "First cap the game's FPS and copy the compatible signal instead of transcoding it. If there is still lag, simplify scenes, cut transcoded outputs and go from 60 to 30 FPS before you touch the OBS base resolution."
+title: "Streaming on a low-end PC: what to cut first"
+description: "A modest PC can stream just fine. See what to cut first without viewers noticing, which settings weigh the least and how to tell if your PC is keeping up."
+summary: "Cap the game's FPS, use the graphics card's encoder, send the same picture to every platform and take out of your scenes what doesn't show. If it still stutters, go down to 30 FPS and, last of all, to 720p. Viewers won't even notice the first four cuts."
 locale: en
 collection: guides
 kind: guide
@@ -10,91 +10,167 @@ category: quality
 slug: multistream-low-end-pc
 translationKey: multistream-low-end-pc
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.2.1
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 180
 experimental: false
-primaryQuery: multistream on a low-end PC
+primaryQuery: "multistream on a low-end PC"
 related:
-  - guide_why_stream_lags_en
   - guide_live_stream_encoders_en
+  - guide_why_stream_lags_en
   - guide_resolution_and_fps_en
+  - help_quality_modes_en
 sources:
-  - title: OBS Encoding Performance Troubleshooting
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: OBS Hardware Encoding
+    reviewedAt: 2026-12-28
+  - title: "Hardware encoding, OBS"
     kind: official
     url: https://obsproject.com/kb/hardware-encoding
-    reviewedAt: 2026-08-01
-  - title: Corneta workload estimates
+    reviewedAt: 2026-12-28
+  - title: "PC load in words"
     kind: internal
-    repoPath: src/lib/estimates.ts
-    reviewedAt: 2026-08-01
+    repoPath: src/lib/machine.ts
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-en
-    alt: "Corneta Quality screen comparing the Straight up, Smart and All out modes and the available encoders."
-    caption: "The number of transcodes matters more than the mode's name: check the estimate before going live."
-  - baseName: corneta-upload-test-result-en
-    alt: "Corneta upload test result compared with the estimated usage of each mode."
-    caption: "PC and internet are different bottlenecks; check both before you sacrifice picture quality."
+  - baseName: corneta-quality-table-en
+    alt: "Table of the three quality modes, with Smart chosen, how sharp each platform gets it and the cost in PC and internet."
+  - baseName: corneta-live-pc-load-en
+    alt: "Strip under the platforms saying the PC has room to spare, in green, with processor, graphics card and internet use."
+  - baseName: corneta-live-pc-strained-en
+    alt: "The same strip in yellow, saying the processor is at its limit and asking you to close what you're not using."
 ---
+
+A modest PC can stream too. Start by cutting what nobody notices and leave the picture for last.
+
+<Drawing name="cut-in-order" />
+
+<Words names="obs encoder gpu redo fps resolution">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Graphics card (GPU)** The part of your PC that draws the game. Almost all of them have a piece just for compressing video.
+- **Converting (re-encoding)** Opening the video and compressing it again, to change its size or shape. It uses your PC and loses a little quality.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Resolution** The size of the picture, in pixels. 1080p is 1920 by 1080. 720p has less than half as many.
+
+</Words>
 
 ## Cut in this order
 
-1. cap the game's FPS;
-2. use a hardware encoder you have;
-3. copy the destinations that accept the OBS signal;
-4. cut back on Browser Sources, filters and heavy scenes;
-5. drop unnecessary transcodes;
-6. move the heavy outputs from 60 to 30 FPS;
-7. lower the output resolution;
-8. touch the OBS base resolution only as the last step.
+Make one cut, play for a few minutes and only move on to the next if the stream still stutters.
 
-This order protects what your audience notices and goes after duplicated work first.
+<Steps>
 
-## Start with the invisible load
+### Cap the game's FPS
 
-A game with no FPS cap tries to take up the whole GPU. OBS still needs room to compose the scene and encode. Cap the game at your monitor's refresh rate or at a stable value, and check whether **rendering lag** goes down.
+With no limit, the game takes the whole graphics card and leaves nothing for OBS. In the game's video menu, set the same number as your monitor, which is usually 60.
 
-Then temporarily turn off filters, browser sources and animations. If the counter improves, turn them back on one at a time. A pretty overlay isn't worth a stream that skips frames.
+### Let the graphics card compress
 
-## Copying costs much less than transcoding
+Compressing the video is the heavy part of a stream, and the card has a piece made just for it.
 
-<ContentImage baseName="corneta-quality-modes-en" />
+<Drawing name="who-compresses" />
 
-If Twitch, YouTube and Kick can all take the same 1080p60 at 6 Mbps, **Straight up** avoids new encodes. If only one destination needs 720p30 or 9:16, **Smart** transcodes just that one. **All out** is the last mode to try on a limited PC.
+Not sure which option to pick in OBS? [See the right encoder for your card](/en/guides/quality/live-stream-encoders).
 
-There is no universal minimum requirement. An old GTX with a simple scene can do better than a new card kept busy by an uncapped game, a browser, filters and recording.
+### Send the same picture to everyone
 
-## FPS before resolution
+Twitch, YouTube and Kick take the same picture. TikTok wants a vertical one, so Corneta has to convert it. See how much that weighs in your case:
 
-Going from 60 to 30 FPS cuts in half the number of frames that have to be rendered and encoded. For talk, podcasts, art or slow games, that usually hurts less than turning fine 1080p text into 720p.
+<Where path="Quality" />
 
-In fast games, do the opposite only if motion is the priority and text stays readable at the lower resolution.
+<ContentImage baseName="corneta-quality-table-en" />
 
-## Don't confuse a weak PC with low upload
+<Pins>
 
-<ContentImage baseName="corneta-upload-test-result-en" />
+1. The mode recommended for the platforms you turned on.
+2. How the picture arrives at each one.
+3. The load on your PC and your internet.
 
-- rendering lag points to the GPU/scene;
-- encoding lag points to the encoder/CPU/GPU;
-- frames dropped by the network point to the connection;
-- one bad platform while the others stay stable points to that destination or its route.
+</Pins>
 
-Lowering the resolution won't fix an unstable route. And paying for more internet won't free up a maxed-out GPU.
+### Take out of the scene what doesn't show
 
-Do a ten-minute recording or private stream with your heaviest scene. The right profile is the last one that keeps OBS, the game and every output stable — not the biggest number available.
+Web pages, background videos and filters forgotten in OBS can use your PC even when hidden. Delete the ones you don't use. Close your browser and idle programs too.
+
+### Take the stream down to 30 FPS
+
+It's half the pictures and half the work. In a talk stream, you barely notice. In a fast game, movement looks less smooth.
+
+<Where app="OBS" path="Settings > Video" />
+
+<Drawing name="obs-video-settings" />
+
+The FPS is number **2** in the drawing.
+
+### Last of all, go down to 720p
+
+It's the cut that shows the most. In the same place, change the output resolution, number **1**, to 1280x720.
+
+</Steps>
+
+## The lightest recipe
+
+| Setting           | Value                         |
+| ----------------- | ----------------------------- |
+| Encoder           | the one on your graphics card |
+| Output resolution | 1280x720                      |
+| FPS               | 30                            |
+| Bitrate           | 3000 Kbps                     |
+| Mode in Corneta   | Straight up                   |
+
+If the stream runs smooth this way, raise one setting at a time and stop when it stutters again.
+
+## See if your PC is keeping up
+
+While you're live, Corneta says it in words, under the platforms:
+
+<Where path="Live" />
+
+<ContentImage baseName="corneta-live-pc-load-en" />
+
+<Pins>
+
+1. **PC has room to spare** or **PC keeping up**: all is well.
+2. How hard the processor, the graphics card and your internet are working.
+
+</Pins>
+
+When things get tight, the strip turns yellow and says what is full:
+
+<ContentImage baseName="corneta-live-pc-strained-en" />
+
+If you see **PC out of breath**, OBS is already losing frames. Make the next cut on the list.
+
+## Common questions
+
+<Faq>
+
+### What if my PC has no graphics card?
+
+The processor compresses the video, with the **x264** encoder. Start straight from the lightest recipe.
+
+### Is streaming to three platforms three times as heavy?
+
+Not on your PC: with the same picture, the video is compressed only once. On your internet, yes, because it's sent three times. [Do the upload math](/en/guides/quality/multistream-upload-speed).
+
+### Is a cloud service lighter?
+
+On your internet, yes. On your PC, about the same, because OBS compresses the video either way. [Compare the two ways](/en/guides/multistream/local-vs-cloud).
+
+### Does having the chat open weigh on the PC?
+
+A little, if it's in a browser full of tabs. You can read the chat and press the buttons [on your phone](/en/help/during-the-stream/phone-deck), with nothing else open on the PC.
+
+</Faq>

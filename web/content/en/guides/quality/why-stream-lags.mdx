@@ -1,8 +1,8 @@
 ---
 contentId: guide_why_stream_lags_en
-title: "Why does my stream lag? Internet, GPU or encoder"
-description: "Use the metrics in OBS and in Corneta to tell frames dropped by the network apart from rendering lag and encoding overload."
-summary: "A lagging stream can come from the network, rendering or the encoder. Check which counter went up before you lower quality or restart everything — each cause needs a different fix."
+title: "Why does my stream lag? How to find the cause"
+description: "Find out whether your stream lags because of the game, OBS, your internet or the platform. The sign of each one, where to look and what to do first."
+summary: "Look at what's lagging. If the game stutters for you too, it's the PC. If the game is smooth and the stream isn't, it's OBS. If two or more platforms lose picture together, it's your internet. If it's just one, it's the way to it. If only one person complains, it's their internet."
 locale: en
 collection: guides
 kind: guide
@@ -10,114 +10,132 @@ category: quality
 slug: why-stream-lags
 translationKey: why-stream-lags
 status: published
-publishedAt: 2026-10-24
-intent: informational
+publishedAt: 2026-08-01
+intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: why does my stream lag OBS
+primaryQuery: "why does my stream lag"
 related:
-  - guide_multistream_upload_speed_en
-  - help_quality_modes_en
-  - help_export_safe_diagnostic_en
+  - guide_dropped_frames_en
+  - guide_one_platform_disconnected_en
+  - help_test_upload_en
+  - guide_analyze_stream_drop_en
 sources:
-  - title: OBS Stream Connection Troubleshooting
+  - title: "Stream connection troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/stream-connection-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: OBS Encoding Performance Troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "Encoding performance troubleshooting, OBS"
     kind: official
     url: https://obsproject.com/kb/encoding-performance-troubleshooting
-    reviewedAt: 2026-08-01
-  - title: Corneta metrics reference
+    reviewedAt: 2026-12-28
+  - title: "Warnings on the Live screen"
     kind: internal
-    repoPath: web/PRODUCT.md
-    reviewedAt: 2026-09-07
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-first-live-checklist-en
-    alt: "Live screen showing platforms, OBS, upload and safety nets before the stream starts."
-    caption: "The indicators show missing bandwidth or OBS not set up right before the failure shows up on stream."
-  - baseName: corneta-quality-modes-en
-    alt: "Quality screen showing the estimated transcoding load and upload."
-    caption: "Before going live, check whether the profile asks for more sessions or upload than your machine can handle."
+  - baseName: corneta-live-losing-en
+    alt: "Twitch warning that it is losing picture and YouTube warning that the picture may freeze, with the Fix button."
+  - baseName: corneta-report-technical-en
+    alt: "The technical part of the report: the sentence that says what happened and the bitrate chart with the bad stretch marked."
 ---
 
-## First: which counter went up?
+Before changing any setting, find out where on the way the picture gets lost. The sign you notice already tells you most of it:
 
-Open **View → Stats** in OBS and the metrics on Corneta's **Live** screen. Don't
-change bitrate, encoder, server and scene at the same time. Write down the
-symptom and change one thing per test.
+<Drawing name="where-it-breaks" />
 
-| Metric that got worse              | Where the problem usually is               |
-| ---------------------------------- | ------------------------------------------ |
-| Dropped frames (network)           | Path between your PC and the ingest server |
-| Frames missed due to rendering lag | GPU without time to build the scene        |
-| Frames skipped due to encoding lag | Encoder, CPU or GPU not delivering in time |
-| Only one platform reconnecting     | That destination's key, server or route    |
+<Words names="obs bitrate fps lost">
 
-## If it's the network
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Dropped frame** A picture that didn't arrive, or wasn't ready in time. Many in a row look like a freeze.
 
-OBS treats dropped frames and intermittent disconnects as a problem on the path
-to the ingest server. Try a cable instead of Wi-Fi, close your VPN and upload
-apps, pick another official server and lower the bitrate in controlled steps.
+</Words>
 
-If every platform drops at once, look at your local connection first. If only
-one drops, don't take the others down: check that platform's key, ingest and
-status.
+## Confirm it in three places
 
-## If it's rendering
+<Steps>
 
-OBS needs GPU time to build each scene, even when the encoder is a different
-chip. A game with uncapped FPS can take up the whole GPU and leave OBS no room.
+### In Corneta, see if it's one platform or all of them
 
-Cap the game's FPS, lower its graphics quality and temporarily turn off Browser
-Sources or heavy filters. If the rendering losses stop, you found the right side
-of the problem.
+<Where path="Live" />
 
-## If it's encoding
+<ContentImage baseName="corneta-live-losing-en" />
 
-An "Encoding overloaded" message or frames skipped due to encoding points to
-CPU, GPU or encoder sessions. Lower FPS or resolution, use a hardware encoder
-you have and cut the number of transcoded destinations.
+<Pins>
 
-Switching from **All out** to **Smart** can fix it when only one platform needs
-adjusting. **Straight up** is even lighter if every platform accepts the OBS
-signal.
+1. This one is losing picture right now.
+2. **Fix it** shows up when it can be solved without stopping the stream.
 
-<ContentImage baseName="corneta-quality-modes-en" />
+</Pins>
 
-## Before your next stream
+Just one: the problem is the way to it. All together: it's your internet.
 
-Run the upload test and check the encoder in the **Hook up OBS** panel. Then
-replay the scene that lagged — an idle menu almost never reproduces a failure
-that happens in the middle of a match.
+### In OBS, see which counter climbs
 
-<ContentImage baseName="corneta-first-live-checklist-en" />
+<Where app="OBS" path="Docks > Stats" />
 
-## What to write down if it keeps happening
+<Drawing name="obs-stats" />
 
-- approximate time and the minute of the stream;
-- whether it hit every platform or just one;
-- which counter went up in OBS;
-- quality mode and number of transcodes;
-- the exact message and error ID, if there is one.
+### After the stream, see the exact minute
 
-<Callout label="A normal speed test doesn't clear the network" tone="limit">
-  A good peak doesn't show short losses, a bad route to the ingest or upload
-  that other traffic is competing for. Compare the test with the dropped frames
-  during a real scene.
-</Callout>
+<Where path="Reports > The broadcast" />
 
-If you need to share the case, [export a safe
-diagnostic](/en/help/reports-and-data/export-safe-diagnostic).
+<ContentImage baseName="corneta-report-technical-en" />
+
+<Pins>
+
+1. The conclusion, in one sentence.
+2. The bad stretch. Here the rate dropped on all of them at once, so it was the internet.
+
+</Pins>
+
+</Steps>
+
+## What to do in each case
+
+| The cause                  | Do this first                               | If it goes on                                                         |
+| -------------------------- | ------------------------------------------- | --------------------------------------------------------------------- |
+| The PC is full             | Cap the game's FPS                          | Lower the game's graphics                                             |
+| OBS can't compress in time | Use the graphics card's encoder             | Take the stream down to 30 FPS                                        |
+| Your internet falls short  | Swap Wi-Fi for a cable                      | Lower the bitrate or turn a platform off                              |
+| Just one platform          | Wait: it reconnects by itself               | [See what to check](/en/guides/multistream/one-platform-disconnected) |
+| Only one person complains  | Ask them to lower the quality in the player | Leave the stream alone                                                |
+
+Change one thing at a time and repeat the scene that lagged. A still menu proves nothing.
+
+<Drawing name="one-change" />
+
+## Let the stream defend itself
+
+<Drawing name="shaky-internet" />
+
+When your internet gets tight, Corneta lowers the picture of the platforms it converts, instead of letting them freeze. [How to turn it on](/en/help/quality/auto-bitrate).
+
+## Common questions
+
+<Faq>
+
+### The internet test came out high and the stream still freezes
+
+The test lasts seconds and goes to a single server. The stream lasts hours and goes to another one. Trust the report: it shows the real stream.
+
+### The game is smooth for me. How can it be the PC?
+
+The game takes the graphics card first, and OBS gets what's left. If nothing is left, only the stream stutters. Capping the game's FPS gives room back.
+
+### The picture doesn't freeze, it just looks blurry. Is it the same?
+
+No. A blurry stream arrives on time, but with little detail. [See why it blurs](/en/guides/quality/blurry-stream).
+
+</Faq>

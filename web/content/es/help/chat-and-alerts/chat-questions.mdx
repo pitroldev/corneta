@@ -1,0 +1,136 @@
+---
+contentId: help_chat_questions_es
+title: "Preguntas del chat: responde todas sin volver a subir"
+description: "Junta las preguntas del chat en un panel, mira cuáles se repiten, muestra una en el stream y escucha las nuevas en los auriculares mientras juegas."
+summary: "En la pantalla Chat, abre Preguntas. Corneta separa los mensajes con signo de interrogación, junta los parecidos y muestra cuánta gente preguntó. Puedes mostrar una en el stream, marcarla como respondida o escuchar las nuevas en los auriculares sin quitar los ojos del juego."
+locale: es
+collection: help
+kind: help
+category: chat-and-alerts
+slug: chat-questions
+translationKey: chat-questions
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "ver las preguntas del chat en un stream"
+related:
+  - help_unified_chat_setup_es
+  - help_obs_overlay_es
+  - help_chat_over_game_es
+  - help_shortcuts_es
+sources:
+  - title: "Questions panel"
+    kind: internal
+    repoPath: src/lib/chatQuestions.ts
+    reviewedAt: 2026-12-28
+  - title: "Chat screen"
+    kind: internal
+    repoPath: src/screens/ChatScreen.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-questions-es
+    alt: "El panel de Preguntas con una pregunta contada tres veces, el botón que la muestra en el stream y el que la marca como respondida."
+---
+
+Cuando el chat va rápido, la pregunta desaparece antes de que la leas. Este panel las guarda todas.
+
+<Drawing name="same-question" />
+
+<Words names="obs overlay sub">
+
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Overlay** Lo que aparece encima del juego en el stream: chat, alertas, un contador.
+- **Sub** Quien paga cada mes para apoyar un canal de Twitch o Kick. En YouTube se llama miembro.
+
+</Words>
+
+<Where path="Chat > Preguntas" />
+
+<ContentImage baseName="corneta-chat-questions-es" />
+
+<Pins>
+
+1. Abre el panel. El número es cuántas están esperando.
+2. Cuánta gente preguntó lo mismo, incluso con otras palabras.
+3. Muestra la pregunta en tu stream.
+4. La saca de la lista cuando respondes.
+5. Lee las nuevas en voz alta, solo para ti.
+
+</Pins>
+
+## Responde lo que más gente quiere saber
+
+Elige **Repetidas** para ver solo lo que preguntaron dos o más personas. Haz clic en una pregunta para ver quién envió cada mensaje.
+
+La corona deja solo las preguntas de suscriptores y miembros. Con un chat grande, ayuda mucho.
+
+## Muestra la pregunta en el stream
+
+El alfiler pone la pregunta en la pantalla de quien mira. Para eso, el overlay **Mensaje en pantalla** tiene que estar en OBS. [Mira cómo ponerlo](/es/help/chat-and-alerts/obs-browser-source-overlay).
+
+<Drawing name="question-on-air" />
+
+Púlsalo otra vez para quitarla.
+
+## Escucha las preguntas en los auriculares
+
+<Steps>
+
+### Pulsa Activar auriculares
+
+El sistema puede pedir acceso al micrófono. Es solo para poder mostrar tus auriculares: Corneta cierra la entrada al instante y no graba nada.
+
+### Elige la salida
+
+Usa unos auriculares que OBS no esté capturando. Si los captura, quien mira también lo oye.
+
+<Drawing name="who-hears" />
+
+### Activa la lectura automática
+
+Cada tema se lee una vez cada 20 minutos, así la misma pregunta no se repite en tu oído.
+
+</Steps>
+
+## Si algo sale mal
+
+<Fixes>
+
+### No sale ninguna voz
+
+La lectura usa una voz en español del propio sistema. En Windows y en Mac, agrega la voz en los ajustes del sistema. En Linux, instala el paquete `espeak-ng`.
+
+### Quien mira está oyendo las preguntas
+
+OBS está capturando esos auriculares. Elige otra salida, o quita de OBS el audio del escritorio y captura solo el del juego.
+
+### Una pregunta no apareció
+
+Solo entran los mensajes con signo de interrogación. “Qué teclado es” sin el “?” se queda solo en el chat.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Funciona con el chat de todas las plataformas?
+
+Sí. Si una persona pregunta en Twitch y otra en YouTube, las dos entran en el mismo grupo.
+
+### ¿Y si se juntan dos preguntas distintas?
+
+Abre el grupo y usa **Separar**. Corneta deja de juntar esas dos.
+
+</Faq>

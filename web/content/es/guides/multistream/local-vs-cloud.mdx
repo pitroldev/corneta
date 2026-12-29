@@ -1,8 +1,8 @@
 ---
 contentId: guide_local_vs_cloud_es
 title: "Multistream local o en la nube: ¿cuál te conviene?"
-description: "Compara subida, carga en tu PC, costo, control por destino y privacidad antes de elegir entre multistream local y un relay en la nube."
-summary: "El multistream local te da control directo y deja las claves en tu PC, pero suma la subida de cada salida. Un relay en la nube usa una sola salida local y la replica desde otro lugar, con una dependencia más en el camino."
+description: "En tu PC sale un video por plataforma. En la nube sale uno solo, y un servicio lo copia. Compara internet, precio, claves y qué pasa si algo se cae."
+summary: "En el multistream local, tu PC envía un video a cada plataforma. Pide más internet, las claves se quedan contigo y Corneta lo hace gratis. En la nube sale un solo video, y el servicio lo copia a las demás. Pide menos internet y cobra a partir de un límite. Lo que suele decidir es tu subida."
 locale: es
 collection: guides
 kind: comparison
@@ -10,97 +10,125 @@ category: multistream
 slug: local-vs-cloud
 translationKey: local-vs-cloud
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: multistream local o en la nube
+primaryQuery: "multistream local o en la nube"
 related:
   - guide_multistream_upload_speed_es
-  - guide_obs_multistream_es
-  - help_quality_modes_es
+  - guide_restream_alternative_es
+  - guide_what_is_multistream_es
+  - guide_multistream_low_end_pc_es
 sources:
-  - title: YouTube Stream across platforms
+  - title: "Stream across platforms, YouTube Help"
     kind: official
     url: https://support.google.com/youtube/answer/16404722
-    reviewedAt: 2026-08-01
-  - title: Corneta product reference
+    reviewedAt: 2026-12-28
+  - title: "Pricing Plans, Restream"
+    kind: primary
+    url: https://restream.io/pricing
+    reviewedAt: 2026-12-28
+  - title: "What leaves the PC"
     kind: internal
-    repoPath: web/PRODUCT.md
-    reviewedAt: 2026-12-12
+    repoPath: docs/NETWORK-SURFACE.md
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-es
-    alt: "Destinos de Corneta configurados por separado para la distribución local."
-    caption: "En el camino local, cada plataforma puede pausarse o reconectarse sin tumbar a las demás."
+  - baseName: corneta-internet-measured-es
+    alt: "El panel de internet con 24 Mbps de subida, 18,5 usados por el stream, y botones para medir otra vez y cambiar la calidad."
 ---
 
-## La respuesta corta
+La diferencia es dónde tu stream se convierte en varios: en tu PC o en el servidor de una empresa.
 
-Elige **lo local** cuando tu subida aguante la suma, quieras controlar cada
-plataforma por separado y prefieras guardar las claves y los informes en tu PC.
-Elige un **relay en la nube** cuando tu conexión solo sostenga una buena salida o
-cuando quitarle a tu equipo la carga de la distribución valga la dependencia
-externa.
+<Drawing name="one-upload-each" />
 
-No hay un ganador sin mirar tu conexión. La misma persona puede transmitir en
-local desde casa y usar un relay en un evento con poca subida.
+<Words names="multistream upload cloud key server">
 
-## Qué cambia en el camino
+- **Multistream** El mismo stream en más de una plataforma a la vez. También lo llaman simulcast.
+- **Subida (upload)** La velocidad con la que tu internet envía datos hacia afuera. Es la que lleva el stream.
+- **Servicio en la nube** Un sitio que recibe tu stream una vez y lo copia a las demás plataformas.
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Servidor** La dirección a la que va el video.
 
-En modo local, OBS entrega una señal a la app, y la app abre una conexión por
-plataforma. La cuenta de la subida crece con cada salida.
+</Words>
 
-Con un relay, OBS o una app envía una señal a la nube. El relay abre las demás
-salidas, así que la subida de tu PC se mantiene cerca de un solo stream.
+## Descubre cuál es tu caso
 
-## Comparación lado a lado
+<Drawing name="local-or-cloud" />
 
-| Factor                       | Local                                                | Relay en la nube                                               |
-| ---------------------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
-| Subida en casa               | Suma de los bitrates locales                         | Una salida principal                                           |
-| Carga de recodificación      | Puede usar la CPU o la GPU de tu PC                  | Puede ocurrir en el servicio, según el plan                    |
-| Claves                       | Se quedan en tu equipo                               | Hay que entregarlas al servicio                                |
-| Control por destino          | Depende de la app local; en Corneta es independiente | Depende del panel y del plan                                   |
-| Qué puede fallar en el medio | Tu PC y tu conexión local                            | También entran el servicio, la cuenta y la ruta hasta el relay |
-| Costo recurrente             | El núcleo de Corneta es gratis                       | Varía según el servicio y el plan                              |
+¿No sabes cuánto envía tu internet hacia afuera? [Mide y haz la cuenta](/es/guides/quality/multistream-upload-speed). Tarda un minuto.
 
-<ContentImage baseName="corneta-platform-destinations-es" />
+## Lado a lado
 
-## Cuándo encaja mejor lo local
+| Qué cambia                | En tu PC                                 | En la nube                              |
+| ------------------------- | ---------------------------------------- | --------------------------------------- |
+| Internet que usa          | un video por plataforma                  | un solo video                           |
+| Precio                    | Corneta es gratis                        | gratis hasta un límite, después por mes |
+| Claves de las plataformas | guardadas en tu PC                       | entregadas al servicio                  |
+| Quién copia el video      | tu PC                                    | el servidor del servicio                |
+| Si OBS se cierra          | Corneta aguanta con la pantalla de pausa | depende del servicio y del plan         |
+| Si se cae tu internet     | se cae en todas                          | el servicio se queda sin tu imagen      |
 
-- tu subida estable está por encima de la suma, con margen;
-- tu PC puede copiar o recodificar las salidas que elegiste;
-- quieres pausar, probar y reconectar un destino a la vez;
-- no quieres entregar tus claves de transmisión a un relay;
-- ya usas OBS en Windows, macOS o Linux.
+## En tu PC decide la subida
 
-## Cuándo la nube te ahorra un dolor de cabeza
+Copiar casi no pesa: cuando todas reciben la misma imagen, el video se comprime una sola vez. Lo que crece es el internet. La pantalla **En vivo** ya hace esa cuenta:
 
-- tu subida solo sostiene una salida de buena calidad;
-- tu equipo ya está al límite con el juego y OBS;
-- necesitas transmitir desde una red temporal o impredecible;
-- el plan del relay cubre los destinos y ajustes que necesitas;
-- no te molesta guardar tus claves en ese servicio.
+<Where path="En vivo > Internet" />
 
-## El punto medio
+<ContentImage baseName="corneta-internet-measured-es" />
 
-No toda adaptación significa recodificar todo. En Corneta, **Inteligente** copia
-los destinos compatibles y recodifica solo los que tienen que cambiar. Eso reduce
-la carga en tu equipo, pero cada salida sigue usando subida.
+<Pins>
 
-<Callout label="Un relay no arregla tu internet hasta él" tone="limit">
-  Sigues necesitando una salida estable de tu PC a la nube. Si se cae ese primer
-  tramo, todos los destinos del relay pierden la señal.
+1. Mide tu subida de nuevo.
+2. Baja la calidad, si la cuenta no cierra.
+
+</Pins>
+
+## En la nube decide el precio
+
+Estos son los planes de Restream, leídos el 28 de diciembre de 2026 en su [página de precios](https://restream.io/pricing):
+
+<Facts>
+
+- **Gratis** 2 canales, con la marca de Restream en el stream.
+- **US$ 19 al mes** 3 canales, sin la marca.
+- **US$ 49 al mes** 5 canales, con stream vertical y horizontal.
+
+</Facts>
+
+<Callout tone="limit" label="La nube no arregla tu internet">
+
+El video igual tiene que salir de tu casa y llegar al servicio. Si ese tramo falla, todas las plataformas se quedan sin imagen.
+
 </Callout>
 
-Haz la cuenta con tus propios bitrates en la
-[guía de subida para multistream](/es/guides/quality/multistream-upload-speed).
+## Preguntas comunes
+
+<Faq>
+
+### ¿Se pueden usar los dos juntos?
+
+Sí. En Corneta, agrega un destino **Personalizado** con el servidor y la clave del servicio. Corneta envía directo a una plataforma, y el servicio copia a las demás. Solo no envíes a la misma plataforma por los dos caminos.
+
+### Mi PC es débil. ¿La nube lo resuelve?
+
+Solo si el problema fuera la copia, y casi nunca lo es. Lo que pesa es el juego y OBS, y siguen en tu PC de las dos formas. [Mira cómo aliviarlo](/es/guides/quality/multistream-low-end-pc).
+
+### ¿Dónde está más segura mi clave?
+
+En tu PC se queda en la bóveda del sistema. En la nube también la tiene una empresa. Si sospechas que se filtró, [cambia la clave](/es/guides/security/protect-stream-key).
+
+### ¿Cuál recomienda YouTube?
+
+Señala la nube para quien quiere algo simple, tiene un PC más viejo o va a pasar de dos canales. Y señala el PC para quien quiere la mejor calidad y el control de todo. [Léelo en YouTube](https://support.google.com/youtube/answer/16404722).
+
+</Faq>

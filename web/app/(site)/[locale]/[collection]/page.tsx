@@ -2,26 +2,27 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   EditorialBreadcrumbs,
-  EditorialCategorySection,
+  EditorialCard,
   EditorialChrome,
   EditorialHubHero,
-  EditorialTopicDirectory,
-  EditorialTopicLink,
+  EditorialSearchBox,
+  EditorialTopic,
+  EditorialTopics,
 } from "@/app/_components/editorial";
+import { Drawing } from "@/app/_components/editorial/drawings";
+import { inReadingOrder } from "@/lib/editorial/reading-order";
 import { listPublishedEditorial } from "@/lib/editorial/server";
-import { editorialCollectionHref } from "@/lib/editorial/urls";
 import {
-  editorialCategoryCopy,
-  editorialCopy,
-  editorialCount,
-} from "@/lib/editorial-copy";
+  editorialCollectionHref,
+  editorialSearchHref,
+} from "@/lib/editorial/urls";
+import { editorialCategoryCopy, editorialCopy } from "@/lib/editorial-copy";
 import { isLocale, languagePaths, localePath } from "@/lib/i18n";
 import { editorialCollectionJsonLd, jsonLdScript } from "@/lib/seo";
 import {
   buildEditorialMetadata,
   categoriesForCollection,
   categoryHref,
-  EditorialDocumentCards,
   editorialChromeLinks,
   isEditorialCollection,
   isPublishedEverywhere,
@@ -31,6 +32,9 @@ type CollectionPageParams = Promise<{
   locale: string;
   collection: string;
 }>;
+
+/** What the opening article of each page is about, in one drawing. */
+const OPENING_DRAWING = { help: "obs-path", guides: "same-live-everywhere" };
 
 function resolveParams(locale: string, collection: string) {
   if (!isLocale(locale) || !isEditorialCollection(collection)) notFound();
@@ -72,7 +76,12 @@ export default async function EditorialCollectionPage({
   const copy = editorialCopy(locale);
   const collectionCopy = copy.collections[collection];
   const categories = categoriesForCollection(collection);
-  const documents = await listPublishedEditorial({ locale, collection });
+  const documents = inReadingOrder(
+    await listPublishedEditorial({ locale, collection }),
+  );
+  const [opening] = documents;
+  const ctaId =
+    collection === "help" ? "content_open_help" : "content_open_guide";
   const collectionPath = editorialCollectionHref(locale, collection);
   const translations = languagePaths((other) =>
     editorialCollectionHref(other, collection),
@@ -120,36 +129,60 @@ export default async function EditorialCollectionPage({
             ]}
           />
         }
+        search={
+          <EditorialSearchBox
+            action={editorialSearchHref(locale)}
+            label={copy.search.inputLabel}
+            placeholder={copy.search.placeholder}
+            submit={copy.search.submit}
+          />
+        }
       />
 
-      <EditorialTopicDirectory
-        title={copy.common.categoriesLabel}
-        description={copy.common.categoriesDescription}
-      >
-        {categories.map((category) => {
-          const categoryCopy = editorialCategoryCopy(locale, category);
-          const count = documents.filter(
-            (document) => document.frontmatter.category === category,
-          ).length;
-          return (
-            <EditorialTopicLink
-              key={category}
-              href={categoryHref(locale, collection, category)}
-              title={categoryCopy.title}
-              description={categoryCopy.description}
-              countLabel={count > 0 ? editorialCount(locale, count) : undefined}
+      {opening ? (
+        <EditorialTopics
+          title={copy.common.categoriesLabel}
+          opening={
+            <EditorialCard
+              featured
+              headingAs="h2"
+              label={copy.common.startLabel}
+              title={opening.frontmatter.title}
+              summary={opening.frontmatter.summary}
+              href={opening.href}
+              ctaLabel={copy.common.readArticle}
+              ctaId={ctaId}
+              meta={opening.readingTime.label}
+              picture={
+                <Drawing name={OPENING_DRAWING[collection]} locale={locale} />
+              }
             />
-          );
-        })}
-      </EditorialTopicDirectory>
-
-      {documents.length > 0 ? (
-        <EditorialCategorySection
-          id="published-content"
-          title={copy.common.latestTitle}
+          }
         >
-          <EditorialDocumentCards documents={documents} locale={locale} />
-        </EditorialCategorySection>
+          {categories.map((category) => {
+            const { title, description } = editorialCategoryCopy(
+              locale,
+              category,
+            );
+            const articles = documents
+              .filter((document) => document.frontmatter.category === category)
+              .map(({ href, frontmatter }) => ({
+                href,
+                title: frontmatter.title,
+              }));
+            return articles.length > 0 ? (
+              <EditorialTopic
+                key={category}
+                category={category}
+                href={categoryHref(locale, collection, category)}
+                title={title}
+                description={description}
+                articles={articles}
+                ctaId={ctaId}
+              />
+            ) : null;
+          })}
+        </EditorialTopics>
       ) : null}
     </EditorialChrome>
   );

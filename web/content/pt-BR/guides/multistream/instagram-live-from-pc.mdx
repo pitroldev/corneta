@@ -1,0 +1,159 @@
+---
+contentId: guide_instagram_live_from_pc
+title: "Live no Instagram pelo PC, com o OBS, passo a passo"
+description: "Como fazer live no Instagram pelo computador. O que a conta precisa, onde pegar a URL e a chave, como deixar a imagem em pé e o clique que falta no fim."
+summary: "No instagram.com, com uma conta pública de mil seguidores ou mais, clique em Criar e em Vídeo ao vivo, escolha Público e copie a URL e a chave. Cole na Corneta, que manda a sua imagem em pé pra lá. Quando ela chegar, volte ao Instagram e clique em Transmitir ao vivo. Sem esse clique, ninguém vê."
+locale: pt-BR
+collection: guides
+kind: guide
+category: multistream
+slug: instagram-live-from-pc
+translationKey: instagram-live-from-pc
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 60
+experimental: true
+primaryQuery: "como fazer live no Instagram pelo PC"
+related:
+  - guide_horizontal_vertical_live
+  - guide_tiktok_live_from_pc
+  - help_streaming_keys_and_urls
+  - guide_protect_stream_key
+sources:
+  - title: "Start a live video on Instagram, Instagram Help Center"
+    kind: official
+    url: https://help.instagram.com/292478487812558/
+    reviewedAt: 2026-12-28
+  - title: "Instagram Live Producer, Instagram"
+    kind: official
+    url: https://about.instagram.com/blog/tips-and-tricks/instagram-live-producer
+    reviewedAt: 2026-12-28
+  - title: "Instagram steps in the app"
+    kind: internal
+    repoPath: src/platforms/instagram/ui.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-platform-instagram
+    alt: "Instagram aberto na Corneta com os quatro passos: criar o vídeo ao vivo, escolher Público, colar a URL e a chave e clicar em Transmitir ao vivo."
+---
+
+O Instagram aceita live do computador, mas só pelo site. Ele te dá um endereço e uma chave, e você manda a imagem pra lá.
+
+<Drawing name="instagram-key-page" />
+
+<Words names="vertical obs server key">
+
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+
+</Words>
+
+## O que a sua conta precisa
+
+<Facts>
+
+- **1.000 seguidores** ou mais.
+- **Conta pública** e em dia com as regras do Instagram.
+- **Um computador** porque a opção de colar a chave só aparece no site, e não no celular.
+
+</Facts>
+
+## Passo a passo
+
+<Steps>
+
+### Crie a live no site
+
+Entre em [instagram.com](https://www.instagram.com) pelo navegador do PC. Siga os números do desenho lá em cima e deixe essa aba aberta até o fim.
+
+### Cole na Corneta
+
+<Where path="Plataformas > Instagram" />
+
+<ContentImage baseName="corneta-platform-instagram" />
+
+A tela da Corneta tem os mesmos quatro passos. O endereço e a chave vão no passo 3.
+
+### Escolha o que aparece
+
+A sua live no OBS é deitada, e a do Instagram é em pé. Aperte **Enquadrar** e escolha o pedaço:
+
+<Drawing name="vertical-crop" />
+
+### Entre no ar
+
+Aperte **BORA AO VIVO** e espere a imagem aparecer na aba do Instagram. Aí sim, clique em **Transmitir ao vivo** lá.
+
+### Termine na ordem certa
+
+Encerre primeiro no Instagram, em **Encerrar vídeo ao vivo**, e só depois na Corneta. Na ordem contrária, quem assiste fica vendo a última imagem parada.
+
+<Drawing name="instagram-order" />
+
+</Steps>
+
+<Callout tone="limit" label="Ainda é experimental">
+
+O Instagram muda essa página com frequência, e a chave costuma valer pra uma live só. Teste em **Prática** antes de anunciar.
+
+</Callout>
+
+## O tamanho da imagem
+
+| O que   | Valor                                |
+| ------- | ------------------------------------ |
+| Formato | em pé, 720 × 1280                    |
+| FPS     | 30                                   |
+| Bitrate | 2.500 kbps, já ajustado pela Corneta |
+
+## Se der errado
+
+<Fixes>
+
+### Não aparece a opção de vídeo ao vivo
+
+Confira os seguidores e se a conta é pública. Conta recém-criada, de adolescente ou que teve post removido por quebrar as regras pode ficar sem a opção. No celular ela não existe: use o site.
+
+### Não vejo os quatro passos na Corneta
+
+Ela está oferecendo entrar com a conta. Aperte **ou colar a chave**, e os passos aparecem.
+
+### A imagem chega, mas ninguém vê
+
+Falta o clique em **Transmitir ao vivo**, ou a live foi criada em **Prática**.
+
+### A chave é recusada
+
+Ela é de uma live anterior. Crie outra no site e cole a URL e a chave novas.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Dá pra fazer no Instagram e na Twitch juntas?
+
+Dá. As outras plataformas continuam recebendo a imagem deitada. [Como funciona a live nos dois formatos](/guides/multistream/horizontal-and-vertical-live).
+
+### Consigo só com o OBS, sem a Corneta?
+
+Consegue, colando a URL e a chave no OBS. Mas aí ele manda só pro Instagram, e a sua cena precisa ser montada em pé.
+
+### Os comentários aparecem na Corneta?
+
+Não. Leia pelo celular ou na aba do Instagram.
+
+</Faq>

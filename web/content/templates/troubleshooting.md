@@ -42,7 +42,8 @@ evidence and fill in `publishedAt`, `author` and `reviewedBy`, following the
 [authorship contract](../README.md#identity-and-authorship). Do not attribute a
 review before it happens.
 
-Structure the body around decisions:
+The [shape of an article](../README.md#article-body) is the same for every kind. Here,
+structure it around decisions:
 
 1. exact symptom and expected state;
 2. first safe test, from the most likely and cheapest to the most invasive;

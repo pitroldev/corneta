@@ -1,8 +1,8 @@
 ---
 contentId: guide_streaming_glossary_en
-title: "RTMP, ingest, keyframe, bitrate, transcode: streaming terms"
-description: "Understand the terms that show up in OBS, in Corneta and in the Twitch, YouTube and Kick dashboards without memorizing acronyms out of context."
-summary: "RTMP is the protocol that carries your stream to an ingest server; the stream key identifies your channel. Bitrate measures data per second, a keyframe starts over with a complete image and transcoding creates another version of the video."
+title: "Streaming glossary: bitrate, FPS, stream key and more, drawn"
+description: "What the words in OBS and on the platforms mean, such as bitrate, FPS, keyframe, stream key, RTMP and encoder, each one with a drawing beside it."
+summary: "Bitrate is how much video goes out per second. FPS is how many pictures go by per second. Resolution is the size of the picture. The stream key is your channel's password, and the server is the address the video goes to. The encoder compresses it all to fit your internet."
 locale: en
 collection: guides
 kind: guide
@@ -10,130 +10,215 @@ category: quality
 slug: streaming-glossary
 translationKey: streaming-glossary
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-10-24
-productVersion: 0.11.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.2.1
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 180
 experimental: false
-primaryQuery: live streaming glossary RTMP ingest keyframe bitrate transcode
+primaryQuery: "live streaming glossary"
 related:
+  - help_first_stream_en
+  - guide_best_obs_settings_en
+  - guide_what_is_multistream_en
   - guide_protect_stream_key_en
-  - guide_copy_vs_transcode_en
-  - guide_resolution_and_fps_en
 sources:
-  - title: YouTube live encoder settings
+  - title: "Broadcasting Guidelines, Twitch"
     kind: official
-    url: https://support.google.com/youtube/answer/2853702?hl=en
-    reviewedAt: 2026-08-01
-  - title: YouTube stream settings and keys
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/9854503?hl=en
-    reviewedAt: 2026-08-01
-  - title: Enhanced RTMP specification
-    kind: primary
-    url: https://github.com/veovera/enhanced-rtmp/blob/main/docs/enhanced/enhanced-rtmp-v2.md
-    reviewedAt: 2026-08-01
-  - title: Corneta platform catalog
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Hardware encoding, OBS"
+    kind: official
+    url: https://obsproject.com/kb/hardware-encoding
+    reviewedAt: 2026-12-28
+  - title: "Browser source, OBS"
+    kind: official
+    url: https://obsproject.com/kb/browser-source
+    reviewedAt: 2026-12-28
+  - title: "Corneta interface words"
     kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-09-07
-images:
-  - baseName: corneta-platform-key-setup-en
-    alt: "Platform setup in Corneta with the ingest URL, the stream key field and the server test."
-    caption: "The ingest URL and the stream key work together, but they are not the same thing."
+    repoPath: docs/VOICE-AND-TONE.md
+    reviewedAt: 2026-12-28
+images: []
 ---
 
-## The path a stream takes
+Every stream takes the same path. Each strange word is a piece of it.
 
-OBS **encodes** audio and video, sends them over **RTMP or RTMPS** to an **ingest** server, and the platform distributes versions to your viewers. In local multistream, Corneta receives one signal and opens that path for each destination.
+<Drawing name="obs-path" />
 
-<ContentImage baseName="corneta-platform-key-setup-en" />
+## The picture
 
-## Connection terms
+<Words bare names="resolution fps bitrate cbr keyframe vertical">
 
-### RTMP
+- **Resolution** The size of the picture, in pixels. 1080p is 1920 by 1080. 720p has less than half as many.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **CBR** A bitrate that stays the same from start to finish. It's what the platforms ask for.
+- **Keyframe** A whole picture, sent every now and then. Between one and the next, only what changed goes out.
+- **Vertical and wide** Vertical (9:16) is the shape of a phone, like on TikTok. Wide (16:9) is the shape of a TV or monitor.
 
-A widely used protocol for carrying audio, video and data from the encoder to the platform. It describes the transport; it is not the picture quality.
+</Words>
 
-### RTMPS
+### Bitrate, resolution and FPS go together
 
-RTMP protected by TLS. It encrypts the leg between your encoder and the server. Always prefer it when the platform offers it.
+The same bitrate does less when the picture is bigger or when more pictures go by per second:
 
-### Ingest
+<Drawing name="same-paint" />
 
-The server that receives your stream. The **ingest URL** gives the address; the **stream key** says which channel should receive the signal.
+### The difference between 30 and 60 FPS
 
-### Stream key
+<Drawing name="fps-side-by-side" />
 
-The secret that authorizes the broadcast. Treat it like a password: don't show it in screenshots, videos, logs or diagnostics.
+### What a keyframe is for
 
-## Picture terms
+Someone who joins mid-stream only sees the picture when the next whole one arrives:
 
-### Resolution
+<Drawing name="keyframes" />
 
-The number of pixels in the frame, such as 1280×720 or 1920×1080. More pixels only turn into more detail when bitrate and encoder keep up.
+To choose your numbers, see [resolution and FPS](/en/guides/quality/resolution-and-fps) and [each platform's bitrate](/en/guides/quality/twitch-youtube-kick-bitrate).
 
-### FPS
+## What prepares the picture
 
-Frames per second. 60 FPS makes motion smoother, but doubles the volume of frames compared with 30 FPS.
+<Words bare names="obs scene source browser encoder preset gpu cpu codec copy redo">
 
-### Bitrate
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+- **Source** Each piece of an OBS scene: the game, the camera, an image.
+- **Browser source** A web page inside OBS. It's how the chat and the alerts get onto your stream.
+- **Encoder** What compresses the video so it fits through your internet. It can be the graphics card or the processor.
+- **Preset** How much care the encoder takes. More care, more work for your PC.
+- **Graphics card (GPU)** The part of your PC that draws the game. Almost all of them have a piece just for compressing video.
+- **Processor (CPU)** The part of your PC that does the math for the game and your programs.
+- **H.264, HEVC and AV1** Three ways to compress video. H.264 is accepted everywhere. The others do more with less, but few platforms take them.
+- **Copying (sending as is)** Sending the video just as it left OBS. It puts no load on your PC and loses no quality.
+- **Converting (re-encoding)** Opening the video and compressing it again, to change its size or shape. It uses your PC and loses a little quality.
 
-The amount of data sent per second. In live streaming, it usually shows up in kbps or Mbps. Adding up output bitrates helps estimate upload; on its own, it doesn't measure the final quality.
+</Words>
 
-### Keyframe
+### Copying or converting
 
-A complete frame used as a reference point. Between keyframes, the encoder describes changes. Twitch, YouTube and Kick usually work with a 2-second interval.
+<Drawing name="copy-or-remake" />
 
-### CBR
+To go deeper, see [which encoder to use](/en/guides/quality/live-stream-encoders) and [when converting is worth it](/en/guides/quality/copy-vs-transcode).
 
-Rate control that tries to keep the bitrate constant. It's the default recommended by the major platforms for live ingest.
+## The way to the platform
 
-## Processing terms
+<Words bare names="upload server url key rtmp port multistream cloud">
 
-### Encoder
+- **Upload** How fast your internet sends data out. It's what carries your stream.
+- **Server** The address the video goes to.
+- **URL** An internet address, like a website's.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **RTMP** The common way to send live video from one program to another. RTMPS does the same, with the path protected.
+- **Port** The numbered door a program gets data through. Only one program can use each one at a time.
+- **Multistream** The same stream on more than one platform at the same time. Also called simulcast.
+- **Cloud service** A website that gets your stream once and copies it to the other platforms.
 
-Turns frames and audio into a compressed stream. It can use the CPU, like x264, or dedicated hardware, like NVENC, QSV and AMF.
+</Words>
 
-### Codec
+### Server and key
 
-The compression standard the encoder uses, such as H.264, HEVC or AV1. The encoder does the work; the codec is the format of that work.
+The server says where the video goes. The key says whose channel it is:
 
-### Copy or passthrough
+<Drawing name="server-and-key" />
 
-Copies the already encoded stream without recreating the video. Saves CPU and GPU, but keeps the resolution, FPS, bitrate and orientation it received.
+### From your PC or through the cloud
 
-### Transcode
+<Drawing name="one-upload-each" />
 
-Decodes and encodes another version. Lets you change resolution, FPS, bitrate or framing, but costs processing power and can lose quality.
+To go deeper, see [how much upload you need](/en/guides/quality/multistream-upload-speed) and [how to protect your key](/en/guides/security/protect-stream-key).
 
-### Relay
+## When something goes wrong
 
-An intermediary that receives a stream and forwards it somewhere else. It can be local, like Corneta, or in the cloud, like restream services.
+<Words bare names="lost delay log">
 
-## Diagnostic terms
+- **Dropped frame** A picture that didn't arrive, or wasn't ready in time. Many in a row look like a freeze.
+- **Delay** The time between you doing something and people seeing it on your stream.
+- **Log** A program's diary: what it did and at what time.
 
-### Dropped frames
+</Words>
 
-Frames that didn't reach the destination because of a network problem. In OBS, don't confuse them with frames skipped because of rendering or encoding.
+### Where a frame gets lost
 
-### Render lag
+<Drawing name="assembly-line" />
 
-OBS couldn't build the frames in time, usually because of a lack of GPU resources or a heavy scene.
+To fix it, see [dropped frames](/en/guides/quality/dropped-frames) and [why your stream lags](/en/guides/quality/why-stream-lags).
 
-### Encoding lag
+## Getting your stream found
 
-The encoder didn't finish the frames in time. It can point to CPU, GPU, preset or too many sessions.
+<Words bare names="tag category cover">
 
-When a counter gets worse, use the [dropped frames, rendering and encoding](/en/guides/quality/dropped-frames) decision tree before you change everything at once.
+- **Tags** Short words you add to your stream so people looking for that subject can find it.
+- **Category** The game or the subject of your stream. It's how many people discover new channels.
+- **Cover (thumbnail)** The image people see in the list of videos before they click.
+
+</Words>
+
+<Drawing name="one-title" />
+
+## During the stream and after it
+
+<Words bare names="overlay moment clip vod loudness websocket qr vault backup">
+
+- **Overlay** What shows on top of the game on your stream: chat, alerts, a counter.
+- **Moment** A mark you make on the spot, to find that part later.
+- **Clip** A short piece of the stream, cut out to post.
+- **VOD** The video of your stream that stays on the channel after it ends.
+- **Perceived volume (LUFS)** How loud the sound feels to whoever is listening. -14 is louder than -18.
+- **OBS remote control (WebSocket)** What lets another program switch scenes and start the stream in OBS. It comes installed and just needs turning on.
+- **QR code** The square your phone's camera reads to open an address.
+- **System vault** The place in Windows, macOS or Linux that keeps passwords protected.
+- **Backup** A copy kept apart, to go back to if you need it.
+
+</Words>
+
+## In the chat
+
+<Words bare names="raid sub mod emote bits">
+
+- **Raid** When a channel ends its stream and takes its audience to another one.
+- **Sub** Someone who pays monthly to support a channel on Twitch or Kick. On YouTube, they're called members.
+- **Mod (moderator)** Someone you trust to look after the chat: they delete messages and ban whoever crosses the line.
+- **Emote** The little picture people send in the middle of their chat messages.
+- **Bits and Super Chat** Money someone sends along with a message. Bits are on Twitch, Super Chat is on YouTube.
+
+</Words>
+
+<Drawing name="one-chat" />
+
+## Common questions
+
+<Faq>
+
+### Are bitrate and resolution the same thing?
+
+No. Resolution is the size of the picture. Bitrate is how much video goes out per second to fill that picture.
+
+### What's the difference between a codec and an encoder?
+
+The codec is the way of compressing, such as H.264. The encoder is what does the work, such as NVENC on an NVIDIA card.
+
+### Are 6,000 kbps and 6 Mbps the same?
+
+Yes. 1 Mbps is the same as 1,000 kbps.
+
+### Are live, stream and broadcast the same thing?
+
+In practice, yes. They're names for video that goes out at the moment it happens.
+
+</Faq>

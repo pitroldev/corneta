@@ -1,8 +1,8 @@
 ---
 contentId: guide_one_platform_disconnected_en
 title: "One platform dropped? What to check without ending the rest"
-description: "Isolate the key, ingest server, rule and route of the platform that dropped from your multistream without interrupting the destinations still live."
-summary: "If only one platform is reconnecting, don't stop the whole stream. Pause that destination, check the key and server, check the platform's status and resume once the cause is isolated."
+description: "If only one platform went off the air, don't end the stream. See whether it's the key, the server or your internet, and bring it back with the others on."
+summary: "If only one platform dropped, the problem is there, such as a changed key, a server that's down or an account rule. Don't end the stream. Pause just that one, read the reason on its row, fix it and bring it back. If they all dropped together, the problem is your internet or your PC."
 locale: en
 collection: guides
 kind: guide
@@ -10,66 +10,160 @@ category: multistream
 slug: one-platform-disconnected
 translationKey: one-platform-disconnected
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-24
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: one platform dropped while multistreaming
+primaryQuery: "one platform dropped while multistreaming"
 related:
   - help_platform_reconnecting_en
+  - help_stream_statuses_en
+  - help_streaming_keys_and_urls_en
   - guide_dropped_frames_en
-  - help_export_safe_diagnostic_en
 sources:
-  - title: Corneta independent target engine
+  - title: "Twitch Stream Key FAQ"
+    kind: official
+    url: https://help.twitch.tv/s/article/twitch-stream-key-faq
+    reviewedAt: 2026-12-28
+  - title: "Get started with live streaming, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2474026
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Reconnection rules"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
-  - title: Corneta target controls
-    kind: internal
-    repoPath: src/screens/GoLiveScreen.tsx
-    reviewedAt: 2026-10-20
+    repoPath: src-tauri/src/engine_policy.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-en
-    alt: "Platforms screen with Twitch, YouTube and Kick destinations set up separately."
-    caption: "Each card has its own key, server and status; a fix doesn't need to touch the other outputs."
+  - baseName: corneta-live-states-en
+    alt: "Five platforms in five states: on air, reconnecting, paused, off the air with a refused key, and connecting."
+  - baseName: corneta-live-row-menu-en
+    alt: "YouTube's menu open on the Live screen: pause just this one, open the channel, its own title and tags, and the sending numbers."
+  - baseName: corneta-platform-open-en
+    alt: "Twitch open on the Platforms screen: key kept in the vault, change it, delete it, test the server and take it off the list."
 ---
 
-## First: confirm it's isolated
+Don't end the stream. First, see whether one dropped or all of them did.
 
-On the **Live** screen, see whether Twitch, YouTube or Kick are still **LIVE** while one shows as **RECONNECTING** or **ERROR**. If they all dropped together, skip to your local network or the input signal.
+<Drawing name="who-fell-together" />
 
-## Don't end the others
+<Words names="multistream key server log">
 
-1. Pause only the bad destination.
-2. Open **Platforms** and use **Test the server** on that card.
-3. Check whether the key was changed in the platform's dashboard.
-4. Compare the ingest URL with the current official documentation.
-5. Check the platform's status page.
-6. Resume the destination and watch its bitrate for a few minutes.
+- **Multistream** The same stream on more than one platform at the same time. Also called simulcast.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
+- **Log** A program's diary: what it did and at what time.
 
-<ContentImage baseName="corneta-platform-destinations-en" />
+</Words>
 
-## How to read the result
+## See how each one is doing
 
-| Result                        | Likely cause                   | Next step                         |
-| ----------------------------- | ------------------------------ | --------------------------------- |
-| Server doesn't respond        | route, DNS, firewall or outage | try the alternate official ingest |
-| Connects and then drops       | key, codec or platform limit   | review credentials and preset     |
-| Bitrate fluctuates only there | route to that ingest           | switch that destination's server  |
-| All start dropping together   | saturated local upload         | lower the combined bitrate        |
+On the **Live** screen, each platform has its own row. The word beside it says what's going on:
 
-<Callout label="Don't paste a key into a support ticket" tone="important">
-  If the platform told you to reset your stream key, update it in Corneta's
-  vault. Don't send the key in a screenshot, chat or diagnostic.
+<ContentImage baseName="corneta-live-states-en" />
+
+<Pins>
+
+1. All good.
+2. It dropped and is trying to come back by itself.
+3. You paused it.
+4. It stopped. The button tries again.
+5. Opening the connection.
+
+</Pins>
+
+Corneta tries again by itself, with no limit. Give it a minute before you touch anything.
+
+## Fix it without touching the others
+
+<Steps>
+
+### Pause only the one that dropped
+
+<Where path="Live > ⋯" />
+
+<ContentImage baseName="corneta-live-row-menu-en" />
+
+<Pins>
+
+1. Open the options of that row.
+2. Pause just this one. The others stay on air.
+3. Opens the channel in your browser, so you can see how it looks there.
+4. Changes the title only there.
+
+</Pins>
+
+### Read the reason
+
+| What the row says                  | What to do                                                                                            |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **Key rejected**                   | Copy the key again from the platform's dashboard.                                                     |
+| **No connection to the platform**  | Test the server. If it doesn't answer, wait.                                                          |
+| **not showing on the channel yet** | Open its dashboard. Sometimes [a click is missing there](/en/help/platforms/streaming-keys-and-urls). |
+| **ended by the platform**          | Look for a notice on the dashboard or in the account's email.                                         |
+
+### Change the key and test it
+
+<Where path="Platforms" />
+
+<ContentImage baseName="corneta-platform-open-en" />
+
+<Pins>
+
+1. Paste the new key.
+2. Deletes the old key.
+3. Says whether your PC reaches the server.
+4. Holds the server address.
+5. Takes the platform off the list. You don't need that here.
+
+</Pins>
+
+### Bring it back
+
+Go back to **Live** and choose **Bring this one back**. Keep an eye on the row for a few minutes.
+
+</Steps>
+
+<Callout tone="important" label="The key is a password">
+
+Don't send it in a screenshot, in chat or in a help request. If it showed up on stream, [change it now](/en/guides/security/protect-stream-key).
+
 </Callout>
 
-The operational step-by-step is in [one platform keeps reconnecting](/en/help/troubleshooting/platform-reconnecting).
+## When it's the platform's fault
+
+If the server test fails and the others are fine, check the status page of [Twitch](https://status.twitch.com) or [Kick](https://status.kick.com). If there's a problem there, tell your viewers on the others and wait.
+
+## Common questions
+
+<Faq>
+
+### Do I need to restart OBS?
+
+No. OBS only sends the picture to Corneta. If the other platforms are on air, OBS is fine.
+
+### Do viewers come back by themselves?
+
+Most of the time, the picture stops and continues on the same page. If the platform closed the stream, they have to come in again.
+
+### Why does it drop only on YouTube?
+
+Check whether the channel is already enabled for streaming. The first time can take 24 hours. [See how Corneta handles YouTube](/en/help/platforms/youtube-automatic).
+
+### What if it always drops at the same point?
+
+Look at the stream's report. It shows the minute of the drop and what was going on in your PC then. [How to find the minute](/en/guides/operations/analyze-stream-drop).
+
+</Faq>

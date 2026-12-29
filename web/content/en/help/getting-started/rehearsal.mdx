@@ -1,0 +1,142 @@
+---
+contentId: help_rehearsal_en
+title: "How to rehearse your stream with nobody watching"
+description: "Corneta's rehearsal checks picture, sound, key and internet in about 30 seconds, without going public. See what each platform receives."
+summary: "Press Rehearse on the Live screen. In about 30 seconds Corneta checks whether the picture and sound arrive, the key is accepted and your internet holds, without showing it to anyone. Twitch gets it in test mode. YouTube gets a private stream, if your account is connected. The others can only be checked on a real stream."
+locale: en
+collection: help
+kind: help
+category: getting-started
+slug: rehearsal
+translationKey: rehearsal
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "how to test a stream before going live"
+related:
+  - help_first_stream_en
+  - help_stream_statuses_en
+  - guide_black_screen_no_sound_en
+  - help_test_upload_en
+sources:
+  - title: "What the rehearsal does on each platform"
+    kind: internal
+    repoPath: src/screens/golive/rehearsalLine.ts
+    reviewedAt: 2026-12-28
+  - title: "The rehearsal in the app"
+    kind: internal
+    repoPath: src/components/Rehearsal.tsx
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-rehearsal-running-en
+    alt: "A rehearsal running: Twitch and YouTube being tested, Kick and TikTok without a test mode, and the button to stop it."
+  - baseName: corneta-rehearsal-done-en
+    alt: "The rehearsal result: Twitch received it, YouTube received it with a warning, Kick waits for the real stream, and the button to run it again."
+---
+
+A rehearsal is a test stream. It checks the picture, the sound, the key and your internet before anyone watches.
+
+<Drawing name="rehearsal-route" />
+
+With the account connected, YouTube may keep a private video of the rehearsal on your channel. With a pasted key, it's left out of the rehearsal. Kick, TikTok, Facebook, X and Instagram can only be checked on the real stream, and Corneta tells you which ones.
+
+<Words names="obs key keyframe scene">
+
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Keyframe** A whole picture, sent every now and then. Between one and the next, only what changed goes out.
+- **Scene** A screen you put together in OBS. You can have one with the game and another with just your camera.
+
+</Words>
+
+## Run the rehearsal
+
+<Where path="Live" />
+
+Leave OBS on the scene you will use, open the game and talk into the mic for a bit. Then press **Rehearse**.
+
+<ContentImage baseName="corneta-rehearsal-running-en" />
+
+<Pins>
+
+1. You can stop before the end. Nothing stays on air.
+
+</Pins>
+
+<Callout tone="warning" label="Rehearse from Corneta's button">
+
+If OBS still points straight at a platform, pressing **Start Streaming** there puts you live for real.
+
+</Callout>
+
+## Read the result
+
+<ContentImage baseName="corneta-rehearsal-done-en" />
+
+<Pins>
+
+1. It arrived fine.
+2. It arrived, with a warning. Here, the keyframe interval in OBS is too long and the picture may freeze for viewers.
+3. This platform has no test mode.
+4. Fix what came up and rehearse again.
+
+</Pins>
+
+## If something goes wrong
+
+<Fixes>
+
+### “The picture didn't arrive”
+
+Look at OBS: sometimes it opens a message and waits for you to answer. Also check that Corneta shows **OBS ready** at the top of the screen.
+
+### “The picture came without sound”
+
+See if the audio bar moves in OBS. Then check the microphone and the game sound in the scene. [Black screen and stream without sound](/en/guides/operations/black-screen-no-sound).
+
+### “refused the key or the account”
+
+The key changed or the account got disconnected. Get a new key or sign in to the platform again. [Where each key is](/en/help/platforms/streaming-keys-and-urls).
+
+### “got it, but the picture may freeze”
+
+In OBS, set the keyframe interval to 2 s. [The right OBS settings](/en/guides/quality/best-obs-settings).
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Do my followers get a notification?
+
+No. On Twitch the signal goes in test mode, and on YouTube the broadcast is private.
+
+### Do I need to rehearse every time?
+
+No. It is worth it when you change the scene, the capture card, your internet or the key, or after updating OBS.
+
+### Can I delete the private video on YouTube?
+
+Yes. It is in YouTube Studio, in the list of live content.
+
+</Faq>

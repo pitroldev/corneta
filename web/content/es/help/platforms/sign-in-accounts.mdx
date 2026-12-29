@@ -1,0 +1,179 @@
+---
+contentId: help_sign_in_accounts_es
+title: "Entrar con Twitch, YouTube y Kick en Corneta"
+description: "Qué cambia cuando entras con tu cuenta en vez de pegar la clave, qué permisos pide Corneta y cómo cerrar la sesión cuando quieras."
+summary: "En Plataformas, abre Twitch, YouTube o Kick y entra con tu cuenta. El navegador abre la página de la propia plataforma, confirmas y vuelves a Corneta. Ella no ve tu contraseña, y puedes quitarle el acceso cuando quieras."
+locale: es
+collection: help
+kind: help
+category: platforms
+slug: sign-in-accounts
+translationKey: sign-in-accounts
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "conectar cuenta de Twitch en Corneta"
+related:
+  - help_manage_platform_es
+  - help_youtube_automatic_es
+  - help_title_tags_category_es
+  - help_what_leaves_your_pc_es
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Account connection of each platform"
+    kind: internal
+    repoPath: src/screens/platforms/PlatformAccess.tsx
+    reviewedAt: 2026-12-28
+  - title: "What the Twitch sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/twitch/account.rs
+    reviewedAt: 2026-12-28
+  - title: "What the Kick sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/kick/account.rs
+    reviewedAt: 2026-12-28
+  - title: "What the YouTube sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/youtube/account.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-setup-connect-platforms-es
+    alt: "El paso para conectar cada plataforma: Twitch entra con la cuenta, Kick busca la clave y Facebook tiene un campo para pegarla."
+  - baseName: corneta-platform-account-es
+    alt: "YouTube con la cuenta conectada, con botones para usar una clave y para salir de la cuenta."
+---
+
+Puedes hacer stream solo con la clave. Entrar con la cuenta abre lo demás: título, juego, respuestas en el chat y alerta de seguidor.
+
+<Drawing name="account-or-key" />
+
+<Words names="key mod vault">
+
+- **Clave de transmisión** La contraseña que deja a un programa transmitir en tu canal. Cada plataforma tiene la suya.
+- **Mod (moderador)** Persona de confianza que cuida el chat: borra mensajes y banea a quien se pasa.
+- **Bóveda del sistema** El lugar de Windows, Mac o Linux que guarda contraseñas con protección.
+
+</Words>
+
+## Paso a paso
+
+<Steps>
+
+### Abre la plataforma y entra
+
+<ContentImage baseName="corneta-setup-connect-platforms-es" />
+
+<Pins>
+
+1. Pulsa para entrar con tu cuenta.
+2. Si prefieres, pega la clave en este campo.
+3. Muestra en qué página de la plataforma está la clave.
+
+</Pins>
+
+### Confirma en el navegador
+
+Corneta abre la página de Twitch, Google o Kick en tu navegador. Revisa que el canal que aparece sea el tuyo y autoriza.
+
+<Drawing name="login-path" />
+
+### Vuelve a Corneta
+
+La línea de la plataforma pasa a mostrar la cuenta conectada. En Twitch y Kick, la clave viene incluida y queda en la bóveda del sistema.
+
+</Steps>
+
+## Qué te da cada cuenta
+
+| Cuenta  | A la hora del stream                                           | En el chat                                    | Alertas extra                                                      |
+| ------- | -------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| Twitch  | Trae la clave y cambia título, juego y etiquetas               | Responder, borrar, silenciar un rato y banear | Seguidor nuevo, canje de puntos, encuesta, predicción y hype train |
+| YouTube | Crea el stream sola, con título, miniatura y quién puede verlo | Responder, borrar, silenciar un rato y banear | Ninguna                                                            |
+| Kick    | Trae la clave y cambia título, juego y etiquetas               | Responder, borrar, silenciar un rato y banear | Ninguna                                                            |
+
+Las subs, los regalos, los bits, las raids, los miembros y los Super Chats aparecen incluso sin entrar: Corneta lee todo eso del chat.
+
+Facebook, TikTok, X e Instagram usan una clave. [Dónde encontrar cada una](/es/help/platforms/streaming-keys-and-urls).
+
+## Qué pide Corneta, y para qué
+
+<Drawing name="what-login-does" />
+
+El aviso de seguidor nuevo es solo para Twitch. Kick pide el permiso de banear solo la primera vez que baneas a alguien desde aquí.
+
+<Callout tone="note" label="Tu contraseña se queda con la plataforma">
+
+Entras en la página de ella. Corneta recibe una autorización, la guarda en la bóveda del sistema y la devuelve cuando cierras la sesión.
+
+</Callout>
+
+## Cierra la sesión o cambia de cuenta
+
+<ContentImage baseName="corneta-platform-account-es" />
+
+<Pins>
+
+1. Vuelve a usar una clave en lugar de la cuenta.
+2. Termina el acceso en este PC y en la plataforma.
+
+</Pins>
+
+Para cambiar de canal, cierra la sesión, cambia de cuenta en el navegador y entra otra vez.
+
+## Si algo sale mal
+
+<Fixes>
+
+### El navegador no se abrió
+
+Pulsa **Abrir de nuevo**. Si cambiaste hace poco tu navegador predeterminado, cierra Corneta y ábrela otra vez.
+
+### Entré con el canal equivocado
+
+El navegador usó la cuenta que ya estaba abierta. Cierra la sesión aquí, entra en la cuenta correcta en el sitio de la plataforma y repite.
+
+### Aparece “Reconectar”
+
+Tu autorización es antigua y no cubre todo lo que Corneta hace hoy. Entra otra vez y confirma.
+
+### Corneta avisa que el inicio de sesión no responde
+
+Usa la clave por ahora: el stream no depende de la cuenta. Intenta entrar más tarde.
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿Corneta publica algo sin que yo lo pida?
+
+No. El título, los mensajes y la moderación solo salen cuando pulsas.
+
+### ¿Tengo que entrar para leer el chat?
+
+No. El chat aparece solo con el nombre del canal. Entrar sirve para responder y moderar.
+
+### ¿Algo pasa por el servidor de Corneta?
+
+El inicio de sesión de Kick pasa por nuestro servidor al confirmar, sin quedar guardado. Los de Twitch y YouTube van directo desde tu PC. [Qué sale de tu PC](/es/help/reports-and-data/what-leaves-your-pc).
+
+### ¿Puedo quitar el acceso desde el sitio de la plataforma?
+
+Sí, en la página de conexiones de tu cuenta. Corneta lo nota y te pide entrar otra vez.
+
+</Faq>

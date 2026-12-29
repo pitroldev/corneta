@@ -1,0 +1,136 @@
+---
+contentId: help_chat_questions
+title: "Perguntas do chat: responda todas sem ficar rolando a tela"
+description: "Junte as perguntas do chat num painel, veja quais se repetem, mostre uma na live e ouça as novas no fone enquanto joga."
+summary: "Na tela Chat, abra Perguntas. A Corneta separa as mensagens com ponto de interrogação, junta as parecidas e mostra quantas pessoas perguntaram. Você pode mostrar uma na live, marcar como respondida ou ouvir as novas no fone, sem tirar os olhos do jogo."
+locale: pt-BR
+collection: help
+kind: help
+category: chat-and-alerts
+slug: chat-questions
+translationKey: chat-questions
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "ver perguntas do chat da live"
+related:
+  - help_unified_chat_setup
+  - help_obs_overlay
+  - help_chat_over_game
+  - help_shortcuts
+sources:
+  - title: "Questions panel"
+    kind: internal
+    repoPath: src/lib/chatQuestions.ts
+    reviewedAt: 2026-12-28
+  - title: "Chat screen"
+    kind: internal
+    repoPath: src/screens/ChatScreen.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-chat-questions
+    alt: 'Aba Perguntas com "hoje sai peixe?" contada três vezes, o botão de mostrar na live e o Respondi.'
+---
+
+Quando o chat corre, a pergunta some antes de você ler. Este painel segura todas.
+
+<Drawing name="same-question" />
+
+<Words names="obs overlay sub">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+- **Sub** Quem paga por mês pra apoiar um canal da Twitch ou da Kick. No YouTube, o nome é membro.
+
+</Words>
+
+<Where path="Chat > Perguntas" />
+
+<ContentImage baseName="corneta-chat-questions" />
+
+<Pins>
+
+1. Abre o painel. O número é quantas estão esperando.
+2. Quantas pessoas perguntaram a mesma coisa, até com palavras diferentes.
+3. Mostra a pergunta na sua live.
+4. Tira da lista quando você responder.
+5. Lê as novas em voz alta, só pra você.
+
+</Pins>
+
+## Responda o que mais gente quer saber
+
+Escolha **Repetidas** pra ver só o que duas ou mais pessoas perguntaram. Clique numa pergunta pra ver quem mandou cada mensagem.
+
+A coroa deixa só as perguntas de inscritos e membros. Com um chat grande, ela ajuda bastante.
+
+## Mostre a pergunta na live
+
+O alfinete põe a pergunta na tela de quem assiste. Pra isso, o overlay **Mensagem na tela** precisa estar no OBS. [Veja como pôr](/help/chat-and-alerts/obs-browser-source-overlay).
+
+<Drawing name="question-on-air" />
+
+Aperte de novo pra tirar.
+
+## Ouça as perguntas no fone
+
+<Steps>
+
+### Aperte Ativar fone
+
+O sistema pode pedir acesso ao microfone. É só pra conseguir listar os seus fones: a Corneta fecha a entrada na hora e não grava nada.
+
+### Escolha a saída
+
+Pegue um fone que o OBS não esteja capturando. Se ele capturar, quem assiste ouve também.
+
+<Drawing name="who-hears" />
+
+### Ligue a leitura automática
+
+Cada assunto é lido uma vez a cada 20 minutos, então a mesma pergunta não fica repetindo no seu ouvido.
+
+</Steps>
+
+## Se der errado
+
+<Fixes>
+
+### Não sai voz nenhuma
+
+A leitura usa uma voz em português do próprio sistema. No Windows e no Mac, adicione a voz nas configurações do sistema. No Linux, instale o pacote `espeak-ng`.
+
+### Quem assiste está ouvindo as perguntas
+
+O OBS está capturando esse fone. Escolha outra saída, ou tire o áudio do computador do OBS e capture só o do jogo.
+
+### Uma pergunta não apareceu
+
+Só entram as mensagens com ponto de interrogação. “Qual seu teclado” sem o “?” fica só no chat.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Funciona com o chat de todas as plataformas?
+
+Sim. Se uma pessoa pergunta na Twitch e outra no YouTube, as duas entram no mesmo grupo.
+
+### E se duas perguntas diferentes se juntarem?
+
+Abra o grupo e use **Separar**. A Corneta para de juntar aquelas duas.
+
+</Faq>

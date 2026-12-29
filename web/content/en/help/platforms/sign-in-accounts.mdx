@@ -1,0 +1,179 @@
+---
+contentId: help_sign_in_accounts_en
+title: "Sign in to Twitch, YouTube and Kick in Corneta"
+description: "What changes when you sign in with your account instead of pasting the key, which permissions Corneta asks for and how to sign out."
+summary: "In Platforms, open Twitch, YouTube or Kick and sign in with your account. Your browser opens the platform's own page, you confirm and go back to Corneta. It never sees your password, and you can remove the access at any time."
+locale: en
+collection: help
+kind: help
+category: platforms
+slug: sign-in-accounts
+translationKey: sign-in-accounts
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "connect Twitch account to Corneta"
+related:
+  - help_manage_platform_en
+  - help_youtube_automatic_en
+  - help_title_tags_category_en
+  - help_what_leaves_your_pc_en
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Account connection of each platform"
+    kind: internal
+    repoPath: src/screens/platforms/PlatformAccess.tsx
+    reviewedAt: 2026-12-28
+  - title: "What the Twitch sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/twitch/account.rs
+    reviewedAt: 2026-12-28
+  - title: "What the Kick sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/kick/account.rs
+    reviewedAt: 2026-12-28
+  - title: "What the YouTube sign-in asks for"
+    kind: internal
+    repoPath: src-tauri/src/platforms/youtube/account.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-setup-connect-platforms-en
+    alt: "The step that connects each platform: Twitch signs in with the account, Kick fetches the key and Facebook has a box to paste it."
+  - baseName: corneta-platform-account-en
+    alt: "YouTube with the account connected, with buttons to use a key instead and to sign out."
+---
+
+You can stream with just the key. Signing in opens up the rest: title, game, replying in chat and follower alerts.
+
+<Drawing name="account-or-key" />
+
+<Words names="key mod vault">
+
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Mod (moderator)** Someone you trust to look after the chat: they delete messages and ban whoever crosses the line.
+- **System vault** The place in Windows, macOS or Linux that keeps passwords protected.
+
+</Words>
+
+## Step by step
+
+<Steps>
+
+### Open the platform and sign in
+
+<ContentImage baseName="corneta-setup-connect-platforms-en" />
+
+<Pins>
+
+1. Press to sign in with your account.
+2. If you'd rather, paste the key in this box.
+3. Shows which page of the platform has the key.
+
+</Pins>
+
+### Confirm in your browser
+
+Corneta opens the Twitch, Google or Kick page in your browser. Check that the channel shown is yours and authorize it.
+
+<Drawing name="login-path" />
+
+### Go back to Corneta
+
+The platform's line now shows the connected account. On Twitch and Kick, the key comes along and is kept in the system vault.
+
+</Steps>
+
+## What each account gives you
+
+| Account | When you go live                                                  | In chat                         | Extra alerts                                                    |
+| ------- | ----------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------- |
+| Twitch  | Gets the key and changes title, game and tags                     | Reply, delete, time out and ban | New follower, point redemption, poll, prediction and hype train |
+| YouTube | Creates the stream by itself, with title, cover and who can watch | Reply, delete, time out and ban | None                                                            |
+| Kick    | Gets the key and changes title, game and tags                     | Reply, delete, time out and ban | None                                                            |
+
+Subs, gifts, bits, raids, members and Super Chats show up even without signing in: Corneta reads all of that from chat.
+
+Facebook, TikTok, X and Instagram use a key. [Where to find each one](/en/help/platforms/streaming-keys-and-urls).
+
+## What Corneta asks for, and why
+
+<Drawing name="what-login-does" />
+
+The new follower alert is for Twitch only. Kick asks for the ban permission only the first time you ban someone from here.
+
+<Callout tone="note" label="Your password stays with the platform">
+
+You sign in on its page. Corneta receives an authorization, keeps it in the system vault and gives it back when you sign out.
+
+</Callout>
+
+## Sign out or switch accounts
+
+<ContentImage baseName="corneta-platform-account-en" />
+
+<Pins>
+
+1. Goes back to using a key instead of the account.
+2. Ends the access on this PC and on the platform.
+
+</Pins>
+
+To switch channels, sign out, change accounts in your browser and sign in again.
+
+## If something goes wrong
+
+<Fixes>
+
+### The browser didn't open
+
+Press **Open it again**. If you changed your default browser recently, close Corneta and open it again.
+
+### I signed in with the wrong channel
+
+The browser used the account that was already open in it. Sign out here, sign in to the right account on the platform's site and repeat.
+
+### It says “Reconnect”
+
+Your authorization is old and doesn't cover everything Corneta does now. Sign in again and confirm.
+
+### Corneta says the sign-in is down
+
+Use the key for now: your stream doesn't depend on the sign-in. Try signing in later.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Does Corneta post anything without me?
+
+No. Titles, messages and moderation only go out when you press.
+
+### Do I need to sign in to read chat?
+
+No. Chat shows up with just the channel's name. Signing in is for replying and moderating.
+
+### Does anything go through Corneta's server?
+
+The Kick sign-in goes through our server at the moment you confirm, and isn't stored there. Twitch and YouTube go straight from your PC. [What leaves your PC](/en/help/reports-and-data/what-leaves-your-pc).
+
+### Can I remove the access from the platform's site?
+
+Yes, on your account's connections page. Corneta notices and asks you to sign in again.
+
+</Faq>

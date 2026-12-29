@@ -1,0 +1,151 @@
+---
+contentId: guide_blurry_stream_en
+title: "Why does my stream look blurry or pixelated?"
+description: "Blurry, blocky or pixelated stream: the moment it blurs shows the cause. See what to change in OBS, on your internet or in the player."
+summary: "Notice when it blurs. Only in the action: there isn't enough bitrate, so raise it to the platform's limit or go down to 30 FPS. All the time: OBS is sending a small picture. It comes and goes: your internet is shaky. Only for one person: it's their player."
+locale: en
+collection: guides
+kind: guide
+category: quality
+slug: blurry-stream
+translationKey: blurry-stream
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "why is my stream blurry"
+related:
+  - guide_bitrate_quality_test_en
+  - guide_resolution_and_fps_en
+  - guide_why_stream_lags_en
+  - help_quality_modes_en
+sources:
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "Change the quality of your video, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/91449
+    reviewedAt: 2026-12-28
+  - title: "Every measured score"
+    kind: internal
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-quality-table-en
+    alt: "Table of the three quality modes, with Smart chosen, how sharp each platform gets it and the cost in PC and internet."
+---
+
+Blurring is not the same as freezing. The video arrives on time, but with little detail. The moment it blurs already shows the cause:
+
+<Drawing name="when-it-blurs" />
+
+<Words names="bitrate fps resolution obs">
+
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
+- **Resolution** The size of the picture, in pixels. 1080p is 1920 by 1080. 720p has less than half as many.
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+
+</Words>
+
+## Only in the action: not enough bitrate
+
+When everything moves at once, the video needs more data to show each detail. If it doesn't fit in the bitrate, the picture loses sharpness:
+
+<Drawing name="score-levels" />
+
+Try in this order, one change at a time:
+
+<Steps>
+
+### Raise the bitrate to the platform's limit
+
+<Where app="OBS" path="Settings > Output" />
+
+On Twitch, use 6,000 kbps. On Kick, up to 8,000. [The numbers for each one](/en/guides/quality/twitch-youtube-kick-bitrate).
+
+### Already at the limit? Go down to 30 FPS
+
+<Where app="OBS" path="Settings > Video" />
+
+There are fewer pictures per second, so each one gets more data. It's what helped most in our 1080p test:
+
+<Drawing name="formats-at-6" />
+
+### Compress on the graphics card
+
+With the same 6,000 kbps, the NVIDIA graphics card we tested gave a better picture than the processor on OBS's default setting. [How to choose](/en/guides/quality/live-stream-encoders).
+
+</Steps>
+
+## All the time: the picture goes out small
+
+If even a still game looks soft, check the size OBS is sending:
+
+<Drawing name="obs-video-settings" />
+
+The **Output (Scaled) Resolution** is the one that goes to the stream. If it says 1280×720, the picture gets stretched for whoever watches full screen. Set 1920×1080, if your PC and your internet can take it.
+
+## It comes and goes: shaky internet
+
+<Drawing name="shaky-internet" />
+
+With the **Shaky internet** protection on, Corneta shrinks the video so the stream doesn't freeze. When the internet steadies, the sharpness comes back by itself. [How it works](/en/help/quality/auto-bitrate).
+
+Does it always happen at the same time of day? [Measure your internet](/en/help/quality/test-upload) at that hour.
+
+## Only for one person: it's their player
+
+The player lowers the quality by itself when the viewer's internet slows down. Ask them to open the gear on the video, go to **Quality** and pick the highest one.
+
+## See how the picture will arrive before you go live
+
+<Where path="Quality" />
+
+<ContentImage baseName="corneta-quality-table-en" />
+
+<Pins>
+
+1. The mode you picked. The best one for you comes marked.
+2. It says **sharp** or **blurs in the action**: the forecast for each platform.
+3. What it asks from your PC and your internet.
+
+</Pins>
+
+## Common questions
+
+<Faq>
+
+### Only my camera is blurry
+
+Then it isn't the stream. Clean the lens and put a light in front of your face. After that, in OBS, open the camera's properties and pick a higher resolution.
+
+### I raised the bitrate and now the stream freezes
+
+Your internet can't sustain the new number. Go back to the old one and drop to 30 FPS. [How to test](/en/help/quality/test-upload).
+
+### Does 720p blur less than 1080p?
+
+A little. In our test, at 60 FPS and 6,000 kbps, 720p scored 60 and 1080p scored 56. Going down to 30 FPS helped more: 65.
+
+### Does Corneta make the picture sharper?
+
+No. It gets the finished video from OBS, and compressing it again always loses a little. OBS is the place to change it. [Here's why](/en/guides/quality/copy-vs-transcode).
+
+</Faq>

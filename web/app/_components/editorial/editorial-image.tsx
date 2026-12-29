@@ -1,28 +1,45 @@
 "use client";
 
 import Image, { type ImageProps } from "next/image";
-import { Minus, Plus, X, ZoomIn } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  X,
+  ZoomIn,
+} from "lucide-react";
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
   useState,
-  useCallback,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import {
+  covers,
+  EXPORT_SCALE,
+  FIT,
+  focusOn,
+  openingZoom,
+  sizeAt,
+  ZOOM_LEVELS,
+  type PictureMark,
+  type Point,
+} from "@/lib/editorial/picture-view";
 
 type ImageSource = ImageProps["src"];
-
-const ZOOM_LEVELS = [1, 1.25, 1.5, 2] as const;
-const INITIAL_ZOOM_INDEX = 0;
 
 export interface EditorialImageProps {
   src: ImageSource;
   alt: string;
   width: number;
   height: number;
+  marks?: readonly PictureMark[];
   caption?: string;
   source?: string;
   sourceHref?: string;
@@ -32,10 +49,77 @@ export interface EditorialImageProps {
   zoomInLabel?: string;
   zoomOutLabel?: string;
   zoomFitLabel?: string;
+  zoomPreviousLabel?: string;
+  zoomNextLabel?: string;
   preload?: boolean;
   sizes?: string;
   quality?: number;
   className?: string;
+}
+
+/** The numbers of the list next to the picture, drawn over what each one is about. */
+function Marks({
+  marks,
+  current,
+}: {
+  marks?: readonly PictureMark[];
+  current?: number;
+}) {
+  if (!marks?.length) return null;
+  return (
+    <span className="editorial-image__marks" aria-hidden="true">
+      {marks.map(({ box: [left, top, width, height], at }, index) => (
+        <span
+          key={index}
+          data-at={at}
+          data-current={index === current ? "" : undefined}
+          style={
+            {
+              "--left": left,
+              "--top": top,
+              left: `${left}%`,
+              top: `${top}%`,
+              width: `${width}%`,
+              height: `${height}%`,
+            } as CSSProperties
+          }
+        >
+          <b>{index + 1}</b>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Where a finger or a mouse touched the picture; nothing when it was opened in another way. */
+function touchedPoint(
+  { currentTarget, detail, clientX, clientY }: ReactMouseEvent<HTMLElement>,
+  frame: HTMLElement | null,
+): Point | undefined {
+  if (detail === 0 || currentTarget !== frame) return undefined;
+  const box = currentTarget.getBoundingClientRect();
+  return {
+    x: (clientX - box.left) / box.width,
+    y: (clientY - box.top) / box.height,
+  };
+}
+
+/** What the list right after a picture says about each of its numbers. */
+function notesAfter(figure: Element | null | undefined): string[] {
+  const list = figure?.nextElementSibling;
+  return list?.classList.contains("editorial-pins")
+    ? [...list.querySelectorAll("li")].map((item) => item.textContent ?? "")
+    : [];
+}
+
+function boxesIn(viewport: HTMLElement | null) {
+  const picture = viewport?.querySelector(".editorial-lightbox__picture");
+  return viewport && picture
+    ? {
+        screen: viewport.getBoundingClientRect(),
+        picture: picture.getBoundingClientRect(),
+      }
+    : null;
 }
 
 // Native dialog supplies focus isolation and restoration for the lightbox.
@@ -44,6 +128,7 @@ export function EditorialImage({
   alt,
   width,
   height,
+  marks,
   caption,
   source,
   sourceHref,
@@ -53,17 +138,24 @@ export function EditorialImage({
   zoomInLabel = "Aumentar zoom",
   zoomOutLabel = "Diminuir zoom",
   zoomFitLabel = "Ajustar",
+  zoomPreviousLabel = "Número anterior",
+  zoomNextLabel = "Próximo número",
   preload = false,
   sizes = "(max-width: 760px) calc(100vw - 2rem), (max-width: 1180px) calc(100vw - 4rem), 760px",
   quality,
   className,
 }: EditorialImageProps) {
   const [open, setOpen] = useState(false);
-  const [zoomIndex, setZoomIndex] = useState(INITIAL_ZOOM_INDEX);
+  const [zoomIndex, setZoomIndex] = useState(FIT);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+  const [notes, setNotes] = useState<readonly string[]>([]);
+  const [step, setStep] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
+  /** What stays in the middle of the screen while the picture grows, shrinks or moves. */
+  const centerRef = useRef<Point>({ x: 0.5, y: 0.5 });
+  const glideRef = useRef(false);
   const dragRef = useRef<{
     x: number;
     y: number;
@@ -72,19 +164,78 @@ export function EditorialImage({
   } | null>(null);
   const dialogId = useId();
   const descriptionId = useId();
-  const zoom = ZOOM_LEVELS[zoomIndex];
+  const shown = sizeAt(zoomIndex, viewportSize, { width, height });
 
-  const close = useCallback(() => {
+  const close = () => {
     setOpen(false);
-    setZoomIndex(INITIAL_ZOOM_INDEX);
+    setZoomIndex(FIT);
     requestAnimationFrame(() => triggerRef.current?.focus());
-  }, []);
+  };
 
-  const openImage = () => {
-    setViewportSize({ width: window.innerWidth, height: window.innerHeight });
-    setZoomIndex(INITIAL_ZOOM_INDEX);
+  const openImage = (event: ReactMouseEvent<HTMLButtonElement>) => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const level = openingZoom(viewport, { width, height });
+    const touched = touchedPoint(event, triggerRef.current);
+    const first = Math.max(
+      0,
+      marks?.findIndex((mark) => touched && covers(mark, touched)) ?? 0,
+    );
+    const mark = marks?.[first];
+    centerRef.current = mark
+      ? focusOn(mark, sizeAt(level, viewport, { width, height }), viewport)
+      : (touched ?? { x: 0, y: 0 });
+    setNotes(notesAfter(triggerRef.current?.closest("figure")));
+    setStep(first);
+    setViewportSize(viewport);
+    setZoomIndex(level);
     setOpen(true);
   };
+
+  const keepCenter = () => {
+    const boxes = boxesIn(viewportRef.current);
+    if (!boxes) return;
+    const { screen, picture } = boxes;
+    centerRef.current = {
+      x: (screen.left + screen.width / 2 - picture.left) / picture.width,
+      y: (screen.top + screen.height / 2 - picture.top) / picture.height,
+    };
+  };
+
+  const changeZoom = (index: number) => {
+    keepCenter();
+    setZoomIndex(Math.min(ZOOM_LEVELS.length - 1, Math.max(FIT, index)));
+  };
+
+  const goTo = (next: number) => {
+    const mark = marks?.[next];
+    if (!mark) return;
+    centerRef.current = focusOn(mark, shown, viewportSize);
+    glideRef.current = true;
+    setStep(next);
+  };
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    const actions: Record<string, () => void> = {
+      Escape: close,
+      "+": () => changeZoom(zoomIndex + 1),
+      "=": () => changeZoom(zoomIndex + 1),
+      "-": () => changeZoom(zoomIndex - 1),
+      "0": () => changeZoom(FIT),
+      ...(notes.length > 0 && {
+        ArrowLeft: () => goTo(step - 1),
+        ArrowRight: () => goTo(step + 1),
+      }),
+    };
+    const action = actions[event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
+  });
+
+  const onResize = useEffectEvent(() => {
+    keepCenter();
+    setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+  });
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -98,82 +249,43 @@ export function EditorialImage({
     if (!dialog.open) dialog.showModal();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      } else if (event.key === "+" || event.key === "=") {
-        event.preventDefault();
-        setZoomIndex((current) =>
-          Math.min(ZOOM_LEVELS.length - 1, current + 1),
-        );
-      } else if (event.key === "-") {
-        event.preventDefault();
-        setZoomIndex((current) => Math.max(0, current - 1));
-      } else if (event.key === "0") {
-        event.preventDefault();
-        setZoomIndex(0);
-      }
-    };
-    const onResize = () =>
-      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("resize", onResize);
+    const keyDown = (event: KeyboardEvent) => onKeyDown(event);
+    const resize = () => onResize();
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("resize", resize);
     requestAnimationFrame(() => {
       dialog.querySelector<HTMLButtonElement>("[data-lightbox-close]")?.focus();
     });
 
     return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("resize", resize);
       document.body.style.overflow = previousOverflow;
     };
-  }, [close, open]);
-
-  const compactViewport = viewportSize.width <= 460;
-  const maxFitWidth = viewportSize.width * (compactViewport ? 0.94 : 0.82);
-  const maxFitHeight = viewportSize.height * (compactViewport ? 0.68 : 0.72);
-  const fitScale =
-    viewportSize.width > 0 && viewportSize.height > 0
-      ? Math.min(
-          1,
-          Math.max(1, maxFitWidth) / width,
-          Math.max(1, maxFitHeight) / height,
-        )
-      : 1;
-  const zoomedImageStyle: CSSProperties = {
-    width: `${Math.round(width * fitScale * zoom)}px`,
-  };
-  const displayedWidth = Math.round(width * fitScale * zoom);
-  const displayedHeight = Math.round(height * fitScale * zoom);
-  const canvasHorizontalPadding = compactViewport
-    ? 10
-    : Math.min(58, Math.max(24, viewportSize.width * 0.04));
-  const canvasVerticalPadding = compactViewport ? 112 : 136;
-  const canvasStyle: CSSProperties = {
-    width: `${Math.max(
-      viewportSize.width,
-      displayedWidth + canvasHorizontalPadding * 2,
-    )}px`,
-    height: `${Math.max(
-      viewportSize.height,
-      displayedHeight + canvasVerticalPadding,
-    )}px`,
-  };
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open) return;
+    const glide =
+      glideRef.current &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    glideRef.current = false;
     const frame = requestAnimationFrame(() => {
       const viewport = viewportRef.current;
-      if (!viewport) return;
-      viewport.scrollTo({
-        left: Math.max(0, (viewport.scrollWidth - viewport.clientWidth) / 2),
-        top: Math.max(0, (viewport.scrollHeight - viewport.clientHeight) / 2),
-        behavior: "auto",
+      const boxes = boxesIn(viewport);
+      if (!viewport || !boxes) return;
+      const { screen, picture } = boxes;
+      const { x, y } = centerRef.current;
+      viewport.scrollBy({
+        left:
+          picture.left + picture.width * x - (screen.left + screen.width / 2),
+        top:
+          picture.top + picture.height * y - (screen.top + screen.height / 2),
+        behavior: glide ? "smooth" : "auto",
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, viewportSize, zoomIndex]);
+  }, [open, step, viewportSize, zoomIndex]);
 
   const stopDragging = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!dragRef.current) return;
@@ -187,6 +299,7 @@ export function EditorialImage({
   return (
     <figure
       className={["editorial-image", className].filter(Boolean).join(" ")}
+      style={{ maxWidth: `min(100%, ${Math.round(width / EXPORT_SCALE)}px)` }}
     >
       <button
         ref={triggerRef}
@@ -206,10 +319,7 @@ export function EditorialImage({
           preload={preload}
           quality={quality}
         />
-        <span className="editorial-image__zoom">
-          <ZoomIn aria-hidden="true" />
-          {zoomLabel}
-        </span>
+        <Marks marks={marks} />
       </button>
 
       <dialog
@@ -224,7 +334,7 @@ export function EditorialImage({
         }}
         onClose={() => {
           setOpen(false);
-          setZoomIndex(INITIAL_ZOOM_INDEX);
+          setZoomIndex(FIT);
         }}
         onClick={(event) => {
           if (event.target === event.currentTarget) close();
@@ -245,27 +355,21 @@ export function EditorialImage({
                     aria-label={zoomOutLabel}
                     aria-keyshortcuts="- 0"
                     disabled={zoomIndex === 0}
-                    onClick={() =>
-                      setZoomIndex((current) => Math.max(0, current - 1))
-                    }
+                    onClick={() => changeZoom(zoomIndex - 1)}
                   >
                     <Minus aria-hidden="true" />
                   </button>
                   <output aria-live="polite">
                     {zoomIndex === 0
                       ? zoomFitLabel
-                      : `${Math.round(zoom * 100)}%`}
+                      : `${Math.round(ZOOM_LEVELS[zoomIndex] * 100)}%`}
                   </output>
                   <button
                     type="button"
                     aria-label={zoomInLabel}
                     aria-keyshortcuts="+ ="
                     disabled={zoomIndex === ZOOM_LEVELS.length - 1}
-                    onClick={() =>
-                      setZoomIndex((current) =>
-                        Math.min(ZOOM_LEVELS.length - 1, current + 1),
-                      )
-                    }
+                    onClick={() => changeZoom(zoomIndex + 1)}
                   >
                     <Plus aria-hidden="true" />
                   </button>
@@ -315,69 +419,111 @@ export function EditorialImage({
               onPointerCancel={stopDragging}
             >
               <div
-                className={
-                  zoomIndex > 0
-                    ? "editorial-lightbox__canvas is-zoomed"
-                    : "editorial-lightbox__canvas"
-                }
-                style={canvasStyle}
+                className="editorial-lightbox__canvas"
                 onClick={(event) => {
                   if (event.target === event.currentTarget) close();
                 }}
               >
-                <Image
-                  className="editorial-lightbox__image"
-                  src={src}
-                  alt={alt}
-                  width={width}
-                  height={height}
-                  sizes="100vw"
-                  quality={quality}
-                  style={zoomedImageStyle}
-                  draggable={false}
+                <span
+                  className="editorial-lightbox__picture"
+                  style={{ width: `${Math.round(shown.width)}px` }}
                   onDoubleClick={() =>
-                    setZoomIndex((current) =>
-                      current === ZOOM_LEVELS.length - 1
-                        ? INITIAL_ZOOM_INDEX
-                        : current + 1,
+                    changeZoom(
+                      zoomIndex === ZOOM_LEVELS.length - 1
+                        ? FIT
+                        : zoomIndex + 1,
                     )
                   }
-                />
+                >
+                  <Image
+                    className="editorial-lightbox__image"
+                    src={src}
+                    alt={alt}
+                    width={width}
+                    height={height}
+                    sizes="100vw"
+                    quality={quality}
+                    draggable={false}
+                  />
+                  <Marks
+                    marks={marks}
+                    current={notes.length > 0 ? step : undefined}
+                  />
+                </span>
               </div>
             </div>
 
-            <p id={descriptionId} className="editorial-lightbox__description">
+            {notes.length > 0 ? (
+              <div className="editorial-lightbox__tour">
+                {notes.length > 1 ? (
+                  <button
+                    type="button"
+                    aria-label={zoomPreviousLabel}
+                    aria-keyshortcuts="ArrowLeft"
+                    disabled={step === 0}
+                    onClick={() => goTo(step - 1)}
+                  >
+                    <ChevronLeft aria-hidden="true" />
+                  </button>
+                ) : null}
+                <p aria-live="polite">
+                  <b>{step + 1}</b>
+                  <span>{notes[step]}</span>
+                </p>
+                {notes.length > 1 ? (
+                  <button
+                    type="button"
+                    aria-label={zoomNextLabel}
+                    aria-keyshortcuts="ArrowRight"
+                    disabled={step === notes.length - 1}
+                    onClick={() => goTo(step + 1)}
+                  >
+                    <ChevronRight aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+            <p
+              id={descriptionId}
+              className={
+                caption && notes.length === 0
+                  ? "editorial-lightbox__description"
+                  : "sr-only"
+              }
+            >
               {caption ?? alt}
             </p>
           </div>
         )}
       </dialog>
 
-      {caption || source || version ? (
-        <figcaption>
-          {caption ? (
-            <span className="editorial-image__caption">{caption}</span>
+      <figcaption>
+        {caption ? (
+          <span className="editorial-image__caption">{caption}</span>
+        ) : null}
+        <span className="editorial-image__details">
+          {source ? (
+            sourceHref ? (
+              <a href={sourceHref} rel="noreferrer noopener" target="_blank">
+                {source}
+              </a>
+            ) : (
+              <span>{source}</span>
+            )
           ) : null}
-          {source || version ? (
-            <span className="editorial-image__details">
-              {source ? (
-                sourceHref ? (
-                  <a
-                    href={sourceHref}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                  >
-                    {source}
-                  </a>
-                ) : (
-                  <span>{source}</span>
-                )
-              ) : null}
-              {version ? <span>{version}</span> : null}
-            </span>
-          ) : null}
-        </figcaption>
-      ) : null}
+          {version ? <span>{version}</span> : null}
+          {/* The picture itself is the button that keyboards and screen readers get. */}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={openImage}
+          >
+            <ZoomIn aria-hidden="true" />
+            {zoomLabel}
+          </button>
+        </span>
+      </figcaption>
     </figure>
   );
 }

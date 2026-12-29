@@ -9,6 +9,7 @@ import {
 } from "@/lib/i18n";
 import { LEGAL_CONTACT, LEGAL_OPERATOR, legalHref } from "@/lib/legal";
 import { siteUrl } from "@/lib/site";
+import { inReadingOrder } from "@/lib/editorial/reading-order";
 import { listPublishedEditorial } from "@/lib/editorial/server";
 import { editorialCollectionHref } from "@/lib/editorial/urls";
 
@@ -20,7 +21,7 @@ const abs = (path: string) => new URL(path, siteUrl).toString();
 
 async function section(locale: Locale) {
   const t = translator(locale);
-  const editorial = await listPublishedEditorial({ locale });
+  const editorial = inReadingOrder(await listPublishedEditorial({ locale }));
   const publishedCollections = new Set(
     editorial.map((document) => document.frontmatter.collection),
   );

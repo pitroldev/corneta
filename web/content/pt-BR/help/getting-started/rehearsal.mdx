@@ -1,0 +1,142 @@
+---
+contentId: help_rehearsal
+title: "Como ensaiar a live sem ninguém ver"
+description: "O ensaio da Corneta confere imagem, som, chave e internet em uns 30 segundos, sem abrir a live pro público. Veja o que cada plataforma recebe."
+summary: "Aperte Ensaiar na tela Ao vivo. Em uns 30 segundos a Corneta confere se a imagem e o som chegam, se a chave é aceita e se a internet aguenta, sem aparecer pra ninguém. A Twitch recebe em modo de teste. O YouTube recebe uma live privada, se a conta estiver conectada. As outras só dá pra conferir na live."
+locale: pt-BR
+collection: help
+kind: help
+category: getting-started
+slug: rehearsal
+translationKey: rehearsal
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "como testar a live antes de entrar no ar"
+related:
+  - help_first_stream
+  - help_stream_statuses
+  - guide_black_screen_no_sound
+  - help_test_upload
+sources:
+  - title: "What the rehearsal does on each platform"
+    kind: internal
+    repoPath: src/screens/golive/rehearsalLine.ts
+    reviewedAt: 2026-12-28
+  - title: "The rehearsal in the app"
+    kind: internal
+    repoPath: src/components/Rehearsal.tsx
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Create a YouTube live stream with an encoder, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2907883
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-rehearsal-running
+    alt: "Ensaio rodando: Twitch e YouTube em teste, Kick e TikTok sem modo de teste, e o botão Parar o ensaio."
+  - baseName: corneta-rehearsal-done
+    alt: "Resultado do ensaio: a Twitch recebeu, o YouTube recebeu com aviso, a Kick fica pra live, e o botão pra ensaiar de novo."
+---
+
+O ensaio é uma live de teste. Ele confere a imagem, o som, a chave e a internet antes de alguém assistir.
+
+<Drawing name="rehearsal-route" />
+
+Com a conta conectada, o YouTube pode guardar um vídeo privado do ensaio no seu canal. Com uma chave colada, ele fica de fora do ensaio. Kick, TikTok, Facebook, X e Instagram só dá pra conferir na live, e a Corneta avisa quais são.
+
+<Words names="obs key keyframe scene">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **Keyframe (quadro-chave)** Uma imagem inteira, mandada de tempos em tempos. Entre uma e outra vai só o que mudou.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+
+</Words>
+
+## Rode o ensaio
+
+<Where path="Ao vivo" />
+
+Deixe o OBS com a cena que você vai usar, abra o jogo e fale um pouco no microfone. Depois aperte **Ensaiar**.
+
+<ContentImage baseName="corneta-rehearsal-running" />
+
+<Pins>
+
+1. Dá pra parar antes do fim. Nada fica no ar.
+
+</Pins>
+
+<Callout tone="warning" label="Ensaie pelo botão da Corneta">
+
+Se o OBS ainda aponta direto pra uma plataforma, apertar **Iniciar transmissão** nele põe a live no ar de verdade.
+
+</Callout>
+
+## Leia o resultado
+
+<ContentImage baseName="corneta-rehearsal-done" />
+
+<Pins>
+
+1. Chegou certo.
+2. Chegou, mas tem um aviso. Aqui, o intervalo de keyframes do OBS está longo e a imagem pode travar pra quem assiste.
+3. Esta plataforma não tem modo de teste.
+4. Conserte o que apareceu e ensaie de novo.
+
+</Pins>
+
+## Se der errado
+
+<Fixes>
+
+### “A imagem não chegou”
+
+Olhe o OBS: às vezes ele abre um aviso e fica esperando você responder. Confira também se a Corneta mostra **OBS pronto** no alto da tela.
+
+### “A imagem chegou, mas sem som”
+
+Veja se a barrinha do áudio mexe no OBS. Depois confira o microfone e o som do jogo na cena. [Tela preta e live sem som](/guides/operations/black-screen-no-sound).
+
+### “recusou a chave ou a conta”
+
+A chave mudou ou a conta desconectou. Pegue uma chave nova ou entre de novo na plataforma. [Onde fica cada chave](/help/platforms/streaming-keys-and-urls).
+
+### “recebeu, mas a imagem pode travar”
+
+No OBS, ponha o intervalo de keyframes em 2 s. [Os ajustes certos do OBS](/guides/quality/best-obs-settings).
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Meus seguidores recebem aviso do ensaio?
+
+Não. Na Twitch o sinal vai em modo de teste, e no YouTube a transmissão é privada.
+
+### Preciso ensaiar toda live?
+
+Não. Vale quando você muda a cena, troca de placa de captura, de internet ou de chave, ou depois de atualizar o OBS.
+
+### Posso apagar o vídeo privado do YouTube?
+
+Pode. Ele fica em YouTube Studio, na lista de conteúdo ao vivo.
+
+</Faq>

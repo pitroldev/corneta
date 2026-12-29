@@ -1,69 +1,99 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { barOf, type BarId } from "@/app/_bars/bars";
+import { PLATFORM_LOGOS } from "@/app/_components/platform-logos";
 import { MICROSOFT_STORE_URL } from "@/lib/download";
+import {
+  answerFor,
+  LEAST,
+  readMbps,
+  showMbps,
+  uploadFor,
+  withSound,
+  writeMbps,
+} from "@/lib/editorial/upload-math";
 import type { Locale } from "@/lib/i18n";
+import { colorsOf } from "./drawings/parts";
 
 const COPY = {
   "pt-BR": {
-    extra: "Adicionar destino",
-    vertical: "Saída vertical",
-    remove: "Remover",
+    add: "Adicionar",
+    remove: "Tirar",
     kicker: "Faça a conta",
     title: "Quanto a sua live vai pedir?",
-    hint: "Use o bitrate de vídeo + áudio de cada saída local.",
+    hint: "O número é o bitrate do vídeo que cada plataforma recebe. Na dúvida, deixe como está.",
     input: (platform: string) =>
-      `Bitrate da ${platform} em megabits por segundo`,
-    total: "Bitrate somado",
-    upload: "Upload estável recomendado",
-    range: (low: string, high: string) => `${low} a ${high} Mb/s`,
-    note: "Essa faixa usa a margem de 1,5× a 2× indicada pelo YouTube para multistream. Teste com áudio, câmera e movimento reais antes da live.",
+      `Bitrate do vídeo pra ${platform}, em megabits por segundo`,
+    total: "Imagem e som, somados",
+    least: "Upload mínimo",
+    calm: "Upload pra ficar tranquilo",
+    range: (low: string, high: string) => `${low} a ${high} Mbps`,
+    margin: "folga",
+    have: "Quanto de upload você tem?",
+    answers: {
+      plenty: "Cabe com sobra.",
+      fits: "Cabe.",
+      tight: "Tá no limite. Qualquer oscilação trava a live.",
+      over: "Não cabe. Baixe o bitrate ou tire uma plataforma.",
+    },
+    note: "O mínimo leva 20% de folga, a régua da Corneta. Pra ficar tranquilo, o YouTube recomenda de 1,5 a 2 vezes a soma quando a live vai pra várias plataformas.",
   },
   en: {
-    extra: "Add destination",
-    vertical: "Vertical output",
+    add: "Add",
     remove: "Remove",
     kicker: "Do the math",
     title: "How much will your stream need?",
-    hint: "Use the video + audio bitrate of each local output.",
-    input: (platform: string) => `${platform} bitrate in megabits per second`,
-    total: "Combined bitrate",
-    upload: "Recommended stable upload",
-    range: (low: string, high: string) => `${low} to ${high} Mb/s`,
-    note: "This range uses the 1.5× to 2× margin YouTube recommends for multistreaming. Test with real audio, camera and motion before going live.",
+    hint: "The number is the bitrate of the video each platform gets. If in doubt, leave it as it is.",
+    input: (platform: string) =>
+      `Video bitrate for ${platform}, in megabits per second`,
+    total: "Picture and sound, added up",
+    least: "Minimum upload",
+    calm: "Upload for peace of mind",
+    range: (low: string, high: string) => `${low} to ${high} Mbps`,
+    margin: "margin",
+    have: "How much upload do you have?",
+    answers: {
+      plenty: "It fits, with room to spare.",
+      fits: "It fits.",
+      tight: "Right at the edge. Any wobble will freeze the stream.",
+      over: "It doesn't fit. Lower the bitrate or take a platform out.",
+    },
+    note: "The minimum carries a 20% margin, Corneta's own rule. For peace of mind, YouTube recommends 1.5 to 2 times the sum when a stream goes to several platforms.",
   },
   es: {
-    extra: "Agregar destino",
-    vertical: "Salida vertical",
+    add: "Agregar",
     remove: "Quitar",
     kicker: "Haz la cuenta",
     title: "¿Cuánto va a pedir tu stream?",
-    hint: "Usa el bitrate de video + audio de cada salida local.",
+    hint: "El número es el bitrate del video que recibe cada plataforma. Si tienes dudas, déjalo como está.",
     input: (platform: string) =>
-      `Bitrate de ${platform} en megabits por segundo`,
-    total: "Bitrate sumado",
-    upload: "Subida estable recomendada",
-    range: (low: string, high: string) => `${low} a ${high} Mb/s`,
-    note: "Este rango usa el margen de 1,5× a 2× que YouTube recomienda para el multistream. Prueba con audio, cámara y movimiento reales antes del stream.",
+      `Bitrate del video para ${platform}, en megabits por segundo`,
+    total: "Imagen y sonido, sumados",
+    least: "Subida mínima",
+    calm: "Subida para estar tranquilo",
+    range: (low: string, high: string) => `${low} a ${high} Mbps`,
+    margin: "margen",
+    have: "¿Cuánta subida tienes?",
+    answers: {
+      plenty: "Cabe de sobra.",
+      fits: "Cabe.",
+      tight: "Está al límite. Cualquier variación traba el stream.",
+      over: "No cabe. Baja el bitrate o quita una plataforma.",
+    },
+    note: "El mínimo lleva 20 % de margen, la regla de Corneta. Para estar tranquilo, YouTube recomienda de 1,5 a 2 veces la suma cuando el stream va a varias plataformas.",
   },
 } as const;
 
-const DESTINATIONS = [
-  { id: "twitch", label: "Twitch", initial: 6 },
-  { id: "youtube", label: "YouTube", initial: 4 },
-  { id: "kick", label: "Kick", initial: 0 },
-] as const;
-
-function safeBitrate(value: string) {
-  const parsed = Number(value.trim().replace(",", "."));
-  return Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 0;
-}
-
-function formatMbps(locale: Locale, value: number) {
-  return new Intl.NumberFormat(locale, {
-    maximumFractionDigits: 1,
-  }).format(value);
-}
+const PLATFORMS: readonly { id: BarId; name: string; video: number }[] = [
+  { id: "twitch", name: "Twitch", video: 6 },
+  { id: "youtube", name: "YouTube", video: 6 },
+  { id: "kick", name: "Kick", video: 6 },
+  { id: "facebook", name: "Facebook", video: 4 },
+  { id: "tiktok", name: "TikTok", video: 3 },
+  { id: "instagram", name: "Instagram", video: 2.5 },
+];
+const FIRST: readonly BarId[] = ["twitch", "youtube", "kick"];
 
 export function UploadCalculator({
   locale,
@@ -75,27 +105,26 @@ export function UploadCalculator({
   installShare: ReactNode;
 }) {
   const copy = COPY[locale];
-  const extras = [
-    { id: "facebook", label: "Facebook" },
-    { id: "tiktok", label: "TikTok" },
-    { id: "vertical", label: copy.vertical },
-  ];
-  const [bitrates, setBitrates] = useState<Record<string, string>>(() =>
+  const show = (value: number) => showMbps(value, locale);
+  const [typed, setTyped] = useState<Partial<Record<BarId, string>>>(() =>
     Object.fromEntries(
-      DESTINATIONS.map((destination) => [
-        destination.id,
-        String(destination.initial),
+      PLATFORMS.filter(({ id }) => FIRST.includes(id)).map(({ id, video }) => [
+        id,
+        writeMbps(video, locale),
       ]),
     ),
   );
-  const destinations = [
-    ...DESTINATIONS,
-    ...extras.filter((d) => d.id in bitrates),
-  ];
-  const total = destinations.reduce(
-    (sum, destination) => sum + safeBitrate(bitrates[destination.id] ?? ""),
-    0,
-  );
+  const [have, setHave] = useState("");
+  const chosen = PLATFORMS.filter(({ id }) => id in typed).map((platform) => ({
+    ...platform,
+    size: withSound(readMbps(typed[platform.id] ?? "")),
+  }));
+  const total = chosen.reduce((sum, { size }) => sum + size, 0);
+  const { least, calm } = uploadFor(total);
+  const answer =
+    total > 0 && readMbps(have) > 0 ? answerFor(readMbps(have), total) : null;
+  const put = (id: BarId, value: string) =>
+    setTyped((now) => ({ ...now, [id]: value }));
 
   return (
     <section
@@ -109,50 +138,32 @@ export function UploadCalculator({
       </div>
 
       <div className="editorial-upload-calculator__fields">
-        {destinations.map((destination) => (
-          <div key={destination.id}>
-            <label data-platform={destination.id}>
-              <span>{destination.label}</span>
+        {chosen.map(({ id, name }) => (
+          <div key={id} style={{ ["--c" as string]: barOf(id).color }}>
+            <label>
+              <span>{name}</span>
               <span>
-                <input
-                  type="text"
-                  maxLength={8}
-                  inputMode="decimal"
-                  value={bitrates[destination.id]}
-                  onChange={(event) => {
-                    const raw = event.currentTarget.value;
-                    if (/^\d{0,4}([.,]\d{0,3})?$/.test(raw))
-                      setBitrates((current) => ({
-                        ...current,
-                        [destination.id]: raw,
-                      }));
-                  }}
-                  onBlur={(event) => {
-                    const value = formatMbps(
-                      locale,
-                      safeBitrate(event.currentTarget.value),
-                    );
-                    setBitrates((current) => ({
-                      ...current,
-                      [destination.id]: value,
-                    }));
-                  }}
-                  aria-label={copy.input(destination.label)}
+                <NumberField
+                  value={typed[id] ?? ""}
+                  label={copy.input(name)}
+                  onType={(value) => put(id, value)}
+                  onLeave={(value) =>
+                    put(id, writeMbps(readMbps(value), locale))
+                  }
                 />
-                <b>Mb/s</b>
+                <b>Mbps</b>
               </span>
             </label>
-            {extras.some((d) => d.id === destination.id) && (
+            {chosen.length > 1 && (
               <button
                 type="button"
-                className="mt-1 text-sm font-bold underline"
-                aria-label={copy.remove + " " + destination.label}
+                aria-label={`${copy.remove} ${name}`}
                 onClick={() =>
-                  setBitrates((current) => {
-                    const next = { ...current };
-                    delete next[destination.id];
-                    return next;
-                  })
+                  setTyped((all) =>
+                    Object.fromEntries(
+                      Object.entries(all).filter(([other]) => other !== id),
+                    ),
+                  )
                 }
               >
                 {copy.remove}
@@ -162,37 +173,64 @@ export function UploadCalculator({
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {extras
-          .filter((d) => !(d.id in bitrates))
-          .map((d) => (
+      <div className="editorial-upload-calculator__more">
+        {PLATFORMS.filter(({ id }) => !(id in typed)).map(
+          ({ id, name, video }) => (
             <button
               type="button"
-              key={d.id}
-              className="min-h-11 border-2 border-current px-3 text-sm font-bold"
-              aria-label={copy.extra + " " + d.label}
-              onClick={() =>
-                setBitrates((current) => ({ ...current, [d.id]: "" }))
-              }
+              key={id}
+              aria-label={`${copy.add} ${name}`}
+              onClick={() => put(id, writeMbps(video, locale))}
             >
-              + {d.label}
+              + {name}
             </button>
-          ))}
+          ),
+        )}
       </div>
+
+      <div className="editorial-upload-calculator__bar" aria-hidden="true">
+        {chosen
+          .filter(({ size }) => size > 0)
+          .map(({ id, size }) => (
+            <span key={id} style={{ ...colorsOf(id), flexGrow: size }}>
+              <svg viewBox="0 0 24 24">
+                <path d={PLATFORM_LOGOS[id]} />
+              </svg>
+            </span>
+          ))}
+        {total > 0 ? (
+          <span className="is-margin" style={{ flexGrow: total * (LEAST - 1) }}>
+            {copy.margin}
+          </span>
+        ) : null}
+      </div>
+
       <div className="editorial-upload-calculator__result" aria-live="polite">
         <div>
           <span>{copy.total}</span>
-          <strong>{formatMbps(locale, total)} Mb/s</strong>
+          <strong>{show(total)} Mbps</strong>
         </div>
         <div>
-          <span>{copy.upload}</span>
-          <strong>
-            {copy.range(
-              formatMbps(locale, total * 1.5),
-              formatMbps(locale, total * 2),
-            )}
-          </strong>
+          <span>{copy.least}</span>
+          <strong>{show(least)} Mbps</strong>
         </div>
+        <div>
+          <span>{copy.calm}</span>
+          <strong>{copy.range(show(calm[0]), show(calm[1]))}</strong>
+        </div>
+      </div>
+
+      <div className="editorial-upload-calculator__have">
+        <label>
+          <span>{copy.have}</span>
+          <span>
+            <NumberField value={have} onType={setHave} />
+            <b>Mbps</b>
+          </span>
+        </label>
+        <p role="status" data-answer={answer ?? undefined}>
+          {answer ? copy.answers[answer] : null}
+        </p>
       </div>
 
       <p className="editorial-upload-calculator__note">{copy.note}</p>
@@ -207,5 +245,32 @@ export function UploadCalculator({
       </a>
       {installShare}
     </section>
+  );
+}
+
+function NumberField({
+  value,
+  label,
+  onType,
+  onLeave,
+}: {
+  value: string;
+  label?: string;
+  onType: (value: string) => void;
+  onLeave?: (value: string) => void;
+}) {
+  return (
+    <input
+      type="text"
+      maxLength={8}
+      inputMode="decimal"
+      value={value}
+      aria-label={label}
+      onChange={(event) => {
+        const raw = event.currentTarget.value;
+        if (/^\d{0,4}([.,]\d{0,3})?$/.test(raw)) onType(raw);
+      }}
+      onBlur={(event) => onLeave?.(event.currentTarget.value)}
+    />
   );
 }

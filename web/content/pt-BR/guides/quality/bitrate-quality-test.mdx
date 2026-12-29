@@ -1,0 +1,150 @@
+---
+contentId: guide_bitrate_quality_test
+title: "Quanto bitrate a live precisa? Testamos com oito jogos"
+description: "Medimos a nitidez da live em 1080p e 720p, de 2.500 a 18.000 kbps, na placa de vídeo e no processador. Veja os números e o que fazer com eles."
+summary: "Em 1080p a 60 FPS, a imagem só ficou nítida nas cenas agitadas a partir de uns 9.500 kbps. Com 6.000, que é o que a Twitch recomenda, ela borra na correria. Com os mesmos 6.000, baixar pra 30 FPS ajudou mais do que baixar a resolução. A placa de vídeo ganhou do x264 veryfast."
+locale: pt-BR
+collection: guides
+kind: guide
+category: quality
+slug: bitrate-quality-test
+translationKey: bitrate-quality-test
+status: published
+publishedAt: 2026-12-28
+intent: informational
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 180
+experimental: false
+primaryQuery: "quanto bitrate para 1080p60"
+related:
+  - guide_blurry_stream
+  - guide_resolution_and_fps
+  - guide_twitch_youtube_kick_bitrate
+  - guide_live_stream_encoders
+sources:
+  - title: "Xiph.org test video collection"
+    kind: primary
+    url: https://media.xiph.org/video/derf/
+    reviewedAt: 2026-12-28
+  - title: "Every measured score"
+    kind: internal
+    repoPath: src/lib/quality.test.ts
+    reviewedAt: 2026-12-28
+  - title: "Broadcasting Guidelines, Twitch"
+    kind: official
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
+    kind: official
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+images: []
+---
+
+Pouco bitrate não trava a live: ele borra. Medimos o quanto, com gravações de oito jogos de verdade.
+
+<Drawing name="score-levels" />
+
+<Words names="bitrate fps resolution encoder codec">
+
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Resolução** O tamanho da imagem, em pontos. 1080p tem 1920 por 1080. 720p tem menos da metade dos pontos.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **H.264, HEVC e AV1** Três jeitos de comprimir vídeo. H.264 é aceito em todo lugar. Os outros rendem mais, mas poucas plataformas aceitam.
+
+</Words>
+
+## O resultado em 1080p a 60 FPS
+
+<Drawing name="quality-chart" />
+
+| Bitrate, em kbps | Placa de vídeo (NVENC) | Processador (x264 veryfast) |
+| ---------------- | ---------------------- | --------------------------- |
+| 2.500            | 34                     | 28                          |
+| 4.500            | 49                     | 41                          |
+| 6.000            | 56                     | 49                          |
+| 8.000            | 63                     | 56                          |
+| 9.000            | 66                     | 59                          |
+| 12.000           | 72                     | 65                          |
+| 18.000           | 79                     | 74                          |
+
+Acima de 12.000, cada mil kbps a mais melhora cada vez menos.
+
+## Presos em 6.000 kbps, o que ajuda mais
+
+A Twitch recomenda 6.000. Com esse número fixo, dá pra mudar o formato:
+
+<Drawing name="formats-at-6" />
+
+Baixar de 60 pra 30 FPS subiu a nota de 56 pra 65. Baixar de 1080p pra 720p, mantendo 60 FPS, subiu só pra 60.
+
+## O codificador também conta
+
+<Drawing name="encoders-at-6" />
+
+HEVC e AV1 rendem mais, só que a Twitch e a Kick pedem H.264.
+
+## O que fazer com isso
+
+<Steps>
+
+### Na Twitch, use os 6.000 inteiros
+
+Em jogo de muito movimento, experimente 30 FPS. A imagem fica mais nítida e o movimento, menos liso.
+
+### Só no YouTube, suba pra 10.000 ou mais
+
+Se a sua internet deixar, é ali que a correria para de borrar.
+
+### Comprima na placa de vídeo
+
+Ela deu imagem melhor que o x264 em veryfast e deixa o processador livre pro jogo. [Como escolher](/guides/quality/live-stream-encoders).
+
+</Steps>
+
+## Como medimos
+
+<Drawing name="how-we-measured" />
+
+- **Os vídeos:** oito gravações públicas em 1080p a 60 FPS: CS:GO, Fallout 4, GTA V, Minecraft, Euro Truck Simulator 2, The Witcher 3, Rust e Dota 2. Usamos os seis segundos mais agitados de cada uma.
+- **A nota:** é o VMAF, uma medida da Netflix que compara o vídeo comprimido com o original e dá de 0 a 100. Contamos os piores momentos, na média dos oito jogos.
+- **O PC:** placa RTX 4070 Ti, codificadores com os padrões do OBS, CBR e keyframe de 2 segundos. Dezembro de 2026.
+- **Os cortes:** chamamos de nítida a partir de 67 e de borra fácil abaixo de 50. Esses limites são nossos.
+
+## O que o teste não mostra
+
+<Facts>
+
+- **84** foi a nota do Dota 2 a 6.000 kbps, com câmera parada e pouco movimento.
+- **32** foi a do Fallout 4 no mesmo bitrate, cheio de mato e de movimento.
+
+</Facts>
+
+O seu jogo pode ficar bem longe da média. Placas da AMD e da Intel não foram medidas aqui. Diferença menor que 6 pontos quase não se vê.
+
+## Perguntas comuns
+
+<Faq>
+
+### Então 6.000 kbps é ruim?
+
+Não. A nota conta só os piores segundos. Na maior parte da live, com menos movimento, a imagem chega bem melhor.
+
+### E em 1440p ou 4K?
+
+Não medimos. O YouTube recomenda 34.000 kbps em 1440p a 60 FPS. A Kick vai até 1080p.
+
+### Posso ver isso com a minha configuração?
+
+Pode. A tela **Qualidade** da Corneta usa estas medidas pra dizer como a imagem chega em cada plataforma. [Veja como ler](/help/quality/quality-modes).
+
+</Faq>

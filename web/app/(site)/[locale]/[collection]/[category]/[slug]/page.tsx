@@ -14,6 +14,7 @@ import {
   EditorialChrome,
   EditorialMeta,
   EditorialRelated,
+  EditorialSources,
   EditorialToc,
   createEditorialMdxComponents,
 } from "@/app/_components/editorial";
@@ -38,6 +39,7 @@ import type {
   EditorialPerson,
   PublishedEditorialDocument,
 } from "@/lib/editorial/types";
+import { rehypeUnbrokenWords } from "@/lib/editorial/unbroken";
 import {
   editorialCategoryHref,
   editorialCollectionHref,
@@ -49,7 +51,7 @@ import {
 } from "@/lib/editorial-copy";
 import { isLocale, LOCALES, localePath, translator } from "@/lib/i18n";
 import { articleStaticParams } from "@/lib/editorial/static-params";
-import { revisionDateTime } from "@/lib/editorial/revision-date";
+import { revisionDateTime, revisionDay } from "@/lib/editorial/revision-date";
 import { editorialArticleJsonLd, jsonLdScript } from "@/lib/seo";
 import { articleSocialImage } from "@/lib/social-image";
 import {
@@ -221,6 +223,21 @@ export default async function EditorialArticlePage({
   const related = relatedDocuments.filter(
     (candidate) => candidate.frontmatter.locale === locale,
   );
+  const updatedOn = revisionDay(frontmatter.updatedAt);
+  const isUpdated = updatedOn > frontmatter.publishedAt;
+  const sources = frontmatter.sources.flatMap((source) =>
+    source.url
+      ? [
+          {
+            href: source.url,
+            title: source.title,
+            checked: source.reviewedAt
+              ? `${copy.common.sourceChecked} ${formatEditorialDate(locale, revisionDay(source.reviewedAt))}`
+              : undefined,
+          },
+        ]
+      : [],
+  );
   const showDownload =
     (collection === "guides" &&
       (category === "multistream" || category === "comparisons")) ||
@@ -237,15 +254,22 @@ export default async function EditorialArticlePage({
     locale,
     images: frontmatter.images,
     imagePresentation: (contentImage) => ({
-      source: `${copy.common.sourceLabel}: ${imageSourceLabel(copy, contentImage.source)}`,
-      version: contentImage.productVersion
-        ? `${copy.common.productVersion}: ${contentImage.productVersion}`
-        : undefined,
+      ...(contentImage.source === "corneta" &&
+      contentImage.productVersion === frontmatter.productVersion
+        ? {}
+        : {
+            source: `${copy.common.sourceLabel}: ${imageSourceLabel(copy, contentImage.source)}`,
+            version: contentImage.productVersion
+              ? `${copy.common.productVersion}: ${contentImage.productVersion}`
+              : undefined,
+          }),
       zoomLabel: copy.common.zoomLabel,
       zoomCloseLabel: copy.common.zoomCloseLabel,
       zoomInLabel: copy.common.zoomInLabel,
       zoomOutLabel: copy.common.zoomOutLabel,
       zoomFitLabel: copy.common.zoomFitLabel,
+      zoomPreviousLabel: copy.common.zoomPreviousLabel,
+      zoomNextLabel: copy.common.zoomNextLabel,
     }),
   });
 
@@ -301,9 +325,11 @@ export default async function EditorialArticlePage({
               label={copy.common.articleDetails}
               items={[
                 {
-                  label: copy.common.published,
-                  value: formatEditorialDate(locale, frontmatter.publishedAt),
-                  dateTime: frontmatter.publishedAt,
+                  label: isUpdated
+                    ? copy.common.updated
+                    : copy.common.published,
+                  value: formatEditorialDate(locale, updatedOn),
+                  dateTime: updatedOn,
                 },
                 {
                   label: copy.common.readingTime,
@@ -341,8 +367,12 @@ export default async function EditorialArticlePage({
             ) : undefined
           }
           after={
-            showDownload || related.length > 0 ? (
+            sources.length > 0 || showDownload || related.length > 0 ? (
               <>
+                <EditorialSources
+                  title={copy.common.sourcesTitle}
+                  items={sources}
+                />
                 {showDownload && (
                   <div
                     className={cn(
@@ -414,7 +444,7 @@ export default async function EditorialArticlePage({
               options={{
                 mdxOptions: {
                   remarkPlugins: [remarkGfm],
-                  rehypePlugins: [rehypeSlug],
+                  rehypePlugins: [rehypeSlug, rehypeUnbrokenWords],
                 },
               }}
             />

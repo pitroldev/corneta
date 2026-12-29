@@ -1,0 +1,138 @@
+---
+contentId: help_counters
+title: "Contador de mortes e vitórias na live, sem digitar no OBS"
+description: "Ponha um contador na tela da live e mude o número com uma tecla ou pelo celular. Pronto pra mortes, vitórias, derrotas ou o que você quiser contar."
+summary: "Em Overlays, abra Contador, escolha Mortes, Vitórias ou outro e aperte Pôr no OBS. Depois some e tire com os botões da Corneta, com um atalho do teclado ou pelo celular. O número fica guardado pra próxima live, e cada contador pode aparecer ou não."
+locale: pt-BR
+collection: help
+kind: help
+category: chat-and-alerts
+slug: counters
+translationKey: counters
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "contador de mortes para live no OBS"
+related:
+  - help_obs_overlay
+  - help_phone_deck
+  - help_shortcuts
+  - help_overlay_styles
+sources:
+  - title: "Counters"
+    kind: internal
+    repoPath: src-tauri/src/counters.rs
+    reviewedAt: 2026-12-28
+  - title: "Counters screen"
+    kind: internal
+    repoPath: src/screens/overlays/Counters.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-overlay-counter
+    alt: 'Aba Contador com "Mortes" em 7, a prévia na live, os modelos prontos, atalhos e o botão Pôr no OBS.'
+  - baseName: corneta-phone-deck
+    alt: "Celular com o painel da live: marcar momento, JÁ VOLTO, cena, contador, microfone, título, recado no chat e cortar."
+---
+
+Quer mostrar na live quantas vezes você morreu? O contador fica na tela de quem assiste, e você muda o número sem abrir o OBS.
+
+<Drawing name="count-by-key" />
+
+<Words names="overlay scene source obs">
+
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Fonte** Cada peça de uma cena do OBS: o jogo, a câmera, uma imagem.
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+
+</Words>
+
+## Ponha o contador na live
+
+<Where path="Overlays > Contador" />
+
+<ContentImage baseName="corneta-overlay-counter" />
+
+<Pins>
+
+1. Soma e tira. Dá pra clicar no número e digitar.
+2. Mostra ou esconde este contador na live.
+3. Começa um contador pronto. Em **Contador**, você escolhe o nome.
+4. As teclas pra mudar sem sair do jogo.
+5. Põe na cena aberta no OBS.
+
+</Pins>
+
+Cabem até 6 contadores. O lugar e o tamanho mudam ali mesmo, e a prévia mostra como fica.
+
+## Mude o número sem parar de jogar
+
+| Jeito                                                  | Bom pra quem                        |
+| ------------------------------------------------------ | ----------------------------------- |
+| [Atalho do teclado](/help/during-the-stream/shortcuts) | Quer somar na hora em que morre.    |
+| [Celular](/help/during-the-stream/phone-deck)          | Joga no controle, longe do teclado. |
+| Tela **Ao vivo**                                       | Tem um segundo monitor.             |
+
+O atalho mexe no primeiro contador da lista que aparece na live.
+
+<Callout tone="note" label="Exemplo">
+
+Num jogo difícil: **Mortes** com Ctrl+Alt+seta pra cima. Cada chefe derrotado vira uma marca em **Vitórias**, pelo celular.
+
+</Callout>
+
+No celular, o contador fica junto dos outros botões da live:
+
+<ContentImage baseName="corneta-phone-deck" />
+
+<Pins>
+
+1. Marca um momento, pra cortar depois.
+2. Põe a tela de pausa.
+3. O contador. Toque no + ou no −.
+4. Encerra a live.
+
+</Pins>
+
+## Se der errado
+
+<Fixes>
+
+### O contador não aparece no OBS
+
+Ele entra na cena que estava aberta. Procure pela fonte do contador na lista de fontes, ou aperte **Pôr no OBS** com a cena certa aberta.
+
+### O número voltou pra zero
+
+A seta em círculo zera o contador. Clique no número e digite o valor de novo.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### O número continua na próxima live?
+
+Continua. Ele fica guardado no seu PC até você mudar.
+
+### Dá pra usar em mais de uma cena?
+
+Dá. Abra a outra cena no OBS e, em **Mais ajustes**, aperte **Pôr na cena aberta no OBS**. O número é o mesmo nas duas.
+
+### Consigo mudar a letra e a cor?
+
+Consegue. Ele já nasce com o mesmo estilo do chat. [Veja como deixar com a cara do canal](/help/chat-and-alerts/overlay-styles).
+
+</Faq>

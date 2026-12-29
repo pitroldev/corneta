@@ -1,8 +1,8 @@
 ---
 contentId: guide_live_stream_encoders_es
-title: "NVENC, QSV, AMF o x264: ¿qué encoder usar para transmitir?"
-description: "Elige el encoder según la tarjeta gráfica que tienes, la carga de tu juego y cuántos destinos necesitan recodificación."
-summary: "Corneta prueba tu GPU antes de ofrecer un encoder. En Linux, usa NVENC con una tarjeta NVIDIA compatible o VA-API para H.264 con GPU Intel o AMD compatibles. Usa x264 cuando la CPU tenga margen de sobra."
+title: "NVENC, AMD, Intel o x264: qué codificador usar al transmitir"
+description: "Qué codificador elegir en OBS según la tarjeta gráfica de tu PC, cuánto cambia la imagen entre ellos y qué hacer si la opción no aparece en la lista."
+summary: "Elige el codificador de tu tarjeta gráfica: NVENC en NVIDIA, AMD en AMD, QSV en Intel y Apple en los Mac con chip Apple. Usa una pieza de la tarjeta que el juego no usa. Sin tarjeta compatible, usa x264, que corre en el procesador."
 locale: es
 collection: guides
 kind: guide
@@ -10,69 +10,153 @@ category: quality
 slug: live-stream-encoders
 translationKey: live-stream-encoders
 status: published
-publishedAt: 2026-12-25
+publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-25
-reviewedAt: 2026-12-25
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.x
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 180
 experimental: false
-primaryQuery: NVENC QSV AMF o x264
+primaryQuery: "NVENC, AMD, Intel o x264"
 related:
+  - guide_best_obs_settings_es
+  - guide_multistream_low_end_pc_es
   - guide_copy_vs_transcode_es
-  - guide_dropped_frames_es
-  - help_quality_modes_es
+  - guide_bitrate_quality_test_es
 sources:
-  - title: OBS Hardware Encoding
+  - title: "Hardware encoding, OBS"
     kind: official
     url: https://obsproject.com/kb/hardware-encoding
-    reviewedAt: 2026-08-01
-  - title: Corneta encoder detection
+    reviewedAt: 2026-12-28
+  - title: "Video Encode and Decode Support Matrix, NVIDIA"
+    kind: primary
+    url: https://developer.nvidia.com/video-encode-decode-support-matrix
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Xiph.org test video collection"
+    kind: primary
+    url: https://media.xiph.org/video/derf/
+    reviewedAt: 2026-12-28
+  - title: "Encoders Corneta looks for"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
+    repoPath: src-tauri/src/commands/encoders.rs
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-quality-modes-es
-    alt: "Pantalla Calidad con NVIDIA NVENC y Software x264 disponibles y QSV y AMF no disponibles."
-    caption: "Corneta detecta qué encoders existen en este equipo antes de estimar las recodificaciones."
+  - baseName: corneta-quality-encoders-es
+    alt: "La lista de lo que rehace la imagen en este equipo: NVIDIA NVENC y Software (x264) disponibles, Intel Quick Sync y AMD AMF tachados."
 ---
 
-## Elige según el hardware que tienes
+Comprimir el video es el trabajo más pesado del stream. Lo hace el codificador, y tu elección decide si el juego sufre también.
 
-| Encoder      | Dónde corre                              | Cuándo empezar por él                                                      |
-| ------------ | ---------------------------------------- | -------------------------------------------------------------------------- |
-| NVENC        | Windows o Linux con una GPU NVIDIA       | equipo con una tarjeta NVIDIA compatible                                   |
-| QSV          | Windows con Intel Quick Sync             | Intel con Quick Sync visible para el sistema                               |
-| AMF          | Windows con una GPU AMD                  | equipo con una tarjeta AMD compatible                                      |
-| VideoToolbox | macOS                                    | cuando la prueba de hardware confirma que admite el códec elegido          |
-| VA-API       | Linux con una GPU Intel o AMD compatible | cuando Corneta confirma la codificación H.264 con el controlador instalado |
-| x264         | CPU                                      | sin hardware disponible, o con una CPU con margen medido                   |
+<Drawing name="who-compresses" />
 
-OBS recomienda un encoder por hardware en equipos modernos porque le quita trabajo a la CPU y usa un bloque hecho para video. Las generaciones viejas pueden dar peor imagen con el mismo bitrate; prueba tu tarjeta real, no solo el nombre de su familia.
+<Words names="obs encoder gpu cpu codec bitrate">
 
-<ContentImage baseName="corneta-quality-modes-es" />
+- **OBS** El programa gratis que arma la imagen del stream: junta el juego, la cámara y el micrófono.
+- **Codificador (encoder)** Quien comprime el video para que quepa por internet. Puede ser la tarjeta gráfica o el procesador.
+- **Tarjeta gráfica (GPU)** La pieza del PC que dibuja el juego. Casi todas tienen una parte solo para comprimir video.
+- **Procesador (CPU)** La pieza del PC que hace los cálculos del juego y de los programas.
+- **H.264, HEVC y AV1** Tres formas de comprimir video. H.264 se acepta en todas partes. Las otras rinden más, pero pocas plataformas las aceptan.
+- **Bitrate (tasa de bits)** Cuánto video sale por segundo. Más bitrate se ve mejor y usa más internet. 6000 kbps es lo mismo que 6 Mbps.
 
-## El multistream cambia la cuenta
+</Words>
 
-**Tal cual** copia la señal de tu programa de transmisión y no abre una sesión de encoder nueva por plataforma. **Inteligente** recodifica solo lo que no encaja en el destino. **A medida** puede abrir una sesión para cada salida.
+## Elige según lo que tiene tu PC
 
-Las tarjetas y los controladores ponen límites distintos de sesiones simultáneas. Corneta muestra la estimación que detectó, pero no promete que tu juego, OBS y varias recodificaciones quepan juntos. La confirmación es un stream de prueba con tu escena más pesada.
+<Where app="OBS" path="Ajustes > Salida" />
 
-## Orden de prueba
+En el campo **Codificador de vídeo**, busca la fila de tu PC:
 
-1. Elige el hardware que tienes.
-2. Usa tu escena real con los FPS del juego limitados.
-3. Observa el retraso de procesamiento y de codificación en OBS.
-4. Agrega las recodificaciones de a una.
-5. Si empiezas a perder fotogramas, vuelve al último perfil estable.
+| Tu PC tiene              | Elige en OBS            |
+| ------------------------ | ----------------------- |
+| Tarjeta NVIDIA           | Hardware (NVENC, H.264) |
+| Tarjeta AMD              | Hardware (AMD, H.264)   |
+| Solo la gráfica de Intel | Hardware (QSV, H.264)   |
+| Mac con chip Apple       | Hardware (Apple, H.264) |
+| Nada de eso              | Software (x264)         |
 
-Si la imagen ya sirve para las tres plataformas, [copiar en vez de recodificar](/es/guides/quality/copy-vs-transcode) ahorra más recursos que cambiar de encoder.
+Son los nombres del modo de salida **Sencillo**. En **Avanzado** cambian un poco, como en NVIDIA NVENC H.264, y son los mismos codificadores.
+
+<Callout tone="note" label="¿Dos tarjetas?">
+
+Usa el codificador de la tarjeta que corre el juego. En un PC con NVIDIA e Intel, elige NVENC.
+
+</Callout>
+
+## Cuánto cambia la imagen
+
+Medimos ocho juegos, todos con el mismo bitrate:
+
+<Drawing name="encoders-at-6" />
+
+La tarjeta NVIDIA de la prueba quedó casi igual que el x264 más esmerado, sin ocupar el procesador. Una diferencia de menos de 6 puntos casi no se ve.
+
+No medimos tarjetas AMD ni Intel. OBS avisa que las tarjetas más antiguas, de cualquier marca, dan peor imagen con el mismo bitrate. [Mira la prueba completa](/es/guides/quality/bitrate-quality-test).
+
+## Mira qué tiene tu PC
+
+Corneta prueba cada codificador y muestra cuáles funcionan. Abre **Qué sale a cada una, en números** y baja hasta el final:
+
+<Where path="Calidad" />
+
+<ContentImage baseName="corneta-quality-encoders-es" />
+
+<Pins>
+
+1. Este PC lo tiene. Es el que usa Corneta cuando necesita rehacer una imagen.
+2. Tachado: este PC no lo tiene.
+
+</Pins>
+
+## Más de un video a la vez
+
+Cada imagen distinta es un video más que comprimir:
+
+<Drawing name="videos-at-once" />
+
+Las tarjetas tienen un límite. NVIDIA lista 12 videos a la vez en las GeForce. El de OBS cuenta, y la grabación de OBS también puede contar.
+
+## Si algo sale mal
+
+<Fixes>
+
+### NVENC no aparece en OBS
+
+Actualiza el controlador de NVIDIA y abre OBS de nuevo. OBS pide una GeForce 750 Ti, de la serie 900 o más nueva. Con una tarjeta más antigua, usa x264.
+
+### OBS dice “Demasiadas sesiones simultáneas”
+
+Otros programas están usando la tarjeta para grabar. Cierra el grabador de NVIDIA y los que comparten la pantalla, y prueba de nuevo.
+
+### El stream se traba aunque comprima la tarjeta
+
+El juego debe de estar usando toda la tarjeta. Limita sus FPS y sigue el [orden de los recortes](/es/guides/quality/multistream-low-end-pc).
+
+</Fixes>
+
+## Preguntas comunes
+
+<Faq>
+
+### ¿El codificador de la tarjeta le quita FPS al juego?
+
+Poco. La compresión corre en una pieza aparte de la tarjeta. Armar la escena de OBS también usa la tarjeta, con cualquier codificador.
+
+### ¿Puedo usar HEVC o AV1?
+
+Solo si todas tus plataformas lo aceptan. YouTube lo acepta, y Kick solo recibe H.264. Para mandar el mismo stream a varias, quédate en H.264.
+
+### ¿Hay que tocar el preajuste?
+
+No. En nuestra prueba, NVIDIA pasó de 55 puntos en el más ligero a 57 en el más esmerado. Déjalo como lo eligió OBS.
+
+</Faq>

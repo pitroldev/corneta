@@ -1,8 +1,8 @@
 ---
 contentId: guide_streaming_glossary
-title: "RTMP, ingest, keyframe, bitrate e transcode: glossário de live"
-description: "Entenda os termos que aparecem no OBS, na Corneta e nos painéis de Twitch, YouTube e Kick sem decorar siglas soltas."
-summary: "RTMP é o protocolo que carrega a live até um servidor de ingestão; a stream key identifica seu canal. Bitrate mede dados por segundo, keyframe reinicia uma imagem completa e transcode cria outra versão do vídeo."
+title: "Glossário da live: bitrate, FPS, chave e mais, com desenhos"
+description: "O que querem dizer as palavras do OBS e das plataformas, como bitrate, FPS, keyframe, chave, RTMP e codificador, cada uma com um desenho do lado."
+summary: "Bitrate é quanto vídeo sai por segundo. FPS é quantas imagens passam por segundo. Resolução é o tamanho da imagem. A chave de transmissão é a senha do seu canal, e o servidor é o endereço pra onde o vídeo vai. O codificador comprime tudo pra caber na internet."
 locale: pt-BR
 collection: guides
 kind: guide
@@ -14,126 +14,211 @@ publishedAt: 2026-08-01
 intent: informational
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-10-20
-reviewedAt: 2026-10-20
-productVersion: 0.10.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
-    environment: Windows 11
-  - name: OBS Studio
-    version: 32.2.1
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 180
 experimental: false
-primaryQuery: glossário de live RTMP ingest keyframe bitrate transcode
+primaryQuery: "glossário de live"
 related:
+  - help_first_stream
+  - guide_best_obs_settings
+  - guide_what_is_multistream
   - guide_protect_stream_key
-  - guide_copy_vs_transcode
-  - guide_resolution_and_fps
 sources:
-  - title: YouTube live encoder settings
+  - title: "Broadcasting Guidelines, Twitch"
     kind: official
-    url: https://support.google.com/youtube/answer/2853702?hl=en
-    reviewedAt: 2026-08-01
-  - title: YouTube stream settings and keys
+    url: https://help.twitch.tv/s/article/broadcasting-guidelines
+    reviewedAt: 2026-12-28
+  - title: "Choose live encoder settings, bitrates, and resolutions, YouTube Help"
     kind: official
-    url: https://support.google.com/youtube/answer/9854503?hl=en
-    reviewedAt: 2026-08-01
-  - title: Enhanced RTMP specification
-    kind: primary
-    url: https://github.com/veovera/enhanced-rtmp/blob/main/docs/enhanced/enhanced-rtmp-v2.md
-    reviewedAt: 2026-08-01
-  - title: Corneta platform catalog
+    url: https://support.google.com/youtube/answer/2853702
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Hardware encoding, OBS"
+    kind: official
+    url: https://obsproject.com/kb/hardware-encoding
+    reviewedAt: 2026-12-28
+  - title: "Browser source, OBS"
+    kind: official
+    url: https://obsproject.com/kb/browser-source
+    reviewedAt: 2026-12-28
+  - title: "Corneta interface words"
     kind: internal
-    repoPath: src/lib/platforms.ts
-    reviewedAt: 2026-09-07
-images:
-  - baseName: corneta-platform-key-setup
-    alt: "Configuração de uma plataforma na Corneta com URL de ingestão, campo de stream key e teste do servidor."
-    caption: "URL de ingestão e stream key trabalham juntas, mas não são a mesma coisa."
+    repoPath: docs/VOICE-AND-TONE.md
+    reviewedAt: 2026-12-28
+images: []
 ---
 
-## O caminho de uma live
+Toda live faz o mesmo caminho. Cada palavra estranha é um pedaço dele.
 
-O OBS **codifica** áudio e vídeo, envia pelo **RTMP ou RTMPS** para um servidor de **ingestão**, e a plataforma distribui versões para quem assiste. No multistream local, a Corneta recebe um sinal e abre esse caminho para cada destino.
+<Drawing name="obs-path" />
 
-<ContentImage baseName="corneta-platform-key-setup" />
+## A imagem
 
-## Termos de conexão
+<Words bare names="resolution fps bitrate cbr keyframe vertical">
 
-### RTMP
+- **Resolução** O tamanho da imagem, em pontos. 1080p tem 1920 por 1080. 720p tem menos da metade dos pontos.
+- **FPS** Quantas imagens passam por segundo. Com 60, o movimento fica liso. Com 30, jogo rápido fica menos fluido.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+- **CBR** Um bitrate sempre igual, do começo ao fim. É o que as plataformas pedem.
+- **Keyframe (quadro-chave)** Uma imagem inteira, mandada de tempos em tempos. Entre uma e outra vai só o que mudou.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
 
-Protocolo muito usado para levar áudio, vídeo e dados do encoder até a plataforma. Ele descreve o transporte; não é a qualidade da imagem.
+</Words>
 
-### RTMPS
+### Bitrate, resolução e FPS andam juntos
 
-RTMP protegido por TLS. Criptografa o trecho entre seu encoder e o servidor. Sempre prefira quando a plataforma oferecer.
+O mesmo bitrate rende menos quando a imagem é maior ou quando passam mais imagens por segundo:
 
-### Ingest ou ingestão
+<Drawing name="same-paint" />
 
-Servidor que recebe sua live. A **URL de ingestão** informa o endereço; a **stream key** informa qual canal deve receber o sinal.
+### A diferença entre 30 e 60 FPS
 
-### Stream key
+<Drawing name="fps-side-by-side" />
 
-Segredo que autoriza a transmissão. Trate como senha: não mostre em print, vídeo, log ou diagnóstico.
+### Pra que serve o keyframe
 
-## Termos de imagem
+Quem entra no meio da live só vê a imagem quando chega a próxima inteira:
 
-### Resolução
+<Drawing name="keyframes" />
 
-Quantidade de pixels do quadro, como 1280×720 ou 1920×1080. Mais pixels só viram mais detalhe quando bitrate e encoder acompanham.
+Pra escolher os números, veja [resolução e FPS](/guides/quality/resolution-and-fps) e [o bitrate de cada plataforma](/guides/quality/twitch-youtube-kick-bitrate).
 
-### FPS
+## Quem prepara a imagem
 
-Quadros por segundo. 60 FPS deixam movimento mais fluido, mas dobram o volume de quadros em relação a 30 FPS.
+<Words bare names="obs scene source browser encoder preset gpu cpu codec copy redo">
 
-### Bitrate
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Fonte** Cada peça de uma cena do OBS: o jogo, a câmera, uma imagem.
+- **Fonte Navegador** Um site dentro do OBS. É por ela que o chat e os alertas entram na live.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+- **Predefinição (preset)** O quanto o codificador capricha. Mais capricho, mais trabalho pro PC.
+- **Placa de vídeo (GPU)** A peça do PC que desenha o jogo. Quase todas têm uma parte só pra comprimir vídeo.
+- **Processador (CPU)** A peça do PC que faz as contas do jogo e dos programas.
+- **H.264, HEVC e AV1** Três jeitos de comprimir vídeo. H.264 é aceito em todo lugar. Os outros rendem mais, mas poucas plataformas aceitam.
+- **Copiar (mandar igual)** Mandar o vídeo do jeito que saiu do OBS. Não pesa no PC nem perde qualidade.
+- **Refazer (recodificar)** Abrir o vídeo e comprimir de novo, pra mudar o tamanho ou o formato. Usa o PC e perde um pouco de qualidade.
 
-Quantidade de dados enviada por segundo. Em live, costuma aparecer em kbps ou Mbps. Somar bitrates de saída ajuda a estimar upload; não mede sozinho a qualidade final.
+</Words>
 
-### Keyframe
+### Copiar ou refazer
 
-Quadro completo usado como ponto de referência. Entre eles, o encoder descreve mudanças. Twitch, YouTube e Kick normalmente trabalham com intervalo de 2 segundos.
+<Drawing name="copy-or-remake" />
 
-### CBR
+Pra ir mais fundo, veja [qual codificador usar](/guides/quality/live-stream-encoders) e [quando vale refazer a imagem](/guides/quality/copy-vs-transcode).
 
-Controle que tenta manter bitrate constante. É o padrão recomendado pelas principais plataformas para ingestão ao vivo.
+## O caminho até a plataforma
 
-## Termos de processamento
+<Words bare names="upload server url key rtmp port multistream cloud">
 
-### Encoder
+- **Upload (subida)** A velocidade com que a sua internet manda dados pra fora. É ela que leva a live.
+- **Servidor** O endereço pra onde o vídeo vai.
+- **URL** Um endereço de internet, como o de um site.
+- **Chave de transmissão** A senha que deixa um programa transmitir no seu canal. Cada plataforma tem a dela.
+- **RTMP** O jeito comum de mandar vídeo ao vivo de um programa pra outro. O RTMPS faz o mesmo, com proteção no caminho.
+- **Porta** A entrada numerada por onde um programa recebe dados. Só um programa usa cada uma por vez.
+- **Multistream** A mesma live em mais de uma plataforma ao mesmo tempo. Também chamam de simulcast.
+- **Serviço na nuvem** Um site que recebe a sua live uma vez e copia pras outras plataformas.
 
-Transforma quadros e áudio em um fluxo comprimido. Pode usar CPU, como x264, ou hardware dedicado, como NVENC, QSV e AMF.
+</Words>
 
-### Codec
+### Servidor e chave
 
-Regra de compressão usada pelo encoder, como H.264, HEVC ou AV1. Encoder é quem executa; codec é o formato do trabalho.
+O servidor diz pra onde o vídeo vai. A chave diz de quem é o canal:
 
-### Copy ou passthrough
+<Drawing name="server-and-key" />
 
-Copia o fluxo já codificado sem recriar o vídeo. Economiza CPU e GPU, mas preserva resolução, FPS, bitrate e orientação recebidos.
+### Do seu PC ou pela nuvem
 
-### Transcode
+<Drawing name="one-upload-each" />
 
-Decodifica e codifica outra versão. Permite mudar resolução, FPS, bitrate ou enquadramento, mas custa processamento e pode perder qualidade.
+Pra ir mais fundo, veja [quanto upload precisa](/guides/quality/multistream-upload-speed) e [como proteger a chave](/guides/security/protect-stream-key).
 
-### Relay
+## Quando algo vai mal
 
-Intermediário que recebe um fluxo e encaminha para outro lugar. Pode ser local, como a Corneta, ou na nuvem, como serviços de restream.
+<Words bare names="lost delay log">
 
-## Termos de diagnóstico
+- **Quadro perdido** Uma imagem que não chegou, ou que não ficou pronta a tempo. Muitas seguidas viram uma travada.
+- **Atraso** O tempo entre você fazer algo e a pessoa ver na live.
+- **Log** O diário de um programa: o que ele fez e a que horas.
 
-### Dropped frames
+</Words>
 
-Quadros que não chegaram ao destino por problema de rede. No OBS, não confunda com quadros ignorados por renderização ou codificação.
+### Onde um quadro se perde
 
-### Render lag
+<Drawing name="assembly-line" />
 
-O OBS não conseguiu montar os quadros a tempo, geralmente por falta de recurso de GPU ou cena pesada.
+Pra resolver, veja [quadros perdidos](/guides/quality/dropped-frames) e [por que a live trava](/guides/quality/why-stream-lags).
 
-### Encoding lag
+## Pra live ser encontrada
 
-O encoder não terminou os quadros no prazo. Pode indicar CPU, GPU, preset ou sessões demais.
+<Words bare names="tag category cover">
 
-Quando um contador piorar, use a árvore de [dropped frames, renderização e codificação](/guides/quality/dropped-frames) antes de trocar tudo ao mesmo tempo.
+- **Tags** Palavras curtas que você põe na live pra ela ser achada por quem procura aquele assunto.
+- **Categoria** O jogo ou o assunto da live. É por ela que muita gente descobre canal novo.
+- **Capa (miniatura)** A imagem que a pessoa vê na lista de vídeos antes de clicar.
+
+</Words>
+
+<Drawing name="one-title" />
+
+## Durante a live e depois dela
+
+<Words bare names="overlay moment clip vod loudness websocket qr vault backup">
+
+- **Overlay** O que aparece por cima do jogo na live: chat, alerta, contador.
+- **Momento** Uma marca que você faz na hora, pra achar aquele trecho depois.
+- **Corte (clipe)** Um pedaço curto da live, separado pra postar.
+- **VOD** O vídeo da live que fica guardado no canal depois que ela acaba.
+- **Volume percebido (LUFS)** O quanto o som parece alto pra quem ouve. -14 é mais alto que -18.
+- **Controle remoto do OBS (WebSocket)** O que deixa outro programa trocar de cena e começar a transmissão no OBS. Já vem instalado, só precisa ser ligado.
+- **Código QR** O quadrado que a câmera do celular lê pra abrir um endereço.
+- **Cofre do sistema** O lugar do Windows, do Mac ou do Linux que guarda senhas com proteção.
+- **Backup** Uma cópia guardada à parte, pra voltar atrás se precisar.
+
+</Words>
+
+## No chat
+
+<Words bare names="raid sub mod emote bits">
+
+- **Raid** Quando um canal termina a live e leva a plateia dele pra outro.
+- **Sub** Quem paga por mês pra apoiar um canal da Twitch ou da Kick. No YouTube, o nome é membro.
+- **Mod (moderador)** Pessoa de confiança que cuida do chat: apaga mensagem e bane quem passa do limite.
+- **Emote** A figurinha que as pessoas mandam no meio do texto do chat.
+- **Bits e Super Chat** Dinheiro que a pessoa manda junto com a mensagem. Bits é na Twitch, Super Chat é no YouTube.
+
+</Words>
+
+<Drawing name="one-chat" />
+
+## Perguntas comuns
+
+<Faq>
+
+### Bitrate e resolução são a mesma coisa?
+
+Não. A resolução é o tamanho da imagem. O bitrate é quanto vídeo sai por segundo pra preencher essa imagem.
+
+### Qual a diferença entre codec e codificador?
+
+O codec é o jeito de comprimir, como o H.264. O codificador é quem faz o trabalho, como o NVENC, da placa NVIDIA.
+
+### 6.000 kbps e 6 Mbps são iguais?
+
+São. 1 Mbps é o mesmo que 1.000 kbps.
+
+### Live, stream e transmissão são a mesma coisa?
+
+Na prática, sim. São nomes pro vídeo que vai ao ar na hora em que acontece.
+
+</Faq>

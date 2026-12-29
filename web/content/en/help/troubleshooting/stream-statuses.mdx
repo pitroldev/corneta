@@ -1,8 +1,8 @@
 ---
 contentId: help_stream_statuses_en
-title: "What Waiting, Reconnecting, Paused and Error mean in Corneta"
-description: "Learn what each status on Corneta's Live screen means, from Waiting to Error, and what to do when a destination never reaches LIVE."
-summary: "Each status tells you where the signal stopped. Waiting looks at the input; Connecting and Reconnecting look at the platform; Paused and BE RIGHT BACK are states you control. With the account connected, the platform itself confirms the live on the destination's row."
+title: "What each notice on the Live screen means and what to do"
+description: "On air, reconnecting, paused, off the air, losing picture. See what's going on in each case, whether viewers notice and whether you need to act."
+summary: "Green means everything is fine. Yellow means Corneta is handling it, or that it's worth a look. Red means it needs you. Each platform has its own notice, so one that drops doesn't take the others down."
 locale: en
 collection: help
 kind: troubleshooting
@@ -10,83 +10,145 @@ category: troubleshooting
 slug: stream-statuses
 translationKey: stream-statuses
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-01
-productVersion: 0.18.0
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: Corneta stream status waiting reconnecting
+primaryQuery: "what does reconnecting mean on a live stream"
 related:
   - help_platform_reconnecting_en
-  - help_brb_screen_en
-  - help_obs_not_found_en
+  - help_live_screen_en
+  - guide_black_screen_no_sound_en
+  - guide_best_obs_settings_en
 sources:
-  - title: Corneta engine state policy
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/engine_policy.rs
-    reviewedAt: 2026-11-15
-  - title: Corneta ingest server recovery and platform checks
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Live rows"
     kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta platform warning fixes
+    repoPath: src/screens/golive/LiveRows.tsx
+    reviewedAt: 2026-12-28
+  - title: "Platform checks"
     kind: internal
     repoPath: src/lib/platformCheck.ts
-    reviewedAt: 2026-11-15
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-first-live-checklist-en
-    alt: "Live screen with the platforms, OBS, internet and safety nets indicators."
-    caption: "The indicators show what's still missing before the destinations move to Connecting."
+  - baseName: corneta-live-states-en
+    alt: "Five platforms in five states: on air, reconnecting, paused, off the air with a refused key, and connecting."
+  - baseName: corneta-live-losing-en
+    alt: "Twitch warning that it is losing picture and YouTube warning that the picture may freeze, with the Fix button."
+  - baseName: corneta-live-obs-gone-en
+    alt: "Strip saying OBS stopped sending the picture, with the platforms on BE RIGHT BACK and the button that makes OBS stream again."
 ---
 
-## The status map
+Each platform has a row on the **Live** screen, and its color already tells you whether all is well.
 
-| Status            | What's happening                                  | What to do                                                       |
-| ----------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| **Waiting**       | Corneta hasn't received a signal yet              | check the address and start streaming in your streaming software |
-| **Connecting**    | the output is opening a session with the platform | wait; if it doesn't change, test the key and server              |
-| **LIVE**          | the platform is receiving media                   | keep an eye on bitrate and dropped frames                        |
-| **Reconnecting**  | the output dropped and is trying to come back     | investigate only the affected destination                        |
-| **Paused**        | you stopped that destination                      | use **Resume** when you want it back                             |
-| **BE RIGHT BACK** | the protection screen replaced the signal         | check whether it was a manual pause or OBS dropping out          |
-| **Error**         | the attempt stopped with a known cause            | open the message and use **Try again** after the fix             |
+<Drawing name="four-colors" />
 
-<ContentImage baseName="corneta-first-live-checklist-en" />
+<Words names="obs bitrate keyframe fps">
 
-## The platform confirms it too
+- **OBS** The free program that builds the picture of your stream: it puts the game, the camera and the microphone together.
+- **Bitrate** How much video goes out per second. More bitrate looks better and uses more internet. 6,000 kbps is the same as 6 Mbps.
+- **Keyframe** A whole picture, sent every now and then. Between one and the next, only what changed goes out.
+- **FPS** How many pictures go by per second. At 60, movement looks smooth. At 30, fast games look less fluid.
 
-With your Twitch, Kick or YouTube account connected in Corneta, a destination that's **LIVE** gets a line with what the platform itself sees:
+</Words>
 
-- **"Twitch confirms you're live"**: the live shows up on the connected account's channel.
-- **"YouTube confirms you're live but warns: …"**: the live arrived, but the platform recommends a change, such as a 2-second keyframe interval. The live carries on, and the line shows how to fix it.
-- **"Kick doesn't show you live yet. Check the key and the channel."**: Corneta is sending, but the connected account's channel doesn't show the live. Check that the destination's key belongs to that same channel.
+On screen, they look like this:
 
-When the warning is about a setting, such as keyframes, bitrate, frame rate, resolution or audio, the line shows **Fix it now**. Corneta starts re-encoding just that destination until the live ends, with its preset's keyframes, bitrate and frame rate. The destination spends a few seconds in **Reconnecting**, and the PC uses more GPU or CPU. After that, the line says Corneta re-encodes the destination until the live ends; on YouTube, the warning can take a few minutes to clear. To keep it from coming back next time, open **How to avoid it in OBS**: the line shows where to change the setting in OBS. If Corneta already re-encodes the destination, the line asks you to adjust its preset in **Quality**. A connection warning, such as a slow upload, has no such button, because re-encoding doesn't fix the network.
+<ContentImage baseName="corneta-live-states-en" />
 
-The first check goes out about 20 seconds after the destination reaches **LIVE**. The warning that the live doesn't show up only comes after 45 seconds, because platforms take a while to list a new live. After that, Corneta asks again every 30 seconds on Twitch and Kick and every 5 minutes on YouTube, which limits checks with a quota. That's why, on YouTube, the line can take a few minutes to change after a fix. If the destination reconnects, the count starts over.
+<Pins>
 
-The line doesn't show up without a connected account, or when there are two destinations on the same platform, because the account shows a single channel.
+1. The platform is getting your stream.
+2. The connection dropped, and Corneta is connecting again.
+3. You paused just this one.
+4. It stopped and needs you. The reason is written below it.
+5. It's opening the connection.
 
-## If the ingest server crashes
+</Pins>
 
-The ingest server is the part of Corneta that receives the OBS signal on your PC. If it crashes mid-stream, Corneta brings it back on its own: the destinations spend a few seconds in **Reconnecting**, OBS reconnects and the live carries on. With BE RIGHT BACK turned on, viewers see the BE RIGHT BACK screen in the meantime. Corneta and the paired phone say **The ingest server is back**. The output that builds the BE RIGHT BACK screen also comes back on its own if it crashes.
+## What to do in each case
 
-If the ingest server crashes three times within two minutes, the live ends in **Error** with the message "The ingest server crashed — try again." Start the live again. If it happens again, ask for help with the safe diagnostics file, as explained below.
+| Notice                                 | Viewers see                | What to do                                                                                         |
+| -------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
+| **waiting for the picture**            | Nothing yet                | Start streaming in OBS                                                                             |
+| **connecting…**                        | Nothing yet                | Wait about 25 seconds                                                                              |
+| **on air**                             | Your stream                | Nothing                                                                                            |
+| **reconnecting…**                      | A frozen or loading stream | Wait. If it lasts over a minute, [find the reason](/en/help/troubleshooting/platform-reconnecting) |
+| **on a break** or **on BE RIGHT BACK** | The pause screen           | Press **I'm back!** whenever you want                                                              |
+| **paused**                             | A frozen stream            | Press **Bring this one back**                                                                      |
+| **off the air**                        | Nothing                    | Read the reason and press **Try again**                                                            |
+| **ended by the platform**              | The end of the stream      | Start a new stream there                                                                           |
 
-## Waiting doesn't mean OBS is disconnected from the WebSocket
+A round seal instead of the ✓ means the platform itself confirmed that you're live. It shows up when the account is connected.
 
-The WebSocket lets Corneta set up and control OBS. The video signal arrives over local RTMP. The OBS button can show **Set up** while Corneta keeps waiting, because OBS hasn't started streaming yet.
+## When the row turns yellow
 
-## When to ask for help
+<ContentImage baseName="corneta-live-losing-en" />
 
-Write down the exact status, the affected platform and the message shown. If there's an error ID or operation ID, copy it as text.
+<Pins>
 
-Never share your stream key, WebSocket password, token, local path or a screenshot with a credential. Use [export safe diagnostics](/en/help/reports-and-data/export-safe-diagnostic).
+1. It's losing frames right now. It's almost always the internet.
+2. The platform got your stream and complained about something.
+
+</Pins>
+
+**Fix it** corrects the picture for that platform only. It drops for a few seconds and comes back. To keep it from happening again, change this in OBS:
+
+| The platform said                   | Change in OBS                  |
+| ----------------------------------- | ------------------------------ |
+| **the picture may freeze**          | Keyframe interval at 2 seconds |
+| **the picture may look blurry**     | A higher bitrate               |
+| **the picture is too heavy for it** | A lower bitrate                |
+| **the fps isn't what it asks for**  | 30 or 60 FPS                   |
+| **the sound may cut out**           | Audio at 48 kHz and 160 kbps   |
+
+[Where each of these settings is](/en/guides/quality/best-obs-settings).
+
+## When the notice is at the top
+
+<ContentImage baseName="corneta-live-obs-gone-en" />
+
+<Pins>
+
+1. Asks OBS to start streaming again.
+
+</Pins>
+
+| Notice                                     | What happened                                                                                                          |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| **OBS stopped sending the picture.**       | OBS closed, froze or stopped streaming. The [pause screen](/en/help/streaming-software/brb-screen) comes in by itself. |
+| **Your stream is showing a black screen.** | OBS is sending a black picture. [How to fix it](/en/guides/operations/black-screen-no-sound).                          |
+| **Your stream picture is frozen.**         | The picture stopped changing. Look at your game capture or camera.                                                     |
+| **Your stream has no sound.**              | No audio is arriving. Check your mic and the game's sound.                                                             |
+
+The last three are off by default. They get it wrong sometimes, as in a very dark game. If you meant it, press **It's on purpose** and the notice goes away.
+
+## Common questions
+
+<Faq>
+
+### It says “on air” but “not showing on the channel yet”. What now?
+
+Give it a minute, because platforms take a while to list a new stream. If it stays, either [a click is missing on the platform's page](/en/help/platforms/streaming-keys-and-urls) or the key belongs to another channel. Check it in **Platforms**.
+
+### One dropped. Do I have to stop them all?
+
+No. Each platform has its own connection. Sort that one out and leave the others on air.
+
+### Viewer numbers are missing. Is that a problem?
+
+No. Some platforms don't share how many people are watching, and the row says **no viewer count**.
+
+</Faq>

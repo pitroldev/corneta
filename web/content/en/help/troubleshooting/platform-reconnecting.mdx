@@ -1,8 +1,8 @@
 ---
 contentId: help_platform_reconnecting_en
-title: "One platform keeps reconnecting while the others are fine"
-description: "Test the key, server, preset and route of the affected destination without taking down the platforms that are still live in your multistream."
-summary: "Pause only the platform that's reconnecting, test the server on its card and check the key, ingest and limits. If the others stay LIVE, don't restart the whole stream."
+title: "A platform keeps reconnecting: how to find out why"
+description: "See whether the problem is your internet, the key or the platform itself, and what to do in each case without taking the others off the air."
+summary: "First check whether it's one platform or all of them. All at once points to your internet. Just one points to its key or to the platform itself. Corneta keeps trying by itself, and the others stay on air while you sort it out."
 locale: en
 collection: help
 kind: troubleshooting
@@ -10,77 +10,162 @@ category: troubleshooting
 slug: platform-reconnecting
 translationKey: platform-reconnecting
 status: published
-publishedAt: 2026-10-24
+publishedAt: 2026-08-01
 intent: support
 author: Petro Cardoso
 reviewedBy: Petro Cardoso
-updatedAt: 2026-12-01
-reviewedAt: 2026-12-20
-productVersion: 0.20.1
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
 testedWith:
   - name: Corneta
-    version: 0.6.0
+    version: 0.21.0
     environment: Windows 11
 reviewIntervalDays: 90
 experimental: false
-primaryQuery: platform keeps reconnecting Corneta multistream
+primaryQuery: "stream keeps reconnecting on one platform"
 related:
-  - guide_one_platform_disconnected_en
   - help_stream_statuses_en
-  - help_export_safe_diagnostic_en
+  - guide_one_platform_disconnected_en
+  - help_test_upload_en
+  - help_streaming_keys_and_urls_en
 sources:
-  - title: Corneta independent target reconnect
+  - title: "Corneta product reference"
     kind: internal
-    repoPath: src-tauri/src/engine.rs
-    reviewedAt: 2026-12-20
-  - title: Corneta ingest server recovery and platform checks
-    kind: internal
-    repoPath: src-tauri/src/commands.rs
-    reviewedAt: 2026-12-01
-  - title: Corneta target stall and encoder fallback policy
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "How to stream on KICK.com, Kick Help Center"
+    kind: official
+    url: https://help.kick.com/en/articles/7066931-how-to-stream-on-kick-com
+    reviewedAt: 2026-12-28
+  - title: "Reconnection rules"
     kind: internal
     repoPath: src-tauri/src/engine_policy.rs
-    reviewedAt: 2026-11-15
-  - title: KICK OBS or Streamlabs not connecting
-    kind: official
-    url: https://help.kick.com/en/articles/14994318-obs-or-streamlabs-not-connecting-to-kick
-    reviewedAt: 2026-08-01
+    reviewedAt: 2026-12-28
 images:
-  - baseName: corneta-platform-destinations-en
-    alt: "Platforms screen with independent cards for Twitch, YouTube and Kick."
-    caption: "Run the test and the fix on the affected card; the other keys and outputs don't need to change."
+  - baseName: corneta-platform-open-en
+    alt: "Twitch open on the Platforms screen: key kept in the vault, change it, delete it, test the server and take it off the list."
+  - baseName: corneta-live-row-menu-en
+    alt: "YouTube's menu open on the Live screen: pause just this one, open the channel, its own title and tags, and the sending numbers."
+  - baseName: corneta-quality-adjust-en
+    alt: "Twitch open in the platform-by-platform list, with the choices to let Corneta decide, redo the picture or send it as is, and the picture score."
 ---
 
-## Isolate the destination
+Corneta tries again by itself, with no limit. You only need to act if the row doesn't go back to **on air** within a minute.
 
-1. On the **Live** screen, confirm that the other platforms are **LIVE**.
-2. Click **Pause** on the destination that keeps reconnecting.
-3. Open **Platforms**.
-4. On the affected card, click **Test the server**.
-5. Check the key and the URL in the platform's official dashboard.
-6. Review bitrate, codec, resolution and FPS in **Quality**.
-7. Go back to **Live** and click **Resume**.
+<Drawing name="reconnect-line" />
 
-<ContentImage baseName="corneta-platform-destinations-en" />
+<Words names="key server upload">
 
-## Pick the branch
+- **Stream key** The password that lets a program stream to your channel. Each platform has its own.
+- **Server** The address the video goes to.
+- **Upload** How fast your internet sends data out. It's what carries your stream.
 
-| Confirmation                                                              | Likely cause                               | Fix                                                      |
-| ------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
-| server test fails                                                         | route, DNS, firewall or ingest             | use an alternative official address                      |
-| authenticates, then drops                                                 | key or platform rule                       | reset the key and review the preset                      |
-| bitrate is over the limit                                                 | incompatible settings                      | lower only that destination                              |
-| official dashboard shows an incident                                      | platform unavailable                       | keep it paused and wait                                  |
-| all of them start dropping                                                | local upload                               | lower the total and test your network                    |
-| all of them reconnect together and **The ingest server is back** shows up | the ingest server crashed on your PC       | none; Corneta already brought it back                    |
-| Corneta says **The GPU encoder failed**                                   | the GPU encoder failed on that destination | none; Corneta switched to x264 until the live ends       |
-| the platform confirms the live but warns about something                  | settings outside its recommendation        | **Fix it now** on the destination's row, then adjust OBS |
-| the platform doesn't show the live yet                                    | key from another channel                   | use the key of the connected account's channel           |
+</Words>
 
-The connector tries to come back on its own: if the destination goes 15 seconds without sending anything, or 25 seconds without the platform finishing opening the connection, Corneta reconnects it. But repeated attempts don't fix an invalid credential. If you reset the key, change it in Corneta too.
+## Step by step
 
-With the platform's account connected, the destination's row says whether the platform itself confirms the live. See [what each status means](/en/help/troubleshooting/stream-statuses) to understand each warning.
+<Steps>
 
-## If that didn't fix it
+### See how many are reconnecting
 
-Write down the platform, the time, the previous status, the message and whether the server test passed. Export the safe diagnostics file. Never send a stream key, token or URL that carries a credential.
+- **All at the same time:** it's your internet. [Measure your upload](/en/help/quality/test-upload) and lower the quality.
+- **Just one:** keep going.
+
+<Drawing name="who-fell-together" />
+
+### Read the reason below its name
+
+| What it says                      | What it means                                                          |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| **Key rejected**                  | The key was changed on the platform, or it belongs to another account. |
+| **Address or key rejected**       | The server didn't recognize one of the two.                            |
+| **No connection to the platform** | Your PC couldn't reach its server.                                     |
+| **The connection dropped**        | It was working and got cut along the way.                              |
+
+### Test the server and the key
+
+<Where path="Platforms > Twitch" />
+
+<ContentImage baseName="corneta-platform-open-en" />
+
+<Pins>
+
+1. Paste the new key here.
+2. Deletes the saved key.
+3. Says whether your PC reaches the server.
+4. The server address is in here.
+5. Takes the platform off the list, along with its settings.
+
+</Pins>
+
+Changed the key? Go back to **Live** and press **Try again**. The others don't feel a thing.
+
+### If it's the platform, wait
+
+Check the status page of [Twitch](https://status.twitch.com) or [Kick](https://status.kick.com). If they're having trouble, nothing on your PC will fix it. To stop the attempts, pause just that one:
+
+<Where path="Live > ⋯" />
+
+<ContentImage baseName="corneta-live-row-menu-en" />
+
+<Pins>
+
+1. Open the options of that row.
+2. Pause just this one. The others stay on air.
+3. Opens the channel in your browser, so you can see how it looks there.
+4. Changes the title only there.
+
+</Pins>
+
+</Steps>
+
+## Most common reasons per platform
+
+| Platform                     | Check                                                           |
+| ---------------------------- | --------------------------------------------------------------- |
+| **Twitch**                   | The key changes when you change your account password.          |
+| **YouTube**                  | A channel's first stream can take up to 24 hours to be enabled. |
+| **Kick**                     | Title and category need to be filled in on the dashboard.       |
+| **Instagram** and **TikTok** | The key usually works for one stream only. Get another.         |
+
+## If something goes wrong
+
+<Fixes>
+
+### The test passes, but it keeps dropping
+
+The server answers, so look at the key. Copy it again from the platform's dashboard, with no space at the start or the end.
+
+### It always drops after a few minutes
+
+The video may be too heavy for that platform. On the **Quality** screen, lower only that one:
+
+<ContentImage baseName="corneta-quality-adjust-en" />
+
+<Pins>
+
+1. Opens that platform's options.
+2. Pick **Convert** and lower the Mbps.
+
+</Pins>
+
+### It comes back and drops all the time, only there
+
+A key used in two programs makes one kick the other out. Check whether OBS or another program is also sending to that platform.
+
+</Fixes>
+
+## Common questions
+
+<Faq>
+
+### Do viewers lose the stream?
+
+They see the picture stop and come back. On Twitch and Kick, it usually stays the same stream. On YouTube too, if you're back within an hour.
+
+### Why does Corneta take a few seconds to notice?
+
+It waits 15 seconds with nothing being sent before reconnecting. A short hiccup in your internet fixes itself before that.
+
+</Faq>

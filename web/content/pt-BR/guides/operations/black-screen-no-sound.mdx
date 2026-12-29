@@ -1,0 +1,188 @@
+---
+contentId: guide_black_screen_no_sound
+title: "Tela preta ou sem som na live: como achar a causa no OBS"
+description: "A live está preta ou muda? Descubra se é a captura, o envio ou quem assiste, e conserte o jogo, a webcam e o microfone no OBS, passo a passo."
+summary: "Olhe a prévia do OBS. Se ela também está preta, o OBS não enxerga o jogo. Ponha o jogo em janela sem borda, troque pra Captura de janela ou abra o OBS como administrador. Se a prévia está boa, comece a transmissão de novo. Sem som, veja se a barra do microfone mexe no Mixer de áudio."
+locale: pt-BR
+collection: guides
+kind: guide
+category: operations
+slug: black-screen-no-sound
+translationKey: black-screen-no-sound
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "tela preta no OBS"
+related:
+  - guide_why_stream_lags
+  - help_first_stream
+  - help_chat_over_game
+  - guide_best_obs_settings
+sources:
+  - title: "Game Capture Troubleshooting, OBS"
+    kind: official
+    url: https://obsproject.com/kb/game-capture-troubleshooting
+    reviewedAt: 2026-12-28
+  - title: "GPU Selection Guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/gpu-selection-guide
+    reviewedAt: 2026-12-28
+  - title: "macOS Permissions Guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/macos-permissions-guide
+    reviewedAt: 2026-12-28
+  - title: "Audio mixer guide, OBS"
+    kind: official
+    url: https://obsproject.com/kb/audio-mixer-guide
+    reviewedAt: 2026-12-28
+  - title: "Black, frozen and silent warnings"
+    kind: internal
+    repoPath: src/components/Protections.tsx
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-warnings-protection
+    alt: "Os três avisos de Proteções desligados: Tela preta, Imagem congelada e Sem som."
+  - baseName: corneta-warning-black-screen
+    alt: 'Aviso vermelho de tela preta em cima da live, com o botão "É de propósito".'
+---
+
+Comece por uma pergunta só: o que a prévia do OBS mostra?
+
+<Drawing name="black-where" />
+
+<Words names="obs source scene gpu encoder">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Fonte** Cada peça de uma cena do OBS: o jogo, a câmera, uma imagem.
+- **Cena** Uma tela montada no OBS. Dá pra ter uma com o jogo e outra só com a câmera.
+- **Placa de vídeo (GPU)** A peça do PC que desenha o jogo. Quase todas têm uma parte só pra comprimir vídeo.
+- **Codificador (encoder)** Quem comprime o vídeo pra ele caber na internet. Pode ser a placa de vídeo ou o processador.
+
+</Words>
+
+## A prévia também está preta
+
+Vá na ordem e pare quando a imagem aparecer.
+
+<Steps>
+
+### Ponha o jogo em janela sem borda
+
+Fica nas opções de vídeo do jogo. Na tela cheia, muitos jogos param de desenhar quando você sai deles, e a prévia fica preta só nessa hora. Pra tirar a dúvida, grave dez segundos jogando e assista.
+
+### Troque o tipo de captura
+
+<Drawing name="capture-choice" />
+
+Roblox, Counter-Strike 2 e Destiny 2 pedem a **Captura de janela**.
+
+### Abra o OBS como administrador
+
+No Windows, Call of Duty, Valorant e Genshin Impact precisam disso:
+
+<Drawing name="run-as-admin" />
+
+### Feche quem desenha por cima do jogo
+
+Contador de FPS, MSI Afterburner e RivaTuner atrapalham a captura.
+
+### No notebook, use a placa de vídeo principal
+
+Muitos notebooks têm duas placas de vídeo, e o OBS só enxerga o jogo que roda na mesma que ele.
+
+<Drawing name="two-gpus" />
+
+<Where
+  app="Windows"
+  path="Configurações > Sistema > Tela > Elementos gráficos"
+/>
+
+Com o OBS fechado, adicione ele à lista e escolha **Alto desempenho**. Só na **Captura de monitor** é o contrário: escolha **Economia de energia**.
+
+</Steps>
+
+<Callout tone="note" label="No Mac">
+
+O sistema bloqueia a captura até você liberar. Abra o menu **OBS Studio**, escolha **Revisar as permissões do aplicativo...** e libere a **Gravação de tela**.
+
+</Callout>
+
+## A prévia está boa, mas a live está preta
+
+O OBS enxerga o jogo, e o vídeo se perde no caminho.
+
+1. Interrompa a transmissão no OBS e comece de novo.
+2. Em **Configurações**, **Saída**, veja se o **Codificador de vídeo** diz H.264.
+3. Se está preta em uma plataforma só, [cuide dela sem parar as outras](/guides/multistream/one-platform-disconnected).
+
+## A live está sem som
+
+Fale no microfone e olhe o **Mixer de áudio** do OBS.
+
+<Drawing name="obs-mixer" />
+
+| O que você vê               | O que fazer                                                                 |
+| --------------------------- | --------------------------------------------------------------------------- |
+| A barra do microfone parada | Em **Configurações**, **Áudio**, escolha o microfone certo                  |
+| O alto-falante vermelho     | Clique nele                                                                 |
+| O jogo sem barra nenhuma    | Em **Configurações**, **Áudio**, escolha o seu fone em **Áudio do desktop** |
+| Som num ouvido só           | Em **Propriedades de áudio avançadas**, marque **Mono** no microfone        |
+
+## Receba um aviso se acontecer de novo
+
+A Corneta pode vigiar a imagem e o som enquanto você joga. Os três avisos vêm desligados.
+
+<Where path="Configurações > Proteções" />
+
+<ContentImage baseName="corneta-warnings-protection" />
+
+<Pins>
+
+1. Avisa se a imagem ficar toda preta.
+2. Avisa se a imagem parar de mexer.
+3. Avisa se o som sumir.
+
+</Pins>
+
+O aviso aparece na tela **Ao vivo**:
+
+<ContentImage baseName="corneta-warning-black-screen" />
+
+<Pins>
+
+1. Um jogo muito escuro pode dar alarme falso. Aperte aqui, e ele some.
+
+</Pins>
+
+## Perguntas comuns
+
+<Faq>
+
+### Por que a webcam fica preta?
+
+Quase sempre, outro programa está usando a câmera. Feche o Discord, o Zoom e o navegador, e abra o OBS de novo.
+
+### Por que o filme fica preto no OBS?
+
+É proteção contra cópia do serviço de vídeo. Não é defeito, e passar o filme na live exigiria autorização.
+
+### O JÁ VOLTO entra quando a tela fica preta?
+
+Sozinho, não. Pra Corneta, uma imagem preta ainda é imagem. Aperte **JÁ VOLTO** você mesmo, conserte a cena e volte.
+
+### O jogo aparece, mas do tamanho errado. E agora?
+
+Clique na fonte com o botão direito e abra **Transformar**. Escolha **Limpar transformação** e depois **Ajustar à tela**.
+
+</Faq>

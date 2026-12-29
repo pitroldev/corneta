@@ -1,0 +1,191 @@
+---
+contentId: help_recording_and_clips
+title: "Como gravar a live e cortar os melhores momentos"
+description: "Ligue a gravação, marque os momentos com um toque e salve os cortes deitados ou em pé, sem abrir um editor de vídeo. Tudo fica no seu PC."
+summary: "Em Configurações, Gravação, ligue Gravar o vídeo. Durante a live, aperte Marcar momento quando algo bom acontecer. No fim, a Corneta mostra os melhores trechos. Arraste as pontas, escolha deitado ou em pé e salve na sua pasta de vídeos."
+locale: pt-BR
+collection: help
+kind: help
+category: reports-and-data
+slug: recording-and-clips
+translationKey: recording-and-clips
+status: published
+publishedAt: 2026-12-28
+intent: support
+author: Petro Cardoso
+reviewedBy: Petro Cardoso
+updatedAt: 2026-12-28
+reviewedAt: 2026-12-28
+productVersion: 0.21.0
+testedWith:
+  - name: Corneta
+    version: 0.21.0
+    environment: Windows 11
+reviewIntervalDays: 90
+experimental: false
+primaryQuery: "como gravar a live e fazer cortes"
+related:
+  - guide_vertical_clips_from_stream
+  - help_post_live_report
+  - help_phone_deck
+  - help_shortcuts
+sources:
+  - title: "Corneta product reference"
+    kind: internal
+    repoPath: web/PRODUCT.md
+    reviewedAt: 2026-12-28
+  - title: "Clip export"
+    kind: internal
+    repoPath: src-tauri/src/clips.rs
+    reviewedAt: 2026-12-28
+  - title: "Recorder"
+    kind: internal
+    repoPath: src-tauri/src/recorder/domain.rs
+    reviewedAt: 2026-12-28
+images:
+  - baseName: corneta-recording-settings
+    alt: "Ajustes de Gravação: gravar vídeo e chat, guardar até 20 GB, escolher a pasta e testar por 5 segundos."
+  - baseName: corneta-clip-cutter
+    alt: "Cortador com a tira do vídeo, as duas pontas que arrastam o corte, os formatos deitado e em pé e o Salvar corte."
+  - baseName: corneta-clip-upright
+    alt: "Cortador no formato em pé: um quadro em volta da câmera, outro em volta do jogo e, à direita, o corte pronto pra celular com a câmera em cima."
+  - baseName: corneta-clip-several
+    alt: "Janela Cortes com a lista de cortes sugeridos, a prévia de um deles e o botão que salva todos de uma vez."
+---
+
+Grave a live e separe os melhores trechos sem abrir um editor de vídeo.
+
+<Drawing name="live-to-clip" />
+
+<Words names="obs clip moment vertical bitrate">
+
+- **OBS** O programa grátis que monta a imagem da live: junta o jogo, a câmera e o microfone.
+- **Corte (clipe)** Um pedaço curto da live, separado pra postar.
+- **Momento** Uma marca que você faz na hora, pra achar aquele trecho depois.
+- **Em pé e deitado** Em pé (9:16) é o formato do celular, como no TikTok. Deitado (16:9) é o da TV e do monitor.
+- **Bitrate (taxa de bits)** Quanto vídeo sai por segundo. Mais bitrate dá imagem melhor e usa mais internet. 6.000 kbps é o mesmo que 6 Mbps.
+
+</Words>
+
+## Passo a passo
+
+<Steps>
+
+### Ligue a gravação antes da live
+
+<Where path="Configurações > Gravação" />
+
+<ContentImage baseName="corneta-recording-settings" />
+
+<Pins>
+
+1. Grava o mesmo vídeo que sai do OBS.
+2. Grava o chat, pra rever junto com o vídeo.
+3. Quanto espaço usar. Quando enche, a mais antiga sai.
+4. Onde os vídeos ficam.
+5. Grava 5 segundos e toca, pra você ver que funciona.
+
+</Pins>
+
+### Marque os bons momentos ao vivo
+
+Aperte **Marcar momento** na tela **Ao vivo** ou no [celular](/help/during-the-stream/phone-deck). Esqueceu? Dá pra marcar depois, revendo a live. A Corneta também procura trechos em que o chat reagiu.
+
+### Corte quando a live acabar
+
+Na tela final, aperte **Cortar esses 3**. Ou abra a live em **Relatórios** e aperte a tesoura no momento que você quer.
+
+<ContentImage baseName="corneta-clip-cutter" />
+
+<Pins>
+
+1. Arraste pra mudar o começo.
+2. Arraste pra mudar o fim.
+3. Toca só o corte.
+4. Troca pra vídeo em pé, com a sua câmera em cima.
+5. Salva na pasta de vídeos do PC.
+
+</Pins>
+
+</Steps>
+
+## Onde o corte começa
+
+O ponto de partida depende do que gerou o momento. Você sempre pode arrastar as pontas.
+
+<Drawing name="clip-window" />
+
+## Corte em pé, pro celular
+
+TikTok, Reels e Shorts pedem vídeo em pé. A Corneta procura a sua câmera e monta as duas partes:
+
+<ContentImage baseName="corneta-clip-upright" />
+
+<Pins>
+
+1. Escolha **Em pé**.
+2. A sua câmera. Arraste pra acertar.
+3. O pedaço do jogo.
+4. Assim fica no celular.
+
+</Pins>
+
+[Passo a passo do corte em pé](/guides/operations/vertical-clips-from-stream).
+
+## Vários cortes de uma vez
+
+<ContentImage baseName="corneta-clip-several" />
+
+Marque os que valem a pena e salve todos juntos. Momentos muito próximos viram um corte só.
+
+## Quanto espaço a gravação ocupa
+
+A Corneta guarda o vídeo do OBS sem refazer, então o tamanho depende da taxa de bits que você usa lá.
+
+<Drawing name="space-per-live" />
+
+O limite de fábrica é 20 GB. As lives que você marcar com **Guardar** não são apagadas.
+
+## Se der errado
+
+<Fixes>
+
+### A gravação não começou
+
+Veja se o disco tem espaço. Com pouco espaço livre, a Corneta não começa a gravar. Aperte **Testar** pra confirmar que a pasta funciona.
+
+### O corte começou uns segundos antes
+
+Acontece com cortes feitos durante a live, com mais de 10 minutos ou de vídeo em HDR. Nesses casos a Corneta copia o vídeo sem refazer, e só dá pra cortar em pontos fixos.
+
+### O corte em pé não achou minha câmera
+
+Arraste o quadro até ela. Você também pode apertar **Procurar minha câmera** de novo.
+
+### O vídeo não toca no relatório
+
+Abra a pasta e toque em outro programa, como o VLC. O arquivo continua inteiro.
+
+</Fixes>
+
+## Perguntas comuns
+
+<Faq>
+
+### Gravar pesa no PC?
+
+Não. O vídeo já vem pronto do OBS, e a Corneta só escreve no disco.
+
+### Preciso gravar no OBS também?
+
+Não precisa. Grave no OBS só se quiser uma cópia com qualidade maior que a da live.
+
+### Dá pra cortar com a live no ar?
+
+Dá, só em vídeo deitado. O corte em pé espera a live acabar.
+
+### Alguma coisa sobe pra internet?
+
+Não. A gravação e os cortes ficam no seu PC até você postar.
+
+</Faq>

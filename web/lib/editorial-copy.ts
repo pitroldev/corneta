@@ -46,8 +46,8 @@ type EditorialCopy = {
   common: {
     breadcrumbLabel: string;
     categoriesLabel: string;
-    categoriesDescription: string;
-    latestTitle: string;
+    articlesTitle: string;
+    startLabel: string;
     readArticle: string;
     backToCollection: string;
     tableOfContents: string;
@@ -55,6 +55,9 @@ type EditorialCopy = {
     relatedTitle: string;
     downloadOptions: string;
     published: string;
+    updated: string;
+    sourcesTitle: string;
+    sourceChecked: string;
     productVersion: string;
     testedWith: string;
     readingTime: string;
@@ -69,6 +72,8 @@ type EditorialCopy = {
     zoomInLabel: string;
     zoomOutLabel: string;
     zoomFitLabel: string;
+    zoomPreviousLabel: string;
+    zoomNextLabel: string;
     articleKinds: Record<string, string>;
   };
 };
@@ -87,19 +92,25 @@ const COPY: Record<Locale, EditorialCopy> = {
       label: "Pesquisa",
       title: "O que você quer resolver?",
       description:
-        "Busque por OBS, upload, stream key, plataforma ou pela mensagem que apareceu.",
+        "Escreva o que aconteceu ou copie a mensagem que apareceu na tela.",
       inputLabel: "Buscar nos guias e na ajuda",
-      placeholder: "Ex.: live travando, configurar OBS...",
+      placeholder: "Ex.: live travando",
       submit: "Buscar",
       emptyTitle: "Procure pelo que aconteceu.",
       emptyDescription:
-        "Use poucas palavras. Você pode buscar por uma tela, uma configuração ou um sintoma.",
+        "Poucas palavras bastam, como “tela preta” ou “sem som”.",
       noResultsTitle: "Não achei isso por aqui.",
       noResultsDescription:
         "Tente menos palavras ou procure pelo nome que aparece na tela da Corneta.",
       all: "Tudo",
       forQuery: "para",
-      topics: ["OBS", "Upload", "Twitch", "YouTube"],
+      topics: [
+        "Tela preta",
+        "Live travando",
+        "Imagem borrada",
+        "Chave",
+        "Celular",
+      ],
       resultSingular: "resultado",
       resultPlural: "resultados",
     },
@@ -112,7 +123,7 @@ const COPY: Record<Locale, EditorialCopy> = {
           "Respostas da Central de ajuda da Corneta para resolver e voltar pra live.",
         title: "Resolva o problema e volte para a live.",
         description:
-          "Respostas diretas, verificações seguras e caminhos de diagnóstico para usar a Corneta.",
+          "Cada artigo mostra a tela e diz onde apertar. Procure pelo que aconteceu ou escolha um assunto.",
         emptyTitle: "Os primeiros artigos estão em revisão.",
         emptyDescription:
           "A estrutura já está pronta. Só publicaremos respostas testadas na versão indicada do produto.",
@@ -125,7 +136,7 @@ const COPY: Record<Locale, EditorialCopy> = {
           "Guias da Corneta para entender a live antes de apertar o botão.",
         title: "Entenda a live antes de apertar o botão.",
         description:
-          "Guias completos sobre multistream, OBS Studio, qualidade, operação e segurança.",
+          "Multistream, OBS, internet e qualidade de imagem, explicados com desenhos e palavras do dia a dia.",
         emptyTitle: "Os primeiros guias estão em produção.",
         emptyDescription:
           "Eles aparecerão aqui depois de teste técnico, revisão editorial e conferência das fontes.",
@@ -134,77 +145,86 @@ const COPY: Record<Locale, EditorialCopy> = {
     categories: {
       "getting-started": {
         title: "Primeiros passos",
-        description: "Instalação, primeira configuração e primeira live.",
+        description:
+          "Instalar, conectar as plataformas e fazer a primeira live.",
       },
       "streaming-software": {
-        title: "Software de transmissão",
-        description:
-          "OBS Studio, Streamlabs Desktop, XSplit e outros programas RTMP.",
+        title: "OBS e outros programas",
+        description: "Ligar o OBS, o Streamlabs e outros programas na Corneta.",
       },
       platforms: {
         title: "Plataformas",
         description:
-          "Contas, destinos, chaves e particularidades de cada serviço.",
+          "Entrar com a conta, achar a chave e mudar título, jogo e tags.",
       },
       quality: {
-        title: "Qualidade e desempenho",
-        description: "Upload, bitrate, encoder, resolução e carga da máquina.",
+        title: "Imagem, som e internet",
+        description:
+          "Quanto de internet precisa, que qualidade usar e o que cada número quer dizer.",
+      },
+      "during-the-stream": {
+        title: "Durante a live",
+        description:
+          "O que dá pra fazer com a live no ar, pelo PC, pelo celular e pelo teclado.",
       },
       "chat-and-alerts": {
         title: "Chat e alertas",
-        description: "Mensagens reunidas, moderação, notificações e overlays.",
+        description:
+          "Juntar os chats e pôr mensagens, alertas e contadores na tela.",
       },
       "reports-and-data": {
-        title: "Relatórios e dados",
+        title: "Relatórios e seus dados",
         description:
-          "Métricas, histórico, exportações e diagnóstico compartilhável.",
+          "Ver como foi a live, fazer cortes, trocar de PC e saber quais dados saem dele.",
       },
       troubleshooting: {
         title: "Solução de problemas",
         description:
-          "Árvores de diagnóstico para falhas antes, durante e depois da live.",
+          "A Corneta não acha o OBS, uma plataforma caiu ou apareceu um aviso.",
       },
       multistream: {
         title: "Multistream",
         description:
-          "Métodos, destinos, limites e decisões para transmitir em vários lugares.",
+          "Como transmitir em vários lugares ao mesmo tempo, e o que cada um pede.",
       },
       operations: {
-        title: "Operação da live",
+        title: "No dia da live",
         description:
-          "Fluxos práticos para acompanhar e proteger uma transmissão ao vivo.",
+          "Tela preta, live sem som, chat num monitor só e cortes pra depois.",
       },
       security: {
         title: "Segurança",
         description:
-          "Stream keys, RTMPS, privacidade e compartilhamento seguro.",
+          "Como proteger a chave da live e o que fazer se ela vazar.",
       },
       comparisons: {
         title: "Comparações",
         description:
-          "Escolhas testadas entre abordagens, ferramentas e configurações.",
+          "Programas e serviços lado a lado: preço, limites e pra quem serve cada um.",
       },
     },
     common: {
       breadcrumbLabel: "Caminho desta página",
-      categoriesLabel: "Encontre por assunto",
-      categoriesDescription:
-        "Escolha o ponto de partida mais próximo do que você quer configurar ou resolver.",
-      latestTitle: "Conteúdo publicado",
-      readArticle: "Ler conteúdo",
-      backToCollection: "Voltar para a coleção",
+      categoriesLabel: "Escolha um assunto",
+      articlesTitle: "Artigos deste assunto",
+      startLabel: "Comece por aqui",
+      readArticle: "Ler artigo",
+      backToCollection: "Ver todos os assuntos",
       tableOfContents: "Nesta página",
       tableOfContentsLabel: "Sumário do artigo",
       relatedTitle: "Continue por aqui",
       downloadOptions: "Todas as opções de download",
       published: "Publicado",
+      updated: "Atualizado",
+      sourcesTitle: "Fontes",
+      sourceChecked: "conferido em",
       productVersion: "Versão da Corneta",
       testedWith: "Testado com",
       readingTime: "Tempo de leitura",
       author: "Autoria",
       articleDetails: "Dados do artigo",
       experimentalNotice:
-        "Este fluxo pode mudar entre versões do produto. Confira abaixo a versão testada.",
+        "Ainda é um teste e pode mudar. Veja abaixo em qual versão foi conferido.",
       sourceLabel: "Fonte",
       sourceOriginal: "Editorial Corneta",
       sourceGenerated: "Ilustração gerada por IA",
@@ -213,6 +233,8 @@ const COPY: Record<Locale, EditorialCopy> = {
       zoomInLabel: "Aumentar zoom",
       zoomOutLabel: "Diminuir zoom",
       zoomFitLabel: "Ajustar",
+      zoomPreviousLabel: "Número anterior",
+      zoomNextLabel: "Próximo número",
       articleKinds: {
         guide: "Guia",
         help: "Ajuda",
@@ -233,20 +255,25 @@ const COPY: Record<Locale, EditorialCopy> = {
     search: {
       label: "Search",
       title: "What do you want to solve?",
-      description:
-        "Search for OBS, upload, stream keys, platforms, or the message you saw.",
+      description: "Type what happened, or copy the message you saw on screen.",
       inputLabel: "Search guides and help",
-      placeholder: "For example: stream stuttering, set up OBS...",
+      placeholder: "E.g. stream lags",
       submit: "Search",
       emptyTitle: "Search for what happened.",
       emptyDescription:
-        "Use a few words. You can search for a screen, a setting, or a symptom.",
+        "A few words are enough, like “black screen” or “no sound”.",
       noResultsTitle: "Nothing matched that search.",
       noResultsDescription:
         "Try fewer words or use the label shown in the Corneta interface.",
       all: "All",
       forQuery: "for",
-      topics: ["OBS", "Upload", "Twitch", "YouTube"],
+      topics: [
+        "Black screen",
+        "Stream lags",
+        "Blurry picture",
+        "Stream key",
+        "Phone",
+      ],
       resultSingular: "result",
       resultPlural: "results",
     },
@@ -259,7 +286,7 @@ const COPY: Record<Locale, EditorialCopy> = {
           "Answers from the Corneta help center to fix it and get back to your stream.",
         title: "Fix the problem and get back to your stream.",
         description:
-          "Direct answers, safe checks, and troubleshooting paths for using Corneta.",
+          "Every article shows the screen and tells you where to click. Search for what happened or pick a topic.",
         emptyTitle: "The first help articles are under review.",
         emptyDescription:
           "The foundation is ready. We will only publish answers tested against the stated product version.",
@@ -272,7 +299,7 @@ const COPY: Record<Locale, EditorialCopy> = {
           "Corneta guides to understand your stream before you press the button.",
         title: "Understand your stream before you press the button.",
         description:
-          "Complete guides to multistreaming, OBS Studio, quality, operations, and security.",
+          "Multistreaming, OBS, internet and picture quality, explained with drawings and everyday words.",
         emptyTitle: "The first guides are in production.",
         emptyDescription:
           "They will appear here after technical testing, editorial review, and source verification.",
@@ -281,77 +308,86 @@ const COPY: Record<Locale, EditorialCopy> = {
     categories: {
       "getting-started": {
         title: "Getting started",
-        description: "Installation, initial setup, and your first stream.",
+        description:
+          "Install it, connect your platforms and go live for the first time.",
       },
       "streaming-software": {
-        title: "Streaming software",
-        description:
-          "OBS Studio, Streamlabs Desktop, XSplit, and other RTMP apps.",
+        title: "OBS and other software",
+        description: "Connect OBS, Streamlabs and other software to Corneta.",
       },
       platforms: {
         title: "Platforms",
         description:
-          "Accounts, destinations, keys, and service-specific details.",
+          "Sign in, find your key and change the title, game and tags.",
       },
       quality: {
-        title: "Quality and performance",
+        title: "Picture, sound and internet",
         description:
-          "Upload, bitrate, encoders, resolution, and computer load.",
+          "How much internet you need, which quality to use and what each number means.",
+      },
+      "during-the-stream": {
+        title: "During the stream",
+        description:
+          "What you can do while live, from your PC, your phone and your keyboard.",
       },
       "chat-and-alerts": {
         title: "Chat and alerts",
         description:
-          "Unified messages, moderation, notifications, and overlays.",
+          "Bring the chats together and put messages, alerts and counters on screen.",
       },
       "reports-and-data": {
-        title: "Reports and data",
-        description: "Metrics, history, exports, and shareable diagnostics.",
+        title: "Reports and your data",
+        description:
+          "See how the stream went, make clips, change PCs and know what data leaves yours.",
       },
       troubleshooting: {
         title: "Troubleshooting",
         description:
-          "Decision trees for failures before, during, and after a stream.",
+          "Corneta can't find OBS, a platform dropped or a warning showed up.",
       },
       multistream: {
         title: "Multistreaming",
         description:
-          "Methods, destinations, limits, and multi-platform decisions.",
+          "How to stream to several places at once, and what each one asks for.",
       },
       operations: {
-        title: "Stream operations",
+        title: "On stream day",
         description:
-          "Practical workflows for monitoring and protecting a live stream.",
+          "Black screen, no sound, chat on a single monitor and clips for later.",
       },
       security: {
         title: "Security",
-        description: "Stream keys, RTMPS, privacy, and safe sharing.",
+        description:
+          "How to protect your stream key and what to do if it leaks.",
       },
       comparisons: {
         title: "Comparisons",
         description:
-          "Tested choices between approaches, tools, and configurations.",
+          "Software and services side by side: price, limits and who each one is for.",
       },
     },
     common: {
       breadcrumbLabel: "Breadcrumb",
-      categoriesLabel: "Browse by topic",
-      categoriesDescription:
-        "Choose the starting point closest to what you want to set up or solve.",
-      latestTitle: "Published content",
+      categoriesLabel: "Pick a topic",
+      articlesTitle: "Articles on this topic",
+      startLabel: "Start here",
       readArticle: "Read article",
-      backToCollection: "Back to collection",
+      backToCollection: "See all topics",
       tableOfContents: "On this page",
       tableOfContentsLabel: "Article table of contents",
       relatedTitle: "Keep reading",
       downloadOptions: "All download options",
       published: "Published",
+      updated: "Updated",
+      sourcesTitle: "Sources",
+      sourceChecked: "checked on",
       productVersion: "Corneta version",
       testedWith: "Tested with",
       readingTime: "Reading time",
       author: "Author",
       articleDetails: "Article details",
       experimentalNotice:
-        "This workflow can change between product versions. Check the tested version below.",
+        "This is still a test and can change. See below which version it was checked on.",
       sourceLabel: "Source",
       sourceOriginal: "Corneta editorial",
       sourceGenerated: "AI-generated illustration",
@@ -360,6 +396,8 @@ const COPY: Record<Locale, EditorialCopy> = {
       zoomInLabel: "Zoom in",
       zoomOutLabel: "Zoom out",
       zoomFitLabel: "Fit",
+      zoomPreviousLabel: "Previous number",
+      zoomNextLabel: "Next number",
       articleKinds: {
         guide: "Guide",
         help: "Help",
@@ -381,19 +419,25 @@ const COPY: Record<Locale, EditorialCopy> = {
       label: "Búsqueda",
       title: "¿Qué quieres resolver?",
       description:
-        "Busca por OBS, subida, clave de transmisión, plataforma o por el mensaje que apareció.",
+        "Escribe lo que pasó o copia el mensaje que apareció en la pantalla.",
       inputLabel: "Buscar en las guías y en la ayuda",
-      placeholder: "Ej.: el stream se traba, configurar OBS...",
+      placeholder: "Ej.: se traba",
       submit: "Buscar",
       emptyTitle: "Busca lo que pasó.",
       emptyDescription:
-        "Usa pocas palabras. Puedes buscar una pantalla, un ajuste o un síntoma.",
+        "Bastan pocas palabras, como “pantalla negra” o “sin sonido”.",
       noResultsTitle: "No encontré eso por aquí.",
       noResultsDescription:
         "Prueba con menos palabras o busca el nombre que aparece en la pantalla de Corneta.",
       all: "Todo",
       forQuery: "para",
-      topics: ["OBS", "Subida", "Twitch", "YouTube"],
+      topics: [
+        "Pantalla negra",
+        "Se traba",
+        "Imagen borrosa",
+        "Clave",
+        "Teléfono",
+      ],
       resultSingular: "resultado",
       resultPlural: "resultados",
     },
@@ -406,7 +450,7 @@ const COPY: Record<Locale, EditorialCopy> = {
           "Respuestas del centro de ayuda de Corneta para resolverlo y volver al stream.",
         title: "Resuelve el problema y vuelve al stream.",
         description:
-          "Respuestas directas, comprobaciones seguras y caminos de diagnóstico para usar Corneta.",
+          "Cada artículo muestra la pantalla y dice dónde hacer clic. Busca lo que pasó o elige un tema.",
         emptyTitle: "Los primeros artículos están en revisión.",
         emptyDescription:
           "La estructura ya está lista. Solo publicaremos respuestas probadas en la versión indicada del producto.",
@@ -419,7 +463,7 @@ const COPY: Record<Locale, EditorialCopy> = {
           "Guías de Corneta para entender el stream antes de apretar el botón.",
         title: "Entiende el stream antes de apretar el botón.",
         description:
-          "Guías completas sobre multistream, OBS Studio, calidad, operación y seguridad.",
+          "Multistream, OBS, internet y calidad de imagen, explicados con dibujos y palabras de todos los días.",
         emptyTitle: "Las primeras guías están en producción.",
         emptyDescription:
           "Aparecerán aquí después de la prueba técnica, la revisión editorial y la verificación de las fuentes.",
@@ -428,79 +472,86 @@ const COPY: Record<Locale, EditorialCopy> = {
     categories: {
       "getting-started": {
         title: "Primeros pasos",
-        description: "Instalación, primera configuración y primer stream.",
+        description:
+          "Instalar, conectar las plataformas y hacer el primer stream.",
       },
       "streaming-software": {
-        title: "Software de transmisión",
-        description:
-          "OBS Studio, Streamlabs Desktop, XSplit y otros programas RTMP.",
+        title: "OBS y otros programas",
+        description: "Conectar OBS, Streamlabs y otros programas a Corneta.",
       },
       platforms: {
         title: "Plataformas",
         description:
-          "Cuentas, destinos, claves y particularidades de cada servicio.",
+          "Entrar con tu cuenta, encontrar la clave y cambiar título, juego y etiquetas.",
       },
       quality: {
-        title: "Calidad y rendimiento",
+        title: "Imagen, sonido e internet",
         description:
-          "Subida, bitrate, codificador, resolución y carga del equipo.",
+          "Cuánto internet necesitas, qué calidad usar y qué quiere decir cada número.",
+      },
+      "during-the-stream": {
+        title: "Durante el stream",
+        description:
+          "Qué puedes hacer en vivo desde tu PC, tu teléfono y tu teclado.",
       },
       "chat-and-alerts": {
         title: "Chat y alertas",
         description:
-          "Mensajes reunidos, moderación, notificaciones y overlays.",
+          "Juntar los chats y poner mensajes, alertas y contadores en pantalla.",
       },
       "reports-and-data": {
-        title: "Informes y datos",
+        title: "Informes y tus datos",
         description:
-          "Métricas, historial, exportaciones y diagnóstico para compartir.",
+          "Ver cómo fue el stream, hacer clips, cambiar de PC y saber qué datos salen.",
       },
       troubleshooting: {
         title: "Solución de problemas",
         description:
-          "Árboles de diagnóstico para fallas antes, durante y después del stream.",
+          "Corneta no encuentra OBS, una plataforma se cayó o apareció un aviso.",
       },
       multistream: {
         title: "Multistream",
         description:
-          "Métodos, destinos, límites y decisiones para transmitir en varios lugares.",
+          "Cómo transmitir en varios lugares a la vez, y qué pide cada uno.",
       },
       operations: {
-        title: "Operación del stream",
+        title: "El día del stream",
         description:
-          "Flujos prácticos para seguir y proteger una transmisión en vivo.",
+          "Pantalla negra, stream sin sonido, chat en un solo monitor y clips para después.",
       },
       security: {
         title: "Seguridad",
         description:
-          "Claves de transmisión, RTMPS, privacidad y cómo compartir sin riesgos.",
+          "Cómo proteger la clave de transmisión y qué hacer si se filtra.",
       },
       comparisons: {
         title: "Comparaciones",
         description:
-          "Elecciones probadas entre enfoques, herramientas y configuraciones.",
+          "Programas y servicios lado a lado: precio, límites y para quién es cada uno.",
       },
     },
     common: {
       breadcrumbLabel: "Ruta de esta página",
-      categoriesLabel: "Busca por tema",
-      categoriesDescription:
-        "Elige el punto de partida más cercano a lo que quieres configurar o resolver.",
-      latestTitle: "Contenido publicado",
+      categoriesLabel: "Elige un tema",
+      articlesTitle: "Artículos de este tema",
+      startLabel: "Empieza por aquí",
       readArticle: "Leer artículo",
-      backToCollection: "Volver a la colección",
+      backToCollection: "Ver todos los temas",
       tableOfContents: "En esta página",
       tableOfContentsLabel: "Índice del artículo",
       relatedTitle: "Sigue por aquí",
       downloadOptions: "Todas las opciones de descarga",
       published: "Publicado",
+      updated: "Actualizado",
+      sourcesTitle: "Fuentes",
+      sourceChecked: "revisado el",
       productVersion: "Versión de Corneta",
       testedWith: "Probado con",
       readingTime: "Tiempo de lectura",
       author: "Autoría",
       articleDetails: "Datos del artículo",
       experimentalNotice:
-        "Este flujo puede cambiar entre versiones del producto. Revisa abajo la versión probada.",
+        "Todavía es una prueba y puede cambiar. Mira abajo en qué versión se revisó.",
       sourceLabel: "Fuente",
       sourceOriginal: "Editorial Corneta",
       sourceGenerated: "Ilustración generada por IA",
@@ -509,6 +560,8 @@ const COPY: Record<Locale, EditorialCopy> = {
       zoomInLabel: "Acercar",
       zoomOutLabel: "Alejar",
       zoomFitLabel: "Ajustar",
+      zoomPreviousLabel: "Número anterior",
+      zoomNextLabel: "Número siguiente",
       articleKinds: {
         guide: "Guía",
         help: "Ayuda",
@@ -530,17 +583,6 @@ export function editorialCategoryCopy(locale: Locale, category: string) {
       description: "",
     }
   );
-}
-
-const ARTICLE_COUNT: Record<Locale, readonly [one: string, many: string]> = {
-  "pt-BR": ["artigo", "artigos"],
-  en: ["article", "articles"],
-  es: ["artículo", "artículos"],
-};
-
-export function editorialCount(locale: Locale, count: number) {
-  const [one, many] = ARTICLE_COUNT[locale];
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 export function formatEditorialDate(locale: Locale, isoDate: string) {
