@@ -4011,14 +4011,14 @@
           "src": "/images/editorial/phone/corneta-phone-qr-en.webp",
           "width": 1184,
           "height": 880,
-          "bytes": 17762
+          "bytes": 21312
         }
       ],
       "kind": "screenshot",
       "source": "corneta",
       "rights": "owned",
       "language": "en",
-      "capturedAt": "2026-12-28",
+      "capturedAt": "2026-12-29",
       "productVersion": "0.21.0"
     },
     {
@@ -4029,14 +4029,14 @@
           "src": "/images/editorial/phone/corneta-phone-qr-es.webp",
           "width": 1184,
           "height": 880,
-          "bytes": 17784
+          "bytes": 21624
         }
       ],
       "kind": "screenshot",
       "source": "corneta",
       "rights": "owned",
       "language": "es",
-      "capturedAt": "2026-12-28",
+      "capturedAt": "2026-12-29",
       "productVersion": "0.21.0"
     },
     {
@@ -4047,14 +4047,14 @@
           "src": "/images/editorial/phone/corneta-phone-qr.webp",
           "width": 1184,
           "height": 880,
-          "bytes": 16002
+          "bytes": 20286
         }
       ],
       "kind": "screenshot",
       "source": "corneta",
       "rights": "owned",
       "language": "pt-BR",
-      "capturedAt": "2026-12-28",
+      "capturedAt": "2026-12-29",
       "productVersion": "0.21.0"
     },
     {
