@@ -52,8 +52,6 @@ export interface EditorialImageProps {
   zoomPreviousLabel?: string;
   zoomNextLabel?: string;
   preload?: boolean;
-  sizes?: string;
-  quality?: number;
   className?: string;
 }
 
@@ -123,6 +121,8 @@ function boxesIn(viewport: HTMLElement | null) {
 }
 
 // Native dialog supplies focus isolation and restoration for the lightbox.
+// Pictures go out as exported: they are small WebP files already, and resizing hundreds of them
+// would use up the host's monthly image quota, after which none of the site's pictures load.
 export function EditorialImage({
   src,
   alt,
@@ -141,8 +141,6 @@ export function EditorialImage({
   zoomPreviousLabel = "Número anterior",
   zoomNextLabel = "Próximo número",
   preload = false,
-  sizes = "(max-width: 760px) calc(100vw - 2rem), (max-width: 1180px) calc(100vw - 4rem), 760px",
-  quality,
   className,
 }: EditorialImageProps) {
   const [open, setOpen] = useState(false);
@@ -315,9 +313,8 @@ export function EditorialImage({
           alt={alt}
           width={width}
           height={height}
-          sizes={sizes}
           preload={preload}
-          quality={quality}
+          unoptimized
         />
         <Marks marks={marks} />
       </button>
@@ -441,8 +438,7 @@ export function EditorialImage({
                     alt={alt}
                     width={width}
                     height={height}
-                    sizes="100vw"
-                    quality={quality}
+                    unoptimized
                     draggable={false}
                   />
                   <Marks

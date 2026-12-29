@@ -258,8 +258,10 @@
     content: "";
   }
 
+  /* The full width keeps the picture's place while it loads: a float without one collapses around it. */
   & > .editorial-image {
     float: left;
+    width: 100%;
     margin: 4px 30px 18px 0;
   }
 
