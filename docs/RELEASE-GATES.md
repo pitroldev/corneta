@@ -31,7 +31,8 @@ Approval criteria for an official distribution, for maintainers. A release may o
 - PostHog CLI 0.9.4 is downloaded in a step without secrets, checked against the SHA-256 pinned
   in the repository and passed to Vite by explicit path; a failed download, integrity check or
   extraction, or a different version, blocks the build.
-- Processing covers the worker and its imports, in addition to the main chunks. Invalid pairs
+- Processing covers the worker and its imports, in addition to the main chunks. Only a chunk made
+  entirely of the bundler's own helpers may come without a map. Invalid pairs
   or incomplete processing block the build; `pnpm bundle:check` checks the frontend before the
   native compilation, without replacing the final installer inspection.
 - A single Tauri CLI run with Rust 1.97.1 produces the executable, the NSIS installer and the updater signature.

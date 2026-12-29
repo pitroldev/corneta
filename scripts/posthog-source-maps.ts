@@ -72,8 +72,15 @@ export function posthogSourceMaps(options: PluginConfig): Plugin {
           );
         }
         // Vite emits worker chunks as assets; both need injection, upload, and cleanup.
-        const entries = Object.entries(bundle).filter(([name]) =>
-          /\.(?:mjs|cjs|js)$/.test(name),
+        // A chunk with only the bundler's own helpers has no source, so it comes without a map.
+        const entries = Object.entries(bundle).filter(
+          ([name, entry]) =>
+            /\.(?:mjs|cjs|js)$/.test(name) &&
+            !(
+              entry.type === "chunk" &&
+              !entry.map &&
+              entry.moduleIds.every((id) => id.startsWith("\0"))
+            ),
         );
         if (!entries.length)
           throw new Error("No JavaScript outputs found for source-map upload.");

@@ -227,6 +227,63 @@ describe("PostHog source maps for Vite worker assets", () => {
     );
   });
 
+  it("leaves out only the chunks that hold nothing but the bundler's helpers", async () => {
+    const root = temporary();
+    const outDir = join(root, "dist");
+    for (const page of ["one", "two"]) {
+      writeFileSync(
+        join(root, `${page}.html`),
+        `<!doctype html><script type="module" src="/${page}.ts"></script>`,
+      );
+      writeFileSync(
+        join(root, `${page}.ts`),
+        `import("./lazy-${page}").then(({ value }) => console.log(value));`,
+      );
+      writeFileSync(
+        join(root, `lazy-${page}.ts`),
+        `export const value = "synthetic ${page}";`,
+      );
+    }
+    let helpers: string[] = [];
+    const inspect: Plugin = {
+      name: "find-helper-chunks",
+      writeBundle(_output, bundle) {
+        helpers = Object.values(bundle).flatMap((entry) =>
+          entry.type === "chunk" && !entry.map
+            ? [join(outDir, entry.fileName)]
+            : [],
+        );
+      },
+    };
+    successfulUpload(() =>
+      files(outDir).filter(
+        (path) => javascript.test(path) && !helpers.includes(path),
+      ),
+    );
+    await build({
+      root,
+      configFile: false,
+      envDir: false,
+      publicDir: false,
+      logLevel: "silent",
+      plugins: [inspect, posthogSourceMaps(options)],
+      build: {
+        outDir: "dist",
+        emptyOutDir: true,
+        minify: false,
+        rolldownOptions: {
+          input: ["one", "two"].map((page) => join(root, `${page}.html`)),
+        },
+      },
+    });
+    expect(cli).toHaveBeenCalledTimes(1);
+    expect(helpers.map((path) => basename(path))).toEqual([
+      expect.stringMatching(/^preload-helper-/),
+    ]);
+    expect(readFileSync(helpers[0], "utf8")).not.toContain(marker);
+    expect(files(outDir).some((path) => path.endsWith(".map"))).toBe(false);
+  });
+
   it("rejects failed uploads without deleting generated maps", async () => {
     const root = temporary();
     cli.mockRejectedValue(new Error("Synthetic upload failure"));
@@ -250,6 +307,8 @@ describe("PostHog source maps for Vite worker assets", () => {
       type: "chunk",
       fileName: "main.js",
       code: "original chunk",
+      map: JSON.parse(sourceMap),
+      moduleIds: ["/src/main.ts"],
     };
     const asset = {
       type: "asset",
@@ -405,6 +464,24 @@ describe("PostHog source maps for Vite worker assets", () => {
         "main.js": { type: "asset", fileName: "main.js", source: "original" },
       }),
     ).rejects.toThrow();
+    expect(cli).not.toHaveBeenCalled();
+  });
+
+  it("rejects a chunk without a map when any of its modules is ours", async () => {
+    const directory = temporary();
+    const path = writePair(directory);
+    unlinkSync(`${path}.map`);
+    await expect(
+      writeBundle(directory, {
+        "main.js": {
+          type: "chunk",
+          fileName: "main.js",
+          code: "original",
+          map: null,
+          moduleIds: ["\0vite/preload-helper.js", "/src/main.ts"],
+        },
+      }),
+    ).rejects.toThrow("ENOENT");
     expect(cli).not.toHaveBeenCalled();
   });
 
