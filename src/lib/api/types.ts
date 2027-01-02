@@ -48,6 +48,7 @@ import {
 import type {
   Alert,
   AppConfig,
+  CameraStatus,
   CategorySuggestion,
   ChatDelete,
   ChatMessage,
@@ -481,6 +482,14 @@ export interface CornetaApi {
     pairClosed?: (requestId: string) => void;
     request?: (request: DeckDesktopRequest) => void;
   }): () => void;
+  /** The address in the QR of the phone camera. A phone keeps it. */
+  cameraLink(): Promise<string>;
+  /** The address of until now stops working. */
+  cameraReplaceLink(): Promise<void>;
+  /** Puts the phone's picture in the scene that is open in OBS. */
+  cameraObsAddSource(): Promise<void>;
+  /** Hears how the phone camera is now and then every change. */
+  subscribeCamera(cb: (status: CameraStatus) => void): () => void;
   exportConfig(): Promise<boolean>;
   importConfig(): Promise<boolean>;
   saveBrbSlate(slate: BrbSlate, generation?: string): Promise<void>;

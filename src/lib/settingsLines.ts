@@ -155,6 +155,26 @@ const PHONE: readonly SettingLine[] = [
     terms: "settings.deck.devices.terms",
     behind: "deck",
   },
+  {
+    id: "camera",
+    topic: "phone",
+    name: "settings.camera.toggle",
+    terms: "settings.camera.terms",
+  },
+  {
+    id: "camera.phone",
+    topic: "phone",
+    name: "settings.camera.phone",
+    terms: "settings.camera.phone.terms",
+    behind: "camera",
+  },
+  {
+    id: "camera.obs",
+    topic: "phone",
+    name: "settings.camera.obs",
+    terms: "settings.camera.obs.terms",
+    behind: "camera",
+  },
 ];
 
 const DESKTOP: readonly SettingLine[] = [

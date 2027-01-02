@@ -413,6 +413,9 @@ pub struct Settings {
     /// Paired phones. Only native code adds or removes them; each verifier lives in the vault.
     #[serde(default)]
     pub deck_devices: Vec<DeckDevice>,
+    /// Opt-in: a phone on the home network can be a camera only while this is on.
+    #[serde(default)]
+    pub phone_camera_enabled: bool,
     /// bottom | top
     #[serde(default = "default_overlay_chat_position")]
     pub overlay_chat_position: String,
@@ -699,6 +702,7 @@ impl Default for Settings {
             deck_layout: Vec::new(),
             deck_combos: Vec::new(),
             deck_devices: Vec::new(),
+            phone_camera_enabled: false,
             overlay_chat_position: default_overlay_chat_position(),
             overlay_duration_secs: default_overlay_duration(),
             overlay_scale: default_overlay_scale(),
@@ -1316,6 +1320,7 @@ pub fn save(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
 fn stored(app: &AppHandle, config: &AppConfig) {
     *app.state::<crate::AppState>().config_cache.write().unwrap() = Some(config.clone());
     crate::deck::config_saved(app, config);
+    crate::phone_camera::config_saved(app, config);
     crate::chat::config_saved(app, config);
     crate::overlay::publish_style(&config.settings);
     crate::counters::publish(app, config);

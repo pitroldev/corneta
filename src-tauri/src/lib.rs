@@ -37,11 +37,13 @@ mod page_visibility;
 mod pages;
 mod pause_card;
 mod permissions;
+mod phone_camera;
 mod platforms;
 mod question_voice;
 mod queue_probe;
 mod recorder;
 mod rehearsal;
+mod relay;
 mod renditions;
 mod replay_commands;
 mod replay_media;
@@ -123,6 +125,7 @@ pub struct AppState {
     pub overlay: Mutex<overlay::OverlayServer>,
     pub counters: counters::Counters,
     pub deck: deck::DeckRuntime,
+    pub phone_camera: phone_camera::PhoneCamera,
     pub telemetry: telemetry::TelemetryRuntime,
 }
 
@@ -472,6 +475,7 @@ pub fn run() {
             overlay: Mutex::new(overlay::OverlayServer::default()),
             counters: counters::Counters::default(),
             deck: deck::DeckRuntime::default(),
+            phone_camera: phone_camera::PhoneCamera::default(),
             telemetry: telemetry::TelemetryRuntime::default(),
         })
         .invoke_handler(tauri::generate_handler![
@@ -596,6 +600,10 @@ pub fn run() {
             commands::deck_pair_answer,
             commands::deck_device_remove,
             commands::deck_request_done,
+            commands::camera_status,
+            commands::camera_link,
+            commands::camera_replace_link,
+            commands::camera_obs_add_source,
             commands::export_config,
             commands::import_config,
             commands::save_text_file,
@@ -750,8 +758,9 @@ pub fn run() {
                     });
                 }
             }
-            // The phone deck opens on the home network only when the streamer turned it on.
+            // What phones reach opens on the home network only when the streamer turned it on.
             tauri::async_runtime::spawn(deck::sync(app.handle().clone()));
+            tauri::async_runtime::spawn(phone_camera::sync(app.handle().clone()));
             // The frontend registers shortcuts so registration errors can be shown to the user.
             if let Some(icon) = app.default_window_icon().cloned() {
                 let show = MenuItem::with_id(app, "show", Msg::TrayOpen.now(), true, None::<&str>)?;

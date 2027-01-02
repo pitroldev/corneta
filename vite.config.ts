@@ -140,6 +140,7 @@ export default defineConfig(({ command }) => ({
         deck: "deck.html",
         overlay: "overlay.html",
         frame: "overlay-frame.html",
+        phoneCamera: "phone-camera.html",
       },
     },
   },

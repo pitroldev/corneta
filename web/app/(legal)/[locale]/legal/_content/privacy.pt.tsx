@@ -92,7 +92,8 @@ export function PrivacyBodyPt() {
         <ul>
           <li>
             <strong>Este site</strong> — as páginas públicas que apresentam a
-            Corneta e oferecem o download.
+            Corneta e oferecem o download, e a página que usa o seu celular como
+            câmera.
           </li>
           <li>
             <strong>A API de login</strong> — um serviço mínimo neste mesmo
@@ -181,6 +182,13 @@ export function PrivacyBodyPt() {
           )}
           , na condição de operador, e servem para entregar o site, manter a
           segurança e diagnosticar falhas.
+        </p>
+        <p>
+          Só a página da câmera do celular pede acesso à sua câmera. A imagem
+          vai do celular direto para o seu computador, pela rede local, sem
+          passar pelos nossos servidores: nós não a vemos nem a guardamos. Essa
+          página não tem métricas, e a chave que vem no link do QR não chega ao
+          servidor do site.
         </p>
         <p>
           O botão de download aponta para o instalador. Ao baixá-lo, o provedor
@@ -312,7 +320,7 @@ export function PrivacyBodyPt() {
             inesperada inclui tipo e stack redigida. Corpo, resposta da
             plataforma, query string, tokens e cabeçalhos de autenticação não
             entram nesse evento. O UUID de telemetria e o identificador da
-            operação só acompanham o pedido quando o aplicativo tiver o
+            operação só acompanham o pedido quando o aplicativo tiver a
             finalidade correspondente ativa; caso contrário, a correlação é
             efêmera e limitada ao pedido.
           </li>
@@ -421,6 +429,12 @@ export function PrivacyBodyPt() {
             sobe um servidor que responde somente no seu computador (
             <code>127.0.0.1</code>), para que o OBS leia alertas e chat como
             Browser Source. Ele não é exposto à internet.
+          </li>
+          <li>
+            <strong>Câmera do celular</strong> — quando ligada, o aplicativo
+            atende na rede local o celular que leu o QR, e a imagem vai desse
+            celular para o OBS sem passar por nós. A chave do QR fica no cofre
+            de credenciais do sistema.
           </li>
           <li>
             <strong>Aceite destes documentos</strong> — a data e a versão dos
@@ -752,6 +766,13 @@ export function PrivacyBodyPt() {
                 </td>
               </tr>
               <tr>
+                <td>Link do QR e ajustes da câmera do celular</td>
+                <td>
+                  No armazenamento local do celular, até você limpar os dados do
+                  navegador.
+                </td>
+              </tr>
+              <tr>
                 <td>Suas configurações, chaves e relatórios</td>
                 <td>
                   Pelo tempo que você quiser: estão no seu computador, sob a sua
@@ -843,6 +864,12 @@ export function PrivacyBodyPt() {
           cria perfil de pessoa. Existe um cookie funcional,
           <code> corneta.locale</code>, que guarda por até um ano o idioma que
           você escolheu.
+        </p>
+        <p>
+          A página da câmera do celular guarda no armazenamento local do
+          aparelho o link do QR, a câmera que você escolheu e a posição da
+          imagem, para voltar do jeito que você deixou. Nada disso é enviado
+          para nós, e tudo some quando você apaga os dados do site no navegador.
         </p>
         <p>
           Se você desativar as métricas, o navegador grava apenas o valor

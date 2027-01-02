@@ -529,6 +529,18 @@ messages! {
         pt: "Calma, muitos toques seguidos. Tenta de novo em um instante.",
         en: "Too many taps in a row. Try again in a moment.",
         es: "Calma, muchos toques seguidos. Inténtalo de nuevo en un instante.";
+    PhoneCameraOff = "rust.phoneCamera.off" =>
+        pt: "A câmera do celular tá desligada. Ligue em Configurações → Celular.",
+        en: "The phone camera is off. Turn it on in Settings → Phone.",
+        es: "La cámara del teléfono está desactivada. Actívala en Ajustes → Teléfono.";
+    PhoneCameraPortBusy { port: u16, e: &'a str } = "rust.phoneCamera.portBusy" =>
+        pt: "não consegui ligar a câmera do celular: a porta {port} deste PC está ocupada por outro programa ({e})",
+        en: "couldn't turn on the phone camera: another program is using port {port} on this PC ({e})",
+        es: "no pude activar la cámara del teléfono: otro programa usa el puerto {port} de este equipo ({e})";
+    PhoneCameraSourceName = "rust.phoneCamera.sourceName" =>
+        pt: "Corneta · Câmera do celular",
+        en: "Corneta · Phone camera",
+        es: "Corneta · Cámara del teléfono";
     NotifyUpdateTitle { version: &'a str } = "rust.notify.update.title" =>
         pt: "Saiu a Corneta {version}",
         en: "Corneta {version} is out",

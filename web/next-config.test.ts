@@ -38,19 +38,32 @@ describe("legacy editorial redirects", () => {
     expect(redirects).toEqual(
       expect.arrayContaining([
         {
-          source: "/pt-BR/:collection(legal|help|guides|search)/:path*",
+          source: "/pt-BR/:collection(legal|help|guides|search|camera)/:path*",
           destination: "/:collection/:path*",
           permanent: true,
         },
       ]),
     );
   });
+  it("lets only the phone page use the camera", async () => {
+    const policies = (await nextConfig.headers?.())?.flatMap(
+      ({ source, headers }) =>
+        headers
+          .filter(({ key }) => key === "Permissions-Policy")
+          .map(({ value }) => [source, value.split(",")[0]]),
+    );
+    // The last rule that matches an address is the one that counts.
+    expect(policies).toEqual([
+      ["/:path*", "camera=()"],
+      ["/:locale(en|es)?/camera", "camera=(self)"],
+    ]);
+  });
   it("serves Portuguese collections from the internal locale before the filesystem", async () => {
     const rewrites = await nextConfig.rewrites?.();
     expect(rewrites).toEqual({
       beforeFiles: [
         {
-          source: "/:collection(legal|help|guides|search)/:path*",
+          source: "/:collection(legal|help|guides|search|camera)/:path*",
           destination: "/pt-BR/:collection/:path*",
         },
       ],

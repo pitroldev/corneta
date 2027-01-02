@@ -17,7 +17,7 @@ import type { OtherSurface } from "../../overlay/saved";
 import { OTHER_SURFACES } from "../../overlay/settings";
 import { ChatLook } from "./ChatLook";
 import { CounterKeys, CounterList } from "./Counters";
-import { CopyAddress, PutInScene } from "./ObsAction";
+import { CopyAddress, PutOverlayInScene } from "./ObsAction";
 import {
   HIGHLIGHT_THEMES,
   HIGHLIGHT_TIMES,
@@ -58,7 +58,7 @@ export function More({
             waiting={waiting}
           />
         )}
-        <PutInScene surface={surface} pages={pages} />
+        <PutOverlayInScene surface={surface} pages={pages} />
         <CopyAddress surface={surface} info={pages.info} />
       </div>
     </div>

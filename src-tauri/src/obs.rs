@@ -934,27 +934,12 @@ pub fn update_browser_sources(
         .ok_or("invalid overlay address")?;
     let page = crate::overlay::page_at(url, overlays);
     let mut socket = connect_identify(host, port, password)?;
-    let list = request(&mut socket, "GetInputList", "corneta-inputs")?;
+    let sources = sources_showing(&mut socket, |shown| {
+        let shown = crate::overlay::page_at(shown, overlays);
+        shown.is_some() && shown == page
+    })?;
     let mut updated = 0;
-    for input in list["inputs"].as_array().into_iter().flatten() {
-        if input["inputKind"] != "browser_source" {
-            continue;
-        }
-        let name = &input["inputName"];
-        let settings = request_with(
-            &mut socket,
-            "GetInputSettings",
-            "corneta-settings",
-            json!({ "inputName": name }),
-        )?;
-        let shown = settings
-            .pointer("/d/responseData/inputSettings/url")
-            .and_then(Value::as_str)
-            .and_then(|shown| crate::overlay::page_at(shown, overlays))
-            .is_some_and(|shown| Some(shown) == page);
-        if !shown {
-            continue;
-        }
+    for name in sources {
         let answer = request_with(
             &mut socket,
             "SetInputSettings",
@@ -1003,6 +988,119 @@ fn attached_item(socket: &mut Socket, scene: &str, source: &str) -> Result<Optio
     Ok(item_id(&added))
 }
 
+/// Ubuntu and Debian build OBS without the plugin behind this source.
+fn require_browser_source(socket: &mut Socket) -> Result<(), String> {
+    let kinds = request(socket, "GetInputKindList", "corneta-kinds")?;
+    let kinds = kinds.get("inputKinds").and_then(Value::as_array);
+    if kinds.is_some_and(|kinds| !kinds.iter().any(|kind| kind == "browser_source")) {
+        let _ = socket.close(None);
+        return Err(Msg::ObsWithoutBrowserSource.now());
+    }
+    Ok(())
+}
+
+fn current_scene(socket: &mut Socket) -> Result<String, String> {
+    let scene = request(socket, "GetCurrentProgramScene", "corneta-scene")?;
+    let name = scene
+        .get("currentProgramSceneName")
+        .or_else(|| scene.get("sceneName"));
+    name.and_then(Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| Msg::ObsCurrentSceneUnknown.now())
+}
+
+/// The names of the browser sources whose address is the one wanted, whatever the streamer called them.
+fn sources_showing(
+    socket: &mut Socket,
+    wanted: impl Fn(&str) -> bool,
+) -> Result<Vec<String>, String> {
+    let list = request(socket, "GetInputList", "corneta-inputs")?;
+    let mut names = Vec::new();
+    for input in list["inputs"].as_array().into_iter().flatten() {
+        let Some(name) = input["inputName"].as_str() else {
+            continue;
+        };
+        if input["inputKind"] != "browser_source" {
+            continue;
+        }
+        let settings = request_with(
+            socket,
+            "GetInputSettings",
+            "corneta-settings",
+            json!({ "inputName": name }),
+        )?;
+        let shown = settings.pointer("/d/responseData/inputSettings/url");
+        if shown.and_then(Value::as_str).is_some_and(&wanted) {
+            names.push(name.to_owned());
+        }
+    }
+    Ok(names)
+}
+
+/// Puts the phone's picture in a corner of the scene, unless the scene already has it. The source is
+/// the same in every scene, so that the phone sends its picture only once.
+pub fn add_phone_camera(
+    host: &str,
+    port: u16,
+    password: &str,
+    name: &str,
+    url: &str,
+) -> Result<(), String> {
+    let mut socket = connect_identify(host, port, password)?;
+    require_browser_source(&mut socket)?;
+    let scene = current_scene(&mut socket)?;
+    let canvas = canvas::size(&mut socket)?.unwrap_or(canvas::FULL_HD);
+    let item = match sources_showing(&mut socket, |shown| shown == url)?.first() {
+        Some(source) if find_item(&mut socket, &scene, source)?.is_some() => None,
+        Some(source) => attached_item(&mut socket, &scene, source)?,
+        None => {
+            let [width, height] = canvas::page_for(canvas);
+            let created = request_with(
+                &mut socket,
+                "CreateInput",
+                "corneta-create",
+                json!({
+                    "sceneName": scene,
+                    "inputName": name,
+                    "inputKind": "browser_source",
+                    "inputSettings": { "url": url, "width": width, "height": height },
+                    "sceneItemEnabled": true,
+                }),
+            )?;
+            if !req_ok(&created) {
+                let resp = &created.to_string();
+                return Err(Msg::ObsRefusedSource { resp }.now());
+            }
+            item_id(&created)
+        }
+    };
+    if let Some(item) = &item {
+        canvas::to_corner(&mut socket, (&scene, item), canvas)?;
+    }
+    let _ = socket.close(None);
+    Ok(())
+}
+
+/// The same as "Refresh cache of current page" in the properties of each source that shows `url`.
+pub fn reload_browser_sources(
+    host: &str,
+    port: u16,
+    password: &str,
+    url: &str,
+) -> Result<(), String> {
+    let mut socket = connect_identify(host, port, password)?;
+    for source in sources_showing(&mut socket, |shown| shown == url)? {
+        request_with(
+            &mut socket,
+            "PressInputPropertiesButton",
+            "corneta-reload",
+            json!({ "inputName": source, "propertyName": "refreshnocache" }),
+        )?;
+    }
+    let _ = socket.close(None);
+    Ok(())
+}
+
 /// A new page covers the canvas. One that OBS already has keeps how the streamer arranged it.
 pub fn add_or_update_browser_source(
     host: &str,
@@ -1012,14 +1110,7 @@ pub fn add_or_update_browser_source(
     url: &str,
 ) -> Result<(), String> {
     let mut socket = connect_identify(host, port, password)?;
-
-    // Ubuntu and Debian build OBS without the plugin behind this source.
-    let kinds = request(&mut socket, "GetInputKindList", "corneta-kinds")?;
-    let kinds = kinds.get("inputKinds").and_then(Value::as_array);
-    if kinds.is_some_and(|kinds| !kinds.iter().any(|kind| kind == "browser_source")) {
-        let _ = socket.close(None);
-        return Err(Msg::ObsWithoutBrowserSource.now());
-    }
+    require_browser_source(&mut socket)?;
 
     // OBS input names are global across scenes and types; reject collisions with non-browser inputs.
     let list = request(&mut socket, "GetInputList", "corneta-inputs")?;
@@ -1044,14 +1135,7 @@ pub fn add_or_update_browser_source(
     }
     let exists = existing_kind.is_some();
 
-    let scene_resp = request(&mut socket, "GetCurrentProgramScene", "corneta-scene")?;
-    let scene = scene_resp
-        .get("currentProgramSceneName")
-        .or_else(|| scene_resp.get("sceneName"))
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| Msg::ObsCurrentSceneUnknown.now())?
-        .to_string();
-
+    let scene = current_scene(&mut socket)?;
     let canvas = canvas::size(&mut socket)?.unwrap_or(canvas::FULL_HD);
     let mut item = None;
     let mut page = Some(canvas::page_for(canvas));
@@ -2000,6 +2084,30 @@ mod tests {
             assert_eq!(updated, 0);
             assert_eq!(last["requestType"], "GetInputSettings", "{other}");
         }
+    }
+
+    #[test]
+    fn only_the_sources_that_show_an_address_are_reloaded() {
+        let camera = "http://127.0.0.1:7398/camera";
+        let pressed = |shown: &str| {
+            let (port, obs) = fake_obs(json!({
+                "GetInputList": { "inputs": [
+                    { "inputName": "Webcam", "inputKind": "dshow_input" },
+                    { "inputName": "Hands", "inputKind": "browser_source" },
+                ] },
+                "GetInputSettings": { "inputSettings": { "url": shown } },
+            }));
+            reload_browser_sources("127.0.0.1", port, "", camera).unwrap();
+            let mut requests = obs.join().unwrap();
+            requests.retain(|request| request["requestType"] == "PressInputPropertiesButton");
+            requests
+                .into_iter()
+                .map(|mut request| request["requestData"].take())
+                .collect::<Vec<_>>()
+        };
+        let button = json!({ "inputName": "Hands", "propertyName": "refreshnocache" });
+        assert_eq!(pressed(camera), [button]);
+        assert!(pressed("http://127.0.0.1:7393/chat").is_empty());
     }
 
     #[test]

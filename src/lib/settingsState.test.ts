@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { obsState, phoneState, recordingState } from "./settingsState";
-import type { DeckStatus, ObsCheck, ObsEnvironment } from "./types";
+import type {
+  CameraStatus,
+  DeckStatus,
+  ObsCheck,
+  ObsEnvironment,
+} from "./types";
 
 describe("recordingState", () => {
   it("tells a recording of the video from one of the chat alone", () => {
@@ -14,35 +19,54 @@ describe("recordingState", () => {
 });
 
 describe("phoneState", () => {
-  const status = (patch: Partial<DeckStatus> = {}): DeckStatus => ({
-    running: true,
-    port: 7394,
-    address: "192.168.0.12:7394",
-    devices: [],
-    ...patch,
+  const off = { on: false, status: null };
+  const panel = (patch: Partial<DeckStatus> = {}) => ({
+    on: true,
+    status: {
+      running: true,
+      port: 7394,
+      address: "192.168.0.12:7394",
+      devices: [],
+      ...patch,
+    },
+  });
+  const camera = (patch: Partial<CameraStatus> = {}) => ({
+    on: true,
+    status: {
+      running: true,
+      url: "http://127.0.0.1:7398/camera",
+      inObs: false,
+      asleep: false,
+      ...patch,
+    },
   });
 
   it("is on only once a phone can reach it", () => {
-    expect(phoneState(true, status())).toEqual({
-      text: "settings.deck.state.on",
-      tone: "ok",
-    });
-    expect(phoneState(true, null).text).toBe("settings.deck.state.starting");
-    expect(phoneState(true, status({ running: false })).text).toBe(
-      "settings.deck.state.starting",
-    );
-    expect(phoneState(true, status({ address: null })).text).toBe(
+    const on = { text: "settings.deck.state.on", tone: "ok" };
+    expect(phoneState(panel(), off)).toEqual(on);
+    expect(phoneState(off, camera())).toEqual(on);
+    expect(phoneState(panel(), camera())).toEqual(on);
+    for (const [asPanel, asCamera] of [
+      [{ on: true, status: null }, off],
+      [panel({ running: false }), off],
+      [off, { on: true, status: null }],
+      [panel(), camera({ running: false })],
+    ] as const)
+      expect(phoneState(asPanel, asCamera).text).toBe(
+        "settings.deck.state.starting",
+      );
+    expect(phoneState(panel({ address: null }), off).text).toBe(
       "settings.deck.state.noNetwork",
     );
   });
 
   it("names a failure, and stays quiet about an old one while it is off", () => {
-    const failed = status({ running: false, error: "port taken" });
-    expect(phoneState(true, failed).tone).toBe("bad");
-    expect(phoneState(false, failed)).toEqual({
-      text: "settings.deck.state.off",
-      tone: "off",
-    });
+    const failed = { running: false, error: "port taken" };
+    expect(phoneState(panel(failed), off).tone).toBe("bad");
+    expect(phoneState(panel(), camera(failed)).tone).toBe("bad");
+    expect(
+      phoneState({ ...panel(failed), on: false }, { ...camera(), on: false }),
+    ).toEqual({ text: "settings.deck.state.off", tone: "off" });
   });
 });
 

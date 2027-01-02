@@ -9,7 +9,7 @@ import {
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 // Portuguese collections keep unprefixed public URLs over the internal pt-BR routes.
-const PT_COLLECTIONS = "legal|help|guides|search";
+const PT_COLLECTIONS = "legal|help|guides|search|camera";
 
 // Local development may reuse app configuration; contributor checks must never load it.
 try {
@@ -73,6 +73,15 @@ const nextConfig: NextConfig = {
             value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
           },
           { key: "Strict-Transport-Security", value: "max-age=31536000" },
+        ],
+      },
+      {
+        source: "/:locale(en|es)?/camera",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), microphone=(), geolocation=()",
+          },
         ],
       },
       { source: "/video/:path*", headers: media },

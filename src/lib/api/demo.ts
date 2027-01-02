@@ -15,6 +15,7 @@ import {
 import type {
   Alert,
   AppConfig,
+  CameraStatus,
   ChatBadge,
   ChatDelete,
   ChatFragment,
@@ -79,6 +80,8 @@ export function mockApi(): CornetaApi {
   const DEMO_OBS_STREAM_KEY = "corneta.demo.obsStream";
   /** Platform ID whose destination loses frames while this is set. */
   const DEMO_LOSING_KEY = "corneta.demo.losing";
+  /** `{"phone":{"name":"iPhone","live":true},"inObs":true}`: how the phone camera would be. */
+  const DEMO_CAMERA_KEY = "corneta.demo.camera";
   const rehearsalListeners = new Set<(report: RehearsalReport) => void>();
   let cancelledRehearsal = "";
   // Colour bars stand in for the frame a real rehearsal grabs from OBS.
@@ -911,6 +914,32 @@ export function mockApi(): CornetaApi {
         connected: false,
       })),
     };
+  };
+
+  const cameraStatusNow = (): CameraStatus => {
+    const running = loadConfig().settings.phoneCameraEnabled;
+    return {
+      running,
+      url: "http://127.0.0.1:7398/camera",
+      inObs: false,
+      asleep: false,
+      ...(running && JSON.parse(localStorage.getItem(DEMO_CAMERA_KEY) ?? "{}")),
+    };
+  };
+
+  /** Nothing announces a change here, so the saved switch is followed. */
+  const follow = <T>(read: () => T, cb: (now: T) => void) => {
+    let last = "";
+    const tell = () => {
+      const next = read();
+      const key = JSON.stringify(next);
+      if (key === last) return;
+      last = key;
+      cb(next);
+    };
+    tell();
+    const timer = setInterval(tell, 400);
+    return () => clearInterval(timer);
   };
 
   return {
@@ -2047,19 +2076,22 @@ export function mockApi(): CornetaApi {
     async deckDeviceRemove() {},
     async deckRequestDone() {},
     subscribeDeck({ status }) {
-      if (!status) return () => {};
-      // No server events here; follow the saved switch so settings and setup react to it.
-      let last = "";
-      const tell = () => {
-        const next = deckStatusNow();
-        const key = JSON.stringify(next);
-        if (key === last) return;
-        last = key;
-        status(next);
-      };
-      tell();
-      const timer = setInterval(tell, 400);
-      return () => clearInterval(timer);
+      return status ? follow(deckStatusNow, status) : () => {};
+    },
+    async cameraLink() {
+      return "https://www.corneta.live/camera#AQLAqAAMCgAABRzlA9Zt0Ig1wco_EozOrNHzGslBYwlrIPRFroQoW8CDLXIAAQIDBAUGBwgJCgsMDQ4P";
+    },
+    async cameraReplaceLink() {},
+    async cameraObsAddSource() {
+      const now = JSON.parse(localStorage.getItem(DEMO_CAMERA_KEY) ?? "{}");
+      const phone = now.phone && { ...now.phone, live: true };
+      localStorage.setItem(
+        DEMO_CAMERA_KEY,
+        JSON.stringify({ ...now, phone, inObs: true }),
+      );
+    },
+    subscribeCamera(cb) {
+      return follow(cameraStatusNow, cb);
     },
     async exportConfig() {
       return false;

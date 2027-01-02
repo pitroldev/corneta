@@ -8,6 +8,10 @@ in English and Portuguese, with the installers.
 
 ## [Unreleased]
 
+### Added
+
+- **Your phone as a wireless camera:** in **Settings → Phone**, turn on **Use your phone as a camera**, scan the QR code and press **Add to OBS**. The phone's picture shows up in a corner of the open scene, for your hands, a pet or the kitchen. It goes straight from the phone to your computer over your own Wi-Fi, without an app to install, an account or a watermark. The phone can switch cameras, zoom, turn on its light, rotate the picture and dim its screen.
+
 ## [0.21.0] - 2026-12-29
 
 Version 0.20.1 was never published; its changes, listed below, are included in this one.

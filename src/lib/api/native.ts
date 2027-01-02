@@ -5,6 +5,7 @@ import { ACCOUNT_PLATFORMS } from "../../platforms";
 import type {
   Alert,
   AppConfig,
+  CameraStatus,
   ChatDelete,
   ChatMessage,
   ChatModes,
@@ -66,6 +67,33 @@ export function tauriApi(): CornetaApi {
   const core = () => (corePromise ??= import("@tauri-apps/api/core"));
   let eventPromise: Promise<typeof import("@tauri-apps/api/event")> | undefined;
   const event = () => (eventPromise ??= import("@tauri-apps/api/event"));
+
+  /** Says how something is now and then every change. */
+  const follow = <T>(
+    changes: string,
+    question: string,
+    cb: (now: T) => void,
+  ) => {
+    let cancelled = false;
+    let changed = false;
+    let unlisten: (() => void) | undefined;
+    void (async () => {
+      const [{ listen }, { invoke }] = await Promise.all([event(), core()]);
+      const stop = await listen<T>(changes, (e) => {
+        changed = true;
+        cb(e.payload);
+      });
+      if (cancelled) return stop();
+      unlisten = stop;
+      const now = await invoke<T>(question);
+      // A change announced in the meantime is newer than this answer.
+      if (!cancelled && !changed) cb(now);
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  };
 
   return {
     async getConfig() {
@@ -970,6 +998,21 @@ export function tauriApi(): CornetaApi {
         unlisteners.splice(0).forEach((u) => u());
       };
     },
+    async cameraLink() {
+      const { invoke } = await core();
+      return invoke<string>("camera_link");
+    },
+    async cameraReplaceLink() {
+      const { invoke } = await core();
+      await invoke("camera_replace_link");
+    },
+    async cameraObsAddSource() {
+      const { invoke } = await core();
+      await invoke("camera_obs_add_source");
+    },
+    subscribeCamera(cb) {
+      return follow<CameraStatus>("camera://status", "camera_status", cb);
+    },
     async exportConfig() {
       const { invoke } = await core();
       return invoke<boolean>("export_config");
@@ -1117,26 +1160,7 @@ export function tauriApi(): CornetaApi {
       return invoke<string[]>("installed_fonts");
     },
     subscribeCounters(cb) {
-      let cancelled = false;
-      let unlisten: (() => void) | null = null;
-      let changed = false;
-      void (async () => {
-        const [{ listen }, { invoke }] = await Promise.all([event(), core()]);
-        const stop = await listen<CounterState[]>("counters://changed", (e) => {
-          changed = true;
-          cb(e.payload);
-        });
-        if (cancelled) return stop();
-        unlisten = stop;
-        const now = await invoke<CounterState[]>("list_counters");
-        // A change announced in the meantime is newer than this answer.
-        if (!cancelled && !changed) cb(now);
-      })().catch(() => undefined);
-      return () => {
-        cancelled = true;
-        unlisten?.();
-        unlisten = null;
-      };
+      return follow<CounterState[]>("counters://changed", "list_counters", cb);
     },
     async changeCounter(id, delta) {
       const { invoke } = await core();

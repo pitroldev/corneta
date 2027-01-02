@@ -96,7 +96,8 @@ export function PrivacyBodyEn() {
         <ul>
           <li>
             <strong>This website</strong> — the public pages that present
-            Corneta and offer the download.
+            Corneta and offer the download, and the page that uses your phone as
+            a camera.
           </li>
           <li>
             <strong>The sign-in API</strong> — a minimal service on this same
@@ -189,6 +190,13 @@ export function PrivacyBodyEn() {
           )}
           , acting as a processor, and serve to deliver the site, keep it secure
           and diagnose failures.
+        </p>
+        <p>
+          Only the phone camera page asks for access to your camera. The picture
+          goes from the phone straight to your computer, over the local network,
+          without passing through our servers: we never see it or keep it. That
+          page has no metrics, and the key in the QR code’s link never reaches
+          the site’s server.
         </p>
         <p>
           The download button points to the installer. When you download it, the
@@ -421,6 +429,12 @@ export function PrivacyBodyEn() {
             that answers only on your computer (<code>127.0.0.1</code>), so OBS
             can read alerts and chat as a Browser Source. It is not exposed to
             the internet.
+          </li>
+          <li>
+            <strong>The phone camera</strong> — when on, the app answers the
+            phone that scanned the QR code on the local network, and the picture
+            goes from that phone to OBS without passing through us. The QR
+            code’s key stays in your system’s credential vault.
           </li>
           <li>
             <strong>Your acceptance of these documents</strong> — the date and
@@ -742,6 +756,12 @@ export function PrivacyBodyEn() {
                 </td>
               </tr>
               <tr>
+                <td>QR code link and phone camera settings</td>
+                <td>
+                  In the phone’s local storage, until you clear browser data.
+                </td>
+              </tr>
+              <tr>
                 <td>Your settings, keys and reports</td>
                 <td>
                   For as long as you want: they’re on your computer, under your
@@ -826,6 +846,12 @@ export function PrivacyBodyEn() {
           creates no person profile. One functional cookie,
           <code> corneta.locale</code>, stores your language choice for up to
           one year.
+        </p>
+        <p>
+          The phone camera page keeps the QR code’s link, the camera you chose
+          and the position of the picture in the phone’s local storage, so it
+          comes back the way you left it. None of that is sent to us, and it all
+          goes away when you clear the site’s data in the browser.
         </p>
         <p>
           If you turn metrics off, the browser stores only the value “disabled”

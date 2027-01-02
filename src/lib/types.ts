@@ -247,6 +247,8 @@ export interface AppSettings {
   deckCombos: DeckCombo[];
   /** Paired phones; only native code adds or removes them. */
   deckDevices: DeckDevice[];
+  /** Opt-in: a phone on the home network can be a camera only while this is on. */
+  phoneCameraEnabled: boolean;
   overlayChatPosition: string;
   /** Alert display duration in seconds. */
   overlayDurationSecs: number;
@@ -867,6 +869,19 @@ export interface DeckPairRequest {
   requestId: string;
   name: string;
   code: string;
+}
+
+/** The phone as a wireless camera. */
+export interface CameraStatus {
+  running: boolean;
+  error?: string | null;
+  /** The phone in charge, and whether its picture reaches OBS. */
+  phone?: { name: string; live: boolean } | null;
+  /** What OBS and other programs open to show the camera. */
+  url: string;
+  inObs: boolean;
+  /** OBS has the camera and only opens it after it starts again. */
+  asleep: boolean;
 }
 
 /** Start and stop asked by a phone run in the main window, like its own buttons. */

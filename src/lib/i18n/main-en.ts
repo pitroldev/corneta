@@ -927,6 +927,33 @@ export const main: Record<keyof typeof pt, string> = {
   "settings.deck.toggle": "Use your phone as a panel",
   "settings.deck.toggle.desc":
     "This is deck mode: only on your home network, only on phones you pair.",
+  "settings.camera.terms":
+    "webcam second wireless camera hands pet mobile tablet",
+  "settings.camera.toggle": "Use your phone as a camera",
+  "settings.camera.toggle.desc":
+    "A wireless camera in OBS, to show your hands, your pet or the kitchen.",
+  "settings.camera.name": "Phone camera",
+  "settings.camera.phone": "Connect the phone",
+  "settings.camera.phone.terms": "qr pair mobile tablet camera webcam",
+  "settings.camera.nobody": "No phone connected.",
+  "settings.camera.connected": "{name} connected.",
+  "settings.camera.live": "{name} connected, with the picture in {app}.",
+  "settings.camera.obs": "Add the camera to the scene",
+  "settings.camera.obs.terms": "browser source obs camera webcam phone",
+  "settings.camera.obs.desc":
+    "It goes in a corner of the scene that is open in OBS.",
+  "settings.camera.obs.there":
+    "Change its size and place in OBS, like any source.",
+  "settings.camera.asleep": "to see the camera.",
+  "settings.camera.note":
+    "Keep the page open on the phone while you use the camera. The picture doesn't leave your network.",
+  "settings.camera.qr.alt": "QR code to use your phone as a camera",
+  "settings.camera.qr.step3": "Tap Turn on the camera.",
+  "settings.camera.qr.note":
+    "This QR code doesn't expire, and the phone keeps the link.",
+  "settings.camera.qr.copied": "Copied the link. Open it on your phone.",
+  "settings.camera.qr.renewConfirm":
+    "Click again: the old QR code stops working",
   "sidebar.aria": "Main navigation",
   "sidebar.group.live": "Streaming",
   "sidebar.group.prepare": "Set up",
@@ -2529,7 +2556,7 @@ export const main: Record<keyof typeof pt, string> = {
   "overlays.obs.there": "already in {app}",
   "overlays.obs.looking": "Checking {app}…",
   "overlays.obs.first":
-    "Once {app} is open and connected to Corneta, I can add the overlay there.",
+    "Once {app} is open and connected to Corneta, I can add it there.",
   "overlays.obs.added": "{name}: added to {app}",
   "overlays.obs.update": "Update in OBS",
   "overlays.obs.updated": "Done, OBS now uses the new address",

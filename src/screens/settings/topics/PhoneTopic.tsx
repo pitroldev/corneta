@@ -10,6 +10,7 @@ import type { DeckStatus } from "../../../lib/types";
 import { useConfirm } from "../../../lib/useConfirm";
 import { cn, errMsg } from "../../../lib/utils";
 import { PairModal } from "../PairModal";
+import { PhoneCamera } from "../PhoneCamera";
 import { SettingNote, SettingRow, SettingToggle } from "../SettingPrimitives";
 
 export function PhoneTopic() {
@@ -28,8 +29,9 @@ export function PhoneTopic() {
       {enabled ? (
         <Phones />
       ) : (
-        <SettingNote>{t("settings.deck.desc")}</SettingNote>
+        <SettingNote className="pb-3">{t("settings.deck.desc")}</SettingNote>
       )}
+      <PhoneCamera />
     </>
   );
 }
@@ -90,7 +92,7 @@ function Phones() {
           )
         }
       />
-      <SettingNote>
+      <SettingNote className="pb-3">
         {!phones.length && `${t("settings.deck.firstTime")} `}
         {t("settings.deck.note")}
       </SettingNote>

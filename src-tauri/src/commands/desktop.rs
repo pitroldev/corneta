@@ -392,6 +392,23 @@ pub fn deck_request_done(app: AppHandle, id: String, ok: bool, message: Option<S
     crate::deck::desktop_done(&app, &id, outcome);
 }
 
+#[tauri::command]
+pub fn camera_status(app: AppHandle) -> crate::phone_camera::CameraStatus {
+    crate::phone_camera::status(&app)
+}
+
+#[tauri::command]
+pub async fn camera_link(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::phone_camera::link(&app))
+        .await
+        .map_err(|_| "Background task failed".to_owned())?
+}
+
+#[tauri::command]
+pub async fn camera_replace_link(app: AppHandle) -> Result<(), String> {
+    crate::phone_camera::replace_link(app).await
+}
+
 // Keep OS settings destinations allowlisted outside the webview.
 #[tauri::command]
 pub fn open_privacy_settings(app: AppHandle, which: String) -> Result<(), String> {

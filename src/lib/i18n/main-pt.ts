@@ -913,6 +913,31 @@ export const main = {
   "settings.deck.toggle": "Usar o celular como painel",
   "settings.deck.toggle.desc":
     "É o modo deck: só na sua rede de casa, só nos celulares que você parear.",
+  "settings.camera.terms":
+    "webcam segunda câmera sem fio mãos pet telefone tablet",
+  "settings.camera.toggle": "Usar o celular como câmera",
+  "settings.camera.toggle.desc":
+    "Uma câmera sem fio no OBS, pra mostrar as mãos, o pet ou a cozinha.",
+  "settings.camera.name": "Câmera do celular",
+  "settings.camera.phone": "Conectar o celular",
+  "settings.camera.phone.terms": "qr parear telefone tablet câmera webcam",
+  "settings.camera.nobody": "Nenhum celular conectado.",
+  "settings.camera.connected": "{name} conectado.",
+  "settings.camera.live": "{name} conectado, com a imagem no {app}.",
+  "settings.camera.obs": "Pôr a câmera na cena",
+  "settings.camera.obs.terms": "fonte navegador obs câmera webcam celular",
+  "settings.camera.obs.desc": "Entra num canto da cena que tá aberta no OBS.",
+  "settings.camera.obs.there":
+    "Mude o tamanho e o lugar no OBS, como em qualquer fonte.",
+  "settings.camera.asleep": "pra câmera aparecer.",
+  "settings.camera.note":
+    "Deixe a página aberta no celular enquanto usa a câmera. A imagem não sai da sua rede.",
+  "settings.camera.qr.alt": "QR pra usar o celular como câmera",
+  "settings.camera.qr.step3": "Toque em Ligar a câmera.",
+  "settings.camera.qr.note": "Este QR não expira, e o celular guarda o link.",
+  "settings.camera.qr.copied": "Copiei o link. Abra no celular.",
+  "settings.camera.qr.renewConfirm":
+    "Clique de novo: o QR antigo para de valer",
   "sidebar.aria": "Navegação principal",
   "sidebar.group.live": "Na live",
   "sidebar.group.prepare": "Preparar",
@@ -2515,8 +2540,7 @@ export const main = {
   "overlays.obs.put": "Pôr no {app}",
   "overlays.obs.there": "já tá no {app}",
   "overlays.obs.looking": "Olhando o {app}…",
-  "overlays.obs.first":
-    "Com o {app} aberto e ligado na Corneta, eu ponho o overlay lá.",
+  "overlays.obs.first": "Com o {app} aberto e ligado na Corneta, eu ponho lá.",
   "overlays.obs.added": "{name}: pus no {app}",
   "overlays.obs.update": "Atualizar no OBS",
   "overlays.obs.updated": "Pronto, o OBS já usa o endereço novo",

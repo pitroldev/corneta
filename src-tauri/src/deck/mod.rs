@@ -36,6 +36,7 @@ use crate::AppState;
 
 pub use actions::{desktop_done, is_action};
 pub use combos::{is_layout_key, normalize as normalize_combos, valid_id as valid_key_id};
+pub use net::is_private_peer;
 pub use pairing::device_name;
 
 pub const MAX_KEYS: usize = 10;

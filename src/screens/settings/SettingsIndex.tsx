@@ -22,6 +22,7 @@ import {
 } from "../../lib/settingsState";
 import { SETTINGS_TOPICS, type SettingsTopic } from "../../lib/settingsTopics";
 import { useStore } from "../../lib/store";
+import { useCameraStatus } from "../../lib/useCameraStatus";
 import { cn } from "../../lib/utils";
 import { useObsState } from "./useObsState";
 
@@ -76,8 +77,12 @@ function Obs() {
 }
 
 function Phone() {
-  const enabled = useStore((s) => s.config!.settings.deckEnabled);
-  return <Stand state={phoneState(enabled, useDeckStatus())} />;
+  const { deckEnabled, phoneCameraEnabled } = useStore(
+    (s) => s.config!.settings,
+  );
+  const panel = { on: deckEnabled, status: useDeckStatus() };
+  const camera = { on: phoneCameraEnabled, status: useCameraStatus() };
+  return <Stand state={phoneState(panel, camera)} />;
 }
 
 const STATES: Partial<Record<SettingsTopic, ComponentType>> = {

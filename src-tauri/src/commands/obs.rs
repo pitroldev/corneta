@@ -409,6 +409,26 @@ pub async fn obs_check(app: AppHandle) -> Result<crate::obs::ObsCheck, String> {
     Ok(check)
 }
 
+#[tauri::command]
+pub async fn camera_obs_add_source(app: AppHandle) -> Result<(), String> {
+    let configured = crate::config::load(&app).settings.obs_password;
+    tauri::async_runtime::spawn_blocking(move || {
+        let (port, password) = crate::obs_env::connection(&configured);
+        let name = Msg::PhoneCameraSourceName.now();
+        let url = crate::phone_camera::obs_url();
+        crate::obs::add_phone_camera(OBS_WS_HOST, port, &password, &name, &url)?;
+        if !crate::phone_camera::status(&app).in_obs {
+            crate::phone_camera::reload_in_obs(&app);
+        }
+        if cfg!(target_os = "macos") {
+            crate::phone_camera::added_to_obs(&app);
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("join: {e}"))?
+}
+
 const MESA_OBS_SOURCE: &str = "Corneta · Mesa";
 
 #[tauri::command]

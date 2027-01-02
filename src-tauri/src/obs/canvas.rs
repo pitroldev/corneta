@@ -82,22 +82,45 @@ pub(super) fn refit(
 /// The same as "Fit to screen" in OBS.
 pub(super) fn cover(
     socket: &mut Socket,
-    (scene, item): (&str, &Value),
+    item: (&str, &Value),
     [width, height]: Size,
+) -> Result<(), String> {
+    let transform = json!({
+        "boundsType": "OBS_BOUNDS_SCALE_INNER",
+        "boundsWidth": width,
+        "boundsHeight": height,
+    });
+    place(socket, item, transform)
+}
+
+/// The bottom right, where it leaves most of the scene in sight.
+pub(super) fn to_corner(
+    socket: &mut Socket,
+    item: (&str, &Value),
+    canvas: Size,
+) -> Result<(), String> {
+    let margin = canvas[0].min(canvas[1]) / 40;
+    let [width, height] = canvas.map(|side| side * 3 / 10);
+    let transform = json!({
+        "positionX": canvas[0] - width - margin,
+        "positionY": canvas[1] - height - margin,
+        "boundsType": "OBS_BOUNDS_SCALE_INNER",
+        "boundsWidth": width,
+        "boundsHeight": height,
+    });
+    place(socket, item, transform)
+}
+
+fn place(
+    socket: &mut Socket,
+    (scene, item): (&str, &Value),
+    transform: Value,
 ) -> Result<(), String> {
     let answer = request_with(
         socket,
         "SetSceneItemTransform",
         "corneta-cover",
-        json!({
-            "sceneName": scene,
-            "sceneItemId": item,
-            "sceneItemTransform": {
-                "boundsType": "OBS_BOUNDS_SCALE_INNER",
-                "boundsWidth": width,
-                "boundsHeight": height,
-            },
-        }),
+        json!({ "sceneName": scene, "sceneItemId": item, "sceneItemTransform": transform }),
     )?;
     if !req_ok(&answer) {
         log::warn!(
@@ -111,7 +134,7 @@ pub(super) fn cover(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::obs::{add_or_update_browser_source, tests::fake_obs};
+    use crate::obs::{add_or_update_browser_source, add_phone_camera, tests::fake_obs};
 
     const HD: Size = [1280, 720];
     const VERTICAL: Size = [1080, 1920];
@@ -249,5 +272,77 @@ mod tests {
         let last = obs.join().unwrap().pop().unwrap();
         assert_eq!(last["requestType"], "CreateInput");
         assert_eq!(last["requestData"]["inputSettings"]["width"], 1920);
+    }
+
+    /// Adds the phone's camera and says what changed in OBS.
+    fn add_camera(canvas: Size, mut answers: Value) -> Vec<Value> {
+        const URL: &str = "http://127.0.0.1:7398/camera";
+        answers["GetCurrentProgramScene"] = json!({ "currentProgramSceneName": "Live" });
+        answers["GetVideoSettings"] = json!({ "baseWidth": canvas[0], "baseHeight": canvas[1] });
+        answers["GetInputSettings"] = json!({ "inputSettings": { "url": URL } });
+        answers["CreateInput"] = json!({ "sceneItemId": 7 });
+        answers["CreateSceneItem"] = json!({ "sceneItemId": 8 });
+        let (port, obs) = fake_obs(answers);
+        add_phone_camera("127.0.0.1", port, "", "Phone", URL).unwrap();
+        let mut changes = obs.join().unwrap();
+        changes.retain(|request| {
+            let kind = request["requestType"].as_str().unwrap();
+            kind.starts_with("Create") || kind.starts_with("Set")
+        });
+        changes
+            .into_iter()
+            .map(|mut change| change["requestData"].take())
+            .collect()
+    }
+
+    fn corner(item: u32, [x, y]: Size, [width, height]: Size) -> Value {
+        json!({ "sceneName": "Live", "sceneItemId": item, "sceneItemTransform": {
+            "positionX": x, "positionY": y,
+            "boundsType": "OBS_BOUNDS_SCALE_INNER", "boundsWidth": width, "boundsHeight": height,
+        } })
+    }
+
+    #[test]
+    fn a_new_phone_camera_goes_to_the_bottom_right() {
+        for (canvas, page, place, size) in [
+            (FULL_HD, FULL_HD, [1317, 729], [576, 324]),
+            (HD, FULL_HD, [878, 486], [384, 216]),
+            (VERTICAL, VERTICAL, [729, 1317], [324, 576]),
+        ] {
+            let source = json!({
+                "sceneName": "Live",
+                "inputName": "Phone",
+                "inputKind": "browser_source",
+                "inputSettings": {
+                    "url": "http://127.0.0.1:7398/camera", "width": page[0], "height": page[1],
+                },
+                "sceneItemEnabled": true,
+            });
+            assert_eq!(
+                add_camera(canvas, json!({})),
+                [source, corner(7, place, size)],
+                "{canvas:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_phone_camera_obs_already_has_keeps_its_name_and_its_place() {
+        let mut answers = json!({
+            "GetInputList": { "inputs": [
+                { "inputName": "Webcam", "inputKind": "dshow_input" },
+                { "inputName": "Hands", "inputKind": "browser_source" },
+            ] },
+            "GetSceneItemId": { "sceneItemId": 4 },
+        });
+        assert!(add_camera(FULL_HD, answers.clone()).is_empty());
+
+        // The scene that is open now does not have it yet.
+        answers["GetSceneItemId"] = Value::Null;
+        let here = json!({ "sceneName": "Live", "sourceName": "Hands", "sceneItemEnabled": true });
+        assert_eq!(
+            add_camera(FULL_HD, answers),
+            [here, corner(8, [1317, 729], [576, 324])]
+        );
     }
 }

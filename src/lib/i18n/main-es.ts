@@ -931,6 +931,33 @@ export const main: Record<keyof typeof pt, string> = {
   "settings.deck.toggle": "Usar el teléfono como panel",
   "settings.deck.toggle.desc":
     "Es el modo deck: solo en la red de casa, solo en los teléfonos que emparejes.",
+  "settings.camera.terms":
+    "webcam segunda cámara inalámbrica manos mascota móvil tablet",
+  "settings.camera.toggle": "Usar el teléfono como cámara",
+  "settings.camera.toggle.desc":
+    "Una cámara inalámbrica en OBS, para mostrar las manos, la mascota o la cocina.",
+  "settings.camera.name": "Cámara del teléfono",
+  "settings.camera.phone": "Conectar el teléfono",
+  "settings.camera.phone.terms": "qr emparejar móvil tablet cámara webcam",
+  "settings.camera.nobody": "Ningún teléfono conectado.",
+  "settings.camera.connected": "{name} conectado.",
+  "settings.camera.live": "{name} conectado, con la imagen en {app}.",
+  "settings.camera.obs": "Poner la cámara en la escena",
+  "settings.camera.obs.terms": "fuente navegador obs cámara webcam teléfono",
+  "settings.camera.obs.desc":
+    "Entra en una esquina de la escena abierta en OBS.",
+  "settings.camera.obs.there":
+    "Cambia el tamaño y el lugar en OBS, como en cualquier fuente.",
+  "settings.camera.asleep": "para que aparezca la cámara.",
+  "settings.camera.note":
+    "Deja la página abierta en el teléfono mientras usas la cámara. La imagen no sale de tu red.",
+  "settings.camera.qr.alt": "QR para usar el teléfono como cámara",
+  "settings.camera.qr.step3": "Toca Encender la cámara.",
+  "settings.camera.qr.note":
+    "Este QR no vence, y el teléfono guarda el enlace.",
+  "settings.camera.qr.copied": "Copié el enlace. Ábrelo en el teléfono.",
+  "settings.camera.qr.renewConfirm":
+    "Haz clic de nuevo: el QR anterior deja de servir",
   "sidebar.aria": "Navegación principal",
   "sidebar.group.live": "En el stream",
   "sidebar.group.prepare": "Preparar",
@@ -2547,7 +2574,7 @@ export const main: Record<keyof typeof pt, string> = {
   "overlays.obs.there": "ya está en {app}",
   "overlays.obs.looking": "Mirando {app}…",
   "overlays.obs.first":
-    "Con {app} abierto y conectado a Corneta, yo pongo el overlay ahí.",
+    "Con {app} abierto y conectado a Corneta, yo lo pongo ahí.",
   "overlays.obs.added": "{name}: puesto en {app}",
   "overlays.obs.update": "Actualizar en OBS",
   "overlays.obs.updated": "Listo, OBS ya usa la dirección nueva",

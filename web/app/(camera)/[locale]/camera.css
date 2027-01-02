@@ -1,0 +1,5 @@
+@keyframes fade-away {
+  to {
+    opacity: 0;
+  }
+}

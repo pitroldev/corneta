@@ -92,6 +92,7 @@ export function defaultConfig(): AppConfig {
       deckLayout: [],
       deckCombos: [],
       deckDevices: [],
+      phoneCameraEnabled: false,
       overlayChatPosition: "bottom",
       overlayDurationSecs: 6,
       overlayScale: "md",

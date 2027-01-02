@@ -294,16 +294,8 @@ fn with_lang(page: &str, locale: Locale) -> String {
     page.replacen(PAGE_LANG, &format!("<html lang=\"{}\">", locale.tag()), 1)
 }
 
-/// Under `tauri dev` the frontend lives in its own server, and this one keeps only the sockets.
-fn dev_url(ctx: &Ctx) -> Option<&tauri::Url> {
-    if !tauri::is_dev() {
-        return None;
-    }
-    ctx.app.as_ref()?.config().build.dev_url.as_ref()
-}
-
 async fn page(State(ctx): State<Ctx>, uri: Uri) -> Response {
-    if let Some(mut url) = dev_url(&ctx).cloned() {
+    if let Some(mut url) = pages::dev_url(ctx.app.as_ref()).cloned() {
         url.set_path("/overlay.html");
         url.set_query(uri.query());
         url.query_pairs_mut()
@@ -345,7 +337,7 @@ async fn asset(Path(file): Path<String>, State(ctx): State<Ctx>) -> Response {
 
 /// A picture or sound of an alert; its name comes from its content.
 async fn media(Path(file): Path<String>, State(ctx): State<Ctx>) -> Response {
-    let dev_origin = dev_url(&ctx).map(|url| url.origin().ascii_serialization());
+    let dev_origin = pages::dev_url(ctx.app.as_ref()).map(|url| url.origin().ascii_serialization());
     let Some(app) = ctx.app else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -364,21 +356,6 @@ async fn media(Path(file): Path<String>, State(ctx): State<Ctx>) -> Response {
     response
 }
 
-/// Browsers name the page that opens a socket. Settings only go to Corneta's own, and other pages
-/// keep getting the frames they always got.
-fn is_own_page(ctx: &Ctx, headers: &HeaderMap) -> bool {
-    let Some(origin) = headers
-        .get(header::ORIGIN)
-        .and_then(|value| value.to_str().ok())
-    else {
-        return false;
-    };
-    ["127.0.0.1", "localhost"]
-        .iter()
-        .any(|host| origin == format!("http://{host}:{}", ctx.port))
-        || dev_url(ctx).is_some_and(|url| url.origin().ascii_serialization() == origin)
-}
-
 /// OBS adds its name to the browser of its sources.
 pub(crate) fn is_in_obs(headers: &HeaderMap) -> bool {
     headers
@@ -390,6 +367,7 @@ pub(crate) fn is_in_obs(headers: &HeaderMap) -> bool {
 /// A page opening a socket.
 struct Visit {
     ctx: Ctx,
+    /// Settings only go to Corneta's own, and other pages keep getting the frames they always got.
     own: bool,
     in_obs: bool,
     query: String,
@@ -400,7 +378,7 @@ impl FromRequestParts<Ctx> for Visit {
 
     async fn from_request_parts(parts: &mut Parts, ctx: &Ctx) -> Result<Self, Self::Rejection> {
         Ok(Self {
-            own: is_own_page(ctx, &parts.headers),
+            own: pages::is_own(&parts.headers, ctx.app.as_ref(), ctx.port),
             in_obs: is_in_obs(&parts.headers),
             query: parts.uri.query().unwrap_or_default().to_owned(),
             ctx: ctx.clone(),

@@ -2,9 +2,9 @@
 
 use std::collections::HashSet;
 
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use tauri::{AppHandle, Asset};
+use tauri::{AppHandle, Asset, Url};
 
 pub struct Build {
     app: AppHandle,
@@ -40,6 +40,28 @@ impl Build {
         }
         self.app.asset_resolver().get(key)
     }
+}
+
+/// Under `tauri dev` the frontend lives in its own server, and Corneta's keep only the sockets.
+pub fn dev_url(app: Option<&AppHandle>) -> Option<&Url> {
+    if !tauri::is_dev() {
+        return None;
+    }
+    app?.config().build.dev_url.as_ref()
+}
+
+/// Browsers name the page that opens a socket, and only Corneta's own come from the server at `port`.
+pub fn is_own(headers: &HeaderMap, app: Option<&AppHandle>, port: u16) -> bool {
+    let Some(origin) = headers
+        .get(header::ORIGIN)
+        .and_then(|value| value.to_str().ok())
+    else {
+        return false;
+    };
+    ["127.0.0.1", "localhost"]
+        .iter()
+        .any(|host| origin == format!("http://{host}:{port}"))
+        || dev_url(app).is_some_and(|url| url.origin().ascii_serialization() == origin)
 }
 
 /// Build output has its hash in the name, so a copy never goes stale.

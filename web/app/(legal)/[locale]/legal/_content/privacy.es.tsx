@@ -97,7 +97,8 @@ export function PrivacyBodyEs() {
         <ul>
           <li>
             <strong>Este sitio</strong>: las páginas públicas que presentan
-            Corneta y ofrecen la descarga.
+            Corneta y ofrecen la descarga, y la página que usa tu teléfono como
+            cámara.
           </li>
           <li>
             <strong>La API de inicio de sesión</strong>: un servicio mínimo en
@@ -189,6 +190,13 @@ export function PrivacyBodyEs() {
           )}
           , en calidad de operador, y sirven para entregar el sitio, mantener la
           seguridad y diagnosticar fallos.
+        </p>
+        <p>
+          Solo la página de la cámara del teléfono pide acceso a tu cámara. La
+          imagen va del teléfono directo a tu equipo, por la red local, sin
+          pasar por nuestros servidores: no la vemos ni la guardamos. Esa página
+          no tiene métricas, y la clave que viene en el enlace del QR no llega
+          al servidor del sitio.
         </p>
         <p>
           El botón de descarga apunta al instalador. Al descargarlo, el
@@ -444,6 +452,12 @@ export function PrivacyBodyEs() {
             aplicación levanta un servidor que responde solo en tu equipo (
             <code>127.0.0.1</code>), para que OBS lea las alertas y el chat como
             fuente de navegador (Browser Source). No queda expuesto a internet.
+          </li>
+          <li>
+            <strong>Cámara del teléfono</strong>: cuando está activada, la
+            aplicación atiende en la red local al teléfono que leyó el QR, y la
+            imagen va de ese teléfono a OBS sin pasar por nosotros. La clave del
+            QR se queda en la bóveda de credenciales del sistema.
           </li>
           <li>
             <strong>Tu aceptación de estos documentos</strong>: la fecha y la
@@ -790,6 +804,13 @@ export function PrivacyBodyEs() {
                 </td>
               </tr>
               <tr>
+                <td>Enlace del QR y ajustes de la cámara del teléfono</td>
+                <td>
+                  En el almacenamiento local del teléfono, hasta que borres los
+                  datos del navegador.
+                </td>
+              </tr>
+              <tr>
                 <td>Tus ajustes, claves e informes</td>
                 <td>
                   Todo el tiempo que quieras: están en tu equipo, bajo tu
@@ -881,6 +902,12 @@ export function PrivacyBodyEs() {
           del navegador y no crea perfiles de personas. Existe una cookie
           funcional, <code>corneta.locale</code>, que guarda hasta por un año el
           idioma que elegiste.
+        </p>
+        <p>
+          La página de la cámara del teléfono guarda en el almacenamiento local
+          del teléfono el enlace del QR, la cámara que elegiste y la posición de
+          la imagen, para volver como la dejaste. Nada de eso se nos envía, y
+          todo desaparece cuando borras los datos del sitio en el navegador.
         </p>
         <p>
           Si desactivas las métricas, el navegador guarda solo el valor

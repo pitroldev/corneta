@@ -90,6 +90,22 @@ OBS opens `overlay.html`, a page of its own in the frontend build that [`overlay
 - **The editor can preview over the scene on air.** OBS's picture of that scene already has the overlays in it, so [`backdrop.rs`](../src-tauri/src/obs/backdrop.rs) puts together the other sources without touching the scene.
 - **Files stay on the computer.** The 119 fonts come in the build, and an installed font is saved by name only. [`overlay_media.rs`](../src-tauri/src/overlay_media.rs) copies each picture or sound under a name made from its content, after checking its first bytes.
 
+### Phone camera
+
+Browsers on phones only give the camera to a page with HTTPS, so the page lives on the site and calls the app over the local network. Three ends take part, and the picture never passes through the app:
+
+- **The page on the phone** ([`web/lib/camera`](../web/lib/camera/phone.ts)) reads the link of the QR, calls the app and offers the picture to each page that OBS has open.
+- **The app** ([`phone_camera/`](../src-tauri/src/phone_camera/mod.rs)) answers that call with a WebRTC data channel and passes the messages on. Its rooms are the ones of the Table ([`relay.rs`](../src-tauri/src/relay.rs)).
+- **The page in OBS** ([`src/phoneCamera`](../src/phoneCamera/page.ts)) shows the picture, and nothing at all without one, because it may be on air.
+
+What a change has to keep:
+
+- **The link is a contract.** Phones keep it for months and the site always serves the newest page, so the page reads every version of the link that an app ever made and talks to older apps. [`link.rs`](../src-tauri/src/phone_camera/link.rs) and [`link.test.ts`](../web/lib/camera/link.test.ts) share one example, and [`contract.test.ts`](../web/lib/camera/contract.test.ts) makes the page on the phone talk to the one in OBS.
+- **The picture does not need the app once it is in OBS.** It goes on when Corneta closes, and the three ends find each other when it comes back. Only turning the camera off or making a new QR ends the WebSocket with a goodbye, and then the page in OBS drops the picture at once.
+- **Addresses come from the app.** Browsers hide theirs behind `.local` names that many routers block, so the app replaces them with the ones it sees.
+- **Browsers are closing the local network to sites.** Chrome asks the person before a request or a WebSocket from a public page gets there, and plans the same for WebRTC. The page on the phone reads that permission, so it can say when the browser is what keeps it from the computer.
+- **OBS says less than it can.** Its browser declares H.264 up to level 3.1, which is 720p, and an iPhone obeys by skipping frames. The page on the phone raises that level in the answer.
+
 ### Frontend boundaries
 
 `src/lib/api.ts` is the entry point used by the screens and the store. The `api/` directory separates four responsibilities:

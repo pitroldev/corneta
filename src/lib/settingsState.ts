@@ -2,6 +2,7 @@ import type { MessageKey } from "./i18n";
 import { obsLights, type ObsAction } from "./obsLights";
 import type {
   AppSettings,
+  CameraStatus,
   DeckStatus,
   EncoderApp,
   ObsCheck,
@@ -24,17 +25,20 @@ export function recordingState({
     : { text: "settings.record.state.off", tone: "off" };
 }
 
+/** The panel and the camera each have a switch, and no status until they answer. */
 export function phoneState(
-  enabled: boolean,
-  status: DeckStatus | null,
+  panel: { on: boolean; status: DeckStatus | null },
+  camera: { on: boolean; status: CameraStatus | null },
 ): TopicState {
-  if (!enabled) return { text: "settings.deck.state.off", tone: "off" };
-  if (status?.error) return { text: "settings.deck.state.error", tone: "bad" };
-  if (!status?.running)
+  const inUse = [panel, camera].filter(({ on }) => on);
+  if (!inUse.length) return { text: "settings.deck.state.off", tone: "off" };
+  if (inUse.some(({ status }) => status?.error))
+    return { text: "settings.deck.state.error", tone: "bad" };
+  if (inUse.some(({ status }) => !status?.running))
     return { text: "settings.deck.state.starting", tone: "off" };
-  return status.address
-    ? { text: "settings.deck.state.on", tone: "ok" }
-    : { text: "settings.deck.state.noNetwork", tone: "warn" };
+  return panel.on && !panel.status?.address
+    ? { text: "settings.deck.state.noNetwork", tone: "warn" }
+    : { text: "settings.deck.state.on", tone: "ok" };
 }
 
 export type ObsState =

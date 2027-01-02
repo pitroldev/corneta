@@ -1,4 +1,473 @@
 {
   "version": 1,
-  "declarations": []
+  "declarations": [
+    {
+      "article": "en/guides/comparisons/multistream-tools.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/guides/comparisons/restream-alternative.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. This comparison is about where the stream is copied and what each side costs, and that is the same."
+    },
+    {
+      "article": "en/guides/comparisons/restream-alternative.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/guides/multistream/local-vs-cloud.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. This article is about copying the stream on the PC or in the cloud, and that is the same."
+    },
+    {
+      "article": "en/guides/operations/chat-alerts-obs.mdx",
+      "source": "src-tauri/src/overlay.rs",
+      "sourceBlob": "9b38a09bdf1808cef4c3892e2b1466344cf358ac",
+      "reason": "The code that serves the pages and notices OBS is now shared with the phone camera. The overlays, their sources in OBS and the test message did not change."
+    },
+    {
+      "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
+      "source": "src-tauri/src/overlay.rs",
+      "sourceBlob": "9b38a09bdf1808cef4c3892e2b1466344cf358ac",
+      "reason": "The code that serves the pages and notices OBS is now shared with the phone camera. The overlays, their addresses and how they reach OBS did not change."
+    },
+    {
+      "article": "en/help/chat-and-alerts/obs-browser-source-overlay.mdx",
+      "source": "src/screens/overlays/ObsAction.tsx",
+      "sourceBlob": "50d55f75bf213818a448e177c110ddcf38ee92a5",
+      "reason": "The button that puts an overlay in OBS moved to a component that the phone camera also uses. Its steps, its labels and the address to put by hand are the same."
+    },
+    {
+      "article": "en/help/chat-and-alerts/overlay-styles.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/during-the-stream/phone-deck.mdx",
+      "source": "src-tauri/src/deck/mod.rs",
+      "sourceBlob": "fe172d7fd00b7f534a5052aae4128d4a4e2eac92",
+      "reason": "The Deck now shares the code that serves its pages with the phone camera. Turning it on, pairing with the 4 digits, the buttons and removing a phone work as this article shows."
+    },
+    {
+      "article": "en/help/getting-started/first-stream.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/getting-started/install-and-update.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/platforms/manage-platform.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/platforms/sign-in-accounts.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/reports-and-data/export-safe-diagnostic.mdx",
+      "source": "src-tauri/src/commands/desktop.rs",
+      "sourceBlob": "c4cb96c4a2dff843265ff8b93d5d1e027c502e1d",
+      "reason": "The file gained three commands for the phone camera. The diagnostic, what goes in it and the buttons that this article shows did not change."
+    },
+    {
+      "article": "en/help/reports-and-data/export-safe-diagnostic.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/reports-and-data/move-to-another-pc.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/reports-and-data/post-live-report.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/reports-and-data/recording-and-clips.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/reports-and-data/what-leaves-your-pc.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. Its picture goes from the phone to OBS, so nothing new leaves the house, and the services and the places where data is kept are the same."
+    },
+    {
+      "article": "en/help/reports-and-data/what-leaves-your-pc.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/reports-and-data/year-in-review.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/streaming-software/automatic-obs-setup.mdx",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "dcca1da339bffda27190edb1f8a8850557229f60",
+      "reason": "Corneta learned to put the phone camera in a scene and to reload that source. Finding OBS, its remote control, pointing the stream and adjusting the video did not change."
+    },
+    {
+      "article": "en/help/streaming-software/brb-screen.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/troubleshooting/obs-not-found.mdx",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "dcca1da339bffda27190edb1f8a8850557229f60",
+      "reason": "Corneta learned to put the phone camera in a scene and to reload that source. How it finds OBS, reads the port and the password and words each problem did not change."
+    },
+    {
+      "article": "en/help/troubleshooting/platform-reconnecting.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "en/help/troubleshooting/stream-statuses.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/guides/comparisons/multistream-tools.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/guides/comparisons/restream-alternative.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. This comparison is about where the stream is copied and what each side costs, and that is the same."
+    },
+    {
+      "article": "es/guides/comparisons/restream-alternative.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/guides/multistream/local-vs-cloud.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. This article is about copying the stream on the PC or in the cloud, and that is the same."
+    },
+    {
+      "article": "es/guides/operations/chat-alerts-obs.mdx",
+      "source": "src-tauri/src/overlay.rs",
+      "sourceBlob": "9b38a09bdf1808cef4c3892e2b1466344cf358ac",
+      "reason": "The code that serves the pages and notices OBS is now shared with the phone camera. The overlays, their sources in OBS and the test message did not change."
+    },
+    {
+      "article": "es/help/chat-and-alerts/obs-browser-source-overlay.mdx",
+      "source": "src-tauri/src/overlay.rs",
+      "sourceBlob": "9b38a09bdf1808cef4c3892e2b1466344cf358ac",
+      "reason": "The code that serves the pages and notices OBS is now shared with the phone camera. The overlays, their addresses and how they reach OBS did not change."
+    },
+    {
+      "article": "es/help/chat-and-alerts/obs-browser-source-overlay.mdx",
+      "source": "src/screens/overlays/ObsAction.tsx",
+      "sourceBlob": "50d55f75bf213818a448e177c110ddcf38ee92a5",
+      "reason": "The button that puts an overlay in OBS moved to a component that the phone camera also uses. Its steps, its labels and the address to put by hand are the same."
+    },
+    {
+      "article": "es/help/chat-and-alerts/overlay-styles.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/during-the-stream/phone-deck.mdx",
+      "source": "src-tauri/src/deck/mod.rs",
+      "sourceBlob": "fe172d7fd00b7f534a5052aae4128d4a4e2eac92",
+      "reason": "The Deck now shares the code that serves its pages with the phone camera. Turning it on, pairing with the 4 digits, the buttons and removing a phone work as this article shows."
+    },
+    {
+      "article": "es/help/getting-started/first-stream.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/getting-started/install-and-update.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/platforms/manage-platform.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/platforms/sign-in-accounts.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/reports-and-data/export-safe-diagnostic.mdx",
+      "source": "src-tauri/src/commands/desktop.rs",
+      "sourceBlob": "c4cb96c4a2dff843265ff8b93d5d1e027c502e1d",
+      "reason": "The file gained three commands for the phone camera. The diagnostic, what goes in it and the buttons that this article shows did not change."
+    },
+    {
+      "article": "es/help/reports-and-data/export-safe-diagnostic.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/reports-and-data/move-to-another-pc.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/reports-and-data/post-live-report.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/reports-and-data/recording-and-clips.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/reports-and-data/what-leaves-your-pc.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. Its picture goes from the phone to OBS, so nothing new leaves the house, and the services and the places where data is kept are the same."
+    },
+    {
+      "article": "es/help/reports-and-data/what-leaves-your-pc.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/reports-and-data/year-in-review.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/streaming-software/automatic-obs-setup.mdx",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "dcca1da339bffda27190edb1f8a8850557229f60",
+      "reason": "Corneta learned to put the phone camera in a scene and to reload that source. Finding OBS, its remote control, pointing the stream and adjusting the video did not change."
+    },
+    {
+      "article": "es/help/streaming-software/brb-screen.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/troubleshooting/obs-not-found.mdx",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "dcca1da339bffda27190edb1f8a8850557229f60",
+      "reason": "Corneta learned to put the phone camera in a scene and to reload that source. How it finds OBS, reads the port and the password and words each problem did not change."
+    },
+    {
+      "article": "es/help/troubleshooting/platform-reconnecting.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "es/help/troubleshooting/stream-statuses.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/guides/comparisons/multistream-tools.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/guides/comparisons/restream-alternative.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. This comparison is about where the stream is copied and what each side costs, and that is the same."
+    },
+    {
+      "article": "pt-BR/guides/comparisons/restream-alternative.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/guides/multistream/local-vs-cloud.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. This article is about copying the stream on the PC or in the cloud, and that is the same."
+    },
+    {
+      "article": "pt-BR/guides/operations/chat-alerts-obs.mdx",
+      "source": "src-tauri/src/overlay.rs",
+      "sourceBlob": "9b38a09bdf1808cef4c3892e2b1466344cf358ac",
+      "reason": "The code that serves the pages and notices OBS is now shared with the phone camera. The overlays, their sources in OBS and the test message did not change."
+    },
+    {
+      "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
+      "source": "src-tauri/src/overlay.rs",
+      "sourceBlob": "9b38a09bdf1808cef4c3892e2b1466344cf358ac",
+      "reason": "The code that serves the pages and notices OBS is now shared with the phone camera. The overlays, their addresses and how they reach OBS did not change."
+    },
+    {
+      "article": "pt-BR/help/chat-and-alerts/obs-browser-source-overlay.mdx",
+      "source": "src/screens/overlays/ObsAction.tsx",
+      "sourceBlob": "50d55f75bf213818a448e177c110ddcf38ee92a5",
+      "reason": "The button that puts an overlay in OBS moved to a component that the phone camera also uses. Its steps, its labels and the address to put by hand are the same."
+    },
+    {
+      "article": "pt-BR/help/chat-and-alerts/overlay-styles.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/during-the-stream/phone-deck.mdx",
+      "source": "src-tauri/src/deck/mod.rs",
+      "sourceBlob": "fe172d7fd00b7f534a5052aae4128d4a4e2eac92",
+      "reason": "The Deck now shares the code that serves its pages with the phone camera. Turning it on, pairing with the 4 digits, the buttons and removing a phone work as this article shows."
+    },
+    {
+      "article": "pt-BR/help/getting-started/first-stream.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/getting-started/install-and-update.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/platforms/manage-platform.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/platforms/sign-in-accounts.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/export-safe-diagnostic.mdx",
+      "source": "src-tauri/src/commands/desktop.rs",
+      "sourceBlob": "c4cb96c4a2dff843265ff8b93d5d1e027c502e1d",
+      "reason": "The file gained three commands for the phone camera. The diagnostic, what goes in it and the buttons that this article shows did not change."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/export-safe-diagnostic.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/move-to-another-pc.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/post-live-report.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/recording-and-clips.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/what-leaves-your-pc.mdx",
+      "source": "docs/NETWORK-SURFACE.md",
+      "sourceBlob": "24745daae6819dbb39d8fbd8e5f9d6eb2731bb91",
+      "reason": "The network page gained the phone camera, which is off until the streamer turns it on and stays on the local network. Its picture goes from the phone to OBS, so nothing new leaves the house, and the services and the places where data is kept are the same."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/what-leaves-your-pc.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/reports-and-data/year-in-review.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/streaming-software/automatic-obs-setup.mdx",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "dcca1da339bffda27190edb1f8a8850557229f60",
+      "reason": "Corneta learned to put the phone camera in a scene and to reload that source. Finding OBS, its remote control, pointing the stream and adjusting the video did not change."
+    },
+    {
+      "article": "pt-BR/help/streaming-software/brb-screen.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/troubleshooting/obs-not-found.mdx",
+      "source": "src-tauri/src/obs.rs",
+      "sourceBlob": "dcca1da339bffda27190edb1f8a8850557229f60",
+      "reason": "Corneta learned to put the phone camera in a scene and to reload that source. How it finds OBS, reads the port and the password and words each problem did not change."
+    },
+    {
+      "article": "pt-BR/help/troubleshooting/platform-reconnecting.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    },
+    {
+      "article": "pt-BR/help/troubleshooting/stream-statuses.mdx",
+      "source": "web/PRODUCT.md",
+      "sourceBlob": "81aa80180fa11a7a563a4e2100287cbb021989fa",
+      "reason": "The product reference gained one line about the phone camera, which this article does not mention. What the article says about Corneta is described there as before."
+    }
+  ]
 }
